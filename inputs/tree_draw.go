@@ -29,6 +29,10 @@ type treeDrawState struct {
 }
 
 func (tt *Tree) Draw(s canvas.Surface) {
+	if f := tt.frameless(); f != tt.paintedFrameless {
+		tt.paintedFrameless = f
+		tt.Repaint()
+	}
 	ds := tt.prepareDraw(s)
 	tt.drawTopBand(ds)
 	tt.drawHeaderStrip(ds)
@@ -91,14 +95,16 @@ func (tt *Tree) prepareDraw(s canvas.Surface) treeDrawState {
 	// actually paint here instead of being silently ignored. Skipped for a
 	// flat-surface List (dropdown/menu content) — its Popover paper is the
 	// surface, so painting our own box double-draws and bands the padding —
-	// and for a Frameless tree, whose page surface shows straight through.
+	// and for a frameless tree (explicit, or framed by an ancestor), whose
+	// page surface shows straight through.
 	//
 	// The header band (see the header strip below) rides in the same cached
 	// layer as the background: both are static between style and layout
 	// changes, and the band's anti-aliased top corners are the costliest
 	// thing the header paints.
+	frameless := tt.frameless()
 	headerFrame := b
-	if !tt.flatSurface && !tt.Frameless {
+	if !frameless {
 		headerFrame = tt.frameInner(st)
 	}
 	headerH := tt.headerH()
@@ -122,7 +128,7 @@ func (tt *Tree) prepareDraw(s canvas.Surface) treeDrawState {
 			bandRounded, bandRadius = true, max(r-st.BorderWidth, 0)
 		}
 	}
-	if !tt.flatSurface && !tt.Frameless {
+	if !frameless {
 		key := treeChromeKey{
 			bg:          st.PaintKey(),
 			frame:       render.Rect{X: headerFrame.X - b.X, Y: headerFrame.Y - b.Y, W: headerFrame.W, H: headerFrame.H},
@@ -142,7 +148,7 @@ func (tt *Tree) prepareDraw(s canvas.Surface) treeDrawState {
 	// itself is painted once more, last, with full coverage (see the end of
 	// this method), which settles the corner arcs the rectangular clip can't
 	// protect. A flat-surface List paints no frame of its own — its Popover
-	// paper is the surface — so inner is the screen itself there. A Frameless
+	// paper is the surface — so inner is the screen itself there. A frameless
 	// tree likewise paints no frame: its page surface shows straight through.
 	frame := headerFrame
 	inner := s
@@ -251,9 +257,9 @@ func (tt *Tree) drawHeaderStrip(ds treeDrawState) {
 		// paper — and a header up there read as pasted on rather than part
 		// of the table. FlatHeader callers drop the band and rely on the
 		// bottom rule alone. A framed tree painted the band with its cached
-		// background above; a flat-surface or Frameless one has no cached
-		// background, so its band paints here.
-		if (tt.flatSurface || tt.Frameless) && ds.band.W > 0 && ds.band.H > 0 {
+		// background above; a frameless one has no cached background, so its
+		// band paints here.
+		if tt.frameless() && ds.band.W > 0 && ds.band.H > 0 {
 			if ds.bandRounded {
 				render.DrawRoundedFilledCornersAA(ds.inner, ds.band, ds.bandRadius, ds.bandRadius, 0, 0, ds.tok.SurfaceHigh)
 			} else {
@@ -899,9 +905,9 @@ func (tt *Tree) drawTreeFrame(s canvas.Surface, ds treeDrawState) {
 	// boundary-centred stroke covers each straight edge at only HALF opacity:
 	// over an opaque band that "repair" reads as a washed, lighter border —
 	// the header-height seam this used to leave.
-	// Final frame repaint — skipped for flat-surface and Frameless trees,
-	// which paint no frame of their own (see above).
-	if !tt.flatSurface && !tt.Frameless && ds.st.BorderWidth > 0 && ds.st.BorderColor != nil {
+	// Final frame repaint — skipped for frameless trees, which paint no frame
+	// of their own (see above).
+	if !tt.frameless() && ds.st.BorderWidth > 0 && ds.st.BorderColor != nil {
 		bw := ds.st.BorderWidth
 		c := *ds.st.BorderColor
 		if ds.st.BorderRadius > 0 {

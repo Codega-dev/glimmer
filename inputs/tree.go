@@ -348,6 +348,8 @@ const emptyTreeMinNaturalWMult = 40
 // state survive paging. ChangeRemove (and SetSource) are the only
 // sanctioned mid-life node departures; Tree drops the departing node
 // from Selected in the same step.
+// **invariant:** a Tree inside a paper that draws a frame (a Card, an
+// Outlined or visibly Filled Container) draws no fill or border of its own.
 type Tree struct {
 	*core.BaseWidget
 	// columns and root are method-backed (see Columns / SetColumns /
@@ -827,13 +829,20 @@ type Tree struct {
 	// Frameless skips the Tree's own outer background fill and border, so
 	// the page surface shows straight through and the cells (via
 	// CellStyleFor fills) carry the visual weight. A frameless matrix still
-	// measures and lays out exactly like a framed one.
+	// measures and lays out exactly like a framed one. A Tree inside a paper
+	// that draws a frame (a Card, an Outlined or visibly Filled Container)
+	// draws no fill or border of its own. Frameless=true forces the frame off;
+	// Frameless=false means automatic.
 	Frameless bool
 
 	// SuppressHeaderRule skips the header's 1dp bottom rule. FlatHeader
 	// drops the header band but keeps the rule; set both for a header that
 	// is pure titles on the surface.
 	SuppressHeaderRule bool
+
+	// paintedFrameless is the frameless() value the cached self layer was
+	// last painted with, so a change in framing repaints the chrome.
+	paintedFrameless bool
 
 	// CellStyleFor is the conditional-formatting hook: per-cell chrome
 	// resolved at paint time from the row's own values. Prefer declarative

@@ -337,6 +337,29 @@ type surfaceToner interface {
 	surfaceTone() (color.RGBA, bool)
 }
 
+// frameDrawer is a paper that may already draw a visible frame around its content.
+type frameDrawer interface{ drawsFrame() bool }
+
+// drawsFrame reports whether the container paints a visible frame: a border,
+// a resolved elevation above 0, or an opaque fill that differs from the surface
+// behind it. Plain, translucent, and same-as-surface containers report false.
+// Card inherits it by embedding Container.
+func (c *Container) drawsFrame() bool {
+	_, borderW, _, _ := c.containerAppearance()
+	width := borderW
+	if !c.BorderWidth.IsZero() {
+		width = c.BorderWidth.Resolve(theme.Active().Tokens)
+	}
+	if width > 0 {
+		return true
+	}
+	if c.resolvedElevation() > 0 {
+		return true
+	}
+	f := c.EffectiveFill()
+	return f.A == 0xff && f != surfaceBehind(c)
+}
+
 // surfaceTone reports the container's resolved fill when it is opaque.
 func (c *Container) surfaceTone() (color.RGBA, bool) {
 	f := c.EffectiveFill()
