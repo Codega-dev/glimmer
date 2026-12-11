@@ -8,6 +8,8 @@ They're enforced, not just suggested: most are checked by the conformance
 gate: the styling rules below are Blocking; the page-composition rules (the
 button rules among them) are Advisory heuristics that print findings but do
 not fail the build (see [Testing and conformance](testing-and-conformance.md)).
+A new gate also needs a `gateRules` entry in `rules_index_test.go` and a row
+in the [rule index](conformance/rules.md).
 
 ## Documenting invariants
 
