@@ -294,9 +294,8 @@ func firstN(ss []string, n int) []string {
 
 // TestCommittedShotsAreCurrent is skipped under -short: every scene renders
 // under the light theme and must match its committed PNG pixel for pixel.
-// Collects every
-// failing name, then fails once with the count, the first 40 names, and the
-// regenerate sentence.
+// It collects every failing name, then fails once with the count, the first
+// 40 names, and the regenerate sentence.
 func TestCommittedShotsAreCurrent(t *testing.T) {
 	if testing.Short() {
 		t.Skip("needs the committed PNG set")

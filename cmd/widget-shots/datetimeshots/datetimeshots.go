@@ -608,7 +608,6 @@ func newToolbarScene(id string, v datetime.Range, open bool) core.Widget {
 	d.AttachPopupLayer(popup.NewLayer())
 	dispatch.SetActiveDispatcher(d)
 	p := datetime.NewDateRangePicker(id).WithMode(datetime.Toolbar)
-	p.Now = func() time.Time { return toolbarNow }
 	p.SetValue(v)
 	s := &toolbarScene{BaseWidget: core.NewBaseWidget(id + "-scene"), p: p, open: open,
 		w: dateRangePickerCanvasW, h: dateRangePickerCanvasH}
