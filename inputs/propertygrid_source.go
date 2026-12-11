@@ -39,6 +39,8 @@ const (
 
 // PropertyRow is pure data describing one row of a PropertyGrid. Every
 // field is exported.
+//
+// **invariant:** a Secret row's Value is never rendered.
 type PropertyRow struct {
 	// Key is unique within the source; the key edits and actions report.
 	Key data.Key
@@ -58,6 +60,11 @@ type PropertyRow struct {
 	// ReadOnly makes a PropertyValue row show its value as text (a bool as
 	// a disabled checkbox) and build no editor.
 	ReadOnly bool
+	// Secret masks a FieldString row: the editor shows bullets, is never
+	// seeded with Value, and shows Note as its placeholder; read-only, the
+	// row shows Note, else a fixed mask. The grid never shows a secret's
+	// value.
+	Secret bool
 	// Muted paints the name in the muted label role.
 	Muted bool
 	// Toggle is the row's checkbox in the grid's toggle column; ToggleNone
