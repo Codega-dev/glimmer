@@ -336,3 +336,78 @@ func tableCells(line string) []string {
 	}
 	return cells
 }
+
+func TestEveryGateTestIsRegistered(t *testing.T) {
+	files, err := filepath.Glob("*_conformance_test.go")
+	if err != nil {
+		t.Fatalf("globbing root conformance test files: %v", err)
+	}
+	files = append(files, "conformance_test.go")
+	var unique []string
+	seenFile := map[string]bool{}
+	for _, f := range files {
+		if !seenFile[f] {
+			seenFile[f] = true
+			unique = append(unique, f)
+		}
+	}
+
+	declared := map[string]string{}
+	fset := token.NewFileSet()
+	for _, name := range unique {
+		f, err := parser.ParseFile(fset, name, nil, 0)
+		if err != nil {
+			t.Fatalf("parsing %s: %v", name, err)
+		}
+		for _, decl := range f.Decls {
+			fn, ok := decl.(*ast.FuncDecl)
+			if !ok || fn.Recv != nil || !strings.HasPrefix(fn.Name.Name, "Test") {
+				continue
+			}
+			if fn.Type.Params == nil || len(fn.Type.Params.List) != 1 {
+				continue
+			}
+			star, ok := fn.Type.Params.List[0].Type.(*ast.StarExpr)
+			if !ok {
+				continue
+			}
+			sel, ok := star.X.(*ast.SelectorExpr)
+			if !ok {
+				continue
+			}
+			pkg, ok := sel.X.(*ast.Ident)
+			if !ok || pkg.Name != "testing" || sel.Sel.Name != "T" {
+				continue
+			}
+			declared[fn.Name.Name] = name
+		}
+	}
+
+	rulesOf := map[string][]string{}
+	registered := map[string]bool{}
+	for _, r := range gateRules {
+		for _, test := range r.Tests {
+			rulesOf[test] = append(rulesOf[test], r.Name)
+			registered[test] = true
+		}
+	}
+
+	for name, file := range declared {
+		n := len(rulesOf[name])
+		if n == 0 {
+			t.Errorf("%s (%s) is in no gateRules entry", name, file)
+		} else if n > 1 {
+			t.Errorf("%s (%s) is in %d gateRules entries: %s", name, file, n, strings.Join(rulesOf[name], ", "))
+		}
+	}
+	for _, r := range gateRules {
+		for _, test := range r.Tests {
+			if _, ok := declared[test]; !ok {
+				t.Errorf("rule %q lists %s, which no root gate file declares", r.Name, test)
+			}
+		}
+	}
+	if len(declared) != len(registered) {
+		t.Errorf("root gate files declare %d tests, gateRules registers %d distinct tests", len(declared), len(registered))
+	}
+}
