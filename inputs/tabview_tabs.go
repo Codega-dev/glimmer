@@ -415,6 +415,41 @@ func (tv *TabView) TabBadge(idx int) *Badge {
 	return tv.badges[idx]
 }
 
+// SetTabBadgeCount shows a count badge on tab idx: a *Badge in the BadgeCount
+// variant with Count n, using the Badge's own default colours. An existing
+// count badge on the tab is updated in place; a non-count badge is replaced.
+// n <= 0 detaches the tab's badge (TabBadge(idx) is nil afterwards). An
+// out-of-range idx is a no-op. A count set before the tab exists is not kept:
+// write it after AddTab.
+func (tv *TabView) SetTabBadgeCount(idx, n int) {
+	if idx < 0 || idx >= len(tv.badges) {
+		return
+	}
+	if n <= 0 {
+		tv.badges[idx] = nil
+		tv.Repaint()
+		return
+	}
+	if b := tv.badges[idx]; b != nil && b.Variant == BadgeCount {
+		b.Count = n
+	} else {
+		b := NewBadge("")
+		b.SetCount(n)
+		tv.badges[idx] = b
+	}
+	tv.Repaint()
+}
+
+// TabBadgeCount returns the Count of tab idx's badge when it is a BadgeCount
+// badge, else 0 (no badge, a non-count badge, or an out-of-range idx).
+func (tv *TabView) TabBadgeCount(idx int) int {
+	b := tv.TabBadge(idx)
+	if b == nil || b.Variant != BadgeCount {
+		return 0
+	}
+	return b.Count
+}
+
 // SetTabLabel renames the tab at idx. In vertical mode the rendered
 // button text is uppercased to match the Material 3 nav-rail convention; the
 // original casing is preserved internally for tooltip fallback.
