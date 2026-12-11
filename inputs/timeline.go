@@ -43,6 +43,10 @@ const (
 // TimelineEvent is one feed entry. Pure data — no ticket/workflow fields —
 // so any consumer (tickets, audit trails) can project onto it.
 //
+// An event with a non-empty Icon draws an `*Avatar` marker filled with the
+// tone's soft colour and the glyph in its on-soft colour. An event with no
+// Icon renders exactly as today; its Tone has no effect.
+//
 // **invariant:** none — see Timeline.
 type TimelineEvent struct {
 	ID    string
@@ -461,23 +465,9 @@ func (t *Timeline) buildRow(ev TimelineEvent, sfx string, now time.Time) (row *C
 		dot.Icon = ev.Icon
 		dot.Size = t.effDotSize()
 		dot.SetMinSize(dot.Size, dot.Size)
-		if ev.Tone != ToneNeutral {
-			var colorTok theme.ColorToken
-			switch ev.Tone {
-			case ToneInfo:
-				colorTok = theme.ColorOnInfoContainer
-			case ToneSuccess:
-				colorTok = theme.ColorOnSuccessContainer
-			case ToneWarning:
-				colorTok = theme.ColorOnWarningContainer
-			case ToneError:
-				colorTok = theme.ColorOnErrorContainer
-			}
-			if colorTok != "" {
-				dot.TextColor = theme.ColorValue{Token: colorTok}
-			}
-		}
-		// ToneNeutral: keep today's text-colour tint (no override)
+		fill, _, onSoft := toneColors(theme.Active().Tokens, ev.Tone)
+		dot.Fill = theme.ColorValueForColor(fill)
+		dot.TextColor = theme.LiteralColor(onSoft)
 		row.AddChild(dot)
 	} else if ev.Kind == TimelineSystem {
 		row.AddChild(newTimelineDot(t.ID()+".dot."+sfx, t.effDotSize(), lineH))

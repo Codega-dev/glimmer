@@ -530,34 +530,23 @@ func (tt *Tree) defaultCellFor(node *TreeNode, col int) core.Widget {
 				if !f.matches(strings.TrimSpace(displayText)) {
 					continue
 				}
+				// First matching entry: use its Icon if non-empty,
+				// otherwise keep node.Icon via the fall-back below.
 				if e.Icon != "" {
 					lbl.IconName = e.Icon
 					// The entry's Color is ignored here: tones only.
-					// ToneNeutral keeps today's text-colour tint.
-					if e.Tone != ToneNeutral {
-						var colorTok theme.ColorToken
-						switch e.Tone {
-						case ToneInfo:
-							colorTok = theme.ColorOnInfoContainer
-						case ToneSuccess:
-							colorTok = theme.ColorOnSuccessContainer
-						case ToneWarning:
-							colorTok = theme.ColorOnWarningContainer
-						case ToneError:
-							colorTok = theme.ColorOnErrorContainer
-						}
-						if colorTok != "" {
-							lbl.TextColor = theme.ColorValue{Token: colorTok}
-						}
-					} else {
-						if st := tt.themedStyle(); st != nil && st.TextColor != nil {
-							c := *st.TextColor
-							lbl.SetStyle(&render.Style{TextColor: &c})
-						}
-					}
-					matchFound = true
-					break
+					// Use the shared toneColors helper so timeline and tree rules
+					// cannot drift.
+				if e.Tone != ToneNeutral {
+					_, _, onSoft := toneColors(theme.Active().Tokens, e.Tone)
+					lbl.TextColor = theme.LiteralColor(onSoft)
 				}
+					// ToneNeutral: leave TextColor zero (today's tint)
+					lbl.IconTint = true
+					lbl.IconSize = theme.Active().Tokens.Space(theme.IconUnitSm)
+				}
+				matchFound = true
+				break
 			}
 			if !matchFound {
 				// Fall back to node.Icon if no matching ValueIcons entry

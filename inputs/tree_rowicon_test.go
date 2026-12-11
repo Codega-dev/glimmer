@@ -38,6 +38,12 @@ func TestTreeRowIconLeadsRow(t *testing.T) {
 	if lblA.IconName != "check_circle" {
 		t.Fatalf("node A-001 column-0 IconName = %q, want check_circle", lblA.IconName)
 	}
+	if !lblA.IconTint {
+		t.Fatalf("node A-001 column-0 IconTint should be true (glyph tinted with text colour)")
+	}
+	if lblA.IconSize != theme.Active().Tokens.Space(theme.IconUnitSm) {
+		t.Fatalf("node A-001 column-0 IconSize = %d, want Space(IconUnitSm)=%d", lblA.IconSize, theme.Active().Tokens.Space(theme.IconUnitSm))
+	}
 	// Row B-002 (status overdue) should have error icon
 	nB := visible[1]
 	cellB := tt.cellFor(nB, 0)
@@ -47,6 +53,12 @@ func TestTreeRowIconLeadsRow(t *testing.T) {
 	}
 	if lblB.IconName != "error" {
 		t.Fatalf("node B-002 column-0 IconName = %q, want error", lblB.IconName)
+	}
+	if !lblB.IconTint {
+		t.Fatalf("node B-002 column-0 IconTint should be true (glyph tinted with text colour)")
+	}
+	if lblB.IconSize != theme.Active().Tokens.Space(theme.IconUnitSm) {
+		t.Fatalf("node B-002 column-0 IconSize = %d, want Space(IconUnitSm)=%d", lblB.IconSize, theme.Active().Tokens.Space(theme.IconUnitSm))
 	}
 	// The Status cells should be plain text labels with no icon
 	for _, n := range visible {
@@ -92,6 +104,12 @@ func TestTreeRowIconUnmatchedKeepsNodeIcon(t *testing.T) {
 	}
 	if lbl.IconName != "schedule" {
 		t.Fatalf("column-0 IconName = %q, want schedule", lbl.IconName)
+	}
+	if !lbl.IconTint {
+		t.Fatalf("column-0 IconTint should be true (glyph follows text colour)")
+	}
+	if lbl.IconSize != theme.Active().Tokens.Space(theme.IconUnitSm) {
+		t.Fatalf("column-0 IconSize = %d, want Space(IconUnitSm)=%d", lbl.IconSize, theme.Active().Tokens.Space(theme.IconUnitSm))
 	}
 	// Status cell should be plain text
 	statusCell := tt.cellFor(n, 1)
@@ -173,6 +191,12 @@ func TestTreeRowIconOnColumnZero(t *testing.T) {
 	// The icon should be check_circle (from the first RowIcon column's ValueIcons)
 	if lbl.IconName != "check_circle" {
 		t.Fatalf("column-0 IconName = %q, want check_circle", lbl.IconName)
+	}
+	if !lbl.IconTint {
+		t.Fatalf("column-0 IconTint should be true (glyph tinted with text colour)")
+	}
+	if lbl.IconSize != theme.Active().Tokens.Space(theme.IconUnitSm) {
+		t.Fatalf("column-0 IconSize = %d, want Space(IconUnitSm)=%d", lbl.IconSize, theme.Active().Tokens.Space(theme.IconUnitSm))
 	}
 	// The text should be the column's value from the record (since Field is set)
 	if lbl.Text != "paid" {
