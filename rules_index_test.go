@@ -239,7 +239,7 @@ func TestGateRulesIndex(t *testing.T) {
 			t.Fatalf("the rules.md table is missing the %s column", want)
 		}
 	}
-	i++
+	i += 2
 	var rows [][]string
 	for i < len(lines) && strings.HasPrefix(lines[i], "|") {
 		rows = append(rows, tableCells(lines[i]))
