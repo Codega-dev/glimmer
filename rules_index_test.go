@@ -196,3 +196,143 @@ var gateRules = []gateRule{
 		Backlog:  func() int { return 0 },
 	},
 }
+
+func TestGateRulesIndex(t *testing.T) {
+	seen := map[string]bool{}
+	for _, r := range gateRules {
+		if seen[r.Name] {
+			t.Errorf("rule %q registered twice", r.Name)
+		}
+		seen[r.Name] = true
+	}
+
+	data, err := os.ReadFile("docs/kb/conformance/rules.md")
+	if err != nil {
+		t.Fatalf("reading docs/kb/conformance/rules.md: %v", err)
+	}
+	lines := strings.Split(string(data), "\n")
+
+	section := -1
+	for i, l := range lines {
+		if strings.TrimSpace(l) == "## Rule index" {
+			section = i
+			break
+		}
+	}
+	if section < 0 {
+		t.Fatalf("docs/kb/conformance/rules.md has no ## Rule index line")
+	}
+
+	i := section + 1
+	for i < len(lines) && !strings.HasPrefix(lines[i], "|") {
+		i++
+	}
+	if i >= len(lines) {
+		t.Fatalf("docs/kb/conformance/rules.md has no table after ## Rule index")
+	}
+	col := map[string]int{}
+	for c, name := range tableCells(lines[i]) {
+		col[name] = c
+	}
+	for _, want := range []string{"Rule", "Severity", "Scope", "Check", "Backlog", "Page"} {
+		if _, ok := col[want]; !ok {
+			t.Fatalf("the rules.md table is missing the %s column", want)
+		}
+	}
+	i++
+	var rows [][]string
+	for i < len(lines) && strings.HasPrefix(lines[i], "|") {
+		rows = append(rows, tableCells(lines[i]))
+		i++
+	}
+
+	backticked := regexp.MustCompile("`([^`]+)`")
+	linkTarget := regexp.MustCompile(`\]\(([^)]+)\)`)
+
+	rowOf := map[string][]string{}
+	rowCount := map[string]int{}
+	for _, row := range rows {
+		name := ""
+		if m := backticked.FindStringSubmatch(row[col["Rule"]]); m != nil {
+			name = m[1]
+		}
+		if !seen[name] {
+			t.Errorf("rules.md row %q names no gateRules entry", name)
+			continue
+		}
+		rowCount[name]++
+		rowOf[name] = row
+	}
+	for name, n := range rowCount {
+		if n > 1 {
+			t.Errorf("rule %q has %d rows in docs/kb/conformance/rules.md", name, n)
+		}
+	}
+
+	for _, r := range gateRules {
+		row, ok := rowOf[r.Name]
+		if !ok {
+			t.Errorf("rule %q has no row in docs/kb/conformance/rules.md", r.Name)
+			continue
+		}
+		if got := strings.TrimSpace(row[col["Severity"]]); got != r.Severity {
+			t.Errorf("rule %q: Severity is %q in rules.md, want %q", r.Name, got, r.Severity)
+		}
+		var scopes []string
+		for _, m := range backticked.FindAllStringSubmatch(row[col["Scope"]], -1) {
+			scopes = append(scopes, m[1])
+		}
+		if got := strings.Join(scopes, ","); got != strings.Join(r.Scope, ",") {
+			t.Errorf("rule %q: Scope is %q in rules.md, want %q", r.Name, got, strings.Join(r.Scope, ","))
+		}
+		checkWant := ".:" + r.Tests[0]
+		checkGot := ""
+		if m := backticked.FindStringSubmatch(row[col["Check"]]); m != nil {
+			checkGot = m[1]
+		}
+		if checkGot != checkWant {
+			t.Errorf("rule %q: Check is %q in rules.md, want %q", r.Name, checkGot, checkWant)
+		}
+		backlogWant := "empty"
+		if r.Backlog() > 0 {
+			backlogWant = "listed"
+		}
+		if got := strings.TrimSpace(row[col["Backlog"]]); got != backlogWant {
+			t.Errorf("rule %q: Backlog is %q in rules.md, want %q", r.Name, got, backlogWant)
+		}
+		pageGot := ""
+		if m := linkTarget.FindStringSubmatch(row[col["Page"]]); m != nil {
+			pageGot = m[1]
+		}
+		if pageGot != r.Page {
+			t.Errorf("rule %q: Page is %q in rules.md, want %q", r.Name, pageGot, r.Page)
+		}
+	}
+
+	for _, r := range gateRules {
+		path := r.Page
+		if h := strings.Index(path, "#"); h >= 0 {
+			path = path[:h]
+		}
+		path = filepath.Join("docs/kb/conformance", path)
+		page, err := os.ReadFile(path)
+		if err != nil {
+			t.Errorf("rule %q: page file %s cannot be read: %v", r.Name, path, err)
+			continue
+		}
+		if !strings.Contains(string(page), "`"+r.Name+"`") {
+			t.Errorf("rule %q: %s does not name it in backticks", r.Name, path)
+		}
+	}
+}
+
+func tableCells(line string) []string {
+	line = strings.TrimSpace(line)
+	line = strings.TrimPrefix(line, "|")
+	line = strings.TrimSuffix(line, "|")
+	cells := strings.Split(line, "|")
+	for i, c := range cells {
+		cells[i] = strings.TrimSpace(c)
+	}
+	return cells
+}
