@@ -732,10 +732,14 @@ func (tt *Tree) SubscribeRowClicked(fn func(RowActivated)) func() {
 // button fired) and Row is the same cheap row snapshot the Activated signal
 // carries. A consumer wires this to a method (Row.Node gives node-level
 // access, Row.Key the DataSource identity) or to a dialog's Open, pairing it
-// with an actionRow record binding for the data-flow half.
+// with an actionRow record binding for the data-flow half. Cell names the
+// templated widget that fired the action, so a host can anchor a popover to
+// the clicked cell.
 type RowActionEvent struct {
 	Col int
 	Row RowActivated
+	// Cell is the widget that fired the action when a column's CellTemplate widget did (its Clicked or Changed) — the anchor for a popover the action opens. Nil when the action was fired from Go through FireRowAction.
+	Cell core.Widget
 }
 
 // FireRowAction records the row as the last action target (for ActionRowKey)
