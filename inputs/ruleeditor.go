@@ -56,6 +56,12 @@ type RuleEditor struct {
 	mime     string
 	tree     *Tree
 
+	// schemaName is the registered name the schema was set by — the form a
+	// glimmer file writes ("" when the schema was set as a value or never
+	// named). SetSchemaName writes it; SetSchema clears it (a value replaces
+	// a name).
+	schemaName string
+
 	// optSrc is the live value list behind the schema's refs, forwarded to
 	// every leaf Condition. Arrival never rewrites the model - SyncOptions
 	// rebuilds value segments around stored values instead.
@@ -157,15 +163,47 @@ func (e *RuleEditor) SetNode(n predicate.Node) {
 	e.refresh()
 }
 
+// SetPredicateText reseeds the tree from canonical predicate text, silently
+// (no Changed). Text that does not parse, and "", seed a blank leaf.
+func (e *RuleEditor) SetPredicateText(text string) {
+	trimmed := strings.TrimSpace(text)
+	n, err := predicate.Parse(trimmed, nil)
+	if err != nil || trimmed == "" {
+		n = predicate.Node{Op: predicate.OpEq}
+	}
+	e.SetNode(n)
+}
+
+// PredicateText returns the edited tree as canonical predicate text.
+func (e *RuleEditor) PredicateText() string { return e.Node().Canonical() }
+
 // SetSchema swaps the schema every leaf edits against, forwarding to the
 // materialized leaves; later cells build against it too. Stored leaves are
-// kept and re-checked, never rewritten.
+// kept and re-checked, never rewritten. A value replaces a name: schemaName
+// is cleared.
 func (e *RuleEditor) SetSchema(s predicate.Schema) {
 	e.schema = s
+	e.schemaName = ""
 	for _, cond := range e.live {
 		cond.SetSchema(s)
 	}
 }
+
+// SetSchemaName points the editor at a registered schema
+// (predicate.RegisterSchema), so a glimmer file can name one by text. An
+// unknown name leaves the schema and the name unchanged.
+func (e *RuleEditor) SetSchemaName(name string) {
+	s, ok := predicate.LookupSchema(name)
+	if !ok {
+		return
+	}
+	e.SetSchema(s)
+	e.schemaName = name
+}
+
+// SchemaName returns the registered name the schema was set by, "" when it
+// was set as a value or never named.
+func (e *RuleEditor) SchemaName() string { return e.schemaName }
 
 // SetOptionSource attaches the live value list behind the schema's refs,
 // forwarding to the materialized leaves; later cells pick it up at build.
