@@ -56,6 +56,8 @@ type TimelineEvent struct {
 	Body      string
 	Timestamp int64 // unix seconds; 0 omits the time from the header
 	Kind      TimelineKind
+	Icon      string
+	Tone      Tone
 }
 
 // eventLine is the one rule every variant reads an event's line by: Actor
@@ -454,7 +456,30 @@ func (t *Timeline) buildRow(ev TimelineEvent, sfx string, now time.Time) (row *C
 
 	lineH := NewLabel("", "X").Measure(render.Constraints{}).H
 	dotY = -1
-	if ev.Kind == TimelineSystem {
+	if ev.Icon != "" {
+		dot := NewAvatar(t.ID()+".dot."+sfx, timelineInitials(ev.Actor))
+		dot.Icon = ev.Icon
+		dot.Size = t.effDotSize()
+		dot.SetMinSize(dot.Size, dot.Size)
+		if ev.Tone != ToneNeutral {
+			var colorTok theme.ColorToken
+			switch ev.Tone {
+			case ToneInfo:
+				colorTok = theme.ColorOnInfoContainer
+			case ToneSuccess:
+				colorTok = theme.ColorOnSuccessContainer
+			case ToneWarning:
+				colorTok = theme.ColorOnWarningContainer
+			case ToneError:
+				colorTok = theme.ColorOnErrorContainer
+			}
+			if colorTok != "" {
+				dot.TextColor = theme.ColorValue{Token: colorTok}
+			}
+		}
+		// ToneNeutral: keep today's text-colour tint (no override)
+		row.AddChild(dot)
+	} else if ev.Kind == TimelineSystem {
 		row.AddChild(newTimelineDot(t.ID()+".dot."+sfx, t.effDotSize(), lineH))
 		dotY = lineH / 2
 	} else {

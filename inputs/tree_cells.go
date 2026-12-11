@@ -435,8 +435,11 @@ func (tt *Tree) defaultCellFor(node *TreeNode, col int) core.Widget {
 	// A matching value icon is the column's declaration too, like a template:
 	// it outranks the CellFromType hook, the dropdown hook, the bool
 	// derivation and the plain text cell below.
-	if w := tt.valueCell(node, col); w != nil {
-		return w
+	// However, when the column has RowIcon, cells draw as plain text.
+	if !(col >= 0 && col < len(tt.columns) && tt.columns[col].RowIcon) {
+		if w := tt.valueCell(node, col); w != nil {
+			return w
+		}
 	}
 	// Designer.CellFromType hook is consulted first when the column has
 	// a non-empty CellType — this is the path the Data tab uses to
@@ -515,16 +518,67 @@ func (tt *Tree) defaultCellFor(node *TreeNode, col int) core.Widget {
 	// only — the label column. Label already lays an IconName before
 	// the text and reserves the slot, so menus / file rows / icon-prefixed
 	// list items get a leading icon without a bespoke cell.
-	if col == 0 && node.Icon != "" {
-		lbl.IconName = node.Icon
-		// The rasterised glyph is a white alpha mask; without IconTint it paints
-		// white regardless of the row's text colour. Tint it so a node icon (menu
-		// leading glyph, icon-prefixed list item) follows the text.
-		lbl.IconTint = true
-		// A leading node icon reads as a caption glyph, not a standalone
-		// affordance — size it to the row's text scale (matching the tree's own
-		// chevron / delete glyphs) rather than the Label's 24dp list-item default.
-		lbl.IconSize = theme.Active().Tokens.Space(theme.IconUnitSm)
+	// However, when a column has RowIcon, the first such column's ValueIcons
+	// supply the leading icon for column-0.
+	if col == 0 {
+		rowIconCol := tt.rowIconColumn()
+		if rowIconCol >= 0 {
+			displayText := tt.cellDisplayText(node, rowIconCol)
+			matchFound := false
+			for _, e := range tt.columns[rowIconCol].ValueIcons {
+				f := ColumnFilter{Op: FilterEquals, Value: e.Value}
+				if !f.matches(strings.TrimSpace(displayText)) {
+					continue
+				}
+				if e.Icon != "" {
+					lbl.IconName = e.Icon
+					// The entry's Color is ignored here: tones only.
+					// ToneNeutral keeps today's text-colour tint.
+					if e.Tone != ToneNeutral {
+						var colorTok theme.ColorToken
+						switch e.Tone {
+						case ToneInfo:
+							colorTok = theme.ColorOnInfoContainer
+						case ToneSuccess:
+							colorTok = theme.ColorOnSuccessContainer
+						case ToneWarning:
+							colorTok = theme.ColorOnWarningContainer
+						case ToneError:
+							colorTok = theme.ColorOnErrorContainer
+						}
+						if colorTok != "" {
+							lbl.TextColor = theme.ColorValue{Token: colorTok}
+						}
+					} else {
+						if st := tt.themedStyle(); st != nil && st.TextColor != nil {
+							c := *st.TextColor
+							lbl.SetStyle(&render.Style{TextColor: &c})
+						}
+					}
+					matchFound = true
+					break
+				}
+			}
+			if !matchFound {
+				// Fall back to node.Icon if no matching ValueIcons entry
+				// or if the matching entry has an empty Icon.
+				if node.Icon != "" {
+					lbl.IconName = node.Icon
+					lbl.IconTint = true
+					lbl.IconSize = theme.Active().Tokens.Space(theme.IconUnitSm)
+				}
+			}
+		} else if node.Icon != "" {
+			lbl.IconName = node.Icon
+			// The rasterised glyph is a white alpha mask; without IconTint it paints
+			// white regardless of the row's text colour. Tint it so a node icon (menu
+			// leading glyph, icon-prefixed list item) follows the text.
+			lbl.IconTint = true
+			// A leading node icon reads as a caption glyph, not a standalone
+			// affordance — size it to the row's text scale (matching the tree's own
+			// chevron / delete glyphs) rather than the Label's 24dp list-item default.
+			lbl.IconSize = theme.Active().Tokens.Space(theme.IconUnitSm)
+		}
 	}
 	// A node with no icon in a list whose siblings carry one reserves the
 	// leading width, so every row's label starts at the same left edge.
@@ -964,4 +1018,15 @@ func (tt *Tree) dispatchCellWrite(m RowMutator, node *TreeNode, col int, text st
 		}
 	}
 	m.UpdateCell(node, col, text)
+}
+
+// rowIconColumn returns the index of the first column with RowIcon set,
+// or -1 when none of the columns have it.
+func (tt *Tree) rowIconColumn() int {
+	for i, col := range tt.columns {
+		if col.RowIcon {
+			return i
+		}
+	}
+	return -1
 }
