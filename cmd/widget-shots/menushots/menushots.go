@@ -6,9 +6,8 @@
 package menushots
 
 import (
-	"time"
-
 	"github.com/ricochet2200/glimmer/canvas"
+	"github.com/ricochet2200/glimmer/clock"
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/dispatch"
 	"github.com/ricochet2200/glimmer/inputs"
@@ -96,7 +95,7 @@ func stageSubmenu(id string, open bool, w, h int) core.Widget {
 		// opens its submenu at once.
 		rb := m.RowBounds(2)
 		d.SimulateClick(s, core.MouseButtonLeft,
-			render.ScreenPoint{X: rb.X + rb.W/2, Y: rb.Y + rb.H/2}, 0, time.Now())
+			render.ScreenPoint{X: rb.X + rb.W/2, Y: rb.Y + rb.H/2}, 0, clock.Now())
 		if m.Submenu() == nil {
 			m.OpenSubmenu(2)
 		}
