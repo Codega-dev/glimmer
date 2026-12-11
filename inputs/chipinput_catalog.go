@@ -40,12 +40,19 @@ func init() {
 			c.SetPlaceholder("Add address")
 			return c
 		},
-		Fields: append(fields, catalog.FieldSpec{
-			Name: "Placeholder", Label: "Placeholder", Type: catalog.FieldString, Default: "",
-			Doc: "Hint shown in the empty entry.",
-			Get: func(w core.Widget) any { return w.(*ChipInput).entry.Placeholder() },
-			Set: func(w core.Widget, v any) { w.(*ChipInput).SetPlaceholder(v.(string)) },
-		}),
+		Fields: append(fields,
+			catalog.FieldSpec{
+				Name: "Placeholder", Label: "Placeholder", Type: catalog.FieldString, Default: "",
+				Doc: "Hint shown in the empty entry.",
+				Get: func(w core.Widget) any { return w.(*ChipInput).entry.Placeholder() },
+				Set: func(w core.Widget, v any) { w.(*ChipInput).SetPlaceholder(v.(string)) },
+			},
+			catalog.FieldSpec{
+				Name: "Values", Label: "Chips", Type: catalog.FieldString, Default: []string(nil),
+				Doc: "The chips, in order. Blank and repeated values are dropped.",
+				Get: func(w core.Widget) any { return w.(*ChipInput).Values() },
+				Set: func(w core.Widget, v any) { w.(*ChipInput).SetValues(v.([]string)) },
+			}),
 		Features: features,
 	})
 	// The shared field variant set (Outlined default, Filled, Bare), from the
