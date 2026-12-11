@@ -1,6 +1,7 @@
 package editors
 
 import (
+	"github.com/ricochet2200/glimmer/clock"
 	"image/color"
 	"time"
 )
@@ -94,7 +95,7 @@ func (l *SharedAwarenessLog) SetLocal(a Awareness) {
 		return
 	}
 	a.UserID = l.userID
-	a.UpdatedAt = time.Now()
+	a.UpdatedAt = clock.Now()
 	l.registry.entries[l.userID] = a
 	for _, h := range l.registry.handlers {
 		if h != nil {

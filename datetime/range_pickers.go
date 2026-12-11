@@ -1,6 +1,7 @@
 package datetime
 
 import (
+	"github.com/ricochet2200/glimmer/clock"
 	"time"
 
 	"github.com/ricochet2200/glimmer/canvas"
@@ -106,11 +107,7 @@ type DateRangePicker struct {
 	// [ToolbarShortcuts]. Other modes do not read it. Set it before the
 	// first open: the rail is built from it each time the popover opens.
 	Shortcuts []PickerShortcut
-	// Now is the reference time of the shortcuts (Toolbar mode); nil means
-	// time.Now. Tests and shots pin it.
-	Now func() time.Time
-
-	tb *rangeToolbar // Toolbar: the trigger and the open popover's widgets
+	tb        *rangeToolbar // Toolbar: the trigger and the open popover's widgets
 }
 
 // NewDateRangePicker is the responsive top-level constructor (Auto).
@@ -287,7 +284,7 @@ func (p *DateRangePicker) initStatic(id string, n int, h pickerHooks[Range]) {
 	// CalendarMonthGap (24dp) separates adjacent months into clean, self-
 	// contained cards instead of butting them into one seam.
 	p.row.SetLayout(layout.NewHorizontalLayout(theme.Active().Tokens.CalendarMonthGap))
-	now := time.Now()
+	now := clock.Now()
 	for i := 0; i < n; i++ {
 		c := NewCalendar(id + "-cal" + string(rune('0'+i)))
 		c.RangeMode = true

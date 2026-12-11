@@ -1,7 +1,7 @@
 package inputs
 
 import (
-	"time"
+	"github.com/ricochet2200/glimmer/clock"
 
 	"github.com/ricochet2200/glimmer/catalog"
 	"github.com/ricochet2200/glimmer/core"
@@ -16,7 +16,7 @@ func init() {
 		Constructor: "NewGanttBar",
 		Qualifier:   "inputs",
 		New: func(id string) core.Widget {
-			return NewGanttBar(id, NewGanttTimescale(time.Now(), GanttZoomPixels(GanttZoomWeek)))
+			return NewGanttBar(id, NewGanttTimescale(clock.Now(), GanttZoomPixels(GanttZoomWeek)))
 		},
 		Fields: []catalog.FieldSpec{
 			{Name: "LabelText", Label: "Label", Type: catalog.FieldString, Default: "",

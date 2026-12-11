@@ -2,6 +2,7 @@ package datetime
 
 import (
 	"fmt"
+	"github.com/ricochet2200/glimmer/clock"
 	"image"
 	"image/color"
 	"strconv"
@@ -158,7 +159,7 @@ func NewCalendar(id string) *Calendar {
 		Views:         []CalendarView{ViewDay},
 		OpenTo:        ViewDay,
 		FixedWeekRows: 6,
-		display:       firstOfMonth(time.Now()),
+		display:       firstOfMonth(clock.Now()),
 		hoverIndex:    -1,
 	}
 	c.SetSelf(c)
@@ -492,7 +493,7 @@ func (c *Calendar) drawDayGrid(layer canvas.Surface, alpha float64) {
 	}
 	// Layout the grid.
 	cells := c.gridCells()
-	now := DateOnly(time.Now().In(c.display.Location()))
+	now := DateOnly(clock.Now().In(c.display.Location()))
 	for i, gc := range cells {
 		col := startCol + (i % 7)
 		row := i / 7
@@ -1083,7 +1084,7 @@ func firstOfMonth(t time.Time) time.Time {
 		loc = time.Local
 	}
 	if t.IsZero() {
-		t = time.Now()
+		t = clock.Now()
 	}
 	return time.Date(t.Year(), t.Month(), 1, 0, 0, 0, 0, loc)
 }

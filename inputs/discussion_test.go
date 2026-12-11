@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ricochet2200/glimmer/clock"
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
@@ -17,8 +18,8 @@ func newTestDiscussion(t *testing.T, items ...Comment) (*Discussion, *CommentSli
 	t.Helper()
 	installChatTheme(t)
 	installPopupLayer(t)
+	t.Cleanup(clock.Set(clock.Fixed(discNow)))
 	d := NewDiscussion("disc")
-	d.SetNow(func() time.Time { return discNow })
 	src := &CommentSliceSource{Items: items}
 	d.SetSource(src)
 	return d, src
