@@ -1,0 +1,155 @@
+package charts
+
+import (
+	"github.com/ricochet2200/glimmer/canvas"
+	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/inputs"
+	"github.com/ricochet2200/glimmer/render"
+	"github.com/ricochet2200/glimmer/theme"
+)
+
+// This file owns the chart's empty state: the EmptyState widget the chart
+// shows in place of its plot when a bound query returns nothing. The four
+// Empty* fields carry the same meaning they have on Tree, but the slot
+// itself is not shared: emptySlot is unexported in inputs, so the chart
+// owns an inputs.EmptyState directly (id "<id>-empty") and re-publishes its
+// action through its own publisher.
+
+// SubscribeEmptyAction registers fn to run each time the action button of
+// the chart's empty state is clicked (shown only while EmptyAction is set).
+// Returns a handle that unsubscribes fn when called.
+func (c *Chart) SubscribeEmptyAction(fn func()) func() {
+	return c.emptyAction.Subscribe(func(struct{}) { fn() })
+}
+
+// emptyStateShown reports whether the owned EmptyState fills the chart now:
+// EmptyTitle is set, the chart is bound to a source, no query is in flight
+// and the plot holds no data. An unbound chart keeps "Not connected to
+// data"; a chart still waiting on its source keeps whatever it painted
+// before. Children, Layout and Draw all read this one predicate.
+func (c *Chart) emptyStateShown() bool {
+	if c.EmptyTitle == "" {
+		return false
+	}
+	if c.source == nil {
+		return false
+	}
+	if c.loading {
+		return false
+	}
+	return c.plotEmpty()
+}
+
+// plotEmpty reports whether the plot holds no data: no resolved series
+// carries a sample. Rules are chrome rather than data, so a threshold
+// alone does not fill the plot; hidden series still hold their samples,
+// so hiding every series through the legend is not empty data.
+func (c *Chart) plotEmpty() bool {
+	for i := range c.resolved {
+		if c.resolved[i].layer.Mark == MarkRule {
+			continue
+		}
+		if c.resolved[i].len() > 0 {
+			return false
+		}
+	}
+	return true
+}
+
+// emptyStateFor returns the owned EmptyState, built on first use and
+// parented to the chart (listed by AllChildren from then on), configured
+// from the Empty* fields. Its action re-publishes as the chart's
+// EmptyAction.
+func (c *Chart) emptyStateFor() *inputs.EmptyState {
+	if c.empty == nil {
+		e := inputs.NewEmptyState(c.ID() + "-empty")
+		e.SetParent(c)
+		e.SubscribeActionClicked(func() { c.emptyAction.Publish(struct{}{}) })
+		c.empty = e
+	}
+	e := c.empty
+	if e.Icon != c.EmptyIcon {
+		e.SetIcon(c.EmptyIcon)
+	}
+	if e.Title != c.EmptyTitle {
+		e.SetTitle(c.EmptyTitle)
+	}
+	if e.Hint != c.EmptyHint {
+		e.SetHint(c.EmptyHint)
+	}
+	if e.ActionText != c.EmptyAction || e.ActionIcon != theme.IconAdd {
+		e.SetAction(c.EmptyAction, theme.IconAdd)
+	}
+	return e
+}
+
+// emptyStateRect places the EmptyState centred in the chart's bounds: at
+// its measure against the bounds width (capped to it), with any free
+// height split equally above and below.
+func (c *Chart) emptyStateRect() render.Rect {
+	e := c.emptyStateFor()
+	body := c.Bounds()
+	sz := e.Measure(render.Constraints{MaxW: body.W})
+	w := min(sz.W, body.W)
+	return render.Rect{
+		X: body.X + (body.W-w)/2,
+		Y: body.Y + max(0, body.H-sz.H)/2,
+		W: w,
+		H: sz.H,
+	}
+}
+
+// layoutEmptyState lays the EmptyState out in its slot while it is shown.
+func (c *Chart) layoutEmptyState() {
+	if !c.emptyStateShown() {
+		return
+	}
+	c.emptyStateFor().Layout(c.emptyStateRect())
+}
+
+// drawEmptyState paints the EmptyState while it is shown. It lays the
+// EmptyState out first: a host may repaint without re-laying the chart out
+// after the data settled.
+func (c *Chart) drawEmptyState(s canvas.Surface) {
+	if !c.emptyStateShown() {
+		return
+	}
+	c.layoutEmptyState()
+	c.emptyStateFor().Draw(s)
+}
+
+// Children reports the owned EmptyState, but only while it fills the chart
+// (emptyStateShown, the predicate Layout and Draw read) — so its action
+// button is clickable and focusable then and unreachable otherwise.
+func (c *Chart) Children() []core.Widget {
+	base := c.BaseWidget.Children()
+	if !c.emptyStateShown() {
+		return base
+	}
+	out := make([]core.Widget, 0, len(base)+1)
+	out = append(out, base...)
+	out = append(out, c.emptyStateFor())
+	return out
+}
+
+// AllChildren returns every widget the chart owns, whether or not it is on
+// screen now: Children lists what the dispatcher should route to, and a
+// subtree walk that stopped there would never unmount the rest. The owned
+// empty state points back at the chart as its parent, so one of those left
+// holding a theme hook keeps the chart reachable.
+//
+// **invariant:** every widget the chart builds with SetParent(c) and keeps
+// in a field is returned here. A new one that is left out is never
+// unmounted.
+func (c *Chart) AllChildren() []core.Widget {
+	children := c.Children()
+	if c.empty == nil {
+		return children
+	}
+	for _, w := range children {
+		if w == core.Widget(c.empty) {
+			return children
+		}
+	}
+	return append(append([]core.Widget(nil), children...), core.Widget(c.empty))
+}

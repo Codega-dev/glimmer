@@ -1,0 +1,885 @@
+package inputs
+
+import (
+	"image/color"
+
+	"github.com/ricochet2200/glimmer/canvas"
+	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/dispatch"
+	"github.com/ricochet2200/glimmer/render"
+	"github.com/ricochet2200/glimmer/theme"
+)
+
+// Container is a layout host that paints a styled background and arranges its
+// children inside the variant's padding. It differs from a raw core.BaseWidget
+// in that Measure / core.Layout / Draw all consult the Variant-derived style —
+// so the Material 3 padding actually pushes children inward instead of just changing the
+// painted ring. Colours/dimensions come from per-widget style fields (Fill /
+// TextColor / BorderColor / BorderWidth / Elevation) overlaid on the Variant
+// default; see resolveStyle.
+//
+// The Filled variant follows Material 3 tonal elevation: a single Elevation field drives
+// both the fill tone (theme.SurfaceAtElevation) and the drop shadow, so a raised
+// container both lightens and casts a shadow. Elevation 0 is a flat card;
+// Outlined is a flat surface with a hairline; Plain is chrome-free.
+//
+// Scrolling is a property, not a separate widget: set OverflowX / OverflowY to
+// Auto/Scroll/Hidden and the container clips overflowing content to its viewport,
+// reserves a scrollbar gutter, and accepts wheel + thumb-drag scrolling (the role
+// the former ScrollArea widget filled). OverflowVisible preserves the historical
+// unclipped, overflow-propagating behaviour. The default (OverflowDefault)
+// follows the size: an axis whose size the author fixed (SetFixedSize, so
+// Min = Max) keeps exactly that size, clips, and scrolls when its content is
+// larger; any other axis is Visible. EffectiveOverflowX / EffectiveOverflowY
+// report the mode an axis actually runs in.
+//
+// **invariant:** Measure never reports more than a positive Hints.Max on
+// either axis.
+// **invariant:** a fixed axis with Overflow Default clips and scrolls when its
+// content is larger, and reserves no gutter while the content fits.
+// **invariant:** the variant (SetVariant / Variant) is one of the declared theme.ContainerVariant
+// constants; it selects the DERIVED base appearance (fill / border / elevation /
+// padding), computed fresh each frame from live tokens so a theme edit cascades.
+// **invariant:** in source mode (SetSource with a non-nil source) the
+// container's children are exactly the loaded rows' template instances in
+// row order; the binding owns child membership until SetSource(nil, nil).
+type Container struct {
+	*core.BaseWidget
+	variant theme.ContainerVariant
+
+	// Style fields. Each overlays the colour/dimension the Variant would otherwise
+	// derive: a zero value means "follow Variant"; a set value pins that slot to a
+	// theme token or a literal. This is Container's realisation of the framework's
+	// unified "every colour/dimension a widget paints is a token-defaulted,
+	// overridable field" model — the same one Alert uses (see orDerive). It
+	// replaced the theme.ContainerStyles table: the widget now owns the values it
+	// paints, and a variant restyles by overriding these fields.
+	Fill        theme.ColorValue // surface fill (derives per Variant)
+	TextColor   theme.ColorValue // text tone (derives OnSurface)
+	BorderColor theme.ColorValue // ring colour; paints only when the border width is > 0 (derives Outline)
+	BorderWidth theme.DimValue   // ring width (derives 1 for Outlined, 0 otherwise)
+	Elevation   theme.DimValue   // Material 3 elevation: drives Filled's fill tone AND drop shadow (derives 0)
+
+	// restFill, when set (non-zero), replaces the Filled variant's elevation-0
+	// tone. Card sets it for a Filled card at rest so the card reads two ladder
+	// steps from the surface behind it (theme.Tokens.SurfaceTwoStepsFrom); a
+	// plain Container never sets it. The Fill field still wins over it.
+	restFill color.RGBA
+
+	// OverflowX / OverflowY control horizontal / vertical scrolling. NewContainer
+	// starts both at OverflowDefault, which follows the size (see
+	// EffectiveOverflowX). See the Overflow constants.
+	OverflowX, OverflowY Overflow
+
+	// createPub broadcasts the Create signal — the insert seam of a
+	// bound container, and the twin of Tree.Create. A data binding subscribes
+	// to read the composer's widgets, run the insert, then reload; a connector
+	// wires a Button's Clicked to Create(). Publishing with no subscribers is
+	// a no-op. Subscribe via SubscribeCreate. The composer itself is normally
+	// the SetTrailing slot, which is the one child a row rebuild won't sweep.
+	createPub core.Publisher[struct{}]
+
+	scroll      ScrollState
+	lastContent render.Size // natural content size from the last scrolled Layout
+	rows        *rowBinding // non-nil = source mode; see source.go
+	trailing    core.Widget // pinned last child in source mode; see SetTrailing
+
+	// authoredMin is Hints.Min as a caller last set it; publishedMin is the
+	// value Measure last wrote there. Keeping both lets each Measure re-derive
+	// the content floor from scratch — a container whose children shrank must be
+	// able to shrink again — without ever erasing a min the caller asked for.
+	// See applyContentMin.
+	authoredMin  render.Size
+	publishedMin render.Size
+}
+
+func NewContainer(id string) *Container {
+	c := &Container{
+		BaseWidget: core.NewBaseWidget(id),
+		OverflowX:  OverflowDefault,
+		OverflowY:  OverflowDefault,
+	}
+	// Children see the Container, not its embedded BaseWidget, as their
+	// Parent(), so an ancestor walk (surfaceBehind) can read its surface. A
+	// type that embeds Container (Card, the kanban lanes) re-registers itself.
+	c.SetSelf(c)
+	c.installScrollHandlers()
+	return c
+}
+
+// Variant reports the chrome shape the derived appearance follows.
+func (c *Container) Variant() theme.ContainerVariant { return c.variant }
+
+// SetVariant switches the chrome shape. Appearance is derived fresh each
+// frame, so a repaint is all it takes.
+func (c *Container) SetVariant(v theme.ContainerVariant) {
+	c.variant = v
+	c.Repaint()
+}
+
+// authoredMinNow is Hints.Min as the caller authored it, without the content
+// floor Measure publishes into it (applyContentMin): the authored base while
+// Hints.Min still holds the value Measure last published, else Hints.Min
+// itself, which a caller has written since.
+func (c *Container) authoredMinNow() render.Size {
+	if c.Hints.Min == c.publishedMin {
+		return c.authoredMin
+	}
+	return c.Hints.Min
+}
+
+// axisFixed reports whether the author fixed the container's size on one
+// axis: the authored minimum equals a positive Hints.Max there (SetFixedSize).
+// It reads the authored minimum, never the published content floor, so a
+// max-only container whose content floor reaches its cap is not mistaken for
+// a fixed one.
+func (c *Container) axisFixed(horizontal bool) bool {
+	mn := c.authoredMinNow()
+	if horizontal {
+		return c.Hints.Max.W > 0 && mn.W == c.Hints.Max.W
+	}
+	return c.Hints.Max.H > 0 && mn.H == c.Hints.Max.H
+}
+
+// effectiveOverflow resolves one axis's field: an explicit value as it is;
+// OverflowDefault as Auto on an author-fixed axis, else Visible.
+func (c *Container) effectiveOverflow(o Overflow, horizontal bool) Overflow {
+	if o != OverflowDefault {
+		return o
+	}
+	if c.axisFixed(horizontal) {
+		return OverflowAuto
+	}
+	return OverflowVisible
+}
+
+// EffectiveOverflowX is the mode the horizontal axis runs in: OverflowX when
+// it is set to anything but OverflowDefault; else OverflowAuto when the author
+// fixed the width (SetFixedSize) and OverflowVisible otherwise. Measure,
+// Layout, Draw and ExpandForPrint all read this, never the raw field.
+//
+// **invariant:** never returns OverflowDefault.
+func (c *Container) EffectiveOverflowX() Overflow { return c.effectiveOverflow(c.OverflowX, true) }
+
+// EffectiveOverflowY is EffectiveOverflowX for the vertical axis: OverflowY
+// when set, else OverflowAuto on an author-fixed height, else OverflowVisible.
+//
+// **invariant:** never returns OverflowDefault.
+func (c *Container) EffectiveOverflowY() Overflow { return c.effectiveOverflow(c.OverflowY, false) }
+
+// derivedX / derivedY report whether the axis's Auto came from
+// OverflowDefault rather than from the author. A derived Auto fits before it
+// scrolls: its content is measured bounded on the axis, and its gutter is
+// reserved only while the content is larger than the viewport.
+func (c *Container) derivedX() bool { return c.OverflowX == OverflowDefault && c.axisFixed(true) }
+func (c *Container) derivedY() bool { return c.OverflowY == OverflowDefault && c.axisFixed(false) }
+
+// absorbsAny reports whether either axis clips + absorbs overflow.
+func (c *Container) absorbsAny() bool {
+	return c.EffectiveOverflowX().absorbs() || c.EffectiveOverflowY().absorbs()
+}
+
+// scrollsAny reports whether either axis is interactively scrollable.
+func (c *Container) scrollsAny() bool {
+	return c.EffectiveOverflowX().scrolls() || c.EffectiveOverflowY().scrolls()
+}
+
+// ScrollsX reports whether horizontal overflow is interactively scrollable
+// (effective mode Auto/Scroll, including a fixed width left at Default):
+// content past the viewport's left/right edge is reachable by scrolling, not
+// clipped away. Exported so layout checkers (pagecheck) can tell a scrollable
+// overflow from a real containment violation without re-implementing the
+// overflow vocabulary.
+func (c *Container) ScrollsX() bool { return c.EffectiveOverflowX().scrolls() }
+
+// ScrollsY reports whether vertical overflow is interactively scrollable
+// (effective mode Auto/Scroll, including a fixed height left at Default):
+// content past the viewport's top/bottom edge is reachable by scrolling, not
+// clipped away.
+func (c *Container) ScrollsY() bool { return c.EffectiveOverflowY().scrolls() }
+
+// installScrollHandlers wires wheel + thumb-drag input into the embedded
+// ScrollState. The handlers no-op unless an axis is interactively scrollable, so
+// a plain (OverflowVisible) Container behaves exactly as before.
+func (c *Container) installScrollHandlers() {
+	c.OnWheel = func(ev *core.WheelEvent) {
+		if !c.scrollsAny() {
+			return
+		}
+		step := theme.Active().Tokens.Space(theme.ScrollStepUnits)
+		if c.scroll.Wheel(ev.DX, ev.DY, step) {
+			c.relayoutScrolled()
+			ev.Handled = true // consumed; otherwise it bubbles to an outer scroll
+		}
+	}
+	c.OnMouseDown = func(ev *core.MouseEvent) {
+		if !c.scrollsAny() || ev.Button != core.MouseButtonLeft {
+			return
+		}
+		if c.scroll.PressInGutter(ev.Pos) {
+			c.relayoutScrolled()
+			dispatch.CaptureMouse(c)
+			ev.Handled = true
+		}
+	}
+	c.OnMouseUp = func(ev *core.MouseEvent) {
+		if ev.Button == core.MouseButtonLeft && c.scroll.Dragging() {
+			c.scroll.EndDrag()
+			dispatch.ReleaseMouseFor(c)
+		}
+	}
+	c.OnMouseMove = func(ev *core.MouseMoveEvent) {
+		if c.scroll.Dragging() {
+			// A button release that arrived as a move (no routed MouseUp) still
+			// ends the drag AND must release capture, or every later event keeps
+			// routing here and the rest of the UI freezes.
+			if !ev.Buttons.IsPressed(core.MouseButtonLeft) {
+				c.scroll.EndDrag()
+				dispatch.ReleaseMouseFor(c)
+				return
+			}
+			if c.scroll.DragTo(ev.Pos) {
+				c.relayoutScrolled()
+			}
+			return
+		}
+		if c.scrollsAny() && c.scroll.Hover(ev.Pos) {
+			c.RepaintSelf()
+		}
+	}
+	c.OnHover = func(ev *core.HoverEvent) {
+		if !ev.Entered && c.scroll.ClearHover() {
+			c.RepaintSelf()
+		}
+	}
+}
+
+// relayoutScrolled re-arranges children at the current scroll offset and repaints.
+func (c *Container) relayoutScrolled() {
+	c.Layout(c.Bounds())
+	c.Repaint()
+}
+
+// ScrollOffset returns the current scroll offset in pixels (x, y).
+func (c *Container) ScrollOffset() (x, y int) { return c.scroll.OffsetX, c.scroll.OffsetY }
+
+// ScrollTo sets the scroll offset in pixels, clamps it to the scrollable range,
+// and re-arranges. Components for an OverflowVisible axis have no effect.
+func (c *Container) ScrollTo(x, y int) {
+	c.scroll.OffsetX, c.scroll.OffsetY = x, y
+	c.scroll.Clamp()
+	c.scroll.noteScrolled()
+	c.relayoutScrolled()
+}
+
+// SetFollowEnd turns follow-end on or off for vertical scrolling (off by
+// default). While on and the view is at the end, content growth keeps the view
+// at the end in the same layout pass; scrolling away from the end (wheel,
+// thumb drag, track click, ScrollTo) releases it and scrolling back re-engages
+// it. Turning it on engages it. It is behaviour a host sets, not a layout
+// property, so it has no catalog field.
+func (c *Container) SetFollowEnd(on bool) {
+	c.scroll.SetFollowEnd(on)
+	c.relayoutScrolled()
+}
+
+// FollowEnd reports whether follow-end mode is on.
+func (c *Container) FollowEnd() bool { return c.scroll.FollowEnd() }
+
+// containerAppearance is the Variant-derived base look before any style-field
+// override: text tone, border width, resting elevation, and padding (px). The
+// surface FILL is derived separately (variantFill) because the Filled variant's
+// tone tracks the RESOLVED elevation — which the Elevation field may override —
+// so it can't be pinned per-variant here. Border COLOUR is always Outline (it
+// paints only when the width is > 0). Colours read live tokens so a theme edit
+// cascades — this replaced the theme.ContainerStyles table.
+func (c *Container) containerAppearance() (text color.RGBA, borderW, elevation, pad int) {
+	tok := theme.Active().Tokens
+	p := tok.Space(theme.InsetUnitLg)
+	switch c.variant {
+	case theme.ContainerOutlined:
+		// conformance:ignore custom-spacing Outlined hairline ring is fixed at 1px by design
+		return tok.OnSurface, 1, 0, p
+	case theme.ContainerPlain:
+		// Chrome-free layout host: no border/elevation/padding.
+		return tok.OnSurface, 0, 0, 0
+	default: // ContainerFilled
+		return tok.OnSurface, 0, 0, p
+	}
+}
+
+// variantFill is the Variant-derived surface fill at the given RESOLVED elevation.
+// Filled climbs the tonal-elevation ladder (theme.SurfaceAtElevation) so a raised
+// container also reads lighter; Outlined sits on the flat resting Surface; Plain
+// is transparent (chrome-free layout host). A Filled container at elevation 0
+// with restFill set (a Filled Card) paints restFill instead.
+func (c *Container) variantFill(elevation int) color.RGBA {
+	tok := theme.Active().Tokens
+	switch c.variant {
+	case theme.ContainerPlain:
+		return color.RGBA{}
+	case theme.ContainerOutlined:
+		return tok.Surface
+	default: // ContainerFilled
+		if elevation <= 0 && c.restFill != (color.RGBA{}) {
+			return c.restFill
+		}
+		return tok.SurfaceAtElevation(elevation)
+	}
+}
+
+// surfaceToner is a paper that can say what tone it paints behind its
+// descendants. ok is false when it paints nothing opaque (a Plain container,
+// a translucent fill), so the walk looks further up. Container implements it
+// (and so does Card, which embeds one); other papers can join without a type
+// switch in surfaceBehind.
+type surfaceToner interface {
+	surfaceTone() (color.RGBA, bool)
+}
+
+// surfaceTone reports the container's resolved fill when it is opaque.
+func (c *Container) surfaceTone() (color.RGBA, bool) {
+	f := c.EffectiveFill()
+	return f, f.A == 0xff
+}
+
+// surfaceBehind is the surface tone w sits on: the resolved fill of the first
+// ancestor that paints an opaque surface (a Container, or a Card through the
+// Container it embeds). With no such ancestor it is the ground
+// (SurfaceDim), which is what every canvas and page paints.
+//
+// Dialog does not join the walk: a card inside a dialog steps from the ground,
+// which still differs from the dialog's SurfaceHigh paper.
+func surfaceBehind(w core.Widget) color.RGBA {
+	for p := w.Parent(); p != nil; p = p.Parent() {
+		if st, ok := p.(surfaceToner); ok {
+			if c, opaque := st.surfaceTone(); opaque {
+				return c
+			}
+		}
+	}
+	return theme.Active().Tokens.SurfaceDim
+}
+
+// resolvedElevation is the elevation the container actually paints with: the
+// Elevation override when set, else the Variant's resting level (0). Both the
+// fill tone and the drop shadow read from it.
+func (c *Container) resolvedElevation() int {
+	_, _, baseElev, _ := c.containerAppearance()
+	if !c.Elevation.IsZero() {
+		return c.Elevation.Resolve(theme.Active().Tokens)
+	}
+	return baseElev
+}
+
+// resolveStyle builds the render.Style Draw / Measure / Layout paint and space
+// with: the Variant-derived appearance, each slot overlaid by its style field
+// when set, then merged under any per-instance render.Style (SetStyle still wins,
+// for the legacy node.Props["style"] path during the transition).
+func (c *Container) resolveStyle() *render.Style {
+	tok := theme.Active().Tokens
+	text, borderW, _, pad := c.containerAppearance()
+
+	width := borderW
+	if !c.BorderWidth.IsZero() {
+		width = c.BorderWidth.Resolve(tok)
+	}
+	elev := c.resolvedElevation()
+	fillC := c.Fill.Or(c.variantFill(elev))
+	textC := c.TextColor.Or(text)
+	st := &render.Style{
+		BackgroundColor: &fillC,
+		TextColor:       &textC,
+		BorderWidth:     width,
+		Elevation:       elev,
+		Padding:         render.Box{Left: pad, Top: pad, Right: pad, Bottom: pad},
+	}
+	if width > 0 {
+		bc := c.BorderColor.Or(tok.Outline)
+		st.BorderColor = &bc
+	}
+	return c.ResolveStyle(st)
+}
+
+// EffectivePadding is the padding the container lays its children out with — the
+// Variant-derived padding overlaid by any per-instance style. The container owns
+// its padding now (it is not on the widget's Style() nor in a theme table), so a
+// consumer that needs it — the host canvas computing drop zones — reads it
+// here rather than guessing from theme.Container.Default.
+func (c *Container) EffectivePadding() render.Box {
+	return c.resolveStyle().Padding
+}
+
+// EffectiveFill is the background colour the container actually paints — the
+// Fill override when set, else the Variant-derived surface fill (transparent
+// for ContainerPlain). Exposed for the same reason as EffectivePadding: a
+// consumer needs the resolved value, not the raw Fill field, which is zero
+// while the container follows its Variant. The conformance page-checker reads
+// it to tell whether a nested container repeats its parent's background.
+func (c *Container) EffectiveFill() color.RGBA {
+	if st := c.resolveStyle(); st.BackgroundColor != nil {
+		return *st.BackgroundColor
+	}
+	return color.RGBA{}
+}
+
+// The eff* accessors report each style slot's EFFECTIVE authored value — the
+// override when set, else the Variant-derived value recovered as a theme token.
+// They back the catalog Get closures so the Variants editor / property panel always
+// show a concrete, token-bound value (never a blank) even while the field is
+// unset; editing one writes an override. Mirrors Alert's eff* accessors.
+func (c *Container) effFill() theme.ColorValue {
+	if !c.Fill.IsZero() {
+		return c.Fill
+	}
+	return theme.ColorValueForColor(c.variantFill(c.resolvedElevation()))
+}
+
+func (c *Container) effText() theme.ColorValue {
+	if !c.TextColor.IsZero() {
+		return c.TextColor
+	}
+	text, _, _, _ := c.containerAppearance()
+	return theme.ColorValueForColor(text)
+}
+
+func (c *Container) effBorderColor() theme.ColorValue {
+	if !c.BorderColor.IsZero() {
+		return c.BorderColor
+	}
+	return theme.ColorValueForColor(theme.Active().Tokens.Outline)
+}
+
+func (c *Container) effBorderWidth() theme.DimValue {
+	if !c.BorderWidth.IsZero() {
+		return c.BorderWidth
+	}
+	_, bw, _, _ := c.containerAppearance()
+	return theme.DimValue{Literal: bw}
+}
+
+func (c *Container) effElevation() theme.DimValue {
+	if !c.Elevation.IsZero() {
+		return c.Elevation
+	}
+	_, _, elev, _ := c.containerAppearance()
+	return theme.DimValue{Literal: elev}
+}
+
+// Measure overrides core.BaseWidget.Measure so the container's natural size
+// includes the themed padding. core.BaseWidget reads only b.Style().Padding,
+// which skips the theme — meaning a theme-defined padding never grew
+// the parent and children butted up against the parent's outer edge.
+//
+// The container also propagates its children's intrinsic minimum upward:
+// if children (after clampSize already enforced their own Hints.Min)
+// produced a content size larger than the constraint's MaxW/MaxH would
+// allow, the container reports the natural content size rather than the
+// clamped one on every axis whose effective mode does not absorb overflow
+// (Visible). That lets a descendant's Hints.Min reach all the way up
+// through nested containers to whichever ancestor can actually grow
+// (or, when no one can, leaves the overflow visible so the user notices
+// the panel is too narrow rather than getting silently squashed fields).
+// The put-back never passes a positive Hints.Max: a fixed or capped axis
+// keeps its size whatever the mode, so a fixed 240 x 140 box holding 248px
+// of content reports 240 x 140 — in a row too, where its siblings stretch to
+// the row's height and would otherwise take the 248.
+//
+// An axis left at OverflowDefault whose size the author fixed runs as a
+// derived Auto (EffectiveOverflowY) that fits before it scrolls: its content
+// is measured bounded at the box, and the scrollbar gutter is added to the
+// report only when the content is larger than the box on that axis (the
+// vertical gutter widens an unfixed width; a fixed width keeps its size). An
+// explicit Auto / Scroll reserves the gutter up front, as it always has.
+//
+// Measure also gives the container an INTRINSIC minimum of its own, aggregated
+// from its children through the layout engine (Layout.MinSize) and grown by the
+// themed padding. A parent layout's shrink pass takes space only from stretch
+// children, each clamped at its Hints.Min, so this is the floor a stretch
+// container may be squeezed to; a non-stretch container keeps its natural size
+// and is never squeezed at all. Without it a stretch container reported
+// Hints.Min = 0, so the shrink pass had nothing to clamp against and could
+// squeeze it to nothing; its own child then took the squeezed size through
+// cross-axis stretch and ended up far below the min it owns. A container owns
+// its size hints like any other widget (CLAUDE.md), and what it needs is what
+// its content needs.
+//
+// **invariant:** Measure never reports more than a positive Hints.Max on
+// either axis.
+// **invariant:** a fixed axis with Overflow Default clips and scrolls when its
+// content is larger, and reserves no gutter while the content fits.
+func (c *Container) Measure(con render.Constraints) render.Size {
+	ex, ey := c.EffectiveOverflowX(), c.EffectiveOverflowY()
+	natural := render.Size{}
+	if c.LayoutEngine() != nil {
+		st := c.resolveStyle()
+		// Measure children within our own capped width (see BaseWidget.Measure):
+		// a fixed/max-width container laid out narrower than the incoming
+		// constraint must compute a wrapping child's height at the width it
+		// actually gets, or the height is too short and content clips.
+		if mx := c.Hints.Max.W; mx > 0 && (con.MaxW <= 0 || mx < con.MaxW) {
+			con.MaxW = mx
+		}
+		inner := core.DeductPadding(con, st.Padding)
+		dx, dy := c.derivedX(), c.derivedY()
+		// A derived Auto measures its content bounded at the box on that axis,
+		// the viewport layoutScrolled will give it.
+		if dy {
+			mh := core.DeductPadding(render.Constraints{MaxH: c.Hints.Max.H}, st.Padding).MaxH
+			if inner.MaxH <= 0 || mh < inner.MaxH {
+				inner.MaxH = mh
+			}
+		}
+		// Content wraps inside the viewport, which the scrollbar gutters of
+		// scrollable axes narrow (layoutScrolled), so measure at that width. An
+		// explicit Auto / Scroll reserves its gutter up front; a derived Auto
+		// only once its content overflows (below).
+		barW := theme.Active().Tokens.Space(theme.ScrollbarUnits)
+		gutterY := ey.scrolls() && !dy
+		gutterX := ex.scrolls() && !dx
+		if gutterY && inner.MaxW > 0 {
+			inner.MaxW = max(0, inner.MaxW-barW)
+		}
+		if gutterX && inner.MaxH > 0 {
+			inner.MaxH = max(0, inner.MaxH-barW)
+		}
+		kids := c.LayoutInputs()
+		sz := c.LayoutEngine().Measure(kids, inner)
+		padW, padH := st.Padding.Left+st.Padding.Right, st.Padding.Top+st.Padding.Bottom
+		// Fit before scroll: the derived gutter appears only when the content is
+		// larger than the box, and the content is measured again inside it (Y
+		// first, then X, as layoutScrolled does).
+		for range 2 {
+			if dy && !gutterY && sz.H+padH > c.Hints.Max.H {
+				gutterY = true
+				if inner.MaxW > 0 {
+					inner.MaxW = max(0, inner.MaxW-barW)
+					sz = c.LayoutEngine().Measure(kids, inner)
+				}
+			}
+			if dx && !gutterX && sz.W+padW > c.Hints.Max.W {
+				gutterX = true
+				if inner.MaxH > 0 {
+					inner.MaxH = max(0, inner.MaxH-barW)
+					sz = c.LayoutEngine().Measure(kids, inner)
+				}
+			}
+		}
+		natural = sz.Add(st.Padding)
+		if gutterY {
+			natural.W += barW
+		}
+		if gutterX {
+			natural.H += barW
+		}
+		// After Measure, not before: children that derive their own min during
+		// Measure (ComboBox, TextInput, nested Containers) have only just
+		// published it.
+		c.applyContentMin(c.LayoutEngine().MinSize(kids).Add(st.Padding))
+	}
+	result := c.ClampToHints(natural, con)
+	// A scrollable / clipping axis ABSORBS its overflow — report the viewport
+	// (clamped) size and keep the excess inside, rather than propagating the
+	// natural extent up to an ancestor that would grow to fit it.
+	if !ex.absorbs() && natural.W > result.W {
+		result.W = natural.W
+	}
+	if !ey.absorbs() && natural.H > result.H {
+		result.H = natural.H
+	}
+	// Whatever the mode, an authored Max is the ceiling: the put-back above
+	// restores a descendant's floor only up to it.
+	if mx := c.Hints.Max.W; mx > 0 && result.W > mx {
+		result.W = mx
+	}
+	if mx := c.Hints.Max.H; mx > 0 && result.H > mx {
+		result.H = mx
+	}
+	return result
+}
+
+// applyContentMin republishes Hints.Min as the larger of the caller's own
+// minimum and the floor content demands. It re-derives rather than ratchets:
+// flooring Hints.Min in place would leave a container that once held tall
+// content unable to shrink after the content went away, so the derived part is
+// recomputed each pass from the authored base.
+//
+// Hints is an exported field that callers (and the host) write directly, so
+// an external write is detected by Hints.Min having moved since the value this
+// method last published, rather than by intercepting a setter.
+//
+// An axis whose effective mode absorbs its overflow keeps the content floor to
+// itself — a scrolling container's whole job is to be smaller than its
+// content — and a derived floor never pushes past an authored Max, which
+// would defeat a fixed size (SetFixedSize pins Min == Max).
+//
+// **invariant:** the published Hints.Min never exceeds a positive Hints.Max
+// unless the caller authored it so, and it never decides whether an axis is
+// fixed: axisFixed reads the authored base, so a max-only container whose
+// content floor reaches its cap keeps the same effective mode every pass.
+func (c *Container) applyContentMin(content render.Size) {
+	ex, ey := c.EffectiveOverflowX(), c.EffectiveOverflowY()
+	if c.Hints.Min != c.publishedMin {
+		c.authoredMin = c.Hints.Min
+	}
+	out := c.authoredMin
+	if !ex.absorbs() {
+		w := content.W
+		if mx := c.Hints.Max.W; mx > 0 && w > mx {
+			w = mx
+		}
+		if w > out.W {
+			out.W = w
+		}
+	}
+	if !ey.absorbs() {
+		h := content.H
+		if mx := c.Hints.Max.H; mx > 0 && h > mx {
+			h = mx
+		}
+		if h > out.H {
+			out.H = h
+		}
+	}
+	c.Hints.Min = out
+	c.publishedMin = out
+}
+
+// core.Layout overrides core.BaseWidget.Layout for the same reason: it has to
+// arrange children inside the themed padding, not the explicit-style
+// padding only. With this in place, dropping a child into a Container
+// leaves a visible padding rim where the parent can still be clicked.
+func (c *Container) Layout(r render.Rect) {
+	// SetBounds marks the repaint, and only when the rect actually moved. The
+	// unconditional RepaintSelf() that used to sit here was redundant
+	// back when SetBounds always dirtied; kept after that changed, it would have
+	// re-rasterised every container on every layout pass — once per frame under a
+	// host like ebiten, whose Game.Layout runs per tick.
+	c.SetBounds(r)
+	st := c.resolveStyle()
+	inner := render.Rect{
+		X: r.X + st.Padding.Left,
+		Y: r.Y + st.Padding.Top,
+		W: max(0, r.W-st.Padding.Left-st.Padding.Right),
+		H: max(0, r.H-st.Padding.Top-st.Padding.Bottom),
+	}
+	if c.absorbsAny() {
+		c.layoutScrolled(inner)
+	} else {
+		c.arrange(inner)
+	}
+	// Collapse hidden children so their stale bounds don't linger or leak layout
+	// space (mirrors BaseWidget.Layout). VisibleChildren already drops them from
+	// the arrange paths above; this parks their bounds at zero.
+	core.CollapseHiddenBounds(c.Children(), r)
+}
+
+// arrange lays children out within area using the attached layout engine, or a
+// stacked-top-left fallback when none is set.
+func (c *Container) arrange(area render.Rect) {
+	if c.LayoutEngine() != nil {
+		c.LayoutEngine().Arrange(c.LayoutInputs(), area)
+		return
+	}
+	y := area.Y
+	for _, ch := range core.VisibleChildren(c.Children()) {
+		sz := ch.Measure(render.Constraints{MinW: 0, MinH: 0, MaxW: area.W, MaxH: area.H})
+		ch.Layout(render.Rect{X: area.X, Y: y, W: sz.W, H: sz.H})
+		y += sz.H
+	}
+}
+
+// measureContent returns the children's natural content extent within the
+// viewport. An axis whose explicit mode absorbs is measured unbounded so
+// scrollable content can exceed the viewport; a derived Auto (OverflowDefault
+// on a fixed axis) is measured bounded at the viewport, so content that can
+// fit the box (a wrapping Label) does, and only content whose floor is larger
+// than the box overflows it.
+func (c *Container) measureContent(vp render.Rect) render.Size {
+	unboundedX := c.EffectiveOverflowX().absorbs() && !c.derivedX()
+	unboundedY := c.EffectiveOverflowY().absorbs() && !c.derivedY()
+	if c.LayoutEngine() != nil {
+		con := render.Constraints{MaxW: vp.W, MaxH: vp.H}
+		if unboundedX {
+			con.MaxW = 0
+		}
+		if unboundedY {
+			con.MaxH = 0
+		}
+		return c.LayoutEngine().Measure(c.LayoutInputs(), con)
+	}
+	w, h := 0, 0
+	mw := vp.W
+	if unboundedX {
+		mw = 0
+	}
+	for _, ch := range core.VisibleChildren(c.Children()) {
+		sz := ch.Measure(render.Constraints{MaxW: mw})
+		if sz.W > w {
+			w = sz.W
+		}
+		h += sz.H
+	}
+	return render.Size{W: w, H: h}
+}
+
+// layoutScrolled arranges children into a virtual content rect translated by the
+// scroll offset, reserving scrollbar gutters and updating the ScrollState.
+//
+// An explicit Auto / Scroll reserves its gutter whether or not the bar shows.
+// A derived Auto (OverflowDefault on a fixed axis) fits before it scrolls: the
+// content is measured once without the gutter and, when it is taller than the
+// viewport, the viewport is narrowed by the vertical gutter and the content
+// measured again; then the horizontal axis the same way.
+func (c *Container) layoutScrolled(inner render.Rect) {
+	ex, ey := c.EffectiveOverflowX(), c.EffectiveOverflowY()
+	dx, dy := c.derivedX(), c.derivedY()
+	barW := theme.Active().Tokens.Space(theme.ScrollbarUnits)
+	// Reserve a gutter for interactively-scrollable axes (Auto/Scroll). Hidden
+	// clips but shows no bar, so it reserves nothing.
+	vp := inner
+	gutterY := ey.scrolls() && !dy
+	gutterX := ex.scrolls() && !dx
+	if gutterY {
+		vp.W = max(0, vp.W-barW)
+	}
+	if gutterX {
+		vp.H = max(0, vp.H-barW)
+	}
+	content := c.measureContent(vp)
+	for range 2 {
+		if dy && !gutterY && content.H > vp.H {
+			gutterY = true
+			vp.W = max(0, vp.W-barW)
+			content = c.measureContent(vp)
+		}
+		if dx && !gutterX && content.W > vp.W {
+			gutterX = true
+			vp.H = max(0, vp.H-barW)
+			content = c.measureContent(vp)
+		}
+	}
+	c.lastContent = content
+	// Virtual extent: grow only on absorbed axes that overflow.
+	cw, ch := vp.W, vp.H
+	if ex.absorbs() && content.W > cw {
+		cw = content.W
+	}
+	if ey.absorbs() && content.H > ch {
+		ch = content.H
+	}
+	showY := ey == OverflowScroll || (ey == OverflowAuto && ch > vp.H)
+	showX := ex == OverflowScroll || (ex == OverflowAuto && cw > vp.W)
+	c.scroll.SetMetrics(vp, render.Size{W: cw, H: ch}, barW, showX, showY)
+	area := render.Rect{X: vp.X - c.scroll.OffsetX, Y: vp.Y - c.scroll.OffsetY, W: cw, H: ch}
+	if c.LayoutEngine() != nil {
+		c.LayoutEngine().Arrange(c.LayoutInputs(), area)
+		return
+	}
+	// No layout engine: stack children along the scroll axis and FILL the cross
+	// axis to the viewport — matching the former ScrollArea, which laid its single
+	// content child at the viewport's cross extent so the content stretches across
+	// the panel instead of collapsing to its natural width.
+	horizontal := ex.absorbs() && !ey.absorbs()
+	x, y := area.X, area.Y
+	for _, ch := range core.VisibleChildren(c.Children()) {
+		sz := ch.Measure(render.Constraints{MaxW: area.W, MaxH: area.H})
+		if horizontal {
+			ch.Layout(render.Rect{X: x, Y: area.Y, W: sz.W, H: area.H})
+			x += sz.W
+		} else {
+			ch.Layout(render.Rect{X: area.X, Y: y, W: area.W, H: sz.H})
+			y += sz.H
+		}
+	}
+}
+
+// Draw paints the container: the elevation shadow straight onto s, the
+// background and border through the cached self layer, then the children
+// clipped to the viewport, the scrollbars, and the resize handle. A style
+// which paints no background and no border costs no layer: any held layer is
+// dropped and DrawCachedSelf is skipped.
+//
+// **invariant:** the painted background and border come from resolveStyle
+// (the Variant-derived appearance overlaid by the style fields and any
+// per-instance style); a style which paints nothing costs no layer.
+func (c *Container) Draw(s canvas.Surface) {
+	st := c.resolveStyle()
+	w, h := c.Bounds().W, c.Bounds().H
+	// Soft role: the corner radius is derived from the container's size rather
+	// than the style-table value, so two same-size panels match and a small
+	// panel rounds less than a large one.
+	shaped := *st
+	shaped.BorderRadius = theme.ShapeRadius(c.Shape(), w, h)
+	if shaped.Elevation > 0 {
+		// Drawn straight to the surface, not the cached self layer: that layer is
+		// clipped to the widget bounds and can't hold an outset shadow. Passing the
+		// resolved radius keeps the shadow following the rounded corners. Mirrors
+		// Button.Draw. Filled derives its raised fill tone from the same elevation.
+		render.DrawElevationShadowRounded(s, c.Bounds(), shaped.BorderRadius, shaped.Elevation)
+	}
+	if shaped.PaintsBackgroundBorder() {
+		c.DrawCachedSelf(s, func(layer canvas.Surface) {
+			render.DrawBackgroundBorder(layer, &shaped, render.Rect{X: 0, Y: 0, W: w, H: h})
+		})
+	} else {
+		c.DropCachedSelf()
+	}
+	clip := c.Bounds()
+	if c.absorbsAny() {
+		// Content (e.g. a Tree/List) may have grown between frames; re-run layout
+		// so the new extent is reachable and the scrollbar reflects it.
+		if c.measureContent(c.scroll.viewport) != c.lastContent {
+			c.Layout(c.Bounds())
+		}
+		clip = c.scroll.viewport // exclude the gutter so content can't paint under the bar
+	}
+	core.DrawChildrenClipped(s, clip, c.Children())
+	if c.scrollsAny() {
+		c.scroll.DrawScrollbars(s)
+	}
+	if c.Resizable {
+		render.DrawRuntimeResizeHandle(s, c.Bounds(), theme.Active().Tokens.Primary)
+	}
+}
+
+// SetContent makes w the container's only child. It is how a host places a
+// widget it knows only at runtime into a Container declared in Build: the
+// Container keeps its place, its style and its id in the document, and the
+// host swaps what it holds. Rows go through SetSource instead, and a choice
+// among widgets known when Build runs is declared there, the default visible
+// and the rest hidden, with code toggling visibility.
+//
+// **invariant:** after SetContent(w) with a non-nil w, w is the container's
+// only child. Every earlier child is removed through RemoveChild, so each is
+// unmounted and unparented exactly as RemoveChild does it.
+// **invariant:** SetContent(nil) leaves the container with no children.
+// **invariant:** SetContent(w) when w is already the only child changes
+// nothing: no remove, no unmount, no repaint. SetContent(nil) on an empty
+// container likewise changes nothing.
+// **invariant:** w is added through AddChild, so its parent link, history and
+// the repaint that requests layout are the ones AddChild gives. A type that
+// routes its children elsewhere (Card's body) routes SetContent there too.
+// **invariant:** SetContent ends source mode: a SetSource binding is torn
+// down and a SetTrailing pin is cleared, since the container now holds
+// exactly w.
+func (c *Container) SetContent(w core.Widget) {
+	kids := c.Base().Children()
+	if c.rows == nil {
+		if w == nil && len(kids) == 0 {
+			return
+		}
+		if w != nil && len(kids) == 1 && kids[0] == w {
+			return
+		}
+	}
+	if c.rows != nil {
+		c.rows.teardown()
+		c.rows = nil
+	}
+	c.trailing = nil
+	c.removeAllChildren()
+	if w != nil {
+		c.AddChild(w)
+	}
+}

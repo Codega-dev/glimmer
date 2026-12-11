@@ -1,0 +1,257 @@
+# Tree
+
+Part of `inputs` — package overview: [../index.md](../index.md).
+
+A multi-column hierarchical data grid. `NewTree(id)`.
+
+**Variants (`TreeVariant`):**
+- `TreeGrid` (default) — hierarchical: rows nest with expand/collapse carets (MUI DataGrid).
+- `TreeTable` — flat multi-column grid, no carets, root hidden (MUI Table); build via `NewTable(id)`.
+- `TreeList` — flat single-column list, one stretch column, no header (MUI List); build via `NewList(id)`.
+
+**Use when:** displaying tabular or nested data. Tree is rich — key capabilities:
+per-column layout via `TreeColumn` (`Sizing` — Auto / Content / Fixed / Stretch
+— plus `Flex`, `MinWidth`, `MaxWidth`, `Sortable`, `Resizable`, `Align`,
+`FilterKind`, `ValueIcons`, `TextParts`); a `CellFor` builder for arbitrary cell widgets
+(or `SetCellFor` for the single-column List); row selection; inline cell editing;
+column header menus; and a pluggable `DataSource` for windowed, async,
+change-notifying data (vs. the eager `Root`/`Children` mode). `NewTable` and
+`NewList` are the flat/single-column presets; `TableFromSlice` / `ListFromSlice`
+build one over a typed `SliceSource[T]`.
+
+## Data sources
+
+A tree with no source renders its eager `Root`/`Children` node graph.
+`SetSource` switches it to a `DataSource` (`data.PagedSource[Row]` plus
+`Columns()`): windowed async pages, change broadcasts, and selection
+preserved by stable row keys across reloads. Three kinds exist:
+
+- **`SliceSource[T]`** — in-memory items with `Key`/`Row` shapers (and an
+  optional `Kids` hierarchy walker). Mutators publish deltas; bulk edits go
+  through `Reload()`.
+- **`FuncSource[T]`** — rows computed on demand by a `Fetch` function.
+  `Reload()` re-invokes it, so polling or invalidation-driven data needs no
+  manual rebinding.
+- **Query sources** — server-backed lists (e.g. a host's GraphQL source);
+  the framework defines only the interface, backends live with consumers.
+  `FilterSource` wraps any source with row clauses.
+
+Prefer a source over hand-built nodes for anything that reloads, pages, or
+shares row identity across frames; keep the static graph for fixed chrome.
+
+## Column-0 lead
+
+Column 0 reserves, per row, the handle gutter, the selection checkbox slot
+(`SelectionCheckbox` and `SelectionCheckboxOnHover` reserve it identically;
+the on-hover style only hides boxes until they are useful, see
+[selection.md](selection.md#selection-styles)), one
+indent step per level and the caret slot, in that order and separated by
+`cellPad`, so leaf and caret rows share one content X. The drag grip paints
+flush with its gutter's trailing edge, so the grip→content gap is the cell
+inset too. `SuppressHierarchy` hides caret and indent (flat tables);
+`SuppressCaret` keeps the indent but drops the caret slot together with the
+pad that separated it, its paint and its hit-testing (groups that never
+collapse). `Col0LeadPx(depth)` is a row's full content offset including the
+cell inset, beside `IndentStepPx` / `RowHeightPx`, for embedders seating
+chrome under a column-0 row.
+
+## Row heights
+
+A row hugs its content: text cells (`*Label`) get the row padding on both
+sides; control cells (any other widget, per row or from `CellFor`) add
+exactly their own height, since a control carries its own padding. A
+composed cell counts as a control, so it pads itself. A cell with
+horizontal stretch fills its column rather than hugging its natural width.
+
+Measure reports the height at the constraint width (the natural width when
+unbounded), before or after any Layout.
+
+## Dates and times
+
+A read-only default cell whose value detects as a time (`timefmt.Detect`)
+shows the adaptive local form (`timefmt.Auto`: `3:04 PM` today,
+`Nov 12, 3:04 PM` this year, `Nov 12, 2025` otherwise) instead of raw ISO;
+editable and grid-edit cells show the same form but edit and commit the raw
+value, while filtering and sorting keep the raw value. Specified in
+[times.md](times.md).
+
+## Row identity on the wire
+
+Single-row events carry `RowActivated{Key, Label, Texts, Node}` — one
+constructor (`rowSnapshot`), shared by `Activated`, `RowClicked`, and the
+`Row` half of `RowActionEvent`. `Key` is the `DataSource` key (`""` in
+static mode); `Node.Record` is the field-keyed payload wires project
+from. Multiplexed signals split via `Case` (`RowAction` guards on `Col`,
+hands the handler `Row`), so per-source wires share the `RowActivated`
+signature. `DeleteRow(RowActivated)` takes the same snapshot.
+
+`SelectionChanged` is the deliberate exception: it delivers the primary
+`*TreeNode` and the full set is read via `SelectedNodes()` at execution
+time. Bulk seams stay payload-free for the same reason — `DeleteSelected()`
+is nullary and reads the live selection, `SubscribeSelectionCountChanged`
+carries only the size. Never persist visible-row indices (rebuilt every
+refresh) or `*TreeNode` pointers (cleared by `SetRoot`/reload) across
+frames; source keys are the stable identity, and static trees have none
+(`Key == ""`), which is why bulk reads live state instead of key lists.
+
+## Levels
+
+`ChainedSource` serves a tree whose depths are different tables (users, then
+memberships, then a role): each `ChainLevel` fetches its own table, scoped to
+the parent row, and owns its columns, its row kind and its optional `Insert` /
+`Update` / `Delete` mutators. A level without a mutator is read-only, and the
+tree hides the affordance that could not commit. Specified in
+[levels.md](levels.md).
+
+## Change signals
+
+`SubscribeRowsChanged(fn func(RowsChanged))` is the one change publisher.
+`RowsChanged{Kind, Key, Level, Node}` has `Kind` of `RowsInserted`,
+`RowsUpdated`, `RowsDeleted` or `RowsReloaded`; `Level` is the zero-based
+nesting depth. A static tree publishes it after each mutation it performs
+(draft commit, grid edit commit, delete). A source-backed tree publishes it
+after each source `Change` it applies, so a mutation made through the tree
+surfaces when the source reports it and a failed write publishes nothing; a
+whole-tree reload carries `Key ""` and no `Node`.
+
+The row-lifecycle hooks are publishers, never callback fields:
+`SubscribeExpand` / `SubscribeCollapse` / `SubscribeNodeToggle` for
+expand/collapse, `SubscribeSortChanged` for header sorts,
+`SubscribeGridExit` for cursor moves off the grid, `SubscribeRowDrop`
+(set `ev.Accepted`) for foreign drops, `SubscribeReload` /
+`SubscribeUpdate` / `SubscribeCreate` for the data-binding seams, and
+the `SubscribeDesigner*` family for authoring affordances. Selection and
+activation publish through `SubscribeSelectionChanged` and
+`SubscribeActivated` (read `ev.Node`); removals and grid mutations
+publish through `SubscribeRowsChanged` (`RowsDeleted`, `RowsUpdated`,
+`RowsInserted`); filter changes publish through
+`SubscribeFilterChanged`. Row reorder and drop publish
+`SubscribeDesignerRowMoved` and `SubscribeRowDrop` (`tree_dnd.go`).
+
+Drop feedback paints one signal per rect: a reparent drop washes the target row
+and outlines it, except on a selected row, where the wash alone shows over the
+selection fill; the dragged-row slot and the column-reorder wash are fill-only.
+
+## Cell templates
+
+`TreeColumn.CellTemplate{Widget, Props}` declares the catalog widget a column
+renders in every cell and maps that widget's registered fields to row fields,
+so a designed file needs no Go for the cell. An authored `Tree.CellFor` still
+wins, an unknown `Widget` renders the plain text cell, and a widget signal the
+Tree can surface publishes `RowAction` with the column's index. Specified in
+[cell-templates.md](cell-templates.md).
+
+## Value icons
+
+`TreeColumn.ValueIcons` (`ValueIcon{Value, Icon}` pairs) draws a cell whose
+display text matches an entry, ignoring case, as that icon alone, with the
+value as its hover text; anything unmatched stays text, and sorting,
+filtering and copying keep reading the value. With
+`ValueStyle: ValueStyleChip` every non-empty value is a toned status chip
+instead (an unmapped value a neutral chip of the raw text). Specified in
+[value-icons.md](value-icons.md).
+
+## Text parts
+
+`TreeColumn.TextParts` (`TextPart{Field, Style, Separator}` runs) shows
+several row fields on one line in one column, each in its own text role
+(Body, Strong, Muted, Caption): a bold subject then a muted snippet. Runs
+sit `Space(2)` apart, or `Space(1)` either side of a separator. The leading
+runs keep their natural width and the last run ellipsizes. Sorting,
+filtering and copying keep reading the column's `Field`. Parts rank under
+`CellFor` and `CellTemplate` and over `ValueIcons`. Specified in
+[text-parts.md](text-parts.md).
+
+## Totals row
+
+`ShowTotals` (a Feature) adds a one-row band directly under the body, above
+the pagination and insert-draft bands, whose cells show each column's
+`TreeColumn.Aggregate` (`AggregateSum` / `Count` / `Average` / `Min` /
+`Max`) aligned to the column and formatted through its formatter, with
+`TotalsLabel` ("Total") in the first column without an aggregate. The values
+reduce every top-level row the table lists under its current rules — through
+an `AggregatingSource` when the source can, otherwise only once the complete
+root level is loaded, with a placeholder until then — never a loaded page.
+Specified in [totals.md](totals.md).
+
+## Empty state
+
+An empty Tree can fill its body with an
+[EmptyState](../../display/empty-state/index.md) (icon, title, hint and one
+action) instead of a blank body. `EmptyIcon`, `EmptyTitle`, `EmptyHint` and
+`EmptyAction` configure it, and clicking the button publishes the
+`EmptyAction` signal. It shows only when `EmptyTitle` is set and the data,
+fully loaded and unfiltered, has no rows. Specified in
+[empty-state.md](empty-state.md).
+
+## Row actions overflow
+
+`Tree.ActionsOverflow` (`ActionsOverflowNever` / `ActionsOverflowNarrow` /
+`ActionsOverflowAlways`) decides whether a Tree's action columns stay as one
+button per action or fold into a single trailing `⋮` column whose menu lists
+the row's actions. Picking a menu item publishes the same `RowAction{Col}` the
+button would. Specified in
+[row-actions.md](row-actions.md#row-actions-overflow).
+
+## Revealing row actions
+
+`Tree.ActionsReveal` (`ActionsRevealAlways` / `ActionsRevealOnHover`, a
+Feature) decides where a row's actions show: on every row, or only on the row
+under the pointer, the keyboard-cursor row, a row with a focused action and
+the row whose actions menu is open. `Shift+F10` opens the cursor row's actions
+menu in either mode. Choose Always where there is no hover (touch). Specified
+in [row-actions.md](row-actions.md#revealing-row-actions).
+
+## Selection
+
+A multi-select Tree (`Selection = SelectionMulti`) carries its own bulk
+actions in the top band (an "N selected" count, clear, `Delete (N)`, and an
+`Edit (N)` panel over the columns' dropdowns — a declared Choice `Editor`
+joins with no host hook) and follows the
+ standard list interactions (click, Primary+click, Shift ranges, checkbox
+ ranges, keyboard cursor, select-all). Both are specified in
+ [selection.md](selection.md).
+
+## Editing
+
+A column is editable if and only if its `Editor.Kind` is not `EditNone`;
+`Tree.Editable` only edits the row label of a tree with no declared columns.
+Specified in [editing.md](editing.md).
+
+## Dropdown cells and sorting
+
+A cell built from `Designer.CellDropdownFor` sorts by the text it shows, not by
+`Texts` or `Record`: the option label matching the value, else `Display`, else
+the raw value. A committed pick in the sort column re-places the row at once,
+with no reload. When the sort is pushed to a `SortingSource`, the source owns
+the order and the host's reload re-places the row. The host's `CellDropdownFor`
+must reflect the committed value by the time `UpdateCell` returns, and is called
+once per row per in-memory sort pass, so it must be cheap. A dropdown that is
+`Disabled` or carries no `Options` renders a read-only `Label` showing its
+current text rather than an inert dropdown, rebuilt by the host's rerun of
+`CellDropdownFor` once options land.
+
+## Top band
+
+The controls band and the rule under it: [top-band.md](top-band.md).
+
+## Query value
+
+`TreeQuery` holds a Tree's filter and sort as one value keyed by column
+field; `Query()`/`SetQuery` read and apply it atomically, and
+`EncodeTreeQuery`/`DecodeTreeQuery` persist it as canonical JSON. Named
+views over it — saved filters with a host-owned store, private or shared
+with a host-named audience, read-only where the host says so, a per-viewer
+default and a picker in the filter bar — are specified in
+[query.md](query.md#saved-filters). A Kanban hosts them too.
+A background store's answers are
+applied on the next frame through `Tree.Update`; while a write is in
+flight the snapshot reads `Busy`, and the save and delete popovers wait for
+the store and show its error in place.
+
+## Filtering a hierarchy
+
+A filter on a hierarchy keeps every match plus its ancestors (context rows,
+not counted by `FilteredCount`); a collapsed row hiding matches draws
+expanded while a rule is active without writing `Expanded`. Specified in
+[filtering.md](filtering.md).

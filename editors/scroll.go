@@ -1,0 +1,182 @@
+package editors
+
+import (
+	"github.com/ricochet2200/glimmer/canvas"
+	"github.com/ricochet2200/glimmer/render"
+	"github.com/ricochet2200/glimmer/theme"
+)
+
+// ScrollOffset returns the current vertical scroll offset in pixels.
+func (e *Editor) ScrollOffset() int { return e.offsetY }
+
+// SetScrollOffset sets the vertical scroll offset in pixels and clamps
+// it into the valid range. Use this from external callers (tests, host
+// apps) instead of mutating offsetY directly.
+func (e *Editor) SetScrollOffset(y int) {
+	e.offsetY = y
+	e.clampScrollOffset()
+}
+
+// scrollbarWidth is the gutter reserved on the right edge for the
+// scroll thumb. Hidden when content fits in the viewport.
+const scrollbarWidth = 8
+
+// contentHeight returns the natural pixel height of the document — the
+// sum of every block's measured height. Reads layoutCache, which is
+// populated by populateLayoutCache, so it's only valid post-Layout.
+func (e *Editor) contentHeight() int {
+	st := e.themedStyle()
+	max := 0
+	for _, ch := range e.Doc.Children() {
+		lo, ok := e.layoutCache[ch.NodeID()]
+		if !ok {
+			continue
+		}
+		bottom := lo.Origin.Y + lo.Size.H
+		if bottom > max {
+			max = bottom
+		}
+	}
+	if max == 0 {
+		return 0
+	}
+	return max + st.Padding.Bottom
+}
+
+// viewportHeight returns the editor's bounds height — the visible
+// portion of the document.
+func (e *Editor) viewportHeight() int {
+	return e.Bounds().H
+}
+
+// maxScrollOffset returns the largest valid value for OffsetY. Negative
+// when the document fits inside the viewport.
+func (e *Editor) maxScrollOffset() int {
+	d := e.contentHeight() - e.viewportHeight()
+	if d < 0 {
+		return 0
+	}
+	return d
+}
+
+// clampScrollOffset clips OffsetY to the legal range. Called after any
+// state change that might invalidate it (mutation, layout, viewport
+// resize).
+func (e *Editor) clampScrollOffset() {
+	if e.offsetY < 0 {
+		e.offsetY = 0
+	}
+	if m := e.maxScrollOffset(); e.offsetY > m {
+		e.offsetY = m
+	}
+}
+
+// revealCaret adjusts OffsetY so the caret's line lies inside the
+// viewport. No-op when the caret is already visible. Called after
+// keymap-driven caret moves so arrow keys / Page navigation never lose
+// the cursor.
+func (e *Editor) revealCaret() {
+	leaf := FindNode(e.Doc, e.Selection.Focus.NodeID)
+	if leaf == nil {
+		return
+	}
+	block := BlockOf(e.Doc, leaf.NodeID())
+	if block == nil {
+		return
+	}
+	lo, ok := e.layoutCache[block.NodeID()]
+	if !ok {
+		return
+	}
+	// One row of headroom so the caret never sits flush against the
+	// edge after auto-scroll.
+	margin := render.BasicTextHeight
+	top := lo.Origin.Y - margin
+	bottom := lo.Origin.Y + render.BasicTextHeight + margin
+	if top < e.offsetY {
+		e.offsetY = top
+	}
+	if bottom > e.offsetY+e.viewportHeight() {
+		e.offsetY = bottom - e.viewportHeight()
+	}
+	e.clampScrollOffset()
+}
+
+// scrollbarVisible reports whether the editor should render its
+// scrollbar — only when content overflows the viewport.
+func (e *Editor) scrollbarVisible() bool {
+	return e.maxScrollOffset() > 0
+}
+
+// scrollbarThumbRect returns the bounds-local rect of the scrollbar
+// thumb. Only meaningful when scrollbarVisible() is true.
+func (e *Editor) scrollbarThumbRect() render.Rect {
+	st := e.themedStyle()
+	trackX := e.Bounds().W - st.Padding.Right - scrollbarWidth
+	trackTop := st.Padding.Top
+	trackH := e.viewportHeight() - st.Padding.Top - st.Padding.Bottom
+	if trackH < 1 {
+		trackH = 1
+	}
+	contentH := e.contentHeight()
+	viewportH := e.viewportHeight()
+	// Thumb proportional to viewport / content, with a minimum height
+	// so it stays grabbable on long files.
+	thumbH := trackH * viewportH / contentH
+	if thumbH < 24 {
+		thumbH = 24
+	}
+	if thumbH > trackH {
+		thumbH = trackH
+	}
+	max := e.maxScrollOffset()
+	thumbY := trackTop
+	if max > 0 {
+		thumbY += (trackH - thumbH) * e.offsetY / max
+	}
+	return render.Rect{X: trackX, Y: thumbY, W: scrollbarWidth, H: thumbH}
+}
+
+// paintScrollbar draws the track and thumb in the editor's right strip.
+// No-op when content fits.
+func (e *Editor) paintScrollbar(layer canvas.Surface) {
+	if !e.scrollbarVisible() {
+		return
+	}
+	st := e.themedStyle()
+	trackCol, thumbCol, _ := theme.Active().ScrollbarColors()
+	trackX := e.Bounds().W - st.Padding.Right - scrollbarWidth
+	fillRect(layer,
+		float64(trackX), float64(st.Padding.Top),
+		float64(scrollbarWidth),
+		float64(e.viewportHeight()-st.Padding.Top-st.Padding.Bottom),
+		trackCol)
+	thumb := e.scrollbarThumbRect()
+	render.DrawRoundedFilled(layer, thumb, theme.ScrollbarThumbRadius(thumb.W, thumb.H), thumbCol)
+}
+
+// pointInScrollbar reports whether a bounds-local point sits over the
+// scrollbar thumb.
+func (e *Editor) pointInScrollbar(local render.Point) bool {
+	if !e.scrollbarVisible() {
+		return false
+	}
+	r := e.scrollbarThumbRect()
+	return local.X >= r.X && local.X < r.X+r.W &&
+		local.Y >= r.Y && local.Y < r.Y+r.H
+}
+
+// scrollByWheelDelta is the OnWheel handler body. dy is the ebiten
+// wheel delta; positive delta scrolls down (reveals later lines).
+// Scrolling dismisses any hover popup: it is anchored to pre-scroll
+// content and would otherwise float over the wrong text.
+func (e *Editor) scrollByWheelDelta(dy float64) {
+	step := theme.Active().Tokens.Space(theme.ScrollStepUnits)
+	if step <= 0 {
+		step = 32
+	}
+	e.offsetY -= int(dy * float64(step))
+	e.clampScrollOffset()
+	e.dismissHover()
+	e.Repaint()
+}

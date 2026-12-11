@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+
+      - name: Build
+        run: go build ./...
+
+      - name: Test
+        run: go test ./...
+
+      - name: Vet
+        run: go vet ./...
+
+  mutation:
+    runs-on: ubuntu-latest
+    # Mutation testing is slow (~15 min). Run on-demand only.
+    if: github.event_name == 'workflow_dispatch'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - name: Install gremlins
+        run: go install github.com/go-gremlins/gremlins/cmd/gremlins@latest
+      - name: Mutation test — layout
+        run: gremlins unleash ./layout/
+      - name: Mutation test — dispatch
+        run: gremlins unleash ./dispatch/
+      - name: Mutation test — themes
+        run: gremlins unleash ./themes/
+      - name: Mutation test — render
+        run: gremlins unleash ./render/

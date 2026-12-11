@@ -1,0 +1,2 @@
+go test fuzz v1
+string("0 s 1 00\n0 s 1 0\n0 j 2")

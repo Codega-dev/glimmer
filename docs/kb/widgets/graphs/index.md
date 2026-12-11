@@ -1,0 +1,90 @@
+# Node graph
+
+The `graphs` package provides `Graph`, a 2D canvas that hosts arbitrary glimmer
+widgets as **nodes** connected by directed **edges**, with pan, zoom, selection,
+drag-to-reorder, and hierarchical containment. It is the foundation for the UML
+diagram widget and for app-specific views like flow graphs.
+
+This is a **node/relationship graph**, not a chart. If you want a data
+visualization, see [Charts](../charts/index.md).
+
+[Widget reference](index.md) · [../index.md](../index.md)
+
+## Graph
+
+Construct with `NewGraph(id)` (defaults: zoom 1, grid spacing 50, zoom range
+0.2–4). The canvas is focusable so Delete/Escape work after a click, and it
+stretches to fill its parent.
+
+### Nodes
+
+A `GraphNode` wraps any `core.Widget` into a positioned, selectable element at
+world coordinates `(X, Y)` with size `(W, H)` (0 falls back to the widget's
+measured size). Add and manage nodes with `AddNode`, `RemoveNode` (cascade-removes
+descendants and incident edges), `SetNodeWidget`, `SetNodePosition` /
+`SetNodePositions`, and `Node(id)`.
+
+Notable node fields:
+
+- `ParentID` — hierarchical containment. A node with a parent renders inside the
+  parent's auto-expanded chrome and moves with it; this is what UML "Package"
+  notation and figma-style groups are built on. Auto-reparent on drag keeps it in
+  sync.
+- `FixedChrome` — pins a container's boundary to its declared size (a
+  user-resizable tenant) rather than auto-expanding to enclose children.
+- `Selected` / `Active` — selection chrome vs. a distinct edit-focus accent
+  border.
+- `ZBack` — paints the node behind its siblings (used for containment
+  backgrounds).
+- `RenderScale` — supersamples the node's offscreen buffer so rich nodes stay
+  sharp when zoomed in.
+
+### Edges
+
+A `GraphEdge` connects two nodes by ID (`FromID` → `ToID`). Add with `AddEdge`
+(auto-assigns an ID if blank), remove with `RemoveEdge`. Edges carry rich
+styling, motivated by diagramming:
+
+- **`Style`** — `EdgeStraight`, `EdgeOrthogonal` (single right-angle bend),
+  `EdgeManhattan` (two bends routed through the midline gap — best for trees and
+  sitemaps), or `EdgeBezier`.
+- **`SourceMarker` / `TargetMarker`** — `MarkerArrow`, `MarkerOpenTriangle`,
+  `MarkerFilledTriangle`, `MarkerOpenDiamond`, `MarkerFilledDiamond` (the UML
+  relationship vocabulary).
+- **`Line`** — `LineSolid`, `LineDashed`, `LineDotted`.
+- **`Label` / `SourceLabel` / `TargetLabel`** — text at the midpoint and near
+  each endpoint (typical home for multiplicity strings like `0..*`).
+
+`EdgesVisible` toggles whether committed edges draw at all. (In v1, edges are not
+individually hit-testable — remove by ID; markers and labels are decoration.)
+
+### Viewport, layout, and events
+
+- **Viewport:** `SetPan`, `SetZoom`, `ZoomToFit(padding)`, and the
+  `WorldToScreen` / `ScreenToWorld` transforms for overlays. `ShowGrid` /
+  `GridSpacing` control the background grid.
+- **Auto-layout:** `AutoArrange(layered.Options)` / `AutoLayout()` assign positions
+  via a layered Sugiyama algorithm (`github.com/ricochet2200/ariadne/layered`) — good for the dozens-of-nodes UML and
+  flow workloads it targets — and publish each move so a persistence layer can
+  save the result.
+- **Signals:** subscribe to `SubscribeNodeMoved`, `SubscribeNodeResized`,
+  `SubscribeNodeRemoved`, `SubscribeEdgeRemoved`, `SubscribeNodeReparented`,
+  `SubscribeSelectionChanged`, `SubscribeNodeContextMenu` (right-click), and
+  `SubscribeNodeActivated` (double-click, or a click on a hidden node's ghost
+  pill). The one decision hook stays a function field:
+  `OnEdgeCreated(from, to) bool`, which can veto a new edge.
+
+Interaction is built in: left-drag rubber-bands a selection, dragging a node (or
+a selected subtree) moves it, dragging from a port handle creates an edge,
+middle-drag pans, and the wheel zooms.
+
+**Use when:** you're showing entities and the relationships between them — UML,
+flowcharts, dependency graphs, sitemaps, node editors. Subclass or compose it
+when you need a domain-specific graph; the UML package is the worked example.
+
+## Not yet written up
+
+These widgets have a page seeded from the catalog summary; the prose
+is still to be written.
+
+- **[Graph](graph/index.md)** — DAG node/edge editor canvas.

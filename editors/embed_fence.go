@@ -1,0 +1,206 @@
+package editors
+
+import (
+	"strings"
+
+	"github.com/ricochet2200/glimmer/canvas"
+	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/render"
+)
+
+// Fence embeds let a host application render fenced code blocks with a
+// registered info string (e.g. "table") as live widget embeds instead
+// of code blocks. The mechanism is generic: glimmer only matches the fence's
+// info string against the registry and delegates rendering to the host's
+// builder — it never interprets the info string or the fence body itself.
+//
+// Durable state lives in the EmbedNode's attrs:
+//
+//	"kind" = "fence"
+//	"info" = the fence's full info string (first word is the registry key)
+//	"body" = the literal fence body
+//
+// so a document round-trips (serialize → parse) byte-for-byte even when no
+// builder is registered in the current process — the renderer is then nil
+// and the embed paints the standard placeholder outline.
+//
+// docs/kb/glfm.md specifies the format and when minting a new fence kind
+// is warranted.
+
+// EmbedNode attr keys for fence embeds. "info"/"body" mirror the fence's
+// serialized form (```<info>\n<body>\n```).
+const (
+	fenceInfoAttr = "info"
+	fenceBodyAttr = "body"
+)
+
+// FenceEmbedHost is the handle a FenceEmbedBuilder receives for persisting
+// changes back into the document. It is implemented by the editor; hosts
+// only call it.
+//
+// **invariant:** CommitBody routes through the editor's op log (one
+// undoable OpSetAttr on the embed's "body" attr) once the embed is wired
+// into an editor; before that (e.g. during Parse) calls are dropped, never
+// panic.
+type FenceEmbedHost interface {
+	// CommitBody persists a new fence body (config change) as one
+	// undoable attr update on the embed's node.
+	CommitBody(body string)
+}
+
+// FenceEmbed is what a host's builder returns: an EmbedRenderer for one
+// fence instance. Implement InteractiveEmbed as well to have the returned
+// widget wired into the dispatcher (mouse / focus / keys) exactly like the
+// built-in table embed.
+//
+// **invariant:** Body returns the fence body the renderer currently
+// reflects — the initial body it was built with, updated after each
+// CommitBody the host itself issued. The editor compares Body against the
+// durable "body" attr to decide when an undo/redo must rebuild the
+// renderer, so a stale Body causes a spurious (but safe) rebuild.
+type FenceEmbed interface {
+	EmbedRenderer
+	// Body returns the current fence body for serialization.
+	Body() string
+}
+
+// FenceEmbedBuilder constructs the host-side renderer for one fence with
+// the given info string and body. host.CommitBody is the (only) way a
+// config change inside the widget becomes a document edit.
+type FenceEmbedBuilder func(info, body string, host FenceEmbedHost) FenceEmbed
+
+// fenceEmbedBuilders maps a fence info string's first word to the host's
+// builder. Plain map, no lock — mirror of inputs.RegisterChatMessageView:
+// hosts register from init funcs / startup, before documents parse.
+var fenceEmbedBuilders = map[string]FenceEmbedBuilder{}
+
+// RegisterFenceEmbed installs build as the renderer factory for fenced code
+// blocks whose info string's first word equals info. Last registration
+// wins; registering nil removes the entry (subsequent parses fall back to
+// the plain code-block path). Register at startup, before parsing —
+// documents parsed earlier keep their code blocks.
+func RegisterFenceEmbed(info string, build FenceEmbedBuilder) {
+	if build == nil {
+		delete(fenceEmbedBuilders, info)
+		return
+	}
+	fenceEmbedBuilders[info] = build
+}
+
+// fenceEmbedBuilderFor returns the registered builder for an info string
+// (matched on its first whitespace-separated word), or nil.
+func fenceEmbedBuilderFor(info string) FenceEmbedBuilder {
+	fields := strings.Fields(info)
+	if len(fields) == 0 {
+		return nil
+	}
+	return fenceEmbedBuilders[fields[0]]
+}
+
+// fenceHost is the editor-side FenceEmbedHost. commit stays nil until
+// Editor.wireEmbedCallbacks binds it to SetEmbedAttr, so a CommitBody
+// issued before the embed is in an editor (or after removal) is a safe
+// no-op rather than a panic.
+type fenceHost struct {
+	commit func(body string)
+}
+
+func (h *fenceHost) CommitBody(body string) {
+	if h.commit != nil {
+		h.commit(body)
+	}
+}
+
+// fenceEmbedRenderer wraps the host's FenceEmbed so the editor keeps its
+// own concerns — content-width fill (maxW), the host handle for commit
+// wiring, rebuild-from-attrs after undo/redo — without the host having to
+// know any of them. The wrapped fe is swapped by syncFromAttrs when an
+// undo/redo changes the "body" attr; the wrapper pointer itself is stable
+// for the EmbedNode's lifetime.
+//
+// **invariant:** fe and host are non-nil for the wrapper's lifetime (a
+// fence without a registered builder gets no wrapper — the EmbedNode's
+// Renderer stays nil and paints the placeholder).
+type fenceEmbedRenderer struct {
+	fe   FenceEmbed
+	host *fenceHost
+
+	// maxW is the editor content width the embed fills, set each layout
+	// pass by Editor.populateLayoutCache (same pattern as the table
+	// embed). 0 (pre-layout) reports the host renderer's natural width.
+	maxW int
+}
+
+func (r *fenceEmbedRenderer) Kind() string { return r.fe.Kind() }
+
+// Measure reports the host renderer's size, widened to fill the editor
+// content width once a layout pass has set maxW — the table-embed fill
+// behaviour, so a fence widget spans the editor rather than opening at a
+// cramped natural width.
+func (r *fenceEmbedRenderer) Measure() render.Size {
+	sz := r.fe.Measure()
+	if r.maxW > 0 {
+		sz.W = r.maxW
+	}
+	return sz
+}
+
+func (r *fenceEmbedRenderer) Paint(layer canvas.Surface, origin render.Point) {
+	r.fe.Paint(layer, origin)
+}
+
+// Widget forwards the InteractiveEmbed extension when the host's renderer
+// implements it, else nil (Editor.Children skips nil widgets).
+func (r *fenceEmbedRenderer) Widget() core.Widget {
+	if ie, ok := r.fe.(InteractiveEmbed); ok {
+		return ie.Widget()
+	}
+	return nil
+}
+
+// syncFromAttrs rebuilds the wrapped host renderer when the durable "body"
+// attr no longer matches what the renderer reflects — the after-effect of
+// an undo/redo that swapped the attr. A renderer already in sync (e.g. the
+// op was its own CommitBody) is left untouched so widget state (scroll,
+// expansion) survives. Called from Editor.syncEmbedRenderers.
+func (r *fenceEmbedRenderer) syncFromAttrs(eb *EmbedNode) {
+	body, _ := eb.Attr(fenceBodyAttr).(string)
+	if r.fe.Body() == body {
+		return
+	}
+	info, _ := eb.Attr(fenceInfoAttr).(string)
+	build := fenceEmbedBuilderFor(info)
+	if build == nil {
+		return
+	}
+	r.fe = build(info, body, r.host)
+}
+
+// newFenceEmbed builds a fence-embed leaf: a paragraph-ready EmbedNode
+// whose renderer wraps build's FenceEmbed and whose info/body attrs hold
+// the durable state.
+func newFenceEmbed(info, body string, build FenceEmbedBuilder) *EmbedNode {
+	host := &fenceHost{}
+	r := &fenceEmbedRenderer{fe: build(info, body, host), host: host}
+	n := NewEmbedNode(r)
+	n.SetAttr("kind", "fence")
+	n.SetAttr(fenceInfoAttr, info)
+	n.SetAttr(fenceBodyAttr, body)
+	return n
+}
+
+// fenceEmbedOf returns the fenceEmbedRenderer when block is a paragraph
+// whose sole child is a fence embed, else nil. Mirror of tableEmbedOf —
+// used by populateLayoutCache to hand the embed the content width.
+func fenceEmbedOf(block Node) *fenceEmbedRenderer {
+	kids := block.Children()
+	if len(kids) != 1 {
+		return nil
+	}
+	eb, ok := kids[0].(*EmbedNode)
+	if !ok || eb.Renderer == nil {
+		return nil
+	}
+	fer, _ := eb.Renderer.(*fenceEmbedRenderer)
+	return fer
+}

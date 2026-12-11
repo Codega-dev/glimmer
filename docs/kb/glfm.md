@@ -1,0 +1,196 @@
+# GLFM — the document text format
+
+Every document surface in this project — wiki pages, context files, chat messages,
+ticket bodies, and the text tools hand to models — is **GLFM**: CommonMark plus
+GitHub-flavored extensions, as read and written by `editors`.
+
+"Editor-compatible text" means exactly one thing:
+**text that survives the editor's round trip**.
+Parse it into a document tree, serialize it back, and you get the same text. Anything
+that survives that is GLFM; anything that doesn't is a bug in the producer.
+
+That property is what lets the same string be a chat bubble, a wiki page, and a
+ticket description without anyone re-rendering it. A producer writes GLFM once;
+every surface parses it the same way.
+
+## The dialect
+
+The front end is [goldmark](https://github.com/yuin/goldmark) with `extension.GFM`,
+so the base is CommonMark plus GFM tables, strikethrough, task list items, and
+autolinks. `MarkdownFlavor` in `editors` owns both directions: `Parse` builds
+the tree, `Source()` serializes it back.
+
+Beyond that base, GLFM adds two extension points — **fence embeds** and
+**`{{kind:id}}` sentinels** — described below. Both are designed to degrade: a reader
+that knows nothing about them still sees sensible text rather than damage.
+
+## The canonical writer
+
+The serializer is not a formatter you can configure. It emits **one canonical form**,
+and that form is a fixed point: serializing it again changes nothing. Parsing text
+that is *not* canonical produces the canonical equivalent.
+
+Producers therefore should not hand-align markdown and expect it preserved. Write the
+canonical form and it stays byte-identical; write something else and the first edit
+in an editor rewrites it.
+
+What normalization does (this is a list rather than a table on purpose — see the
+flattening note below):
+
+- A setext heading (`Title` underlined with `=====`) becomes ATX: `# Title`.
+- `_italic_` becomes `*italic*`.
+- `*` and `+` bullets become `-`.
+- A four-space nested list indent becomes the writer's two-space hang indent.
+- A soft-wrapped paragraph joins onto one line. An emphasized span may cross the
+  wrap; it is rejoined under a single pair of markers.
+- Several blank lines between blocks become exactly one.
+
+Some normalizations lose information rather than reshaping it, so producers must not
+rely on them:
+
+- **A hard line break becomes a space.** There is no way to force a line break inside
+  a paragraph. Use separate paragraphs or a list.
+- **Link reference definitions are inlined.** `[text][ref]` plus a `[ref]: url`
+  definition becomes `[text](url)`; the definition block disappears.
+- **Table cells flatten to plain text.** Inline marks inside a cell do not survive: a
+  cell holding an inline-code span loses its backticks on the first save, and
+  whatever they were protecting parses as markup on the second. Put anything
+  containing markup in a list, not a table. (That is why the normalization list above
+  is a list.)
+- **A fenced block cannot contain a fence.** The writer always emits three backticks,
+  so the four-backtick wrapper that would nest one is not preserved. To show fence
+  syntax in a document, put the body in a fence and describe the opening line in
+  prose, as this page does below.
+
+The tests in `editors/flavor_markdown_serialize_test.go` are the ground truth
+for all of this — `assertRoundTrip` pins the canonical form of each construct and
+`assertStable` pins idempotency. When this page and those tests disagree, the tests
+are right.
+
+## Fence embeds
+
+A fenced code block whose info string names a **registered** builder renders as a live
+widget instead of a code block. The host registers one with
+`editors.RegisterFenceEmbed(info, builder)`; glimmer matches only the first word of
+the info string and never interprets the body.
+
+The durable state lives in the document tree as attributes (`kind="fence"`, `info`,
+`body`), not in the widget. That is what makes the guarantee worth relying on:
+**a document containing a fence embed round-trips byte-for-byte even in a process where no builder is registered.**
+It renders as a placeholder there, and the text is intact.
+
+Mint a new fence kind when a block needs to *become a widget* — something
+interactive, live, or bound to data. Do not mint one for text that only needs
+formatting; a heading and a list are readable everywhere, and every new kind is a
+thing each renderer must learn.
+
+## The omni-table block
+
+The one fence kind in use today embeds a live omni query. Open a fence with the info
+string `omni-table` and give it a body like:
+
+```text
+query: table
+table: requirements
+columns: [title, origin, coverageState]
+hierarchy: parentId
+insertDefaults: {"component": "inputs/combobox"}
+```
+
+The body is line-oriented `key: value`; `#` starts a comment; unknown keys are
+preserved rather than dropped, so a newer document degrades gracefully in an older
+renderer. `example.com/omnitable` is the single shared parser — a host wiki and
+the MCP server both use it, which is what keeps the two surfaces from drifting.
+
+`query: table` with a `table:` key is the current form. Earlier documents used
+`query: requirements` with no `table:` key; renderers accept both.
+
+## Sentinels and front matter
+
+`{{kind:id}}` on its own is a **widget-embed sentinel**, handled by `GlimmerDocFlavor`
+(Markdown plus sentinel expansion). An unrecognized kind stays literal text, so
+nothing is lost when a document moves between surfaces.
+
+A wiki page may open with a `---`-delimited YAML **front matter** block carrying
+`title`, `weight`/`order`, and `description`. It is metadata for the page tree, not
+content, and only the wiki plugin reads it.
+
+## Mentions
+
+A mention is an ordinary link with the `user:` scheme and the user's id:
+
+```
+[@Name](user:<uuid>)
+```
+
+Hosts write this form when a `Discussion` submission carries
+`Mentions []Mention{ID, Name}` (the composer text holds plain `@Name`).
+`GlimmerDocFlavor` renders such a link as a chip in read-only bodies; any
+other flavor shows it as a normal link whose target the host resolves.
+
+## Search results and code citations
+
+Search answers are GLFM like everything else. This section is normative: the search
+plugin is the **single producer** of these shapes, and consumers — a host chat,
+maintainer tools — display what it returns verbatim rather than re-rendering from the
+structured JSON. Two formatters drift; one does not.
+
+**A sources section** is an ordered list appended after the answer, under a level-2
+heading, separated by a blank line:
+
+```
+The elevation ladder has five levels, each one index card above the last.
+
+## Sources
+
+1. [elevation.md § The elevation ladder](https://…/elevation.md#the-elevation-ladder)
+2. [theme-and-tokens.md § The token vocabulary](https://…/theme-and-tokens.md#the-token-vocabulary)
+```
+
+The list is **ordered**, and its order is rank order. It carries
+**no relevance scores**: a score's meaning changes with the search mode — RRF in
+hybrid, cosine in semantic, a constant in filename — so a number rendered as if it
+were a percentage would be actively misleading. Rank is the only ranking signal a
+reader gets.
+
+**A code citation** is a path and line range in inline code:
+
+```
+`editors/editor.go#L702-L718`
+```
+
+Lines are 1-based and inclusive, matching every editor and `go/token`. A whole-file
+citation omits the fragment and cites the bare path. A single line repeats itself
+(`#L42-L42`). **Line 0 does not exist** — a chunk whose lines are unknown (prose the
+parser could not attribute) omits the fragment rather than citing zero.
+
+**A retrieved declaration** is a fenced code block — info string `go` for Go source —
+immediately followed by its citation on the next line:
+
+```go
+// Source returns the document serialized back to text.
+func (e *Editor) Source() string {
+	return e.Flavor.Serialize(e.Doc)
+}
+```
+
+`editors/editor.go#L702-L718`
+
+## Who consumes this page
+
+- `editors` — `MarkdownFlavor` (the parser) and `serializeGLFM` (the canonical
+  writer); the round-trip tests are this page's ground truth.
+- `example.com/omnitable` — the shared omni-table fence parser.
+- The omni **search plugin** — the only producer of sources sections and code
+  citations.
+- The omni **wiki plugin** — front matter and page serving.
+- **mci** tools — pass search output through to models unchanged.
+- **A host app** — renders chat messages and wiki pages through the editor, and
+  registers the omni-table builder.
+
+## See also
+
+- [Context files & requirements](context-files.md) — what a context file is and how
+  requirements attach to components.
+- [Files & catalog](glimmer-files-and-catalog.md) — the on-disk widget format, a
+  different format with a confusingly similar name.

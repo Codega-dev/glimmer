@@ -1,0 +1,121 @@
+package print_test
+
+import (
+	"bytes"
+	"fmt"
+	"image"
+	"image/color"
+	"image/jpeg"
+	"strings"
+	"testing"
+
+	"github.com/ricochet2200/glimmer/print"
+)
+
+func solidPage(w, h int, col color.RGBA) *image.RGBA {
+	img := image.NewRGBA(image.Rect(0, 0, w, h))
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			img.SetRGBA(x, y, col)
+		}
+	}
+	return img
+}
+
+func TestWritePDFEmpty(t *testing.T) {
+	var buf bytes.Buffer
+	if err := print.WritePDF(&buf, print.Rendered{}, print.A4()); err == nil {
+		t.Error("empty Rendered must return an error, not an empty PDF")
+	}
+}
+
+func TestWritePDFStructure(t *testing.T) {
+	spec := print.A4()
+	res := print.Rendered{Images: []*image.RGBA{
+		solidPage(spec.PageW, spec.PageH, color.RGBA{R: 0xff, A: 0xff}),
+		solidPage(spec.PageW, spec.PageH, color.RGBA{B: 0xff, A: 0xff}),
+	}}
+	var buf bytes.Buffer
+	if err := print.WritePDF(&buf, res, spec); err != nil {
+		t.Fatalf("WritePDF: %v", err)
+	}
+	raw := buf.String()
+	if !strings.HasPrefix(raw, "%PDF-1.4") {
+		t.Error("missing %PDF-1.4 header")
+	}
+	if n := strings.Count(raw, "/Type /Page "); n != 2 {
+		t.Errorf("/Page objects = %d, want 2", n)
+	}
+	if !strings.Contains(raw, "/Count 2") {
+		t.Error("page tree /Count 2 missing")
+	}
+	if n := strings.Count(raw, "/Subtype /Image"); n != 2 {
+		t.Errorf("image XObjects = %d, want 2", n)
+	}
+	// A4 at 96dpi = 595.50 x 842.25pt.
+	if !strings.Contains(raw, "/MediaBox [0 0 595.50 842.25]") {
+		t.Error("A4 MediaBox wrong; want [0 0 595.50 842.25]")
+	}
+	if !strings.HasSuffix(strings.TrimSpace(raw), "%%EOF") {
+		t.Error("missing EOF trailer")
+	}
+}
+
+func TestWritePDFXrefValid(t *testing.T) {
+	spec := print.Letter()
+	res := print.Rendered{Images: []*image.RGBA{solidPage(spec.PageW, spec.PageH, color.RGBA{G: 0xff, A: 0xff})}}
+	var buf bytes.Buffer
+	if err := print.WritePDF(&buf, res, spec); err != nil {
+		t.Fatalf("WritePDF: %v", err)
+	}
+	raw := buf.Bytes()
+	// Every xref offset must point at its object's header.
+	marker := []byte("xref\n0 ")
+	at := bytes.Index(raw, marker)
+	if at < 0 {
+		t.Fatal("no xref table")
+	}
+	rest := string(raw[at+len(marker):])
+	var count int
+	if _, err := fmt.Sscanf(rest, "%d", &count); err != nil || count < 4 {
+		t.Fatalf("unexpected xref subsection %q", rest[:min(16, len(rest))])
+	}
+	lines := strings.Split(rest, "\n")
+	// lines[0] is the object count; lines[1] the free entry; objects follow.
+	for i := 1; i <= 3; i++ { // catalog, pages, page (img+content follow the same rule)
+		off := 0
+		fmt.Sscanf(lines[1+i], "%d", &off)
+		want := fmt.Sprintf("%d 0 obj", i)
+		if off <= 0 || off >= len(raw) || !strings.HasPrefix(string(raw[off:]), want) {
+			t.Errorf("xref entry %d (offset %d) does not point at %q", i, off, want)
+		}
+	}
+}
+
+func TestWritePDFImagesDecode(t *testing.T) {
+	spec := print.A4()
+	red := solidPage(spec.PageW, spec.PageH, color.RGBA{R: 0xff, A: 0xff})
+	res := print.Rendered{Images: []*image.RGBA{red}}
+	var buf bytes.Buffer
+	if err := print.WritePDF(&buf, res, spec); err != nil {
+		t.Fatalf("WritePDF: %v", err)
+	}
+	raw := buf.Bytes()
+	// Extract the first DCT stream and decode it back.
+	start := bytes.Index(raw, []byte("stream\n"))
+	end := bytes.Index(raw, []byte("\nendstream"))
+	if start < 0 || end < start {
+		t.Fatal("no image stream found")
+	}
+	img, err := jpeg.Decode(bytes.NewReader(raw[start+len("stream\n") : end]))
+	if err != nil {
+		t.Fatalf("embedded JPEG does not decode: %v", err)
+	}
+	if img.Bounds().Dx() != spec.PageW || img.Bounds().Dy() != spec.PageH {
+		t.Errorf("decoded JPEG = %v, want %dx%d", img.Bounds(), spec.PageW, spec.PageH)
+	}
+	r, _, _, _ := img.At(10, 10).RGBA()
+	if r < 0x8000 {
+		t.Errorf("decoded red page R = %x, want predominantly red (JPEG lossy, not lossless)", r)
+	}
+}

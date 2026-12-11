@@ -1,0 +1,338 @@
+package inputs
+
+import (
+	"strings"
+
+	"github.com/ricochet2200/glimmer/clipboard"
+	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/render"
+)
+
+// GridEdge identifies an edge of the grid, used when a cell cursor enters
+// or exits the table.
+type GridEdge int
+
+const (
+	GridEdgeTop GridEdge = iota
+	GridEdgeBottom
+	GridEdgeLeft
+	GridEdgeRight
+)
+
+// SetCellCursor moves the cell cursor to (row, col), clamped into range. Any
+// in-progress cell edit at the old cursor is committed first.
+func (tt *Tree) SetCellCursor(row, col int) {
+	tt.commitGridEdit()
+	rows, cols := len(tt.visible), len(tt.columns)
+	if rows == 0 || cols == 0 {
+		tt.cursorRow, tt.cursorCol = -1, -1
+		return
+	}
+	tt.cursorRow = render.ClampInt(row, 0, rows-1)
+	tt.cursorCol = render.ClampInt(col, 0, cols-1)
+	tt.Repaint()
+}
+
+// GridEnter places the cell cursor as if the document caret entered the
+// table from edge. Used by the editor's focus-handoff: entering from the top
+// lands on the first row, from the bottom on the last.
+func (tt *Tree) GridEnter(edge GridEdge) {
+	rows, cols := len(tt.visible), len(tt.columns)
+	if rows == 0 || cols == 0 {
+		return
+	}
+	switch edge {
+	case GridEdgeBottom:
+		tt.SetCellCursor(rows-1, 0)
+	case GridEdgeLeft:
+		tt.SetCellCursor(0, cols-1)
+	default: // GridEdgeTop, GridEdgeRight
+		tt.SetCellCursor(0, 0)
+	}
+}
+
+// cursorCell returns the *Label at the cell cursor, or nil when the
+// cursor is unset/out of range or the cell is not a default Label.
+func (tt *Tree) cursorCell() *Label {
+	if tt.cursorRow < 0 || tt.cursorRow >= len(tt.visible) {
+		return nil
+	}
+	if tt.cursorCol < 0 || tt.cursorCol >= len(tt.columns) {
+		return nil
+	}
+	lbl, _ := tt.cellFor(tt.visible[tt.cursorRow], tt.cursorCol).(*Label)
+	return lbl
+}
+
+// commitGridEdit commits an in-progress edit on the cursor cell, if any.
+func (tt *Tree) commitGridEdit() {
+	if lbl := tt.cursorCell(); lbl != nil && lbl.IsEditing() {
+		lbl.CommitEdit()
+	}
+}
+
+// fireGridExit commits any open edit and reports a cursor move that left the
+// grid through edge.
+func (tt *Tree) fireGridExit(edge GridEdge) {
+	tt.commitGridEdit()
+	tt.gridExitPub.Publish(edge)
+}
+
+// moveCursor shifts the cell cursor by (dr, dc); a move off the grid fires
+// OnGridExit instead.
+func (tt *Tree) moveCursor(dr, dc int) {
+	if tt.cursorRow < 0 {
+		tt.SetCellCursor(0, 0)
+		return
+	}
+	nr, nc := tt.cursorRow+dr, tt.cursorCol+dc
+	switch {
+	case nr < 0:
+		tt.fireGridExit(GridEdgeTop)
+	case nr >= len(tt.visible):
+		tt.fireGridExit(GridEdgeBottom)
+	case nc < 0:
+		tt.fireGridExit(GridEdgeLeft)
+	case nc >= len(tt.columns):
+		tt.fireGridExit(GridEdgeRight)
+	default:
+		tt.SetCellCursor(nr, nc)
+	}
+}
+
+// moveCursorTab advances the cell cursor one cell in row-major order
+// (shift = reverse). Tab past the last cell appends a new empty row;
+// Shift+Tab past the first cell exits through the top edge.
+func (tt *Tree) moveCursorTab(shift bool) {
+	tt.commitGridEdit()
+	rows, cols := len(tt.visible), len(tt.columns)
+	if rows == 0 || cols == 0 {
+		return
+	}
+	r, c := tt.cursorRow, tt.cursorCol
+	if r < 0 {
+		tt.SetCellCursor(0, 0)
+		return
+	}
+	if shift {
+		if c--; c < 0 {
+			c = cols - 1
+			r--
+		}
+		if r < 0 {
+			tt.fireGridExit(GridEdgeTop)
+			return
+		}
+		tt.SetCellCursor(r, c)
+		return
+	}
+	if c++; c >= cols {
+		c = 0
+		r++
+	}
+	if r >= rows {
+		tt.appendGridRow()
+		r = len(tt.visible) - 1
+		c = 0
+	}
+	tt.SetCellCursor(r, c)
+}
+
+// appendGridRow adds an empty body row through the active mutator and
+// refreshes the visible list. The static built-in appends to root.Children
+// (the original behaviour); a source-backed tree routes to its host mutator.
+func (tt *Tree) appendGridRow() {
+	if m := tt.activeMutator(); m != nil {
+		m.InsertRow(nil, nil)
+	}
+}
+
+// clearCursorCell empties the text of the cell under the cursor.
+func (tt *Tree) clearCursorCell() {
+	if tt.cursorRow < 0 || tt.cursorRow >= len(tt.visible) {
+		return
+	}
+	node := tt.visible[tt.cursorRow]
+	writeCellText(node, tt.cursorCol, "")
+	if lbl := tt.cursorCell(); lbl != nil {
+		// Clearing empties both the display and the raw edit value —
+		// leaving a stale edit value would resurrect the old raw text
+		// on the next edit.
+		lbl.Text = ""
+		lbl.ClearEditValue()
+		lbl.Repaint()
+	}
+	tt.publishCellEdited(node, tt.cursorCol, "")
+	tt.announceRows(RowsUpdated, "", tt.levelOf(node), node)
+	tt.Repaint()
+}
+
+// beginCursorEdit enters edit mode on the cursor cell without forwarding a
+// rune — used by double-click. Type-to-edit goes through gridHandleTextInput.
+func (tt *Tree) beginCursorEdit() {
+	if lbl := tt.cursorCell(); lbl != nil && !lbl.IsEditing() {
+		lbl.BeginEdit()
+		tt.Repaint()
+	}
+}
+
+// gridHandleKey processes a key for the cell cursor. Returns true when it
+// consumed the event. Called from handleKey when GridEdit is set.
+func (tt *Tree) gridHandleKey(ev *core.KeyEvent) bool {
+	if !tt.GridEdit {
+		return false
+	}
+	lbl := tt.cursorCell()
+	editing := lbl != nil && lbl.IsEditing()
+	forward := func() bool {
+		if lbl != nil && lbl.OnKeyDown != nil {
+			lbl.OnKeyDown(ev)
+		}
+		return true
+	}
+	switch ev.Key {
+	case core.KeyArrowLeft:
+		if editing {
+			return forward()
+		}
+		tt.moveCursor(0, -1)
+		return true
+	case core.KeyArrowRight:
+		if editing {
+			return forward()
+		}
+		tt.moveCursor(0, +1)
+		return true
+	case core.KeyArrowUp:
+		tt.moveCursor(-1, 0) // commits any open edit via SetCellCursor
+		return true
+	case core.KeyArrowDown:
+		tt.moveCursor(+1, 0)
+		return true
+	case core.KeyEnter:
+		if editing {
+			lbl.CommitEdit()
+		}
+		// Enter commits and steps down a row but never leaves the grid —
+		// ArrowDown off the bottom edge handles exit, Tab handles
+		// row-append. A commit shouldn't eject the caret from the table.
+		if tt.cursorRow >= 0 && tt.cursorRow+1 < len(tt.visible) {
+			tt.SetCellCursor(tt.cursorRow+1, tt.cursorCol)
+		}
+		return true
+	case core.KeyTab:
+		tt.moveCursorTab(ev.Modifiers.Has(core.ModShift))
+		return true
+	case core.KeyEscape:
+		if editing {
+			lbl.CancelEdit()
+			tt.Repaint()
+			return true
+		}
+		return false // not editing — let Esc bubble (editor handoff)
+	case core.KeyBackspace, core.KeyDelete:
+		if editing {
+			return forward()
+		}
+		tt.clearCursorCell()
+		return true
+	case core.KeyHome:
+		if editing {
+			return forward() // move the text caret within the cell
+		}
+		if tt.cursorRow >= 0 {
+			tt.SetCellCursor(tt.cursorRow, 0)
+		}
+		return true
+	case core.KeyEnd:
+		if editing {
+			return forward()
+		}
+		if tt.cursorRow >= 0 {
+			tt.SetCellCursor(tt.cursorRow, len(tt.columns)-1)
+		}
+		return true
+	case core.KeyC:
+		if !ev.Modifiers.Has(core.ModCtrl) {
+			return false
+		}
+		if lbl := tt.cursorCell(); lbl != nil {
+			// Spreadsheet copy takes the underlying value: the raw edit
+			// value when one is set, the display text otherwise.
+			if lbl.HasEditValue() {
+				_ = clipboard.SetClipboard(lbl.EditValue())
+			} else {
+				_ = clipboard.SetClipboard(lbl.Text)
+			}
+		}
+		return true
+	case core.KeyV:
+		if !ev.Modifiers.Has(core.ModCtrl) {
+			return false
+		}
+		if text, err := clipboard.GetClipboard(); err == nil && text != "" {
+			tt.pasteFromClipboard(text)
+		}
+		return true
+	}
+	return false
+}
+
+// pasteFromClipboard writes TSV clipboard content into the grid starting at
+// the cursor cell. Rows split on \n (or \r\n), columns on \t. Cells outside
+// the grid bounds are silently skipped.
+//
+// An unset cursor aborts the whole paste. The per-cell bounds check below skips
+// a negative index rather than cancelling, so pasting from (-1, -1) — the cursor
+// a grid carries until something is clicked — used to SLIDE the block up and
+// left by one and drop what fell off, landing a corner of the clipboard on row 0.
+//
+// Each write is announced through the same hooks a manual edit uses. Without
+// them a paste into a data-bound table changed only the in-memory nodes: it
+// looked applied, and was gone on the next reload.
+func (tt *Tree) pasteFromClipboard(text string) {
+	if tt.cursorRow < 0 || tt.cursorCol < 0 {
+		return
+	}
+	rows := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
+	startRow, startCol := tt.cursorRow, tt.cursorCol
+	wrote := false
+	for dr, rowText := range rows {
+		if rowText == "" {
+			continue
+		}
+		for dc, cellText := range strings.Split(rowText, "\t") {
+			row, col := startRow+dr, startCol+dc
+			if row >= len(tt.visible) || col >= len(tt.columns) {
+				continue
+			}
+			node := tt.visible[row]
+			writeCellText(node, col, cellText)
+			wrote = true
+			tt.publishCellEdited(node, col, cellText)
+		}
+	}
+	if wrote {
+		tt.announceRows(RowsUpdated, "", 0, nil)
+	}
+	tt.invalidateCellCache()
+	tt.Repaint()
+}
+
+// gridHandleTextInput starts (or continues) editing the cursor cell with a
+// typed rune. Wired as Tree.OnTextInput; a no-op unless GridEdit is set.
+func (tt *Tree) gridHandleTextInput(r rune) {
+	if !tt.GridEdit || r < 0x20 {
+		return
+	}
+	lbl := tt.cursorCell()
+	if lbl == nil {
+		return
+	}
+	if !lbl.IsEditing() {
+		lbl.BeginEdit() // requires lbl.Editable — set in defaultCellFor
+	}
+	if lbl.OnTextInput != nil {
+		lbl.OnTextInput(r)
+	}
+}

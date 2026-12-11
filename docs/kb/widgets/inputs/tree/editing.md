@@ -1,0 +1,110 @@
+# Editing
+
+A table column declares how it edits through `TreeColumn.Editor`
+(`inputs.CellEditor`). A **declared** column (the Tree has `TreeColumn`s) is
+editable if and only if its `Editor.Kind` is not `EditNone` — whatever
+`Tree.Editable` says. `Tree.Editable` keeps only the case a column cannot
+cover: a **tree with no declared columns** (a list or outline whose only cell
+is the row label) edits its labels in place when it is set; on a table with
+declared columns it has no effect. `Designer.InDesigner` (the host canvas,
+where authors edit static cell text) and `GridEdit` (spreadsheet keys) keep
+their own rules unchanged.
+
+## Kinds
+
+- `EditNone` (the zero value) — read-only. Text renders as a selectable
+  Label; a bool value renders a disabled Checkbox (state visible, inert).
+- `EditText` — free text through an in-cell editable Label.
+- `EditNumber` — a decimal number through an in-cell editable Label, checked
+  against `Min` / `Max` / `Step` before the commit.
+- `EditChoice` — one of `Options`, picked from an in-cell dropdown
+  (`ComboBox`). Each option is its own label; the commit carries the picked
+  value. A Choice column joins bulk edit with no host hook.
+- `EditBool` — a Checkbox committing `"true"` / `"false"`. A bool raw value
+  in a column with any `Editor` is enabled; in a column with no `Editor` it
+  stays disabled.
+
+`HasMin` / `HasMax` arm the `Min` / `Max` bounds (`0` is a real bound — "Qty
+at least 0" — so the flags distinguish "Min 1, no Max" from "no bounds").
+`Step > 0` constrains the value to `Min` (or `0`) plus a whole number of
+Steps. `Required` refuses the empty value (Text, Number, Choice).
+
+## The check and its messages
+
+`CellEditor.Check` trims the commit text and returns the refusal message
+(`""` with `ok == true` when valid). Empty text with `Required` unset is
+valid. The default messages are:
+
+- `"Required"` — required and empty.
+- `"Must be a number"` — not a number.
+- `"Must be at least {Min}"` / `"Must be at most {Max}"` — out of bounds
+  (numbers formatted with `strconv.FormatFloat(v, 'f', -1, 64)`).
+- `"Must be a multiple of {Step}"` — off-step.
+- `"Pick one of the options"` — a non-empty Choice value outside `Options`
+  (unreachable from the dropdown, reachable from bulk edit or paste).
+
+A non-empty `Message` replaces every default message for that column. The
+check is pure — it never commits — so garnish previews the same message the
+commit would show.
+
+## Enter / blur / Escape
+
+A refused Text or Number edit keeps the editor open on Enter with the
+message showing; Enter on a valid value commits. Focus loss on a refused
+value cancels instead: the value reverts, nothing commits, the message
+clears. Escape cancels as before, discarding the value and the message.
+Every successful commit or cancel clears the message.
+
+## Message placement
+
+The refusal shows in one composed `Label` the Tree owns (Caption role,
+`OnErrorContainer` text on an `ErrorContainer` fill, `Space(1)` by
+`Space(0.5)` padding, the `Soft` shape role): left-aligned under the editing
+cell's box — above it when the cell is in the last visible row and there is
+no room below — clipped to the body viewport. It routes through `Children()`
+after the cells (hit-testable, on top) and draws after them. The editing
+cell's ring is one 2px outline whose colour carries the state: `Primary`
+while editing, `Error` while a message shows.
+
+The draft row (Insertable) checks each column with an `Editor` on commit: a
+refused cell keeps the draft open and shows the message under that draft
+cell through the same box; nothing inserts.
+
+## One commit gate
+
+Every cell commit — Label, Checkbox, dropdown, bulk edit, draft — runs
+through `commitCell`: the `Editor.Check` first (a refusal commits nothing),
+then the active mutator: `UpdateField` by the column's `Field` when the
+mutator implements it, `UpdateCell` by index otherwise (see "Writing back" in
+[files and the catalog](../../../glimmer-files-and-catalog.md#data-driven-containers)). Bulk edit skips a refused row and
+leaves it unchanged. Gantt bars keep their own path.
+
+## Precedence
+
+`defaultCellFor` resolves in order: the column's `CellTemplate`, value
+icons or status chips (`ValueStyleChip`; an editable chip column keeps the
+editor's cell), the `CellType` factory (`Designer.CellFromType`), the `Editor`
+(Choice dropdown, then the EditBool checkbox), `Designer.CellDropdownFor`,
+the bool derivation, the label. A static option list in the column
+outranks host code; `CellDropdownFor` remains for options that come from a
+host at run time (a related table's rows, a state's legal transitions).
+
+## Upgrading
+
+A table that set `Editable = true` gives each column it edited
+`Editor: inputs.CellEditor{Kind: inputs.EditText}` (`EditBool` for a bool
+column, `EditChoice` with `Options` where a `CellDropdownFor` hook answered
+a static list, `EditNumber` with `Min` / `Max` / `Step` where the mutator
+refused out-of-range values). Garnish migrates designed files on load.
+
+## A Choice column in chip style
+
+`CellEditor.Options` stays a list of values. When the column is in chip style
+(`ValueStyleChip`), the Choice cell decorates every option, in `Options` order,
+from the column's `ValueIcons` (label, icon, tone) through one helper, so the
+closed cell reads as the chip the display cell draws and the open dropdown lists
+chips. A value the cell holds that is not among the options shows as a neutral
+chip in the trigger (and joins the list as a neutral chip option). Options a host
+returns from `CellDropdownFor` are decorated the same way, a host's own label is
+kept, and bulk edit offers the same options. A commit is always the option's raw
+`Value`.

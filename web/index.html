@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Glimmer demo (WASM)</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #111; color: #ddd; font-family: system-ui, sans-serif; }
+  #status { position: fixed; left: 8px; top: 8px; padding: 4px 8px; background: rgba(0,0,0,0.4); border-radius: 4px; font-size: 12px; pointer-events: none; }
+  canvas { display: block; margin: 0 auto; outline: none; }
+</style>
+</head>
+<body>
+<div id="status">loading…</div>
+<script src="wasm_exec.js"></script>
+<script>
+  const status = document.getElementById("status");
+  const go = new Go();
+  WebAssembly.instantiateStreaming(fetch("demo.wasm"), go.importObject)
+    .then(result => {
+      status.remove();
+      go.run(result.instance);
+    })
+    .catch(err => {
+      status.textContent = "load failed: " + err;
+      console.error(err);
+    });
+</script>
+</body>
+</html>

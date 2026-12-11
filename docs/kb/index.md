@@ -1,0 +1,93 @@
+# glimmer knowledge base
+
+glimmer is a UI framework written entirely in Go: you describe your interface as a
+tree of widgets, and glimmer lays it out, draws it, and routes input — on the web (as
+a full replacement for HTML/CSS/JS) and as a standalone desktop app, from the same
+code.
+
+This knowledge base is organized in three tiers. If you're new, read them in order.
+
+## Orientation — what and why
+
+- **[Introduction](introduction.md)** — what glimmer is, what you can build, where it
+  fits relative to Ebiten and its consumers.
+- **[Philosophy](philosophy.md)** — the design bets: a small stable core with a Go
+  1.0-style compatibility goal, web-and-standalone from one codebase, fewer widgets
+  expressed as variants, overridable themes, and first-class custom widgets.
+- **[Architecture](architecture.md)** — the widget tree, the layout and paint passes,
+  input dispatch, and how the packages fit together.
+- **[Ecosystem primer](../../../garnish/docs/kb/garnish.md)** — garnish's overview of the ecosystem and where each question is answered (present only when garnish is checked out beside glimmer).
+
+## Subsystems — how it works
+
+- **[Core widget model](core-widget-model.md)** — `core.Widget`, `BaseWidget`,
+  sizing and size hints, the measure/arrange passes.
+- **[Events & dispatch](events-and-dispatch.md)** — input events, hit-testing,
+  layers, focus.
+- **[Drag & drop](drag-and-drop.md)** — the drag controller, drop resolution, and
+  how widgets opt in.
+- **[Signals & pub/sub](signals-and-pubsub.md)** — `Publisher`/subscribe events and
+  widget lifecycle signals.
+- **[Actions](actions.md)** — named actions, scoped handlers, sealing,
+  parameters and key bindings.
+- **[Undo](undo.md)** — the `Op` contract, the single-author `History`, the
+  per-author editor stacks, and how widget-local histories bubble to the page.
+- **[Theme & tokens](theme-and-tokens.md)** — the design-token vocabulary and how to
+  override it.
+- **[Typography](typography.md)** — the UI and editor text roles, the one
+  Code look, and the editor's block treatments and inline marks.
+- **[Categorical palette](categorical-palette.md)** — the ten slots, their
+  Strong / Soft / Ink tones, and the colour-vision checks.
+- **[Icons](icons.md)** — where icons come from, the `ResolveIcon` seam, and
+  what an unknown name draws.
+- **[Text units](text-units.md)** — how font sizes flow from `Rem` to painted
+  pixels: `Rem × BaseFontSize`, the intended 16 → 12px mapping, and the UI
+  role table.
+- **[Variants & styles](variants-and-styles.md)** — named variants and the
+  fields-vs-style split.
+- **[Field conditions](field-conditions.md)** — any field chosen by an ordered
+  *when → value* list: widget-level (page context) and per-row (table rows,
+  also on variants).
+- **[Field validation](field-validation.md)** — `Required` is checked, the
+  error message and trigger, `Validator` and `ValidateAll`.
+- **[Widget grammar](widget-grammar.md)** — the compositional notation:
+  primitives, layering, and what should paint vs compose.
+- **[Shape & density](shape-and-density.md)** — semantic corner-radius roles and the
+  size/density scale.
+- **[Cross-widget consistency](consistency.md)** — the one-system contract: same
+  state, same treatment, everywhere.
+- **[Semi-flat elevation](elevation.md)** — the index-card depth model, discrete
+  shadows, and the elevation ladder.
+- **[Layout](layout.md)** — the layout algorithms and the bounds-containment
+  guarantee.
+- **[Breakpoints](breakpoints.md)** — the viewport tiers and the two responsive
+  patterns (subtree swap vs. content-driven fit).
+- **[Rendering](rendering.md)** — the anti-aliased drawing layer beneath the theme.
+- **[GPU textures](gpu-textures.md)** — managed vs unmanaged ebiten images,
+  the unmanaged-render-target rule, and the texture budget.
+- **[Files & catalog](glimmer-files-and-catalog.md)** — the widget catalog/registry
+  and the on-disk widget format.
+- **[GLFM](glfm.md)** — the document text format every surface reads and writes:
+  the canonical writer, fence embeds, and the shape of search results.
+- **[Navigation](navigation.md)** — every widget's URL: the grammar, the
+  router, the `Revealer` walk, and browser history.
+- **[Testing & conformance](testing-and-conformance.md)** — the test layers and the
+  conformance gate.
+- **[Context files & requirements](context-files.md)** — how this knowledge base
+  and the per-component requirements work.
+
+## Building on glimmer
+
+- **[Widget reference](widgets/index.md)** — the full catalog, grouped by category,
+  with each widget's variants and props.
+- **[Custom widgets](widgets/custom-widgets/index.md)** — writing your own first-class
+  widget.
+- **[Contributing](contributing.md)** — the internal bar for changes to glimmer
+  itself.
+
+## Optional tooling
+
+A resident `mci serve` offers `context_get`, `ticket_search`, `design_validate`
+and `go_test` over `POST /mcp`. Search comes from omni: `search_find`,
+`search_read` and `search_symbols`. None of it is required: the repository
+builds and tests without it.

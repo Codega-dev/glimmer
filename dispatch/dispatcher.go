@@ -1,0 +1,1108 @@
+package dispatch
+
+import (
+	"math"
+	"time"
+
+	"github.com/ricochet2200/glimmer/canvas"
+	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/render"
+)
+
+const (
+	doubleClickWindow = 300 * time.Millisecond
+	// doubleClickRadius is the "same spot" allowance, in LOGICAL pixels — read
+	// it through clickRadius(), never raw. Cursor positions and widget bounds
+	// are both in physical pixels, and an app that lays out at the monitor's
+	// device scale (the host does, so glyphs rasterise natively) gets two
+	// physical pixels per logical one at 200%. A raw 5 would be ~2 logical
+	// pixels of allowance there — tighter than any OS grants — and ordinary
+	// clicks and double-clicks would be dropped on high-DPI displays.
+	doubleClickRadius = 5
+
+	// Held-key repeat thresholds. Tuned to feel like a desktop OS at the
+	// default Ebiten 60 TPS: ~500ms initial delay before repeats start,
+	// then ~30Hz while the key stays down.
+	keyRepeatInitialFrames  = 30
+	keyRepeatIntervalFrames = 2
+)
+
+// repeatableKeys is the curated set of editing/navigation keys that emit
+// synthetic OnKeyDown events while held. Plain character keys are excluded
+// because text input arrives via OnTextInput, which Ebiten already repeats.
+var repeatableKeys = []core.Key{
+	core.KeyBackspace, core.KeyDelete,
+	core.KeyArrowLeft, core.KeyArrowRight, core.KeyArrowUp, core.KeyArrowDown,
+	core.KeyHome, core.KeyEnd,
+	core.KeyEnter, core.KeyTab,
+}
+
+// Dispatcher routes input events from Ebiten polling APIs to widgets.
+// It owns focus, hover, mouse-capture, and double-click bookkeeping.
+//
+// **invariant:** downTargets[btn] is non-nil only while the corresponding
+// mouse button is held; captured is non-nil only while a widget has
+// explicitly requested mouse capture via CaptureMouse.
+type Dispatcher struct {
+	focused core.Widget
+	// captureStack is the LIFO stack of widgets that have requested mouse
+	// capture. Captured() returns the top (most-recently captured) entry.
+	// A stack rather than a single slot so that nested captures restore
+	// cleanly: a Dialog captures itself in Show, a chooser inside the
+	// Dialog captures itself on a drag-start, the chooser releases on
+	// drag-end → the dialog's capture is restored without anyone having
+	// to remember to re-capture. Without the stack, a single ReleaseMouse
+	// from any descendant blows away the modal's capture and every
+	// subsequent click falls through to the main tree.
+	captureStack []core.Widget
+	hoverTarget  core.Widget
+	lastCursor   render.ScreenPoint
+	cursorValid  bool
+	downTargets  [3]core.Widget
+	downPos      [3]render.ScreenPoint
+	lastClicks   [3]clickRecord
+	// Layer slots wired by mainwindow. Nil until attached — callers that
+	// fire before MainWindow is created get no-op behaviour (same as the
+	// globalDispatcher == nil guard that existed before the split).
+	popupLayer   PopupLayer
+	overlayLayer OverlayLayer
+	dragLayer    DragLayer
+	resizeLayer  ResizeLayer
+}
+
+// clickRecord is the previous click on a mouse button, used to detect a
+// double-click by time + position proximity (see handleMouseUp). A zero When
+// means "no prior click"; the huge duration since the zero time never satisfies
+// doubleClickWindow, so the first click is never spuriously paired.
+type clickRecord struct {
+	when time.Time
+	pos  render.ScreenPoint
+}
+
+func NewDispatcher() *Dispatcher { return &Dispatcher{} }
+
+// Focused returns the currently focused widget, or nil.
+func (d *Dispatcher) Focused() core.Widget { return d.focused }
+
+// SetFocus moves keyboard focus, firing OnFocus on the previous and new targets.
+func (d *Dispatcher) SetFocus(w core.Widget) {
+	if d.focused == w {
+		return
+	}
+	prev := d.focused
+	d.focused = w
+	// Focus rings and carets follow the focused widget; see core.MarkFrameDirty.
+	core.MarkFrameDirty()
+	when := time.Now()
+	if prev != nil {
+		if cb := prev.Base().OnFocus; cb != nil {
+			cb(&core.FocusEvent{ID: core.NextEventID(), Gained: false, When: when})
+		}
+	}
+	if w != nil {
+		if cb := w.Base().OnFocus; cb != nil {
+			cb(&core.FocusEvent{ID: core.NextEventID(), Gained: true, When: when})
+		}
+	}
+}
+
+// Captured returns the top-of-stack widget that owns mouse capture, or
+// nil when no widget has captured. Use this to ask "who currently sees
+// every mouse event?"; it follows the standard LIFO discipline so a
+// chooser that captures during a drag, then releases, restores the
+// previously-captured widget (typically the modal dialog containing it).
+func (d *Dispatcher) Captured() core.Widget {
+	if n := len(d.captureStack); n > 0 {
+		return d.captureStack[n-1]
+	}
+	return nil
+}
+
+// CaptureMouse pushes w onto the capture stack so all subsequent mouse
+// events route to w until a matching ReleaseMouse. Used by widgets with
+// popups/dropdowns whose hit area extends outside their normal bounds,
+// and by drag handlers that need events while the cursor leaves the
+// drag origin. Idempotent: re-capturing the widget already at the top
+// of the stack is a no-op so that a handler that defensively calls
+// CaptureMouse twice doesn't have to release twice.
+func (d *Dispatcher) CaptureMouse(w core.Widget) {
+	if w == nil {
+		return
+	}
+	if n := len(d.captureStack); n > 0 && d.captureStack[n-1] == w {
+		return
+	}
+	d.captureStack = append(d.captureStack, w)
+}
+
+// ReleaseMouse pops the top capture entry. Calling it from a widget
+// that did NOT capture is harmless (the top entry, whoever it is, gets
+// popped — but in practice every CaptureMouse is paired with exactly
+// one ReleaseMouse so the entry that pops is always the caller). The
+// previously-captured widget, if any, regains capture.
+func (d *Dispatcher) ReleaseMouse() {
+	if n := len(d.captureStack); n > 0 {
+		d.captureStack = d.captureStack[:n-1]
+	}
+}
+
+// ReleaseMouseFor pops w from the capture stack regardless of its
+// position. Use it when a widget needs to relinquish capture but isn't
+// sure it's at the top (a transient overlay may have stacked above it).
+// No-op if w is not in the stack.
+func (d *Dispatcher) ReleaseMouseFor(w core.Widget) {
+	for i := len(d.captureStack) - 1; i >= 0; i-- {
+		if d.captureStack[i] == w {
+			d.captureStack = append(d.captureStack[:i], d.captureStack[i+1:]...)
+			return
+		}
+	}
+}
+
+// SimulateMouseDown invokes the dispatcher's mouse-down handler with a
+// synthesized event. Useful for integration tests and headless
+// harnesses that need to drive a real click through the dispatcher's
+// hit-test + popup-layer + capture routing — the path the live app's
+// Ebiten input loop takes — without having to run the input poll.
+func (d *Dispatcher) SimulateMouseDown(root core.Widget, btn core.MouseButton, cursor render.ScreenPoint, mods core.Modifiers, when time.Time) {
+	d.handleMouseDown(root, btn, cursor, mods, when)
+}
+
+// SimulateMouseUp injects a synthetic button release through the same
+// routing path SimulateMouseDown uses. Test harnesses pair the two to
+// drive a full click (the dispatcher fires OnClick from handleMouseUp
+// when downTarget == upTarget).
+func (d *Dispatcher) SimulateMouseUp(root core.Widget, btn core.MouseButton, cursor render.ScreenPoint, mods core.Modifiers, when time.Time) {
+	d.handleMouseUp(root, btn, cursor, mods, when)
+}
+
+// SimulateClick fires MouseDown followed by MouseUp at the same cursor
+// position so the dispatcher's down/up pairing logic synthesises a
+// click on the target. Convenience for tests that just want to click.
+func (d *Dispatcher) SimulateClick(root core.Widget, btn core.MouseButton, cursor render.ScreenPoint, mods core.Modifiers, when time.Time) {
+	d.handleMouseDown(root, btn, cursor, mods, when)
+	d.handleMouseUp(root, btn, cursor, mods, when)
+}
+
+// DrawOverlays paints registered overlays, then popup widgets, then the drag
+// ghost, in that order so the drag image is always on top. Popups paint above
+// overlays because any live popup postdates the last overlay push (PushOverlay
+// dismisses every DismissibleOverlay), so it was opened from the topmost
+// overlay's own controls — a ComboBox dropdown inside a modal dialog must
+// paint over the dialog, not under it. Called by MainWindow.DrawRoot.
+func (d *Dispatcher) DrawOverlays(s canvas.Surface) {
+	if d.overlayLayer != nil {
+		d.overlayLayer.Draw(s)
+	}
+	if d.popupLayer != nil {
+		d.popupLayer.Draw(s)
+	}
+	if d.dragLayer != nil {
+		d.dragLayer.DrawOverlay(s)
+	}
+}
+
+// DispatchFrame drains one frame of input from Ebiten and routes it to the
+// widget tree rooted at root. Call once per frame from MainWindow.
+func (d *Dispatcher) DispatchFrame(root core.Widget) {
+	if root == nil {
+		return
+	}
+	when := time.Now()
+	cx, cy := input.CursorPosition()
+	cursor := render.ScreenPoint{X: cx, Y: cy}
+	mods := readModifiers()
+
+	// Input is a frame change in itself: hover highlights, drag ghosts and
+	// pointer-tracking widgets paint from it, so a frame with input is never
+	// skipped (core.MarkFrameDirty). The per-kind marks sit below.
+	if !d.cursorValid || cursor != d.lastCursor {
+		core.MarkFrameDirty()
+	}
+	d.updateHover(root, cursor, when)
+	d.dispatchMouseMove(root, cursor, when)
+	d.dispatchMouseButtons(root, cursor, mods, when)
+	d.dispatchWheel(cursor, when)
+	d.dispatchKeyboard(root, mods, when)
+
+	d.lastCursor = cursor
+	d.cursorValid = true
+}
+
+func (d *Dispatcher) updateHover(root core.Widget, cursor render.ScreenPoint, when time.Time) {
+	hoverTarget := d.capturedOrHitTest(root, cursor)
+	if d.hoverTarget == hoverTarget {
+		return
+	}
+	core.MarkFrameDirty()
+	if d.hoverTarget != nil {
+		if cb := d.hoverTarget.Base().OnHover; cb != nil {
+			cb(&core.HoverEvent{ID: core.NextEventID(), Entered: false, Pos: cursorInWidgetSpace(d.hoverTarget, cursor), When: when})
+		}
+	}
+	if hoverTarget != nil {
+		if cb := hoverTarget.Base().OnHover; cb != nil {
+			cb(&core.HoverEvent{ID: core.NextEventID(), Entered: true, Pos: cursorInWidgetSpace(hoverTarget, cursor), When: when})
+		}
+	}
+	d.hoverTarget = hoverTarget
+}
+
+func (d *Dispatcher) dispatchMouseMove(root core.Widget, cursor render.ScreenPoint, when time.Time) {
+	if !d.cursorValid || cursor == d.lastCursor {
+		return
+	}
+	// A runtime resize drag short-circuits everything else: the cursor's
+	// only job during the drag is to update the target's Preferred size.
+	// Skipping the drag controller and OnMouseMove fan-out also keeps the
+	// drag-source threshold logic from spuriously firing.
+	if d.resizeLayer != nil && d.resizeLayer.Active() {
+		d.resizeLayer.ApplyDelta(render.Point(cursor))
+		return
+	}
+	// Drag controller sees the move first so it can transition states and
+	// route DragEvents to drop targets. Regular OnMouseMove still fires
+	// for non-drag move handlers.
+	if d.dragLayer != nil {
+		d.dragLayer.OnMouseMove(root, render.Point(cursor), when)
+	}
+
+	// Like the wheel, a move belongs to what the cursor is over. hoverTarget is
+	// capture- and popup-scoped (see capturedOrHitTest), so a capturing widget
+	// still receives the move — either directly, when the cursor is over it or
+	// outside everything, or by bubble from its own child. Targeting the
+	// capture directly instead left hover dead in an open dropdown: a Dialog
+	// captures for as long as it is shown, so the popup list under the cursor
+	// never got the move that sets its hot row, and no row ever highlighted.
+	target := d.hoverTarget
+	if target == nil {
+		target = d.Captured()
+	}
+	if target == nil {
+		return
+	}
+	// ev.Pos is in the receiving widget's local space; the bubble loop
+	// overwrites it via cursorInWidgetSpace on every iteration. The
+	// initial value seeded here is never read by handlers.
+	ev := &core.MouseMoveEvent{
+		ID:      core.NextEventID(),
+		Pos:     render.Point(cursor),
+		Delta:   render.Point{X: cursor.X - d.lastCursor.X, Y: cursor.Y - d.lastCursor.Y},
+		Buttons: readMouseButtonMask(),
+		When:    when,
+	}
+	// Snapshot capture before dispatch — a handler can release it
+	// mid-bubble and we still want bubbling to stop at the original
+	// captured widget. See stopBubbleAtCapture's doc comment.
+	captureFloor := d.Captured()
+	for w := target; w != nil; w = w.Parent() {
+		if cb := w.Base().OnMouseMove; cb != nil {
+			ev.Pos = cursorInWidgetSpace(w, cursor)
+			cb(ev)
+		}
+		if ev.Handled || stopBubbleAtCapture(captureFloor, w) {
+			break
+		}
+	}
+}
+
+func (d *Dispatcher) dispatchMouseButtons(root core.Widget, cursor render.ScreenPoint, mods core.Modifiers, when time.Time) {
+	for _, btn := range []core.MouseButton{core.MouseButtonLeft, core.MouseButtonRight, core.MouseButtonMiddle} {
+		if input.IsMouseButtonJustPressed(btn) {
+			core.MarkFrameDirty()
+			d.handleMouseDown(root, btn, cursor, mods, when)
+		}
+		if input.IsMouseButtonJustReleased(btn) {
+			core.MarkFrameDirty()
+			d.handleMouseUp(root, btn, cursor, mods, when)
+		}
+	}
+}
+
+func (d *Dispatcher) handleMouseDown(root core.Widget, btn core.MouseButton, cursor render.ScreenPoint, mods core.Modifiers, when time.Time) {
+	// Click-outside-dismiss: any open popups that don't contain the
+	// cursor get closed before the rest of the dispatch sees the click.
+	// We deliberately do NOT consume the click — it still routes to its
+	// target normally, matching the desktop convention that closing a
+	// menu by clicking elsewhere also activates whatever was clicked.
+	// Runs for every button, not just left: a right-click outside an open
+	// context menu (e.g. on a different row that will spawn its own menu)
+	// must close the first menu, otherwise both stack up open at once.
+	if d.popupLayer != nil {
+		d.popupLayer.DismissMissed(cursor)
+	}
+	target := d.capturedOrHitTest(root, cursor)
+	d.downTargets[btn] = target
+	d.downPos[btn] = cursor
+	if btn == core.MouseButtonLeft {
+		d.handleFocusOnClick(target)
+		// Runtime resize handle wins over drag-start and user handlers.
+		// If tryStartRuntimeResize captures, the drag-controller's
+		// onMouseDown is skipped so a press on the handle isn't also
+		// queued as a potential drag-source threshold-cross.
+		ev := &core.MouseEvent{ID: core.NextEventID(), Pos: render.Point(cursor), ScreenPos: render.Point(cursor), Button: btn, Modifiers: mods, When: when}
+		if d.resizeLayer != nil && d.resizeLayer.TryStart(target, ev) {
+			return
+		}
+		if d.dragLayer != nil {
+			d.dragLayer.OnMouseDown(target, render.Point(cursor))
+		}
+	}
+	if target == nil {
+		return
+	}
+	captureFloor := d.Captured()
+	ev := &core.MouseEvent{ID: core.NextEventID(), Pos: render.Point(cursor), ScreenPos: render.Point(cursor), Button: btn, Modifiers: mods, When: when}
+	for w := target; w != nil; w = w.Parent() {
+		if cb := w.Base().OnMouseDown; cb != nil {
+			ev.Pos = cursorInWidgetSpace(w, cursor)
+			cb(ev)
+		}
+		if ev.Handled || stopBubbleAtCapture(captureFloor, w) {
+			break
+		}
+	}
+}
+
+func (d *Dispatcher) handleMouseUp(root core.Widget, btn core.MouseButton, cursor render.ScreenPoint, mods core.Modifiers, when time.Time) {
+	downTarget := d.downTargets[btn]
+	d.downTargets[btn] = nil
+
+	// Runtime resize takes priority over drag-controller and click
+	// synthesis. Releasing the button always ends the drag — same shape
+	// as the drag controller's "drag was active → suppress click" rule.
+	if btn == core.MouseButtonLeft && d.resizeLayer != nil && d.resizeLayer.Active() {
+		d.resizeLayer.Finish()
+		return
+	}
+
+	upTarget := d.capturedOrHitTest(root, cursor)
+	// Snapshot capture BEFORE dispatching — handlers may release it
+	// mid-bubble (a ComboBox's option-click collapses the popup), and
+	// we still want the bubble to stop at the original captured widget
+	// rather than leak into its ancestors.
+	captureFloor := d.Captured()
+
+	// If a drag was active, the controller consumes the up event and we
+	// suppress the synthesized click + double-click chain — the user was
+	// dragging, not clicking.
+	if btn == core.MouseButtonLeft && d.dragLayer != nil && d.dragLayer.OnMouseUp(render.Point(cursor), when) {
+		return
+	}
+
+	releaseTarget := downTarget
+	if releaseTarget == nil {
+		releaseTarget = upTarget
+	}
+	// A widget holding mouse capture owns the whole gesture, including the
+	// release. If the press-target was pulled out of the tree mid-drag — the
+	// design canvas removes the dragged node to build its inline move preview —
+	// its parent chain no longer climbs back to the capturer, so the bubble
+	// below would never reach it and the capturer's OnMouseUp (which commits
+	// the move) would silently never fire. Detect that orphaned case and route
+	// the release straight to the capturer.
+	if captureFloor != nil && releaseTarget != nil {
+		reachesCapturer := false
+		for w := releaseTarget; w != nil; w = w.Parent() {
+			if w == captureFloor {
+				reachesCapturer = true
+				break
+			}
+		}
+		if !reachesCapturer {
+			releaseTarget = captureFloor
+		}
+	}
+	if releaseTarget != nil {
+		ev := &core.MouseEvent{ID: core.NextEventID(), Pos: render.Point(cursor), ScreenPos: render.Point(cursor), Button: btn, Modifiers: mods, When: when}
+		for w := releaseTarget; w != nil; w = w.Parent() {
+			if cb := w.Base().OnMouseUp; cb != nil {
+				ev.Pos = cursorInWidgetSpace(w, cursor)
+				cb(ev)
+			}
+			if ev.Handled || stopBubbleAtCapture(captureFloor, w) {
+				break
+			}
+		}
+	}
+
+	// Pair press + release into a click, and deliver it to the widget the user
+	// PRESSED (downTarget) rather than whatever a hit-test resolves at release.
+	// Requiring downTarget == upTarget silently drops
+	// clicks the instant the widget is relaid-out or rebuilt between the two
+	// frames — the single-click analogue of the double-click identity bug fixed
+	// just below. See clickPairs for what qualifies as "in place". downPos is
+	// only meaningful while the button is held, which downTarget != nil
+	// already guarantees.
+	if downTarget == nil || !clickPairs(downTarget, d.downPos[btn], cursor) {
+		return
+	}
+	// Right-click on the same target: synthesize OnContextMenu in addition
+	// to the normal OnClick. Both bubble; handlers can stop either chain
+	// independently by setting Handled.
+	if btn == core.MouseButtonRight {
+		ctxEv := &core.MouseEvent{ID: core.NextEventID(), Pos: render.Point(cursor), ScreenPos: render.Point(cursor), Button: btn, Modifiers: mods, When: when}
+		for w := downTarget; w != nil; w = w.Parent() {
+			if cb := w.Base().OnContextMenu; cb != nil {
+				ctxEv.Pos = cursorInWidgetSpace(w, cursor)
+				cb(ctxEv)
+			}
+			if ctxEv.Handled || stopBubbleAtCapture(captureFloor, w) {
+				break
+			}
+		}
+	}
+	clickEv := &core.MouseEvent{ID: core.NextEventID(), Pos: render.Point(cursor), ScreenPos: render.Point(cursor), Button: btn, Modifiers: mods, When: when}
+	for w := downTarget; w != nil; w = w.Parent() {
+		if cb := w.Base().OnClick; cb != nil {
+			clickEv.Pos = cursorInWidgetSpace(w, cursor)
+			cb(clickEv)
+		}
+		if clickEv.Handled || stopBubbleAtCapture(captureFloor, w) {
+			break
+		}
+	}
+
+	// Double-click detection is POSITION + TIME + button, not widget identity.
+	// A second click within doubleClickWindow and doubleClickRadius of the last
+	// one is a double-click, delivered (by bubbling) to whatever sits under the
+	// cursor now — the OS model. Keying on the hit-widget INSTANCE
+	// breaks whenever a list/tree rebuilds its row/cell widgets
+	// between the two clicks (a background refresh, a data reload, a ComboBox
+	// filter keystroke, virtualized recycling): the second click lands on a
+	// fresh widget pointer for the same logical row, the identities mismatch,
+	// and the open/activate gesture silently never fires. The radius is the "same target" guarantee: every row,
+	// option, and control is taller and wider than it, so two clicks within it
+	// are on the same one no matter how the widgets churn.
+	last := d.lastClicks[btn]
+	if !last.when.IsZero() &&
+		when.Sub(last.when) < doubleClickWindow &&
+		withinClickRadius(cursor, last.pos) {
+		dblEv := &core.MouseEvent{ID: core.NextEventID(), Pos: render.Point(cursor), ScreenPos: render.Point(cursor), Button: btn, Modifiers: mods, When: when}
+		for w := downTarget; w != nil; w = w.Parent() {
+			if cb := w.Base().OnDoubleClick; cb != nil {
+				dblEv.Pos = cursorInWidgetSpace(w, cursor)
+				cb(dblEv)
+			}
+			if dblEv.Handled || stopBubbleAtCapture(captureFloor, w) {
+				break
+			}
+		}
+		d.lastClicks[btn] = clickRecord{}
+	} else {
+		d.lastClicks[btn] = clickRecord{when: when, pos: cursor}
+	}
+}
+
+// clickPairs reports whether a press at downPos and a release at cursor (both
+// screen-space) add up to a click on target. Two ways to qualify, in the order
+// the desktop convention sets them:
+//
+//  1. The release lands inside the widget that was pressed. Press and release
+//     on the same control is a click, however far the cursor travelled in
+//     between — every desktop toolkit works this way. Requiring near-zero
+//     travel instead silently drops ordinary clicks: a
+//     hand drifts a few pixels while pressing, and on a high-DPI display those
+//     are physical pixels, so the allowance runs out at a movement the user
+//     can't even perceive.
+//  2. Failing that, the release is still within clickRadius of the press
+//     point. The widget was relaid-out or rebuilt from under a stationary
+//     cursor between the two frames (a property panel header refresh nudging its
+//     gear, a list rebuilding its rows), so its current bounds no longer
+//     answer for where the user actually pressed.
+//
+// A real drag both leaves the pressed widget and moves past the radius, so it
+// still cancels the click (press a button, slide off, release → nothing).
+func clickPairs(target core.Widget, downPos, cursor render.ScreenPoint) bool {
+	if target == nil {
+		return false
+	}
+	bounds := render.Rect(WidgetToScreenRect(target, target.Bounds()))
+	if bounds.ContainsPoint(render.Point(cursor)) {
+		return true
+	}
+	return withinClickRadius(cursor, downPos)
+}
+
+// withinClickRadius reports whether two screen points are close enough to count
+// as the same spot — the "didn't move" test for both the click fallback above
+// and double-click pairing.
+func withinClickRadius(a, b render.ScreenPoint) bool {
+	r := clickRadius()
+	return render.AbsInt(a.X-b.X) <= r && render.AbsInt(a.Y-b.Y) <= r
+}
+
+// clickRadius resolves doubleClickRadius into the physical-pixel space the
+// cursor and widget bounds live in. See the constant's doc comment.
+func clickRadius() int {
+	scaled := int(math.Round(doubleClickRadius * render.UIScale()))
+	if scaled < doubleClickRadius {
+		return doubleClickRadius
+	}
+	return scaled
+}
+
+func (d *Dispatcher) handleFocusOnClick(target core.Widget) {
+	for w := target; w != nil; w = w.Parent() {
+		if w.Base().Focusable {
+			d.SetFocus(w)
+			return
+		}
+	}
+	d.SetFocus(nil)
+}
+
+func (d *Dispatcher) dispatchWheel(cursor render.ScreenPoint, when time.Time) {
+	wx, wy := input.Wheel()
+	if wx == 0 && wy == 0 {
+		return
+	}
+	core.MarkFrameDirty()
+	// The wheel goes to what the cursor is OVER, not to whatever holds the
+	// mouse capture. hoverTarget is already capture-scoped (capturedOrHitTest
+	// hit-tests inside the captured subtree and falls back to the capturing
+	// widget), so this keeps a modal exclusive — a wheel outside it still
+	// resolves to the modal — while letting content inside it scroll. Sending
+	// the wheel straight to the captured widget instead made a shown Dialog
+	// swallow every scroll: a dialog captures for the whole time it is open,
+	// so its scrollable content never saw a wheel event until an unrelated
+	// click happened to drop the capture.
+	target := d.hoverTarget
+	if target == nil {
+		target = d.Captured()
+	}
+	if target == nil {
+		return
+	}
+	captureFloor := d.Captured()
+	ev := &core.WheelEvent{ID: core.NextEventID(), Pos: render.Point(cursor), DX: wx, DY: wy, When: when}
+	for w := target; w != nil; w = w.Parent() {
+		if cb := w.Base().OnWheel; cb != nil {
+			ev.Pos = cursorInWidgetSpace(w, cursor)
+			cb(ev)
+		}
+		if ev.Handled || stopBubbleAtCapture(captureFloor, w) {
+			break
+		}
+	}
+}
+
+// keyStart returns where a key event begins bubbling: the focused widget,
+// or the root when nothing is focused — common when the user last clicked a
+// non-focusable widget (a canvas, a label). Falling back to the root keeps
+// root-level shortcuts (Ctrl+S, undo, …) firing; OnTextInput stays
+// focused-only since untargeted text input has no meaning.
+func (d *Dispatcher) keyStart(root core.Widget) core.Widget {
+	if d.focused != nil {
+		return d.focused
+	}
+	return root
+}
+
+func keyDownOf(b *core.BaseWidget) func(*core.KeyEvent) { return b.OnKeyDown }
+
+// bubbleKey walks start's parent chain calling pick's callback until the
+// event is handled.
+func (d *Dispatcher) bubbleKey(start core.Widget, ev *core.KeyEvent, pick func(*core.BaseWidget) func(*core.KeyEvent)) {
+	for w := start; w != nil; w = w.Parent() {
+		if cb := pick(w.Base()); cb != nil {
+			cb(ev)
+		}
+		if ev.Handled {
+			break
+		}
+	}
+}
+
+// handleKeyDown is the single key-down path: bubble from the focused widget
+// (or root), then, if unhandled, offer the event to the action registry
+// (a bound chord fires from the focused widget or the root), then Tab moves
+// focus to the next (Shift+Tab: previous) focusable widget and Escape
+// cancels an active drag.
+func (d *Dispatcher) handleKeyDown(root core.Widget, ev *core.KeyEvent) {
+	d.bubbleKey(d.keyStart(root), ev, keyDownOf)
+	if ev.Handled {
+		return
+	}
+	if d.fireActionKey(root, ev) {
+		return
+	}
+	switch ev.Key {
+	case core.KeyTab:
+		if ev.Modifiers&core.ModShift != 0 {
+			d.tabToPrev(root)
+		} else {
+			d.tabToNext(root)
+		}
+	case core.KeyEscape:
+		if d.dragLayer != nil && d.dragLayer.Active() {
+			d.dragLayer.Cancel()
+		}
+	}
+}
+
+func (d *Dispatcher) dispatchKeyboard(root core.Widget, mods core.Modifiers, when time.Time) {
+	// Key events bubble from the focused widget up its parent chain. With
+	// nothing focused — common when the user last clicked a non-focusable
+	// widget (a canvas, a label) — keyboard input would otherwise be
+	// dropped entirely, killing root-level shortcuts (Ctrl+S, undo, …).
+	// Fall back to the root so those still fire; OnTextInput stays
+	// focused-only since untargeted text input has no meaning.
+	keyUp := func(b *core.BaseWidget) func(*core.KeyEvent) { return b.OnKeyUp }
+
+	pressed := input.AppendJustPressedKeys(nil)
+	if len(pressed) > 0 {
+		core.MarkFrameDirty()
+	}
+	for _, k := range pressed {
+		ev := &core.KeyEvent{ID: core.NextEventID(), Key: k, Modifiers: mods, When: when}
+		d.handleKeyDown(root, ev)
+	}
+	// Synthesize repeat events for held editing/navigation keys. Ebiten
+	// already repeats character input via AppendInputChars, but it does
+	// not auto-repeat the keys in `repeatableKeys` — so a user holding
+	// Backspace would see a single delete without this loop.
+	for _, k := range repeatableKeys {
+		dur := input.KeyPressDuration(k)
+		if dur <= keyRepeatInitialFrames {
+			continue
+		}
+		if (dur-keyRepeatInitialFrames)%keyRepeatIntervalFrames != 0 {
+			continue
+		}
+		core.MarkFrameDirty()
+		d.bubbleKey(d.keyStart(root), &core.KeyEvent{ID: core.NextEventID(), Key: k, Modifiers: mods, Repeat: true, When: when}, keyDownOf)
+	}
+	released := input.AppendJustReleasedKeys(nil)
+	if len(released) > 0 {
+		core.MarkFrameDirty()
+	}
+	for _, k := range released {
+		d.bubbleKey(d.keyStart(root), &core.KeyEvent{ID: core.NextEventID(), Key: k, Modifiers: mods, When: when}, keyUp)
+	}
+	chars := input.AppendInputChars(nil)
+	if len(chars) > 0 {
+		core.MarkFrameDirty()
+	}
+	if len(chars) == 0 || d.focused == nil {
+		return
+	}
+	if cb := d.focused.Base().OnTextInput; cb != nil {
+		for _, c := range chars {
+			cb(c)
+		}
+	}
+}
+
+// capturedOrHitTest returns the deepest widget at cursor that should
+// receive the event. Resolution order:
+//  1. Walk the popup layer (newest first). Any popup whose bounds
+//     contain the cursor wins — popups paint above everything except
+//     the drag ghost, so they hit-test above everything too.
+//  2. If mouse capture is active, search within the captured widget's
+//     subtree; descendants get the event if the cursor is over them,
+//     otherwise the captured widget itself.
+//  3. Otherwise, hit-test the main tree from root.
+//
+// Popups win over capture because a live popup always belongs to the
+// capturing context: pushing an overlay (the thing that captures —
+// e.g. a modal dialog) dismisses every DismissibleOverlay popup first,
+// so any popup alive during capture was opened by the captured
+// widget's own controls — a ComboBox dropdown inside a dialog. Routing
+// its row clicks to the captured dialog instead would make the
+// dropdown read-only. Clicks that miss every popup still resolve
+// through the capture (and DismissMissed has already dismissed the
+// popups they missed).
+func (d *Dispatcher) capturedOrHitTest(root core.Widget, cursor render.ScreenPoint) core.Widget {
+	p := render.Point(cursor)
+	if d.popupLayer != nil {
+		if hit := d.popupLayer.HitTest(cursor); hit != nil {
+			return hit
+		}
+	}
+	if cap := d.Captured(); cap != nil {
+		if child := HitTest(cap, p); child != nil {
+			return child
+		}
+		return cap
+	}
+	return HitTest(root, p)
+}
+
+// stopBubbleAtCapture reports whether a parent-chain bubble for a
+// mouse event should terminate after firing on w. Mouse capture means
+// exclusive delivery — handlers on ancestors above the captured widget
+// must not see events that visually belong to the capturing widget.
+//
+// captureFloor must be the captured widget as it was AT THE START of
+// the dispatch (snapshotted by the caller). A captured widget's
+// handler can legitimately release the capture mid-bubble (a ComboBox
+// option-click collapses the dropdown and calls ReleaseMouse), and we
+// must still stop the bubble at it — using the live d.Captured() here
+// would let the event leak into ancestors the moment the widget
+// released capture.
+func stopBubbleAtCapture(captureFloor, w core.Widget) bool {
+	return captureFloor != nil && w == captureFloor
+}
+
+// CursorTransformer is implemented by widgets that host a coordinate-
+// transformed subtree — e.g. a Graph node frame whose inner widget is
+// laid out at native (zoom=1) dimensions in node-local space, while the
+// frame itself sits in screen coordinates. HitTest checks for this
+// interface and feeds children the transformed cursor so node-local
+// bounds match the screen click.
+//
+// The signature is ScreenPoint → Point because we currently nest
+// transformers only one level deep (every CursorTransformer in the
+// chain has only screen-space ancestors). If transformer nesting
+// becomes a real use case, this contract will need a parent-space
+// input type instead.
+//
+// **invariant:** TransformCursor is the inverse of the layout
+// transform the widget applies to its children — calling it on a
+// screen-space point returns the matching point in the child subtree's
+// coordinate space.
+type CursorTransformer interface {
+	TransformCursor(screen render.ScreenPoint) render.Point
+}
+
+// ScreenSpaceTransformer is the inverse direction of CursorTransformer:
+// given a point in the children's coordinate space, return the matching
+// point in screen coordinates. Optional — only widgets whose
+// descendants paint into screen-space overlays (a ComboBox popup, a
+// Tooltip) need this.
+//
+// **invariant:** LocalToScreen is the inverse of TransformCursor —
+// LocalToScreen(TransformCursor(p)) == p for every p (modulo rounding).
+type ScreenSpaceTransformer interface {
+	LocalToScreen(local render.Point) render.ScreenPoint
+}
+
+// WidgetToScreenRect maps a rect expressed in w's own coordinate space
+// (the space its Bounds and its children's Bounds use) to screen
+// pixels by walking up the parent chain and applying every
+// ScreenSpaceTransformer's LocalToScreen along the way. Outside a
+// transformer subtree this is the identity, so callers can use it
+// unconditionally without paying for it in the common case.
+func WidgetToScreenRect(w core.Widget, r render.Rect) render.ScreenRect {
+	if w == nil {
+		return render.ScreenRect(r)
+	}
+	tl := render.ScreenPoint{X: r.X, Y: r.Y}
+	br := render.ScreenPoint{X: r.X + r.W, Y: r.Y + r.H}
+	for x := w.Parent(); x != nil; x = x.Parent() {
+		if t, ok := x.(ScreenSpaceTransformer); ok {
+			tl = t.LocalToScreen(render.Point(tl))
+			br = t.LocalToScreen(render.Point(br))
+		}
+	}
+	return render.ScreenRect{X: tl.X, Y: tl.Y, W: br.X - tl.X, H: br.Y - tl.Y}
+}
+
+// WidgetToScreenPoint is the point-valued companion to
+// WidgetToScreenRect. It is the inverse of the dispatcher's per-widget
+// cursor transform.
+func WidgetToScreenPoint(w core.Widget, p render.Point) render.ScreenPoint {
+	if w == nil {
+		return render.ScreenPoint(p)
+	}
+	out := render.ScreenPoint(p)
+	for x := w.Parent(); x != nil; x = x.Parent() {
+		if t, ok := x.(ScreenSpaceTransformer); ok {
+			out = t.LocalToScreen(render.Point(out))
+		}
+	}
+	return out
+}
+
+// HitTest finds the deepest visible widget whose bounds contain p,
+// walking children in reverse order so siblings drawn later (visually
+// on top) win. The widget's own bounds are checked before recursing —
+// without this guard, scrolled-out-of-view content (whose layout
+// bounds extend past the scroll area's edge) would steal hits intended
+// for widgets above the scroll container.
+//
+// p is in w's own coordinate space (the space w.Bounds() lives in).
+// At the public entry point — when w is the root or a top-level popup
+// — that space IS screen pixels, so callers obtain p with
+// render.Point(screen). Inside the recursion, transformer-aware
+// children see the transformed point.
+//
+// Widgets implementing CursorTransformer remap p before the recursion
+// descends into their children — used by the Graph to bridge
+// screen-space hit-tests into a node's native-coordinate inner widget
+// tree.
+func HitTest(w core.Widget, p render.Point) core.Widget {
+	if w == nil || !w.Base().IsVisible() || !w.Bounds().ContainsPoint(p) {
+		return nil
+	}
+	childP := p
+	if t, ok := w.(CursorTransformer); ok {
+		// p is in the transformer's parent-space — screen-space for
+		// today's single-transformer model (graphNodeFrame always
+		// lives under the screen-rooted Graph). The cast asserts that.
+		childP = t.TransformCursor(render.ScreenPoint(p))
+	}
+	children := w.Children()
+	for i := len(children) - 1; i >= 0; i-- {
+		if hit := HitTest(children[i], childP); hit != nil {
+			return hit
+		}
+	}
+	// Inert widgets are hit-transparent: a descendant may still claim the hit
+	// (handled above), but the inert widget itself never does — the caller's
+	// loop continues and the nearest non-inert ancestor becomes the target.
+	if w.Base().Inert {
+		return nil
+	}
+	return w
+}
+
+// ScreenRooted is implemented by widgets whose Bounds — and their
+// descendants' Bounds — live in screen-space regardless of the
+// structural parent chain. Modal dialogs are the canonical example:
+// Show positions the dialog frame and lays out Content using screen
+// coordinates, even when the dialog happens to be reachable from the
+// tree root via a CursorTransformer like ScrollArea.
+//
+// cursorInWidgetSpace stops walking parents at a ScreenRooted
+// ancestor — no transformer above that point can apply to a
+// descendant's events, because the descendant's bounds aren't in
+// the transformed space.
+//
+// **invariant:** an implementation that returns true must lay out
+// every descendant in screen-space, including any sub-tree it
+// adopts via SetContent / AddChild.
+type ScreenRooted interface {
+	ScreenRooted() bool
+}
+
+// CursorInWidgetSpace is the public wrapper around cursorInWidgetSpace.
+// Use it when you need to interpret an arbitrary screen-space point as
+// if it had been delivered to w as an event — for example, when
+// re-dispatching a cached cursor from outside the normal input loop.
+// Inside an event handler you rarely need this: ev.Pos is already in
+// the handler's space, and ev.ScreenPos is the original screen cursor.
+func CursorInWidgetSpace(w core.Widget, screen render.ScreenPoint) render.Point {
+	return cursorInWidgetSpace(w, screen)
+}
+
+// cursorInWidgetSpace maps the screen-space cursor into w's own
+// coordinate space by applying the TransformCursor of every
+// CursorTransformer that is a strict ancestor of w, stopping at the
+// first ScreenRooted ancestor (the dialog frame, for example) if
+// any. A w with no CursorTransformer ancestor inside that scope gets
+// the cursor unchanged, so this is the identity for every widget
+// outside a coordinate-remapping subtree (today, only graph node
+// contents and screen-rooted overlays).
+//
+// Event dispatch uses it so a handler's ev.Pos is in the same space
+// as the handler's own Bounds() — without it, a widget inside a graph
+// node (whose inner tree is laid out in node-local coordinates)
+// receives a screen-space Pos and its positional hit-tests silently
+// fail, and a widget inside a screen-rooted overlay (a dialog
+// mounted under a scrolled property panel pane) silently gets corrupted
+// scroll-content coords.
+func cursorInWidgetSpace(w core.Widget, screen render.ScreenPoint) render.Point {
+	var chain []core.Widget
+	for x := w; x != nil; x = x.Parent() {
+		chain = append(chain, x)
+		// Stop the walk at a screen-rooted ancestor. Anything above
+		// this point isn't part of w's coordinate frame, even if it
+		// has a TransformCursor — w's bounds are screen-space, so the
+		// only honest answer is to return the screen cursor as-is
+		// (modulo any transformer between w and the screen-rooted
+		// ancestor, which we still want to apply).
+		if sr, ok := x.(ScreenRooted); ok && sr.ScreenRooted() && x != w {
+			break
+		}
+	}
+	// chain is [w, ..., screen-rooted-ancestor-or-root]. A transformer
+	// remaps points for its children, so apply every transformer from
+	// the top of the chain down to w's parent — w's own transformer
+	// (if any) does not apply to w itself.
+	p := render.Point(screen)
+	for i := len(chain) - 1; i >= 1; i-- {
+		if t, ok := chain[i].(CursorTransformer); ok {
+			p = render.Point(t.TransformCursor(render.ScreenPoint(p)))
+		}
+	}
+	return p
+}
+
+func readModifiers() core.Modifiers {
+	var m core.Modifiers
+	if input.IsKeyPressed(core.KeyShift) {
+		m |= core.ModShift
+	}
+	if input.IsKeyPressed(core.KeyControl) {
+		m |= core.ModCtrl
+	}
+	if input.IsKeyPressed(core.KeyAlt) {
+		m |= core.ModAlt
+	}
+	if input.IsKeyPressed(core.KeyMeta) {
+		m |= core.ModMeta
+	}
+	return m
+}
+
+func readMouseButtonMask() core.MouseButtonMask {
+	var m core.MouseButtonMask
+	if input.IsMouseButtonPressed(core.MouseButtonLeft) {
+		m |= 1 << core.MouseButtonLeft
+	}
+	if input.IsMouseButtonPressed(core.MouseButtonRight) {
+		m |= 1 << core.MouseButtonRight
+	}
+	if input.IsMouseButtonPressed(core.MouseButtonMiddle) {
+		m |= 1 << core.MouseButtonMiddle
+	}
+	return m
+}
+
+// Package-level dispatcher singleton, set by NewMainWindow. Widgets call the
+// helpers below to manage focus and capture without needing an explicit
+// dispatcher reference.
+
+var globalDispatcher *Dispatcher
+
+// ActiveDispatcher returns the current package-level dispatcher, or nil if no
+// MainWindow has been created.
+func ActiveDispatcher() *Dispatcher { return globalDispatcher }
+
+// SetActiveDispatcher overrides the package-level dispatcher singleton.
+// Returns the previous value so callers can restore it (typically in a defer
+// from a test setup).
+func SetActiveDispatcher(d *Dispatcher) *Dispatcher {
+	prev := globalDispatcher
+	globalDispatcher = d
+	return prev
+}
+
+// SetFocus moves keyboard focus on the active dispatcher.
+func SetFocus(w core.Widget) {
+	if globalDispatcher != nil {
+		globalDispatcher.SetFocus(w)
+	}
+}
+
+// Focused returns the focused widget on the active dispatcher.
+func Focused() core.Widget {
+	if globalDispatcher == nil {
+		return nil
+	}
+	return globalDispatcher.Focused()
+}
+
+// CaptureMouse routes mouse events to w on the active dispatcher.
+func CaptureMouse(w core.Widget) {
+	if globalDispatcher != nil {
+		globalDispatcher.CaptureMouse(w)
+	}
+}
+
+// Captured returns the widget currently holding mouse capture on the active
+// dispatcher, or nil. The drag controller consults it so a widget that
+// captured the mouse for a drag (the design canvas mid node-move) stays the
+// drop target even if the live hit-test transiently drifts off it.
+func Captured() core.Widget {
+	if globalDispatcher != nil {
+		return globalDispatcher.Captured()
+	}
+	return nil
+}
+
+// ReleaseMouse pops the top capture entry on the active dispatcher.
+func ReleaseMouse() {
+	if globalDispatcher != nil {
+		globalDispatcher.ReleaseMouse()
+	}
+}
+
+// ReleaseMouseFor removes w from the capture stack on the active
+// dispatcher, even if w is not currently at the top. Use it from a
+// widget's Hide / Dismiss path so that a stacked overlay (Menu opened
+// over a Dialog, Dialog opened over another Dialog) can drop its own
+// capture entry without disturbing the entries above or below it.
+// Plain ReleaseMouse pops the top, which is wrong when the widget
+// being hidden was buried under newer captures.
+func ReleaseMouseFor(w core.Widget) {
+	if globalDispatcher != nil {
+		globalDispatcher.ReleaseMouseFor(w)
+	}
+}
+
+// ── Tab order ───────────────────────────────────────────────────────────────
+
+// collectFocusable returns all widgets with Focusable=true in depth-first
+// tree order, minus SkipTabStop widgets. This defines the natural tab
+// order for the widget tree: interactive controls in layout order, with
+// static text skipped (labels stay click-focusable for selection copy,
+// but tabbing through every caption would stall keyboard navigation).
+func collectFocusable(root core.Widget) []core.Widget {
+	var out []core.Widget
+	var walk func(core.Widget)
+	walk = func(w core.Widget) {
+		if w == nil {
+			return
+		}
+		if w.Base().Focusable && !w.Base().SkipTabStop {
+			out = append(out, w)
+		}
+		for _, ch := range w.Children() {
+			walk(ch)
+		}
+	}
+	walk(root)
+	return out
+}
+
+// tabToNext moves keyboard focus to the next focusable widget in tree order,
+// wrapping from last to first. Called by dispatchKeyboard when Tab is pressed
+// and not consumed by a widget's own OnKeyDown handler.
+func (d *Dispatcher) tabToNext(root core.Widget) {
+	focusable := collectFocusable(root)
+	if len(focusable) == 0 {
+		return
+	}
+	if d.focused == nil {
+		d.SetFocus(focusable[0])
+		return
+	}
+	for i, w := range focusable {
+		if w == d.focused {
+			d.SetFocus(focusable[(i+1)%len(focusable)])
+			return
+		}
+	}
+	d.SetFocus(focusable[0])
+}
+
+// tabToPrev moves keyboard focus to the previous focusable widget in tree
+// order, wrapping from first to last. Called for Shift+Tab.
+func (d *Dispatcher) tabToPrev(root core.Widget) {
+	focusable := collectFocusable(root)
+	n := len(focusable)
+	if n == 0 {
+		return
+	}
+	if d.focused == nil {
+		d.SetFocus(focusable[n-1])
+		return
+	}
+	for i, w := range focusable {
+		if w == d.focused {
+			d.SetFocus(focusable[(i-1+n)%n])
+			return
+		}
+	}
+	d.SetFocus(focusable[n-1])
+}
+
+// SimulateKeyDown fires a synthetic key-down event through the dispatcher's
+// full keyboard path (bubble from focused widget + tab-order navigation for
+// Tab). Used by integration tests and headless harnesses.
+func (d *Dispatcher) SimulateKeyDown(root core.Widget, k core.Key, mods core.Modifiers) {
+	d.handleKeyDown(root, &core.KeyEvent{ID: core.NextEventID(), Key: k, Modifiers: mods, When: time.Now()})
+}

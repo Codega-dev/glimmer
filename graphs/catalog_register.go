@@ -1,0 +1,63 @@
+package graphs
+
+import (
+	"github.com/ricochet2200/glimmer/catalog"
+	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/theme"
+)
+
+func init() {
+	catalog.Register(catalog.Widget{
+		Name:        "Graph",
+		Summary:     "DAG node/edge editor canvas.",
+		Category:    "display",
+		Constructor: "NewGraph",
+		Qualifier:   "graphs",
+		// A Graph stamps one node per row through its item template — the
+		// same appetite class as a stamping Container, routed to the graph
+		// flow (nodes + edges) rather than the columns flow.
+		DataShape: catalog.DataShapeRows,
+		Signals: []catalog.SignalEntry{
+			{Name: "NodeActivated", ParamType: "string"},
+			{Name: "SelectionChanged", ParamType: "[]string"},
+		},
+		New: func(id string) core.Widget { return NewGraph(id) },
+		Features: []catalog.FieldSpec{
+			{
+				Name: "ShowGrid", Label: "Show grid", Type: catalog.FieldBool, Default: true,
+				Get: func(w core.Widget) any { return w.(*Graph).ShowGrid },
+				Set: func(w core.Widget, v any) { w.(*Graph).ShowGrid = v.(bool) },
+			},
+			{
+				Name: "Zoom", Label: "Zoom", Type: catalog.FieldFloat, Default: 1.0,
+				Get: func(w core.Widget) any { return w.(*Graph).Zoom },
+				Set: func(w core.Widget, v any) { w.(*Graph).Zoom = v.(float64) },
+			},
+		},
+		Style: []catalog.FieldSpec{
+			{
+				Name: "Fill", Label: "Fill", Type: catalog.FieldColor, Default: theme.ColorValue{},
+				Get: func(w core.Widget) any { return w.(*Graph).effFill() },
+				Set: func(w core.Widget, v any) { g := w.(*Graph); g.Fill = v.(theme.ColorValue); g.surfaceStyle = nil },
+			},
+			{
+				Name: "GridSpacing", Label: "Grid spacing", Type: catalog.FieldInt, Default: 50,
+				Doc: "World-space distance between grid lines; the grid scales with zoom.",
+				Get: func(w core.Widget) any { return w.(*Graph).GridSpacing },
+				Set: func(w core.Widget, v any) { g := w.(*Graph); g.GridSpacing = v.(int); g.Repaint() },
+			},
+			{
+				Name: "EdgesVisible", Label: "Show edges", Type: catalog.FieldBool, Default: true,
+				Doc: "Draws the committed edges; off leaves the nodes alone on the canvas.",
+				Get: func(w core.Widget) any { return w.(*Graph).EdgesVisible },
+				Set: func(w core.Widget, v any) { g := w.(*Graph); g.EdgesVisible = v.(bool); g.Repaint() },
+			},
+			{
+				Name: "EdgeLabelsOnHover", Label: "Labels on hover", Type: catalog.FieldBool, Default: false,
+				Doc: "Hides edge labels until the pointer is over their edge, which keeps a dense graph legible.",
+				Get: func(w core.Widget) any { return w.(*Graph).EdgeLabelsOnHover },
+				Set: func(w core.Widget, v any) { g := w.(*Graph); g.EdgeLabelsOnHover = v.(bool); g.Repaint() },
+			},
+		},
+	})
+}

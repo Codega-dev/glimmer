@@ -1,0 +1,68 @@
+# Compiled Go binaries at the repo root (e.g. `go build` output without -o).
+# Patterns are anchored with leading slash so cmd/demo/ etc. directories are not ignored.
+/demo
+/eventdemo
+/webserve
+/showcase
+/exported_demo
+/garnish
+/headless-render
+
+# Build artifacts and compiled WASM
+*.wasm
+*.exe
+*.dll
+*.so
+*.dylib
+
+# Test binaries
+*.test
+
+# Go workspace files (never committed); go.sum IS committed — every
+# readonly consumer (CI fresh clones, mci driftfix worktrees) needs it.
+go.work
+go.work.sum
+
+# Dependency management
+vendor/
+
+# IDE and editor files
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+*.sublime-workspace
+*.sublime-project
+*.iml
+
+# Temporary files
+*.tmp
+*.bak
+*.orig
+# Review-mutant previews: staged by garnish's mutantoverlay for live
+# rebuilds, never landed (see contributing.md and conformance skip).
+*_mut.go
+
+# OS-specific
+Thumbs.db
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Local development
+local/
+tmp/
+temp/
+.claude/
+
+# Build output
+dist/
+build/
+*.o
+*.a
+
+# Debug files
+*.dSYM/
+*.su

@@ -1,0 +1,443 @@
+package editors
+
+import (
+	"encoding/json"
+	"fmt"
+	"sync/atomic"
+)
+
+// ObserveLTS folds a remote stamp into the local counter (hybrid-logical
+// clock receive rule): locally minted stamps stay above anything observed,
+// so (LTS, Author) orders ops across peers without collisions. Call it for
+// every remotely-received op before applying anything local.
+func ObserveLTS(remote uint64) {
+	for {
+		cur := atomic.LoadUint64(&lamportCounter)
+		if remote < cur {
+			return
+		}
+		if atomic.CompareAndSwapUint64(&lamportCounter, cur, remote+1) {
+			return
+		}
+	}
+}
+
+// Op codec: versioned JSON bytes for every op type, so peers exchange
+// mutations without sharing memory. The envelope carries identity and
+// ordering; payloads carry op fields; node subtrees (OpInsertNode) encode
+// recursively with attr values in typed envelopes (JSON numbers would
+// otherwise blur int/float64 and break tolerant readers).
+//
+// Replicas must be unique per author string: two devices sharing one
+// username mint indistinguishable (LTS, Author) pairs and order ties
+// between them stop being deterministic. Qualify Author per replica
+// (user/device/session); Phase 5 maps the server-vouched actor ID.
+
+const opCodecVersion = 2
+
+type opEnvelope struct {
+	V       int               `json:"v"`
+	Type    string            `json:"type"`
+	Author  string            `json:"author"`
+	HLC     uint64            `json:"hlc"`
+	Base    map[string]uint64 `json:"base,omitempty"`
+	Epoch   uint64            `json:"epoch,omitempty"`
+	Payload json.RawMessage   `json:"payload"`
+}
+
+// MarshalOp encodes op. Unknown op types (foreign flavors) fail rather
+// than degrade: silent op loss across peers is never acceptable.
+func MarshalOp(op Op) ([]byte, error) {
+	typ := op.Type()
+	var payload any
+	switch o := op.(type) {
+	case *OpInsertText:
+		payload = map[string]any{"node": o.NodeID, "offset": o.Offset, "text": o.Text}
+	case *OpDeleteRange:
+		payload = map[string]any{
+			"anchor": posWire(o.Range.Anchor),
+			"focus":  posWire(o.Range.Focus),
+		}
+	case *OpReplaceRange:
+		payload = map[string]any{
+			"anchor": posWire(o.Range.Anchor),
+			"focus":  posWire(o.Range.Focus),
+			"text":   o.NewText,
+		}
+	case *OpSplitNode:
+		payload = map[string]any{
+			"leaf": o.LeafID, "offset": o.Offset,
+			"newBlock": o.NewBlockID, "newLeaf": o.NewLeafID,
+			"contCheckbox": o.ContinueCheckbox, "newEmbed": o.NewEmbedID,
+		}
+	case *OpJoinNodes:
+		payload = map[string]any{"left": o.LeftBlockID, "right": o.RightBlockID}
+	case *OpInsertNode:
+		payload = map[string]any{
+			"parent": o.ParentID, "index": o.Index, "node": encodeNode(o.Inserted),
+		}
+	case *OpRemoveNode:
+		payload = map[string]any{"node": o.NodeID}
+	case *OpSetAttr:
+		payload = map[string]any{"node": o.NodeID, "key": o.Key, "value": encodeAttrValue(o.Value)}
+	default:
+		return nil, fmt.Errorf("opcodec: unknown op type %T", op)
+	}
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		return nil, fmt.Errorf("opcodec: payload: %w", err)
+	}
+	return json.Marshal(opEnvelope{V: opCodecVersion, Type: typ, Author: op.Author(), HLC: op.LTS(), Base: op.Base(), Epoch: op.Epoch(), Payload: raw})
+}
+
+func posWire(p Position) map[string]any {
+	return map[string]any{"node": p.NodeID, "offset": p.Offset}
+}
+
+func posUnwire(v any) (Position, error) {
+	m, ok := v.(map[string]any)
+	if !ok {
+		return Position{}, fmt.Errorf("opcodec: position not an object")
+	}
+	id, _ := m["node"].(string)
+	off, err := intOf(m["offset"])
+	if err != nil {
+		return Position{}, fmt.Errorf("opcodec: position offset: %v", err)
+	}
+	return Position{NodeID: id, Offset: off}, nil
+}
+
+// encodeAttrValue wraps non-JSON-native scalars so a codec round-trip
+// preserves Go types: strings and bools pass through, numbers carry an
+// explicit marker, maps and slices recurse, nil stays nil.
+func encodeAttrValue(v any) any {
+	switch t := v.(type) {
+	case nil, string, bool:
+		return v
+	case int:
+		return map[string]any{"$n": float64(t)}
+	case int64:
+		return map[string]any{"$n": float64(t)}
+	case float64:
+		return map[string]any{"$n": t}
+	case []any:
+		out := make([]any, len(t))
+		for i, e := range t {
+			out[i] = encodeAttrValue(e)
+		}
+		return out
+	case map[string]any:
+		out := make(map[string]any, len(t))
+		for k, e := range t {
+			out[k] = encodeAttrValue(e)
+		}
+		return out
+	default:
+		// Renderer pointers and other process-local state never belong
+		// in attrs (state-in-attrs rule); anything else stringifies
+		// rather than failing the whole op.
+		return fmt.Sprintf("%v", v)
+	}
+}
+
+// decodeAttrValue inverts encodeAttrValue: $n markers decode to int when
+// integral (matching what Go code stores), else float64.
+func decodeAttrValue(v any) any {
+	switch t := v.(type) {
+	case map[string]any:
+		if len(t) == 1 {
+			if n, ok := t["$n"].(float64); ok {
+				if n == float64(int64(n)) {
+					return int(n)
+				}
+				return n
+			}
+		}
+		out := make(map[string]any, len(t))
+		for k, e := range t {
+			out[k] = decodeAttrValue(e)
+		}
+		return out
+	case []any:
+		out := make([]any, len(t))
+		for i, e := range t {
+			out[i] = decodeAttrValue(e)
+		}
+		return out
+	default:
+		return v
+	}
+}
+
+func intOf(v any) (int, error) {
+	// Tolerant: payloads may carry JSON numbers (float64) or Go ints.
+	switch n := v.(type) {
+	case int:
+		return n, nil
+	case int64:
+		return int(n), nil
+	case float64:
+		return int(n), nil
+	}
+	return 0, fmt.Errorf("not a number (%T)", v)
+}
+
+func boolOf(v any) bool {
+	b, _ := v.(bool)
+	return b
+}
+
+func strOf(v any) string {
+	s, _ := v.(string)
+	return s
+}
+
+// UnmarshalOp decodes op bytes produced by MarshalOp. Node subtrees
+// rebuild through flavor: plain shells come from NodeFactory, embed
+// renderers from resolveEmbed (nil keeps a placeholder shell — attrs
+// survive, paint degrades). Unknown types and versions fail: see MarshalOp.
+func UnmarshalOp(data []byte, flavor Flavor, resolveEmbed func(kind string, attrs map[string]any) EmbedRenderer) (Op, error) {
+	var env opEnvelope
+	if err := json.Unmarshal(data, &env); err != nil {
+		return nil, fmt.Errorf("opcodec: envelope: %w", err)
+	}
+	if env.V != opCodecVersion {
+		return nil, fmt.Errorf("opcodec: version %d, want %d", env.V, opCodecVersion)
+	}
+	var payload map[string]any
+	if err := json.Unmarshal(env.Payload, &payload); err != nil {
+		return nil, fmt.Errorf("opcodec: payload: %w", err)
+	}
+	switch env.Type {
+	case "insert-text":
+		off, err := intOf(payload["offset"])
+		if err != nil {
+			return nil, err
+		}
+		return &OpInsertText{
+			NodeID: strOf(payload["node"]), Offset: off,
+			Text:     strOf(payload["text"]),
+			AuthorID: env.Author, Stamp: env.HLC,
+			BaseVec: env.Base, EpochVal: env.Epoch,
+		}, nil
+	case "delete-range":
+		a, err := posUnwire(payload["anchor"])
+		if err != nil {
+			return nil, err
+		}
+		f, err := posUnwire(payload["focus"])
+		if err != nil {
+			return nil, err
+		}
+		return &OpDeleteRange{
+			Range:    Range{Anchor: a, Focus: f},
+			AuthorID: env.Author, Stamp: env.HLC,
+			BaseVec: env.Base, EpochVal: env.Epoch,
+		}, nil
+	case "replace-range":
+		a, err := posUnwire(payload["anchor"])
+		if err != nil {
+			return nil, err
+		}
+		f, err := posUnwire(payload["focus"])
+		if err != nil {
+			return nil, err
+		}
+		return &OpReplaceRange{
+			Range:    Range{Anchor: a, Focus: f},
+			NewText:  strOf(payload["text"]),
+			AuthorID: env.Author, Stamp: env.HLC,
+			BaseVec: env.Base, EpochVal: env.Epoch,
+		}, nil
+	case "split-node":
+		off, err := intOf(payload["offset"])
+		if err != nil {
+			return nil, err
+		}
+		return &OpSplitNode{
+			LeafID: strOf(payload["leaf"]), Offset: off,
+			NewBlockID: strOf(payload["newBlock"]), NewLeafID: strOf(payload["newLeaf"]),
+			ContinueCheckbox: boolOf(payload["contCheckbox"]), NewEmbedID: strOf(payload["newEmbed"]),
+			AuthorID: env.Author, Stamp: env.HLC,
+			BaseVec: env.Base, EpochVal: env.Epoch,
+		}, nil
+	case "join-nodes":
+		return &OpJoinNodes{
+			LeftBlockID: strOf(payload["left"]), RightBlockID: strOf(payload["right"]),
+			AuthorID: env.Author, Stamp: env.HLC,
+			BaseVec: env.Base, EpochVal: env.Epoch,
+		}, nil
+	case "insert-node":
+		idx, err := intOf(payload["index"])
+		if err != nil {
+			return nil, err
+		}
+		node, err := decodeNode(payload["node"], flavor, resolveEmbed)
+		if err != nil {
+			return nil, err
+		}
+		return &OpInsertNode{
+			ParentID: strOf(payload["parent"]), Index: idx, Inserted: node,
+			AuthorID: env.Author, Stamp: env.HLC,
+			BaseVec: env.Base, EpochVal: env.Epoch,
+		}, nil
+	case "remove-node":
+		return &OpRemoveNode{
+			NodeID:   strOf(payload["node"]),
+			AuthorID: env.Author, Stamp: env.HLC,
+			BaseVec: env.Base, EpochVal: env.Epoch,
+		}, nil
+	case "set-attr":
+		return &OpSetAttr{
+			NodeID: strOf(payload["node"]), Key: strOf(payload["key"]),
+			Value:    decodeAttrValue(payload["value"]),
+			AuthorID: env.Author, Stamp: env.HLC,
+			BaseVec: env.Base, EpochVal: env.Epoch,
+		}, nil
+	}
+	return nil, fmt.Errorf("opcodec: unknown op type %q", env.Type)
+}
+
+// encodeNode serializes a node subtree: type tag, stable ID, text, typed
+// attrs, and children. Embed renderers stay process-local (only kind+attrs
+// travel); container chrome travels as its kind string.
+func encodeNode(n Node) map[string]any {
+	if n == nil {
+		return nil
+	}
+	m := map[string]any{
+		"type":  n.Type(),
+		"id":    n.NodeID(),
+		"text":  n.Text(),
+		"attrs": encodeAttrValue(n.Attrs()),
+	}
+	if eb, ok := n.(*EmbedNode); ok {
+		m["kind"] = eb.Kind()
+	}
+	if c, ok := n.(*ContainerNode); ok {
+		m["chrome"] = c.ChromeKind()
+	}
+	kids := make([]any, 0, len(n.Children()))
+	for _, ch := range n.Children() {
+		kids = append(kids, encodeNode(ch))
+	}
+	m["kids"] = kids
+	return m
+}
+
+// decodeNode rebuilds a node subtree: shells from the flavor's
+// NodeFactory (nil factory falls back to generic shells below), embed
+// renderers from resolveEmbed, container chrome by kind. IDs, text, and
+// attrs restore verbatim so anchors and undo-by-ID survive the trip.
+func decodeNode(v any, flavor Flavor, resolveEmbed func(kind string, attrs map[string]any) EmbedRenderer) (Node, error) {
+	m, ok := v.(map[string]any)
+	if !ok {
+		return nil, fmt.Errorf("opcodec: node not an object")
+	}
+	typ := strOf(m["type"])
+	var n Node
+	if flavor != nil {
+		n = flavor.NodeFactory(typ)
+	}
+	if n == nil {
+		n = genericNodeShell(typ)
+	}
+	if n == nil {
+		return nil, fmt.Errorf("opcodec: unknown node type %q", typ)
+	}
+	// Stable ID first: everything else addresses by it.
+	if id := strOf(m["id"]); id != "" {
+		if bn := baseOf(n); bn != nil {
+			bn.id = id
+		}
+	}
+	n.SetText(strOf(m["text"]))
+	if attrs, ok := m["attrs"].(map[string]any); ok {
+		for k, val := range attrs {
+			n.SetAttr(k, decodeAttrValue(val))
+		}
+	}
+	kids, _ := m["kids"].([]any)
+	for _, k := range kids {
+		ch, err := decodeNode(k, flavor, resolveEmbed)
+		if err != nil {
+			return nil, err
+		}
+		n.AppendChild(ch)
+	}
+	// Embeds need their process-local renderer back; unknown kinds (or a
+	// nil resolver) keep a placeholder shell with attrs intact.
+	if eb, ok := n.(*EmbedNode); ok {
+		kind, _ := eb.Attr("kind").(string)
+		if kind == "" {
+			kind, _ = m["kind"].(string)
+			if kind != "" {
+				eb.SetAttr("kind", kind)
+			}
+		}
+		if resolveEmbed != nil && kind != "" {
+			if r := resolveEmbed(kind, eb.Attrs()); r != nil {
+				eb.Renderer = r
+			}
+		}
+	}
+	// Containers restore their chrome by kind; unknown chromes stay
+	// transparent rather than failing the op.
+	if c, ok := n.(*ContainerNode); ok {
+		if chrome, _ := m["chrome"].(string); chrome == "blockquote" {
+			c.Chrome = blockquoteChrome{}
+		}
+	}
+	return n, nil
+}
+
+// baseOf reaches a node's BaseNode for ID restoration (same package).
+func baseOf(n Node) *BaseNode {
+	switch t := n.(type) {
+	case *DocNode:
+		return &t.BaseNode
+	case *ParagraphNode:
+		return &t.BaseNode
+	case *TextRunNode:
+		return &t.BaseNode
+	case *CodeBlockNode:
+		return &t.BaseNode
+	case *ListNode:
+		return &t.BaseNode
+	case *ListItemNode:
+		return &t.BaseNode
+	case *ThematicBreakNode:
+		return &t.BaseNode
+	case *ContainerNode:
+		return &t.BaseNode
+	case *EmbedNode:
+		return &t.BaseNode
+	}
+	return nil
+}
+
+// genericNodeShell builds an empty shell for core node types when the
+// flavor's NodeFactory declines. Unknown types return nil (fail loud).
+func genericNodeShell(typ string) Node {
+	switch typ {
+	case "doc":
+		return NewDocNode()
+	case "paragraph":
+		return NewParagraphNode()
+	case "text":
+		return NewTextRunNode("")
+	case "code_block":
+		return NewCodeBlockNode("", "")
+	case "list":
+		return NewListNode(false)
+	case "list_item":
+		return NewListItemNode()
+	case "thematic_break":
+		return NewThematicBreakNode()
+	case "container":
+		return NewContainerNode(nil)
+	case "embed":
+		return NewEmbedNode(nil)
+	}
+	return nil
+}

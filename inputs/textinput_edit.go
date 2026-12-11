@@ -1,0 +1,550 @@
+package inputs
+
+import (
+	"strings"
+	"unicode"
+
+	"github.com/ricochet2200/glimmer/clipboard"
+	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/theme"
+)
+
+// clampScrollLine clips scrollLine into the valid range given the current
+// text and MaxRows configuration. Counts painted (wrapped) rows, so a long
+// soft-wrapped line scrolls like the hard lines it paints as.
+func (t *TextInput) clampScrollLine() {
+	if !t.Multiline || t.MaxRows <= 0 {
+		t.scrollLine = 0
+		return
+	}
+	total := t.wrappedTotalNow()
+	maxScroll := total - t.MaxRows
+	if maxScroll < 0 {
+		maxScroll = 0
+	}
+	if t.scrollLine < 0 {
+		t.scrollLine = 0
+	}
+	if t.scrollLine > maxScroll {
+		t.scrollLine = maxScroll
+	}
+}
+
+// wrappedTotalNow is the unclamped painted-row count at the current bounds
+// width, falling back to the logical count before first layout.
+func (t *TextInput) wrappedTotalNow() int {
+	st := t.themedStyle()
+	if w := t.wrapWidthNow(st); w > 0 {
+		return len(t.wrapLines(st, w))
+	}
+	return strings.Count(t.text, "\n") + 1
+}
+
+// revealCaretLine adjusts scrollLine so the caret's painted row is visible.
+// Called after caret-moving operations (typing, arrow keys, enter) so the
+// caret never drops off-screen in a tall multiline field.
+func (t *TextInput) revealCaretLine() {
+	if !t.Multiline || t.MaxRows <= 0 {
+		return
+	}
+	caretLine := t.wrappedCaretLineNow()
+	if caretLine < t.scrollLine {
+		t.scrollLine = caretLine
+	} else if caretLine >= t.scrollLine+t.MaxRows {
+		t.scrollLine = caretLine - t.MaxRows + 1
+	}
+	t.clampScrollLine()
+}
+
+// wrappedCaretLineNow is the caret's painted row at the current bounds
+// width, falling back to the logical row before first layout.
+func (t *TextInput) wrappedCaretLineNow() int {
+	st := t.themedStyle()
+	if w := t.wrapWidthNow(st); w > 0 {
+		lines := t.wrapLines(st, w)
+		return wrapLineOf(lines, len([]rune(t.displayText())), t.caretPos)
+	}
+	caretLine, _ := runeIndexToLineCol(t.text, t.caretPos)
+	return caretLine
+}
+func (t *TextInput) Update() {
+	t.frameTick++
+	if t.focused && !t.ReadOnly && !t.typingOff {
+		t.caretBlink++
+		if t.caretBlink%40 == 0 { // blink every ~0.67s at 60fps
+			t.RepaintSelf()
+		}
+	}
+	// Notched-outline animation: target is 1 when the label should float
+	// (focus / value / placeholder / forced), else 0. Advance floatTick toward
+	// target across MotionDurationShort frames, repainting on each step.
+	target := 0
+	if t.labelShouldFloat() {
+		target = 1
+	}
+	dur := theme.Active().Tokens.MotionDurationShort
+	if dur <= 0 {
+		dur = 6
+	}
+	if target == 1 && t.floatTick < dur {
+		t.floatTick++
+		t.RepaintSelf()
+	} else if target == 0 && t.floatTick > 0 {
+		t.floatTick--
+		t.RepaintSelf()
+	}
+	t.floatTarget = target
+}
+
+// SelectAll moves the anchor to 0 and the caret to the end so the entire
+// value is highlighted. Triggered by double-click and Ctrl+A.
+func (t *TextInput) SelectAll() {
+	t.selAnchor = 0
+	t.caretPos = len([]rune(t.text))
+	t.caretBlink = 0
+	t.Repaint()
+}
+
+// SetSelection sets the selection to runes [start, end). The caret lands at
+// end and the anchor at start, so the next keystroke replaces the range
+// (matching standard text-input behaviour for typing-over-selection). Out-
+// of-range values are clamped. Pass start == end to place a bare caret.
+func (t *TextInput) SetSelection(start, end int) {
+	n := len([]rune(t.text))
+	if start < 0 {
+		start = 0
+	}
+	if end < 0 {
+		end = 0
+	}
+	if start > n {
+		start = n
+	}
+	if end > n {
+		end = n
+	}
+	t.selAnchor = start
+	t.caretPos = end
+	t.caretBlink = 0
+	t.Repaint()
+}
+
+// SelectionRange returns the [start, end) rune indices of the current
+// selection. start == end when nothing is selected.
+func (t *TextInput) SelectionRange() (int, int) {
+	a, b := t.selAnchor, t.caretPos
+	if a > b {
+		a, b = b, a
+	}
+	return a, b
+}
+
+// SelectedText returns the substring under the current selection, or "" when
+// nothing is selected.
+func (t *TextInput) SelectedText() string {
+	a, b := t.SelectionRange()
+	if a == b {
+		return ""
+	}
+	runes := []rune(t.text)
+	if b > len(runes) {
+		b = len(runes)
+	}
+	return string(runes[a:b])
+}
+func (t *TextInput) handleKey(ev *core.KeyEvent) {
+	// A read-only field honours navigation, select-all and copy only:
+	// every editing key (deletion, paste, cut, undo, submit) is dropped.
+	if t.ReadOnly && !readOnlyNavKey(ev) {
+		return
+	}
+	ctrl := ev.Modifiers.Has(core.ModCtrl)
+	shift := ev.Modifiers.Has(core.ModShift)
+	switch {
+	case ev.Key == core.KeyBackspace && ctrl:
+		t.deleteWord(-1)
+	case ev.Key == core.KeyBackspace:
+		t.deleteOne(-1)
+	case ev.Key == core.KeyDelete && ctrl:
+		t.deleteWord(+1)
+	case ev.Key == core.KeyDelete:
+		t.deleteOne(+1)
+	case ev.Key == core.KeyArrowLeft && ctrl:
+		t.moveCaret(t.prevWordBoundary(t.caretPos), shift)
+	case ev.Key == core.KeyArrowLeft:
+		if !shift && t.hasSelection() {
+			a, _ := t.SelectionRange()
+			t.moveCaretAbs(a, false)
+		} else if t.caretPos > 0 {
+			t.moveCaretAbs(t.caretPos-1, shift)
+		}
+	case ev.Key == core.KeyArrowRight && ctrl:
+		t.moveCaret(t.nextWordBoundary(t.caretPos), shift)
+	case ev.Key == core.KeyArrowRight:
+		runes := []rune(t.text)
+		if !shift && t.hasSelection() {
+			_, b := t.SelectionRange()
+			t.moveCaretAbs(b, false)
+		} else if t.caretPos < len(runes) {
+			t.moveCaretAbs(t.caretPos+1, shift)
+		}
+	case ev.Key == core.KeyHome:
+		t.moveCaretAbs(t.lineStart(t.caretPos), shift)
+	case ev.Key == core.KeyEnd:
+		t.moveCaretAbs(t.lineEnd(t.caretPos), shift)
+	case ev.Key == core.KeyArrowUp && t.Multiline:
+		t.moveCaretAbs(t.caretAboveBelow(-1), shift)
+	case ev.Key == core.KeyArrowDown && t.Multiline:
+		t.moveCaretAbs(t.caretAboveBelow(+1), shift)
+	case ev.Key == core.KeyEnter:
+		if t.Multiline && !ctrl && !(t.SubmitOnEnter && !shift) {
+			// Multiline: Enter inserts a newline. Ctrl+Enter still
+			// submits so callers can wire a submit button. With
+			// SubmitOnEnter, plain Enter submits and the newline
+			// moves to Shift+Enter.
+			t.replaceSelection("\n")
+			ev.Handled = true
+		} else {
+			t.submitted.Publish(struct{}{})
+			ev.Handled = true
+		}
+	case ev.Key == core.KeyZ && ctrl && !shift:
+		// Local undo. If the stack is empty, leave Handled=false so
+		// the event bubbles to the page-level edit.undo command.
+		if t.localHistory.CanUndo() {
+			t.breakCoalesce()
+			t.localHistory.Undo()
+			ev.Handled = true
+		}
+	case ev.Key == core.KeyZ && ctrl && shift:
+		// Ctrl+Shift+Z is the standard alternate redo binding.
+		if t.localHistory.CanRedo() {
+			t.breakCoalesce()
+			t.localHistory.Redo()
+			ev.Handled = true
+		}
+	case ev.Key == core.KeyY && ctrl:
+		if t.localHistory.CanRedo() {
+			t.breakCoalesce()
+			t.localHistory.Redo()
+			ev.Handled = true
+		}
+	case ev.Key == core.KeyA && ctrl:
+		t.breakCoalesce()
+		t.SelectAll()
+	case ev.Key == core.KeyC && ctrl:
+		if s := t.SelectedText(); s != "" && !t.Masked() {
+			_ = clipboard.SetClipboard(s)
+		}
+	case ev.Key == core.KeyX && ctrl:
+		if s := t.SelectedText(); s != "" && !t.Masked() {
+			_ = clipboard.SetClipboard(s)
+			t.breakCoalesce()
+			t.replaceSelection("")
+		}
+	case ev.Key == core.KeyV && ctrl:
+		pev := &PasteImageEvent{}
+		t.pasteImagePub.Publish(pev)
+		if pev.Consumed {
+			return
+		}
+		s, err := clipboard.GetClipboard()
+		if err != nil || s == "" {
+			return
+		}
+		// For single-line inputs strip line breaks; multiline keeps them.
+		s = strings.Map(func(r rune) rune {
+			if r == '\t' {
+				return -1
+			}
+			if !t.Multiline && (r == '\n' || r == '\r') {
+				return -1
+			}
+			if r == '\r' {
+				return -1
+			}
+			return r
+		}, s)
+		if t.MaxLength > 0 {
+			cur := len([]rune(t.text))
+			a, b := t.SelectionRange()
+			ins := []rune(s)
+			projected := cur - (b - a) + len(ins)
+			if projected > t.MaxLength {
+				// Truncate to fit.
+				room := t.MaxLength - (cur - (b - a))
+				if room <= 0 {
+					return
+				}
+				if len(ins) > room {
+					ins = ins[:room]
+				}
+				s = string(ins)
+			}
+		}
+		if s != "" {
+			t.breakCoalesce()
+			t.replaceSelection(s)
+			t.breakCoalesce()
+		}
+	}
+}
+
+// readOnlyNavKey reports whether ev is one of the keys a read-only field
+// still honours: caret motion (arrows, Home/End, with or without Shift/Ctrl)
+// and select-all / copy. Typing is gated in OnTextInput; deletion, paste,
+// cut, undo and submit return false here.
+func readOnlyNavKey(ev *core.KeyEvent) bool {
+	switch ev.Key {
+	case core.KeyArrowLeft, core.KeyArrowRight, core.KeyArrowUp, core.KeyArrowDown,
+		core.KeyHome, core.KeyEnd:
+		return true
+	case core.KeyA, core.KeyC:
+		return ev.Modifiers.Has(core.ModCtrl)
+	}
+	return false
+}
+func (t *TextInput) hasSelection() bool { return t.selAnchor != t.caretPos }
+func (t *TextInput) moveCaret(to int, extend bool) {
+	runes := []rune(t.text)
+	if to < 0 {
+		to = 0
+	}
+	if to > len(runes) {
+		to = len(runes)
+	}
+	t.moveCaretAbs(to, extend)
+}
+func (t *TextInput) moveCaretAbs(to int, extend bool) {
+	t.caretPos = to
+	if !extend {
+		t.selAnchor = to
+	}
+	t.caretBlink = 0
+	// Caret movement (arrow keys, Home/End, word jumps) ends the
+	// current typing run.
+	t.breakCoalesce()
+	t.revealCaretLine()
+	t.Repaint()
+}
+
+// replaceSelection replaces the current selection (or inserts at the caret
+// when none) with s, then collapses the selection to the end of the inserted
+// text and fires OnChange when the value actually changed.
+//
+// Every change is recorded in the local undo history. Consecutive single-
+// rune inserts within UndoCoalesceWindow frames coalesce into one undo
+// entry (typing-run behavior); the breakCoalesce hooks elsewhere force a
+// fresh entry on caret jumps, focus changes, paste, cut, and selection
+// changes.
+func (t *TextInput) replaceSelection(s string) {
+	prevText := t.text
+	prevCaret := t.caretPos
+	prevAnchor := t.selAnchor
+	prevScroll := t.scrollLine
+
+	runes := []rune(prevText)
+	a, b := t.SelectionRange()
+	if a < 0 {
+		a = 0
+	}
+	if b > len(runes) {
+		b = len(runes)
+	}
+	ins := []rune(s)
+	next := make([]rune, 0, len(runes)-(b-a)+len(ins))
+	next = append(next, runes[:a]...)
+	next = append(next, ins...)
+	next = append(next, runes[b:]...)
+	newText := string(next)
+	if newText == prevText {
+		// Pure no-op (empty replace into empty selection): still collapse
+		// the selection so the caret position is well-defined. No undo
+		// entry — nothing changed.
+		t.selAnchor = a + len(ins)
+		t.caretPos = t.selAnchor
+		return
+	}
+	t.text = newText
+	t.caretPos = a + len(ins)
+	t.selAnchor = t.caretPos
+	t.caretBlink = 0
+	t.clampScrollLine()
+	t.revealCaretLine()
+	t.syncRevealToggle()
+	t.Repaint()
+	t.changed.Publish(t.text)
+
+	t.recordEdit(prevText, prevCaret, prevAnchor, prevScroll, s, b-a)
+}
+
+// recordEdit pushes (or coalesces) an undo entry for an edit that has
+// already been applied to the widget's fields. prev* are the pre-edit
+// state. insertedLen is the rune-count of the just-inserted text;
+// removedLen is the rune-count of the replaced selection. Together
+// they determine whether the edit qualifies as a typing-run keystroke
+// (single-rune insert, no removal).
+func (t *TextInput) recordEdit(prevText string, prevCaret, prevAnchor, prevScroll int, inserted string, removedLen int) {
+	if t.localHistory == nil {
+		return
+	}
+	insRunes := []rune(inserted)
+	insLen := len(insRunes)
+	// A "typing-run" keystroke is one that inserts exactly one
+	// printable rune and removes nothing. Anything else (paste,
+	// delete, replace-selection) breaks the run.
+	isTypingRun := insLen == 1 && removedLen == 0 && insRunes[0] != '\n'
+
+	withinWindow := false
+	if t.runActive {
+		window := theme.Active().Tokens.UndoCoalesceWindow
+		if window <= 0 {
+			window = 30
+		}
+		if t.frameTick-t.lastEditTick <= window {
+			withinWindow = true
+		}
+	}
+
+	if isTypingRun && withinWindow {
+		// Coalesce: replace top-of-stack with an inverse that takes
+		// the current (post-edit) state back to runStart.
+		t.localHistory.ReplaceTop(&opSetText{
+			target:     t,
+			text:       t.runStartText,
+			caret:      t.runStartCaret,
+			anchor:     t.runStartAnchor,
+			scrollLine: t.runStartScrollLine,
+		})
+		t.lastEditTick = t.frameTick
+		return
+	}
+
+	// Fresh entry: push the inverse of the just-applied change.
+	t.localHistory.Push(&opSetText{
+		target:     t,
+		text:       prevText,
+		caret:      prevCaret,
+		anchor:     prevAnchor,
+		scrollLine: prevScroll,
+	})
+	t.runStartText = prevText
+	t.runStartCaret = prevCaret
+	t.runStartAnchor = prevAnchor
+	t.runStartScrollLine = prevScroll
+	t.runActive = isTypingRun // only typing runs are coalescable
+	t.lastEditTick = t.frameTick
+}
+
+// deleteOne deletes one rune in dir (-1 backspace, +1 delete) when there is
+// no selection. With a selection, both directions just delete the selection.
+func (t *TextInput) deleteOne(dir int) {
+	if t.hasSelection() {
+		t.replaceSelection("")
+		return
+	}
+	runes := []rune(t.text)
+	if dir < 0 {
+		if t.caretPos <= 0 {
+			return
+		}
+		t.selAnchor = t.caretPos - 1
+	} else {
+		if t.caretPos >= len(runes) {
+			return
+		}
+		t.selAnchor = t.caretPos + 1
+	}
+	t.replaceSelection("")
+}
+
+// deleteWord deletes from the caret to the next word boundary in dir.
+func (t *TextInput) deleteWord(dir int) {
+	if t.hasSelection() {
+		t.replaceSelection("")
+		return
+	}
+	if dir < 0 {
+		t.selAnchor = t.prevWordBoundary(t.caretPos)
+	} else {
+		t.selAnchor = t.nextWordBoundary(t.caretPos)
+	}
+	t.replaceSelection("")
+}
+
+// prevWordBoundary returns the rune index of the start of the word ending at
+// from. It first skips whitespace to the left of from, then skips word
+// characters, mirroring the Ctrl+Left convention on every desktop OS.
+func (t *TextInput) prevWordBoundary(from int) int {
+	runes := []rune(t.text)
+	i := from
+	if i > len(runes) {
+		i = len(runes)
+	}
+	for i > 0 && isWordSep(runes[i-1]) {
+		i--
+	}
+	for i > 0 && !isWordSep(runes[i-1]) {
+		i--
+	}
+	return i
+}
+
+// nextWordBoundary returns the rune index just past the word starting at
+// from. It skips word characters, then trailing whitespace, mirroring
+// Ctrl+Right.
+func (t *TextInput) nextWordBoundary(from int) int {
+	runes := []rune(t.text)
+	i := from
+	if i < 0 {
+		i = 0
+	}
+	for i < len(runes) && !isWordSep(runes[i]) {
+		i++
+	}
+	for i < len(runes) && isWordSep(runes[i]) {
+		i++
+	}
+	return i
+}
+func isWordSep(r rune) bool {
+	return unicode.IsSpace(r) || (unicode.IsPunct(r) && r != '_')
+}
+
+// lineStart returns the rune index of the first rune on the line that
+// contains pos. Walks backward from pos to the previous '\n' (or 0).
+// Multiline fields laid out at a known width answer the painted (wrapped)
+// row instead, so Home lands at the row start the caret visibly sits on.
+func (t *TextInput) lineStart(pos int) int {
+	if lines, total, ok := t.wrappedLinesNow(); ok {
+		return lineStartVisual(lines, total, pos)
+	}
+	runes := []rune(t.text)
+	if pos > len(runes) {
+		pos = len(runes)
+	}
+	i := pos
+	for i > 0 && runes[i-1] != '\n' {
+		i--
+	}
+	return i
+}
+
+// lineEnd returns the rune index of the last rune on the line that
+// contains pos (the position of the trailing '\n', or len when on the
+// last line). Multiline fields laid out at a known width answer the painted
+// (wrapped) row instead, so End lands past the last visible glyph.
+func (t *TextInput) lineEnd(pos int) int {
+	if lines, total, ok := t.wrappedLinesNow(); ok {
+		return lineEndVisual(lines, total, pos)
+	}
+	runes := []rune(t.text)
+	if pos < 0 {
+		pos = 0
+	}
+	i := pos
+	for i < len(runes) && runes[i] != '\n' {
+		i++
+	}
+	return i
+}

@@ -1,0 +1,188 @@
+package editors
+
+import (
+	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/files"
+)
+
+// InsertCheckboxBlock creates a new paragraph with a checkbox embed at the
+// current block position and places the caret on the text that follows.
+// InsertCheckboxBlock turns the caret's block into a GFM task list item
+// (a ListItemNode with task="unchecked" inside a ListNode), or toggles it
+// back off when it's already a checkbox. Checkboxes are task list items in
+// the unified list model — not standalone embeds — so they continue,
+// exit-on-empty, and demote with the same gestures as bullet / ordered
+// lists. A plain (non-task) list item is promoted to a checkbox in place.
+func (e *Editor) InsertCheckboxBlock() {
+	if !e.editable {
+		return
+	}
+	p := e.Selection.Focus
+	list, item, idx, _ := e.listItemContext(p)
+	if list != nil && item != nil && idx >= 0 {
+		if item.Task() != "" {
+			// Already a checkbox → toggle off, back to a plain paragraph.
+			e.unwrapListItem(list, item, idx)
+			return
+		}
+		// Plain bullet/ordered item → promote it to a checkbox.
+		_ = e.applyOp(&OpSetAttr{
+			NodeID:   item.NodeID(),
+			Key:      "task",
+			Value:    "unchecked",
+			AuthorID: e.Author,
+			Stamp:    nextLamportTS(),
+		})
+		return
+	}
+	// Plain block → wrap it as a task list item.
+	e.wrapBlockInList(p, false, "unchecked")
+}
+
+// InsertTableBlock inserts a default 2×2 table embed (a header row + one
+// empty body row) as a new block after the block containing the caret, and
+// hands keyboard focus to the table's first cell.
+func (e *Editor) InsertTableBlock() {
+	if !e.editable {
+		return
+	}
+	block := BlockOf(e.Doc, e.Selection.Focus.NodeID)
+	if block == nil || block == e.Doc {
+		return
+	}
+	idx := -1
+	for i, b := range e.Doc.Children() {
+		if b.NodeID() == block.NodeID() {
+			idx = i
+			break
+		}
+	}
+	if idx < 0 {
+		return
+	}
+	embed := newTableEmbed(
+		[]string{"Column 1", "Column 2"},
+		[][]string{{"", ""}},
+		nil,
+	)
+	para := NewParagraphNode()
+	para.AppendChild(embed)
+	op := &OpInsertNode{
+		ParentID: e.Doc.NodeID(),
+		Index:    idx + 1,
+		Inserted: para,
+		AuthorID: e.Author,
+		Stamp:    nextLamportTS(),
+	}
+	_ = e.applyOp(op)
+	// Hand keyboard control to the new table so the user can type into it
+	// immediately, entering at the top-left cell.
+	e.focusEmbed(embed.NodeID(), EmbedEdgeTop)
+}
+
+// rootSize walks parents to the top of the tree and returns its bounds,
+// used to size/center screen-level overlays like the file picker. Falls
+// back to the editor's own bounds if the root hasn't been laid out.
+func (e *Editor) rootSize() (int, int) {
+	b := core.RootOf(e).Bounds()
+	if b.W == 0 || b.H == 0 {
+		b = e.Bounds()
+	}
+	return b.W, b.H
+}
+
+// imageEmbedFlavor is implemented by flavors that can build an image
+// EmbedNode — MarkdownFlavor and, by embedding it, GlimmerDocFlavor.
+type imageEmbedFlavor interface {
+	newImageEmbed(url, alt string) *EmbedNode
+}
+
+// InsertImageBlock inserts an image embed (![alt](url)) as its own block
+// immediately after the caret's top-level block, then parks the caret on
+// the image. No-op when the active flavor can't build image embeds or
+// url is empty. Shared by clipboard paste, the Insert-Image dialog, and
+// file-add from the explorer.
+func (e *Editor) InsertImageBlock(url, alt string) {
+	if !e.editable || url == "" {
+		return
+	}
+	f, ok := e.Flavor.(imageEmbedFlavor)
+	if !ok {
+		return
+	}
+	// Insert after the top-level block that contains the caret (the caret
+	// may sit in a leaf nested inside a list / blockquote).
+	idx := len(e.Doc.Children())
+	for i, b := range e.Doc.Children() {
+		if FindNode(b, e.Selection.Focus.NodeID) != nil {
+			idx = i + 1
+			break
+		}
+	}
+	embed := f.newImageEmbed(url, alt)
+	para := NewParagraphNode()
+	para.AppendChild(embed)
+	if err := e.applyOp(&OpInsertNode{
+		ParentID: e.Doc.NodeID(),
+		Index:    idx,
+		Inserted: para,
+		AuthorID: e.Author,
+		Stamp:    nextLamportTS(),
+	}); err != nil {
+		return
+	}
+	e.Selection = Range{
+		Anchor: Position{NodeID: embed.NodeID(), Offset: 0},
+		Focus:  Position{NodeID: embed.NodeID(), Offset: 0},
+	}
+}
+
+// pasteClipboardImage stores an image pulled from the clipboard via the
+// host's OnInsertImage seam and inserts it. Returns false when there's no
+// image-paste support or storage failed, so the caller falls back to text
+// paste.
+func (e *Editor) pasteClipboardImage() bool {
+	if e.OnClipboardImage == nil || e.OnInsertImage == nil {
+		return false
+	}
+	data, ext, ok := e.OnClipboardImage()
+	if !ok || len(data) == 0 {
+		return false
+	}
+	url, err := e.OnInsertImage(data, ext)
+	if err != nil || url == "" {
+		return false
+	}
+	e.InsertImageBlock(url, "")
+	return true
+}
+
+// openInsertImageDialog opens a file picker to insert an image at the
+// current cursor position. When OnInsertImage is wired, the chosen file's
+// bytes are routed through it (so the image is stored the same way a
+// pasted one is — local now, B2 later); otherwise the picked path is
+// embedded directly.
+func (e *Editor) openInsertImageDialog() {
+	if !e.editable {
+		return
+	}
+	if _, ok := e.Flavor.(imageEmbedFlavor); !ok {
+		return
+	}
+	dlg := files.NewOpenFileDialog("insert-image-dlg")
+	dlg.Title = "Insert Image"
+	dlg.Filters = []files.FileFilter{
+		{Label: "Images", Patterns: []string{"*.png", "*.jpg", "*.jpeg", "*.gif", "*.webp"}},
+		{Label: "All Files", Patterns: []string{"*"}},
+	}
+	dlg.OnAccept = func(entries []files.FileEntry) {
+		defer dlg.Dispose() // stop the fsnotify watcher goroutine
+		if len(entries) == 0 {
+			return
+		}
+		e.InsertImageBlock(entries[0].Path, "")
+	}
+	dlg.OnCancel = func() { dlg.Dispose() }
+	w, h := e.rootSize()
+	dlg.Show(w, h)
+}

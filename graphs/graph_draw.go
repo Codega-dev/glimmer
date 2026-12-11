@@ -1,0 +1,419 @@
+package graphs
+
+import (
+	"image"
+	"image/color"
+
+	"github.com/ricochet2200/glimmer/canvas"
+	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/render"
+	"github.com/ricochet2200/glimmer/theme"
+)
+
+func (g *Graph) Draw(s canvas.Surface) {
+	if g.Bounds().W <= 0 || g.Bounds().H <= 0 {
+		return
+	}
+	surface := g.ResolveStyle(g.surfaceChrome())
+	render.DrawBackgroundBorder(s, surface, g.Bounds())
+
+	if g.ShowGrid {
+		g.drawGrid(s)
+	}
+
+	// Three-pass node+edge draw: ZBack frames (containment chrome — tenant
+	// boundaries, packages) paint first so they sit behind everything. Edges
+	// paint NEXT, between the chrome and the content nodes — this guarantees
+	// the arrowhead lives in the gap between two cards rather than getting
+	// painted under a tenant's translucent chrome fill. Content nodes paint
+	// last, on top of the edge, so the edge tip can still die under the card
+	// border but the head body stays clearly visible in the gap.
+	vp := g.Bounds()
+	clear(g.ghostRects)
+	for _, n := range g.nodes {
+		if !n.ZBack || n.Hidden {
+			continue
+		}
+		if f := g.frames[n.NodeID]; f != nil && f.Bounds().Overlaps(vp) {
+			f.Draw(s)
+		}
+	}
+
+	g.drawEdges(s)
+	if g.interaction == isDraggingEdge {
+		g.drawEdgePreview(s)
+	}
+
+	for _, n := range g.nodes {
+		if n.ZBack || n.Hidden {
+			continue
+		}
+		if f := g.frames[n.NodeID]; f != nil && f.Bounds().Overlaps(vp) {
+			f.Draw(s)
+		}
+	}
+
+	// Edge-adornment widgets paint last (over nodes and edges): controls
+	// must stay clickable where routes and cards overlap. layoutEdgeWidgets
+	// resolves positions from the live cached routes first.
+	g.layoutEdgeWidgets()
+	g.drawEdgeWidgets(s)
+
+	g.drawGhosts(s)
+
+	if g.interaction == isRubberBand {
+		g.drawRubberBand(s)
+	}
+}
+
+func (g *Graph) drawGrid(s canvas.Surface) {
+	gridCol := graphPaletteFor(theme.Active().Tokens).Grid
+	if gridCol.A == 0 || g.GridSpacing <= 0 {
+		return
+	}
+	tl := g.ScreenToWorld(render.Point{X: g.Bounds().X, Y: g.Bounds().Y})
+	br := g.ScreenToWorld(render.Point{X: g.Bounds().X + g.Bounds().W, Y: g.Bounds().Y + g.Bounds().H})
+	spacing := g.GridSpacing
+	startX := render.FloorDiv(int64(tl.X), int64(spacing)) * spacing
+	startY := render.FloorDiv(int64(tl.Y), int64(spacing)) * spacing
+	dots := g.gridDots[:0]
+	for wy := startY; wy <= br.Y; wy += spacing {
+		for wx := startX; wx <= br.X; wx += spacing {
+			sp := g.WorldToScreen(render.Point{X: wx, Y: wy})
+			dots = append(dots, render.Rect{X: sp.X, Y: sp.Y, W: 2, H: 2})
+		}
+	}
+	g.gridDots = dots // retain capacity
+	// One batched DrawTriangles instead of a DrawRect per dot — the visible
+	// grid can be hundreds of dots and it redraws on every pan frame.
+	render.DrawFilledRects(s, dots, gridCol)
+}
+
+// routeScreenPts transforms a cached avoid route to screen space for
+// drawing, or nil when the edge has no usable route (straight style,
+// unroutable, or the router was skipped for the frame). Callers fall back
+// to the legacy endpoint path on nil. Points reuse the edgePts scratch:
+// edges draw sequentially and each consumes its points before the next
+// overwrites them.
+func (g *Graph) routeScreenPts(e *GraphEdge, avoidRoutes map[string][]pointF) []pointF {
+	if e.Style == EdgeStraight {
+		return nil
+	}
+	route, ok := avoidRoutes[e.EdgeID]
+	if !ok || len(route) < 2 {
+		return nil
+	}
+	pts := g.edgePts[:0]
+	for _, wp := range route {
+		sp := g.WorldToScreen(render.Point{X: int(wp.X), Y: int(wp.Y)})
+		pts = append(pts, pointF{X: float64(sp.X), Y: float64(sp.Y)})
+	}
+	g.edgePts = pts // retain grown capacity across edges/frames
+	return pts
+}
+
+func (g *Graph) drawEdges(s canvas.Surface) {
+	if !g.EdgesVisible {
+		return
+	}
+	style := graphPaletteFor(theme.Active().Tokens)
+	defaultCol := style.Edge
+	if defaultCol.A == 0 {
+		defaultCol = theme.Active().Tokens.OnSurface
+	}
+	defaultWidth := style.EdgeWidth
+	if defaultWidth <= 0 {
+		defaultWidth = 2
+	}
+	arrowCol := style.Arrowhead
+	if arrowCol.A == 0 {
+		arrowCol = defaultCol
+	}
+	labelCol := style.EdgeLabel
+	if labelCol.A == 0 {
+		labelCol = defaultCol
+	}
+
+	// Route every EdgeOrthogonal edge through avoid in one batch so
+	// the router sees all edges together and can fan out shared
+	// endpoints + nudge overlapping interior segments. Other styles
+	// (straight, bezier, manhattan) keep the legacy per-edge routing
+	// because they exist precisely for the cases avoid would
+	// rasterise the same way.
+	//
+	// While nodes are being dragged the router is skipped outright:
+	// a full re-route per mousemove is what froze dense diagrams, and
+	// the incremental path still costs a visibility-graph rebuild per
+	// frame. Edges render as straight legacy lines until the drop,
+	// when the pending dirty set routes for real. The dirty flags are
+	// left untouched so nothing is lost by the skipped call.
+	var avoidRoutes map[string][]pointF
+	dragging := g.interaction == isDraggingNodes
+	if !dragging {
+		avoidRoutes = g.avoidEdgeRoutes()
+	}
+
+	// Two-pass draw: every non-hovered edge first, then the
+	// hovered edge on top. Without this, a hovered edge's halo
+	// is painted under any sibling edge drawn later, so in dense
+	// routing zones the halo only shows in the narrow gaps
+	// BETWEEN the lines that overpaint it — visually that reads
+	// as "several adjacent edges are lit up" rather than one
+	// thick halo. Drawing the hovered edge last keeps the halo
+	// uninterrupted over every neighbour in the same lane.
+	var hoveredEdge *GraphEdge
+	for _, e := range g.edges {
+		if g.hoverEdgeID != "" && e.EdgeID == g.hoverEdgeID {
+			hoveredEdge = e
+			continue
+		}
+		if fromH, toH := g.hiddenEndpoints(e); fromH || toH {
+			// A stub for a half-hidden edge, or nothing when both ends
+			// are hidden — there is no visible endpoint to attach to.
+			if !fromH || !toH {
+				g.drawGhostStub(s, e, avoidRoutes, defaultCol, defaultWidth, arrowCol)
+			}
+			continue
+		}
+		g.drawOneEdge(s, e, avoidRoutes, defaultCol, defaultWidth, arrowCol, labelCol, false, dragging)
+	}
+	if hoveredEdge != nil {
+		// A hover that survived its edge's hiding (same-frame hide between
+		// hover and draw) renders as a stub, never highlighted.
+		if fromH, toH := g.hiddenEndpoints(hoveredEdge); fromH || toH {
+			if !fromH || !toH {
+				g.drawGhostStub(s, hoveredEdge, avoidRoutes, defaultCol, defaultWidth, arrowCol)
+			}
+		} else {
+			g.drawOneEdge(s, hoveredEdge, avoidRoutes, defaultCol, defaultWidth, arrowCol, labelCol, true, dragging)
+		}
+	}
+	g.drawWaypointHandles(s)
+}
+
+// drawOneEdge paints a single edge — polyline, optional hover
+// halo, markers, and any labels. Extracted from drawEdges so the
+// two-pass hover ordering doesn't need to duplicate the polyline
+// resolution + fallback logic. When highlight is true, a wider
+// translucent halo is laid down first and the line + arrow
+// colours promote to theme Primary so the edge reads as the
+// active hover target. When dragPreview is true the router was
+// deliberately skipped for the frame (node drag in progress), so a
+// legacy polyline keeps its authored line style instead of reading
+// as an unsolved-route dashed fallback.
+func (g *Graph) drawOneEdge(s canvas.Surface, e *GraphEdge, avoidRoutes map[string][]pointF, defaultCol color.RGBA, defaultWidth int, arrowCol, labelCol color.RGBA, highlight, dragPreview bool) {
+	fa := g.frames[e.FromID]
+	fb := g.frames[e.ToID]
+	if fa == nil || fb == nil {
+		return
+	}
+	col := defaultCol
+	if e.Color != nil {
+		col = *e.Color
+	}
+	w := defaultWidth
+	if e.Width > 0 {
+		w = e.Width
+	}
+	// Early O(1) cull for avoid-routed edges: their world bounding box is
+	// cached, so we can reject an off-viewport edge before transforming any of
+	// its points. Edges without a cached box (straight/fallback) fall through
+	// to the point-based cull below. This is what keeps a large diagram's
+	// off-screen edges cheap.
+	if wb, ok := g.cachedRouteBounds[e.EdgeID]; ok {
+		tl := g.WorldToScreen(render.Point{X: wb.X, Y: wb.Y})
+		br := g.WorldToScreen(render.Point{X: wb.Right(), Y: wb.Bottom()})
+		sb := render.Rect{X: tl.X - w - 8, Y: tl.Y - w - 8, W: br.X - tl.X + 2*(w+8), H: br.Y - tl.Y + 2*(w+8)}
+		if !sb.Overlaps(g.Bounds()) {
+			return
+		}
+	}
+	var pts []pointF
+	// fellBackToLegacy flags an edge that avoid couldn't route —
+	// e.g., because A* exhausted the visibility graph without
+	// reaching the destination under the ConnDir constraints, or
+	// because endpoint snapping failed. The legacy edgePath
+	// router (orthogonal/straight/bezier from screen bounds) is
+	// NOT obstacle-aware, so a fallback edge will pass through
+	// any obstacle in its way. We render fallbacks dashed so the
+	// user can immediately spot which edges have this problem
+	// rather than mistaking a dumb legacy route for a proper
+	// avoid one.
+	fellBackToLegacy := false
+	// All orthogonal-shaped styles (Orthogonal, Manhattan) get
+	// avoid routing. Straight stays straight (no obstacle
+	// avoidance — that's the user's explicit choice when they
+	// pick EdgeStraight). Bezier is orthogonal under the hood per
+	// avoid's only-mode-is-orthogonal limitation, so it gets the
+	// same treatment as the other orthogonals.
+	pts = g.routeScreenPts(e, avoidRoutes)
+	if pts == nil {
+		pts = edgePath(e.Style, fa.Bounds(), fb.Bounds())
+		fellBackToLegacy = true
+	}
+	if len(pts) < 2 {
+		return
+	}
+	// Cull edges whose screen-space extent doesn't meet the viewport. A long
+	// edge can cross the viewport with both endpoints off-screen, so this
+	// tests the polyline's own bounding box (not the endpoint nodes). The
+	// margin covers the hover halo (w+6) and arrow markers that paint slightly
+	// outside the line. Nodes are culled separately in Graph.Draw.
+	if !polylineScreenBounds(pts, w+8).Overlaps(g.Bounds()) {
+		return
+	}
+	line := e.Line
+	if fellBackToLegacy && line == LineSolid && !dragPreview {
+		line = LineDashed
+	}
+	startTip, startDir := shortenEndpoint(pts, 0, markerInset(e.SourceMarker, w))
+	endTip, endDir := shortenEndpoint(pts, len(pts)-1, markerInset(e.TargetMarker, w))
+	if highlight {
+		tokens := theme.Active().Tokens
+		haloCol := render.WithOpacity(tokens.Primary, render.HaloOpacity)
+		drawPolylineStyled(s, pts, w+6, LineSolid, haloCol)
+		col = tokens.Primary
+		arrowCol = tokens.Primary
+	}
+	drawPolylineStyled(s, pts, w, line, col)
+	if e.SourceMarker != MarkerNone {
+		drawEdgeMarker(s, startTip, startDir, e.SourceMarker, w, arrowCol)
+	}
+	if e.TargetMarker != MarkerNone {
+		drawEdgeMarker(s, endTip, endDir, e.TargetMarker, w, arrowCol)
+	}
+	if e.Label != "" && g.edgeLabelsVisible(highlight) {
+		drawEdgeMidLabel(s, pts, e.Label, labelCol)
+	}
+	if e.SourceLabel != "" && g.edgeLabelsVisible(highlight) {
+		drawEdgeEndLabel(s, pts, e.SourceLabel, true, labelCol)
+	}
+	if e.TargetLabel != "" && g.edgeLabelsVisible(highlight) {
+		drawEdgeEndLabel(s, pts, e.TargetLabel, false, labelCol)
+	}
+}
+
+// edgeLabelsVisible reports whether an edge's text labels draw: always,
+// unless EdgeLabelsOnHover restricts them to the hovered edge (highlight
+// is drawOneEdge's hover flag for this edge).
+func (g *Graph) edgeLabelsVisible(highlight bool) bool {
+	return !g.EdgeLabelsOnHover || highlight
+}
+
+func (g *Graph) drawEdgePreview(s canvas.Surface) {
+	f := g.frames[g.edgeFromID]
+	if f == nil {
+		return
+	}
+	from := pointF{
+		X: float64(f.Bounds().X + f.Bounds().W/2),
+		Y: float64(f.Bounds().Y + f.Bounds().H/2),
+	}
+	cursorScreen := g.WorldToScreen(g.edgePreviewWorld.toPoint())
+	to := pointF{X: float64(cursorScreen.X), Y: float64(cursorScreen.Y)}
+	col := graphPaletteFor(theme.Active().Tokens).EdgePreview
+	if col.A == 0 {
+		col = render.WithOpacity(theme.Active().Tokens.Primary, render.EdgePreviewOpacity)
+	}
+	drawThickLine(s, from, to, 2, col)
+}
+
+func (g *Graph) drawRubberBand(s canvas.Surface) {
+	rs := g.WorldToScreen(g.rubberStartWorld.toPoint())
+	rc := g.WorldToScreen(g.rubberCurWorld.toPoint())
+	x0, y0 := rs.X, rs.Y
+	x1, y1 := rc.X, rc.Y
+	if x1 < x0 {
+		x0, x1 = x1, x0
+	}
+	if y1 < y0 {
+		y0, y1 = y1, y0
+	}
+	w, h := x1-x0, y1-y0
+	if w <= 0 || h <= 0 {
+		return
+	}
+	style := graphPaletteFor(theme.Active().Tokens)
+	if style.RubberBand.A != 0 {
+		s.FillRect(image.Rect(x0, y0, x0+w, y0+h), style.RubberBand)
+	}
+	border := style.RubberBorder
+	if border.A == 0 {
+		border = theme.Active().Tokens.Primary
+	}
+	s.FillRect(image.Rect(x0, y0, x0+w, y0+1), border)
+	s.FillRect(image.Rect(x0, y1-1, x0+w, y1), border)
+	s.FillRect(image.Rect(x0, y0, x0+1, y0+h), border)
+	s.FillRect(image.Rect(x1-1, y0, x1, y0+h), border)
+}
+
+// handleRectsFor returns the four port-handle rects (top, right, bottom, left)
+// for a frame's screen bounds. Used both for drawing and hit-testing.
+func (g *Graph) handleRectsFor(b render.Rect) [4]render.Rect {
+	hs := handleSize
+	in := handleInset()
+	return [4]render.Rect{
+		{X: b.X + b.W/2 - hs/2, Y: b.Y + in - hs/2, W: hs, H: hs},        // top
+		{X: b.Right() - in - hs/2, Y: b.Y + b.H/2 - hs/2, W: hs, H: hs},  // right
+		{X: b.X + b.W/2 - hs/2, Y: b.Bottom() - in - hs/2, W: hs, H: hs}, // bottom
+		{X: b.X + in - hs/2, Y: b.Y + b.H/2 - hs/2, W: hs, H: hs},        // left
+	}
+}
+
+func (g *Graph) drawPortHandles(s canvas.Surface, b render.Rect) {
+	style := graphPaletteFor(theme.Active().Tokens)
+	tk := theme.Active().Tokens
+	col := style.PortHandle
+	hot := style.PortHandleHot
+	if col.A == 0 {
+		col = tk.OutlineVariant
+	}
+	if hot.A == 0 {
+		hot = tk.Primary
+	}
+	cx, cy := core.CursorPosition()
+	for _, h := range g.handleRectsFor(b) {
+		c := col
+		if h.Contains(cx, cy) {
+			c = hot
+		}
+		s.FillRect(image.Rect(h.X, h.Y, h.X+h.W, h.Y+h.H), c)
+	}
+}
+
+func (g *Graph) drawSelectionChrome(s canvas.Surface, b render.Rect, w core.Widget) {
+	col := graphPaletteFor(theme.Active().Tokens).Selection
+	if col.A == 0 {
+		col = theme.Active().Tokens.Primary
+	}
+	thick := 2
+	ring := render.Rect{X: b.X - thick, Y: b.Y - thick, W: b.W + 2*thick, H: b.H + 2*thick}
+	render.DrawRoundedOutline(s, ring, ringRadius(w, b, thick), thick, col)
+}
+
+// ringShaper is the shape-reporting subset a node widget may implement
+// (BaseWidget always does). The selection and active rings follow the
+// node's own corner radius so a square ring never frames a rounded
+// widget.
+type ringShaper interface{ Shape() render.ShapeRole }
+
+// ringRadius resolves the chrome radius for bounds b around w: the
+// widget's own radius plus the ring offset, so the ring runs concentric
+// with the widget chrome. Square when w reports no shape.
+func ringRadius(w core.Widget, b render.Rect, offset int) int {
+	if s, ok := w.(ringShaper); ok {
+		return theme.ShapeRadius(s.Shape(), b.W, b.H) + offset
+	}
+	return 0
+}
+
+// drawActiveChrome paints the edit/focus accent border around an Active node —
+// raw Primary at 3px, deliberately stronger than the derived selection ring
+// so the two read distinctly when a node is both active and selected.
+func (g *Graph) drawActiveChrome(s canvas.Surface, b render.Rect, w core.Widget) {
+	col := theme.Active().Tokens.Primary
+	thick := 3
+	off := thick + 2
+	ring := render.Rect{X: b.X - off, Y: b.Y - off, W: b.W + 2*off, H: b.H + 2*off}
+	render.DrawRoundedOutline(s, ring, ringRadius(w, b, off), thick, col)
+}

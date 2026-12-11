@@ -1,0 +1,65 @@
+# Typography
+
+The text roles a theme carries, the one look of code, and how the editor's
+styling divides. The token vocabulary they belong to is in
+[Theme & tokens](theme-and-tokens.md).
+
+ **Typography** lives on the token set too, as arrays of `TextStyle`
+presets: `UITextStyles` (interface chrome — Title, Subtitle, Body, Strong,
+Label, Caption, Button, …) and `EditorTextStyles` (document content — H1–H6,
+Paragraph, Code). A single `BaseFontSize` token (18 by
+default) acts as 1 rem; each style's `Rem` multiplies it, so changing the
+base rescales the whole type scale at once. Strong is emphasised text at
+Body size (Rem 0.875, weight 700): totals, and the strong part of a line.
+
+**Code has one look.** The `Code` role (`EditorTextStyles[EditorTextStyleCode]`)
+defines how code appears, for inline `code` spans and fenced code blocks alike:
+the editor reads its family, custom family, weight and colour (a zero colour
+falls back to `OnSurface`, like every other role) for every code glyph. Only
+the size rule and the geometry differ:
+
+- a code block renders at the `Code` role's size;
+- an inline run renders at the `Code` size multiplied by the surrounding
+  role's size over Paragraph's size, so inline code inside an H2 scales with
+  the heading.
+
+The shared fill and edge are `EditorStyles.CodeBackground` (falls back to
+`SurfaceHighest`) and `EditorStyles.CodeBorder` (falls back to
+`OutlineVariant`); a block's language label keeps `CodeBlockLangLabel`. Inline
+code is a cap-height chip with a `Space(1)` inset and radius inside prose; a
+block is a padded panel (`Space(2)` padding, `Space(1.5)` radius unless
+`EditorBlockSpacing.CodeBlockPadding` / `CodeBlockRadius` are set) with a header
+band. A block's spacing before and after is Paragraph's.
+
+**Editor styling has three kinds of thing, and only one is a font role.**
+
+- *Type roles* are the entries of `EditorTextStyles`: H1–H6, Paragraph and
+  Code. They are the only editor font cards. A role carries family, size,
+  weight, colour and spacing. There is no Blockquote, Link, Strikethrough,
+  Mark or Code Block role, and no `TextDecoration` enum: those were a mix of
+  block chrome and inline marks that nothing read.
+- *Block treatments* are chrome around a block, not a face. The code block's
+  padding and radius are `EditorBlockSpacing.CodeBlockPadding` and
+  `CodeBlockRadius`, its fill and edge are `EditorStyles.CodeBackground` and
+  `CodeBorder` (shared with the inline chip), and a blockquote's text is
+  Paragraph with a left rule coloured by `EditorStyles.BlockquoteBar`
+  (falls back to `OutlineVariant`).
+- *Inline marks* — bold, italic, strikethrough, link, inline code — compose
+  with any role, so they are not roles. A mark gets at most a colour in
+  `EditorStyles`, and only when the editor paints that mark: links paint in
+  `EditorStyles.LinkText` (falls back to `Tokens.LinkText`, then `Primary`);
+  struck runs paint text and line in `EditorStyles.StrikethroughText`, and
+  zero keeps the run's own colour; inline code is the Code role plus the
+  `CodeBackground` / `CodeBorder` chip. The editor has no highlight mark, so
+  there is no colour for one.
+
+Saved themes persist `EditorTextStyles` as a positional JSON array. Roles are
+only ever added at the end, and `encoding/json` drops surplus elements when
+decoding into the shorter array, so a theme saved with the old 14-element
+array still loads: H1 to Code keep their values.
+
+## See also
+
+- [Theme & tokens](theme-and-tokens.md) — the token vocabulary these styles
+  live on.
+- [Text units](text-units.md) — how a style's `Rem` becomes painted pixels.

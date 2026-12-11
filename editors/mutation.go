@@ -1,0 +1,1031 @@
+package editors
+
+// applyOp is the central plumbing every mutation primitive funnels through.
+// It captures the inverse, applies, records on history, and triggers the
+// editor's invalidation paths (layout cache + validation debounce).
+// opAllowsTypingRunCoalesce reports whether op's inverse can merge into
+// the previous undo entry. True only for an OpInsertText that adds one
+// or more non-whitespace runes — the classic "typing run" case. Any
+// other op (whitespace insert, structural mutation, attr change)
+// breaks the run, so the next Ctrl+Z stops at the boundary. This
+// mirrors VS Code / browser contenteditable: a space or punctuation
+// while typing carves the run into independently-undoable steps.
+func opAllowsTypingRunCoalesce(op Op) bool {
+	ins, ok := op.(*OpInsertText)
+	if !ok {
+		return false
+	}
+	for _, r := range ins.Text {
+		if r == ' ' || r == '\t' || r == '\n' {
+			return false
+		}
+	}
+	return true
+}
+
+func (e *Editor) applyOp(op Op) error {
+	inverse := op.Inverse(e.Doc)
+	if err := e.OpLog.Apply(op); err != nil {
+		return err
+	}
+	if e.undoGroupDepth > 0 {
+		// Inside a transaction: accumulate the inverse in forward-apply
+		// order. The whole batch becomes one undo entry at endUndoGroup,
+		// so the gesture undoes in a single Ctrl+Z.
+		e.pendingUndoGroup = append(e.pendingUndoGroup, inverse)
+	} else if opAllowsTypingRunCoalesce(op) {
+		e.History.Push(e.Author, inverse)
+	} else {
+		e.History.PushBreak(e.Author, inverse)
+	}
+	e.refreshAfterMutation()
+	return nil
+}
+
+// refreshAfterMutation runs the editor's post-mutation invalidation:
+// layout cache, embed renderers, validation generation, change and dirty
+// publishers. applyOp calls it for local ops; the remote drain calls it
+// once per batch for transport-applied work.
+func (e *Editor) refreshAfterMutation() {
+	e.invalidateLayout()
+	e.syncEmbedRenderers()
+	// Bump the validation generation so any in-flight worker result tagged
+	// with the previous gen is discarded when it arrives.
+	e.validateGen++
+	e.framesSinceEdit = 0
+	// Diagnostics computed against the pre-edit doc may now reference
+	// nodes that no longer exist; clear them and let the next worker run
+	// repopulate. Minimizes the window for stale fixes (footgun #15).
+	// The hover popup describes the old doc too, so it goes with them.
+	e.Diagnostics = nil
+	e.dismissHover()
+	e.changed.Publish(e.Source())
+	if d := e.IsDirty(); d != e.lastDirty {
+		e.lastDirty = d
+		e.dirtyChanged.Publish(d)
+	}
+}
+
+// InsertText inserts text at p. Splits the leaf if p falls in the middle of
+// a leaf with multiple-rune attrs (rich-text); for plain text the leaf
+// holds a single run so we just OpInsertText.
+func (e *Editor) InsertText(p Position, text string) {
+	if !e.editable || text == "" || p.NodeID == "" {
+		return
+	}
+	// The caret can rest on an atomic block-level embed — e.g. a click in
+	// the empty space below a trailing table, which resolves to the embed
+	// node itself. Text can't go into the embed, so redirect into an
+	// adjacent paragraph, creating one when none exists.
+	if eb, ok := FindNode(e.Doc, p.NodeID).(*EmbedNode); ok {
+		if block := BlockOf(e.Doc, eb.NodeID()); block != nil && block != e.Doc &&
+			len(block.Children()) == 1 {
+			edge := EmbedEdgeTop
+			if p.Offset >= eb.RuneCount() {
+				edge = EmbedEdgeBottom
+			}
+			e.placeCaretAdjacentToEmbed(eb.NodeID(), edge)
+			p = e.Selection.Focus
+		}
+	}
+	if marks := e.takeStoredMarks(p); len(marks) > 0 {
+		e.insertTextWithMarks(p, text, marks)
+		return
+	}
+	op := &OpInsertText{
+		NodeID:   p.NodeID,
+		Offset:   p.Offset,
+		Text:     text,
+		AuthorID: e.Author,
+		Stamp:    nextLamportTS(),
+	}
+	if err := e.applyOp(op); err != nil {
+		return
+	}
+	// Suggesting mode records the insertion: undo first lifts the mark
+	// (keeping plain text), then removes the text — two reversible steps.
+	// The stamp retires leaf IDs, so the caret re-anchors to its mapped
+	// end rather than the pre-split position.
+	if e.Suggesting {
+		_, end := e.stampSuggestionRange(Range{
+			Anchor: Position{NodeID: p.NodeID, Offset: p.Offset},
+			Focus:  Position{NodeID: p.NodeID, Offset: p.Offset + len([]rune(text))},
+		}, suggestIns)
+		e.Selection = Range{Anchor: end, Focus: end}
+		return
+	}
+	// Advance caret past the inserted text.
+	e.Selection = Range{
+		Anchor: Position{NodeID: p.NodeID, Offset: p.Offset + len([]rune(text))},
+		Focus:  Position{NodeID: p.NodeID, Offset: p.Offset + len([]rune(text))},
+	}
+}
+
+// insertTextWithMarks inserts text at p so that the new characters
+// carry the given marks even when they differ from the caret leaf's
+// attrs. Splits the leaf into a left fragment, a new run carrying the
+// merged attrs, and a right fragment; the empty-leaf shortcut just
+// sets the marks on the leaf and falls back to the plain OpInsertText
+// path. Caller has already taken (cleared) the stored marks.
+func (e *Editor) insertTextWithMarks(p Position, text string, marks map[string]bool) {
+	leaf := FindNode(e.Doc, p.NodeID)
+	if leaf == nil {
+		return
+	}
+	// Suggesting mode folds provenance into every constructed run, so
+	// formatted typing stays a suggestion too. One timestamp per gesture.
+	var suggest map[string]any
+	if e.Suggesting {
+		suggest = map[string]any{
+			suggestAttr:   suggestIns,
+			suggestByAttr: e.Author,
+			suggestAtAttr: suggestNow(),
+		}
+	}
+	// Empty leaf — no splitting needed; stamp attrs in place and reuse
+	// the normal insert path so coalescing and undo stay simple.
+	if leaf.Text() == "" {
+		for k, v := range marks {
+			_ = e.applyOp(&OpSetAttr{
+				NodeID:   leaf.NodeID(),
+				Key:      k,
+				Value:    v,
+				AuthorID: e.Author,
+				Stamp:    nextLamportTS(),
+			})
+		}
+		for k, v := range suggest {
+			_ = e.applyOp(&OpSetAttr{
+				NodeID:   leaf.NodeID(),
+				Key:      k,
+				Value:    v,
+				AuthorID: e.Author,
+				Stamp:    nextLamportTS(),
+			})
+		}
+		e.InsertText(p, text)
+		return
+	}
+	// Non-empty leaf — if the marks already match the leaf, plain
+	// OpInsertText suffices (no split, preserves typing-run coalescing).
+	differs := false
+	for k, v := range marks {
+		existing, _ := leaf.Attr(k).(bool)
+		if existing != v {
+			differs = true
+			break
+		}
+	}
+	if !differs {
+		op := &OpInsertText{
+			NodeID:   p.NodeID,
+			Offset:   p.Offset,
+			Text:     text,
+			AuthorID: e.Author,
+			Stamp:    nextLamportTS(),
+		}
+		if err := e.applyOp(op); err != nil {
+			return
+		}
+		e.Selection = Range{
+			Anchor: Position{NodeID: p.NodeID, Offset: p.Offset + len([]rune(text))},
+			Focus:  Position{NodeID: p.NodeID, Offset: p.Offset + len([]rune(text))},
+		}
+		return
+	}
+	parent, idx := FindParent(e.Doc, leaf.NodeID())
+	if parent == nil {
+		return
+	}
+	runes := []rune(leaf.Text())
+	a := p.Offset
+	if a < 0 {
+		a = 0
+	}
+	if a > len(runes) {
+		a = len(runes)
+	}
+	leftText := string(runes[:a])
+	rightText := string(runes[a:])
+
+	makeRun := func(t string, override map[string]any) Node {
+		n := &TextRunNode{BaseNode: BaseNode{id: nextNodeID(), leaf: true, text: t}}
+		if leaf.Attrs() != nil {
+			for k, v := range leaf.Attrs() {
+				n.SetAttr(k, v)
+			}
+		}
+		for k, v := range override {
+			n.SetAttr(k, v)
+		}
+		return n
+	}
+
+	if err := e.applyOp(&OpRemoveNode{
+		NodeID:   leaf.NodeID(),
+		AuthorID: e.Author,
+		Stamp:    nextLamportTS(),
+	}); err != nil {
+		return
+	}
+	insertAt := idx
+	if leftText != "" {
+		l := makeRun(leftText, nil)
+		if err := e.applyOp(&OpInsertNode{
+			ParentID: parent.NodeID(),
+			Index:    insertAt,
+			Inserted: l,
+			AuthorID: e.Author,
+			Stamp:    nextLamportTS(),
+		}); err == nil {
+			insertAt++
+		}
+	}
+	midMarks := map[string]any{}
+	for k, v := range marks {
+		midMarks[k] = v
+	}
+	for k, v := range suggest {
+		midMarks[k] = v
+	}
+	mid := makeRun(text, midMarks)
+	_ = e.applyOp(&OpInsertNode{
+		ParentID: parent.NodeID(),
+		Index:    insertAt,
+		Inserted: mid,
+		AuthorID: e.Author,
+		Stamp:    nextLamportTS(),
+	})
+	insertAt++
+	if rightText != "" {
+		r := makeRun(rightText, nil)
+		_ = e.applyOp(&OpInsertNode{
+			ParentID: parent.NodeID(),
+			Index:    insertAt,
+			Inserted: r,
+			AuthorID: e.Author,
+			Stamp:    nextLamportTS(),
+		})
+	}
+	end := len([]rune(text))
+	e.Selection = Range{
+		Anchor: Position{NodeID: mid.NodeID(), Offset: end},
+		Focus:  Position{NodeID: mid.NodeID(), Offset: end},
+	}
+}
+
+// DeleteRange deletes the runes inside r. Intra-leaf ranges resolve to
+// a single OpDeleteRange; cross-leaf ranges decompose into per-leaf
+// trims, interior-block removes, and a final OpJoinNodes that fuses
+// the remaining halves of the start and end blocks.
+func (e *Editor) DeleteRange(r Range) {
+	if !e.editable || r.IsCollapsed() {
+		return
+	}
+	// Suggesting mode records deletions as marks instead of removing
+	// text; accept/reject decides later. Structural removal never runs
+	// here — interior blocks survive untouched. The caret re-anchors to
+	// the mapped start (stamping retires leaf IDs).
+	if e.Suggesting {
+		start, _ := e.stampSuggestionRange(r, suggestDel)
+		e.Selection = Range{Anchor: start, Focus: start}
+		return
+	}
+	// A selection covering the entire document collapses it to one empty
+	// paragraph rather than merging into whatever block it started in.
+	if e.rangeCoversDocument(r) && !e.documentIsOnePlainParagraph() {
+		e.clearDocument()
+		return
+	}
+	if r.Anchor.NodeID == r.Focus.NodeID {
+		op := &OpDeleteRange{
+			Range:    r,
+			AuthorID: e.Author,
+			Stamp:    nextLamportTS(),
+		}
+		if err := e.applyOp(op); err != nil {
+			return
+		}
+		start := r.Start(e.Doc)
+		e.Selection = Range{Anchor: start, Focus: start}
+		return
+	}
+	e.deleteRangeCrossLeaf(r)
+}
+
+// documentIsOnePlainParagraph reports whether the document is a single
+// paragraph of ordinary text — no heading level, no list membership, no embeds.
+// That shape is exactly what the intra-leaf replace and delete paths already
+// handle, down to restoring the selection on undo, so a whole-document edit
+// there is left alone; everything else routes through clearDocument.
+func (e *Editor) documentIsOnePlainParagraph() bool {
+	kids := e.Doc.Children()
+	if len(kids) != 1 {
+		return false
+	}
+	p, ok := kids[0].(*ParagraphNode)
+	if !ok {
+		return false
+	}
+	if lvl, _ := p.Attr("headerLevel").(int); lvl > 0 {
+		return false
+	}
+	if lt, _ := p.Attr("listType").(string); lt != "" {
+		return false
+	}
+	for _, ch := range p.Children() {
+		if _, isRun := ch.(*TextRunNode); !isRun {
+			return false
+		}
+	}
+	return true
+}
+
+// rangeCoversDocument reports whether r spans the whole document, end to end.
+func (e *Editor) rangeCoversDocument(r Range) bool {
+	first, last := FirstPosition(e.Doc), LastPosition(e.Doc)
+	if first.NodeID == "" || last.NodeID == "" {
+		return false
+	}
+	return r.Start(e.Doc) == first && r.End(e.Doc) == last
+}
+
+// clearDocument replaces the whole document with one empty paragraph, as a
+// single undoable step.
+//
+// This is what Ctrl+A followed by Backspace or a typed character does. Running
+// the general delete instead would preserve the START block, leaving the user
+// typing inside the heading or the bullet they had just selected away — and a
+// document that is a single embed (a table) has no text range to delete at all,
+// so it would survive being "deleted" entirely.
+func (e *Editor) clearDocument() {
+	e.beginUndoGroup()
+	defer e.endUndoGroup()
+
+	for len(e.Doc.Children()) > 0 {
+		op := &OpRemoveNode{
+			NodeID:   e.Doc.Children()[0].NodeID(),
+			AuthorID: e.Author,
+			Stamp:    nextLamportTS(),
+		}
+		if err := e.applyOp(op); err != nil {
+			break
+		}
+	}
+	para := NewParagraphNode()
+	para.AppendChild(NewTextRunNode(""))
+	op := &OpInsertNode{
+		ParentID: e.Doc.NodeID(),
+		Index:    0,
+		Inserted: para,
+		AuthorID: e.Author,
+		Stamp:    nextLamportTS(),
+	}
+	if err := e.applyOp(op); err != nil {
+		return
+	}
+	e.Selection = collapsedSelection(FirstPosition(e.Doc))
+}
+
+// deleteRangeWithinBlock handles a selection whose start and end leaves
+// share a block — multiple text runs in a rich-text paragraph or a text
+// run flanking an EmbedNode. Trims the start leaf's tail, removes every
+// interior leaf (the embed in the markdown-image case), and trims the end
+// leaf's head. Empty-after-trim leaves are left in place; callers that
+// care can clean them up.
+func (e *Editor) deleteRangeWithinBlock(start, end Position, block Node) {
+	// Same reasoning as deleteRangeCrossLeaf: trimming two leaves and dropping
+	// the runs between them is one gesture, so it is one undo entry.
+	e.beginUndoGroup()
+	defer e.endUndoGroup()
+
+	// Collect interior leaves (between startLeaf and endLeaf, exclusive)
+	// BEFORE mutating, so we reference them by stable NodeID.
+	var interior []string
+	inSel := false
+	for _, leaf := range LeavesInOrder(block) {
+		if leaf.NodeID() == start.NodeID {
+			inSel = true
+			continue
+		}
+		if leaf.NodeID() == end.NodeID {
+			break
+		}
+		if inSel {
+			interior = append(interior, leaf.NodeID())
+		}
+	}
+
+	startLeaf := FindNode(e.Doc, start.NodeID)
+	if startLeaf != nil {
+		eol := startLeaf.RuneCount()
+		if start.Offset < eol {
+			op := &OpDeleteRange{
+				Range: Range{
+					Anchor: start,
+					Focus:  Position{NodeID: start.NodeID, Offset: eol},
+				},
+				AuthorID: e.Author,
+				Stamp:    nextLamportTS(),
+			}
+			if err := e.applyOp(op); err != nil {
+				return
+			}
+		}
+	}
+	if end.Offset > 0 {
+		op := &OpDeleteRange{
+			Range: Range{
+				Anchor: Position{NodeID: end.NodeID, Offset: 0},
+				Focus:  Position{NodeID: end.NodeID, Offset: end.Offset},
+			},
+			AuthorID: e.Author,
+			Stamp:    nextLamportTS(),
+		}
+		if err := e.applyOp(op); err != nil {
+			return
+		}
+	}
+	for _, id := range interior {
+		op := &OpRemoveNode{
+			NodeID:   id,
+			AuthorID: e.Author,
+			Stamp:    nextLamportTS(),
+		}
+		if err := e.applyOp(op); err != nil {
+			return
+		}
+	}
+	e.Selection = Range{Anchor: start, Focus: start}
+}
+
+// deleteRangeCrossLeaf handles a selection that spans multiple leaves
+// (paragraphs). Strategy:
+//  1. Trim the start leaf from the start offset to its end.
+//  2. Trim the end leaf from its start to the end offset.
+//  3. Remove every interior block sitting between the start and
+//     end blocks.
+//  4. Join the (now-trimmed) end block back into the start block.
+//
+// Each step routes through applyOp so undo replays it inverse-by-inverse.
+func (e *Editor) deleteRangeCrossLeaf(r Range) {
+	// One gesture, one undo entry. The steps below emit several ops (trim the
+	// start leaf, trim the end leaf, drop the blocks between, merge what is
+	// left, prune the containers that emptied), and without a group each one
+	// popped separately: reversing a single Backspace over three paragraphs
+	// took four Ctrl+Z presses, and the three intermediate states were
+	// half-deleted documents the user never typed.
+	e.beginUndoGroup()
+	defer e.endUndoGroup()
+
+	start := r.Start(e.Doc)
+	end := r.End(e.Doc)
+	startBlock := BlockOf(e.Doc, start.NodeID)
+	endBlock := BlockOf(e.Doc, end.NodeID)
+	if startBlock == nil || endBlock == nil {
+		return
+	}
+	if startBlock == endBlock {
+		// Same block, different leaves — a rich-text paragraph with mixed
+		// bold/normal runs, or a paragraph with an EmbedNode between two
+		// text leaves.
+		e.deleteRangeWithinBlock(start, end, startBlock)
+		return
+	}
+
+	// The blocks strictly between the two, in document order. This walks the
+	// TREE, not just the document's top-level children: the paragraph holding
+	// a bullet's text sits two levels down (list > item > paragraph), so a
+	// top-level scan matched neither end, collected no interior blocks, and
+	// left the merge running on nodes that were not siblings. The document
+	// came out mangled and the caret pointed at a node already removed.
+	interior := blocksBetween(e.Doc, startBlock.NodeID(), endBlock.NodeID())
+
+	// Step 1: trim trailing runes off the start leaf.
+	if startLeaf := FindNode(e.Doc, start.NodeID); startLeaf != nil {
+		if eol := startLeaf.RuneCount(); start.Offset < eol {
+			op := &OpDeleteRange{
+				Range: Range{
+					Anchor: start,
+					Focus:  Position{NodeID: start.NodeID, Offset: eol},
+				},
+				AuthorID: e.Author,
+				Stamp:    nextLamportTS(),
+			}
+			if err := e.applyOp(op); err != nil {
+				return
+			}
+		}
+	}
+
+	// Step 2: trim leading runes off the end leaf.
+	if end.Offset > 0 {
+		op := &OpDeleteRange{
+			Range: Range{
+				Anchor: Position{NodeID: end.NodeID, Offset: 0},
+				Focus:  Position{NodeID: end.NodeID, Offset: end.Offset},
+			},
+			AuthorID: e.Author,
+			Stamp:    nextLamportTS(),
+		}
+		if err := e.applyOp(op); err != nil {
+			return
+		}
+	}
+
+	// Step 3: remove every block wholly inside the selection. Order does not
+	// matter — each removal is independent, and a container left childless is
+	// swept up by the prune below.
+	for _, id := range interior {
+		op := &OpRemoveNode{NodeID: id, AuthorID: e.Author, Stamp: nextLamportTS()}
+		if err := e.applyOp(op); err != nil {
+			return
+		}
+	}
+
+	// Step 4: the surviving tail of the end block joins the start block, which
+	// keeps its own kind — deleting from mid-paragraph into a bullet leaves a
+	// paragraph, the way every editor merges INTO the block you started in.
+	e.mergeBlockInto(startBlock, endBlock)
+
+	// Step 5: a list item whose only paragraph just went away, and then the
+	// list left holding no items, would otherwise serialize as stray markers.
+	e.pruneEmptyContainers()
+
+	// The caret lands where the deletion began. Re-resolve it: step 4 can
+	// retire the node it names, and a caret pointing at a removed node makes
+	// the next keystroke silently do nothing.
+	e.Selection = collapsedSelection(e.livePosition(start))
+}
+
+// collapsedSelection is a zero-width selection at p.
+func collapsedSelection(p Position) Range { return Range{Anchor: p, Focus: p} }
+
+// livePosition returns p when its node is still in the document, and the
+// nearest sane substitute when it is not: the document's last position, or its
+// first when nothing is left.
+func (e *Editor) livePosition(p Position) Position {
+	if n := FindNode(e.Doc, p.NodeID); p.NodeID != "" && n != nil {
+		if maxOff := n.RuneCount(); p.Offset > maxOff {
+			p.Offset = maxOff
+		}
+		return p
+	}
+	if last := LastPosition(e.Doc); last.NodeID != "" {
+		return last
+	}
+	return FirstPosition(e.Doc)
+}
+
+// blocksBetween returns, in document order, the IDs of the leaf-bearing blocks
+// strictly between startID and endID. Blocks that only hold other blocks (a
+// list, a list item, a container) are skipped here; pruneEmptyContainers takes
+// them once their content is gone, which keeps this walk from removing an
+// ancestor of either endpoint.
+func blocksBetween(doc Node, startID, endID string) []string {
+	var order []Node
+	walkNodes(doc, func(n Node) bool {
+		if n == doc {
+			return true
+		}
+		if n.IsLeaf() {
+			return false
+		}
+		if blockHasLeafChild(n) {
+			order = append(order, n)
+		}
+		return true
+	})
+
+	startIdx, endIdx := -1, -1
+	for i, n := range order {
+		switch n.NodeID() {
+		case startID:
+			startIdx = i
+		case endID:
+			endIdx = i
+		}
+	}
+	if startIdx < 0 || endIdx < 0 || endIdx <= startIdx+1 {
+		return nil
+	}
+	out := make([]string, 0, endIdx-startIdx-1)
+	for _, n := range order[startIdx+1 : endIdx] {
+		out = append(out, n.NodeID())
+	}
+	return out
+}
+
+// ReplaceRange deletes the runes inside r and inserts newText at r's
+// start in one undoable step. Intended for type-to-replace: a single
+// Ctrl+Z reverts the whole gesture rather than just the insert half.
+// Caller must ensure r is intra-leaf (Anchor.NodeID == Focus.NodeID).
+func (e *Editor) ReplaceRange(r Range, newText string) {
+	if !e.editable {
+		return
+	}
+	// Suggesting mode records both halves: the replaced text stamps as a
+	// suggested deletion, the new text inserts (and stamps itself as a
+	// suggested insertion through InsertText below). One undo group. The
+	// stamp retires leaf IDs, so insertion re-anchors to the mapped start.
+	if e.Suggesting {
+		e.beginUndoGroup()
+		defer e.endUndoGroup()
+		start, _ := e.stampSuggestionRange(r, suggestDel)
+		e.InsertText(start, newText)
+		return
+	}
+	// A replacement covering the whole document is the Ctrl+A-then-type
+	// gesture. Clear to a single empty paragraph and insert into that, as one
+	// undo entry: OpReplaceRange would keep the old block kind (typing over a
+	// selected heading left the heading), and for a document that is a single
+	// embed — a table — it does nothing at all, because an embed holds no text
+	// to replace.
+	if e.rangeCoversDocument(r) && !e.documentIsOnePlainParagraph() {
+		e.beginUndoGroup()
+		defer e.endUndoGroup()
+		e.clearDocument()
+		if newText != "" {
+			e.InsertText(e.Selection.Focus, newText)
+		}
+		return
+	}
+	if r.Anchor.NodeID != r.Focus.NodeID {
+		return
+	}
+	start := r.Anchor
+	if r.Focus.Offset < start.Offset {
+		start = r.Focus
+	}
+	op := &OpReplaceRange{
+		Range:    r,
+		NewText:  newText,
+		AuthorID: e.Author,
+		Stamp:    nextLamportTS(),
+	}
+	if err := e.applyOp(op); err != nil {
+		return
+	}
+	end := Position{NodeID: start.NodeID, Offset: start.Offset + len([]rune(newText))}
+	e.Selection = Range{Anchor: end, Focus: end}
+}
+
+// ApplyMark sets the boolean mark on every leaf inside r, splitting leaves
+// at the range boundaries when needed so the mark only covers the
+// selected runes. Single-leaf only (cross-leaf application needs a
+// selection-spanning pass first).
+func (e *Editor) ApplyMark(r Range, mark string, value bool) {
+	if !e.editable {
+		return
+	}
+	if r.IsCollapsed() || r.Anchor.NodeID != r.Focus.NodeID {
+		// Collapsed caret: queue a stored mark for the next typed run
+		// instead of mutating the entire caret leaf. The old behaviour
+		// (OpSetAttr on the whole leaf) bolded everything you'd already
+		// typed in the leaf — including text the user never selected.
+		// Stored marks consume on the next InsertText at the same
+		// position; arrow-key moves invalidate them via the position
+		// check in takeStoredMarks.
+		if r.IsCollapsed() {
+			leaf := FindNode(e.Doc, r.Focus.NodeID)
+			if leaf == nil {
+				return
+			}
+			leafVal, _ := leaf.Attr(mark).(bool)
+			if e.storedMarks == nil {
+				e.storedMarks = map[string]bool{}
+			}
+			if value == leafVal {
+				// Toggle-off back to the leaf's own state — no override
+				// needed; drop the entry rather than carrying a no-op.
+				delete(e.storedMarks, mark)
+			} else {
+				e.storedMarks[mark] = value
+			}
+			e.storedMarksAt = r.Focus
+		}
+		return
+	}
+	// Suggesting mode records formatting as a suggestion too: stamp first
+	// (splitting retires leaf IDs), then mark the mapped range. The mark
+	// splitter preserves attrs, so the suggestion survives underneath.
+	if e.Suggesting {
+		s, e2 := e.stampSuggestionRange(r, suggestIns)
+		r = Range{Anchor: s, Focus: e2}
+	}
+	// Intra-leaf: split the leaf into up to 3 sub-runs (left unmodified,
+	// middle with mark, right unmodified) and set the mark on the middle.
+	leaf := FindNode(e.Doc, r.Anchor.NodeID)
+	if leaf == nil {
+		return
+	}
+	parent, idx := FindParent(e.Doc, leaf.NodeID())
+	if parent == nil {
+		return
+	}
+	a, b := r.Anchor.Offset, r.Focus.Offset
+	if a > b {
+		a, b = b, a
+	}
+	runes := []rune(leaf.Text())
+	if a < 0 {
+		a = 0
+	}
+	if b > len(runes) {
+		b = len(runes)
+	}
+	leftText := string(runes[:a])
+	midText := string(runes[a:b])
+	rightText := string(runes[b:])
+
+	// Build the new sub-runs preserving the existing leaf's attrs.
+	makeRun := func(text string, override map[string]bool) Node {
+		n := &TextRunNode{BaseNode: BaseNode{id: nextNodeID(), leaf: true, text: text}}
+		if leaf.Attrs() != nil {
+			for k, v := range leaf.Attrs() {
+				n.SetAttr(k, v)
+			}
+		}
+		for k, v := range override {
+			n.SetAttr(k, v)
+		}
+		return n
+	}
+
+	// Replace the existing leaf with the (up to) three new ones via Ops
+	// so undo and collab handle it.
+	// Step 1: remove the original leaf.
+	removeOp := &OpRemoveNode{
+		NodeID:   leaf.NodeID(),
+		AuthorID: e.Author,
+		Stamp:    nextLamportTS(),
+	}
+	if err := e.applyOp(removeOp); err != nil {
+		return
+	}
+	insertAt := idx
+	if leftText != "" {
+		left := makeRun(leftText, nil)
+		insOp := &OpInsertNode{
+			ParentID: parent.NodeID(),
+			Index:    insertAt,
+			Inserted: left,
+			AuthorID: e.Author,
+			Stamp:    nextLamportTS(),
+		}
+		if err := e.applyOp(insOp); err == nil {
+			insertAt++
+		}
+	}
+	mid := makeRun(midText, map[string]bool{mark: value})
+	insMid := &OpInsertNode{
+		ParentID: parent.NodeID(),
+		Index:    insertAt,
+		Inserted: mid,
+		AuthorID: e.Author,
+		Stamp:    nextLamportTS(),
+	}
+	_ = e.applyOp(insMid)
+	insertAt++
+	if rightText != "" {
+		right := makeRun(rightText, nil)
+		insR := &OpInsertNode{
+			ParentID: parent.NodeID(),
+			Index:    insertAt,
+			Inserted: right,
+			AuthorID: e.Author,
+			Stamp:    nextLamportTS(),
+		}
+		_ = e.applyOp(insR)
+	}
+	// Caret at start of the middle run for predictable typing behavior.
+	e.Selection = Range{
+		Anchor: Position{NodeID: mid.NodeID(), Offset: 0},
+		Focus:  Position{NodeID: mid.NodeID(), Offset: len([]rune(midText))},
+	}
+}
+
+// ToggleMark flips the boolean mark on the current selection (or the
+// caret leaf if collapsed).
+func (e *Editor) ToggleMark(mark string) {
+	current := e.effectiveMarkAtCaret(mark)
+	e.ApplyMark(e.Selection, mark, !current)
+}
+
+// ApplyStringAttr sets a string attribute on all leaves within the
+// current selection. A collapsed caret is a no-op — select text first.
+// Used for font-family assignment; not suitable for marks the user applies
+// character-by-character (use ApplyMark for those).
+func (e *Editor) ApplyStringAttr(key, value string) {
+	if !e.editable || e.Selection.IsCollapsed() {
+		return
+	}
+	r := e.Selection
+	from, to := r.Anchor, r.Focus
+	if from.NodeID == to.NodeID {
+		leaf := FindNode(e.Doc, from.NodeID)
+		if leaf == nil {
+			return
+		}
+		e.applyOp(&OpSetAttr{NodeID: leaf.NodeID(), Key: key, Value: value})
+		return
+	}
+	// Multi-leaf: apply to every leaf in document order between from and to.
+	inRange := false
+	for _, leaf := range LeavesInOrder(e.Doc) {
+		id := leaf.NodeID()
+		if id == from.NodeID || id == to.NodeID {
+			e.applyOp(&OpSetAttr{NodeID: id, Key: key, Value: value})
+			inRange = !inRange
+			continue
+		}
+		if inRange {
+			e.applyOp(&OpSetAttr{NodeID: id, Key: key, Value: value})
+		}
+	}
+}
+
+// SetFontFamily applies family to the selected text. A no-op when nothing
+// is selected; the caller should inform the user to select text first.
+func (e *Editor) SetFontFamily(family string) {
+	e.ApplyStringAttr("fontFamily", family)
+}
+
+// effectiveMarkAtCaret returns the mark state that the next typed
+// character would carry: any stored override at the current caret
+// position wins, otherwise the caret leaf's attr value. Used by
+// ToggleMark so a second Ctrl+B at the same spot toggles the queued
+// override off rather than re-reading the (unchanged) leaf attr.
+func (e *Editor) effectiveMarkAtCaret(mark string) bool {
+	if e.Selection.IsCollapsed() && e.storedMarksAt == e.Selection.Focus {
+		if v, ok := e.storedMarks[mark]; ok {
+			return v
+		}
+	}
+	if leaf := FindNode(e.Doc, e.Selection.Focus.NodeID); leaf != nil {
+		v, _ := leaf.Attr(mark).(bool)
+		return v
+	}
+	return false
+}
+
+// takeStoredMarks returns the stored marks if they were queued at p,
+// then clears them. A position mismatch (caret moved between toggle
+// and type) discards the marks as stale.
+func (e *Editor) takeStoredMarks(p Position) map[string]bool {
+	if len(e.storedMarks) == 0 {
+		return nil
+	}
+	if e.storedMarksAt != p {
+		e.storedMarks = nil
+		return nil
+	}
+	m := e.storedMarks
+	e.storedMarks = nil
+	return m
+}
+
+// beginUndoGroup opens an undo transaction: every op applied until the
+// matching endUndoGroup accumulates into one undo entry, so a compound
+// gesture (paste, multi-block edit) reverts in a single Ctrl+Z. Nesting
+// is reference-counted — only the outermost endUndoGroup commits.
+func (e *Editor) beginUndoGroup() { e.undoGroupDepth++ }
+
+// endUndoGroup closes the transaction opened by beginUndoGroup and, at
+// depth 0, commits the accumulated inverses as one undo entry.
+func (e *Editor) endUndoGroup() {
+	if e.undoGroupDepth == 0 {
+		return
+	}
+	e.undoGroupDepth--
+	if e.undoGroupDepth > 0 {
+		return
+	}
+	group := e.pendingUndoGroup
+	e.pendingUndoGroup = nil
+	e.History.PushGroup(e.Author, group)
+}
+
+// applyOpGroup applies an undo group's inverse ops to the doc and returns
+// the produced inverses (the opposite group) so undo↔redo round-trips.
+//
+// A group is stored in forward-apply order [i1,i2,…]; to undo a gesture
+// its inverses must run in REVERSE (i_last first). Each application
+// captures its own inverse at the correct intermediate doc state — which
+// is why grouping accumulates real per-op inverses rather than trying to
+// invert the whole batch up front. Returns the produced inverses in
+// application order, which is exactly the forward-apply order of the
+// opposite group (so it can be stored and replayed symmetrically). The
+// op last applied is returned for caret snapping.
+func (e *Editor) applyOpGroup(group undoGroup) (produced undoGroup, lastApplied Op) {
+	for i := len(group) - 1; i >= 0; i-- {
+		op := group[i]
+		inv := op.Inverse(e.Doc)
+		if err := e.OpLog.Apply(op); err != nil {
+			continue
+		}
+		produced = append(produced, inv)
+		lastApplied = op
+	}
+	return produced, lastApplied
+}
+
+// Undo pops the local author's most recent undo group and applies it.
+// The inverses go through OpLog like any other mutation, so collab
+// peers see the undo as regular Ops.
+//
+// Reports whether anything was undone, so the Ctrl+Z binding can decline the
+// key on an empty history and let it bubble to the host's own undo (matching
+// requestSave's contract — see the Ctrl+S binding).
+func (e *Editor) Undo() bool {
+	group := e.History.PopUndo(e.Author)
+	if group == nil {
+		return false
+	}
+	redoGroup, last := e.applyOpGroup(group)
+	e.History.PushRedo(e.Author, redoGroup)
+	e.invalidateLayout()
+	e.syncEmbedRenderers()
+	if last != nil {
+		e.snapCaretToOpEffect(last)
+	}
+	return true
+}
+
+// Redo replays the most recently undone group. Reports whether anything was
+// redone; see Undo.
+func (e *Editor) Redo() bool {
+	group := e.History.PopRedo(e.Author)
+	if group == nil {
+		return false
+	}
+	undoGroup, last := e.applyOpGroup(group)
+	e.History.PushUndoPreserveRedo(e.Author, undoGroup)
+	e.invalidateLayout()
+	e.syncEmbedRenderers()
+	if last != nil {
+		e.snapCaretToOpEffect(last)
+	}
+	return true
+}
+
+// snapCaretToOpEffect parks the caret at the natural landing spot for
+// the just-applied op so undo/redo doesn't leave the cursor stranded
+// at a stale offset. Without this, typing `abc` then Ctrl+Z empties
+// the leaf but leaves the caret at offset 3 — invisible until the
+// next keystroke clamps it. Best-effort: for ops the harness doesn't
+// know how to land precisely, the caret stays put and the next paint
+// clamps to a valid offset.
+func (e *Editor) snapCaretToOpEffect(op Op) {
+	switch o := op.(type) {
+	case *OpDeleteRange:
+		// Delete leaves the caret at the range's start.
+		e.Selection = Range{Anchor: o.Range.Anchor, Focus: o.Range.Anchor}
+	case *OpInsertText:
+		// Insert leaves the caret at the end of the inserted text.
+		end := Position{NodeID: o.NodeID, Offset: o.Offset + len([]rune(o.Text))}
+		e.Selection = Range{Anchor: end, Focus: end}
+	case *OpReplaceRange:
+		// Replace: select the NewText that just landed. For an undo
+		// applying the captured "inverse" OpReplaceRange, that means
+		// re-selecting the originally-deleted text — exactly what
+		// Notion / Docs / VS Code do on Ctrl+Z over a type-to-replace.
+		// For redo, it selects the typed character. The range is
+		// always [Range.start, Range.start + len(NewText)] in the
+		// post-apply leaf coords.
+		start := o.Range.Anchor
+		if o.Range.Focus.Offset < start.Offset {
+			start = o.Range.Focus
+		}
+		end := Position{NodeID: start.NodeID, Offset: start.Offset + len([]rune(o.NewText))}
+		e.Selection = Range{Anchor: start, Focus: end}
+	}
+	e.clampSelectionToDoc()
+}
+
+// clampSelectionToDoc forces both endpoints of e.Selection to land on
+// a valid offset of a still-existing leaf. Used after undo/redo where
+// the prior caret position may reference a stale node ID or an offset
+// past the leaf's new rune count.
+func (e *Editor) clampSelectionToDoc() {
+	e.Selection.Anchor = clampPos(e.Doc, e.Selection.Anchor)
+	e.Selection.Focus = clampPos(e.Doc, e.Selection.Focus)
+}
+
+func clampPos(doc Node, p Position) Position {
+	if p.NodeID == "" {
+		return LastPosition(doc)
+	}
+	leaf := FindNode(doc, p.NodeID)
+	if leaf == nil {
+		return LastPosition(doc)
+	}
+	n := leaf.RuneCount()
+	if p.Offset < 0 {
+		p.Offset = 0
+	}
+	if p.Offset > n {
+		p.Offset = n
+	}
+	return p
+}

@@ -1,0 +1,544 @@
+// genglimmerbuilders writes, for every package that has `.glimmer.go` files,
+// a glimmerfile_builders_generated.go exporting
+//
+//	func GlimmerFileBuilders() map[string]func(recvID string) core.Widget
+//
+// The map takes each opaque glimmer-file child's call key (the child's
+// constructor call formatted with go/format.Node, exactly as the designer's
+// goread formats it) to a closure that runs that call. A glimmer file may
+// declare a child whose constructor the catalog does not know; Go cannot call
+// a function from its name without reflection, so the closure is compiled
+// into the owning package, where private constructors and their literal
+// arguments resolve.
+//
+// A call is collected when it sits in a Build() method of a glimmer file, is
+// bare (not package-qualified), names a package-level function of the same
+// package with no catalog registration (no `Constructor: "<name>"` literal in
+// the package's sources), and returns a value implementing core.Widget. Calls
+// whose result is not a widget, whose arguments name locals of Build (other
+// than the receiver's ID()), or whose arguments otherwise use the receiver
+// (a field, a method value, the receiver itself) and so would not compile
+// inside a closure, are skipped and listed on stderr. A call whose only
+// non-literal operand is the receiver's ID() — literals and `+`
+// concatenation around `<recv>.ID()`, as in `newX(r.ID() + ".a")` — is
+// collected as a parameterised builder: the closure takes the receiver id and
+// substitutes it for every `<recv>.ID()`. A package with no such calls gets
+// no file (and a stale one is removed), unless another file of the package
+// calls GlimmerFileBuilders, in which case it gets an empty table.
+//
+// The package is type-checked with the generated file replaced by a stub that
+// declares GlimmerFileBuilders, so other files may call it before the table
+// exists.
+//
+// All packages are type-checked in a single packages.Load, so their shared
+// dependency closure is checked once (TestGenerateLoadsOnce holds that).
+//
+// Run through `go generate ./...` at the module root, or
+// `go run ./cmd/genglimmerbuilders -root .`. The committed files are checked
+// by TestCommittedTablesCurrent in this package.
+package main
+
+import (
+	"bytes"
+	"flag"
+	"fmt"
+	"go/ast"
+	"go/format"
+	"go/token"
+	"go/types"
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+
+	"golang.org/x/tools/go/packages"
+)
+
+const (
+	glimmerExt    = ".glimmer.go"
+	generatedFile = "glimmerfile_builders_generated.go"
+	corePath      = "github.com/ricochet2200/glimmer/core"
+)
+
+func main() {
+	root := flag.String("root", ".", "module root to scan for .glimmer.go files")
+	flag.Parse()
+	files, err := generate(*root, nil, os.Stderr)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "genglimmerbuilders:", err)
+		os.Exit(1)
+	}
+	if err := apply(files); err != nil {
+		fmt.Fprintln(os.Stderr, "genglimmerbuilders:", err)
+		os.Exit(1)
+	}
+}
+
+// apply writes each generated file; a nil body removes a stale file.
+func apply(files map[string][]byte) error {
+	for path, body := range files {
+		if body == nil {
+			if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+				return err
+			}
+			continue
+		}
+		if err := os.WriteFile(path, body, 0o644); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// findDirs lists the directories under root that hold .glimmer.go files.
+func findDirs(root string) ([]string, error) {
+	seen := map[string]bool{}
+	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			n := d.Name()
+			if p != root && (n == "testdata" || n == "vendor" || strings.HasPrefix(n, ".")) {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if strings.HasSuffix(d.Name(), glimmerExt) {
+			seen[filepath.Dir(p)] = true
+		}
+		return nil
+	})
+	dirs := make([]string, 0, len(seen))
+	for d := range seen {
+		dirs = append(dirs, d)
+	}
+	sort.Strings(dirs)
+	return dirs, err
+}
+
+// loadFunc loads packages; packages.Load in production, a recording or
+// counting wrapper in tests. It is a parameter, never a package variable, so
+// parallel tests cannot race on it.
+type loadFunc func(cfg *packages.Config, patterns ...string) ([]*packages.Package, error)
+
+// generate returns the file set to write: path -> content, with a nil
+// content for a generated file that exists but is no longer wanted. dirs
+// limits the scan; nil means every directory under root with glimmer files.
+func generate(root string, dirs []string, stderr io.Writer) (map[string][]byte, error) {
+	return generateWith(root, dirs, stderr, packages.Load)
+}
+
+// generateWith is generate with an explicit loader. All directories are
+// type-checked in a single load, so their shared dependency closure is
+// checked once; directories are then processed in sorted order, so the
+// generated bytes and the order of stderr skip lines are stable.
+func generateWith(root string, dirs []string, stderr io.Writer, loader loadFunc) (map[string][]byte, error) {
+	root, err := filepath.Abs(root)
+	if err != nil {
+		return nil, err
+	}
+	if dirs == nil {
+		if dirs, err = findDirs(root); err != nil {
+			return nil, err
+		}
+	}
+	abs := make([]string, 0, len(dirs))
+	for _, dir := range dirs {
+		dir, err = filepath.Abs(dir)
+		if err != nil {
+			return nil, err
+		}
+		abs = append(abs, dir)
+	}
+	sort.Strings(abs)
+	pkgs, err := loadAll(root, abs, loader)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string][]byte{}
+	for _, dir := range abs {
+		body, err := generateDir(dir, pkgs[dir], stderr)
+		if err != nil {
+			return nil, err
+		}
+		out[filepath.Join(dir, generatedFile)] = body
+	}
+	// Drop the nil entries whose file does not exist; nothing to remove.
+	for p, b := range out {
+		if b == nil {
+			if _, err := os.Stat(p); err != nil {
+				delete(out, p)
+			}
+		}
+	}
+	return out, nil
+}
+
+// loadAll type-checks the packages in dirs (absolute) with one loader call
+// and returns them keyed by directory. Every generated file is replaced by a
+// stub that declares GlimmerFileBuilders with its real signature, whether or
+// not the file exists on disk: neither a stale table nor a missing one can
+// stop regeneration, and callers of GlimmerFileBuilders elsewhere in the
+// package type-check. It makes no loader call when dirs is empty.
+func loadAll(root string, dirs []string, loader loadFunc) (map[string]*packages.Package, error) {
+	out := map[string]*packages.Package{}
+	if len(dirs) == 0 {
+		return out, nil
+	}
+	cfg := &packages.Config{
+		Mode: packages.NeedName | packages.NeedFiles | packages.NeedSyntax | packages.NeedTypes |
+			packages.NeedTypesInfo | packages.NeedImports | packages.NeedDeps,
+		Dir:     root,
+		Overlay: map[string][]byte{},
+	}
+	for _, dir := range dirs {
+		name, err := pkgClause(dir)
+		if err != nil {
+			return nil, err
+		}
+		cfg.Overlay[filepath.Join(dir, generatedFile)] = stub(name)
+	}
+	pkgs, err := loader(cfg, dirs...)
+	if err != nil {
+		return nil, err
+	}
+	count := map[string]int{}
+	for _, p := range pkgs {
+		if len(p.GoFiles) == 0 {
+			if len(p.Errors) > 0 {
+				return nil, fmt.Errorf("%s: %v", p.ID, p.Errors[0])
+			}
+			continue
+		}
+		dir := filepath.Dir(p.GoFiles[0])
+		count[dir]++
+		out[dir] = p
+	}
+	for _, dir := range dirs {
+		if count[dir] != 1 {
+			return nil, fmt.Errorf("%s: expected one package, got %d", dir, count[dir])
+		}
+		if p := out[dir]; len(p.Errors) > 0 {
+			return nil, fmt.Errorf("%s: %v", dir, p.Errors[0])
+		}
+	}
+	return out, nil
+}
+
+// stub is the overlay source for the generated file: the real signature with
+// an empty table.
+func stub(pkgName string) []byte {
+	return []byte("package " + pkgName + "\n\n" +
+		"import \"" + corePath + "\"\n\n" +
+		"func GlimmerFileBuilders() map[string]func(recvID string) core.Widget { return nil }\n")
+}
+
+// pkgClause reads the package name from a glimmer file in dir.
+func pkgClause(dir string) (string, error) {
+	ents, err := os.ReadDir(dir)
+	if err != nil {
+		return "", err
+	}
+	for _, e := range ents {
+		if strings.HasSuffix(e.Name(), glimmerExt) {
+			src, err := os.ReadFile(filepath.Join(dir, e.Name()))
+			if err != nil {
+				return "", err
+			}
+			f := bytes.Fields(src)
+			for i := 0; i+1 < len(f); i++ {
+				if string(f[i]) == "package" {
+					return string(f[i+1]), nil
+				}
+			}
+		}
+	}
+	return "", fmt.Errorf("%s: no glimmer file", dir)
+}
+
+// generateDir renders the table for the already-loaded package pkg in dir;
+// nil when the package has no opaque calls.
+func generateDir(dir string, pkg *packages.Package, stderr io.Writer) ([]byte, error) {
+	catalogued := cataloguedCtors(pkg)
+	widget := widgetInterface(pkg)
+	if widget == nil || !importsCore(pkg) {
+		return nil, fmt.Errorf("%s: package does not import %s", dir, corePath)
+	}
+
+	entries := map[string]string{}
+	imports := map[string]string{} // import path -> package name used in the call
+	for _, f := range pkg.Syntax {
+		if !strings.HasSuffix(pkg.Fset.Position(f.Pos()).Filename, glimmerExt) {
+			continue
+		}
+		for _, d := range f.Decls {
+			fn, ok := d.(*ast.FuncDecl)
+			if !ok || fn.Name.Name != "Build" || fn.Recv == nil || fn.Body == nil {
+				continue
+			}
+			recvVar, recvObj := buildReceiver(pkg, fn)
+			ast.Inspect(fn.Body, func(n ast.Node) bool {
+				call, ok := n.(*ast.CallExpr)
+				if !ok {
+					return true
+				}
+				id, ok := call.Fun.(*ast.Ident)
+				if !ok {
+					return true
+				}
+				callee, ok := pkg.TypesInfo.Uses[id].(*types.Func)
+				if !ok || callee.Pkg() != pkg.Types || callee.Type().(*types.Signature).Recv() != nil {
+					return true
+				}
+				pos := pkg.Fset.Position(call.Pos())
+				if catalogued[id.Name] {
+					return true
+				}
+				if !implements(pkg.TypesInfo.TypeOf(call), widget) {
+					fmt.Fprintf(stderr, "genglimmerbuilders: skip %s:%d %s: result is not a core.Widget\n", filepath.Base(pos.Filename), pos.Line, id.Name)
+					return true
+				}
+				imps, needsRecv, why := closureSafe(pkg, call, recvObj)
+				if why != "" {
+					fmt.Fprintf(stderr, "genglimmerbuilders: skip %s:%d %s: %s\n", filepath.Base(pos.Filename), pos.Line, id.Name, why)
+					return true
+				}
+				var buf bytes.Buffer
+				if err := format.Node(&buf, pkg.Fset, call); err != nil {
+					fmt.Fprintf(stderr, "genglimmerbuilders: skip %s:%d %s: %v\n", filepath.Base(pos.Filename), pos.Line, id.Name, err)
+					return true
+				}
+				k := buf.String()
+				body := k
+				if needsRecv && recvVar != "" {
+					body = strings.ReplaceAll(k, recvVar+".ID()", "recvID")
+				}
+				entries[k] = body
+				for p, name := range imps {
+					imports[p] = name
+				}
+				return true
+			})
+		}
+	}
+	if len(entries) == 0 && !callsBuilders(pkg) {
+		return nil, nil
+	}
+	return render(pkg.Name, entries, imports)
+}
+
+// cataloguedCtors returns the names registered with a `Constructor: "<name>"`
+// literal anywhere in the package's sources.
+func cataloguedCtors(pkg *packages.Package) map[string]bool {
+	out := map[string]bool{}
+	for _, f := range pkg.Syntax {
+		ast.Inspect(f, func(n ast.Node) bool {
+			kv, ok := n.(*ast.KeyValueExpr)
+			if !ok {
+				return true
+			}
+			k, ok := kv.Key.(*ast.Ident)
+			lit, ok2 := kv.Value.(*ast.BasicLit)
+			if ok && ok2 && k.Name == "Constructor" && lit.Kind == token.STRING {
+				if s, err := strconv.Unquote(lit.Value); err == nil {
+					out[s] = true
+				}
+			}
+			return true
+		})
+	}
+	return out
+}
+
+// importsCore reports whether a file of the package other than the generated
+// one imports core; the stub's own import does not count.
+func importsCore(pkg *packages.Package) bool {
+	for _, f := range pkg.Syntax {
+		if filepath.Base(pkg.Fset.Position(f.Pos()).Filename) == generatedFile {
+			continue
+		}
+		for _, imp := range f.Imports {
+			if p, err := strconv.Unquote(imp.Path.Value); err == nil && p == corePath {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// callsBuilders reports whether any identifier in the package resolves to the
+// stub's GlimmerFileBuilders, that is, whether another file calls it.
+func callsBuilders(pkg *packages.Package) bool {
+	obj := pkg.Types.Scope().Lookup("GlimmerFileBuilders")
+	if obj == nil {
+		return false
+	}
+	for _, o := range pkg.TypesInfo.Uses {
+		if o == obj {
+			return true
+		}
+	}
+	return false
+}
+
+func widgetInterface(pkg *packages.Package) *types.Interface {
+	for path, imp := range pkg.Imports {
+		if path == corePath {
+			if o := imp.Types.Scope().Lookup("Widget"); o != nil {
+				if i, ok := o.Type().Underlying().(*types.Interface); ok {
+					return i
+				}
+			}
+		}
+	}
+	return nil
+}
+
+func implements(t types.Type, w *types.Interface) bool {
+	if t == nil {
+		return false
+	}
+	if _, multi := t.(*types.Tuple); multi {
+		return false
+	}
+	return types.Implements(t, w)
+}
+
+// buildReceiver returns the Build method's receiver variable name and its
+// types object, or ("", nil) when the receiver is anonymous or blank. The
+// object identifies receiver uses precisely, so a shadowing local with the
+// same name is still reported as a local rather than mistaken for the
+// receiver.
+func buildReceiver(pkg *packages.Package, fn *ast.FuncDecl) (string, types.Object) {
+	if fn.Recv == nil || len(fn.Recv.List) != 1 {
+		return "", nil
+	}
+	field := fn.Recv.List[0]
+	if len(field.Names) != 1 {
+		return "", nil
+	}
+	name := field.Names[0].Name
+	if name == "" || name == "_" {
+		return "", nil
+	}
+	return name, pkg.TypesInfo.Defs[field.Names[0]]
+}
+
+// closureSafe reports whether call's arguments compile outside Build when the
+// receiver id is supplied as a parameter: every identifier must resolve to
+// something package-level, universe, an imported package, or a field
+// selector, except that occurrences of the receiver's own ID() call
+// (`<recv>.ID()` with no arguments) are allowed and reported via needsRecv.
+// Any other use of the receiver (a field, a method value, the receiver
+// itself, ID() with arguments) and any other local still fail, as does a
+// function literal. It returns the imports the call needs.
+func closureSafe(pkg *packages.Package, call *ast.CallExpr, recvObj types.Object) (map[string]string, bool, string) {
+	imps := map[string]string{}
+	needsRecv := false
+	why := ""
+	isRecvID := func(ce *ast.CallExpr) bool {
+		if recvObj == nil || len(ce.Args) != 0 {
+			return false
+		}
+		sel, ok := ce.Fun.(*ast.SelectorExpr)
+		if !ok || sel.Sel.Name != "ID" {
+			return false
+		}
+		id, ok := sel.X.(*ast.Ident)
+		if !ok {
+			return false
+		}
+		return pkg.TypesInfo.Uses[id] == recvObj
+	}
+	for _, a := range call.Args {
+		ast.Inspect(a, func(n ast.Node) bool {
+			switch x := n.(type) {
+			case *ast.FuncLit:
+				why = "function literal argument"
+				return false
+			case *ast.CallExpr:
+				// A receiver-ID call compiles as the recvID parameter; its
+				// Fun names the receiver but must not be reported, and it
+				// has no arguments to walk.
+				if isRecvID(x) {
+					needsRecv = true
+					return false
+				}
+				return true
+			case *ast.SelectorExpr:
+				// A package-qualified name needs its import; any other operand is
+				// walked so a local at its root is still caught.
+				if id, ok := x.X.(*ast.Ident); ok {
+					if pn, ok := pkg.TypesInfo.Uses[id].(*types.PkgName); ok {
+						imps[pn.Imported().Path()] = pn.Name()
+						return false
+					}
+				}
+				return true
+			case *ast.Ident:
+				obj := pkg.TypesInfo.Uses[x]
+				if obj == nil {
+					return true
+				}
+				if recvObj != nil && obj == recvObj {
+					why = fmt.Sprintf("argument uses local %q", x.Name)
+					return true
+				}
+				if v, ok := obj.(*types.Var); ok && !v.IsField() && v.Parent() != pkg.Types.Scope() && v.Pkg() != nil {
+					why = fmt.Sprintf("argument uses local %q", x.Name)
+				}
+			}
+			return true
+		})
+		if why != "" && strings.HasPrefix(why, "function literal") {
+			break
+		}
+	}
+	return imps, needsRecv, why
+}
+
+const header = `// Code generated by genglimmerbuilders; DO NOT EDIT.
+// Regenerate with: go generate ./...  (or go run ./cmd/genglimmerbuilders -root .)
+
+package %s
+
+import (
+`
+
+func render(pkgName string, entries map[string]string, imports map[string]string) ([]byte, error) {
+	var b bytes.Buffer
+	fmt.Fprintf(&b, header, pkgName)
+	paths := []string{corePath}
+	for p := range imports {
+		if p != corePath {
+			paths = append(paths, p)
+		}
+	}
+	sort.Strings(paths)
+	for _, p := range paths {
+		if strings.HasSuffix(p, "/"+imports[p]) || imports[p] == "" {
+			fmt.Fprintf(&b, "\t%q\n", p)
+		} else {
+			fmt.Fprintf(&b, "\t%s %q\n", imports[p], p)
+		}
+	}
+	b.WriteString(")\n\n")
+	b.WriteString("// GlimmerFileBuilders maps each opaque glimmer-file child's call key to\n")
+	b.WriteString("// a builder that runs that call. Generated; do not edit.\n")
+	b.WriteString("func GlimmerFileBuilders() map[string]func(recvID string) core.Widget {\n")
+	b.WriteString("\treturn map[string]func(recvID string) core.Widget{\n")
+	keys := make([]string, 0, len(entries))
+	for k := range entries {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		fmt.Fprintf(&b, "\t\t%s: func(recvID string) core.Widget { return %s },\n", strconv.Quote(k), entries[k])
+	}
+	b.WriteString("\t}\n}\n")
+	return format.Source(b.Bytes())
+}

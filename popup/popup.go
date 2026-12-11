@@ -1,0 +1,166 @@
+package popup
+
+import (
+	"github.com/ricochet2200/glimmer/canvas"
+	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/dispatch"
+	"github.com/ricochet2200/glimmer/render"
+)
+
+// Popup is a widget that floats above the main widget tree:
+// dropdown menus, autocomplete suggestion lists, modal dialogs — any
+// surface that has its own bounds and needs to receive clicks. Unlike
+// a plain visual Overlay (drag image, tooltip glyph), a Popup
+// PARTICIPATES IN HIT-TESTING: clicks inside its bounds route to it
+// (or one of its descendants) through the normal dispatcher path, and
+// clicks outside dismiss it.
+//
+// **invariant:** popup.Bounds() is in SCREEN coordinates. A popup is
+// not parented under any normal widget — it lives on the dispatcher's
+// popup layer, so no CursorTransformer applies. The widget that owns
+// the popup is responsible for computing the popup's screen rect (use
+// dispatch.WidgetToScreenRect on the trigger's bounds, then offset).
+//
+// **invariant:** the popup is dismissable. Click-outside dismisses it
+// in LIFO order; OnDismiss runs once per dismissal even if the popup
+// triggered it from inside (via popup.DismissPopup(self)).
+type Popup interface {
+	core.Widget
+	// OnDismiss is invoked by the dispatcher when the popup is being
+	// closed (any cause: click outside, programmatic DismissPopup,
+	// dispatcher tear-down). The implementation should reset any
+	// internal state (selection cursor, scroll offset) and notify
+	// listeners. It is NOT responsible for removing itself from the
+	// dispatcher — that already happened by the time this fires.
+	OnDismiss()
+}
+
+// popupLayer manages the popup list and implements dispatch.PopupLayer.
+type popupLayer struct {
+	popups []Popup
+}
+
+// NewLayer creates a popup layer for attachment to a dispatcher with
+// AttachPopupLayer. The package-level helpers (ShowPopup, DismissPopup,
+// Widgets, HitTest) find the layer through the active dispatcher, so the
+// dispatcher is the one place the live layer lives.
+func NewLayer() dispatch.PopupLayer {
+	return &popupLayer{}
+}
+
+// active returns the popup layer attached to the active dispatcher, or nil.
+func active() *popupLayer {
+	d := dispatch.ActiveDispatcher()
+	if d == nil {
+		return nil
+	}
+	l, _ := d.PopupLayer().(*popupLayer)
+	return l
+}
+
+func (l *popupLayer) HitTest(cursor render.ScreenPoint) core.Widget {
+	for i := len(l.popups) - 1; i >= 0; i-- {
+		if hit := dispatch.HitTest(l.popups[i], render.Point(cursor)); hit != nil {
+			return hit
+		}
+	}
+	return nil
+}
+
+func (l *popupLayer) DismissMissed(cursor render.ScreenPoint) {
+	if len(l.popups) == 0 {
+		return
+	}
+	// Walk a copy so callbacks that themselves call DismissPopup
+	// (e.g. a popup that closes itself in its OnDismiss) don't
+	// disturb our iteration.
+	snapshot := append([]Popup(nil), l.popups...)
+	// LIFO from the top: dismiss popups the cursor misses until reaching
+	// the first one containing it, then stop — a click inside a stacked
+	// popup (a combo dropdown over its popover) belongs to that stack,
+	// so the popups below it stay open. Only a click outside every popup
+	// walks the whole stack.
+	for i := len(snapshot) - 1; i >= 0; i-- {
+		p := snapshot[i]
+		if p.Bounds().ContainsPoint(render.Point(cursor)) {
+			return
+		}
+		l.dismiss(p)
+	}
+}
+
+func (l *popupLayer) Draw(s canvas.Surface) {
+	for _, p := range l.popups {
+		p.Draw(s)
+	}
+}
+
+func (l *popupLayer) show(p Popup) {
+	if p == nil {
+		return
+	}
+	l.popups = append(l.popups, p)
+	core.MarkFrameDirty()
+}
+
+func (l *popupLayer) dismiss(p Popup) {
+	if p == nil {
+		return
+	}
+	for i, q := range l.popups {
+		if q == p {
+			l.popups = append(l.popups[:i], l.popups[i+1:]...)
+			core.MarkFrameDirty()
+			p.OnDismiss()
+			return
+		}
+	}
+}
+
+// ShowPopup registers p on the active popup layer. The popup is
+// hit-tested before the main tree and painted after it.
+func ShowPopup(p Popup) {
+	if l := active(); l != nil {
+		l.show(p)
+	}
+}
+
+// DismissPopup removes p from the popup layer and fires its OnDismiss.
+// Safe to call when p is already absent.
+func DismissPopup(p Popup) {
+	if l := active(); l != nil {
+		l.dismiss(p)
+	}
+}
+
+// Widgets returns the registered popups as widgets, outermost first, so a host
+// can walk them for per-frame work. A popup is detached from the app root (it
+// lives on this layer instead), so MainWindow's Update walk cannot reach it
+// through the tree — without this, an animating control inside a popup (a
+// progress ripple, a caret) never advances and reads as dead.
+func Widgets() []core.Widget {
+	l := active()
+	if l == nil {
+		return nil
+	}
+	out := make([]core.Widget, 0, len(l.popups))
+	for _, p := range l.popups {
+		if w, ok := p.(core.Widget); ok {
+			out = append(out, w)
+		}
+	}
+	return out
+}
+
+// HitTest returns the deepest widget under cursor in the topmost popup
+// containing it, or nil when the cursor is outside every popup. It is the
+// package-level query behind the dispatcher's popup-first click routing,
+// exposed so the drag controller can resolve drop targets the same way:
+// a drag over a popover (an option-list reorder, a dialog's rows) must
+// find the popup's drop targets, not the main-tree widgets underneath.
+func HitTest(cursor render.ScreenPoint) core.Widget {
+	if l := active(); l != nil {
+		return l.HitTest(cursor)
+	}
+	return nil
+}

@@ -1,0 +1,662 @@
+package editors
+
+import (
+	"fmt"
+	"slices"
+
+	"github.com/ricochet2200/glimmer/canvas"
+	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/inputs"
+	"github.com/ricochet2200/glimmer/render"
+)
+
+// tableGridAttr is the EmbedNode attr key holding a table's durable state —
+// a plain-data map (see encodeGrid). All grid mutations write a fresh
+// snapshot to this attr so OpSetAttr undo is a one-step whole-grid swap.
+const tableGridAttr = "grid"
+
+// Table columns are built as stretch columns (Width 0): inputs.Tree then
+// divides the available width evenly between them, so the grid always fits
+// inside the editor's content width and never overflows. Resizing a column
+// (Resizable is on) pins it to a fixed width; the rest restretch.
+
+// tableEmbedRenderer is the EmbedRenderer for a block-level table embed. It
+// owns a *inputs.Tree in grid-edit mode: the table draws and handles input
+// itself once Editor.Children exposes it to the dispatcher, so Paint is a
+// no-op. Durable state lives in the embed's "grid" attr; the table is a
+// process-local reconstruction rebuilt via rebuildFromAttrs.
+//
+// **invariant:** Widget returns the same *inputs.Tree for the renderer's
+// lifetime (the InteractiveEmbed dispatcher-identity guarantee).
+// **invariant:** the table is always in GridEdit mode — it is never a
+// plain selectable Tree.
+type tableEmbedRenderer struct {
+	table *inputs.Tree
+	exit  func(EmbedEdge)
+
+	// src is the table's row store: one Row per grid row, keyed r0, r1, …
+	// positionally (grids have no row identities; appends only grow the
+	// tail, so positional keys are stable). Rebuilt wholesale by
+	// rebuildFromAttrs; row edits flow through gridRowMutator as precise
+	// Changes so GridEdit keeps working sourced.
+	src *inputs.SliceSource[inputs.Row]
+	// nextRow numbers fresh row keys; monotonic so a deleted-then-added
+	// row can never collide with a live key.
+	nextRow int
+
+	// maxW is the editor content width the table fills, set each layout pass
+	// by Editor.populateLayoutCache. Measure reports this width so the grid
+	// spans the editor and its stretch columns divide the full content width;
+	// 0 (pre-layout) reports the natural width.
+	maxW int
+
+	// OnCommit, when set, is invoked with a fresh "grid" attr snapshot each
+	// time the table's data changes (cell commit, row append, cell clear).
+	// Editor.Children wires it to SetEmbedAttr so a commit becomes one
+	// OpSetAttr on the doc.
+	OnCommit func(grid map[string]any)
+
+	// syncing guards the rows-changed commit hook during rebuildFromAttrs
+	// (undo/redo/dataset reload): the wholesale reload publishes too, but
+	// it must not commit a snapshot back over the attr being restored.
+	syncing bool
+
+	// cachedPlainByKey / cachedMDByKey remember the last snapshot's
+	// plain text and preserved markdown per row key (headers live in
+	// cachedPlainHeaders / cachedMDHeaders by column index), so
+	// snapshot can carry markdown forward for untouched cells while an
+	// edited cell degrades to plain. Refreshed by rebuildFromAttrs and
+	// by snapshot itself.
+	cachedPlainByKey   map[inputs.RowKey][]string
+	cachedMDByKey      map[inputs.RowKey][]string
+	cachedPlainHeaders []string
+	cachedMDHeaders    []string
+}
+
+// newTableEmbedRenderer builds a renderer wrapping an empty grid-edit table.
+func newTableEmbedRenderer() *tableEmbedRenderer {
+	r := &tableEmbedRenderer{
+		table:            inputs.NewTable("tbl-" + nextNodeID()),
+		cachedPlainByKey: map[inputs.RowKey][]string{},
+		cachedMDByKey:    map[inputs.RowKey][]string{},
+	}
+	r.src = &inputs.SliceSource[inputs.Row]{
+		Key: func(rw inputs.Row) inputs.RowKey { return rw.Key },
+		Row: func(rw inputs.Row) inputs.Row { return rw },
+	}
+	r.table.SetSource(r.src)
+	// GridEdit commits route through the slice-backed mutator below, so
+	// cell edits keep working with no static root behind the table.
+	r.table.Mutator = &gridRowMutator{r: r}
+	// Dress the grid for sitting inside editor prose: flat header + rounded
+	// container (see inputs.TreeEmbedded) rather than the data-pane default.
+	r.table.SetVariant(inputs.TreeEmbedded)
+	r.table.GridEdit = true
+	// Every grid-data change publishes through SubscribeRowsChanged; turn it
+	// into a fresh whole-grid attr snapshot for the host.
+	r.table.SubscribeRowsChanged(func(inputs.RowsChanged) {
+		if r.syncing {
+			return
+		}
+		if r.OnCommit != nil {
+			r.OnCommit(encodeGrid(r.snapshot()))
+		}
+	})
+	// "+ Add row" / "+ Add column" affordances — the Tree renders them with
+	// host subscribers present and publishes on click.
+	r.table.SubscribeAddRow(r.appendRow)
+	r.table.SubscribeAddColumn(r.appendColumn)
+	return r
+}
+
+// appendRow adds a blank body row. The source reports the insert, the
+// Tree announces it, and the SubscribeRowsChanged hook below commits.
+func (r *tableEmbedRenderer) appendRow() {
+	r.src.Append(inputs.Row{Key: r.freshRowKey()})
+	r.table.Refresh()
+}
+
+// freshRowKey mints the next positional row key. Monotonic: deleted rows
+// never donate their key to a later append.
+func (r *tableEmbedRenderer) freshRowKey() inputs.RowKey {
+	k := inputs.RowKey(fmt.Sprintf("r%d", r.nextRow))
+	r.nextRow++
+	return k
+}
+
+// appendColumn adds a blank trailing column (and the matching empty cell on
+// every row) and commits the change.
+func (r *tableEmbedRenderer) appendColumn() {
+	cols := r.table.Columns()
+	n := len(cols)
+	cols = append(cols, inputs.TreeColumn{
+		Title:     fmt.Sprintf("Column %d", n+1),
+		Resizable: true,
+		Sortable:  true,
+	})
+	r.table.SetColumns(cols)
+	for i := range r.src.Items {
+		for len(r.src.Items[i].Texts) <= n {
+			r.src.Items[i].Texts = append(r.src.Items[i].Texts, "")
+		}
+	}
+	r.src.Reload()
+	r.table.Refresh()
+}
+
+func (r *tableEmbedRenderer) Kind() string { return "table" }
+
+// Measure reports the table's size. Width fills the editor content width
+// (maxW) so the grid spans the editor and its stretch columns divide the full
+// width — the table never opens at a cramped natural width. Before the first
+// layout (maxW == 0) it falls back to the natural width. Height is the natural
+// header + rows extent.
+func (r *tableEmbedRenderer) Measure() render.Size {
+	sz := r.table.Measure(render.Constraints{MaxW: r.maxW})
+	if r.maxW > 0 {
+		sz.W = r.maxW
+	}
+	return sz
+}
+
+// Paint is a no-op: the inputs.Tree is a real dispatcher child (exposed via
+// Editor.Children) and draws itself. Implemented only to satisfy
+// EmbedRenderer.
+func (r *tableEmbedRenderer) Paint(canvas.Surface, render.Point) {}
+
+// Widget returns the table widget so the editor can route mouse / focus /
+// keys into it.
+func (r *tableEmbedRenderer) Widget() core.Widget { return r.table }
+
+// EnterFromEdge places the table's cell cursor as if the document caret
+// crossed in through edge — the embed side of the focus-handoff protocol.
+func (r *tableEmbedRenderer) EnterFromEdge(edge EmbedEdge) {
+	r.table.GridEnter(embedEdgeToGrid(edge))
+}
+
+// SetExitHandler installs the callback invoked when the table's cell cursor
+// walks off an edge; it is bridged onto the table's OnGridExit.
+func (r *tableEmbedRenderer) SetExitHandler(fn func(EmbedEdge)) {
+	r.exit = fn
+	r.table.SubscribeGridExit(func(g inputs.GridEdge) {
+		if r.exit != nil {
+			r.exit(gridEdgeToEmbed(g))
+		}
+	})
+}
+
+// rebuildFromAttrs (re)builds the table's columns and rows from a decoded
+// "grid" attr. Used at construction and after undo/redo swaps the attr.
+// The grid shows plain text; preserved markdown rides in the attr and the
+// md cache below for the serializer.
+func (r *tableEmbedRenderer) rebuildFromAttrs(m map[string]any) {
+	g := decodeGrid(m)
+	cols := len(g.headers)
+
+	columns := make([]inputs.TreeColumn, cols)
+	cachedPlainHeaders := make([]string, cols)
+	cachedMDHeaders := make([]string, cols)
+	for i := range columns {
+		columns[i] = inputs.TreeColumn{
+			Title:     g.headers[i].plain,
+			Resizable: true,
+			Sortable:  true,
+		}
+		if i < len(g.aligns) {
+			columns[i].Align = g.aligns[i]
+		}
+		cachedPlainHeaders[i] = g.headers[i].plain
+		cachedMDHeaders[i] = g.headers[i].md
+	}
+
+	r.syncing = true
+	defer func() { r.syncing = false }()
+
+	items := make([]inputs.Row, 0, len(g.rows))
+	r.cachedPlainByKey = map[inputs.RowKey][]string{}
+	r.cachedMDByKey = map[inputs.RowKey][]string{}
+	for i, row := range g.rows {
+		texts := make([]string, len(row))
+		plains := make([]string, len(row))
+		mds := make([]string, len(row))
+		for j, c := range row {
+			texts[j] = c.plain
+			plains[j] = c.plain
+			mds[j] = c.md
+		}
+		var label string
+		if len(row) > 0 {
+			label = row[0].plain // col 0 always reads from Label
+		}
+		key := inputs.RowKey(fmt.Sprintf("r%d", i))
+		items = append(items, inputs.Row{
+			Key:   key,
+			Label: label,
+			Texts: texts,
+		})
+		r.cachedPlainByKey[key] = plains
+		r.cachedMDByKey[key] = mds
+	}
+	r.cachedPlainHeaders = cachedPlainHeaders
+	r.cachedMDHeaders = cachedMDHeaders
+	r.nextRow = len(items)
+
+	r.table.SetColumns(columns)
+	r.src.Items = items
+	r.src.Reload()
+}
+
+// snapshot reads the table's current columns/rows back into a gridSnapshot —
+// the inverse of rebuildFromAttrs. Used to build the attr after an edit.
+// Reads the live materialised rows (skipping unpaged placeholders), so what
+// the user sees is what persists. Preserved cell markdown carries forward
+// for cells whose plain text matches the cache; an edited cell (plain
+// changed, or a brand-new row/column) degrades to plain text. The cache
+// refreshes here, so a later snapshot of untouched state reproduces the
+// attr exactly and syncEmbedRenderers sees no diff.
+func (r *tableEmbedRenderer) snapshot() gridSnapshot {
+	var g gridSnapshot
+	cols := r.table.Columns()
+	liveHeaders := make([]string, len(cols))
+	for i, col := range cols {
+		liveHeaders[i] = col.Title
+		g.aligns = append(g.aligns, col.Align)
+		md := col.Title
+		if i < len(r.cachedPlainHeaders) && r.cachedPlainHeaders[i] == col.Title &&
+			i < len(r.cachedMDHeaders) && r.cachedMDHeaders[i] != "" {
+			md = r.cachedMDHeaders[i]
+		}
+		if md == col.Title {
+			md = ""
+		}
+		g.headers = append(g.headers, gridCell{plain: col.Title, md: md})
+	}
+	r.cachedPlainHeaders = liveHeaders
+	r.cachedMDHeaders = pluckMD(g.headers)
+	for _, node := range r.table.VisibleNodes() {
+		if node.IsPlaceholder {
+			continue
+		}
+		key := r.table.RowKeyOf(node)
+		row := make([]gridCell, len(cols))
+		live := make([]string, len(cols))
+		for c := range row {
+			live[c] = cellTextAt(node, c)
+		}
+		cachedPlain, okP := r.cachedPlainByKey[key]
+		cachedMD, okM := r.cachedMDByKey[key]
+		md := make([]string, len(cols))
+		for c := range row {
+			md[c] = live[c]
+			if okP && okM && c < len(cachedPlain) && c < len(cachedMD) &&
+				cachedPlain[c] == live[c] && cachedMD[c] != "" {
+				md[c] = cachedMD[c]
+			}
+			if md[c] == live[c] {
+				md[c] = ""
+			}
+			row[c] = gridCell{plain: live[c], md: md[c]}
+		}
+		r.cachedPlainByKey[key] = live
+		r.cachedMDByKey[key] = md
+		g.rows = append(g.rows, row)
+	}
+	return g
+}
+
+// pluckMD returns the md spellings of cells ("" where plain).
+func pluckMD(cells []gridCell) []string {
+	out := make([]string, len(cells))
+	for i, c := range cells {
+		out[i] = c.md
+	}
+	return out
+}
+
+// gridRowMutator maps the Tree's RowMutator onto the renderer's slice
+// source, so GridEdit cell commits, row appends, and row deletes keep
+// working with no static root behind the table. Every mutation publishes
+// a precise Change; the renderer's OnGridChanged hook (fired by the
+// caller paths) re-snapshots into the grid attr.
+type gridRowMutator struct {
+	r *tableEmbedRenderer
+}
+
+func (m *gridRowMutator) rowIndex(key inputs.RowKey) int {
+	for i := range m.r.src.Items {
+		if m.r.src.Items[i].Key == key {
+			return i
+		}
+	}
+	return -1
+}
+
+// InsertRow commits a new row from per-column cell text, mirroring the
+// static writeCellText layout (col 0 → Label, rest → Texts).
+func (m *gridRowMutator) InsertRow(cells []string, done func(ok bool)) {
+	var label string
+	if len(cells) > 0 {
+		label = cells[0]
+	}
+	m.r.src.Append(inputs.Row{Key: m.r.freshRowKey(), Label: label, Texts: cells})
+	m.changed()
+	if done != nil {
+		done(true)
+	}
+}
+
+// UpdateCell commits an edit to one cell of an existing row.
+func (m *gridRowMutator) UpdateCell(node *inputs.TreeNode, col int, text string) {
+	key := m.r.table.RowKeyOf(node)
+	i := m.rowIndex(key)
+	if i < 0 {
+		return
+	}
+	item := m.r.src.Items[i]
+	for len(item.Texts) <= col {
+		item.Texts = append(item.Texts, "")
+	}
+	if col == 0 {
+		// Mirror writeCellText: col 0 lives in Label, with Texts[0]
+		// shadowing it for positional readers.
+		item.Label = text
+		item.Texts[0] = text
+	} else {
+		item.Texts[col] = text
+	}
+	m.r.src.Update(key, item)
+	m.changed()
+}
+
+// DeleteRow removes an existing row. The embed table is not Deletable, so
+// this only serves programmatic callers — implemented for interface
+// completeness.
+func (m *gridRowMutator) DeleteRow(node *inputs.TreeNode) {
+	m.r.src.Remove(m.r.table.RowKeyOf(node))
+	m.changed()
+}
+
+// changed is the row-mutator commit point. The slice mutation above is
+// reported through the source, announced as RowsChanged, and committed by
+// the SubscribeRowsChanged hook — so there is nothing to do here directly.
+func (m *gridRowMutator) changed() {}
+
+// cellTextAt returns the string content of column c of a table row node:
+// col 0 from Label, the rest from Texts.
+func cellTextAt(node *inputs.TreeNode, c int) string {
+	if c == 0 {
+		return node.Label
+	}
+	if c < len(node.Texts) {
+		return node.Texts[c]
+	}
+	return ""
+}
+
+// embedEdgeToGrid maps the editor-side EmbedEdge onto the lists-side
+// GridEdge. The two enums are kept separate so the public FocusableEmbed
+// interface carries no lists type.
+func embedEdgeToGrid(e EmbedEdge) inputs.GridEdge {
+	switch e {
+	case EmbedEdgeBottom:
+		return inputs.GridEdgeBottom
+	case EmbedEdgeLeft:
+		return inputs.GridEdgeLeft
+	case EmbedEdgeRight:
+		return inputs.GridEdgeRight
+	default:
+		return inputs.GridEdgeTop
+	}
+}
+
+// gridEdgeToEmbed maps a lists-side GridEdge back onto an EmbedEdge.
+func gridEdgeToEmbed(g inputs.GridEdge) EmbedEdge {
+	switch g {
+	case inputs.GridEdgeBottom:
+		return EmbedEdgeBottom
+	case inputs.GridEdgeLeft:
+		return EmbedEdgeLeft
+	case inputs.GridEdgeRight:
+		return EmbedEdgeRight
+	default:
+		return EmbedEdgeTop
+	}
+}
+
+// gridCell is one table cell. plain is the display/edit text shown in the
+// grid; md is the markdown source preserved from parse ("" reads as
+// plain). The grid edits text, not marks, so a cell the user touches
+// degrades to plain — while untouched cells keep their original markdown
+// and **bold** / `code` survive a save.
+type gridCell struct {
+	plain string
+	md    string
+}
+
+// markdown returns the cell's serialize form: preserved markdown, or the
+// plain text when the cell was authored or edited as plain.
+func (c gridCell) markdown() string {
+	if c.md == "" {
+		return c.plain
+	}
+	return c.md
+}
+
+// gridSnapshot is the decoded, typed form of an EmbedNode's "grid" attr.
+// cols is implied by len(headers); rows are padded to that width on decode.
+type gridSnapshot struct {
+	headers []gridCell
+	rows    [][]gridCell
+	aligns  []inputs.ColumnAlign
+}
+
+// encodeGrid builds the plain-data "grid" attr map from a snapshot. Nested
+// slices are []any so the map round-trips through serialization unchanged
+// (a decoded array is []any, never []string). "headers"/"rows" stay plain
+// strings (the pre-marks wire shape); preserved cell markdown rides
+// alongside under "cellMarkdown" so old attrs without it still decode.
+func encodeGrid(g gridSnapshot) map[string]any {
+	headers := make([]any, len(g.headers))
+	mdHeaders := make([]any, len(g.headers))
+	for i, h := range g.headers {
+		headers[i] = h.plain
+		mdHeaders[i] = h.md
+	}
+	rows := make([]any, len(g.rows))
+	mdRows := make([]any, len(g.rows))
+	for i, row := range g.rows {
+		cells := make([]any, len(row))
+		mds := make([]any, len(row))
+		for j, c := range row {
+			cells[j] = c.plain
+			mds[j] = c.md
+		}
+		rows[i] = cells
+		mdRows[i] = mds
+	}
+	aligns := make([]any, len(g.aligns))
+	for i, a := range g.aligns {
+		aligns[i] = int(a)
+	}
+	return map[string]any{
+		"headers":   headers,
+		"rows":      rows,
+		"colAligns": aligns,
+		"cellMarkdown": map[string]any{
+			"headers": mdHeaders,
+			"rows":    mdRows,
+		},
+	}
+}
+
+// decodeGrid reads a "grid" attr map into a typed snapshot. Tolerant of
+// missing or ragged fields: every row is padded to the column count so
+// rebuildFromAttrs never has to guard cell indices. Attrs predating cell
+// markdown (bare-string cells, no "cellMarkdown" section) decode with
+// md "" — plain text, today's behavior.
+func decodeGrid(m map[string]any) gridSnapshot {
+	var g gridSnapshot
+	plainHeaders := toStringSlice(m["headers"])
+	mdHeaders := toStringSlice(nestedSlice(m["cellMarkdown"], "headers"))
+	for i, h := range plainHeaders {
+		md := ""
+		if i < len(mdHeaders) {
+			md = mdHeaders[i]
+		}
+		g.headers = append(g.headers, gridCell{plain: h, md: md})
+	}
+	cols := len(g.headers)
+	plainRows := toAnySlice(m["rows"])
+	mdRows := toAnySlice(nestedSlice(m["cellMarkdown"], "rows"))
+	for i, r := range plainRows {
+		var row []gridCell
+		plains := toStringSlice(r)
+		mds := []string{}
+		if i < len(mdRows) {
+			mds = toStringSlice(mdRows[i])
+		}
+		for j, p := range plains {
+			md := ""
+			if j < len(mds) {
+				md = mds[j]
+			}
+			row = append(row, gridCell{plain: p, md: md})
+		}
+		if len(row) > cols {
+			cols = len(row)
+		}
+		g.rows = append(g.rows, row)
+	}
+	for len(g.headers) < cols {
+		g.headers = append(g.headers, gridCell{})
+	}
+	for i := range g.rows {
+		for len(g.rows[i]) < cols {
+			g.rows[i] = append(g.rows[i], gridCell{})
+		}
+	}
+	for _, a := range toAnySlice(m["colAligns"]) {
+		ai, _ := a.(int)
+		g.aligns = append(g.aligns, inputs.ColumnAlign(ai))
+	}
+	return g
+}
+
+// toStringSlice coerces an attr value to []string, dropping non-string
+// entries (a missing or wrong-typed field reads as empty).
+func toStringSlice(v any) []string {
+	var out []string
+	for _, e := range toAnySlice(v) {
+		s, _ := e.(string)
+		out = append(out, s)
+	}
+	return out
+}
+
+// nestedSlice reads m[key] out of a nested attr map (e.g. the
+// "cellMarkdown" section), returning nil when the section is absent.
+func nestedSlice(m any, key string) any {
+	sec, _ := m.(map[string]any)
+	if sec == nil {
+		return nil
+	}
+	return sec[key]
+}
+
+// toAnySlice coerces an attr value to []any, returning nil when it is not a
+// slice (a missing or wrong-typed field).
+func toAnySlice(v any) []any {
+	s, _ := v.([]any)
+	return s
+}
+
+// gridEqual reports whether two decoded grids hold the same data. Explicit
+// slice comparison rather than reflect.DeepEqual — glimmer is a TinyGo/wasm
+// candidate and avoids runtime reflect (enforced by the conformance suite).
+func gridEqual(a, b gridSnapshot) bool {
+	return slices.Equal(a.headers, b.headers) &&
+		slices.Equal(a.aligns, b.aligns) &&
+		slices.EqualFunc(a.rows, b.rows, slices.Equal[[]gridCell])
+}
+
+// tableEmbedOf returns the tableEmbedRenderer when block is a paragraph whose
+// sole child is a table embed, else nil.
+func tableEmbedOf(block Node) *tableEmbedRenderer {
+	kids := block.Children()
+	if len(kids) != 1 {
+		return nil
+	}
+	eb, ok := kids[0].(*EmbedNode)
+	if !ok || eb.Renderer == nil {
+		return nil
+	}
+	ter, _ := eb.Renderer.(*tableEmbedRenderer)
+	return ter
+}
+
+// syncEmbedRenderers rebuilds any table or fence embed whose process-local
+// widget no longer matches its durable attrs ("grid" / "body") — the
+// after-effect of an undo/redo that swapped an attr. An embed whose widget
+// already matches (e.g. the op was that embed's own commit) is left
+// untouched so its cursor and scroll position survive. Called from
+// applyOp / Undo / Redo.
+func (e *Editor) syncEmbedRenderers() {
+	if e.Doc == nil {
+		return
+	}
+	for _, leaf := range LeavesInOrder(e.Doc) {
+		eb, ok := leaf.(*EmbedNode)
+		if !ok {
+			continue
+		}
+		switch r := eb.Renderer.(type) {
+		case *tableEmbedRenderer:
+			attr, ok := eb.Attr(tableGridAttr).(map[string]any)
+			if !ok {
+				continue
+			}
+			if gridEqual(decodeGrid(attr), r.snapshot()) {
+				continue
+			}
+			r.rebuildFromAttrs(attr)
+		case *fenceEmbedRenderer:
+			r.syncFromAttrs(eb)
+		}
+	}
+}
+
+// newTableEmbed builds a table-embed leaf: a paragraph-ready EmbedNode whose
+// renderer is a tableEmbedRenderer and whose "grid" attr holds the durable
+// state. headers/rows/aligns may be ragged; decodeGrid normalises them.
+// Cells are plain-authored (md empty); use newTableEmbedCells to preserve
+// parsed markdown per cell.
+func newTableEmbed(headers []string, rows [][]string, aligns []inputs.ColumnAlign) *EmbedNode {
+	cells := func(ss []string) []gridCell {
+		out := make([]gridCell, len(ss))
+		for i, s := range ss {
+			out[i] = gridCell{plain: s}
+		}
+		return out
+	}
+	g := gridSnapshot{aligns: aligns, headers: cells(headers)}
+	for _, r := range rows {
+		g.rows = append(g.rows, cells(r))
+	}
+	return newTableEmbedFromSnapshot(g)
+}
+
+// newTableEmbedCells builds a table-embed leaf from fully-specified cells,
+// preserving each cell's markdown source for the serializer.
+func newTableEmbedCells(headers []gridCell, rows [][]gridCell, aligns []inputs.ColumnAlign) *EmbedNode {
+	return newTableEmbedFromSnapshot(gridSnapshot{headers: headers, rows: rows, aligns: aligns})
+}
+
+func newTableEmbedFromSnapshot(g gridSnapshot) *EmbedNode {
+	attr := encodeGrid(g)
+	r := newTableEmbedRenderer()
+	r.rebuildFromAttrs(attr)
+	n := NewEmbedNode(r)
+	n.SetAttr("kind", "table")
+	n.SetAttr(tableGridAttr, attr)
+	return n
+}

@@ -1,0 +1,21 @@
+# Slider
+
+Part of `inputs` — package overview: [../index.md](../index.md).
+
+A draggable value selector mirroring MUI's Slider. `NewSlider(id)`.
+
+**Variants:** continuous (default) or discrete (`Step` > 0); single or dual-handle
+range (`Range`); track fill `SliderTrackNormal` / `Inverted` / `False`; optional
+tick `Marks` (manual or `MarksAuto`); a value-label bubble (`ValueLabelDisplay`:
+off / on / auto). Horizontal (default) or vertical orientation.
+
+**Use when:** picking a number within a known range where the magnitude is visible.
+
+Bindable output: `value` (float64) — read via `Value()`, subscribed via `SubscribeChanged`; a condition refs it as `<id>.value`.
+
+---
+
+## Variants
+
+- [Continuous](continuous.md) - free-moving handle, no steps or marks.
+- [Discrete](discrete.md) - snaps to steps with auto tick marks.

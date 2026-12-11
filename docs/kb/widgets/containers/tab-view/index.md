@@ -1,0 +1,33 @@
+# TabView
+
+Part of `inputs` (catalog category `containers`) — category overview: [../index.md](../index.md).
+
+Tab strip plus stacked content (Standard / FullWidth / Scrollable).
+
+<!-- seeded from the catalog summary; not yet written up -->
+
+## Closable
+
+`Closable` reserves a close slot at each tab's right end — a 16px × button
+inset 4px from either edge — but nothing about a tab's extent depends on
+hover or selection: tab widths, close-button bounds and hit regions stay
+fixed, so no tab shifts under the pointer. The slot shows only where it is
+used: the active tab always shows its × (its reserved slot is never
+empty), a tab shows one while the pointer hovers either half of it, and a
+visible badge claims the slot. The label button spans the whole tab at
+rest, so its text centres on the tab; on the active or hovered tab — or one
+whose badge claims the slot — it ends before the slot instead.
+
+## Strip menu
+
+`SetStripMenu(icon, tooltip, items)` shows a second strip-end button for a
+menu the host owns (a recently closed list, say): the button opens `items`
+on click and reads them again on every open, so a later call replaces what
+it shows. It sits before the "+": on a horizontal strip it takes the slot
+to the left of the "+", on a vertical rail the slot above it; with no "+"
+it takes the end slot itself. An empty list hides the button and frees its
+space.
+
+## Where tall content scrolls
+
+A page taller than the host scrolls when its root Container has `OverflowY` Auto; the host lays the page out at its own rect and never squeezes it. The tab strip itself pans on wheel and chevrons when its headers overflow (`ScrollsX` / `ScrollsY` report it).

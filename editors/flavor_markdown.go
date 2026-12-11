@@ -1,0 +1,499 @@
+package editors
+
+import (
+	"context"
+	"image"
+	"strings"
+
+	"github.com/ricochet2200/glimmer/canvas"
+	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/inputs"
+	"github.com/ricochet2200/glimmer/render"
+	"github.com/ricochet2200/glimmer/theme"
+)
+
+// MarkdownFlavor parses and serializes CommonMark + GitHub-Flavored
+// Markdown. Parsing is delegated to github.com/yuin/goldmark (see
+// parseGoldmark); the AST is mapped into the editor's node tree —
+// headings, paragraphs, nested lists (ListNode/ListItemNode), fenced code
+// (CodeBlockNode), blockquotes, thematic breaks, tables, task lists,
+// strikethrough, links, and images. Serialize (serializeGLFM) is the
+// inverse, emitting canonical markdown with blank-line block separation.
+//
+// **invariant:** OnLoadImage, when non-nil, is the sole path for image
+// loading; glimmer never reads the filesystem or network directly.
+type MarkdownFlavor struct {
+	BaseFlavor
+
+	// OnLoadImage, when non-nil, resolves an image URL to an
+	// image.Image at parse time. Glimmer never touches the filesystem
+	// or network on its own (no leaky abstractions); the host
+	// application is responsible for whatever loading semantics it
+	// wants (relative-to-doc paths, asset bundles, HTTP, caching).
+	// Left nil, ![]() images parse and serialize round-trip but render
+	// as a placeholder outline.
+	OnLoadImage func(url string) image.Image
+
+	// StrikeCompletedTasks, when true, renders a checked task-list item's
+	// text struck-through and in the disabled-content tone (the Material 3 "done"
+	// treatment). It is a pure render choice: the document model is never
+	// mutated, so a checked item still serializes to `- [x] text` with no
+	// literal `~~`. Off by default.
+	StrikeCompletedTasks bool
+}
+
+// strikesCompletedTasks reports the flavor's completed-task render choice. It
+// backs the strikeCompletedTasksFlavor seam so the editor can read the toggle
+// through the Flavor interface (and GlimmerDocFlavor inherits it by embedding).
+func (f MarkdownFlavor) strikesCompletedTasks() bool { return f.StrikeCompletedTasks }
+
+func (MarkdownFlavor) Name() string     { return "markdown" }
+func (MarkdownFlavor) Mode() FlavorMode { return ModeProportional }
+func (MarkdownFlavor) SoftWrap() bool   { return true }
+
+// NodeFactory constructs an empty shell node by type name for op replay:
+// remote ops address nodes that may not exist locally yet, and the codec
+// fills shells generically (ID, text, attrs, children). Embed shells
+// carry no renderer — decodeNode resolves those via EmbedFactory.
+func (MarkdownFlavor) NodeFactory(typ string) Node {
+	switch typ {
+	case "doc":
+		return NewDocNode()
+	case "paragraph":
+		return NewParagraphNode()
+	case "text":
+		return NewTextRunNode("")
+	case "code_block":
+		return NewCodeBlockNode("", "")
+	case "list":
+		return NewListNode(false)
+	case "list_item":
+		return NewListItemNode()
+	case "thematic_break":
+		return NewThematicBreakNode()
+	case "container":
+		return NewContainerNode(nil)
+	case "embed":
+		return NewEmbedNode(nil)
+	}
+	return nil
+}
+
+// EmbedFactory rebuilds an embed renderer from durable attrs for op
+// replay. Unknown kinds (including host-registered widget embeds without
+// their registry present) return nil: the node keeps a placeholder shell
+// with attrs intact, paint degrades, nothing fails.
+func (f MarkdownFlavor) EmbedFactory(kind string, attrs map[string]any) EmbedRenderer {
+	str := func(key string) string {
+		s, _ := attrs[key].(string)
+		return s
+	}
+	switch kind {
+	case "image":
+		return &imageEmbedRenderer{url: str("url"), alt: str("alt"), loader: f.OnLoadImage}
+	case "table":
+		if grid, ok := attrs[tableGridAttr].(map[string]any); ok {
+			r := newTableEmbedRenderer()
+			r.rebuildFromAttrs(grid)
+			return r
+		}
+		return newTableEmbedRenderer()
+	case "fence":
+		info := str(fenceInfoAttr)
+		if build := fenceEmbedBuilderFor(info); build != nil {
+			return newFenceEmbed(info, str(fenceBodyAttr), build).Renderer
+		}
+		return nil
+	case "checkbox":
+		return NewCheckboxEmbedRenderer()
+	case "raw":
+		return &rawEmbedRenderer{}
+	case "divider":
+		return dividerEmbed{}
+	case "badge":
+		return badgeEmbed{label: str("id")}
+	}
+	return nil
+}
+
+// Commands populates the editor toolbar with the formatting affordances
+// markdown supports natively: inline marks (bold, italic, strike, code),
+// block headings (H1–H3), and the two list kinds (bullet, ordered). Each
+// block headings (H1–H3), and the two list kinds (bullet, ordered). Each
+// command toggles the underlying mark/attr — re-applying clears it. The
+// IsActive hook on the inline marks lets the toolbar highlight them
+// when the caret sits inside marked text.
+//
+// Inline marks use Material icons (Bold / Italic / Strike / Code) so they read
+// at toolbar density; block-level toggles fall back to short text
+// labels because the matching Material icons aren't in the default
+// fetch set. Mixed-content toolbars are an accepted Material 3 pattern.
+func (MarkdownFlavor) Commands() []Command {
+	return []Command{
+		{
+			Label:    "Bold",
+			Icon:     theme.IconFormatBold,
+			Apply:    func(e *Editor) { e.ToggleMark("bold") },
+			IsActive: func(e *Editor) bool { return markActiveAtCaret(e, "bold") },
+		},
+		{
+			Label:    "Italic",
+			Icon:     theme.IconFormatItalic,
+			Apply:    func(e *Editor) { e.ToggleMark("italic") },
+			IsActive: func(e *Editor) bool { return markActiveAtCaret(e, "italic") },
+		},
+		{
+			Label:    "Underline",
+			Icon:     theme.IconFormatUnderlined,
+			Apply:    func(e *Editor) { e.ToggleMark("underline") },
+			IsActive: func(e *Editor) bool { return markActiveAtCaret(e, "underline") },
+		},
+		{
+			Label:    "Code",
+			Icon:     theme.IconCode,
+			Apply:    func(e *Editor) { e.ToggleMark("code") },
+			IsActive: func(e *Editor) bool { return markActiveAtCaret(e, "code") },
+		},
+		{
+			Label:    "Strike",
+			Icon:     theme.IconStrikethroughS,
+			Apply:    func(e *Editor) { e.ToggleMark("strike") },
+			IsActive: func(e *Editor) bool { return markActiveAtCaret(e, "strike") },
+		},
+		{Separator: true},
+		{
+			Label: "Normal text",
+			Menu: []Command{
+				{Label: "Normal text", Apply: func(e *Editor) { e.SetHeaderLevel(0) }},
+				{Label: "Heading 1", Apply: func(e *Editor) { e.SetHeaderLevel(1) }},
+				{Label: "Heading 2", Apply: func(e *Editor) { e.SetHeaderLevel(2) }},
+				{Label: "Heading 3", Apply: func(e *Editor) { e.SetHeaderLevel(3) }},
+			},
+			DynamicLabel: func(e *Editor) string {
+				switch blockHeaderLevelAtCaret(e) {
+				case 1:
+					return "Heading 1"
+				case 2:
+					return "Heading 2"
+				case 3:
+					return "Heading 3"
+				}
+				return "Normal text"
+			},
+		},
+		{Separator: true},
+		{
+			Label:    "Bullet list",
+			Icon:     theme.IconFormatListBulleted,
+			Apply:    func(e *Editor) { e.ToggleListType("bullet") },
+			IsActive: func(e *Editor) bool { return blockListTypeAtCaret(e) == "bullet" },
+		},
+		{
+			Label:    "Numbered list",
+			Icon:     theme.IconFormatListNumbered,
+			Apply:    func(e *Editor) { e.ToggleListType("ordered") },
+			IsActive: func(e *Editor) bool { return blockListTypeAtCaret(e) == "ordered" },
+		},
+		{
+			Label:    "Checkbox",
+			Icon:     theme.IconCheckBox,
+			Apply:    func(e *Editor) { e.InsertCheckboxBlock() },
+			IsActive: func(e *Editor) bool { return isCheckboxBlockAtCaret(e) },
+		},
+		{Separator: true},
+		{
+			Label: "Image",
+			Icon:  theme.IconImage,
+			Apply: func(e *Editor) { e.openInsertImageDialog() },
+		},
+		{
+			Label: "Table",
+			Icon:  theme.IconTable,
+			Apply: func(e *Editor) { e.InsertTableBlock() },
+		},
+	}
+}
+
+// Keymap binds the inline marks to their conventional shortcuts plus list
+// indent/outdent. Strike takes Ctrl+Shift+X: Ctrl+Shift+S is already
+// the host's save-all, so X-for-cross-out avoids the collision. Block
+// headings and list toggles deliberately have no shortcuts — they're rare
+// enough that the toolbar buttons are sufficient and avoid colliding with
+// the editor's default navigation bindings.
+//
+// Tab / Shift+Tab nest / un-nest a list item (the sub-bullet gesture). They
+// return false when the caret isn't in an indentable list item, so the key
+// falls through to default focus traversal outside lists rather than trapping
+// it in the editor.
+func (MarkdownFlavor) Keymap() Keymap {
+	return Keymap{
+		{Key: core.KeyB, Mods: core.ModCtrl, Run: func(e *Editor) bool { e.ToggleMark("bold"); return true }},
+		{Key: core.KeyI, Mods: core.ModCtrl, Run: func(e *Editor) bool { e.ToggleMark("italic"); return true }},
+		{Key: core.KeyE, Mods: core.ModCtrl, Run: func(e *Editor) bool { e.ToggleMark("code"); return true }},
+		{Key: core.KeyX, Mods: core.ModCtrl | core.ModShift, Run: func(e *Editor) bool { e.ToggleMark("strike"); return true }},
+		{Key: core.KeyTab, Run: (*Editor).indentListItemAtCaret},
+		{Key: core.KeyTab, Mods: core.ModShift, Run: (*Editor).outdentListItemAtCaret},
+	}
+}
+
+// blockHeaderLevelAtCaret reports the headerLevel attr (1–6) of the block
+// containing the editor's caret, or 0 when the block isn't a heading.
+// Used by toolbar Hn buttons to highlight the active level.
+func blockHeaderLevelAtCaret(e *Editor) int {
+	block := BlockOf(e.Doc, e.Selection.Focus.NodeID)
+	if block == nil {
+		return 0
+	}
+	lvl, _ := block.Attr("headerLevel").(int)
+	return lvl
+}
+
+// blockListTypeAtCaret reports the listType attr ("bullet" / "ordered" /
+// "") of the block containing the editor's caret. Used by toolbar list
+// buttons to highlight the active mode.
+func blockListTypeAtCaret(e *Editor) string {
+	block := BlockOf(e.Doc, e.Selection.Focus.NodeID)
+	if block == nil {
+		return ""
+	}
+	lt, _ := block.Attr("listType").(string)
+	return lt
+}
+
+// isCheckboxBlockAtCaret reports whether the caret sits in a GFM task
+// list item (the toolbar Checkbox button's active state). Checkboxes are
+// task list items in the unified list model, so this checks the enclosing
+// ListItemNode's task attr rather than a leading embed.
+func isCheckboxBlockAtCaret(e *Editor) bool {
+	_, item, _, _ := e.listItemContext(e.Selection.Focus)
+	return item != nil && item.Task() != ""
+}
+
+// Parse builds the document tree from CommonMark + GFM markdown via the
+// goldmark front-end (see parseGoldmark). This supersedes the original
+// hand-rolled line parser: goldmark gives spec-faithful fenced code,
+// nested lists, setext headings, thematic breaks, reference links,
+// strikethrough, and autolinks. Block structure is goldmark's; the
+// editor's node tree (including ListNode/CodeBlockNode and the table /
+// image embeds) is produced by the AST mapper.
+func (f MarkdownFlavor) Parse(src string) Node {
+	doc := f.parseGoldmark(src)
+	// Color fenced code blocks whose language has a registered highlighter
+	// (Go is built in) so an opened / reloaded document shows syntax colors
+	// without any per-keystroke work.
+	highlightCodeBlocks(doc)
+	return finishParse(doc)
+}
+
+// WireHighlight re-highlights fenced code blocks after every edit so typing
+// inside a ```go block keeps its colors fresh. Implements liveHighlighter;
+// NewEditor / SetFlavor wire it for a markdown editor.
+func (MarkdownFlavor) WireHighlight(e *Editor) {
+	e.SubscribeChanged(func(string) { highlightCodeBlocks(e.Doc) })
+}
+
+// serializeGFMTable writes a decoded grid as a GFM pipe table into b (no
+// leading newline; the caller separates blocks). A left-aligned column
+// emits a bare "---" delimiter — GFM treats that as left-aligned, so the
+// round-trip is faithful.
+func serializeGFMTable(g gridSnapshot, b *strings.Builder) {
+	ncols := len(g.headers)
+	if ncols == 0 {
+		return
+	}
+	writeRow := func(cells []gridCell) {
+		b.WriteByte('|')
+		for c := 0; c < ncols; c++ {
+			b.WriteByte(' ')
+			if c < len(cells) {
+				b.WriteString(cells[c].markdown())
+			}
+			b.WriteString(" |")
+		}
+	}
+	writeRow(g.headers)
+	b.WriteString("\n|")
+	for c := 0; c < ncols; c++ {
+		align := inputs.ColumnAlignLeft
+		if c < len(g.aligns) {
+			align = g.aligns[c]
+		}
+		switch align {
+		case inputs.ColumnAlignCenter:
+			b.WriteString(" :---: |")
+		case inputs.ColumnAlignRight:
+			b.WriteString(" ---: |")
+		default:
+			b.WriteString(" --- |")
+		}
+	}
+	for _, row := range g.rows {
+		b.WriteByte('\n')
+		writeRow(row)
+	}
+}
+
+// blockquoteChrome paints the markdown-blockquote decoration: a left bar
+// in the outline color plus padding so child paragraphs indent away from
+// it.
+type blockquoteChrome struct{}
+
+func (blockquoteChrome) Kind() string { return "blockquote" }
+func (blockquoteChrome) Inset() render.Box {
+	return render.Box{Left: theme.Active().Tokens.Space(3), Right: theme.Active().Tokens.Space(1), Top: theme.Active().Tokens.Space(0.5), Bottom: theme.Active().Tokens.Space(0.5)}
+}
+func (blockquoteChrome) Paint(layer canvas.Surface, bounds render.Rect) {
+	col := theme.Active().Editor.BlockquoteBar
+	if col.A == 0 {
+		col = theme.Active().Tokens.OutlineVariant
+	}
+	fillRect(layer, float64(bounds.X), float64(bounds.Y), 3, float64(bounds.H), col)
+}
+
+// newImageEmbed constructs an EmbedNode for a parsed ![alt](url). url
+// and alt land in Attrs so serialization / replay round-trips them; the
+// process-local Renderer caches the resolved image.Image (or a
+// placeholder if OnLoadImage is nil / returns nil).
+func (f MarkdownFlavor) newImageEmbed(url, alt string) *EmbedNode {
+	r := &imageEmbedRenderer{url: url, alt: alt, loader: f.OnLoadImage}
+	embed := NewEmbedNode(r)
+	embed.SetAttr("kind", "image")
+	embed.SetAttr("url", url)
+	embed.SetAttr("alt", alt)
+	return embed
+}
+
+// imageEmbedRenderer paints the image.Image resolved from a markdown
+// ![alt](url). Lazy-loads on first Measure / Paint so Parse can be cheap
+// when images aren't visible yet, and so OnLoadImage isn't called from
+// inside a goroutine-unsafe context.
+//
+// **invariant:** url/alt are also stored on the owning EmbedNode's
+// Attrs() (state-in-attrs rule); this struct is a process-local cache.
+type imageEmbedRenderer struct {
+	url, alt string
+	loader   func(string) image.Image
+
+	img      image.Image
+	resolved bool
+}
+
+func (r *imageEmbedRenderer) Kind() string { return "image" }
+
+func (r *imageEmbedRenderer) resolve() {
+	if r.resolved {
+		return
+	}
+	r.resolved = true
+	if r.loader != nil {
+		r.img = r.loader(r.url)
+	}
+}
+
+func (r *imageEmbedRenderer) Measure() render.Size {
+	r.resolve()
+	if r.img == nil {
+		// Placeholder slot — square, one row tall by default so layout
+		// doesn't collapse.
+		return render.Size{W: render.BasicTextHeight * 2, H: render.BasicTextHeight * 2}
+	}
+	b := r.img.Bounds()
+	return render.Size{W: b.Dx(), H: b.Dy()}
+}
+
+func (r *imageEmbedRenderer) Paint(layer canvas.Surface, origin render.Point) {
+	r.resolve()
+	if r.img == nil {
+		sz := r.Measure()
+		col := theme.Active().Tokens.OutlineVariant
+		fillRect(layer, float64(origin.X), float64(origin.Y), float64(sz.W), 1, col)
+		fillRect(layer, float64(origin.X), float64(origin.Y+sz.H-1), float64(sz.W), 1, col)
+		fillRect(layer, float64(origin.X), float64(origin.Y), 1, float64(sz.H), col)
+		fillRect(layer, float64(origin.X+sz.W-1), float64(origin.Y), 1, float64(sz.H), col)
+		return
+	}
+	b := r.img.Bounds()
+	layer.DrawImageRect(r.img, image.Rect(origin.X, origin.Y, origin.X+b.Dx(), origin.Y+b.Dy()))
+}
+
+// Serialize renders the document tree back to CommonMark + GFM markdown
+// via serializeGLFM — the inverse of Parse. Blocks are separated by a
+// blank line (CommonMark paragraph separation) so the output re-parses
+// to the same tree, and the nested model (ListNode, CodeBlockNode,
+// nested blockquotes) round-trips.
+func (MarkdownFlavor) Serialize(root Node) string {
+	return serializeGLFM(root)
+}
+
+// Validate produces diagnostics for common markdown problems. Reports
+// unmatched emphasis markers (**, *, _, `), trailing whitespace, and
+// lines that mix bullet styles (an info hint, not a hard error).
+func (MarkdownFlavor) Validate(ctx context.Context, root Node) []Diagnostic {
+	_ = ctx
+	var out []Diagnostic
+	// Unmatched-emphasis check operates on the serialized source so it
+	// catches markers in the original input even after they've been
+	// flattened into a TextRunNode.
+	for _, block := range root.Children() {
+		text := blockSourceText(block)
+		// Trailing whitespace.
+		runes := []rune(text)
+		if len(runes) > 0 && (runes[len(runes)-1] == ' ' || runes[len(runes)-1] == '\t') {
+			i := len(runes)
+			for i > 0 && (runes[i-1] == ' ' || runes[i-1] == '\t') {
+				i--
+			}
+			if leaves := LeavesInOrder(block); len(leaves) > 0 {
+				last := leaves[len(leaves)-1]
+				lastRunes := []rune(last.Text())
+				start := i - (len(runes) - len(lastRunes))
+				if start < 0 {
+					start = 0
+				}
+				out = append(out, Diagnostic{
+					Range: Range{
+						Anchor: Position{NodeID: last.NodeID(), Offset: start},
+						Focus:  Position{NodeID: last.NodeID(), Offset: len(lastRunes)},
+					},
+					Severity: SeverityInfo,
+					Message:  "trailing whitespace",
+					Source:   "markdown",
+				})
+			}
+		}
+		// Unmatched markers: count occurrences of ** , * , _ , ` in the
+		// original source. If odd-number-of-marker, flag it.
+		// (We only have the flattened text; this is best-effort.)
+		if odd(strings.Count(text, "**")*0 /* even */) ||
+			odd(strings.Count(text, "*")) ||
+			odd(strings.Count(text, "_")) ||
+			odd(strings.Count(text, "`")) {
+			if leaves := LeavesInOrder(block); len(leaves) > 0 {
+				first := leaves[0]
+				out = append(out, Diagnostic{
+					Range: Range{
+						Anchor: Position{NodeID: first.NodeID(), Offset: 0},
+						Focus:  Position{NodeID: first.NodeID(), Offset: first.RuneCount()},
+					},
+					Severity: SeverityWarning,
+					Message:  "unmatched emphasis marker",
+					Source:   "markdown",
+				})
+			}
+		}
+	}
+	return out
+}
+
+func odd(n int) bool { return n%2 != 0 }
+
+// blockSourceText returns the concatenated raw text of a block's leaves
+// without any markdown markup. Used for trailing-whitespace and
+// emphasis-balance heuristics.
+func blockSourceText(block Node) string {
+	var b strings.Builder
+	for _, leaf := range LeavesInOrder(block) {
+		b.WriteString(leaf.Text())
+	}
+	return b.String()
+}

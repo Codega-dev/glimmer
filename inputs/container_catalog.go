@@ -1,0 +1,90 @@
+package inputs
+
+import (
+	"github.com/ricochet2200/glimmer/catalog"
+	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/theme"
+)
+
+func init() {
+	catalog.Register(catalog.Widget{
+		Name:            "Container",
+		Summary:         "Theme-styled background host (Filled / Outlined / Plain).",
+		Category:        "containers",
+		Constructor:     "NewContainer",
+		Qualifier:       "inputs",
+		AcceptsChildren: true,
+		// A Container binds rows and stamps one template instance per row. It
+		// declares the shape so the binding wizard accepts it, but a consumer
+		// may still choose not to offer it a gear — a layout primitive with a
+		// permanent data affordance would be noise.
+		DataShape: catalog.DataShapeRows,
+		New:       func(id string) core.Widget { return NewContainer(id) },
+		Features: []catalog.FieldSpec{
+			{
+				Name: "Variant", Label: "Variant", Type: catalog.FieldEnum,
+				Default: theme.ContainerFilled,
+				Options: containerVariantOptions,
+				Get:     func(w core.Widget) any { return w.(*Container).Variant() },
+				Set:     func(w core.Widget, v any) { w.(*Container).SetVariant(v.(theme.ContainerVariant)) },
+			},
+			{
+				// Surfaces the layout-engine kind as a property panel dropdown. The name
+				// matches the method-backed "LayoutKind" field genwidgetschema derives
+				// from LayoutKind()/SetLayoutKind() (so the enum options resolve), and
+				// is the node.Props key the layout-host round-trip reads (sourcetrip).
+				// The coupled spacing/cols/cross-align stay separate props the round-
+				// trip owns, so this field is skipped in the generic apply/emit paths.
+				Name: "LayoutKind", Label: "Layout", Type: catalog.FieldEnum,
+				Default: LayoutNone,
+				Options: layoutKindOptions,
+				Get:     func(w core.Widget) any { return w.(*Container).LayoutKind() },
+				Set:     func(w core.Widget, v any) { w.(*Container).SetLayoutKind(v.(LayoutKind)) },
+			},
+			{
+				// Get returns the raw field, so an axis left at Default reads
+				// "Default"; the mode it runs in is EffectiveOverflowX.
+				Name: "OverflowX", Label: "Overflow X", Type: catalog.FieldEnum,
+				Default: OverflowDefault,
+				Options: containerOverflowOptions,
+				Get:     func(w core.Widget) any { return w.(*Container).OverflowX },
+				Set:     func(w core.Widget, v any) { w.(*Container).OverflowX = v.(Overflow) },
+			},
+			{
+				// Raw field, as OverflowX; the effective mode is EffectiveOverflowY.
+				Name: "OverflowY", Label: "Overflow Y", Type: catalog.FieldEnum,
+				Default: OverflowDefault,
+				Options: containerOverflowOptions,
+				Get:     func(w core.Widget) any { return w.(*Container).OverflowY },
+				Set:     func(w core.Widget, v any) { w.(*Container).OverflowY = v.(Overflow) },
+			},
+		},
+		Style: []catalog.FieldSpec{
+			{
+				Name: "Fill", Label: "Fill", Type: catalog.FieldColor, Default: theme.ColorValue{},
+				Get: func(w core.Widget) any { return w.(*Container).effFill() },
+				Set: func(w core.Widget, v any) { c := w.(*Container); c.Fill = v.(theme.ColorValue); c.Repaint() },
+			},
+			{
+				Name: "TextColor", Label: "Text color", Type: catalog.FieldColor, Default: theme.ColorValue{},
+				Get: func(w core.Widget) any { return w.(*Container).effText() },
+				Set: func(w core.Widget, v any) { c := w.(*Container); c.TextColor = v.(theme.ColorValue); c.Repaint() },
+			},
+			{
+				Name: "BorderColor", Label: "Border color", Type: catalog.FieldColor, Default: theme.ColorValue{},
+				Get: func(w core.Widget) any { return w.(*Container).effBorderColor() },
+				Set: func(w core.Widget, v any) { c := w.(*Container); c.BorderColor = v.(theme.ColorValue); c.Repaint() },
+			},
+			{
+				Name: "BorderWidth", Label: "Border width", Type: catalog.FieldDim, Default: theme.DimValue{},
+				Get: func(w core.Widget) any { return w.(*Container).effBorderWidth() },
+				Set: func(w core.Widget, v any) { c := w.(*Container); c.BorderWidth = v.(theme.DimValue); c.Repaint() },
+			},
+			{
+				Name: "Elevation", Label: "Elevation", Type: catalog.FieldDim, Default: theme.DimValue{},
+				Get: func(w core.Widget) any { return w.(*Container).effElevation() },
+				Set: func(w core.Widget, v any) { c := w.(*Container); c.Elevation = v.(theme.DimValue); c.Repaint() },
+			},
+		},
+	})
+}

@@ -1,0 +1,4 @@
+[
+  {"Column": 1, "Op": "equals", "Value": "1", "States": ["selected"]},
+  {"Column": 1, "States": ["hovered"]}
+]

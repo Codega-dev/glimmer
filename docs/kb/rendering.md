@@ -1,0 +1,101 @@
+# Rendering
+
+Beneath the theme sits the **render layer** — glimmer's drawing foundation. It is the
+lowest layer above Ebiten: a set of anti-aliased vector primitives, the text and font
+machinery, and a surface cache. Tokens and styles eventually resolve to calls into
+this layer, so every pixel a widget paints ultimately goes through `render`.
+
+Most of the time you won't call it directly — you set tokens, pick variants, and the
+widgets reach the render layer for you. You meet it head-on when you write a custom
+widget that needs to draw something the catalog doesn't already cover.
+
+## Anti-aliased vector primitives
+
+The render layer draws shapes through Ebiten's vector tessellator, so curved edges
+come out smooth. The core primitives:
+
+- `DrawRoundedFilled` — a filled rounded rectangle (radius 0 gives a plain rect).
+- `DrawRoundedOutline` — a stroked rounded-rectangle border.
+- `DrawArc` — a circular arc band with round caps; a full turn renders as
+  a seamless closed ring.
+- `DrawCircleOutline` — a full circle outline (a convenience wrapper over `DrawArc`).
+- `DrawAALine`, `DrawAAPolyline` — anti-aliased line and connected polyline strokes
+  with round caps and joins.
+- `DrawAAFilledTriangle`, `DrawAAFilledQuad`, `DrawAAStrokePolygon` — AA filled and
+  stroked convex shapes for markers, arrowheads, and diamonds.
+
+Strokes cover each pixel once. On the GPU, Ebiten's `StrokePath` fills the stroke
+outline with the non-zero rule; on the CPU surface (headless renders, goldens,
+raster print pages), `canvas.CPUSurface.Stroke` builds each subpath as ONE outline
+polygon (left offsets, round cap, right offsets, round cap; a closed path is its
+outer loop minus its inner loop) and fills it once. It never stacks per-segment
+pieces in one rasterizer: that rasterizer sums coverage rather than unioning it,
+which over-darkened every join, beaded thin rings and left a dark fleck where a
+closed path starts. The `canvas/stroke_test.go` ink tests pin a ring's ink to
+length times width.
+
+There's also higher-level chrome here: `RenderBackgroundBorder` paints a
+`render.Style`'s fill, border, and corners in one call (this is what most widget
+backgrounds go through), and `DrawElevationShadow` / `DrawElevationShadowRounded`
+approximate an M3 elevation halo by stacking translucent rings.
+
+### Curved edges are always anti-aliased
+
+A hard rule of the render layer: a curved edge — a rounded corner, a pill, a circle,
+an arc — is **never** rasterized with a per-pixel binary mask or hand-stepped line
+segments. Those produce jagged, stair-stepped corners. Every curve routes through the
+AA vector primitives above. If a custom widget needs a curved shape, reach for one of
+these primitives (or add one here) rather than rolling a per-pixel loop in widget
+code.
+
+## Translucent colours
+
+Pass translucent colours straight, as non-premultiplied alpha, to the canvas primitives. `canvas.Premultiply` is the single conversion, used by both backends. Widget code never scales RGB by an opacity; it uses `render.WithOpacity`. Pre-scaling faded colours twice caused the CPU and GPU backends to disagree; `render.ApplyStateLayer` is the exception, because it is an opaque blend.
+
+## Text and fonts
+
+The render layer owns text. It rasterizes glyphs through the GoTextFace engine
+(`gotext_face.go`) from bundled variable typefaces — a proportional **Sans** face for
+UI chrome, a **Serif** face for editor headings, and a **Mono** face for code — with
+support for custom families resolved at paint time. `TextAttr` describes per-run
+formatting (bold, italic, underline, strikethrough, size, weight, family) for rich
+text and styled labels.
+
+Font metrics are DPI-aware. `render.SetUIScale` re-derives every metric so glyphs
+rasterize at native physical resolution on high-DPI displays — crisp, not upscaled —
+while logical sizing stays stable. `BaseEm` reports the UI-chrome base em the rest of
+the framework measures against.
+
+This is why widgets paint text through `SetLabel` / native text APIs rather than
+hand-drawing glyphs: the render layer already handles faces, weights, scaling, and AA.
+
+Single-line text bugs are fixed at the seam: `canvas.SingleLine` maps newlines to spaces rune for rune in every draw and measure path, and `TextInput.chromeWidth` owns the chrome width. When a symptom recurs across widgets, fix the shared primitive whose contract is broken, with a test at that layer, never per widget.
+
+## The surface cache
+
+Painting a widget's background and border every frame would be wasteful, so the render
+layer caches them. `RenderBackgroundBorder` output is memoized by a key derived from
+the style and size, with an LRU bound on the number of cached surfaces. Offscreen
+surfaces are also clamped to `MaxSurfaceDim` per axis so an oversized widget — say a
+long document inside a scroll container — can't blow Ebiten's texture allocator.
+
+## Where it sits
+
+The render layer holds the M3 state-layer opacities and the luminance-aware
+interaction-state rules (`HoverColor`, `PressedColor`, `DisabledFill`,
+`DisabledContent`) so both the theme and the display layer derive states from one
+shared source — the theme can reference them without importing display. In the import
+graph render is a leaf: theme depends on render, widgets depend on both, and render
+depends only on Ebiten.
+
+```
+widgets ──▶ theme ──▶ render ──▶ Ebiten
+```
+
+## See also
+
+- [Theme & tokens](theme-and-tokens.md) — the values that feed into these draw calls.
+- [Variants & styles](variants-and-styles.md) — state layers and the
+  `render.Style` that `RenderBackgroundBorder` paints.
+- [Custom widgets](widgets/custom-widgets/index.md) — when you'll call these primitives
+  yourself.

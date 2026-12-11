@@ -1,0 +1,311 @@
+package inputs
+
+import (
+	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/data"
+)
+
+// ItemTemplate builds one child widget for a row of a bound Container.
+// It returns the widget plus an updater that (re)binds the widget's
+// contents from a Row; the binding calls the updater once right after
+// construction and again on every ChangeUpdate for the row's key. A nil
+// updater is allowed for templates with no data-dependent content.
+type ItemTemplate func() (core.Widget, func(data.Row))
+
+// containerSourcePageLimit is the per-fetch window for a bound container. Pages
+// are requested sequentially, so this only shapes request granularity.
+const containerSourcePageLimit = 64
+
+// maxSourceRows caps how many rows a bound container materialises. A
+// container stamps a full widget subtree per row (heavier than a Tree
+// row) and does not virtualise, so an unbounded query must not translate
+// into an unbounded child list. Sources larger than the cap load the
+// first maxSourceRows rows.
+const maxSourceRows = 500
+
+// boundRow pairs a stamped template instance with its row updater.
+type boundRow struct {
+	w      core.Widget
+	update func(data.Row)
+}
+
+// rowBinding is a Container's source-mode state: the subscription, the
+// loaded row order, and the per-key template instances. Created by
+// SetSource, dropped by SetSource(nil, nil).
+//
+// **invariant:** order, items, and the container's child list agree —
+// child i is items[order[i]].w for every loaded row i.
+type rowBinding struct {
+	c         *Container
+	src       data.PagedSource[data.Row]
+	tmpl      ItemTemplate
+	unsub     func()
+	order     []data.Key
+	items     map[data.Key]*boundRow
+	total     int // Page.Total; -1 = unknown / cursor-streaming
+	loading   bool
+	exhausted bool
+	failed    bool
+}
+
+// SetSource binds the container's children to a paged data source: one
+// template instance per row, kept in sync with the source's Changes()
+// deltas (insert / update / remove / reload). Rows load sequentially from
+// offset 0 up to maxSourceRows; there is no scroll-driven windowing — a
+// bound container is for card grids and feeds, not million-row tables
+// (use Tree for those).
+//
+// Any children present at bind time are removed (with unmount) — in
+// source mode the binding owns the child list. Pass (nil, nil) to drop
+// the binding and return the container to manually-managed children.
+// Calling SetSource twice is safe; the previous subscription and its
+// stamped children are torn down first.
+//
+// Sources that deliver Page results from background goroutines must
+// implement data.Poller; the container pumps Poll each frame from Update.
+func (c *Container) SetSource(src data.PagedSource[data.Row], tmpl ItemTemplate) {
+	if c.rows != nil {
+		c.rows.teardown()
+		c.rows = nil
+	} else {
+		c.removeAllChildren()
+	}
+	if src == nil || tmpl == nil {
+		return
+	}
+	rb := &rowBinding{
+		c:     c,
+		src:   src,
+		tmpl:  tmpl,
+		items: map[data.Key]*boundRow{},
+		total: -1,
+	}
+	c.rows = rb
+	c.reattachTrailing()
+	rb.unsub = src.Changes().Subscribe(rb.onChange)
+	rb.requestPage(0)
+}
+
+// SetTrailing pins w as the container's LAST child across source rebinds and
+// row churn — the inline add-affordance slot of an input-chips field or an
+// "add card" tile at the end of a bound feed. In source mode the binding owns
+// the child list, so a trailing affordance added as a plain child would be
+// swept on every rebind; this slot survives. Pass nil to clear. In manual mode
+// it simply keeps w as the last child. The caller still owns w's show/hide
+// rule (hide it when nothing can be added — no dead controls).
+func (c *Container) SetTrailing(w core.Widget) {
+	if c.trailing != nil && c.trailing != w {
+		c.RemoveChild(c.trailing)
+	}
+	c.trailing = w
+	c.reattachTrailing()
+}
+
+// reattachTrailing (re)appends the trailing widget as the last child.
+func (c *Container) reattachTrailing() {
+	if c.trailing == nil {
+		return
+	}
+	for _, ch := range c.Base().Children() {
+		if ch == c.trailing {
+			c.RemoveChild(c.trailing)
+			break
+		}
+	}
+	c.AddChild(c.trailing)
+}
+
+// Update pumps a Poller source each frame so background-goroutine Page /
+// Changes results are marshalled onto the UI goroutine, then runs the
+// BaseWidget per-frame hook (OnUpdate).
+func (c *Container) Update() {
+	if c.rows != nil {
+		data.PollIfPoller(c.rows.src)
+	}
+	c.BaseWidget.Update()
+}
+
+// removeAllChildren detaches every directly-owned child with unmount
+// semantics. Layout-owned children (layoutChildrenOwner) are not in the
+// child slice and are unaffected.
+func (c *Container) removeAllChildren() {
+	snapshot := append([]core.Widget{}, c.Base().Children()...)
+	for _, ch := range snapshot {
+		c.RemoveChild(ch)
+	}
+}
+
+// teardown unsubscribes from the source and removes every stamped child.
+func (rb *rowBinding) teardown() {
+	if rb.unsub != nil {
+		rb.unsub()
+		rb.unsub = nil
+	}
+	rb.c.removeAllChildren()
+	rb.order = nil
+	rb.items = map[data.Key]*boundRow{}
+}
+
+// resetChildren wipes the stamped rows and restores the trailing slot — the
+// ChangeReload path, where the child list rebuilds from scratch.
+func (rb *rowBinding) resetChildren() {
+	rb.c.removeAllChildren()
+	rb.c.reattachTrailing()
+}
+
+// requestPage fetches the window starting at offset. Pages chain
+// sequentially — the next request fires from handlePage — so out-of-order
+// arrival can't leave holes in the child list. A failed fetch stops the
+// chain until the source publishes ChangeReload (e.g. on reconnect).
+func (rb *rowBinding) requestPage(offset int) {
+	if rb.loading || rb.exhausted || rb.failed || offset >= maxSourceRows {
+		return
+	}
+	limit := containerSourcePageLimit
+	if offset+limit > maxSourceRows {
+		limit = maxSourceRows - offset
+	}
+	rb.loading = true
+	rb.src.Page("", offset, limit, func(p data.Page[data.Row], err error) {
+		rb.handlePage(p, err)
+	})
+}
+
+// handlePage is requestPage's done callback. Runs on the UI goroutine
+// (sources with background fetches marshal via Poll).
+func (rb *rowBinding) handlePage(p data.Page[data.Row], err error) {
+	rb.loading = false
+	if rb.c.rows != rb {
+		return // binding was replaced while the fetch was in flight
+	}
+	if err != nil {
+		rb.failed = true
+		rb.c.Repaint()
+		return
+	}
+	if p.Total >= 0 {
+		rb.total = p.Total
+	}
+	for _, r := range p.Items {
+		rb.place(len(rb.order), r)
+	}
+	done := len(rb.order) >= maxSourceRows ||
+		(rb.total >= 0 && len(rb.order) >= rb.total) ||
+		len(p.Items) < containerSourcePageLimit
+	if done {
+		rb.exhausted = true
+	} else {
+		rb.requestPage(len(rb.order))
+	}
+	rb.c.relayoutScrolled()
+}
+
+// place stamps a template instance for r and splices it in as child idx.
+// A row whose key is already materialised is updated in place instead
+// (pointer identity of the instance survives, like Tree's applyRowTo).
+func (rb *rowBinding) place(idx int, r data.Row) {
+	if existing, ok := rb.items[r.Key]; ok {
+		if existing.update != nil {
+			existing.update(r)
+		}
+		return
+	}
+	w, update := rb.tmpl()
+	if w == nil {
+		return
+	}
+	if update != nil {
+		update(r)
+	}
+	if idx < 0 {
+		idx = 0
+	}
+	if idx > len(rb.order) {
+		idx = len(rb.order)
+	}
+	rb.items[r.Key] = &boundRow{w: w, update: update}
+	rb.order = append(rb.order, "")
+	copy(rb.order[idx+1:], rb.order[idx:])
+	rb.order[idx] = r.Key
+	rb.c.InsertChild(w, idx)
+}
+
+// onChange is the Changes() subscriber: routes row-level deltas into the
+// child list. Deltas for non-root parents are ignored — a bound container
+// consumes the flat root level only.
+func (rb *rowBinding) onChange(ch data.Change[data.Row]) {
+	if rb.c.rows != rb {
+		return
+	}
+	switch ch.Kind {
+	case data.ChangeInsert:
+		if ch.Parent != "" || ch.Item == nil {
+			return
+		}
+		rb.place(ch.Index, *ch.Item)
+		rb.c.relayoutScrolled()
+	case data.ChangeUpdate:
+		item, ok := rb.items[ch.Key]
+		if !ok || ch.Item == nil {
+			return
+		}
+		if item.update != nil {
+			item.update(*ch.Item)
+		}
+		rb.c.relayoutScrolled()
+	case data.ChangeRemove:
+		item, ok := rb.items[ch.Key]
+		if !ok {
+			return
+		}
+		delete(rb.items, ch.Key)
+		for i, k := range rb.order {
+			if k == ch.Key {
+				rb.order = append(rb.order[:i], rb.order[i+1:]...)
+				break
+			}
+		}
+		if rb.total > 0 {
+			rb.total--
+		}
+		rb.c.RemoveChild(item.w)
+		rb.c.relayoutScrolled()
+	case data.ChangeReload:
+		if ch.Parent != "" {
+			return
+		}
+		rb.resetChildren()
+		rb.order = nil
+		rb.items = map[data.Key]*boundRow{}
+		rb.total = -1
+		rb.loading = false
+		rb.exhausted = false
+		rb.failed = false
+		rb.requestPage(0)
+	}
+}
+
+// Create runs the container's authored insert — the counterpart to a bound
+// Tree's Create(). It publishes to SubscribeCreate subscribers (installed by a
+// data binding to read the composer's widgets, run the insert, then reload);
+// a connector wires a Button's Clicked to it. No-op when nothing is subscribed,
+// so a container with no insert authored is simply one whose composer does
+// nothing rather than one that panics.
+func (c *Container) Create() {
+	c.createPub.Publish(struct{}{})
+}
+
+// SubscribeCreate registers fn to fire on every Create (the container's insert
+// seam). Returns a handle that unsubscribes fn when called.
+func (c *Container) SubscribeCreate(fn func()) func() {
+	return c.createPub.Subscribe(func(struct{}) { fn() })
+}
+
+// Source returns the bound row source, or nil when the container is in
+// manually-managed-children mode.
+func (c *Container) Source() data.PagedSource[data.Row] {
+	if c.rows == nil {
+		return nil
+	}
+	return c.rows.src
+}

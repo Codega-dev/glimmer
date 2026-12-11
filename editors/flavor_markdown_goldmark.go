@@ -1,0 +1,419 @@
+package editors
+
+import (
+	"strings"
+
+	"github.com/ricochet2200/glimmer/inputs"
+	"github.com/yuin/goldmark"
+	gast "github.com/yuin/goldmark/ast"
+	"github.com/yuin/goldmark/extension"
+	east "github.com/yuin/goldmark/extension/ast"
+	"github.com/yuin/goldmark/text"
+)
+
+// parseGoldmark parses src as CommonMark + GFM via goldmark and maps the
+// resulting AST into the editor's DocNode tree. This is the Phase-2
+// front-end that supersedes the hand-rolled line parser: it handles the
+// constructs the old parser couldn't — fenced code, nested lists, setext
+// headings, thematic breaks, reference links, strikethrough, autolinks —
+// by mapping goldmark's two-phase (block then inline) AST.
+//
+// It is a method on MarkdownFlavor so image embeds can route through the
+// flavor's OnLoadImage host hook (no leaky abstractions: glimmer never
+// touches the filesystem itself). The src []byte is threaded through the
+// whole walk because goldmark stores node text as byte-segment positions
+// into the source, not as strings.
+func (f MarkdownFlavor) parseGoldmark(src string) Node {
+	doc := NewDocNode()
+	srcB := []byte(src)
+	md := goldmark.New(goldmark.WithExtensions(extension.GFM))
+	root := md.Parser().Parse(text.NewReader(srcB))
+
+	for c := root.FirstChild(); c != nil; c = c.NextSibling() {
+		if n := f.mapBlock(c, srcB); n != nil {
+			doc.AppendChild(n)
+		}
+	}
+	// An empty document still needs a single empty paragraph so the caret
+	// has somewhere to live — matches the hand-rolled parser's contract.
+	if len(doc.Children()) == 0 {
+		para := NewParagraphNode()
+		para.AppendChild(NewTextRunNode(""))
+		doc.AppendChild(para)
+	}
+	return doc
+}
+
+// mapBlock maps one block-level goldmark node into an editor Node, or nil
+// to skip it (e.g. a link-reference definition, which carries no rendered
+// content).
+func (f MarkdownFlavor) mapBlock(n gast.Node, src []byte) Node {
+	switch b := n.(type) {
+	case *gast.Heading:
+		para := NewParagraphNode()
+		para.SetAttr("headerLevel", b.Level)
+		f.mapInlineChildren(para, b, src, markSet{})
+		ensureNonEmptyPara(para)
+		return para
+
+	case *gast.Paragraph:
+		para := NewParagraphNode()
+		f.mapInlineChildren(para, b, src, markSet{})
+		ensureNonEmptyPara(para)
+		return para
+
+	case *gast.TextBlock:
+		// A TextBlock is a paragraph with no surrounding blank lines —
+		// produced for tight list items. Same mapping as Paragraph.
+		para := NewParagraphNode()
+		f.mapInlineChildren(para, b, src, markSet{})
+		ensureNonEmptyPara(para)
+		return para
+
+	case *gast.FencedCodeBlock:
+		// A fence whose info string has a registered host builder becomes a
+		// live widget embed (see RegisterFenceEmbed); anything else keeps
+		// the plain code-block path byte-for-byte.
+		if info := fenceInfoString(b, src); fenceEmbedBuilderFor(info) != nil {
+			para := NewParagraphNode()
+			para.AppendChild(newFenceEmbed(info, codeBlockText(b, src), fenceEmbedBuilderFor(info)))
+			return para
+		}
+		lang := string(b.Language(src))
+		return NewCodeBlockNode(codeBlockText(b, src), lang)
+
+	case *gast.CodeBlock:
+		return NewCodeBlockNode(codeBlockText(b, src), "")
+
+	case *gast.HTMLBlock:
+		// No model for raw HTML: carry it as an opaque leaf so the
+		// bytes survive a save instead of degrading to paragraph text
+		// (or vanishing when Text() comes back empty).
+		para := NewParagraphNode()
+		para.AppendChild(newRawEmbed("html", codeBlockText(b, src)))
+		return para
+
+	case *gast.Blockquote:
+		bq := NewContainerNode(blockquoteChrome{})
+		for c := b.FirstChild(); c != nil; c = c.NextSibling() {
+			if inner := f.mapBlock(c, src); inner != nil {
+				bq.AppendChild(inner)
+			}
+		}
+		return bq
+
+	case *gast.List:
+		return f.mapList(b, src)
+
+	case *gast.ThematicBreak:
+		return NewThematicBreakNode()
+
+	case *east.Table:
+		return f.mapTable(b, src)
+
+	default:
+		// Unknown block: fall back to a paragraph of its rendered text so
+		// no content silently vanishes (graceful degradation).
+		if txt := string(n.Text(src)); txt != "" { //nolint:staticcheck // Text is the simplest fallback extractor
+			para := NewParagraphNode()
+			para.AppendChild(NewTextRunNode(txt))
+			return para
+		}
+		return nil
+	}
+}
+
+// mapList maps a goldmark List into a ListNode of ListItemNodes.
+func (f MarkdownFlavor) mapList(l *gast.List, src []byte) Node {
+	list := NewListNode(l.IsOrdered())
+	if l.IsOrdered() {
+		list.SetAttr("start", l.Start)
+	}
+	list.SetAttr("tight", l.IsTight)
+	for c := l.FirstChild(); c != nil; c = c.NextSibling() {
+		li, ok := c.(*gast.ListItem)
+		if !ok {
+			continue
+		}
+		item := NewListItemNode()
+		for bc := li.FirstChild(); bc != nil; bc = bc.NextSibling() {
+			// GFM task list: the item's first block leads with a
+			// TaskCheckBox inline. Lift its state onto the item and let
+			// mapInlineChildren skip the checkbox itself.
+			if task, ok := leadingTaskCheckbox(bc); ok {
+				if task {
+					item.SetAttr("task", "checked")
+				} else {
+					item.SetAttr("task", "unchecked")
+				}
+			}
+			if inner := f.mapBlock(bc, src); inner != nil {
+				item.AppendChild(inner)
+			}
+		}
+		if len(item.Children()) == 0 {
+			p := NewParagraphNode()
+			p.AppendChild(NewTextRunNode(""))
+			item.AppendChild(p)
+		}
+		list.AppendChild(item)
+	}
+	return list
+}
+
+// mapTable maps a GFM table into the existing table embed (a paragraph
+// holding one table EmbedNode), reusing newTableEmbed so editing / serialize
+// stay on the one table path. Each cell keeps its markdown source (marks,
+// code spans, links) alongside the plain display text, so unedited cells
+// serialize back byte-for-byte.
+func (f MarkdownFlavor) mapTable(t *east.Table, src []byte) Node {
+	aligns := make([]inputs.ColumnAlign, len(t.Alignments))
+	for i, a := range t.Alignments {
+		switch a {
+		case east.AlignCenter:
+			aligns[i] = inputs.ColumnAlignCenter
+		case east.AlignRight:
+			aligns[i] = inputs.ColumnAlignRight
+		default:
+			aligns[i] = inputs.ColumnAlignLeft
+		}
+	}
+	var headers []gridCell
+	var rows [][]gridCell
+	for r := t.FirstChild(); r != nil; r = r.NextSibling() {
+		plain, md := f.rowCells(r, src)
+		cells := make([]gridCell, len(plain))
+		for i := range plain {
+			m := md[i]
+			if m == plain[i] {
+				m = ""
+			}
+			cells[i] = gridCell{plain: plain[i], md: m}
+		}
+		if _, ok := r.(*east.TableHeader); ok {
+			headers = cells
+			continue
+		}
+		rows = append(rows, cells)
+	}
+	para := NewParagraphNode()
+	para.AppendChild(newTableEmbedCells(headers, rows, aligns))
+	return para
+}
+
+// rowCells collects each cell's plain text and markdown source of a table
+// row. Plain text feeds the grid display; markdown (marks re-emitted
+// through the shared run serializer) feeds the round-trip.
+func (f MarkdownFlavor) rowCells(row gast.Node, src []byte) (plain, md []string) {
+	for c := row.FirstChild(); c != nil; c = c.NextSibling() {
+		if _, ok := c.(*east.TableCell); ok {
+			plain = append(plain, string(c.Text(src))) //nolint:staticcheck // cell text is plain
+			tmp := NewParagraphNode()
+			f.mapInlineChildren(tmp, c, src, markSet{})
+			var b strings.Builder
+			serializeBlockBody(tmp, &b)
+			md = append(md, b.String())
+		}
+	}
+	return plain, md
+}
+
+// markSet is the inline-mark state carried down the inline AST. A Text or
+// String leaf emits a TextRunNode stamped with the marks accumulated by
+// the Emphasis / Strong / CodeSpan / Strikethrough / Link ancestors above
+// it — so `**a *b* c**` correctly yields bold "a ", bold+italic "b", bold
+// " c".
+type markSet struct {
+	bold    bool
+	italic  bool
+	code    bool
+	strike  bool
+	linkURL string
+}
+
+// mapInlineChildren walks the inline children of block n, appending
+// TextRunNodes / EmbedNodes to para with the accumulated marks.
+func (f MarkdownFlavor) mapInlineChildren(para *ParagraphNode, n gast.Node, src []byte, marks markSet) {
+	for c := n.FirstChild(); c != nil; c = c.NextSibling() {
+		f.mapInline(para, c, src, marks)
+	}
+}
+
+func (f MarkdownFlavor) mapInline(para *ParagraphNode, n gast.Node, src []byte, marks markSet) {
+	switch v := n.(type) {
+	case *gast.Text:
+		txt := string(v.Segment.Value(src))
+		// A soft line break renders as a space (HTML-renderer convention);
+		// hard breaks likewise collapse to a space in the single-paragraph
+		// model. Round-trip fidelity for breaks is a serializer concern.
+		if v.SoftLineBreak() || v.HardLineBreak() {
+			txt += " "
+		}
+		para.AppendChild(runWithMarks(txt, marks))
+
+	case *gast.String:
+		para.AppendChild(runWithMarks(string(v.Value), marks))
+
+	case *gast.CodeSpan:
+		m := marks
+		m.code = true
+		para.AppendChild(runWithMarks(codeSpanText(n, src), m))
+
+	case *gast.Emphasis:
+		m := marks
+		if v.Level >= 2 {
+			m.bold = true
+		} else {
+			m.italic = true
+		}
+		f.mapInlineChildren(para, v, src, m)
+
+	case *east.Strikethrough:
+		m := marks
+		m.strike = true
+		f.mapInlineChildren(para, v, src, m)
+
+	case *gast.Link:
+		m := marks
+		m.linkURL = string(v.Destination)
+		f.mapInlineChildren(para, v, src, m)
+
+	case *gast.AutoLink:
+		url := string(v.URL(src))
+		m := marks
+		m.linkURL = url
+		para.AppendChild(runWithMarks(url, m))
+
+	case *gast.Image:
+		para.AppendChild(f.newImageEmbed(string(v.Destination), inlineText(n, src)))
+
+	case *east.TaskCheckBox:
+		// Handled at the list-item level (lifted onto the item's task
+		// attr); skip here so it doesn't emit a literal glyph.
+
+	case *gast.RawHTML:
+		// Degradation: surface raw inline HTML as literal text rather than
+		// dropping it.
+		para.AppendChild(runWithMarks(inlineText(n, src), marks))
+
+	default:
+		// Unknown inline with children: descend so nested text survives.
+		if n.HasChildren() {
+			f.mapInlineChildren(para, n, src, marks)
+		}
+	}
+}
+
+// runWithMarks builds a TextRunNode for text stamped with marks. Mirrors
+// the attr names the serializer + inline renderer already understand
+// (bold / italic / code / strike / linkURL), so a mapped run round-trips.
+func runWithMarks(textStr string, m markSet) *TextRunNode {
+	run := NewTextRunNode(textStr)
+	if m.bold {
+		run.SetAttr("bold", true)
+	}
+	if m.italic {
+		run.SetAttr("italic", true)
+	}
+	if m.code {
+		// Colour + chip background come from the theme at paint time
+		// (ParagraphNode.Paint → codeTextColor), keyed off this mark —
+		// not a fixed colour key — so inline code adapts to the theme.
+		run.SetAttr("code", true)
+	}
+	if m.strike {
+		run.SetAttr("strike", true)
+	}
+	if m.linkURL != "" {
+		run.SetAttr("linkURL", m.linkURL)
+		run.SetAttr("underline", true)
+	}
+	return run
+}
+
+// inlineText returns the concatenated plain text of an inline subtree —
+// used for image alt text and code-span content where marks don't apply.
+// codeSpanText returns a code span's literal content with line endings
+// converted to spaces, per CommonMark. A span written across source lines
+// (e.g. `**requires:** / **ensures:**` wrapped in the source) otherwise
+// carries a raw newline into the TextRunNode; the renderer's text.Draw
+// treats that as a hard line break mid-run, drawing the tail on a second
+// sub-line that overlaps the next line — visible as struck/garbled glyphs.
+func codeSpanText(n gast.Node, src []byte) string {
+	s := inlineText(n, src)
+	s = strings.ReplaceAll(s, "\r\n", " ")
+	s = strings.ReplaceAll(s, "\r", " ")
+	s = strings.ReplaceAll(s, "\n", " ")
+	return s
+}
+
+func inlineText(n gast.Node, src []byte) string {
+	var out []byte
+	var walk func(gast.Node)
+	walk = func(node gast.Node) {
+		switch v := node.(type) {
+		case *gast.Text:
+			out = append(out, v.Segment.Value(src)...)
+		case *gast.String:
+			out = append(out, v.Value...)
+		default:
+			for c := node.FirstChild(); c != nil; c = c.NextSibling() {
+				walk(c)
+			}
+		}
+	}
+	walk(n)
+	return string(out)
+}
+
+// fenceInfoString returns a fenced code block's full info string, trimmed.
+// The registry key is its first word (fenceEmbedBuilderFor), but the whole
+// string is preserved as the embed's "info" attr so anything the author
+// wrote after the language word survives the round-trip.
+func fenceInfoString(b *gast.FencedCodeBlock, src []byte) string {
+	if b.Info == nil {
+		return ""
+	}
+	return strings.TrimSpace(string(b.Info.Segment.Value(src)))
+}
+
+// codeBlockText concatenates the raw lines of a code block (fenced or
+// indented) into a single string with internal newlines, dropping the
+// trailing newline goldmark keeps on the last line.
+func codeBlockText(n gast.Node, src []byte) string {
+	var out []byte
+	lines := n.Lines()
+	for i := 0; i < lines.Len(); i++ {
+		seg := lines.At(i)
+		out = append(out, seg.Value(src)...)
+	}
+	// Code-block lines each include their trailing '\n'; strip one
+	// trailing newline so the stored text is the code without a final
+	// blank line.
+	if len(out) > 0 && out[len(out)-1] == '\n' {
+		out = out[:len(out)-1]
+	}
+	return string(out)
+}
+
+// leadingTaskCheckbox reports whether block's first inline child is a GFM
+// TaskCheckBox, and its checked state. Used to lift task state onto the
+// ListItemNode.
+func leadingTaskCheckbox(block gast.Node) (checked bool, ok bool) {
+	first := block.FirstChild()
+	if first == nil {
+		return false, false
+	}
+	if cb, isCB := first.(*east.TaskCheckBox); isCB {
+		return cb.IsChecked, true
+	}
+	return false, false
+}
+
+// ensureNonEmptyPara guarantees a paragraph has at least one leaf so the
+// caret can land in it (an empty heading / paragraph still needs a run).
+func ensureNonEmptyPara(para *ParagraphNode) {
+	if len(para.Children()) == 0 {
+		para.AppendChild(NewTextRunNode(""))
+	}
+}

@@ -1,0 +1,123 @@
+package inputs
+
+import (
+	"github.com/ricochet2200/glimmer/catalog"
+	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/theme"
+)
+
+func init() {
+	// The shared field specs write the trigger frame directly; syncInert then
+	// follows an Enabled / ReadOnly edit (collapse, typing seam) exactly as
+	// the Go setters do.
+	sharedFields, sharedFeatures := FieldSpecs(
+		func(w core.Widget) *TextInput { return w.(*ComboBox).input },
+		func(w core.Widget) { w.(*ComboBox).syncInert() },
+	)
+	shared := map[string]catalog.FieldSpec{}
+	for _, f := range append(append([]catalog.FieldSpec{}, sharedFields...), sharedFeatures...) {
+		shared[f.Name] = f
+	}
+	// The style fields forward to the trigger TextInput's fields of the same
+	// names: the trigger draws the frame, so an authored value draws.
+	catalog.Register(catalog.Widget{
+		Name:         "ComboBox",
+		Summary:      "Dropdown selection list (read-only Select, or editable Autocomplete / free-solo via Variant).",
+		Category:     "inputs",
+		Constructor:  "NewComboBox",
+		Qualifier:    "inputs",
+		DataShape:    catalog.DataShapeOptions,
+		DisplayTypes: []string{"string"},
+		// Bindable value output (folded from the former Autocomplete): the
+		// committed selection / typed value, read via Value() and subscribed via
+		// SubscribeChanged(ComboChangeEvent).
+		Signals: []catalog.SignalEntry{{Name: "Changed", ParamType: "ComboChangeEvent"}},
+		Outputs: []catalog.BindOutput{{
+			Field: "value", Type: "string",
+			Accessor: "Value", Subscribe: "SubscribeChanged", EventArg: "ComboChangeEvent",
+		}},
+		// A record field selects the option whose value matches (SetValue) —
+		// the enum / foreign-key half of a record-scoped detail form.
+		Inputs: []catalog.BindInput{{
+			Field: "value", Type: "string", Setter: "SetValue", Property: "Value",
+		}},
+		New: func(id string) core.Widget { return NewComboBox(id, nil) },
+		Fields: []catalog.FieldSpec{
+			{
+				Name: "Value", Label: "Value", Type: catalog.FieldString, Default: "",
+				Doc: "Committed selection — the bindable value.",
+				Get: func(w core.Widget) any { return w.(*ComboBox).Value() },
+				Set: func(w core.Widget, v any) { w.(*ComboBox).SetValue(v.(string)) },
+			},
+			{
+				Name: "Options", Label: "Options", Type: catalog.FieldString, Default: []string(nil),
+				Get: func(w core.Widget) any { return w.(*ComboBox).Options() },
+				Set: func(w core.Widget, v any) { w.(*ComboBox).SetOptions(v.([]string)) },
+			},
+			shared["Label"],
+			{
+				Name: "Placeholder", Label: "Placeholder", Type: catalog.FieldString, Default: "",
+				Get: func(w core.Widget) any { return w.(*ComboBox).Trigger().Placeholder() },
+				Set: func(w core.Widget, v any) { w.(*ComboBox).Trigger().SetPlaceholder(v.(string)) },
+			},
+			shared["HelperText"],
+			shared["ErrorText"],
+		},
+		Features: []catalog.FieldSpec{
+			{
+				Name: "ComboVariant", Label: "Mode", Type: catalog.FieldEnum, Default: ComboSelect,
+				Doc:     "Select (pick from the list), Autocomplete (type to filter the list), or Free solo (type any value, on or off the list).",
+				Options: comboVariantOptions,
+				Get:     func(w core.Widget) any { return w.(*ComboBox).ComboVariant() },
+				Set:     func(w core.Widget, v any) { w.(*ComboBox).SetComboVariant(v.(ComboVariant)) },
+			},
+			{
+				Name: "Multiple", Label: "Multiple", Type: catalog.FieldBool, Default: false,
+				Get: func(w core.Widget) any { return w.(*ComboBox).Multiple },
+				Set: func(w core.Widget, v any) { w.(*ComboBox).Multiple = v.(bool) },
+			},
+			{
+				Name: "Clearable", Label: "Clearable", Type: catalog.FieldBool, Default: false,
+				Doc: "Show a clear (x) button before the chevron when there's a selection. Defaults on for Autocomplete / Free solo, off for Select.",
+				Get: func(w core.Widget) any { return w.(*ComboBox).Clearable },
+				Set: func(w core.Widget, v any) { w.(*ComboBox).Clearable = v.(bool) },
+			},
+			{
+				Name: "SortOptions", Label: "Sort options", Type: catalog.FieldBool, Default: true,
+				Doc: "List the options alphabetically by label instead of in the order they were supplied. On by default; turn it off when the supplied order carries meaning (severity, workflow steps).",
+				Get: func(w core.Widget) any { return w.(*ComboBox).SortOptions },
+				Set: func(w core.Widget, v any) { w.(*ComboBox).SortOptions = v.(bool) },
+			},
+			shared["Variant"],
+			shared["Size"],
+			shared["Required"],
+			shared["ValidationMessage"],
+			shared["ValidateOn"],
+			shared["Error"],
+			shared["Enabled"],
+			shared["ReadOnly"],
+		},
+		Style: []catalog.FieldSpec{
+			{
+				Name: "Fill", Label: "Fill", Type: catalog.FieldColor, Default: theme.ColorValue{},
+				Get: func(w core.Widget) any { return w.(*ComboBox).Fill() },
+				Set: func(w core.Widget, v any) { w.(*ComboBox).SetFill(v.(theme.ColorValue)) },
+			},
+			{
+				Name: "TextColor", Label: "Text color", Type: catalog.FieldColor, Default: theme.ColorValue{},
+				Get: func(w core.Widget) any { return w.(*ComboBox).TextColor() },
+				Set: func(w core.Widget, v any) { w.(*ComboBox).SetTextColor(v.(theme.ColorValue)) },
+			},
+			{
+				Name: "BorderColor", Label: "Border color", Type: catalog.FieldColor, Default: theme.ColorValue{},
+				Get: func(w core.Widget) any { return w.(*ComboBox).BorderColor() },
+				Set: func(w core.Widget, v any) { w.(*ComboBox).SetBorderColor(v.(theme.ColorValue)) },
+			},
+			{
+				Name: "BorderWidth", Label: "Border width", Type: catalog.FieldDim, Default: theme.DimValue{},
+				Get: func(w core.Widget) any { return w.(*ComboBox).BorderWidth() },
+				Set: func(w core.Widget, v any) { w.(*ComboBox).SetBorderWidth(v.(theme.DimValue)) },
+			},
+		},
+	})
+}

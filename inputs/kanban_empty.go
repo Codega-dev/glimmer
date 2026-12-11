@@ -1,0 +1,188 @@
+package inputs
+
+import (
+	"image"
+
+	"github.com/ricochet2200/glimmer/canvas"
+	"github.com/ricochet2200/glimmer/catalog"
+	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/render"
+)
+
+// This file owns the Kanban's empty state: the EmptyState it shows in place
+// of an empty body, with the meaning the Tree's has (see inputs/tree_empty.go
+// and inputs/empty_slot.go). Nothing shows while EmptyTitle is empty: with
+// it empty the lanes behave as they do today — every empty lane keeps its
+// own "No cards" label. When set, one EmptyState fills the board's body
+// while no lane holds a card, loading is finished and no filter is active;
+// while it shows, the lanes keep their headers (so a lane stays a drop
+// target) but their per-lane "No cards" labels are hidden.
+
+// SubscribeEmptyAction registers fn to run each time the action button of
+// the Kanban's empty state is clicked (shown only while EmptyAction is set).
+// Returns a handle that unsubscribes fn when called.
+func (kb *Kanban) SubscribeEmptyAction(fn func()) func() {
+	return kb.empty.subscribe(fn)
+}
+
+// emptyStateShown reports whether the owned EmptyState fills the body now:
+// EmptyTitle is set, no lane holds a card, loading is finished (static cards
+// are complete; a bound source's fetch has answered) and no filter rule is
+// active (a filter that matches nothing is not empty data, so that body
+// stays blank). Children, Layout and Draw all read this one predicate.
+func (kb *Kanban) emptyStateShown() bool {
+	if kb.EmptyTitle == "" || !kb.fetchDone {
+		return false
+	}
+	if len(kb.RuleColumns()) > 0 {
+		return false
+	}
+	for _, col := range kb.columns {
+		if len(kb.visibleColumnCards(col.Key)) > 0 {
+			return false
+		}
+	}
+	return true
+}
+
+// emptyStateFor returns the owned EmptyState, built on first use and
+// parented to the board (listed by AllChildren from then on), configured
+// from the Empty* fields. Its action re-publishes as the board's EmptyAction.
+func (kb *Kanban) emptyStateFor() *EmptyState {
+	return kb.empty.widget(kb, kb.EmptyIcon, kb.EmptyTitle, kb.EmptyHint, kb.EmptyAction)
+}
+
+// emptyBodyRect is the rect the EmptyState centres in: the lanes row's
+// bounds (the board's body, below the band), falling back to the board's own
+// bounds before the first layout.
+func (kb *Kanban) emptyBodyRect() render.Rect {
+	if kb.lanesRow != nil {
+		if b := kb.lanesRow.Bounds(); b.W > 0 && b.H > 0 {
+			return b
+		}
+	}
+	return kb.Bounds()
+}
+
+// emptyStateRect places the EmptyState centred in the body: at its measure
+// against the body width (capped to it), with any free height split equally
+// above and below.
+func (kb *Kanban) emptyStateRect() render.Rect {
+	kb.emptyStateFor()
+	return kb.empty.rect(kb.emptyBodyRect())
+}
+
+// layoutEmptyState lays the EmptyState out in its slot while it is shown.
+func (kb *Kanban) layoutEmptyState() {
+	if !kb.emptyStateShown() {
+		return
+	}
+	kb.emptyStateFor().Layout(kb.emptyStateRect())
+}
+
+// drawEmptyState paints the EmptyState over the lanes while it is shown,
+// clipped to the body. It lays the EmptyState out first, as Draw re-measures
+// rows first: a host may repaint without re-laying the board out after the
+// data settled.
+func (kb *Kanban) drawEmptyState(s canvas.Surface) {
+	if !kb.emptyStateShown() {
+		return
+	}
+	kb.layoutEmptyState()
+	body := kb.emptyBodyRect()
+	if body.W <= 0 || body.H <= 0 {
+		return
+	}
+	clip := image.Rect(body.X, body.Y, body.X+body.W, body.Y+body.H)
+	kb.emptyStateFor().Draw(s.SubSurface(clip))
+}
+
+// Children returns the band and the lanes row, plus the owned EmptyState
+// only while it fills the body (emptyStateShown, the predicate Layout and
+// Draw read), so its action button is clickable and focusable then and
+// unreachable otherwise.
+func (kb *Kanban) Children() []core.Widget {
+	base := kb.BaseWidget.Children()
+	if !kb.emptyStateShown() {
+		return base
+	}
+	out := make([]core.Widget, 0, len(base)+1)
+	out = append(out, base...)
+	out = append(out, kb.emptyStateFor())
+	return out
+}
+
+// AllChildren returns every widget the board owns, whether or not it is on
+// screen now: Children lists only what the dispatcher should route to, and
+// a subtree walk that stopped there would never unmount the rest. The owned
+// EmptyState is listed from when it is first built, shown or not.
+// Satisfies [core.AllChildrenOwner].
+func (kb *Kanban) AllChildren() []core.Widget {
+	out := kb.Children()
+	if kb.empty.state != nil && !kb.emptyStateShown() {
+		out = append(out, kb.empty.state)
+	}
+	return out
+}
+
+// Layout arranges the band and the lanes row, syncs the per-lane "No cards"
+// labels with the board's empty state, and lays the EmptyState out in its
+// slot while it shows.
+func (kb *Kanban) Layout(r render.Rect) {
+	kb.syncBoardEmptyLanes()
+	kb.BaseWidget.Layout(r)
+	kb.layoutEmptyState()
+}
+
+// Draw paints the band and the lanes, then the EmptyState over them while
+// it is shown.
+func (kb *Kanban) Draw(s canvas.Surface) {
+	kb.BaseWidget.Draw(s)
+	kb.drawEmptyState(s)
+}
+
+// syncLaneEmpty mounts the lane's "No cards" label while its column holds n
+// cards, unless the board's empty state fills the body now — then the label
+// stays hidden and the board's state speaks for every lane.
+func (kb *Kanban) syncLaneEmpty(lane *kanbanLane, n int) {
+	if kb.emptyStateShown() {
+		lane.hideEmpty()
+		return
+	}
+	lane.syncEmpty(n)
+}
+
+// syncBoardEmptyLanes brings every lane's "No cards" label in line with the
+// board's empty state: hidden on every lane while it shows, mounted or
+// removed per lane otherwise. Reconcile owns the counts while it runs;
+// Layout calls this so a direct EmptyTitle write (no reconcile) still
+// converges on the next pass.
+func (kb *Kanban) syncBoardEmptyLanes() {
+	for _, col := range kb.columns {
+		lane := kb.laneByKey[col.Key]
+		if lane == nil {
+			continue
+		}
+		kb.syncLaneEmpty(lane, len(kb.visibleColumnCards(col.Key)))
+	}
+}
+
+// kanbanEmptyCatalog returns the board's four empty-state FieldSpecs and the
+// EmptyAction signal entry through the shared emptySlotCatalog, so every
+// empty-state owner meets the same names, labels, defaults and order. The
+// signal fires when the action button of the board's empty state is clicked
+// (the state shows only while EmptyTitle is set and no lane holds a card;
+// the button only while EmptyAction is set). Nullary, backed by
+// SubscribeEmptyAction: a wire typically opens the create flow.
+func kanbanEmptyCatalog() ([]catalog.FieldSpec, catalog.SignalEntry) {
+	return emptySlotCatalog(treeEmptyIconDefault,
+		func(w core.Widget) any { return w.(*Kanban).EmptyIcon },
+		func(w core.Widget, v any) { kb := w.(*Kanban); kb.EmptyIcon = v.(string); kb.Repaint() },
+		func(w core.Widget) any { return w.(*Kanban).EmptyTitle },
+		func(w core.Widget, v any) { kb := w.(*Kanban); kb.EmptyTitle = v.(string); kb.Repaint() },
+		func(w core.Widget) any { return w.(*Kanban).EmptyHint },
+		func(w core.Widget, v any) { kb := w.(*Kanban); kb.EmptyHint = v.(string); kb.Repaint() },
+		func(w core.Widget) any { return w.(*Kanban).EmptyAction },
+		func(w core.Widget, v any) { kb := w.(*Kanban); kb.EmptyAction = v.(string); kb.Repaint() },
+	)
+}

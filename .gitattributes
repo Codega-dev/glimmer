@@ -1,0 +1,9 @@
+# Normalize line endings to LF for all text files, so the working tree
+# stays LF regardless of git's autocrlf setting.
+* text=auto eol=lf
+
+# Git LFS: screenshots, doc images and test goldens.
+# Never put files that go:embed reads (render/fonts/*.ttf, icons/material/assets*)
+# in LFS: Go module downloads do not fetch LFS objects.
+docs/**/*.png filter=lfs diff=lfs merge=lfs -text
+**/testdata/**/*.png filter=lfs diff=lfs merge=lfs -text

@@ -1,0 +1,81 @@
+# Undo
+
+Every state change a user can make, the user can unmake. glimmer puts the
+timeline in one place — `undo.History`, a single linear undo/redo stack a
+consumer binds to whatever state it owns — and gives each kind of state a
+small contract to implement. Widgets opt in; they don't reimplement the
+stack.
+
+This page covers the framework: the `Op` contract, the single-author
+`History`, the per-author `EditorHistory` for collaborative editing, and
+how widget-local histories compose with page-level ones. App-level
+timelines built on top of this — designer document snapshots, a theme
+editor's token stack — live in the consumer and are documented there; a host
+designer's canvas policy is written up separately in the host's own docs.
+
+## The Op contract
+
+A consumer describes each mutation as an `Op` with three methods:
+`Apply` performs it, `Inverse` captures what would reverse it, and
+`Label` names it for status and menu display. The load-bearing rule is
+ordering: **`Inverse` is always captured before `Apply` runs**, so the
+inverse sees the pre-mutation state. `History.Apply`, `History.Undo`,
+and `History.Redo` all capture-then-apply without exception — an `Op`
+whose `Inverse` reads post-state will silently corrupt the timeline.
+
+## The single-author History
+
+`History` is bound to one state value at construction (`undo.New(state)`,
+whatever the consumer's ops expect) and caps both stacks at 200 entries,
+evicting the oldest. Three behaviors callers rely on:
+
+- **A fresh edit clears redo.** `Apply` outside a `Redo` drops the redo
+  stack — once the user branches, prior redos are unreachable. `Redo`
+  re-applies through `Apply` with a guard so it preserves the stack.
+- **Redo is inverse-of-inverse.** `Undo` applies the popped inverse and
+  pushes its own inverse onto the redo stack, so redo replays the
+  original op rather than storing it. Ops only ever need to describe one
+  direction correctly.
+- **Nil-safe.** Every method tolerates a nil receiver (`Apply` no-ops,
+  `Can*` and `Undo`/`Redo` report false), so widgets not yet enrolled in
+  a timeline still execute mutations safely.
+
+Two entry points cover two retrofit shapes: `Apply` for mutations routed
+through the history, `Push` for recording the inverse of a mutation some
+other primitive already performed. `SubscribeChanged` lets hosts refresh
+menu enable/disable state; `Clear` empties both stacks when the underlying
+state is swapped out (a file open into the same widget); `ReplaceTop`
+lets coalescers (a typing run) fold a keystroke into the prior entry
+rather than pushing per key; `PeekUndo` exposes the pending step's label
+without popping.
+
+## The per-author EditorHistory
+
+Snapshot history doesn't compose under collaboration — restoring a whole
+document would clobber a peer's concurrent edits. The `editors` package
+therefore keeps its own `EditorHistory`: per-author stacks of inverse
+*groups*, where one group is one Ctrl+Z unit (a keystroke, or a whole
+paste via `PushGroup`). Typing-run coalescing stops at boundaries
+(`PushBreak`), redo clears per author on a fresh edit, and undo emits the
+inverse through the `OpLog` so peers replay it. Depth is per author so a
+high-volume typist can't evict a quiet collaborator's history.
+
+## Widget-local histories and bubbling
+
+Small interactive widgets keep their own `History` over the same
+framework: a text field pushes per edit with typing coalescing, a slider
+or color wheel pushes one entry per drag bracket. Programmatic setters
+(`SetText`, `SetValue`, `SetColor`) deliberately bypass the stack — only
+user gestures are undoable. When a local stack is empty, the widget's
+key binding declines and the key bubbles up the focus chain, so Ctrl+Z
+falls through to the page timeline; `BaseWidget.SetHistory` propagates a
+page's history down the subtree so descendants find it.
+
+## See also
+
+- [Events and dispatch](events-and-dispatch.md) — how undo/redo chords
+  route: the focused widget's keymap first, then the root fallback.
+- [The editor](widgets/editors/index.md) — `OpLog`, per-author undo, and
+  the toolbar's `CanUndo`-gated buttons.
+- [Testing and conformance](testing-and-conformance.md) — the invariant
+  gate that keeps every `History` and op honest.

@@ -1,0 +1,553 @@
+# Testing and conformance
+
+glimmer's correctness story is layered. Ordinary unit tests cover individual
+functions; **invariant tests** check the properties a package promises hold for
+every instance; and a single **conformance gate** enforces, mechanically, that
+those promises are actually written down. If you are *using* glimmer, this page
+explains the guarantees you're relying on. If you are *contributing*, the gate
+is the bar your change has to clear — see [Contributing](contributing.md) for
+the rules behind it.
+
+## The layered approach
+
+### Unit tests
+
+The base layer is what you'd expect: `foo_test.go` exercises the function or
+type in `foo.go` directly. Nothing special — direct, per-function coverage.
+
+### Invariant tests
+
+A glimmer type's doc comment states its **invariants**: properties that are
+true for every instance (for example, "after `Layout(r)` returns, every child's
+bounds are contained within `r`"). Where a package has such an invariant,
+it gets an *invariant test* that asserts the property on representative trees —
+not just one input, but the shape the invariant claims to cover.
+
+Cross-cutting invariants — ones that any implementation of a behavior must
+satisfy — live in `testutil` and are called from individual package
+tests. The package holds no production code; it's imported only from `_test.go`
+files. Its helpers:
+
+- **`NewFakeLeaf(id, w, h)`** — a minimal `core.Widget` with a fixed natural
+  size, for building layout-able trees without pulling in concrete widgets and
+  their dependencies. (`FakeLeaf` is the type; `NewFakeLeaf` constructs one.)
+- **`NewFakeContainer(id, children...)`** — a minimal container with the given
+  children already attached, using `BaseWidget`'s default layout.
+- **`AssertBoundsContainment(t, root)`** — walks the tree and flags any child
+  whose bounds escape its parent's bounds. Apply it to trees built from
+  non-translating layouts (vertical, horizontal, grid); it is *not* universally
+  true — a `ScrollArea` legitimately positions content outside its own bounds
+  when scrolled, and a layout laid out shorter than its content lets its
+  children run past the area's main-axis end (a layout never crushes a
+  non-stretch widget; only stretch children give up space, down to their
+  `Min`, and the overflow is the host's to clip or scroll), so don't assert it
+  on scrolled content or on a tree that overflows.
+- **`AssertHitTestProperty(t, root, points, hitTest)`** — verifies the property
+  any hit-test must satisfy: when the result is non-nil, every widget on the
+  chain from the result up to the root contains the point. The `hitTest`
+  function is passed in, so the helper validates any implementation without
+  importing the system package.
+
+These exist because per-function unit tests don't catch *package-spanning*
+behavior. A child whose bounds extended past its parent let scrolled-out
+content steal a tab strip's clicks; a layout ignoring a wrapper's stretch
+weight crushed a widget. (A layout never crushes a non-stretch widget now:
+only stretch children give up space, and `Min` is the floor of a stretch
+widget.) Those are the bugs invariant tests and containment
+assertions are built to catch.
+
+### Interaction tests
+
+Return values and side effects don't cover a click, a drag, a key or the
+wheel, and that is the behaviour that has regressed most often. The dispatch
+package therefore exposes a **scripted input source** — cursor position,
+buttons, keys, wheel and typed characters, one frame at a time — that a test
+installs in place of the window's real input. The contract it carries: **the
+dispatcher does exactly what it would do with a real frame.** A test that
+scripts a press, a move and a release against a scene observes the same
+selection, focus, scroll and drag outcome a user would, headless, with no
+window and no GPU.
+
+Two habits keep these tests honest. Assert the structural properties above —
+containment, the hit-test property — after *every* frame, not only at the end,
+because a drag is a sequence of states and the bug is usually in the middle
+one. And record what the interaction *did* rather than predicting it: the
+observed selection, the child order after a drop, the published events. An
+assertion written from an observation is right by construction; one written
+from a guess is an argument with the code.
+
+The same seam is what the project's generated gesture tests drive — a script
+the generator emits, run frame by frame through this source, and kept only if
+it fails against deliberately broken handlers. See the mci plugin's Testing
+page in the knowledge base for that side.
+
+### Scene registry and scene sweeps
+
+`scenes` is a registry of named widget **scenes** — a widget built in
+the configured state its name describes (`textinput-label-required`, a Tree
+with columns and a filter bar), plus the canvas size it renders at. The
+`widget-shots` command renders one PNG per scene, designer bug review resolves
+the scene name a visual finding carries back to the widget, and the sweeps in
+`tests/scene_sweep_test.go` assert framework properties (layout
+settles, measure has no side effects, every scene paints) over every scene.
+
+The registry is filled by **per-package `init` registration**, not by
+imports. `scenes` defines a few scenes itself and imports nothing under
+`cmd/`. Each `cmd/widget-shots/<x>shots` package calls `scenes.Register` from
+its own `init`, so a binary or test package sees exactly the scenes of the
+shot packages it links. **A consumer that wants every scene blank-imports
+`scenes/all`**:
+
+```go
+import _ "github.com/ricochet2200/glimmer/scenes/all"
+```
+
+`tests` does this in `scenes_linked_test.go`, the `scenes` package's
+own tests do it, and so does a host's bug review. If you leave the import
+out, nothing fails to compile: `All` and `Lookup` return only the scenes
+`scenes` defines itself, and the sweeps quietly shrink to that set. A new shot
+package goes into `scenes/all` in the same change that adds it.
+
+### Screenshot gate
+
+Every PNG committed under `docs/shots` must have a scene that draws it,
+match that scene's render pixel for pixel, and keep its subject inside the
+canvas. The gate is `cmd/widget-shots/gate_test.go` (package `main`, beside
+the shot harness, reading `../../docs/shots`):
+
+- **`TestEveryCommittedShotHasAProducer`** — every `*.png` is a scene name,
+  or a scene name plus `-dark`. A file with no producer fails by name: delete
+  it, or restore the factory that drew it.
+- **`TestNoSceneNameCollidesWithItsDarkRender`** — no scene `S` coexists
+  with a scene `S-dark`, since the `-dark` flag's output for `S` would
+  overwrite it.
+- **`TestRenderIsDeterministic`** — twelve scenes across widget kinds render
+  byte-identical `Pix` twice in a row.
+- **`TestEveryProducerHasACommittedShot`** — every scene has its PNG, so a
+  new scene cannot land unshot.
+- **`TestCommittedShotsAreCurrent`** — every scene renders under the light
+  theme and matches its committed PNG exactly; a dimension mismatch is its
+  own failure line. Collects every failing name, then fails once with the
+  count, the first 40 names, and the regenerate sentence.
+- **`TestCommittedDarkShotsAreCurrent`** — the same, for every committed
+  `X-dark.png` rendered under the dark theme.
+- **`TestNoTwoShotsRenderIdentically`** — renders all scenes under light and
+  fails for any group sharing a `Pix` hash, unless the pair is in
+  `identicalBacklog`.
+- **`TestSubjectsStayOffTheCanvasEdge`** — renders all scenes under light
+  and fails for any whose subject reaches the canvas edge (`TouchedEdges`),
+  unless the scene is in `edgeBacklog`.
+
+The first three run under `-short`; the rest need the committed PNG set and
+skip under `-short`. The comparisons are exact and sequential: theme state is
+global, so the gate never renders in parallel.
+
+The exactness is earned, not assumed. The shots draw on the CPU backend
+(`canvas.NewCPUSurface`) — no GPU, and the binary builds with
+`CGO_ENABLED=0`. The render is deterministic: two consecutive runs of all
+scenes on Windows were byte-identical, and the same code cross-compiled for
+Linux and run under WSL produced byte-identical PNGs (fonts are embedded,
+the rasteriser is pure Go). A full run takes about 8 seconds.
+
+Two things are not deterministic by construction and get dimension-only
+checks (logged, never pixel-compared), listed in `dateDependentPrefixes`:
+scenes whose widgets read the wall clock (the calendar today-ring, the
+notification-list relative stamps, the time-range picker's clock-resolved
+span). The entry list shrinks when the widgets gain a settable clock.
+
+`identicalBacklog` (`"a|b"` keys, names sorted) and `edgeBacklog` (scene
+name to reason) follow the same shrink-only idiom as the conformance
+backlogs: an entry whose scenes no longer render identically — or whose
+subject stays off the edge — fails as stale, so the lists can only burn
+down. Never add; a changed widget means fixing the widget or the factory,
+not the backlog.
+
+Three committed goldens draw today's date and drift at midnight:
+`docs/shots/daterange-static-1cal.png`, `docs/shots/daterange-static-2cals.png`
+and `docs/kb/widgets/datetime/calendar/standard.assets/base.png`. When they
+show up as changed, restore them with `git checkout -- <file>` and never
+commit them. Before a refactor, regenerate (`go run ./cmd/widget-shots`,
+`go run ./cmd/variant-shots`) and confirm that there is no diff. If the shots
+are stale, re-baseline them in a commit of their own first.
+
+To regenerate after changing a widget, from the repository root:
+
+```sh
+go run ./cmd/widget-shots        # light set, into docs/shots
+go run ./cmd/widget-shots -dark  # dark set, files gain a -dark suffix
+```
+
+Light and dark never go into one directory without checking for name
+collisions first (that is what the collision test guards). **A changed
+widget means regenerate and commit `docs/shots` in the same change** — a
+stale committed shot fails the full run by name.
+
+### Widget drag gate
+
+The scene sweeps above prove gestures in one package; the drag gate proves
+them across every widget that drags or drops. `tests/dnd_widgets_test.go`
+(`TestDnDWidgets`) iterates the live catalog registry: for every registered
+widget that is a `DragSource` or `DropTarget` it drives a real gesture through
+`testutil.RunGesture` with a `dnd.DragController` attached, asserting the
+cue is visible on every active frame and exactly one `OnDrop` lands on the
+accepting target. `dock/dock_dnd_test.go` does the same for a tab
+drag between dock groups. The gesture scripts and the visibility assertion
+are the shared helpers in `testutil` (`DragGesture`, `ClickGesture`,
+`AssertDragVisible`), so designer suites drive the identical harness.
+
+Like the conformance backlogs below, a widget that cannot stage yet is a
+shrink-only `dndWidgetBacklog` entry with a reason and a stale check — a
+missing case, or a stale entry, fails the gate; a silent skip is not an
+option.
+
+### The conformance test
+
+The top layer is `conformance_test.go` (at the repository root) — a single gate that enforces
+the *doc convention itself* across **every package in the repository**.
+`conformancePackages` walks the tree (any depth) and takes each directory that
+holds non-test Go files; there is no allowlist to maintain, so a new package is
+gated from its first commit. The skip list is `conformanceSkip`: `cmd`
+(main programs), `docs` and `web` (no Go packages), `tests` (test-only, nothing
+to document), `testdata` (fixtures) and `.github`; hidden directories are skipped too. The root `glimmer`
+package, which only hosts the tree-wide tests, is gated like any other. The gate is a
+textual scan over each package's AST, and it checks two things:
+
+1. **Every package has a `doc.go`** whose package comment
+   contains a `**invariant:**` line — or the literal escape phrase
+   `**invariant:** none — see individual exported symbols.` when there genuinely
+   is no package-wide invariant.
+2. **Every exported stateful type has a `**invariant:**` line.** "Stateful"
+   means an exported interface (interfaces always need one) or a struct with at
+   least one unexported field. Pure-data structs — all fields exported scalars
+   or slices — don't need one.
+
+Functions, methods, and constructors are deliberately *not* checked: the
+convention applies to packages and stateful types, where the cross-component
+assumptions live, not to every signature.
+
+A new package must conform at once, and adding a new stateful type to any
+package without an invariant block fails the gate — which means it fails CI.
+
+### Composition and bindings gates
+
+Three sibling gates in the same package enforce how composite widgets are
+authored — all are textual AST scans over the widget packages, needing no
+consumer concepts:
+
+- **`TestCompositionConformance`** — any exported widget (widget-ness
+  resolved across all ten widget packages) with a `New<Name>` that constructs
+  a child widget in a method or in `New<Name>` must declare it in a
+  same-directory `.glimmer.go` `Build()`, whether or not it paints. The rule
+  is what caught `OpenFileDialog` late: pure assembly hiding in Go while
+  `ColorPickerDialog` had its declaration all along. Candidate rule: exported
+  struct, embeds a widget (transitively rooted at `*core.BaseWidget`),
+  has an exported `New<Name>` constructor, and constructs at least one child
+  widget (a `Draw` method no longer exempts a type). Four data-driven
+  exemptions apply: a construction site inside a `for`/`range` body; one in a
+  function taking a `*TreeNode` or `data.Row`; a popup built and shown with
+  `Show…` in the same function; and an exported `Add…`/`Insert…` method.
+  **`TestCompositionBacklogCeiling`** (next to it) keeps the backlog
+  shrink-only: `compositionBacklog` only shrinks and its ceiling only goes
+  down.
+- **`TestTreeBindingsConformance`** — every `Tree` a `.glimmer.go` `Build`
+  declares must show a `SetSource` edge in the package's Go code (matched by
+  id suffix between the declaration and the `FindByID` rebind), so no list
+  silently falls back to hand-built nodes. Self-loading widgets
+  (`FileExplorer`, which drives its hierarchy via `ReadDir`/`SetRoot`) never
+  enter the check.
+- **`TestGlimmerBuildReceiverAssignments`** — in a `.glimmer.go` `Build()`, no
+  assignment's left-hand side is rooted at the receiver (`w.f = ...`,
+  `w.f.g = ...`): children are locals with fixed ids that `wire()` resolves by
+  id. Locals, fields of locals and method calls on the receiver are fine.
+
+The composition and bindings gates are shrink-only where they grandfather debt: `compositionBacklog`
+and `bindingsBacklog` map entries to reasons (`dynamic:` builders with no
+static tree stay exempt; `migrate:` entries are real backlog), and a stale
+entry — one that no longer fires — fails the test so the lists cannot outlive
+the work. Never add; burn down. `compositionBacklog` was seeded on
+2026-12-08 with the 41 widgets the widened rule reported.
+
+### Spacing gates
+
+Three glimmer gates lock the [spacing scale](theme-and-tokens.md#spacing-scale)
+in — all AST scans over the widget packages, all skipping under `-short`:
+
+- **`TestNamedSpacingRoles`** (`spacing_conformance_test.go`) — a
+  `Space(<literal>)` layout gap (units 1, 2, 3) or container inset (units
+  2, 3, 4, 6) must carry the role name from the scale —
+  `GapUnitTight`/`GapUnitDefault`/`GapUnitLoose` for gaps, `InsetUnitSm`/
+  `InsetUnitMd`/`InsetUnitLg`/`InsetUnitXL` for insets — rather than a bare
+  count. This is glimmer's mirror of garnish's advisory, ratcheted
+  `named-spacing` rule: a per-file `namedSpacingBacklog` of finding counts is
+  shrink-only — a new file, a risen count, or a stale entry fails, and
+  converting a file's sites to role names drops its entry.
+- **`TestSpacingConstantsAreThemed`** (`spacing_conformance_test.go`) —
+  every spacing-named const, var, `:=` local or keyed struct field in the
+  widget packages must resolve through the `Space` grid (a role name or a
+  `...Units` multiple), unless the line marks it deliberately fixed with
+  `// conformance:ignore custom-spacing <reason>` — the glimmer side of
+  garnish's widened `custom-spacing` rule. No backlog: a finding is fixed or
+  marked, never listed.
+- **`TestBuildLayoutGapsAreTokens`**
+  (`build_hygiene_conformance_test.go`) — a layout gap in a `.glimmer.go`
+  `Build()` — `NewVerticalLayout` / `NewHorizontalLayout`, and, widened,
+  `NewWrapLayout` and `NewGridLayout`'s gap arguments — must resolve through
+  `Space`; a bare numeric literal (0 and 1 stay allowed as the no-gap and
+  hairline sentinels) is the same magic number `custom-spacing` flags
+  anywhere else, and `.glimmer.go` files are skipped by that rule.
+  `layoutGapBacklog` grandfathers the pre-existing debt, shrink-only.
+
+### Variant gate
+
+A fourth sibling gate, **`TestVariantConformance`**
+(`variant_conformance_test.go`), reads the live catalog registry rather
+than source: every designer-facing widget needs at least one built-in variant,
+every variant's `InspectorFields` must resolve to specs its base registers, no
+override may pin a `Fields` member, and every `Style` spec must be surfaced by
+some variant (or by a variant with empty `InspectorFields`, meaning "show
+all"). Its `variantBacklog` follows the same shrink-only rule as the two above:
+a failing widget that is not listed fails, and a listed widget that now
+conforms (or no longer exists) fails as stale, so the sweep that fixes a widget
+deletes its line. The rules are the pure function `variantProblems`,
+unit-tested with synthetic variants, so a variant naming an unknown inspector
+field is rejected without touching the registry. The rule itself is stated in
+[Variants & styles](variants-and-styles.md).
+
+### Catalog signal gate
+
+A sibling gate, **TestCatalogSignalsConformance**
+(catalog_signals_conformance_test.go), reads the live catalog registry
+rather than source: every `Signals` entry must name a `Subscribe<Name>`
+method that exists on the widget its `New` factory builds, every `Outputs`
+`Subscribe`/`Accessor` name must be a real method, and every `Methods` entry
+must exist with a matching parameter count. A designer wire emits
+`Subscribe<Name>` into generated Go, so a phantom name is a compile error in
+generated code. It has no backlog: a new mismatch must be fixed, not listed.
+
+### Glyph gate
+
+A sixth sibling gate, **`TestGlyphConformance`**
+(`glyph_conformance_test.go`), checks that no string literal in shipped Go
+source holds a character the bundled UI font (Geist Sans) cannot draw.
+glimmer never falls back to another font within a run, so a rune the face has
+no glyph for is drawn as the missing-glyph box ("tofu") — it has already
+shipped three times (a `"✉"` avatar, a `"▾"` menu button, `+`/`-` text where
+an icon exists), and layout-comparing tests cannot catch it. The scan parses
+every non-test `.go` file (including `.glimmer.go`) outside `cmd`, `docs`,
+`testdata`, `testutil` and `editors/docx`, and requires
+`font.Face.NominalGlyph` to report a glyph for every rune above U+007F. Fix a
+flagged literal with an icon (`Button.SetIconName` / `Avatar.Icon`) or with
+words. Like the gates above it is shrink-only: `glyphBacklog` maps `path:rune`
+entries to reasons, a stale entry fails the test, and entries burn down —
+never add.
+
+### Icon gates
+
+Three sibling gates lock the bundled icon set and its one resolve seam in.
+Like the gates above they scan glimmer's own source (the catalog one reads
+the registry), and all skip under `-short`:
+
+- **`TestIconNameConformance`** (`icon_conformance_test.go`) — every icon
+  name named in shipped Go source must resolve in the bundled Material
+  Symbols set: the semantic `theme.Icon*` constants and every non-empty
+  string literal at an icon site (an `IconName`-style field, a
+  composite-literal icon key, or a string argument to an icon setter). Its
+  `iconBacklog` is shrink-only, keyed `path:name` with a reason and a
+  staleness check — burn entries down by authoring the glyph or picking an
+  existing one, never add.
+- **`TestCatalogIconValuesResolve`** (`catalog_icon_conformance_test.go`) —
+  the same rule over catalog registration data, which the literal scan
+  cannot see: every `FieldIcon` default and every variant or descendant
+  override on an icon field must name a glyph in the bundled set. Its
+  `catalogIconBacklog` follows the same shrink-only idiom.
+- **`TestIconsResolveThroughTheSeam`** (`icon_seam_conformance_test.go`) —
+  one resolve seam: every icon resolution outside `theme/`, `themes/`,
+  `icons/` and `cmd/` goes through `theme.Active().ResolveIcon` or
+  `KnownIcon`, never `IconProvider.Get` to draw. Its `iconSeamBacklog` is
+  keyed by file path, shrink-only until each listed file adopts the seam.
+
+An unknown name is not a gap: every widget draws the missing-icon glyph
+(`theme.IconMissing`) in the same slot, so the gates fail a miss rather than
+letting it ship silently. The rule is stated in [Icons](icons.md).
+
+### GPU texture gate
+
+A seventh sibling gate, **`TestGPUTextureConformance`**
+(`gpu_texture_conformance_test.go`), enforces the GPU texture rule: every
+glimmer render target is an unmanaged ebiten image, and `gpu/texture.go` is
+the only file that creates one. The scan parses every non-test `.go` file
+outside `cmd`, `docs`, `web`, `testdata` and `.github`, resolves each file's
+own import of `github.com/hajimehoshi/ebiten/v2` (it may be renamed), and
+fails any call to `NewImage`, `NewImageWithOptions`, `NewImageFromImage` or
+`NewImageFromImageWithOptions` unless the file is `gpu/texture.go` — a
+managed image created elsewhere shares an atlas page that can grow to 1 GB.
+It also fails a `NewRenderTarget` whose body is not an unmanaged
+`NewImageOptions` composite literal. It has no backlog: nothing is
+grandfathered. Its scan function is unit-tested on two small sources — one
+calling `ebiten.NewImage` under a renamed import (flagged), one calling
+`gpu.NewRenderTarget` (clean).
+
+The `texture budget` scenario in `cmd/gpu-parity` builds the measured garnish
+layer mix onto a 1920 x 1009 layer and fails when `ebiten.ReadDebugInfo`
+reports more than 4 x pow2(w) x pow2(h) per layer plus 128 MiB for the
+stencil buffer and the source page; like the rest of the harness, it needs a
+display and runs via `GLIMMER_GPU_PARITY=1 go test ./tests -run TestGPUParity`.
+
+The `large rounded` scene in `cmd/gpu-parity` paints a half-transparent fill, a two-rounded-corners fill and width-1 and width-2 frame rings at split size on a 640 x 400 target and holds the GPU split render to the CPU single-path render within the harness's arc tolerance, with the frame rings asserted exact.
+
+### Text-role gate
+
+An eighth sibling gate, **`TestUITextReadsARole`**
+(`type_conformance_test.go`), enforces that every piece of UI text reads a
+theme text role ([Contributing](contributing.md#styling-rules-for-widget-code),
+[Text units](text-units.md)). It parses every non-test `.go` file under the
+repository root and reports `path:line: rule: message` for four rules:
+
+- `scaled-text` — a call to `render.DrawUITextScaled`,
+  `DrawUITextBoldScaled`, `MeasureUITextScaled`, `UICaretOffsets`,
+  `UILineHeightAtScale`, `UIBaselineAtScale`, `MainLineHeightAtScale`,
+  `MainBaselineAtScale`, `MeasureTextWidthScaled` or `BaseEm`. A size
+  constant such as `flowCountScale` is caught here, at its use.
+- `raw-font-size` — a `render.TextAttr` composite literal whose `FontSize`
+  or `EmPx` is not a selector ending in `.FontSize` (a `theme.TextStyle`'s
+  size): a literal, a constant, arithmetic or `render.BasicTextHeight` fails.
+- `size-constant` — a `const` with a Font / Text / Title / Label word whose
+  name ends in `Size` or `Scale`, with a numeric initialiser
+  (`clockHaloRingScale` is geometry and passes).
+- `mono-reference-text` — a call to `render.DrawBasicText` or
+  `render.MeasureTextWidth` (the monospace reference face).
+
+Excluded are the type system itself (`render/`, `canvas/`, `gpu/`, `theme/`,
+`themes/`), tools and harnesses (`cmd/`, `scenes/`, `tests/`, `testutil/`,
+`headless-render/`, `imagediff/`, `examples/`) and `editors/` except its
+chrome files (`chrome_type.go`, `completion_popup.go`, `find.go`,
+`hover_popup.go`): the rest of `editors/` is the document scale, 1.25 × the
+Body em, which reaches the scaled API by design. A line carrying
+`// conformance:ignore <rule> <reason>` (same line or the line above) is
+skipped for that rule; a directive with no reason is not honoured. Like the
+gates above it is shrink-only: `typeBacklog` maps `path:rule` keys to
+reasons, a listed finding passes, an entry with no finding fails as stale
+("remove it"), and entries burn down — never add one to pass a new widget.
+`TestUITextReadsARoleFlags` runs the checker over in-memory fixtures for
+every flagged and not-flagged case.
+
+#### A note on scope
+
+glimmer's own conformance test checks only the **structural doc/invariant**
+convention above. The *widget-styling* gates — `raw-color` (Blocking),
+`magic-geometry` (Blocking), `custom-spacing` (a literal where
+`Space(mult)` belongs, now widened to the spacing scale: it also flags a
+spacing-named constant that bypasses the `Space` grid without a
+deliberately-fixed mark; Blocking), `named-spacing` (a `Space(<literal>)`
+layout gap or container inset that should carry the role name for its
+units; Advisory, ratcheted per-file so it only burns down),
+`state-layer-opacity` (a bare number where
+a `render` constant belongs; Blocking), `single-active-signal` (a checked or
+selected state painting a fill plus an outline or ring on the same rect;
+Blocking), `hand-drawing` (direct painting in a host widget or page:
+`render.Draw*`, `vector.*` and ebiten paint methods; Blocking) and
+`child-host-contract` (a container overriding some but not all of
+`AddChild` / `InsertChild` / `RemoveChild`; Blocking), `single-primary` (more
+than one Filled button in a container; Advisory), `action-run` (three or more
+labelled, contained buttons side by side; Advisory), `icon-first-action` (a
+labelled button whose verb the host's vocabulary maps to an icon, in dense
+chrome; Advisory), `icon-needs-label` (an icon-only button whose glyph the
+vocabulary does not know; Advisory), `icon-button-tooltip` (an icon-only
+button with no `Tooltip`; Advisory) and `button-area-budget` (Filled buttons
+covering too much of a page; Advisory) — are **not** in this file. They
+live downstream in a host conformance package, because glimmer must never
+import a consumer and those shared checks are hosted where they can scan both
+framework and host source. So when contributing to glimmer, expect the
+styling rules to be enforced from a host's CI rather than from
+`conformance_test.go`. The rules themselves are stated in
+[Contributing](contributing.md).
+The six button rules walk a laid-out page rather than scan source.
+The complete list, with what each rule misses, is garnish's
+[`docs/kb/conformance/rules.md`](../../garnish/docs/kb/conformance/rules.md).
+
+### CLAUDE.md gate
+
+A sibling gate, **`TestClaudeMdIsAPointer`**
+(`claudemd_conformance_test.go`, package `glimmer_test`, at the repository
+root), keeps `CLAUDE.md` a pointer to the knowledge base. It runs under
+`-short` and fails when `CLAUDE.md` has more than 15 non-blank lines, does
+not contain `docs/kb/index.md`, names a backticked path (a token containing
+`/` or ending in `.md`, apart from `./...`) that does not exist, has a list
+item, or has more than one `# ` or more than one `## ` heading. The reason: a
+model reads CLAUDE.md first, so a rule written there forks the kb. Every rule
+lives in `docs/kb`, and CLAUDE.md only points at `docs/kb/index.md`.
+
+### Headless renders need a theme
+
+With no theme installed every token is zero, so a render succeeds and returns
+a blank image. A headless render test calls `theme.SetTheme(themes.Light())`
+first and asserts ink — pixels that differ from the image's most common
+colour. A render test without an ink assertion is a fake gate.
+
+### The CPU rasterizer is test truth
+
+Every test and every shot tool draws on `canvas.NewCPUSurface`, never on the
+GPU. GPU and CPU agreement is tested by `cmd/gpu-parity` and by the env-gated
+`TestGPUParity` in `tests/gpu_parity_test.go`, which runs only with
+`GLIMMER_GPU_PARITY=1`. For a paint bug that may depend on the backend,
+extend the parity scene instead of eyeballing the app.
+
+### Checks only get stronger
+
+When a check raises false alarms, make it more exact: judge what the built
+widget carries, and compare with what the file declares. Then fix what the
+sharper check finds. Never delete or relax a check.
+
+## The clipped-content gate
+
+`scenes/all` `TestNoSceneClipsContent` (runs under `-short`) places every
+registered scene with `scenes.Place` — the same measure-and-place path
+`scenes.Render` draws — and runs `testutil.ClippedContent` over it. That walk
+reports every visible child that extends past a visible parent on an axis the
+parent does not scroll (a parent reports scrolling through `ScrollsX` /
+`ScrollsY`). The test fails on any finding except scenes in its
+`clipsOnPurpose` allowlist: scenes that demonstrate overflow (the layout
+shrink shots), badges that hang off their anchor's corner, and Tree scenes
+whose rows the Tree scrolls itself. Each entry carries a one-line reason; fix a
+new finding at its cause (a larger canvas, `OverflowY` Auto on the tall page, a
+stretch Label) rather than adding to the list.
+
+## Running the tests
+
+The full suite, including the conformance gate:
+
+```sh
+go test ./...
+```
+
+A fast inner-loop run — the conformance test self-skips under `-short`:
+
+```sh
+go test -short ./...
+```
+
+A further check, `TestEditorsGolangBuildsForBrowser` in
+`browser_build_conformance_test.go`, vet-checks `./editors/golang/` for
+`GOOS=js GOARCH=wasm` so the Go editor stays compilable in the browser
+build. It runs only in a full `go test ./...`.
+
+CI (GitHub Actions) runs `go build`, `go test`, and `go vet` on every push and
+PR, with the conformance test joining the `go test` run automatically. Failing
+conformance fails CI; that is the enforcement gate.
+
+## What this buys you
+
+As a user, the layering is why glimmer's invariants are trustworthy: a property
+written in a doc comment isn't aspirational prose — the gate guarantees it's
+*present*, and the invariant tests guarantee representative cases *hold*. As a
+contributor, keeping the gate green is non-negotiable: a change that adds a
+stateful type without documenting its invariant, or drops a package's `doc.go`
+invariant line, will not merge.
+
+## See also
+
+- [Core widget model](core-widget-model.md) — the widget contract the
+  `testutil` fakes implement and the invariants assert over.
+- [Contributing](contributing.md) — the full set of conventions the gate (and
+  a host's downstream gate) enforces.
+- [Architecture](architecture.md) — the package graph the gate walks.
