@@ -72,7 +72,7 @@ This knowledge base is organized in three tiers. If you're new, read them in ord
 - **[Navigation](navigation.md)** — every widget's URL: the grammar, the
   router, the `Revealer` walk, and browser history.
 - **[Testing & conformance](testing-and-conformance.md)** — the test layers and the
-  conformance gate.
+  conformance gate; every gate is a named rule in the [rule index](conformance/rules.md).
 - **[Context files & requirements](context-files.md)** — how this knowledge base
   and the per-component requirements work.
 
