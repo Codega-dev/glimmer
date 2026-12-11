@@ -28,8 +28,8 @@ func TestTimelineIconMarker(t *testing.T) {
 	if dot.ID() != expectedID {
 		t.Fatalf("dot.ID = %q, want %s", dot.ID(), expectedID)
 	}
-	fill, _, onSoft := toneColors(theme.Active().Tokens, ToneSuccess)
-	expectedFill := theme.ColorValueForColor(fill)
+	_, soft, onSoft := toneColors(theme.Active().Tokens, ToneSuccess)
+	expectedFill := theme.ColorValueForColor(soft)
 	expectedOnSoft := theme.LiteralColor(onSoft)
 	if dot.Fill != expectedFill {
 		t.Fatalf("dot.Fill = %v, want %v (toneColors soft)", dot.Fill, expectedFill)

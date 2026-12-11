@@ -465,8 +465,8 @@ func (t *Timeline) buildRow(ev TimelineEvent, sfx string, now time.Time) (row *C
 		dot.Icon = ev.Icon
 		dot.Size = t.effDotSize()
 		dot.SetMinSize(dot.Size, dot.Size)
-		fill, _, onSoft := toneColors(theme.Active().Tokens, ev.Tone)
-		dot.Fill = theme.ColorValueForColor(fill)
+		_, soft, onSoft := toneColors(theme.Active().Tokens, ev.Tone)
+		dot.Fill = theme.ColorValueForColor(soft)
 		dot.TextColor = theme.LiteralColor(onSoft)
 		row.AddChild(dot)
 	} else if ev.Kind == TimelineSystem {

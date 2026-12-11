@@ -502,7 +502,9 @@ func (tt *Tree) defaultCellFor(node *TreeNode, col int) core.Widget {
 	// A row carrying supporting text renders as an Material 3 two-line list item.
 	// Built before the plain-Label path because the detail line is not an
 	// editing target — the headline stays the editable value.
-	if col == 0 && node.Detail != "" {
+	// However, when a RowIcon column is active, the RowIcon logic takes
+	// precedence so the leading icon and its tone are applied to detail rows too.
+	if col == 0 && node.Detail != "" && tt.rowIconColumn() < 0 {
 		return tt.detailCell(node, col, text)
 	}
 	lbl := NewLabel(tt.cellID(node, col), text)
@@ -537,16 +539,18 @@ func (tt *Tree) defaultCellFor(node *TreeNode, col int) core.Widget {
 					// The entry's Color is ignored here: tones only.
 					// Use the shared toneColors helper so timeline and tree rules
 					// cannot drift.
-				if e.Tone != ToneNeutral {
-					_, _, onSoft := toneColors(theme.Active().Tokens, e.Tone)
-					lbl.TextColor = theme.LiteralColor(onSoft)
-				}
+					if e.Tone != ToneNeutral {
+						_, _, onSoft := toneColors(theme.Active().Tokens, e.Tone)
+						lbl.TextColor = theme.LiteralColor(onSoft)
+					}
 					// ToneNeutral: leave TextColor zero (today's tint)
 					lbl.IconTint = true
 					lbl.IconSize = theme.Active().Tokens.Space(theme.IconUnitSm)
 				}
-				matchFound = true
-				break
+				if e.Icon != "" {
+					matchFound = true
+					break
+				}
 			}
 			if !matchFound {
 				// Fall back to node.Icon if no matching ValueIcons entry

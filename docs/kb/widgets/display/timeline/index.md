@@ -43,21 +43,20 @@ the actor's Avatar. This holds in every variant.
 
 - **Icon** (`string`): an icon name from the theme's IconProvider. When non-empty,
   the event draws an `*Avatar` marker with the given icon, filled with the tone's
-  soft colour and the glyph in its on-soft colour (both from `toneColors`). If the
-  event is a `TimelineSystem` event, the dot is shown instead.
+  soft colour and the glyph in its on-soft colour (both from `toneColors`).
+  ToneNeutral uses the toneColors Neutral pair. If the event is a
+  `TimelineSystem` event with no Icon, the dot is shown instead.
 
 - **Tone** (`Tone`): the status tone. When `Icon` is non-empty, the tone determines
   the marker's fill and glyph colour. When `Icon` is empty, `Tone` has no effect and
   the marker renders as today's initials Avatar or system dot.
 
-`ToneNeutral` (the zero value) keeps today's text-colour tint; it is ignored when
-`Icon` is empty.
-
 | Event Kind | Icon | Tone | Marker |
 |---|---|---|---|
-| `TimelineSystem` | any | any | dot (`OnSurfaceVariant`) |
-| other | non-empty | any | `*Avatar` with icon, tone-coloured fill/glyph |
+| `TimelineSystem` | empty | any | dot (`OnSurfaceVariant`) |
+| `TimelineSystem` | non-empty | any | `*Avatar` with icon, tone-coloured fill/glyph |
 | other | empty | any | initials Avatar (Tone has no effect) |
+| other | non-empty | any | `*Avatar` with icon, tone-coloured fill/glyph |
 
 ## Feed
 
