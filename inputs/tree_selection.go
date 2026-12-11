@@ -746,14 +746,22 @@ type RowActionEvent struct {
 // and publishes a RowActionEvent for col. The button an action column renders
 // calls this from its Clicked handler; all behaviour then lives in the wires a
 // consumer attaches via SubscribeRowAction, keeping the button itself free of
-// consumer concepts. No-op when node is nil.
+// consumer concepts. No-op when node is nil. The event's Cell is nil: only a
+// column's CellTemplate widget path carries one.
 func (tt *Tree) FireRowAction(col int, node *TreeNode) {
+	tt.fireRowAction(col, node, nil)
+}
+
+// fireRowAction is FireRowAction's body with the widget that fired the
+// action: cell is published as RowActionEvent.Cell, nil when the action came
+// from Go rather than a templated cell widget.
+func (tt *Tree) fireRowAction(col int, node *TreeNode, cell core.Widget) {
 	if node == nil {
 		return
 	}
 	tt.lastActionKey = tt.RowKeyOf(node)
 	tt.lastActionNode = node
-	tt.actionPub.Publish(RowActionEvent{Col: col, Row: tt.rowSnapshot(node)})
+	tt.actionPub.Publish(RowActionEvent{Col: col, Row: tt.rowSnapshot(node), Cell: cell})
 }
 
 // SubscribeRowAction registers fn to fire on every action-column button click
