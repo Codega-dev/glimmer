@@ -202,6 +202,8 @@ option.
 
 ### The conformance test
 
+Rules: `package-doc`.
+
 The top layer is `conformance_test.go` (at the repository root) — a single gate that enforces
 the *doc convention itself* across **every package in the repository**.
 `conformancePackages` walks the tree (any depth) and takes each directory that
@@ -229,6 +231,8 @@ A new package must conform at once, and adding a new stateful type to any
 package without an invariant block fails the gate — which means it fails CI.
 
 ### Composition and bindings gates
+
+Rules: `composite-declares-build`, `tree-has-source`, `build-no-receiver-assign`, `build-no-runtime-state`, `build-dialog-conventions`, `pill-candidate`.
 
 Three sibling gates in the same package enforce how composite widgets are
 authored — all are textual AST scans over the widget packages, needing no
@@ -259,6 +263,26 @@ consumer concepts:
   assignment's left-hand side is rooted at the receiver (`w.f = ...`,
   `w.f.g = ...`): children are locals with fixed ids that `wire()` resolves by
   id. Locals, fields of locals and method calls on the receiver are fine.
+- **`TestBuildNoRuntimeStateWrites`** (`build_hygiene_conformance_test.go`): a `.glimmer.go`
+  `Build()` must not write runtime-owned fields. These are `Enabled`, which goes
+  through `SetEnabled` so `applyVisualState` runs, and `IconName`, which `wire()`
+  owns. Nor may it re-assign a value the constructor already took (for example
+  Checkbox `Options` passed to `NewCheckbox` and then overwritten). Plain config
+  fields without setters (`Columns`, `Ratio`, `RowPadV`, `SortOptions`) are not
+  flagged. Backlog: `stateWriteBacklog`, shrink-only.
+- **`TestBuildDialogConventions`** (`build_hygiene_conformance_test.go`): a dialog
+  that embeds `*dialogs.Dialog` and is built as `NewX(id)` derives every child
+  id from the receiver's `ID()`, so stacked instances do not collide. A dialog
+  that holds its `*Dialog` instead of embedding it is exempt. A button action row
+  reads spacer-first (spacer, cancel, open), never spacer-between. The gate
+  reports and does not fix, because reordering changes the visual. Backlogs:
+  `dialogIDBacklog` and `actionRowBacklog`, shrink-only.
+- **`TestPillCandidateConformance`** (`pill_conformance_test.go`): an exported
+  widget whose `Draw` both measures UI text and fills a rounded rect
+  re-implements the pill (fill & label) shape that Button, Chip, Badge, Avatar
+  and Notice share. It is a duplicate-chrome candidate: compose it (a child
+  Label plus a container fill) or list it with a reason in `pillBacklog`, which
+  is shrink-only and checked for stale entries.
 
 The composition and bindings gates are shrink-only where they grandfather debt: `compositionBacklog`
 and `bindingsBacklog` map entries to reasons (`dynamic:` builders with no
@@ -268,6 +292,8 @@ the work. Never add; burn down. `compositionBacklog` was seeded on
 2026-12-08 with the 41 widgets the widened rule reported.
 
 ### Spacing gates
+
+Rules: `build-gap-token`, `named-spacing-role`, `themed-spacing-constant`.
 
 Three glimmer gates lock the [spacing scale](theme-and-tokens.md#spacing-scale)
 in — all AST scans over the widget packages, all skipping under `-short`:
@@ -299,6 +325,8 @@ in — all AST scans over the widget packages, all skipping under `-short`:
 
 ### Variant gate
 
+Rules: `variant-complete`.
+
 A fourth sibling gate, **`TestVariantConformance`**
 (`variant_conformance_test.go`), reads the live catalog registry rather
 than source: every designer-facing widget needs at least one built-in variant,
@@ -315,6 +343,8 @@ field is rejected without touching the registry. The rule itself is stated in
 
 ### Catalog signal gate
 
+Rules: `catalog-signals-resolve`, `value-input-output`.
+
 A sibling gate, **TestCatalogSignalsConformance**
 (catalog_signals_conformance_test.go), reads the live catalog registry
 rather than source: every `Signals` entry must name a `Subscribe<Name>`
@@ -324,7 +354,15 @@ must exist with a matching parameter count. A designer wire emits
 `Subscribe<Name>` into generated Go, so a phantom name is a compile error in
 generated code. It has no backlog: a new mismatch must be fixed, not listed.
 
+- **`TestValueInputsDeclareOutputs`** (`catalog_outputs_conformance_test.go`): every
+  registered `inputs` or `datetime` widget that declares Inputs declares at
+  least one Output, unless it is in `valueInputExemptions` with a reason.
+  `TestValueInputsExemptionsAreLive` fails an exemption whose widget is gone or
+  now declares Outputs.
+
 ### Glyph gate
+
+Rules: `drawable-glyph`.
 
 A sixth sibling gate, **`TestGlyphConformance`**
 (`glyph_conformance_test.go`), checks that no string literal in shipped Go
@@ -342,6 +380,8 @@ entries to reasons, a stale entry fails the test, and entries burn down —
 never add.
 
 ### Icon gates
+
+Rules: `icon-name-resolves`, `catalog-icon-resolves`, `icon-seam`.
 
 Three sibling gates lock the bundled icon set and its one resolve seam in.
 Like the gates above they scan glimmer's own source (the catalog one reads
@@ -372,6 +412,8 @@ letting it ship silently. The rule is stated in [Icons](icons.md).
 
 ### GPU texture gate
 
+Rules: `gpu-texture-owner`.
+
 A seventh sibling gate, **`TestGPUTextureConformance`**
 (`gpu_texture_conformance_test.go`), enforces the GPU texture rule: every
 glimmer render target is an unmanaged ebiten image, and `gpu/texture.go` is
@@ -396,6 +438,8 @@ display and runs via `GLIMMER_GPU_PARITY=1 go test ./tests -run TestGPUParity`.
 The `large rounded` scene in `cmd/gpu-parity` paints a half-transparent fill, a two-rounded-corners fill and width-1 and width-2 frame rings at split size on a 640 x 400 target and holds the GPU split render to the CPU single-path render within the harness's arc tolerance, with the frame rings asserted exact.
 
 ### Text-role gate
+
+Rules: `text-reads-role`.
 
 An eighth sibling gate, **`TestUITextReadsARole`**
 (`type_conformance_test.go`), enforces that every piece of UI text reads a
@@ -467,6 +511,8 @@ The complete list, with what each rule misses, is garnish's
 
 ### CLAUDE.md gate
 
+Rules: `claude-md-pointer`.
+
 A sibling gate, **`TestClaudeMdIsAPointer`**
 (`claudemd_conformance_test.go`, package `glimmer_test`, at the repository
 root), keeps `CLAUDE.md` a pointer to the knowledge base. It runs under
@@ -492,6 +538,13 @@ GPU. GPU and CPU agreement is tested by `cmd/gpu-parity` and by the env-gated
 `GLIMMER_GPU_PARITY=1`. For a paint bug that may depend on the backend,
 extend the parity scene instead of eyeballing the app.
 
+### Rule names
+
+Every gate is a named rule listed in [the rule index](conformance/rules.md);
+mci files one Conformance ticket per rule from it. The registry is
+`gateRules` in `rules_index_test.go`, and `TestGateRulesIndex` keeps the
+registry, the index and the `Rules:` lines above in step.
+
 ### Checks only get stronger
 
 When a check raises false alarms, make it more exact: judge what the built
@@ -513,6 +566,8 @@ new finding at its cause (a larger canvas, `OverflowY` Auto on the tall page, a
 stretch Label) rather than adding to the list.
 
 ## Running the tests
+
+Rules: `editors-browser-build`.
 
 The full suite, including the conformance gate:
 
