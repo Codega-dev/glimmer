@@ -94,6 +94,7 @@ type ComboOption struct {
 // **invariant:** Selected is a valid index into options (or -1 when nothing
 // is selected in single-select mode); the multi-select set is maintained
 // separately in the unexported selection field.
+// **invariant:** optionValues is nil or as long as options.
 type ComboBox struct {
 	*core.BaseWidget
 
@@ -357,6 +358,34 @@ func (c *ComboBox) SetOptionPairs(pairs []ComboOption) {
 	}
 	c.selectedVals = nil
 	c.Repaint()
+}
+
+// SetOptionValues gives the current options machine values, one per option
+// in order: the combo then shows Options and Value() returns the matching
+// value, as with SetOptionPairs. A list whose length differs from Options
+// clears the mapping (labels are values again). Call it after SetOptions;
+// SetOptions clears it.
+func (c *ComboBox) SetOptionValues(vals []string) {
+	if len(vals) == len(c.options) {
+		c.optionValues = append([]string(nil), vals...)
+	} else {
+		c.optionValues = nil
+	}
+	if c.committedValue != "" {
+		c.Selected = c.indexOfValue(c.committedValue)
+	}
+	c.Repaint()
+}
+
+// OptionValues returns a copy of the option values, or nil when labels are
+// values.
+func (c *ComboBox) OptionValues() []string {
+	if len(c.optionValues) == 0 {
+		return nil
+	}
+	out := make([]string, len(c.optionValues))
+	copy(out, c.optionValues)
+	return out
 }
 
 // optionStyle is an option's Icon / Tone / Chip as stored by SetOptionPairs.
