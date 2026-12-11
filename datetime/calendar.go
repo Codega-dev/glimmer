@@ -493,7 +493,7 @@ func (c *Calendar) drawDayGrid(layer canvas.Surface, alpha float64) {
 	}
 	// Layout the grid.
 	cells := c.gridCells()
-	now := DateOnly(clock.Now().In(c.display.Location()))
+	now := c.todayFor()
 	for i, gc := range cells {
 		col := startCol + (i % 7)
 		row := i / 7
@@ -1077,6 +1077,12 @@ func (c *Calendar) isSelected(d time.Time) bool {
 }
 
 // ── Internal helpers ───────────────────────────────────────────────────
+
+// todayFor is the day the today ring marks: the clock's day in the
+// displayed month's location.
+func (c *Calendar) todayFor() time.Time {
+	return DateOnly(clock.Now().In(c.display.Location()))
+}
 
 func firstOfMonth(t time.Time) time.Time {
 	loc := t.Location()
