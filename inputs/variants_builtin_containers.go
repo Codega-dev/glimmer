@@ -38,7 +38,7 @@ func registerStepperVariants() {
 			{Field: "Orientation", Value: StepperHorizontal},
 			{Field: "AlternativeLabel", Value: false},
 		},
-		InspectorFields: []string{"NonLinear"},
+		InspectorFields: []string{"NonLinear", "CompletedThrough"},
 	})
 	catalog.RegisterBuiltinVariant(catalog.Variant{
 		Base:    "Stepper",
@@ -48,7 +48,7 @@ func registerStepperVariants() {
 			{Field: "Orientation", Value: StepperVertical},
 		},
 		// AlternativeLabel is horizontal-only, so it is left out deliberately.
-		InspectorFields: []string{"NonLinear", "RailWidth"},
+		InspectorFields: []string{"NonLinear", "RailWidth", "CompletedThrough"},
 	})
 	catalog.RegisterBuiltinVariant(catalog.Variant{
 		Base:    "Stepper",
@@ -58,7 +58,7 @@ func registerStepperVariants() {
 			{Field: "Orientation", Value: StepperHorizontal},
 			{Field: "AlternativeLabel", Value: true},
 		},
-		InspectorFields: []string{"NonLinear"},
+		InspectorFields: []string{"NonLinear", "CompletedThrough"},
 	})
 	catalog.RegisterBuiltinVariant(catalog.Variant{
 		Base:    "Stepper",
@@ -67,7 +67,7 @@ func registerStepperVariants() {
 		FieldOverrides: []catalog.FieldOverride{
 			{Field: "NonLinear", Value: true},
 		},
-		InspectorFields: []string{"Orientation", "AlternativeLabel"},
+		InspectorFields: []string{"Orientation", "AlternativeLabel", "CompletedThrough"},
 	})
 }
 
