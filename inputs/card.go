@@ -106,6 +106,10 @@ type Card struct {
 	// lastLeading is whether the layouts lastGap built were the leading
 	// arrangement (a row of the leading widget and the stack).
 	lastLeading bool
+	// cardLayout is the non-leading slot layout, installed by apply on the
+	// first non-leading pass and kept: it delegates to a VerticalLayout while
+	// no media bleeds and runs the full-bleed geometry itself otherwise.
+	cardLayout *cardLayout
 
 	clicked core.Publisher[struct{}]
 
@@ -157,10 +161,60 @@ func (c *Card) SetCardVariant(v CardVariant) {
 }
 
 // SetMedia puts a widget in the leading media band — usually an Image. Pass nil
-// to clear it.
+// to clear it. A widget that leaves the slot while bleeding has its corner
+// radii reset — the band is the card's only full-bleed treatment.
 func (c *Card) SetMedia(w core.Widget) {
+	if old, ok := c.media.(cornerRadiiSetter); ok {
+		old.SetCornerRadii(render.Corners{})
+	}
 	c.media = w
 	c.rebuild()
+}
+
+// cornerRadiiSetter is implemented by widgets whose painting can be clipped to
+// per-corner radii (Image). Only such a widget's media band bleeds.
+type cornerRadiiSetter interface {
+	SetCornerRadii(render.Corners)
+}
+
+// mediaBleeds reports whether the card's media band spans the full card width
+// at the top: the slot holds a corner-radii widget, there is no leading widget
+// taking the row, the media is visible, and no scrollbar eats the gutter the
+// band would bleed into.
+func (c *Card) mediaBleeds() bool {
+	if c.leading != nil || c.media == nil {
+		return false
+	}
+	if !c.media.Base().IsVisible() {
+		return false
+	}
+	if _, ok := c.media.(cornerRadiiSetter); !ok {
+		return false
+	}
+	return !c.scroll.showX && !c.scroll.showY
+}
+
+// syncMediaRadii points the media band's corner radii at the card's shape: a
+// bleeding band takes the card's top corners, and the bottom ones too when it
+// is the only visible slot (the band is then the whole card). Square
+// otherwise. Media that cannot clip is left alone.
+func (c *Card) syncMediaRadii() {
+	m, ok := c.media.(cornerRadiiSetter)
+	if !ok {
+		return
+	}
+	if !c.mediaBleeds() {
+		m.SetCornerRadii(render.Corners{})
+		return
+	}
+	b := c.Bounds()
+	radius := theme.ShapeRadius(c.Shape(), b.W, b.H)
+	radii := render.Corners{TL: radius, TR: radius}
+	if len(core.VisibleChildren(c.Children())) == 1 {
+		radii.BR = radius
+		radii.BL = radius
+	}
+	m.SetCornerRadii(radii)
 }
 
 // SetHeadline sets the card's title line. An empty string removes it.
@@ -442,7 +496,16 @@ func (c *Card) apply() {
 			c.stack.SetLayout(layout.NewVerticalLayout(gap))
 			c.stack.SetLayoutCrossAlign(core.AlignStretch)
 		} else {
-			c.SetLayout(layout.NewVerticalLayout(gap))
+			if c.cardLayout == nil {
+				c.cardLayout = &cardLayout{
+					card:       c,
+					crossAlign: core.AlignStretch,
+					vl:         layout.NewVerticalLayout(gap),
+				}
+			} else {
+				c.cardLayout.vl.Spacing = gap
+			}
+			c.SetLayout(c.cardLayout)
 		}
 	}
 
@@ -494,4 +557,101 @@ func (c *Card) effBorderWidth() theme.DimValue {
 	}
 	c.apply()
 	return c.Container.effBorderWidth()
+}
+
+// cardLayout is the card's non-leading slot layout. While no media band bleeds
+// it is exactly a VerticalLayout — every call delegates, spacing = the card
+// gap. With a bleeding band the first slot spans the card's full width at the
+// top, eating the padding on every side but the bottom (the media widget
+// clips it to the card's top corners itself), and the remaining slots stack
+// below it inside the padding — the gap between them, none above the first.
+type cardLayout struct {
+	card *Card
+	vl   *layout.VerticalLayout
+	// crossAlign mirrors the delegated layout's alignment and is honoured by
+	// the bleed path's cross placement (AlignStretch, the default, is what
+	// NewCard sets).
+	crossAlign core.Align
+}
+
+// SetCrossAlign forwards to the delegated VerticalLayout and is stored for the
+// bleed path (core.CrossAlignSetter).
+func (cl *cardLayout) SetCrossAlign(align core.Align) {
+	cl.crossAlign = align
+	cl.vl.SetCrossAlign(align)
+}
+
+// Padding is zero: the card's padding is already deducted from the constraints
+// and area the engine receives, and the bleed path re-adds it to span the band.
+func (cl *cardLayout) Padding() render.Box { return render.Box{} }
+
+func (cl *cardLayout) Measure(children []core.Widget, c render.Constraints) render.Size {
+	if !cl.card.mediaBleeds() {
+		return cl.vl.Measure(children, c)
+	}
+	pad := cl.card.EffectivePadding()
+	// The band is measured at the width the card itself takes, padding
+	// included; every slot still reports its width at the plain inner
+	// constraint, as the delegated VerticalLayout would.
+	mb := c
+	if c.MaxW > 0 {
+		mb.MaxW = c.MaxW + pad.Left + pad.Right
+	}
+	mh := cl.card.media.Measure(mb).H
+	w, restH, nRest := 0, 0, 0
+	for _, ch := range children {
+		sz := ch.Measure(c)
+		if sz.W > w {
+			w = sz.W
+		}
+		if ch == cl.card.media {
+			continue
+		}
+		restH += sz.H
+		nRest++
+	}
+	if nRest > 1 {
+		restH += cl.vl.Spacing * (nRest - 1)
+	}
+	return render.Size{W: w, H: mh + restH}
+}
+
+func (cl *cardLayout) MinSize(children []core.Widget) render.Size {
+	if !cl.card.mediaBleeds() {
+		return cl.vl.MinSize(children)
+	}
+	// The bleed drops the gap that sat above the first non-media slot.
+	sz := cl.vl.MinSize(children)
+	if len(children) > 1 {
+		sz.H -= cl.vl.Spacing
+	}
+	return sz
+}
+
+func (cl *cardLayout) Arrange(children []core.Widget, area render.Rect) {
+	cl.card.syncMediaRadii()
+	if !cl.card.mediaBleeds() {
+		cl.vl.Arrange(children, area)
+		return
+	}
+	pad := cl.card.EffectivePadding()
+	gap := cl.vl.Spacing
+	mw := area.W + pad.Left + pad.Right
+	mh := cl.card.media.Measure(render.Constraints{MaxW: mw, MaxH: area.H}).H
+	cl.card.media.Layout(render.Rect{
+		X: area.X - pad.Left,
+		Y: area.Y - pad.Top,
+		W: mw,
+		H: mh,
+	})
+	y := area.Y + mh
+	for _, ch := range children {
+		if ch == cl.card.media {
+			continue
+		}
+		sz := ch.Measure(render.Constraints{MaxW: area.W, MaxH: area.H})
+		offX, spanW := core.ApplyAlignCross(sz.W, area.W, ch.Base().Hints.Max.W, cl.crossAlign)
+		ch.Layout(render.Rect{X: area.X + offX, Y: y, W: spanW, H: sz.H})
+		y += sz.H + gap
+	}
 }
