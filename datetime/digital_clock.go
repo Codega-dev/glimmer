@@ -178,8 +178,7 @@ func scrolledColumnWidth(g *inputs.ButtonGroup) int {
 	if g.Len() == 0 {
 		return 0
 	}
-	tok := theme.Active().Tokens
-	return g.Measure(render.Constraints{}).W + tok.ScrollbarGutter(tok.Space(theme.ScrollbarUnits))
+	return g.Measure(render.Constraints{}).W + theme.Active().Tokens.Space(theme.ScrollbarUnits)
 }
 
 // revealRow scrolls scroller so the selected row idx of g is centred in the
