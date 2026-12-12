@@ -2,6 +2,7 @@ package inputs
 
 import (
 	"fmt"
+	"github.com/ricochet2200/glimmer/clock"
 	"time"
 
 	"github.com/ricochet2200/glimmer/canvas"
@@ -573,14 +574,14 @@ func (n *NotificationList) MarkRead(ev RowActivated) {
 	}
 	key := n.tree.RowKeyOf(ev.Node)
 	if w := n.writer(); w != nil && key != "" {
-		if err := w.UpdateNotification(key, map[string]any{n.ReadField: time.Now()}); err != nil {
+		if err := w.UpdateNotification(key, map[string]any{n.ReadField: clock.Now()}); err != nil {
 			return
 		}
 		n.markedRead.Publish(ev)
 		// The source's ChangeUpdate broadcast carries the new state back
 		// into the row; nothing is flipped locally on top of the write.
 	} else {
-		setRecordField(ev.Node, n.ReadField, time.Now())
+		setRecordField(ev.Node, n.ReadField, clock.Now())
 		n.markedRead.Publish(ev)
 		n.tree.Refresh()
 		n.tree.Repaint()
@@ -597,11 +598,11 @@ func (n *NotificationList) Dismiss(ev RowActivated) {
 	}
 	key := n.tree.RowKeyOf(ev.Node)
 	if w := n.writer(); w != nil && key != "" {
-		if err := w.UpdateNotification(key, map[string]any{n.DismissedField: time.Now()}); err != nil {
+		if err := w.UpdateNotification(key, map[string]any{n.DismissedField: clock.Now()}); err != nil {
 			return
 		}
 	} else {
-		setRecordField(ev.Node, n.DismissedField, time.Now())
+		setRecordField(ev.Node, n.DismissedField, clock.Now())
 	}
 	n.dismissed.Publish(ev)
 	n.closedSig.Publish(struct{}{})
@@ -772,7 +773,7 @@ func (n *NotificationList) bodyCell(node *TreeNode) core.Widget {
 	}
 
 	if t, ok := notificationTime(node.Record[n.TimeField]); ok {
-		stamp := NewLabel(base+".time", formatRelativeTime(time.Now(), t))
+		stamp := NewLabel(base+".time", formatRelativeTime(clock.Now(), t))
 		stamp.TextColor = n.effSecondaryText()
 		row.AddChild(stamp)
 		rl.meta = append(rl.meta, stamp)

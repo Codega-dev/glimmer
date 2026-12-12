@@ -1,6 +1,7 @@
 package charts
 
 import (
+	"github.com/ricochet2200/glimmer/clock"
 	"time"
 
 	"github.com/ricochet2200/glimmer/core"
@@ -118,7 +119,7 @@ func (p *TimeSpanPicker) Span() time.Duration {
 
 // Range resolves the selected span against the current clock.
 func (p *TimeSpanPicker) Range() data.Range {
-	now := time.Now()
+	now := clock.Now()
 	return data.Range{Start: now.Add(-p.Span()), End: now}
 }
 

@@ -149,11 +149,9 @@ scenes on Windows were byte-identical, and the same code cross-compiled for
 Linux and run under WSL produced byte-identical PNGs (fonts are embedded,
 the rasteriser is pure Go). A full run takes about 8 seconds.
 
-Two things are not deterministic by construction and get dimension-only
-checks (logged, never pixel-compared), listed in `dateDependentPrefixes`:
-scenes whose widgets read the wall clock (the calendar today-ring, the
-notification-list relative stamps, the time-range picker's clock-resolved
-span). The entry list shrinks when the widgets gain a settable clock.
+Scenes render under a pinned clock (`scenes.Render` and `scenes.Place`
+pin `clock` to 2026-05-28 12:00 UTC), so no scene is exempt from the
+exact comparison.
 
 `identicalBacklog` (`"a|b"` keys, names sorted) and `edgeBacklog` (scene
 name to reason) follow the same shrink-only idiom as the conformance
@@ -508,6 +506,25 @@ styling rules to be enforced from a host's CI rather than from
 The six button rules walk a laid-out page rather than scan source.
 The complete list, with what each rule misses, is garnish's
 [`docs/kb/conformance/rules.md`](../../garnish/docs/kb/conformance/rules.md).
+
+### Clock gate
+
+Rules: `widget-reads-clock`.
+
+A sibling gate, **`TestWidgetCodeReadsTheClock`**
+(`clock_conformance_test.go`, package `glimmer_test`, at the repository
+root), enforces that widget code never reads the wall clock directly:
+every non-test `.go` file under the ten widget packages (`charts`,
+`datetime`, `dialogs`, `dock`, `editors`, `files`, `graphs`, `inputs`,
+`menus`, `uml`), recursively and skipping `testdata`, reads `clock.Now()`
+(`github.com/ricochet2200/glimmer/clock`) instead. Any selector
+`time.Now`, `time.Since` or `time.Until` — called or not, and through a
+renamed `time` import — fails one line per finding. `dispatch`, `dnd` and
+`data` are out of scope: input event stamps and cache ages, not widget
+code. The gate has no backlog and no ignore directive; there is nothing
+to grandfather. `TestWallClockReadsFlags` unit-tests the scan
+(`wallClockReads`) on in-memory sources for every flagged and
+not-flagged case.
 
 ### CLAUDE.md gate
 

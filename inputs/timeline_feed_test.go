@@ -8,6 +8,7 @@ import (
 
 	"github.com/ricochet2200/glimmer/canvas"
 	"github.com/ricochet2200/glimmer/catalog"
+	"github.com/ricochet2200/glimmer/clock"
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
@@ -43,10 +44,10 @@ func forFeedThemes(t *testing.T, fn func(t *testing.T, tok theme.Tokens)) {
 		tok.UITextStyles[theme.UITextStyleLabel] = theme.TextStyle{Rem: 0.8125, FontSize: 15, LineHeight: 19}
 		tok.UITextStyles[theme.UITextStyleCaption] = theme.TextStyle{Rem: 0.75, FontSize: 14, LineHeight: 18}
 		t.Run(name, func(t *testing.T) {
-			prev, prevNow := theme.Active(), timelineNow
+			prev := theme.Active()
 			theme.SetTheme(&theme.Theme{Tokens: tok})
-			timelineNow = func() time.Time { return feedNow }
-			t.Cleanup(func() { theme.SetTheme(prev); timelineNow = prevNow })
+			t.Cleanup(clock.Set(clock.Fixed(feedNow)))
+			t.Cleanup(func() { theme.SetTheme(prev) })
 			fn(t, theme.Active().Tokens)
 		})
 	}

@@ -1,6 +1,7 @@
 package inputs
 
 import (
+	"github.com/ricochet2200/glimmer/clock"
 	"time"
 
 	"github.com/ricochet2200/glimmer/dnd"
@@ -31,7 +32,7 @@ var _ dnd.DragHoverObserver = (*TabView)(nil)
 // leaving the strip clears it.
 func (tv *TabView) OnDragHover(at render.Point, _ string, when time.Time) {
 	if when.IsZero() {
-		when = time.Now()
+		when = clock.Now()
 	}
 	idx := tv.dragHoverTabAt(at)
 	if idx < 0 || idx == tv.group.Active() {

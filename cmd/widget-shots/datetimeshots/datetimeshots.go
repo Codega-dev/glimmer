@@ -112,7 +112,7 @@ func shotCalendarDay() Shot {
 	return Shot{
 		Name: "calendar-day", W: 360, H: 340,
 		Desc:   "Default Calendar showing the day grid for May 2026 with no selection. Header strip shows 'May 2026' between < > chevrons; day-of-week row reads 'S M T W T F S' (LocaleEnglishUS, Sunday first); 6 fixed week rows so the grid height is stable across months.",
-		Expect: "Rounded surface paper with the header strip on top, a faint day-of-week row, and a 7×6 day grid. May 1 sits in the Friday column (6th from left). No cell is selected; the today cell (May 28 — Friday of week 5) has a Primary-toned outline ring but no fill.",
+		Expect: "Rounded surface paper with the header strip on top, a faint day-of-week row, and a 7×6 day grid. May 1 sits in the Friday column (6th from left). No cell is selected; the today cell (May 28 — Thursday of week 5) has a Primary-toned outline ring but no fill.",
 		Make: func() core.Widget {
 			c := datetime.NewCalendar("cal-day")
 			c.SetDisplay(fixedReference)
@@ -608,7 +608,6 @@ func newToolbarScene(id string, v datetime.Range, open bool) core.Widget {
 	d.AttachPopupLayer(popup.NewLayer())
 	dispatch.SetActiveDispatcher(d)
 	p := datetime.NewDateRangePicker(id).WithMode(datetime.Toolbar)
-	p.Now = func() time.Time { return toolbarNow }
 	p.SetValue(v)
 	s := &toolbarScene{BaseWidget: core.NewBaseWidget(id + "-scene"), p: p, open: open,
 		w: dateRangePickerCanvasW, h: dateRangePickerCanvasH}
@@ -621,7 +620,7 @@ func shotDateRangeToolbar() Shot {
 	return Shot{
 		Name: "daterange-toolbar", W: dateRangePickerCanvasW, H: dateRangePickerCanvasH,
 		Desc:   "DateRangePicker in Toolbar mode, closed. value = Last 30 days at a fixed now of Nov 27 2026.",
-		Expect: "An Outlined Small button: a calendar icon, the label \"Last 30 days\" and a trailing expand chevron.",
+		Expect: "An Outlined Small button: a calendar icon, the label \"Oct 29 – Nov 27, 2026\" (no preset matches the pinned clock, so the trigger falls back to the range's dates) and a trailing expand chevron.",
 		Make: func() core.Widget {
 			return newToolbarScene("drtb", datetime.ShortcutLast30Days().Range(toolbarNow), false)
 		},
@@ -632,7 +631,7 @@ func shotDateRangeToolbarOpen() Shot {
 	return Shot{
 		Name: "daterange-toolbar-open", W: dateRangePickerCanvasW, H: dateRangePickerCanvasH,
 		Desc:   "DateRangePicker in Toolbar mode with its popover open on Last 30 days (Oct 29 – Nov 27 2026).",
-		Expect: "The trigger with a popover a Space(1) below it: a vertical preset rail (Last 30 days active), a divider, two calendars with the range washed, a full-width divider, then the muted summary \"Oct 29 – Nov 27, 2026 · 30 days\" with Cancel (text) and Apply (filled) at the trailing side.",
+		Expect: "The trigger with a popover a Space(1) below it: a vertical preset rail (Custom range… active — no preset matches the pinned clock), a divider, two calendars with the range washed, a full-width divider, then the muted summary \"Oct 29 – Nov 27, 2026 · 30 days\" with Cancel (text) and Apply (filled) at the trailing side.",
 		Make: func() core.Widget {
 			return newToolbarScene("drtbo", datetime.ShortcutLast30Days().Range(toolbarNow), true)
 		},

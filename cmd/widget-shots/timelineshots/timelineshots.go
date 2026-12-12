@@ -15,6 +15,7 @@ package timelineshots
 import (
 	"time"
 
+	"github.com/ricochet2200/glimmer/clock"
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/inputs"
 )
@@ -32,7 +33,7 @@ type Shot struct {
 func (s Shot) MakeWidget() core.Widget { return s.Make() }
 
 // ago is the unix time h hours before now.
-func ago(h int) int64 { return time.Now().Add(-time.Duration(h) * time.Hour).Unix() }
+func ago(h int) int64 { return clock.Now().Add(-time.Duration(h) * time.Hour).Unix() }
 
 // feedEvents are the sheet's four events: a comment with a body, a system
 // event (the dot), a transition, and a comment from the previous day.

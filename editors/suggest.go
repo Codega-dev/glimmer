@@ -1,7 +1,7 @@
 package editors
 
 import (
-	"time"
+	"github.com/ricochet2200/glimmer/clock"
 
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
@@ -29,7 +29,7 @@ const (
 )
 
 // suggestNow is one gesture's provenance timestamp.
-func suggestNow() int64 { return time.Now().Unix() }
+func suggestNow() int64 { return clock.Now().Unix() }
 
 // suggestSpan is one leaf's intersection with a suggestion range.
 type suggestSpan struct {

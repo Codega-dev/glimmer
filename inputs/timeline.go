@@ -1,6 +1,7 @@
 package inputs
 
 import (
+	"github.com/ricochet2200/glimmer/clock"
 	"image"
 	"strconv"
 	"strings"
@@ -89,10 +90,6 @@ func eventLineText(ev TimelineEvent) string {
 	}
 	return strings.Join(parts, " ")
 }
-
-// timelineNow is the clock relative times and day groups read; package tests
-// replace it.
-var timelineNow = time.Now
 
 // feedRelativeTime renders t against now: "just now" under a minute, "Nm ago"
 // under an hour, "Nh ago" under a day, "Nd ago" under a week, else the date
@@ -416,7 +413,7 @@ func (t *Timeline) rebuild() {
 		t.RemoveChild(ch)
 	}
 	t.feedRows = nil
-	now := timelineNow()
+	now := clock.Now()
 	feed := t.variant == TimelineFeed
 	var group time.Time // the day of the group in progress; zero before any
 	headerBefore := false

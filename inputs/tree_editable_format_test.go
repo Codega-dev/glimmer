@@ -23,7 +23,7 @@ const (
 func editableFormatTree(t *testing.T, mode string) (*Tree, *TreeNode) {
 	t.Helper()
 	tt := NewTree("editablefmt-" + mode)
-	fixTreeNow(tt, treeTimeNow())
+	fixTreeNow(t, treeTimeNow())
 	tt.HideRoot = true
 	cols := []TreeColumn{
 		{Title: "Name"},

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/ricochet2200/glimmer/catalog"
+	"github.com/ricochet2200/glimmer/clock"
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/inputs"
 )
@@ -136,7 +137,7 @@ func mixedFeed(now time.Time) []map[string]any {
 // first page.
 func bindFeed(id string) *inputs.NotificationList {
 	n := inputs.NewNotificationList(id)
-	items := mixedFeed(time.Now())
+	items := mixedFeed(clock.Now())
 	n.SetSource(&inputs.SliceSource[map[string]any]{
 		Items: items,
 		Key:   func(m map[string]any) inputs.RowKey { return feedRow(m).Key },

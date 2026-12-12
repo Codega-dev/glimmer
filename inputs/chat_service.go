@@ -3,6 +3,7 @@ package inputs
 import (
 	"context"
 	"errors"
+	"github.com/ricochet2200/glimmer/clock"
 	"sync/atomic"
 	"time"
 )
@@ -100,11 +101,11 @@ type serviceTurn struct {
 
 // touch records chunk activity now. Safe for the service goroutine: the
 // sink wrapper calls it off the UI goroutine.
-func (t *serviceTurn) touch() { t.lastChunk.Store(time.Now().UnixNano()) }
+func (t *serviceTurn) touch() { t.lastChunk.Store(clock.Now().UnixNano()) }
 
 // idleSince reports how long the turn has gone without a chunk.
 func (t *serviceTurn) idleSince() time.Duration {
-	return time.Since(time.Unix(0, t.lastChunk.Load()))
+	return clock.Now().Sub(time.Unix(0, t.lastChunk.Load()))
 }
 
 // runService drives one submission through svc: it echoes the user turn

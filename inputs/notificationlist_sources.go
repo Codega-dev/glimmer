@@ -2,7 +2,7 @@ package inputs
 
 import (
 	"fmt"
-	"time"
+	"github.com/ricochet2200/glimmer/clock"
 
 	"github.com/ricochet2200/glimmer/catalog"
 	"github.com/ricochet2200/glimmer/core"
@@ -99,7 +99,7 @@ func (n *NotificationList) rowFromData(key string, nd NoticeData, kind noticeKin
 		noticeKindKey:      kind,
 	}
 	if !nd.Unread {
-		rec[n.ReadField] = time.Now()
+		rec[n.ReadField] = clock.Now()
 	}
 	if widget != nil {
 		rec[noticeWidgetKey] = widget

@@ -2,6 +2,7 @@ package inputs
 
 import (
 	"fmt"
+	"github.com/ricochet2200/glimmer/clock"
 	"image/color"
 	"strconv"
 	"strings"
@@ -740,16 +741,6 @@ func cellTextFor(node *TreeNode, col int) string {
 	return ""
 }
 
-// treeNow is the clock the adaptive time rendering compares against:
-// tt.now (default time.Now), guarded so a zero-value Tree still reads
-// the wall clock instead of panicking on a nil func.
-func (tt *Tree) treeNow() time.Time {
-	if tt.now != nil {
-		return tt.now()
-	}
-	return time.Now()
-}
-
 // formatCellDisplay renders a default cell's display text. Editable and
 // GridEdit cells format exactly like read-only ones; the raw text rides
 // along as the label's edit value (see defaultCellFor), so commits still
@@ -787,12 +778,12 @@ func (tt *Tree) formatColumnText(col int, raw any, text string) string {
 			return text
 		}
 		if cellType == "date" {
-			return timefmt.FormatDate(v, tt.treeNow())
+			return timefmt.FormatDate(v, clock.Now())
 		}
-		return timefmt.FormatDateTime(v, tt.treeNow())
+		return timefmt.FormatDateTime(v, clock.Now())
 	default:
 		if v, ok := detectCellTime(raw, text); ok {
-			return timefmt.Auto(v, tt.treeNow())
+			return timefmt.Auto(v, clock.Now())
 		}
 		return text
 	}
