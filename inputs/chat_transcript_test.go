@@ -55,8 +55,9 @@ func TestChatTranscript_IsDeclaredScrollingContainer(t *testing.T) {
 	if got := b.Y - (a.Y + a.H); got != theme.Active().Tokens.Space(1) {
 		t.Errorf("gap between cards = %d, want Space(1)", got)
 	}
-	// The gutter is reserved whether or not the bar shows.
-	sb := theme.Active().Tokens.Space(theme.ScrollbarUnits)
+	// The gutter (bar plus its tight gap) is reserved whether or not the bar shows.
+	tok := theme.Active().Tokens
+	sb := tok.ScrollbarGutter(tok.Space(theme.ScrollbarUnits))
 	if got, max := b.W, c.transcript.Bounds().W-sb; got > max {
 		t.Errorf("card width %d overlaps the gutter (max %d)", got, max)
 	}

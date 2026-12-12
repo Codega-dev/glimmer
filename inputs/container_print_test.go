@@ -25,8 +25,15 @@ func newSolidBox(id string, w, h int, col color.RGBA) *solidBox {
 	return &solidBox{BaseWidget: core.NewBaseWidget(id), w: w, h: h, col: col}
 }
 
-func (b *solidBox) Measure(render.Constraints) render.Size {
-	return render.Size{W: b.w, H: b.h}
+func (b *solidBox) Measure(c render.Constraints) render.Size {
+	// Respect MaxW: the rows are viewport-wide content, not horizontal
+	// overflow — claiming more than the viewport would make the derived-Auto
+	// x axis reserve a scrollbar gutter it does not need.
+	w := b.w
+	if c.MaxW > 0 && w > c.MaxW {
+		w = c.MaxW
+	}
+	return render.Size{W: w, H: b.h}
 }
 func (b *solidBox) Layout(r render.Rect) { b.SetBounds(r) }
 func (b *solidBox) Draw(s canvas.Surface) {
