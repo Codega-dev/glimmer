@@ -1,6 +1,7 @@
 package inputs
 
 import (
+	"image"
 	"image/color"
 
 	"github.com/ricochet2200/glimmer/canvas"
@@ -65,7 +66,9 @@ const (
 // SetLeading.
 // **invariant:** Card paints only through Container's style fields; every
 // colour and dimension it resolves comes from theme tokens, re-read each frame
-// so a live theme edit cascades.
+// so a live theme edit cascades. The one exception: a bleeding media band
+// covers the ring Container paints, so Card re-asserts that ring with
+// canvas.DrawRoundedFrame from the same resolved style.
 type Card struct {
 	*Container
 
@@ -527,7 +530,27 @@ func (c *Card) Layout(r render.Rect) {
 
 func (c *Card) Draw(s canvas.Surface) {
 	c.apply()
+	c.syncMediaRadii()
+	bleeding := c.mediaBleeds()
+	c.clipToBounds = bleeding
 	c.Container.Draw(s)
+	if bleeding {
+		c.redrawRing(s)
+	}
+}
+
+// redrawRing re-asserts the border ring over a bleeding media band: the band
+// paints after the card's own background and covers the ring Container drew,
+// so the ring is stamped again from the same resolved style. This is the one
+// place Card paints beyond Container's style fields (see the type invariant).
+func (c *Card) redrawRing(s canvas.Surface) {
+	st := c.Container.resolveStyle()
+	if st.BorderWidth <= 0 || st.BorderColor == nil {
+		return
+	}
+	b := c.Bounds()
+	radius := theme.ShapeRadius(c.Shape(), b.W, b.H)
+	canvas.DrawRoundedFrame(s, image.Rect(b.X, b.Y, b.Right(), b.Bottom()), radius, st.BorderWidth, *st.BorderColor)
 }
 
 // effFill, effBorderColor and effBorderWidth report the override when set and

@@ -83,6 +83,10 @@ type Container struct {
 	lastContent render.Size // natural content size from the last scrolled Layout
 	rows        *rowBinding // non-nil = source mode; see source.go
 	trailing    core.Widget // pinned last child in source mode; see SetTrailing
+	// clipToBounds, set by a subclass whose content bleeds past the viewport
+	// (Card's media band), keeps Draw's child clip at the widget bounds instead
+	// of the scroll viewport, which excludes the padding a bleed spans.
+	clipToBounds bool
 
 	// authoredMin is Hints.Min as a caller last set it; publishedMin is the
 	// value Measure last wrote there. Keeping both lets each Measure re-derive
@@ -819,9 +823,11 @@ func (c *Container) layoutScrolled(inner render.Rect) {
 
 // Draw paints the container: the elevation shadow straight onto s, the
 // background and border through the cached self layer, then the children
-// clipped to the viewport, the scrollbars, and the resize handle. A style
-// which paints no background and no border costs no layer: any held layer is
-// dropped and DrawCachedSelf is skipped.
+// clipped to the viewport — or to the widget bounds when clipToBounds is set,
+// for content that bleeds past the viewport (Card's media band) — then the
+// scrollbars, and the resize handle. A style which paints no background and no
+// border costs no layer: any held layer is dropped and DrawCachedSelf is
+// skipped.
 //
 // **invariant:** the painted background and border come from resolveStyle
 // (the Variant-derived appearance overlaid by the style fields and any
@@ -855,7 +861,9 @@ func (c *Container) Draw(s canvas.Surface) {
 		if c.measureContent(c.scroll.viewport) != c.lastContent {
 			c.Layout(c.Bounds())
 		}
-		clip = c.scroll.viewport // exclude the gutter so content can't paint under the bar
+		if !c.clipToBounds {
+			clip = c.scroll.viewport // exclude the gutter so content can't paint under the bar
+		}
 	}
 	core.DrawChildrenClipped(s, clip, c.Children())
 	if c.scrollsAny() {
