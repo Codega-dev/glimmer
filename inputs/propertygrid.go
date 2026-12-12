@@ -231,9 +231,12 @@ func (g *PropertyGrid) columns() []TreeColumn {
 }
 
 // applyColumns pushes the column layout to the Tree and rebuilds bound rows.
+// The Tree's header stays suppressed unless a toggle title gives it the one
+// titled column to show.
 func (g *PropertyGrid) applyColumns() {
 	cols := g.columns()
 	g.gridTree.SetColumns(cols)
+	g.gridTree.SuppressHeader = g.toggleTitle == ""
 	if g.adapter != nil {
 		g.adapter.cols = cols
 		g.adapter.reload()

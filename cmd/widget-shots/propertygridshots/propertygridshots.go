@@ -91,6 +91,7 @@ func inspector() core.Widget {
 	})
 	g.SetSource(src)
 	g.ExpandKey("f:Fill")
+	g.ExpandKey("f:Fill/c0")
 	return g
 }
 
