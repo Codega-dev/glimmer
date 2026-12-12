@@ -64,7 +64,7 @@ func All() []Shot {
 		},
 		{
 			Name: "card-with-media", W: 320, H: 320,
-			Desc: "Media band above the headline — the picker-card shape.",
+			Desc: "Full-bleed media band above the headline — the picker-card shape.",
 			Make: func() core.Widget {
 				c := base("card", inputs.CardElevated)
 				c.SetMedia(sampleMedia("card-media", 280, 150))
