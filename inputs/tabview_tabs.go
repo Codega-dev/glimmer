@@ -229,7 +229,17 @@ func (tv *TabView) AddActionTab(label string, onClick func()) int {
 	if tv.Vertical && !tv.NavRail && !tv.Stepper {
 		btnLabel = strings.ToUpper(label)
 	}
-	tv.group.AddActionButton(tv.ID()+"_action_"+label, btnLabel, onClick)
+	var btn *Button
+	btn = tv.group.AddActionButton(tv.ID()+"_action_"+label, btnLabel, func() {
+		// A hidden entry gets no input: even a direct TriggerClick must
+		// not fire the callback while the entry is hidden.
+		if btn != nil && !btn.Base().IsVisible() {
+			return
+		}
+		if onClick != nil {
+			onClick()
+		}
+	})
 	tv.labels = append(tv.labels, label)
 	tv.icons = append(tv.icons, "")
 	tv.tabKeys = append(tv.tabKeys, "")
