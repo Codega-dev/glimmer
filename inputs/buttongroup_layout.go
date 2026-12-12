@@ -286,6 +286,27 @@ func (bg *ButtonGroup) layoutWithin(bounds, r render.Rect) {
 			used += widths[i]
 		}
 	}
+	// Hidden entries take no slot of their own, but their space is kept in
+	// the flex accounting so a spacer does not expand to absorb it and the
+	// entries after the hidden one shift up into its old slot.
+	for i, btn := range bg.buttons {
+		if btn == nil || btn.Base().IsVisible() {
+			continue
+		}
+		if bg.Vertical {
+			if heights[i] == 0 {
+				sz := btn.Measure(render.Constraints{MaxW: inner.W, MaxH: inner.H})
+				heights[i] = sz.H
+			}
+			used += heights[i]
+		} else {
+			if widths[i] == 0 {
+				sz := btn.Measure(render.Constraints{MaxH: inner.H})
+				widths[i] = sz.W
+			}
+			used += widths[i]
+		}
+	}
 	// Ordered slots: fitted entries, fixed slots, and flex spacers in
 	// index order, overflow last. Gaps join consecutive slots.
 	nSlots := len(fit) + fixedCount + flexCount

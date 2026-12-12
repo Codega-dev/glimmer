@@ -169,6 +169,8 @@ func (tv *TabView) AddTab(label string, content core.Widget) {
 	tv.labels = append(tv.labels, label)
 	tv.icons = append(tv.icons, "")
 	tv.tabKeys = append(tv.tabKeys, "")
+	tv.hidden = append(tv.hidden, false)
+	tv.actionOn = append(tv.actionOn, false)
 	btnLabel := label
 	if tv.Vertical && !tv.NavRail && !tv.Stepper {
 		btnLabel = strings.ToUpper(label)
@@ -231,6 +233,8 @@ func (tv *TabView) AddActionTab(label string, onClick func()) int {
 	tv.labels = append(tv.labels, label)
 	tv.icons = append(tv.icons, "")
 	tv.tabKeys = append(tv.tabKeys, "")
+	tv.hidden = append(tv.hidden, false)
+	tv.actionOn = append(tv.actionOn, false)
 	tv.badges = append(tv.badges, nil)
 	tv.tips = append(tv.tips, "")
 	// Action entries get the same tooltip plumbing as destination tabs so
@@ -285,6 +289,8 @@ func (tv *TabView) pushParallelPlaceholders() {
 	tv.labels = append(tv.labels, "")
 	tv.icons = append(tv.icons, "")
 	tv.tabKeys = append(tv.tabKeys, "")
+	tv.hidden = append(tv.hidden, false)
+	tv.actionOn = append(tv.actionOn, false)
 	tv.badges = append(tv.badges, nil)
 	tv.tips = append(tv.tips, "")
 	tv.tabTips = append(tv.tabTips, nil)
@@ -298,6 +304,101 @@ func (tv *TabView) IsSpacer(idx int) bool { return tv.group.IsSpacer(idx) }
 // IsAction reports whether the rail entry at idx is an action button
 // (added via AddActionTab) rather than a destination tab.
 func (tv *TabView) IsAction(idx int) bool { return tv.group.IsAction(idx) }
+
+// SetTabHidden hides or shows the rail entry at idx. A hidden entry takes no space, is not drawn, gets no
+// input and is skipped by keyboard navigation; its index and every per-entry setting stay, so showing it
+// again restores it unchanged. Hiding the active destination tab selects the nearest visible destination.
+func (tv *TabView) SetTabHidden(idx int, hidden bool) {
+	if idx < 0 || idx >= tv.group.Len() {
+		return
+	}
+	for len(tv.hidden) <= idx {
+		tv.hidden = append(tv.hidden, false)
+	}
+	tv.hidden[idx] = hidden
+	if btn := tv.group.Button(idx); btn != nil {
+		btn.Base().SetVisible(!hidden)
+	}
+	if cb := func() *Button {
+		if idx < len(tv.closeButtons) {
+			return tv.closeButtons[idx]
+		}
+		return nil
+	}(); cb != nil {
+		cb.Base().SetVisible(!hidden)
+	}
+	if hidden && tv.group.IsDestination(idx) && tv.Active() == idx {
+		newIdx := -1
+		for i := idx + 1; i < tv.group.Len(); i++ {
+			if tv.group.IsDestination(i) && !tv.tabHiddenAt(i) {
+				newIdx = i
+				break
+			}
+		}
+		if newIdx < 0 {
+			for i := idx - 1; i >= 0; i-- {
+				if tv.group.IsDestination(i) && !tv.tabHiddenAt(i) {
+					newIdx = i
+					break
+				}
+			}
+		}
+		if newIdx >= 0 {
+			tv.Select(newIdx)
+		}
+	}
+	tv.relayout()
+	tv.Repaint()
+}
+
+// TabHidden reports whether the entry at idx is hidden. Out-of-range idx reports false.
+func (tv *TabView) TabHidden(idx int) bool {
+	if idx < 0 || idx >= tv.group.Len() {
+		return false
+	}
+	return tv.tabHiddenAt(idx)
+}
+
+func (tv *TabView) tabHiddenAt(idx int) bool {
+	if idx < 0 || idx >= len(tv.hidden) {
+		return false
+	}
+	return tv.hidden[idx]
+}
+
+// SetActionOn draws the action entry at idx in the selected treatment a destination tab gets when active
+// (indicator and selected state layer), without changing Active() or the stack page. It does nothing for an
+// index that is not an action entry.
+func (tv *TabView) SetActionOn(idx int, on bool) {
+	if idx < 0 || idx >= tv.group.Len() {
+		return
+	}
+	if !tv.IsAction(idx) {
+		return
+	}
+	for len(tv.actionOn) <= idx {
+		tv.actionOn = append(tv.actionOn, false)
+	}
+	tv.actionOn[idx] = on
+	if btn := tv.group.Button(idx); btn != nil {
+		btn.SetChecked(on)
+	}
+	tv.Repaint()
+}
+
+// ActionOn reports SetActionOn's value for idx; false for any index that is not an action entry.
+func (tv *TabView) ActionOn(idx int) bool {
+	if idx < 0 || idx >= tv.group.Len() {
+		return false
+	}
+	if !tv.IsAction(idx) {
+		return false
+	}
+	if idx >= len(tv.actionOn) {
+		return false
+	}
+	return tv.actionOn[idx]
+}
 
 // RemoveTab drops the rail entry at idx (button or spacer). For a real tab
 // it also removes the corresponding stack page and parallel bookkeeping.
@@ -332,6 +433,12 @@ func (tv *TabView) RemoveTab(idx int) {
 	}
 	if idx < len(tv.closeButtons) {
 		tv.closeButtons = append(tv.closeButtons[:idx], tv.closeButtons[idx+1:]...)
+	}
+	if idx < len(tv.hidden) {
+		tv.hidden = append(tv.hidden[:idx], tv.hidden[idx+1:]...)
+	}
+	if idx < len(tv.actionOn) {
+		tv.actionOn = append(tv.actionOn[:idx], tv.actionOn[idx+1:]...)
 	}
 	tv.syncStepActive()
 	tv.Repaint()

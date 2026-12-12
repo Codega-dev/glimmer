@@ -230,6 +230,15 @@ type TabView struct {
 	// slices never diverge. Use TabKey / IndexOfTabKey.
 	tabKeys []string
 
+	// hidden parallels the buttons: runtime visibility of a rail entry
+	// (see SetTabHidden / TabHidden). Appended and spliced alongside the
+	// other per-entry slices.
+	hidden []bool
+
+	// actionOn parallels the buttons: whether an action entry is drawn in
+	// the selected treatment (see SetActionOn / ActionOn).
+	actionOn []bool
+
 	// tips holds the explicit hover text per tab; "" = no hover hint.
 	// tabTips holds the create-once ToolTip per tab; it stays dormant
 	// while its Text is "" (DrawOverlay suppresses an empty-text tooltip)
