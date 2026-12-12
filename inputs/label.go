@@ -90,9 +90,9 @@ type Label struct {
 	// width, followed by the usual iconGap, came first; it paints nothing.
 	// Zero for every Label that does not ask for it.
 	iconSlot int
-	Wrap     bool
-	Align    TextAlign
-	Truncate TruncationMode
+	Wrap      bool
+	Align     TextAlign
+	Truncate  TruncationMode
 	// overflow owns the resting ellipsis-and-hover seam: TruncateEllipsis
 	// fits through it, so hovering a dropped label shows the whole text.
 	overflow         overflowTip
@@ -151,8 +151,8 @@ type Label struct {
 	selectAll  bool
 	// gate is the SetEditCheck validation seam (see labelEditGate); nil until
 	// a check or message callback is installed.
-	gate      *labelEditGate
-	editedPub core.Publisher[string]
+	gate *labelEditGate
+	editedPub  core.Publisher[string]
 
 	// editValue is the optional raw value an edit starts from. Empty
 	// hasEditValue=false means "use Text" (today's behaviour). A host
