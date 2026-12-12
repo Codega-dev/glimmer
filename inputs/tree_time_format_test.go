@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ricochet2200/glimmer/clock"
 	"github.com/ricochet2200/glimmer/timefmt"
 )
 
@@ -12,8 +13,9 @@ var treeTestEST = time.FixedZone("EST", -5*3600)
 // fixTreeNow pins the Tree's clock so adaptive time cells render
 // deterministically. Must run before any cell is built — cells cache
 // their display text at build time.
-func fixTreeNow(tt *Tree, now time.Time) {
-	tt.now = func() time.Time { return now }
+func fixTreeNow(t *testing.T, now time.Time) {
+	t.Helper()
+	t.Cleanup(clock.Set(clock.Fixed(now)))
 }
 
 func treeTimeNow() time.Time {
@@ -35,7 +37,7 @@ func timeCellText(t *testing.T, tt *Tree, node *TreeNode, col int) string {
 // holding an RFC 3339 string shows the Auto form, not raw ISO.
 func TestTree_TimeCellAutoNoCellType(t *testing.T) {
 	tt := NewTree("timeauto")
-	fixTreeNow(tt, treeTimeNow())
+	fixTreeNow(t, treeTimeNow())
 	tt.HideRoot = true
 	tt.SetColumns([]TreeColumn{{Title: "Name"}, {Title: "createdAt"}})
 	tt.SetRoot(&TreeNode{Label: "root", Expanded: true, Children: []*TreeNode{
@@ -62,7 +64,7 @@ func TestTree_TimeCellAutoNoCellType(t *testing.T) {
 // shows the Auto form; a date-only string shows the date-only form.
 func TestTree_TimeCellAutoRecordTime(t *testing.T) {
 	tt := NewTree("timerecord")
-	fixTreeNow(tt, treeTimeNow())
+	fixTreeNow(t, treeTimeNow())
 	tt.SetColumns([]TreeColumn{{Title: "Name", Field: "name"}, {Title: "createdAt", Field: "createdAt"}})
 	moment := time.Date(2026, time.November, 12, 15, 4, 0, 0, treeTestEST)
 	src := &SliceSource[int]{
@@ -109,7 +111,7 @@ func TestTree_TimeCellEditableFormatsWithRawEditValue(t *testing.T) {
 		{"gridedit", func(tt *Tree) { tt.GridEdit = true }},
 	} {
 		tt := NewTree("timeraw-" + mode.name)
-		fixTreeNow(tt, treeTimeNow())
+		fixTreeNow(t, treeTimeNow())
 		tt.HideRoot = true
 		tt.SetColumns([]TreeColumn{{Title: "Name"}, {Title: "createdAt"}})
 		mode.apply(tt)
@@ -139,7 +141,7 @@ func TestTree_TimeCellEditableFormatsWithRawEditValue(t *testing.T) {
 func TestTree_TimeCellSortFilterUseRaw(t *testing.T) {
 	build := func() *Tree {
 		tt := NewTree("timesort")
-		fixTreeNow(tt, treeTimeNow())
+		fixTreeNow(t, treeTimeNow())
 		tt.HideRoot = true
 		tt.SetColumns([]TreeColumn{{Title: "Name"}, {Title: "createdAt"}})
 		tt.SetRoot(&TreeNode{Label: "root", Expanded: true, Children: []*TreeNode{
@@ -188,7 +190,7 @@ func TestTree_TimeCellExplicitTypesLocal(t *testing.T) {
 	// 02:00Z Nov 14 is 21:00 Nov 13 in EST.
 	now := time.Date(2026, time.November, 13, 22, 0, 0, 0, treeTestEST)
 	tt := NewTree("timelocal")
-	fixTreeNow(tt, now)
+	fixTreeNow(t, now)
 	tt.HideRoot = true
 	tt.SetColumns([]TreeColumn{
 		{Title: "Name"},
@@ -232,7 +234,7 @@ func TestTree_TimeCellClock24(t *testing.T) {
 	timefmt.SetActiveLocale(loc)
 
 	tt := NewTree("timeclock24")
-	fixTreeNow(tt, treeTimeNow())
+	fixTreeNow(t, treeTimeNow())
 	tt.HideRoot = true
 	tt.SetColumns([]TreeColumn{{Title: "Name"}, {Title: "Moment", CellType: "datetime"}})
 	tt.SetRoot(&TreeNode{Label: "root", Expanded: true, Children: []*TreeNode{

@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
-	"time"
 	"unicode"
 
 	"github.com/ricochet2200/glimmer/core"
@@ -212,8 +211,6 @@ type Discussion struct {
 	inline        discussionInline
 	rowsByID      map[string]*Container
 
-	now func() time.Time
-
 	bar       *Container
 	filterBtn *ButtonGroup
 	count     *Label
@@ -265,7 +262,6 @@ func NewDiscussion(id string) *Discussion {
 		openResolved:  map[string]bool{},
 		openProposals: map[string]bool{},
 		rowsByID:      map[string]*Container{},
-		now:           time.Now,
 		modes:         []DiscussionMode{{Key: "comment", Label: "Comment", Placeholder: "Write a comment…", SubmitLabel: "Comment"}},
 	}
 	d.SetSelf(d)
@@ -488,12 +484,6 @@ func (d *Discussion) SetTarget(commentID string) {
 func (d *Discussion) StageAttachment(name string) {
 	d.staged = append(d.staged, name)
 	d.refresh()
-}
-
-// SetNow replaces the clock the relative times read (tests, snapshots).
-func (d *Discussion) SetNow(fn func() time.Time) {
-	d.now = fn
-	d.rebuildRows()
 }
 
 func (d *Discussion) SubscribeSubmitted(fn func(DiscussionSubmission)) func() {

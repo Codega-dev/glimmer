@@ -128,6 +128,9 @@ Each rule names the conformance rule that enforces it.
   (`layout.Responsive` picking a child by granted width at the named tiers).
   Don't force fit problems through tiers or shape changes through fit. See
   [Breakpoints](breakpoints.md).
+- **Time comes from `clock.Now`** (`TestWidgetCodeReadsTheClock`). Widget
+  code never calls `time.Now`, `time.Since` or `time.Until`; tests and
+  shot scenes pin the clock with `clock.Set(clock.Fixed(t))`.
 
 These styling gates are enforced from a **downstream** conformance package, not
 from glimmer's own conformance test — glimmer can't import a consumer, so the

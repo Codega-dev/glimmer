@@ -1,6 +1,7 @@
 package inputs
 
 import (
+	"github.com/ricochet2200/glimmer/clock"
 	"image"
 	"strconv"
 	"time"
@@ -541,7 +542,7 @@ func GanttCellFor(tt *Tree, node *TreeNode) core.Widget {
 	bar.Start, bar.End = start, end
 	bar.Progress = GanttProgressOf(rec)
 	bar.Blocked = len(GanttBlockedByOf(rec)) > 0
-	if lateDays, late := GanttLateBy(rec, time.Now()); late && lateDays >= 0 {
+	if lateDays, late := GanttLateBy(rec, clock.Now()); late && lateDays >= 0 {
 		bar.Late = true
 	}
 	switch {

@@ -23,7 +23,7 @@ const (
 	ActionCancel                     // dismisses without committing
 	ActionToday                      // sets value to today (date / datetime widgets)
 	ActionOK                         // commits the current draft
-	ActionNow                        // sets value to time.Now (time / datetime widgets)
+	ActionNow                        // sets value to clock.Now (time / datetime widgets)
 )
 
 // PickerOrientation picks the layout of the toolbar relative to the

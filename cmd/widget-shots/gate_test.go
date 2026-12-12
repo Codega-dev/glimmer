@@ -68,46 +68,6 @@ func sceneMap(ss []scenes.Scene) map[string]scenes.Scene {
 	return m
 }
 
-// dateDependentPrefixes names scene families whose render reads the wall
-// clock, so an exact pixel comparison would fail the day after regeneration:
-//   - calendar-, datepicker-, datetimepicker-, daterange-: the Calendar
-//     widget rings "today" (datetime/calendar.go:495 draws the ring against
-//     time.Now(); :161 defaults an unset display to the current month), and
-//     the picker scenes embed Calendars.
-//   - notificationlist-: each row stamps formatRelativeTime(time.Now(), t)
-//     (inputs/notificationlist.go:606), fed by the shots' time.Now() feed
-//     (cmd/widget-shots/notificationlistshots/notificationlistshots.go:137).
-//   - chart-time-range: TimeSpanPicker resolves its span against the clock on
-//     every read (charts/timerange.go:133).
-//
-// Checked and deliberately absent: datefield-, timefield-, datetimefield-
-// and timepicker- pin fixed values and read the clock only in interaction
-// handlers (segmented_field.go cycle, date_time_picker.go clock subscription),
-// never in the paint path; digital/analog clocks draw their set value; no
-// tree- scene carries a value the adaptive renderer resolves against today
-// (tree cells hold fixed past dates; timefmt.Detect only accepts full
-// YYYY-MM-DD forms, so fileexplorer-style "Apr 2" labels never detect).
-// The entry list shrinks when the widgets gain a settable clock (an owner
-// decision, see the report to the owner).
-var dateDependentPrefixes = []string{
-	"calendar-",
-	"datepicker-",
-	"datetimepicker-",
-	"daterange-",
-	"notificationlist-",
-	"chart-time-range",
-}
-
-// isDateDependent reports whether scene name falls under dateDependentPrefixes.
-func isDateDependent(name string) bool {
-	for _, p := range dateDependentPrefixes {
-		if strings.HasPrefix(name, p) {
-			return true
-		}
-	}
-	return false
-}
-
 // identicalBacklog maps "a|b" (names sorted) to the one-line reason two
 // scenes still render byte-identical PNGs. Shrink-only, like the conformance
 // backlogs: an entry whose scenes no longer render identically fails the
@@ -300,8 +260,7 @@ func exactCompare(actual, golden *image.RGBA) string {
 	return fmt.Sprintf("%d pixels differ", changed)
 }
 
-// compareScene renders s under th and compares exactly against path, unless
-// the scene is date-dependent (dimension-only check plus a log line). It
+// compareScene renders s under th and compares exactly against path. It
 // returns "" on match, else a one-line failure.
 func compareScene(s scenes.Scene, th *theme.Theme, path string) string {
 	actual := renderUnder(th, s)
@@ -311,9 +270,6 @@ func compareScene(s scenes.Scene, th *theme.Theme, path string) string {
 	}
 	if actual.Bounds().Dx() != golden.Bounds().Dx() || actual.Bounds().Dy() != golden.Bounds().Dy() {
 		return "dimensions differ"
-	}
-	if isDateDependent(s.Name) {
-		return ""
 	}
 	return exactCompare(actual, golden)
 }
@@ -338,9 +294,8 @@ func firstN(ss []string, n int) []string {
 
 // TestCommittedShotsAreCurrent is skipped under -short: every scene renders
 // under the light theme and must match its committed PNG pixel for pixel.
-// Date-dependent families get a dimension-only check (logged). Collects every
-// failing name, then fails once with the count, the first 40 names, and the
-// regenerate sentence.
+// It collects every failing name, then fails once with the count, the first
+// 40 names, and the regenerate sentence.
 func TestCommittedShotsAreCurrent(t *testing.T) {
 	if testing.Short() {
 		t.Skip("needs the committed PNG set")
@@ -350,9 +305,6 @@ func TestCommittedShotsAreCurrent(t *testing.T) {
 	var failures []string
 	for _, s := range lightScenes() {
 		reason := compareScene(s, light, filepath.Join(shotsDir, s.Name+".png"))
-		if isDateDependent(s.Name) {
-			t.Logf("date-dependent %s: dimension check only (%s)", s.Name, reasonOrOK(reason))
-		}
 		if reason != "" {
 			failures = append(failures, s.Name+": "+reason)
 		}
@@ -360,16 +312,9 @@ func TestCommittedShotsAreCurrent(t *testing.T) {
 	failCurrent(t, failures)
 }
 
-func reasonOrOK(reason string) string {
-	if reason == "" {
-		return "ok"
-	}
-	return reason
-}
-
 // TestCommittedDarkShotsAreCurrent is skipped under -short: for every
 // committed X-dark.png where X is a scene, X renders under the dark theme and
-// must match exactly (same date-dependence rule as the light set).
+// must match exactly.
 func TestCommittedDarkShotsAreCurrent(t *testing.T) {
 	if testing.Short() {
 		t.Skip("needs the committed PNG set")
@@ -392,9 +337,6 @@ func TestCommittedDarkShotsAreCurrent(t *testing.T) {
 			continue // owned by TestEveryCommittedShotHasAProducer
 		}
 		reason := compareScene(s, dark, filepath.Join(shotsDir, e.Name()))
-		if isDateDependent(s.Name) {
-			t.Logf("date-dependent %s-dark: dimension check only (%s)", base, reasonOrOK(reason))
-		}
 		if reason != "" {
 			failures = append(failures, base+"-dark: "+reason)
 		}

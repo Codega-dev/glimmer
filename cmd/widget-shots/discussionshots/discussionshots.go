@@ -30,8 +30,6 @@ type Shot struct {
 
 var now = time.Date(2026, 1, 7, 12, 0, 0, 0, time.UTC)
 
-func fixedNow() time.Time { return now }
-
 var ticketModes = []inputs.DiscussionMode{
 	{Key: "note", Label: "Note", Placeholder: "Write a note…", SubmitLabel: "Add note", Tinted: true, WithAudience: true},
 	{Key: "email", Label: "Email", Placeholder: "Write an email…", SubmitLabel: "Send email", WithRecipients: true},
@@ -39,7 +37,6 @@ var ticketModes = []inputs.DiscussionMode{
 
 func ticket(src inputs.DiscussionSource, w int) *inputs.Discussion {
 	d := inputs.NewDiscussion("discussion")
-	d.SetNow(fixedNow)
 	d.SetModes(ticketModes)
 	d.SetAudiences([]inputs.ComboOption{{Value: "sales", Label: "Sales"}})
 	d.SetFilters([]inputs.ComboOption{{Value: "", Label: "All"}, {Value: "notes", Label: "Notes"}, {Value: "email", Label: "Email"}})
@@ -50,7 +47,6 @@ func ticket(src inputs.DiscussionSource, w int) *inputs.Discussion {
 
 func document(items []inputs.Comment, w int) *inputs.Discussion {
 	d := inputs.NewDiscussion("discussion")
-	d.SetNow(fixedNow)
 	d.SetModes([]inputs.DiscussionMode{
 		{Key: "selection", Label: "Selection", Placeholder: "Comment on the selection…", SubmitLabel: "Comment"},
 		{Key: "document", Label: "Document", Placeholder: "Comment on the document…", SubmitLabel: "Comment"},

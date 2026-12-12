@@ -2,6 +2,7 @@ package inputs
 
 import (
 	"fmt"
+	"github.com/ricochet2200/glimmer/clock"
 	"strings"
 	"time"
 
@@ -247,7 +248,7 @@ func (d *Discussion) buildHeader(c Comment, collapsed bool) core.Widget {
 	}
 
 	if !c.At.IsZero() {
-		tm := quietLabel(d.rowPart(c.ID, "row-time"), relativeTime(d.now(), c.At))
+		tm := quietLabel(d.rowPart(c.ID, "row-time"), relativeTime(clock.Now(), c.At))
 		head.AddChild(tm)
 		head.AddChild(AttachToolTip(tm, c.At.Format("Jan 2, 2006, 3:04 PM")))
 	}
@@ -445,7 +446,7 @@ func (d *Discussion) buildProposal(body *core.BaseWidget, c Comment) {
 		v += " by " + c.Resolution.By
 	}
 	if !c.Resolution.At.IsZero() {
-		v += " · " + relativeTime(d.now(), c.Resolution.At)
+		v += " · " + relativeTime(clock.Now(), c.Resolution.At)
 	}
 	body.AddChild(quietLabel(d.rowPart(id, "row-verdict"), v))
 }

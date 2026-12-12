@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/ricochet2200/glimmer/catalog"
+	"github.com/ricochet2200/glimmer/clock"
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/dispatch"
 	"github.com/ricochet2200/glimmer/inputs"
@@ -38,8 +39,8 @@ func newToolbarPicker(t *testing.T) *DateRangePicker {
 	d.AttachPopupLayer(popup.NewLayer())
 	prev := dispatch.SetActiveDispatcher(d)
 	t.Cleanup(func() { dispatch.SetActiveDispatcher(prev) })
+	t.Cleanup(clock.Set(clock.Fixed(toolbarNow)))
 	p := NewDateRangePicker("tb").WithMode(Toolbar)
-	p.Now = func() time.Time { return toolbarNow }
 	p.SetValue(ShortcutLast30Days().Range(toolbarNow))
 	sz := p.Measure(render.Constraints{MaxW: 800, MaxH: 600})
 	p.Layout(render.Rect{X: 40, Y: 30, W: sz.W, H: sz.H})

@@ -3,24 +3,31 @@ package scenes
 import (
 	"image"
 	"image/color"
+	"time"
 
 	"github.com/ricochet2200/glimmer/canvas"
+	"github.com/ricochet2200/glimmer/clock"
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/overlay"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
 )
 
+// pinnedNow is the clock every scene renders under: the shots'
+// fixedReference day (cmd/widget-shots/datetimeshots), at noon UTC so the
+// date is the same in every time zone from UTC-11 to UTC+11.
+var pinnedNow = time.Date(2026, time.May, 28, 12, 0, 0, 0, time.UTC)
+
 // Render draws a scene onto a fresh CPU surface at an 8px inset and returns
 // the pixels. It is the single draw path for a scene: the shot harness and
 // every test that wants to know what a scene looks like call this, so a
 // scene renders the same bytes everywhere.
 //
-// **invariant:** Render draws no wall-clock state of its own and is
-// deterministic for a given theme — two calls with the same scene and the
-// same active theme produce byte-identical pixels. The caller picks the
-// theme with theme.SetTheme before calling.
+// **invariant:** Render pins clock to pinnedNow for the call: two calls
+// with the same scene and theme produce byte-identical pixels on any
+// day. The caller picks the theme with theme.SetTheme before calling.
 func Render(s Scene) *image.RGBA {
+	defer clock.Set(clock.Fixed(pinnedNow))()
 	surf := canvas.NewCPUSurface(s.W, s.H)
 	bg := theme.Active().Tokens.SurfaceDim
 	if bg.A == 0 {
@@ -45,7 +52,11 @@ func Render(s Scene) *image.RGBA {
 // they can never drift.
 //
 // **invariant:** Place is the one measure-and-place path for a scene.
+// Place pins clock to pinnedNow for the call; the pin is process-wide for
+// the call, so construction and layout read the pinned clock and the
+// caller's clock is restored on return.
 func Place(s Scene) core.Widget {
+	defer clock.Set(clock.Fixed(pinnedNow))()
 	w := s.Make()
 	inset := 8
 	natural := w.Measure(render.Constraints{MaxW: s.W - inset*2, MaxH: s.H - inset*2})

@@ -1,6 +1,7 @@
 package inputs
 
 import (
+	"github.com/ricochet2200/glimmer/clock"
 	"image"
 	"time"
 
@@ -195,7 +196,7 @@ func (tt *Tree) drawGanttOverlay(target canvas.Surface, widths []int) {
 	}
 	today := cfg.Today
 	if today.IsZero() {
-		today = time.Now()
+		today = clock.Now()
 	}
 	if cfg.ShowToday {
 		x := baseX + scale.XFor(ganttDay(today))

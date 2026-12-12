@@ -3,7 +3,6 @@ package inputs
 import (
 	"fmt"
 	"image/color"
-	"time"
 
 	"github.com/ricochet2200/glimmer/canvas"
 	"github.com/ricochet2200/glimmer/catalog"
@@ -1422,14 +1421,6 @@ type Tree struct {
 	// saved_filter_session.go. It reaches the Tree only through the live
 	// query, SetQuery and Repaint.
 	saved savedFilterSession
-
-	// now supplies "today" for the adaptive time-cell rendering (see
-	// formatCellDisplay in tree_cells.go): the clock the Auto form
-	// compares against. Default time.Now; tests fix it to a constant so
-	// a "today" cell does not depend on the wall clock. There is no
-	// repaint timer — a today-formatted cell keeps its time-only form
-	// past midnight until the row's cell is rebuilt.
-	now func() time.Time
 }
 
 type cellKey struct {
@@ -1481,7 +1472,6 @@ func NewTree(id string) *Tree {
 		cursorRow:     -1,
 		cursorCol:     -1,
 		draftErrCol:   -1,
-		now:           time.Now,
 		TimelineCol:   -1,
 		TotalsLabel:   "Total",
 		EmptyIcon:     treeEmptyIconDefault,

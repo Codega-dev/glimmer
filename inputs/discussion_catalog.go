@@ -1,7 +1,7 @@
 package inputs
 
 import (
-	"time"
+	"github.com/ricochet2200/glimmer/clock"
 
 	"github.com/ricochet2200/glimmer/catalog"
 	"github.com/ricochet2200/glimmer/core"
@@ -43,7 +43,7 @@ func init() {
 			})
 			d.SetAudiences([]ComboOption{{Value: "sales", Label: "Sales"}, {Value: "emea", Label: "Sales / EMEA"}})
 			d.SetFilters([]ComboOption{{Value: "", Label: "All"}, {Value: "notes", Label: "Notes"}, {Value: "email", Label: "Email"}})
-			d.SetSource(NewSampleCommentSource(time.Now()))
+			d.SetSource(NewSampleCommentSource(clock.Now()))
 			d.SetStretch(0, 1)
 			return d
 		},

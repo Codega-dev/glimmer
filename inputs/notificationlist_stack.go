@@ -2,7 +2,7 @@ package inputs
 
 import (
 	"fmt"
-	"time"
+	"github.com/ricochet2200/glimmer/clock"
 
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/data"
@@ -180,7 +180,7 @@ func (n *NotificationList) closeNoticeRow(row Row) {
 		}
 	default: // bound source row
 		if w := n.writer(); w != nil {
-			_ = w.UpdateNotification(row.Key, map[string]any{n.DismissedField: time.Now()})
+			_ = w.UpdateNotification(row.Key, map[string]any{n.DismissedField: clock.Now()})
 		}
 		if n.feed != nil {
 			n.feed.hide(row.Key)

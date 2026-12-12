@@ -1,6 +1,7 @@
 package datetime
 
 import (
+	"github.com/ricochet2200/glimmer/clock"
 	"time"
 
 	"github.com/ricochet2200/glimmer/canvas"
@@ -60,7 +61,7 @@ func newDateTimeBody(id string, kind ClockKind) *dateTimeBody {
 		if !b.value.IsZero() {
 			y, mo, d = b.value.Date()
 		} else {
-			now := time.Now().In(b.loc)
+			now := clock.Now().In(b.loc)
 			y, mo, d = now.Date()
 		}
 		h, m, s := t.Clock()

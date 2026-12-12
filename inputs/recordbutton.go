@@ -2,6 +2,7 @@ package inputs
 
 import (
 	"fmt"
+	"github.com/ricochet2200/glimmer/clock"
 	"math"
 	"time"
 
@@ -43,8 +44,6 @@ type RecordButton struct {
 
 	recording bool
 	startedAt time.Time
-	// now is the clock used for hold timing; tests substitute a fake.
-	now func() time.Time
 	// pulseFrame drives the recording state-layer pulse; advanced by Update
 	// so Draw stays pure.
 	pulseFrame int
@@ -57,7 +56,7 @@ type RecordButton struct {
 // NewRecordButton creates a circular press-and-hold mic button. The widget is
 // always operable; consumers that can't record hide it rather than disable it.
 func NewRecordButton(id string) *RecordButton {
-	r := &RecordButton{Button: NewButton(id, ""), now: time.Now}
+	r := &RecordButton{Button: NewButton(id, "")}
 	r.Button.hugWidth = false
 	r.SetVariant(theme.ButtonIcon)
 	r.SetStartIcon("mic")
@@ -128,7 +127,7 @@ func (r *RecordButton) beginHold() {
 		return
 	}
 	r.recording = true
-	r.startedAt = r.now()
+	r.startedAt = clock.Now()
 	r.pulseFrame = 0
 	r.applyRecordingStyle()
 	r.recordStart.Publish(struct{}{})
@@ -138,7 +137,7 @@ func (r *RecordButton) endHold() {
 	if !r.recording {
 		return
 	}
-	held := r.now().Sub(r.startedAt)
+	held := clock.Now().Sub(r.startedAt)
 	r.recording = false
 	r.clearRecordingStyle()
 	if held < r.minHold() {
@@ -194,7 +193,7 @@ func (r *RecordButton) Update() {
 		return
 	}
 	r.pulseFrame++
-	if label := formatHold(r.now().Sub(r.startedAt)); label != r.Label.Text {
+	if label := formatHold(clock.Now().Sub(r.startedAt)); label != r.Label.Text {
 		r.Label.Text = label
 	}
 	r.Repaint()
