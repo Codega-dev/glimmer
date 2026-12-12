@@ -50,6 +50,15 @@ const (
 // for it. With no leading widget the card lays out exactly as it would
 // without the feature.
 //
+// An Image in the media slot bleeds: it spans the card's full width at the
+// top, eating the padding on every side but the bottom, and clips itself to
+// the card's top corners — all four when it is the only visible slot, the
+// band then being the whole card. The border ring is re-asserted over the
+// band from the same resolved style. The band needs no leading widget, a
+// visible media slot, and no scrollbar; without them the slot stays padded
+// like any other, and any widget that cannot clip (everything but Image)
+// stays padded even in the media slot.
+//
 // Variants shipped: Elevated (default), Filled, Outlined.
 //
 // **invariant:** the slot order is media, headline, supporting, body,

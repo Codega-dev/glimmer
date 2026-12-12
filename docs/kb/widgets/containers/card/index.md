@@ -43,6 +43,17 @@ nothing for it, so a stripe is a Container with a fill and the Pill shape
 `SetLeading(nil)` clears it. A card with no leading widget lays out and
 renders exactly as one that never had one.
 
+## Media band
+
+An `Image` in the media slot bleeds: it spans the card's full width at the
+top, eating the padding on every side but the bottom, and clips itself to the
+card's top corners — all four when it is the only visible slot, the band then
+being the whole card. The border ring is re-asserted over the band, so an
+Outlined or selected card keeps its hairline. The band needs no leading
+widget, a visible media slot, and no scrollbar — once a scrollbar shows, the
+band stops bleeding. Any widget that cannot clip stays padded, the slot like
+any other.
+
 ## Where tall content scrolls
 
 A Card has no stretch weight, so a column keeps it at its natural height; the host column scrolls when the content outgrows it.
