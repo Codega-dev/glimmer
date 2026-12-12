@@ -279,11 +279,12 @@ func (tt *Tree) measure(c render.Constraints) render.Size {
 	// Reserve the gutter a scrolling axis will claim. Measure runs before the
 	// bar's visibility is known (that's decided in Layout, against the granted
 	// height), so a Tree sized to its natural width would be handed exactly its
-	// columns' width and then lose 8px of it to the bar — clipping the last
-	// column's text. Auto over-reserves when the content turns out to fit; that
-	// costs 8px on a content-sized tree and is invisible on a stretched one.
+	// columns' width and then lose the gutter — the bar plus its tight gap —
+	// to the bar, clipping the last column's text. Auto over-reserves when the
+	// content turns out to fit; that costs the gutter on a content-sized tree
+	// and is invisible on a stretched one.
 	if tt.OverflowY.scrolls() {
-		w += tt.scrollBarW()
+		w += theme.Active().Tokens.ScrollbarGutter(tt.scrollBarW())
 	}
 	// Rows are measured at the width being asked about: c.MaxW when bounded,
 	// else the natural width, clamped by the Tree's own width hints. Columns
@@ -324,7 +325,7 @@ func (tt *Tree) measure(c render.Constraints) render.Size {
 	// Internal band above the header (filter bar, "Add row"); 0 without one.
 	h += tt.topBandH()
 	if tt.OverflowX.scrolls() {
-		h += tt.scrollBarW()
+		h += theme.Active().Tokens.ScrollbarGutter(tt.scrollBarW())
 	}
 	natural := render.Size{W: w, H: h}
 	result := tt.ClampToHints(natural, c)
