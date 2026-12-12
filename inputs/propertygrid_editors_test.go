@@ -286,8 +286,8 @@ func TestPropertyEditorStringListPublishesItems(t *testing.T) {
 
 func TestPropertyEditorStringSuggestionsAcceptFreeText(t *testing.T) {
 	fs := catalog.FieldSpec{
-		Name:  "Widget",
-		Type:  catalog.FieldString,
+		Name: "Widget",
+		Type: catalog.FieldString,
 		Options: []catalog.FieldOption{
 			{Value: "card1", Label: "card1"},
 			{Value: "lbl1", Label: "lbl1"},

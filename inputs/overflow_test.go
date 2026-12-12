@@ -145,6 +145,7 @@ func TestOverflowFittedWithUsesGivenFitter(t *testing.T) {
 		t.Errorf("a kept string created a tooltip; want nil")
 	}
 }
+
 // Syncing a fitting string hides the tooltip but detaches nothing: the child
 // stays hosted, invisibly, for the next drop.
 func TestOverflowTip_SyncHidesAndDetachesNothing(t *testing.T) {

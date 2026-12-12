@@ -246,7 +246,7 @@ func TestTree_ValueIconsBeatSourceCell(t *testing.T) {
 			Texts:  []string{name, kind},
 			Record: map[string]any{"name": name, "kind": kind},
 			Cells: []core.Widget{
-				NewLabel(name + "-n", name),
+				NewLabel(name+"-n", name),
 				NewLabel(name+"-k", kind),
 			},
 		}
