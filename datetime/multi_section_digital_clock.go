@@ -326,7 +326,8 @@ func (c *MultiSectionDigitalClock) Layout(r render.Rect) {
 // then seconds and the meridian when shown). The widget owns its size hints:
 // a column is DigitalClockSectionWidth or, when wider, what its group needs —
 // the widest member plus the scrollbar gutter for the scrolled number
-// columns, the widest member alone for the unscrolled meridian — so no label
+// columns (the bar plus its tight gap, through Tokens.ScrollbarGutter), the
+// widest member alone for the unscrolled meridian — so no label
 // is squeezed at the clock's own measure.
 func (c *MultiSectionDigitalClock) columnWidths() []int {
 	floor := theme.Active().Tokens.DigitalClockSectionWidth
