@@ -135,6 +135,15 @@ const (
 	IconLabelGapUnits = 4  // 16dp — leading icon → label text gap (Button tightens to Space(2))
 )
 
+// ScrollbarGutter is the space a scrollbar of thickness barW claims out of the
+// content beside it: the bar itself plus a tight gap (Space(GapUnitTight)), so
+// content never touches the bar. Every widget that reserves a scrollbar strip
+// (Container, Tree) reads this one answer, so the gutter cannot drift from the
+// bar's own thickness.
+func (t Tokens) ScrollbarGutter(barW int) int {
+	return barW + t.Space(GapUnitTight)
+}
+
 // Role-based spacing scale, in SpacingBase grid units. These name the job a
 // pad or gap does — an inset (how far content sits from a container edge) or
 // a gap (how far siblings sit from each other) — so the same job is written
