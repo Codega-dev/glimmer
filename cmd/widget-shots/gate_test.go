@@ -96,6 +96,7 @@ var dateDependentPrefixes = []string{
 	"daterange-",
 	"notificationlist-",
 	"chart-time-range",
+	"timeline-",
 }
 
 // isDateDependent reports whether scene name falls under dateDependentPrefixes.
