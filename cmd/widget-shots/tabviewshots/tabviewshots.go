@@ -50,6 +50,7 @@ func All() []Shot {
 		// Icons & badges & tooltips
 		shotWithIcons(),
 		shotWithBadges(),
+		shotCountBadges(),
 		shotTabWithTooltip(),
 
 		// Vertical / rail
@@ -308,6 +309,23 @@ func shotWithBadges() Shot {
 			countBig := inputs.NewBadge("count-big")
 			countBig.SetCount(42)
 			tv.SetTabBadge(4, countBig)
+			return tv
+		},
+	}
+}
+
+func shotCountBadges() Shot {
+	return Shot{
+		Name: "tabview-count-badges", W: 720, H: 480,
+		Desc:   "Tabs Inbox, Drafts, Sent with count badges via SetTabBadgeCount: Inbox 12, Drafts 3, Sent none. Inbox selected.",
+		Expect: "Three tabs ('Inbox', 'Drafts', 'Sent'). 'Inbox' shows a count badge reading '12', 'Drafts' shows '3', 'Sent' shows no badge. Inbox is the active tab with its underline.",
+		Make: func() *inputs.TabView {
+			tv := inputs.NewTabView("count-badges")
+			tv.AddTab("Inbox", pageLabel("p1", "Inbox"))
+			tv.AddTab("Drafts", pageLabel("p2", "Drafts"))
+			tv.AddTab("Sent", pageLabel("p3", "Sent"))
+			tv.SetTabBadgeCount(0, 12)
+			tv.SetTabBadgeCount(1, 3)
 			return tv
 		},
 	}

@@ -34,6 +34,7 @@ func All() []Shot {
 		shotError(),
 		shotDisabled(),
 		shotNonLinearAllComplete(),
+		shotCompletedThrough(),
 		shotVertical(),
 		shotVerticalMidStep(),
 	}
@@ -163,6 +164,24 @@ func shotVerticalMidStep() Shot {
 			s.AddStep("Review", inputs.NewLabel("mc2", "Review and submit"))
 			s.SetStepCompleted(0, true)
 			s.SetActiveStep(1)
+			return s
+		},
+	}
+}
+
+func shotCompletedThrough() Shot {
+	return Shot{
+		Name: "stepper-completed-through", W: 560, H: 320,
+		Desc:   "Linear Stepper with SetCompletedThrough(2): Cart and Ship completed, Pay current, Review upcoming.",
+		Expect: "Row of four nodes: 'Cart' and 'Ship' are Primary check circles, 'Pay' is the active numbered circle, 'Review' is a muted upcoming circle. Connectors into Pay are Primary; the one into Review is muted.",
+		Make: func() *inputs.Stepper {
+			s := inputs.NewStepper("stepper-completed-through")
+			s.AddStep("Cart", nil)
+			s.AddStep("Ship", nil)
+			s.AddStep("Pay", nil)
+			s.AddStep("Review", nil)
+			s.SetCompletedThrough(2)
+			s.SetActiveStep(2)
 			return s
 		},
 	}

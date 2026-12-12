@@ -61,8 +61,17 @@ func All() []Shot {
 	return []Shot{
 		{Name: "timeline-feed", W: 760, H: 320, Make: func() core.Widget { return feed("tl-feed") },
 			Desc: "Timeline Feed: rail, day groups, relative time, body box.", Expect: feedExpect},
-		{Name: "timeline-feed-dark", W: 760, H: 320, Make: func() core.Widget { return feed("tl-feed-dark") },
-			Desc: "Timeline Feed, dark pairing.", Expect: feedExpect},
+		{Name: "timeline-icon-markers", W: 760, H: 320, Make: func() core.Widget {
+			tl := inputs.NewTimeline("tl-icon-markers")
+			tl.SetVariant(inputs.TimelineFeed)
+			tl.SetEvents([]inputs.TimelineEvent{
+				{ID: "e1", Actor: "Ana", Action: "approved", Target: "PO-118", Timestamp: ago(2), Icon: "check_circle", Tone: inputs.ToneSuccess},
+				{ID: "e2", Actor: "Ben", Action: "flagged", Target: "PO-118 price over budget", Timestamp: ago(3), Icon: "flag", Tone: inputs.ToneWarning},
+				{ID: "e3", Actor: "System", Action: "rejected", Target: "PO-117", Timestamp: ago(4), Icon: "cancel", Tone: inputs.ToneError},
+			})
+			return tl
+		}, Desc: "Timeline Feed with toned icon markers.",
+			Expect: "Three toned circles: a success-toned circle with check_circle for Ana's approval, a warning-toned circle with flag for Ben's flag, and an error-toned circle with cancel for System's rejection."},
 		{Name: "timeline-compact", W: 760, H: 320, Make: func() core.Widget {
 			tl := inputs.NewTimeline("tl-compact")
 			tl.SetVariant(inputs.TimelineCompact)
