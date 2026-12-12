@@ -55,20 +55,24 @@ func TestContainerScrollbarGap(t *testing.T) {
 	if got, want := s.gap, gap; got != want {
 		t.Fatalf("scroll gap = %d, want %d", got, want)
 	}
-	if body.Bounds().Right() != s.viewport.Right() {
-		t.Errorf("content right edge %d, want the viewport edge %d", body.Bounds().Right(), s.viewport.Right())
+	if got, want := s.viewport.W, 388; got != want {
+		t.Errorf("viewport W = %d, want 388 (400 less the 12px gutter)", got)
+	}
+	if got, want := body.Bounds().W, 388; got != want {
+		t.Errorf("child W = %d, want 388 — the viewport width, not the natural 400", got)
 	}
 	strip := image.Rect(s.viewport.Right(), s.viewport.Y, s.viewport.Right()+gap, s.viewport.Bottom())
 	thumb := s.vThumbRect()
-	if thumb.X != strip.Max.X+1 {
-		t.Errorf("thumb X = %d, want one pixel inside the bar at %d", thumb.X, strip.Max.X)
+	if thumb.X != 393 || thumb.W != 6 {
+		t.Errorf("thumb X = %d W = %d, want 393 and 6 — one pixel inside the bar, its width less 2", thumb.X, thumb.W)
 	}
 
 	surf := newGapSurface(400, 200)
 	c.Draw(surf)
 	assertGapClear(t, surf.Image(), strip, thumb)
 
-	c.OnMouseDown(&core.MouseEvent{Button: core.MouseButtonLeft, Pos: render.Point{X: strip.Min.X + 1, Y: 5}})
+	// 389 is inside the clear gap (the strip 388..392), not on the bar.
+	c.OnMouseDown(&core.MouseEvent{Button: core.MouseButtonLeft, Pos: render.Point{X: 389, Y: 5}})
 	if !c.scroll.Dragging() {
 		t.Fatal("press in the clear gap should start a thumb drag")
 	}
@@ -88,13 +92,16 @@ func TestContainerHorizontalScrollbarGap(t *testing.T) {
 
 	s := &c.scroll
 	gap := theme.Active().Tokens.Space(theme.GapUnitTight)
+	if got, want := s.viewport.H, 188; got != want {
+		t.Errorf("viewport H = %d, want 188 (200 less the 12px gutter)", got)
+	}
 	if body.Bounds().Bottom() != s.viewport.Bottom() {
 		t.Errorf("content bottom edge %d, want the viewport edge %d", body.Bounds().Bottom(), s.viewport.Bottom())
 	}
 	strip := image.Rect(s.viewport.X, s.viewport.Bottom(), s.viewport.Right(), s.viewport.Bottom()+gap)
 	thumb := s.hThumbRect()
-	if thumb.Y != strip.Max.Y+1 {
-		t.Errorf("thumb Y = %d, want one pixel inside the bar at %d", thumb.Y, strip.Max.Y)
+	if thumb.Y != 193 || thumb.H != 6 {
+		t.Errorf("thumb Y = %d H = %d, want 193 and 6 — one pixel inside the bar, its width less 2", thumb.Y, thumb.H)
 	}
 
 	surf := newGapSurface(400, 200)
@@ -123,7 +130,10 @@ func TestTreeScrollbarGap(t *testing.T) {
 	bar := tt.scrollBarW()
 	gap := tok.Space(theme.GapUnitTight)
 	if got, want := tt.gutterW(), bar+gap; got != want {
-		t.Fatalf("gutterW = %d, want %d (bar %d plus its %dpx gap)", got, want, bar, gap)
+		t.Fatalf("gutterW = %d, want bar %d plus its %dpx gap", got, bar, gap)
+	}
+	if got, want := tt.gutterW(), 12; got != want {
+		t.Errorf("gutterW = %d, want 12 at the base-4 grid", got)
 	}
 	if got, want := sumInts(tt.ColumnWidths())+tt.trailingReserveW(), tt.Bounds().W-tt.gutterW(); got != want {
 		t.Errorf("sum(ColumnWidths)+reserve = %d, want %d (granted width less the %dpx gutter)", got, want, tt.gutterW())
