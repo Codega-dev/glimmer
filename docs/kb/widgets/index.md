@@ -123,6 +123,7 @@ Interactive form controls, data rows, and document/file surfaces.
 - [MenuBar](inputs/menu-bar/index.md)
 - [NumberInput](inputs/number-input/index.md)
 - [OpenFileDialog](files/open-file-dialog/index.md) (implemented in `files`)
+- [PropertyGrid](inputs/property-grid/index.md)
 - [RadioButton](inputs/radio-button/index.md)
 - [RecordButton](inputs/record-button/index.md)
 - [RuleEditor](inputs/rule-editor/index.md)
