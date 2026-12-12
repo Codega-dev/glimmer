@@ -191,6 +191,17 @@ type Image struct {
 	state   imageState
 	gen     int  // bumped per SetPath; stale deliveries compare against it
 	owned   bool // true when we decoded Source ourselves (dispose on swap)
+
+	// cornerRadii clips the painted source to a per-corner rounded shape when
+	// non-zero — a Card's bleeding media band rounds its top corners with the
+	// card's radius. Set through SetCornerRadii; zero means square corners.
+	cornerRadii render.Corners
+	// clipLayer is the retained scratch layer the clipped path rasterises the
+	// source into before stamping it onto the cache layer. Reused across
+	// repaints — a fresh layer per repaint grows resident memory the way
+	// DrawCachedSelf's comment warns against — and recreated only when its size
+	// changes. Created from the cache layer, so it matches the draw backend.
+	clipLayer canvas.Surface
 }
 
 func NewImage(id string, src image.Image) *Image {
@@ -217,6 +228,20 @@ func (i *Image) SetVariant(v ImageFit) {
 		return
 	}
 	i.Fit = v
+	i.Repaint()
+}
+
+// CornerRadii returns the per-corner radii the painted source is clipped to.
+func (i *Image) CornerRadii() render.Corners { return i.cornerRadii }
+
+// SetCornerRadii clips the painted source to a per-corner rounded shape — a
+// Card's bleeding media band rounds its top corners with the card's radius.
+// Zero corners mean square. No-op when unchanged; otherwise repaints.
+func (i *Image) SetCornerRadii(c render.Corners) {
+	if i.cornerRadii == c {
+		return
+	}
+	i.cornerRadii = c
 	i.Repaint()
 }
 
@@ -381,7 +406,9 @@ func (i *Image) Draw(s canvas.Surface) {
 
 // paintSource scales and positions Source into the (bounds-sized) cache layer
 // per Fit and Align. Overflow is clipped by the layer; slack is left
-// transparent.
+// transparent. With non-zero corner radii the source is rasterised into a
+// retained scratch layer first, then stamped onto the cache layer clipped to
+// the corner shape.
 func (i *Image) paintSource(layer canvas.Surface) {
 	b := i.Source.Bounds()
 	sw, sh := b.Dx(), b.Dy()
@@ -392,10 +419,23 @@ func (i *Image) paintSource(layer canvas.Surface) {
 	sx, sy := i.scaleFor(sw, sh, bw, bh)
 	dw, dh := float64(sw)*sx, float64(sh)*sy
 	ox, oy := i.offsetFor(dw, dh, float64(bw), float64(bh))
-	layer.DrawImageRect(i.Source, image.Rect(
+	dst := image.Rect(
 		int(math.Round(ox)), int(math.Round(oy)),
 		int(math.Round(ox+dw)), int(math.Round(oy+dh)),
-	))
+	)
+	if i.cornerRadii.IsZero() {
+		layer.DrawImageRect(i.Source, dst)
+		return
+	}
+	area := layer.Bounds()
+	if i.clipLayer == nil || i.clipLayer.Bounds().Dx() != area.Dx() || i.clipLayer.Bounds().Dy() != area.Dy() {
+		i.clipLayer = layer.NewLayer(area.Dx(), area.Dy())
+	}
+	i.clipLayer.Clear()
+	i.clipLayer.DrawImageRect(i.Source, dst)
+	var clip canvas.Path
+	clip.RoundedRectCorners(area, i.cornerRadii.TL, i.cornerRadii.TR, i.cornerRadii.BR, i.cornerRadii.BL)
+	layer.DrawSurfaceClipped(i.clipLayer, area.Min, &clip)
 }
 
 func (i *Image) scaleFor(sw, sh, bw, bh int) (float64, float64) {
@@ -482,7 +522,12 @@ func (i *Image) drawErrorPlaceholder(s canvas.Surface) {
 	tok := theme.Active().Tokens
 	i.DrawCachedSelf(s, func(layer canvas.Surface) {
 		r := i.Bounds()
-		render.DrawRoundedFilled(layer, render.Rect{W: r.W, H: r.H}, theme.ShapeRadius(i.Shape(), r.W, r.H), tok.SurfaceHigh)
+		local := render.Rect{W: r.W, H: r.H}
+		if !i.cornerRadii.IsZero() {
+			render.DrawRoundedFilledCornersAA(layer, local, i.cornerRadii.TL, i.cornerRadii.TR, i.cornerRadii.BR, i.cornerRadii.BL, tok.SurfaceHigh)
+		} else {
+			render.DrawRoundedFilled(layer, local, theme.ShapeRadius(i.Shape(), r.W, r.H), tok.SurfaceHigh)
+		}
 		// The curated material set has no broken_image glyph; "error" is the
 		// closest available failure indicator.
 		drawCenteredIcon(layer, r, "error", tok.OnSurfaceVariant)
@@ -496,6 +541,17 @@ func (i *Image) drawEmptyPlaceholder(s canvas.Surface) {
 	tok := theme.Active().Tokens
 	i.DrawCachedSelf(s, func(layer canvas.Surface) {
 		r := i.Bounds()
+		if !i.cornerRadii.IsZero() {
+			// There is no per-corner dotted outline: paint the square outline and
+			// icon, then clip the whole placeholder to the corner shape.
+			area := layer.Bounds()
+			render.PaintRoundedClipped(layer, area, i.cornerRadii, func(scratch canvas.Surface, local image.Rectangle) {
+				sq := render.Rect{W: local.Dx(), H: local.Dy()}
+				render.DrawDottedRoundedOutline(scratch, sq, theme.ShapeRadius(i.Shape(), sq.W, sq.H), imageDotRadius, float32(tok.Space(2)), tok.Outline)
+				drawCenteredIcon(scratch, sq, "image_not_supported", tok.OnSurfaceVariant)
+			})
+			return
+		}
 		render.DrawDottedRoundedOutline(layer, render.Rect{W: r.W, H: r.H},
 			theme.ShapeRadius(i.Shape(), r.W, r.H), imageDotRadius, float32(tok.Space(2)), tok.Outline)
 		drawCenteredIcon(layer, r, "image_not_supported", tok.OnSurfaceVariant)
