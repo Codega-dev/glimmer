@@ -9,6 +9,8 @@
 package steppershots
 
 import (
+	_ "github.com/ricochet2200/glimmer/cmd/widget-shots/timelineshots"
+
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/inputs"
 )
