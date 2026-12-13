@@ -983,6 +983,56 @@ func checkTreeVariantState(t *testing.T, name string, tt *inputs.Tree) {
 		}
 		assertVisibleCount(t, tt, 3)
 
+	case "tree-row-icon-tone":
+		assertVisibleCount(t, tt, 4)
+		c := tt.Columns()[1]
+		if !c.RowIcon {
+			t.Errorf("Status column: want RowIcon true, got false")
+		}
+		if len(c.ValueIcons) != 3 {
+			t.Fatalf("Status column: want 3 ValueIcons, got %d", len(c.ValueIcons))
+		}
+		wantEntries := []struct {
+			Value, Icon string
+			Tone        inputs.Tone
+		}{
+			{"Paid", "check_circle", inputs.ToneSuccess},
+			{"Pending", "schedule", inputs.ToneWarning},
+			{"Overdue", "error", inputs.ToneError},
+		}
+		for i, w := range wantEntries {
+			if got := c.ValueIcons[i]; got.Value != w.Value || got.Icon != w.Icon || got.Tone != w.Tone {
+				t.Errorf("ValueIcons[%d] = %+v, want Value %q Icon %q Tone %v", i, got, w.Value, w.Icon, w.Tone)
+			}
+		}
+		// Each row's column-0 cell leads with the icon its status maps to.
+		// cellFor is unexported, so the cells are reached through Children —
+		// the accessor the sibling external tests use — picking the row's
+		// leftmost label by its bounds straddling the row's centre Y.
+		for i, want := range []string{"check_circle", "schedule", "error", "check_circle"} {
+			cy, ok := tt.RowCenterY(i)
+			if !ok {
+				t.Fatalf("RowCenterY(%d): row %d not found", i, i)
+			}
+			var lead *inputs.Label
+			for _, w := range tt.Children() {
+				l, ok := w.(*inputs.Label)
+				if !ok {
+					continue
+				}
+				b := l.Bounds()
+				if b.Y <= cy && cy < b.Y+b.H && (lead == nil || b.X < lead.Bounds().X) {
+					lead = l
+				}
+			}
+			if lead == nil {
+				t.Fatalf("row %d: no label straddling the row centre", i)
+			}
+			if lead.IconName != want {
+				t.Errorf("row %d leading icon = %q, want %q", i, lead.IconName, want)
+			}
+		}
+
 	default:
 		t.Fatalf("no state check defined for shot %q — add one when introducing a new variant", name)
 	}
