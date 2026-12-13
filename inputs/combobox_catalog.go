@@ -54,6 +54,12 @@ func init() {
 				Get: func(w core.Widget) any { return w.(*ComboBox).Options() },
 				Set: func(w core.Widget, v any) { w.(*ComboBox).SetOptions(v.([]string)) },
 			},
+			{
+				Name: "OptionValues", Label: "Option values", Type: catalog.FieldString, Default: []string(nil),
+				Doc: "Machine value of each option, in order; empty means each option's label is its value. Set after Options.",
+				Get: func(w core.Widget) any { return w.(*ComboBox).OptionValues() },
+				Set: func(w core.Widget, v any) { w.(*ComboBox).SetOptionValues(v.([]string)) },
+			},
 			shared["Label"],
 			{
 				Name: "Placeholder", Label: "Placeholder", Type: catalog.FieldString, Default: "",

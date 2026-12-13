@@ -103,4 +103,3 @@ func TestRuleEditor_LeafRowsFillColumn(t *testing.T) {
 		t.Error("horizontal scrollbar shows at 800px, want none")
 	}
 }
-

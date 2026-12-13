@@ -73,7 +73,7 @@ func TestPropertyGridShowsRowsAndChildIDs(t *testing.T) {
 			t.Errorf("missing child %q", id)
 		}
 	}
-	if got := mustGridWidget[*Label](t, g, "pg-f:Text-val").Text; got != "Save" {
+	if got := mustGridWidget[*TextInput](t, g, "pg-f:Text-val").Text(); got != "Save" {
 		t.Errorf("value text = %q, want Save", got)
 	}
 

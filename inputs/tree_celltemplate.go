@@ -166,14 +166,16 @@ func (tt *Tree) applyTemplateProps(w core.Widget, entry catalog.Widget, t *CellT
 	}
 }
 
-// surfaceTemplateSignal publishes RowAction{Col} when a templated widget's own
-// signal fires, for the signals every template-capable widget shares: a
-// Clicked publisher (Button, Chip, Link, Card), a ButtonGroup's Changed (the
-// Switch variant), and a Checkbox's Changed. It is typed closures rather than a
-// catalog-driven Subscribe<Name> lookup because glimmer does not reflect at
-// runtime; a widget outside this set renders its value and publishes nothing.
+// surfaceTemplateSignal publishes RowAction{Col, Cell} when a templated
+// widget's own signal fires — the event carries the templated widget as Cell,
+// the anchor for a popover the action opens — for the signals every
+// template-capable widget shares: a Clicked publisher (Button, Chip, Link,
+// Card), a ButtonGroup's Changed (the Switch variant), and a Checkbox's
+// Changed. It is typed closures rather than a catalog-driven Subscribe<Name>
+// lookup because glimmer does not reflect at runtime; a widget outside this
+// set renders its value and publishes nothing.
 func (tt *Tree) surfaceTemplateSignal(w core.Widget, node *TreeNode, col int) {
-	fire := func() { tt.FireRowAction(col, node) }
+	fire := func() { tt.fireRowAction(col, node, w) }
 	switch s := w.(type) {
 	case interface{ SubscribeClicked(func()) func() }:
 		s.SubscribeClicked(fire)
