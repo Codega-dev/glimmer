@@ -6,6 +6,17 @@ import (
 	"github.com/ricochet2200/glimmer/theme"
 )
 
+// truncationOptions lists the TruncationMode overflow choices for the
+// catalog's FieldEnum picker. Kept beside the field's owner (Label) rather
+// than in catalog_enum_options.go: the whole Button family — Button, Chip,
+// FAB, RecordButton, Link — inherits Truncate through the embedded Label,
+// so the vocabulary lives with the field that defines it.
+var truncationOptions = []catalog.FieldOption{
+	{Value: TruncateNone, Label: "None"},
+	{Value: TruncateEllipsis, Label: "Ellipsis"},
+	{Value: TruncateWrap, Label: "Wrap"},
+}
+
 func init() {
 	catalog.Register(catalog.Widget{
 		Name:        "Label",
@@ -93,12 +104,42 @@ func init() {
 				Get: func(w core.Widget) any { return w.(*Label).IconAbove },
 				Set: func(w core.Widget, v any) { w.(*Label).IconAbove = v.(bool); w.Repaint() },
 			},
+			{
+				Name: "Editable", Label: "Editable", Type: catalog.FieldBool, Default: false,
+				Doc: "Enables in-place editing: double-click the label to edit its text.",
+				Get: func(w core.Widget) any { return w.(*Label).Editable },
+				Set: func(w core.Widget, v any) { w.(*Label).SetEditable(v.(bool)) },
+			},
+			{
+				Name: "Truncate", Label: "Truncation", Type: catalog.FieldEnum, Default: TruncateNone,
+				Options: truncationOptions,
+				Get:     func(w core.Widget) any { return w.(*Label).Truncate },
+				Set:     func(w core.Widget, v any) { w.(*Label).Truncate = v.(TruncationMode) },
+			},
 		},
 		Style: []catalog.FieldSpec{
 			{
 				Name: "TextColor", Label: "Text color", Type: catalog.FieldColor, Default: theme.ColorValue{},
 				Get: func(w core.Widget) any { return w.(*Label).effTextColor() },
 				Set: func(w core.Widget, v any) { l := w.(*Label); l.TextColor = v.(theme.ColorValue); l.textStyle = nil },
+			},
+			{
+				Name: "IconGap", Label: "Icon gap", Type: catalog.FieldInt, Default: 0,
+				Doc: "Overrides the gap between the leading icon and the text.",
+				Get: func(w core.Widget) any { return w.(*Label).IconGap },
+				Set: func(w core.Widget, v any) { l := w.(*Label); l.IconGap = v.(int); l.Repaint() },
+			},
+			{
+				Name: "IconSize", Label: "Icon size", Type: catalog.FieldInt, Default: 0,
+				Doc: "Overrides the rendered icon size in pixels (square); zero uses the 24dp Material 3 default.",
+				Get: func(w core.Widget) any { return w.(*Label).IconSize },
+				Set: func(w core.Widget, v any) { l := w.(*Label); l.IconSize = v.(int); l.Repaint() },
+			},
+			{
+				Name: "IconTint", Label: "Icon tint", Type: catalog.FieldBool, Default: false,
+				Doc: "Recolors a supplied icon to the text color instead of painting its raw mask.",
+				Get: func(w core.Widget) any { return w.(*Label).IconTint },
+				Set: func(w core.Widget, v any) { l := w.(*Label); l.IconTint = v.(bool); l.Repaint() },
 			},
 		},
 	})

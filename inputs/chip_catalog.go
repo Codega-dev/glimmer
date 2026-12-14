@@ -47,6 +47,24 @@ func init() {
 				Get: func(w core.Widget) any { return w.(*Chip).Checked() },
 				Set: func(w core.Widget, v any) { w.(*Chip).SetChecked(v.(bool)) },
 			},
+			{
+				Name: "IconName", Label: "Start icon", Type: catalog.FieldIcon, Default: "",
+				Doc: "Icon painted on the leading edge, by semantic name.",
+				Get: func(w core.Widget) any { return w.(*Chip).IconName },
+				Set: func(w core.Widget, v any) { w.(*Chip).SetIconName(v.(string)) },
+			},
+			{
+				Name: "EndIconName", Label: "End icon", Type: catalog.FieldIcon, Default: "",
+				Doc: "Icon painted on the trailing edge, by semantic name.",
+				Get: func(w core.Widget) any { return w.(*Chip).EndIconName },
+				Set: func(w core.Widget, v any) { c := w.(*Chip); c.EndIconName = v.(string); c.Repaint() },
+			},
+			{
+				Name: "Tooltip", Label: "Tooltip", Type: catalog.FieldString, Default: "",
+				Doc: "Hover text; set it on every icon-only button.",
+				Get: func(w core.Widget) any { return w.(*Chip).Tooltip },
+				Set: func(w core.Widget, v any) { w.(*Chip).SetTooltip(v.(string)) },
+			},
 		},
 		Features: []catalog.FieldSpec{
 			{
@@ -94,6 +112,69 @@ func init() {
 				Get: func(w core.Widget) any { return w.(*Chip).Enabled },
 				Set: func(w core.Widget, v any) { w.(*Chip).SetEnabled(v.(bool)) },
 			},
+			{
+				Name: "Align", Label: "Alignment", Type: catalog.FieldEnum, Default: TextAlignCenter,
+				Options: textAlignOptions,
+				Get:     func(w core.Widget) any { return w.(*Chip).Align },
+				Set:     func(w core.Widget, v any) { w.(*Chip).Align = v.(TextAlign) },
+			},
+			{
+				Name: "Editable", Label: "Editable", Type: catalog.FieldBool, Default: false,
+				Doc: "Enables in-place editing: double-click the label to edit its text.",
+				Get: func(w core.Widget) any { return w.(*Chip).Editable },
+				Set: func(w core.Widget, v any) { w.(*Chip).SetEditable(v.(bool)) },
+			},
+			{
+				Name: "Flat", Label: "Flat", Type: catalog.FieldBool, Default: false,
+				Doc: "Icon-button flat treatment: hover/press shift the icon tint only — no state-layer rect, no focus ring.",
+				Get: func(w core.Widget) any { return w.(*Chip).Flat },
+				Set: func(w core.Widget, v any) { w.(*Chip).SetFlat(v.(bool)) },
+			},
+			{
+				Name: "FullWidth", Label: "Full width", Type: catalog.FieldBool, Default: false,
+				Get: func(w core.Widget) any { return w.(*Chip).FullWidth },
+				Set: func(w core.Widget, v any) { w.(*Chip).SetFullWidth(v.(bool)) },
+			},
+			{
+				Name: "IconAbove", Label: "Icon above", Type: catalog.FieldBool, Default: false,
+				Doc: "Stacks the start icon above the text instead of beside it.",
+				Get: func(w core.Widget) any { return w.(*Chip).IconAbove },
+				Set: func(w core.Widget, v any) { c := w.(*Chip); c.IconAbove = v.(bool); c.Repaint() },
+			},
+			{
+				Name: "Loading", Label: "Loading", Type: catalog.FieldBool, Default: false,
+				Get: func(w core.Widget) any { return w.(*Chip).Loading },
+				Set: func(w core.Widget, v any) { w.(*Chip).SetLoading(v.(bool)) },
+			},
+			{
+				Name: "Size", Label: "Button size", Type: catalog.FieldEnum, Default: theme.ButtonSizeMedium,
+				Options: buttonSizeOptions,
+				Get:     func(w core.Widget) any { return w.(*Chip).Size },
+				Set:     func(w core.Widget, v any) { w.(*Chip).SetSize(v.(theme.ButtonSize)) },
+			},
+			{
+				Name: "Truncate", Label: "Truncation", Type: catalog.FieldEnum, Default: TruncateEllipsis,
+				Options: truncationOptions,
+				Get:     func(w core.Widget) any { return w.(*Chip).Truncate },
+				Set:     func(w core.Widget, v any) { w.(*Chip).Truncate = v.(TruncationMode) },
+			},
+			{
+				Name: "Typography", Label: "Typography", Type: catalog.FieldEnum, Default: theme.UITextStyleButton,
+				Options: typographyOptions,
+				Get:     func(w core.Widget) any { return w.(*Chip).Typography },
+				Set:     func(w core.Widget, v any) { w.(*Chip).Typography = v.(theme.UITextStyleVariant) },
+			},
+			{
+				Name: "Variant", Label: "Button variant", Type: catalog.FieldEnum, Default: theme.ButtonText,
+				Options: buttonVariantOptions,
+				Get:     func(w core.Widget) any { return w.(*Chip).Variant },
+				Set:     func(w core.Widget, v any) { w.(*Chip).SetVariant(v.(theme.ButtonVariant)) },
+			},
+			{
+				Name: "Wrap", Label: "Wrap", Type: catalog.FieldBool, Default: false,
+				Get: func(w core.Widget) any { return w.(*Chip).Wrap },
+				Set: func(w core.Widget, v any) { w.(*Chip).Wrap = v.(bool) },
+			},
 		},
 		Style: []catalog.FieldSpec{
 			{
@@ -115,6 +196,40 @@ func init() {
 				Name: "BorderColor", Label: "Border color", Type: catalog.FieldColor, Default: theme.ColorValue{},
 				Get: func(w core.Widget) any { return w.(*Chip).effBorderColor() },
 				Set: func(w core.Widget, v any) { c := w.(*Chip); c.BorderColor = v.(theme.ColorValue); c.RepaintSelf() },
+			},
+			{
+				Name: "BorderWidth", Label: "Border width", Type: catalog.FieldDim, Default: theme.DimValue{},
+				Get: func(w core.Widget) any { return w.(*Chip).BorderWidth },
+				Set: func(w core.Widget, v any) { c := w.(*Chip); c.BorderWidth = v.(theme.DimValue); c.RepaintSelf() },
+			},
+			{
+				Name: "Elevation", Label: "Elevation", Type: catalog.FieldDim, Default: theme.DimValue{},
+				Get: func(w core.Widget) any { return w.(*Chip).Elevation },
+				Set: func(w core.Widget, v any) { c := w.(*Chip); c.Elevation = v.(theme.DimValue); c.RepaintSelf() },
+			},
+			{
+				Name: "IconGap", Label: "Icon gap", Type: catalog.FieldInt, Default: 8,
+				Doc: "Overrides the gap between the leading icon and the text; the constructor default is the 8dp grid step.",
+				Get: func(w core.Widget) any { return w.(*Chip).IconGap },
+				Set: func(w core.Widget, v any) { c := w.(*Chip); c.IconGap = v.(int); c.Repaint() },
+			},
+			{
+				Name: "IconSize", Label: "Icon size", Type: catalog.FieldInt, Default: 0,
+				Doc: "Overrides the rendered glyph size of an icon button in pixels; zero falls back to the variant's density-derived size.",
+				Get: func(w core.Widget) any { return w.(*Chip).IconSize },
+				Set: func(w core.Widget, v any) { w.(*Chip).SetIconSize(v.(int)) },
+			},
+			{
+				Name: "IconTint", Label: "Icon tint", Type: catalog.FieldBool, Default: false,
+				Doc: "Recolors the icon to the button's resolved text color instead of painting its raw white mask.",
+				Get: func(w core.Widget) any { return w.(*Chip).IconTint },
+				Set: func(w core.Widget, v any) { c := w.(*Chip); c.IconTint = v.(bool); c.Repaint() },
+			},
+			{
+				Name: "SuppressTabIndicator", Label: "Suppress tab indicator", Type: catalog.FieldBool, Default: false,
+				Doc: "With Variant Tab and a checked button, skips the self-painted 3dp Primary underline.",
+				Get: func(w core.Widget) any { return w.(*Chip).SuppressTabIndicator },
+				Set: func(w core.Widget, v any) { c := w.(*Chip); c.SuppressTabIndicator = v.(bool); c.Repaint() },
 			},
 		},
 	})

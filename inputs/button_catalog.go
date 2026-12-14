@@ -48,6 +48,12 @@ func init() {
 				Get: func(w core.Widget) any { return w.(*Button).Tooltip },
 				Set: func(w core.Widget, v any) { w.(*Button).SetTooltip(v.(string)) },
 			},
+			{
+				Name: "Checked", Label: "Selected", Type: catalog.FieldBool, Default: false,
+				Doc: "The checked state of a checkable button.",
+				Get: func(w core.Widget) any { return w.(*Button).Checked() },
+				Set: func(w core.Widget, v any) { w.(*Button).SetChecked(v.(bool)) },
+			},
 		},
 		Features: []catalog.FieldSpec{
 			{
@@ -99,6 +105,41 @@ func init() {
 				Get: func(w core.Widget) any { return w.(*Button).Loading },
 				Set: func(w core.Widget, v any) { w.(*Button).SetLoading(v.(bool)) },
 			},
+			{
+				Name: "Align", Label: "Alignment", Type: catalog.FieldEnum, Default: TextAlignCenter,
+				Options: textAlignOptions,
+				Get:     func(w core.Widget) any { return w.(*Button).Align },
+				Set:     func(w core.Widget, v any) { w.(*Button).Align = v.(TextAlign) },
+			},
+			{
+				Name: "Editable", Label: "Editable", Type: catalog.FieldBool, Default: false,
+				Doc: "Enables in-place editing: double-click the label to edit its text.",
+				Get: func(w core.Widget) any { return w.(*Button).Editable },
+				Set: func(w core.Widget, v any) { w.(*Button).SetEditable(v.(bool)) },
+			},
+			{
+				Name: "Flat", Label: "Flat", Type: catalog.FieldBool, Default: false,
+				Doc: "Icon-button flat treatment: hover/press shift the icon tint only — no state-layer rect, no focus ring.",
+				Get: func(w core.Widget) any { return w.(*Button).Flat },
+				Set: func(w core.Widget, v any) { w.(*Button).SetFlat(v.(bool)) },
+			},
+			{
+				Name: "Truncate", Label: "Truncation", Type: catalog.FieldEnum, Default: TruncateEllipsis,
+				Options: truncationOptions,
+				Get:     func(w core.Widget) any { return w.(*Button).Truncate },
+				Set:     func(w core.Widget, v any) { w.(*Button).Truncate = v.(TruncationMode) },
+			},
+			{
+				Name: "Typography", Label: "Typography", Type: catalog.FieldEnum, Default: theme.UITextStyleButton,
+				Options: typographyOptions,
+				Get:     func(w core.Widget) any { return w.(*Button).Typography },
+				Set:     func(w core.Widget, v any) { w.(*Button).Typography = v.(theme.UITextStyleVariant) },
+			},
+			{
+				Name: "Wrap", Label: "Wrap", Type: catalog.FieldBool, Default: false,
+				Get: func(w core.Widget) any { return w.(*Button).Wrap },
+				Set: func(w core.Widget, v any) { w.(*Button).Wrap = v.(bool) },
+			},
 		},
 		Style: []catalog.FieldSpec{
 			{
@@ -141,6 +182,30 @@ func init() {
 					b.Elevation = v.(theme.DimValue)
 					b.invalidateStyleCache()
 				},
+			},
+			{
+				Name: "IconGap", Label: "Icon gap", Type: catalog.FieldInt, Default: 8,
+				Doc: "Overrides the gap between the leading icon and the text; the constructor default is the 8dp grid step.",
+				Get: func(w core.Widget) any { return w.(*Button).IconGap },
+				Set: func(w core.Widget, v any) { b := w.(*Button); b.IconGap = v.(int); b.Repaint() },
+			},
+			{
+				Name: "IconSize", Label: "Icon size", Type: catalog.FieldInt, Default: 0,
+				Doc: "Overrides the rendered glyph size of an icon button in pixels; zero falls back to the variant's density-derived size.",
+				Get: func(w core.Widget) any { return w.(*Button).IconSize },
+				Set: func(w core.Widget, v any) { w.(*Button).SetIconSize(v.(int)) },
+			},
+			{
+				Name: "IconTint", Label: "Icon tint", Type: catalog.FieldBool, Default: false,
+				Doc: "Recolors the icon to the button's resolved text color instead of painting its raw white mask.",
+				Get: func(w core.Widget) any { return w.(*Button).IconTint },
+				Set: func(w core.Widget, v any) { b := w.(*Button); b.IconTint = v.(bool); b.Repaint() },
+			},
+			{
+				Name: "SuppressTabIndicator", Label: "Suppress tab indicator", Type: catalog.FieldBool, Default: false,
+				Doc: "With Variant Tab and a checked button, skips the self-painted 3dp Primary underline.",
+				Get: func(w core.Widget) any { return w.(*Button).SuppressTabIndicator },
+				Set: func(w core.Widget, v any) { b := w.(*Button); b.SuppressTabIndicator = v.(bool); b.Repaint() },
 			},
 		},
 	})
