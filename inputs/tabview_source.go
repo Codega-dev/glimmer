@@ -234,6 +234,14 @@ func (tv *TabView) moveTab(from, to int) {
 	badge := tv.badges[from]
 	tabTip := tv.tabTips[from]
 	closeBtn := tv.closeButtons[from]
+	hidden := false
+	if from < len(tv.hidden) {
+		hidden = tv.hidden[from]
+	}
+	actionOn := false
+	if from < len(tv.actionOn) {
+		actionOn = tv.actionOn[from]
+	}
 	tv.group.RemoveButton(from)
 	spliceOut(&tv.labels, from)
 	spliceOut(&tv.icons, from)
@@ -242,6 +250,8 @@ func (tv *TabView) moveTab(from, to int) {
 	spliceOut(&tv.badges, from)
 	spliceOut(&tv.tabTips, from)
 	spliceOut(&tv.closeButtons, from)
+	spliceOut(&tv.hidden, from)
+	spliceOut(&tv.actionOn, from)
 	if from < to {
 		to--
 	}
@@ -260,6 +270,8 @@ func (tv *TabView) moveTab(from, to int) {
 	spliceIn(&tv.badges, to, badge)
 	spliceIn(&tv.tabTips, to, tabTip)
 	spliceIn(&tv.closeButtons, to, closeBtn)
+	spliceIn(&tv.hidden, to, hidden)
+	spliceIn(&tv.actionOn, to, actionOn)
 	tv.group.rebuildConnectedStyles()
 	tv.group.clearOverflow()
 	tv.syncTabTip(to)
