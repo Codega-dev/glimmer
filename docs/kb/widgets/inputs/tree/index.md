@@ -292,3 +292,21 @@ inside a paper that already draws a frame (a Card, an Outlined or a visibly
 Filled Container) drops its own frame automatically; `Frameless = true`
 forces the frame off, and `Frameless = false` means automatic. Frameless
 changes paint only, not measure or layout.
+
+## Saved properties in the catalog
+
+Every property a page saves is a catalog field under its Go name (see
+[How a catalog field is saved](../../../glimmer-files-and-catalog.md#how-a-catalog-field-is-saved)).
+Besides the fields above, the Tree's catalog lists `RowKinds` (Fields);
+`AcceptedRowTypes`, `GridEdit`, `ReorderableColumns`, `RowDragAlways`,
+`ShowColumnAlign`, `ShowColumnType`, `SortColumn`, `SortDir`,
+`SuppressCaret`, `TimelineCol` and `TimelineScale` (Features); and
+`CellPad`, `CellTruncate`, `IndentGuides` and `MinimalChrome` (Style).
+`CellBorder`, `CellBorderColor` and `CellGap` live on the `TreeCell` child
+kind. `GanttOverlay` is not a catalog field: the save-access check cannot
+build a sample `GanttOverlayConfig`, whose `Critical` is a map.
+
+`inputs.TreeCatalogFields(tree)` and `inputs.TreeCellSpecs(tree)` return
+these lists with every closure reading the `*Tree` through `tree`, so a
+widget that embeds a Tree (`files.FileExplorer`) lists the same declarations
+rather than a copy.

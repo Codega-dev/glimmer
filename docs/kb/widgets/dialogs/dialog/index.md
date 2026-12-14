@@ -66,3 +66,14 @@ open dropdown/menu/tooltip but leaves other dialogs in place.
 title, a body label as `Content`, and one or two action buttons (e.g. Cancel / OK)
 via `AddAction`. For an inline (non-modal) status banner, reach for a
 `display.NotificationList` Stack notice instead of a dialog.
+
+## Saved properties in the catalog
+
+Every property a page saves is a catalog field under its Go name (see
+[How a catalog field is saved](../../../glimmer-files-and-catalog.md#how-a-catalog-field-is-saved)):
+`Title` (Fields); `MaxWidthVariant`, `MaxWidthPx`, `Variant`, `Scrollable`,
+`DismissOnBackdropClick`, `FullWidth`, `HideBackdrop` and `BackdropBlur`
+(Features); `Fill`, `BackdropColor` and `Padding` (Style).
+`dialogs.DialogCatalogFields(dialog)` returns these lists with every closure
+reading the `*Dialog` through `dialog`, so a widget that embeds a Dialog
+(`files.OpenFileDialog`) lists the same declarations rather than a copy.
