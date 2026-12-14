@@ -23,7 +23,8 @@ func TestChatDensity_RowGapIsSpaceOne(t *testing.T) {
 	c.AppendMessage(ChatRoleAssistant, "b")
 	const w = 600
 	rows := c.cards
-	contentW := w - theme.Active().Tokens.Space(theme.ScrollbarUnits)
+	tok := theme.Active().Tokens
+	contentW := w - tok.ScrollbarGutter(tok.Space(theme.ScrollbarUnits))
 	sum := rows[0].Measure(render.Constraints{MaxW: contentW}).H +
 		rows[1].Measure(render.Constraints{MaxW: contentW}).H + transcriptGap()
 	if got := transcriptContentHeight(c, w); got != sum {

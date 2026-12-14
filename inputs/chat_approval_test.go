@@ -366,7 +366,8 @@ func TestChat_HiddenApprovalsAddNoGaps(t *testing.T) {
 	hOne := transcriptContentHeight(one, w)
 	hBoth := transcriptContentHeight(both, w)
 
-	cw := w - theme.Active().Tokens.Space(theme.ScrollbarUnits)
+	tok := theme.Active().Tokens
+	cw := w - tok.ScrollbarGutter(tok.Space(theme.ScrollbarUnits))
 	ah := pending.cards[1].Measure(render.Constraints{MaxW: cw}).H
 	gap := transcriptGap()
 	if ah <= 0 {

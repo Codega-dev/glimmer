@@ -47,9 +47,9 @@ func (f *fixedBox) Measure(render.Constraints) render.Size { return render.Size{
 func (f *fixedBox) Layout(r render.Rect)                   { f.SetBounds(r) }
 
 // scrollTheme installs a minimal theme; the tests assert against the scrollbar
-// geometry it yields at the default 4dp grid — an 8dp gutter
-// (Space(ScrollbarUnits)) and a 32px wheel step (Space(ScrollStepUnits)) — and
-// restore the previous theme.
+// geometry it yields at the default 4dp grid — a 12dp gutter
+// (ScrollbarGutter(Space(ScrollbarUnits))) and a 32px wheel step
+// (Space(ScrollStepUnits)) — and restore the previous theme.
 func scrollTheme(t *testing.T) {
 	prev := theme.Active()
 	theme.SetTheme(&theme.Theme{Tokens: theme.Tokens{}})
@@ -89,7 +89,7 @@ func TestContainerScroll_ThumbDrag(t *testing.T) {
 	scrollTheme(t)
 	c, body := newVScroll("c", 200, render.Rect{X: 0, Y: 0, W: 100, H: 50})
 
-	thumbX := c.scroll.viewport.Right() + 4 // middle of the 8dp gutter
+	thumbX := c.scroll.viewport.Right() + theme.Active().Tokens.Space(theme.GapUnitTight) + 4 // middle of the bar
 	c.OnMouseDown(&core.MouseEvent{Button: core.MouseButtonLeft, Pos: render.Point{X: thumbX, Y: 4}})
 	if !c.scroll.Dragging() {
 		t.Fatalf("press on the thumb should start a drag")
@@ -118,7 +118,7 @@ func TestContainerScroll_DragEndViaMoveReleasesCapture(t *testing.T) {
 	t.Cleanup(func() { dispatch.SetActiveDispatcher(prev) })
 
 	c, _ := newVScroll("c", 400, render.Rect{X: 0, Y: 0, W: 100, H: 50})
-	thumbX := c.scroll.viewport.Right() + 4
+	thumbX := c.scroll.viewport.Right() + theme.Active().Tokens.Space(theme.GapUnitTight) + 4
 	c.OnMouseDown(&core.MouseEvent{Button: core.MouseButtonLeft, Pos: render.Point{X: thumbX, Y: 4}})
 	if dispatch.ActiveDispatcher().Captured() != core.Widget(c) {
 		t.Fatalf("pressing the thumb should capture the mouse")
@@ -163,9 +163,9 @@ func TestContainerScroll_ContentFillsCrossAxis(t *testing.T) {
 	c.AddChild(box)
 	c.Layout(render.Rect{X: 0, Y: 0, W: 100, H: 100})
 
-	// Viewport width = 100 − 8dp gutter = 92; the box must fill it, not stay at 50.
-	if box.Bounds().W != 92 {
-		t.Fatalf("scroll content width: got %d, want 92 (viewport fill, not natural 50)", box.Bounds().W)
+	// Viewport width = 100 − 12dp gutter = 88; the box must fill it, not stay at 50.
+	if box.Bounds().W != 88 {
+		t.Fatalf("scroll content width: got %d, want 88 (viewport fill, not natural 50)", box.Bounds().W)
 	}
 	if box.Bounds().H != 400 {
 		t.Fatalf("scroll content height should stay natural: got %d, want 400", box.Bounds().H)

@@ -5,6 +5,7 @@ import (
 
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/render"
+	"github.com/ricochet2200/glimmer/theme"
 )
 
 var followRect = render.Rect{X: 0, Y: 0, W: 100, H: 50}
@@ -85,7 +86,7 @@ func TestContainerFollowEnd_WheelReleasesAndReengages(t *testing.T) {
 func TestContainerFollowEnd_ThumbDragReleasesAndReengages(t *testing.T) {
 	scrollTheme(t)
 	c, body := newFollowScroll(200)
-	gx := c.scroll.viewport.Right() + 4
+	gx := c.scroll.viewport.Right() + theme.Active().Tokens.Space(theme.GapUnitTight) + 4 // middle of the bar
 	thumb := c.scroll.vThumbRect()
 	press := render.Point{X: gx, Y: thumb.Y + 1}
 	held := 1 << core.MouseButtonLeft

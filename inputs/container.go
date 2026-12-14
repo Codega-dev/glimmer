@@ -83,6 +83,10 @@ type Container struct {
 	lastContent render.Size // natural content size from the last scrolled Layout
 	rows        *rowBinding // non-nil = source mode; see source.go
 	trailing    core.Widget // pinned last child in source mode; see SetTrailing
+	// clipToBounds, set by a subclass whose content bleeds past the viewport
+	// (Card's media band), keeps Draw's child clip at the widget bounds instead
+	// of the scroll viewport, which excludes the padding a bleed spans.
+	clipToBounds bool
 
 	// authoredMin is Hints.Min as a caller last set it; publishedMin is the
 	// value Measure last wrote there. Keeping both lets each Measure re-derive
@@ -337,6 +341,29 @@ type surfaceToner interface {
 	surfaceTone() (color.RGBA, bool)
 }
 
+// frameDrawer is a paper that may already draw a visible frame around its content.
+type frameDrawer interface{ drawsFrame() bool }
+
+// drawsFrame reports whether the container paints a visible frame: a border,
+// a resolved elevation above 0, or an opaque fill that differs from the surface
+// behind it. Plain, translucent, and same-as-surface containers report false.
+// Card inherits it by embedding Container.
+func (c *Container) drawsFrame() bool {
+	_, borderW, _, _ := c.containerAppearance()
+	width := borderW
+	if !c.BorderWidth.IsZero() {
+		width = c.BorderWidth.Resolve(theme.Active().Tokens)
+	}
+	if width > 0 {
+		return true
+	}
+	if c.resolvedElevation() > 0 {
+		return true
+	}
+	f := c.EffectiveFill()
+	return f.A == 0xff && f != surfaceBehind(c)
+}
+
 // surfaceTone reports the container's resolved fill when it is opaque.
 func (c *Container) surfaceTone() (color.RGBA, bool) {
 	f := c.EffectiveFill()
@@ -534,14 +561,16 @@ func (c *Container) Measure(con render.Constraints) render.Size {
 		// scrollable axes narrow (layoutScrolled), so measure at that width. An
 		// explicit Auto / Scroll reserves its gutter up front; a derived Auto
 		// only once its content overflows (below).
-		barW := theme.Active().Tokens.Space(theme.ScrollbarUnits)
+		tok := theme.Active().Tokens
+		barW := tok.Space(theme.ScrollbarUnits)
+		gutter := tok.ScrollbarGutter(barW)
 		gutterY := ey.scrolls() && !dy
 		gutterX := ex.scrolls() && !dx
 		if gutterY && inner.MaxW > 0 {
-			inner.MaxW = max(0, inner.MaxW-barW)
+			inner.MaxW = max(0, inner.MaxW-gutter)
 		}
 		if gutterX && inner.MaxH > 0 {
-			inner.MaxH = max(0, inner.MaxH-barW)
+			inner.MaxH = max(0, inner.MaxH-gutter)
 		}
 		kids := c.LayoutInputs()
 		sz := c.LayoutEngine().Measure(kids, inner)
@@ -553,24 +582,24 @@ func (c *Container) Measure(con render.Constraints) render.Size {
 			if dy && !gutterY && sz.H+padH > c.Hints.Max.H {
 				gutterY = true
 				if inner.MaxW > 0 {
-					inner.MaxW = max(0, inner.MaxW-barW)
+					inner.MaxW = max(0, inner.MaxW-gutter)
 					sz = c.LayoutEngine().Measure(kids, inner)
 				}
 			}
 			if dx && !gutterX && sz.W+padW > c.Hints.Max.W {
 				gutterX = true
 				if inner.MaxH > 0 {
-					inner.MaxH = max(0, inner.MaxH-barW)
+					inner.MaxH = max(0, inner.MaxH-gutter)
 					sz = c.LayoutEngine().Measure(kids, inner)
 				}
 			}
 		}
 		natural = sz.Add(st.Padding)
 		if gutterY {
-			natural.W += barW
+			natural.W += gutter
 		}
 		if gutterX {
-			natural.H += barW
+			natural.H += gutter
 		}
 		// After Measure, not before: children that derive their own min during
 		// Measure (ComboBox, TextInput, nested Containers) have only just
@@ -726,6 +755,10 @@ func (c *Container) measureContent(vp render.Rect) render.Size {
 // layoutScrolled arranges children into a virtual content rect translated by the
 // scroll offset, reserving scrollbar gutters and updating the ScrollState.
 //
+// The gutter is Tokens.ScrollbarGutter(barW): the bar plus a tight gap
+// (Space(GapUnitTight)), so the painted bar sits that gap clear of the content
+// and content never touches it.
+//
 // An explicit Auto / Scroll reserves its gutter whether or not the bar shows.
 // A derived Auto (OverflowDefault on a fixed axis) fits before it scrolls: the
 // content is measured once without the gutter and, when it is taller than the
@@ -734,28 +767,30 @@ func (c *Container) measureContent(vp render.Rect) render.Size {
 func (c *Container) layoutScrolled(inner render.Rect) {
 	ex, ey := c.EffectiveOverflowX(), c.EffectiveOverflowY()
 	dx, dy := c.derivedX(), c.derivedY()
-	barW := theme.Active().Tokens.Space(theme.ScrollbarUnits)
+	tok := theme.Active().Tokens
+	barW := tok.Space(theme.ScrollbarUnits)
+	gutter := tok.ScrollbarGutter(barW)
 	// Reserve a gutter for interactively-scrollable axes (Auto/Scroll). Hidden
 	// clips but shows no bar, so it reserves nothing.
 	vp := inner
 	gutterY := ey.scrolls() && !dy
 	gutterX := ex.scrolls() && !dx
 	if gutterY {
-		vp.W = max(0, vp.W-barW)
+		vp.W = max(0, vp.W-gutter)
 	}
 	if gutterX {
-		vp.H = max(0, vp.H-barW)
+		vp.H = max(0, vp.H-gutter)
 	}
 	content := c.measureContent(vp)
 	for range 2 {
 		if dy && !gutterY && content.H > vp.H {
 			gutterY = true
-			vp.W = max(0, vp.W-barW)
+			vp.W = max(0, vp.W-gutter)
 			content = c.measureContent(vp)
 		}
 		if dx && !gutterX && content.W > vp.W {
 			gutterX = true
-			vp.H = max(0, vp.H-barW)
+			vp.H = max(0, vp.H-gutter)
 			content = c.measureContent(vp)
 		}
 	}
@@ -796,9 +831,11 @@ func (c *Container) layoutScrolled(inner render.Rect) {
 
 // Draw paints the container: the elevation shadow straight onto s, the
 // background and border through the cached self layer, then the children
-// clipped to the viewport, the scrollbars, and the resize handle. A style
-// which paints no background and no border costs no layer: any held layer is
-// dropped and DrawCachedSelf is skipped.
+// clipped to the viewport — or to the widget bounds when clipToBounds is set,
+// for content that bleeds past the viewport (Card's media band) — then the
+// scrollbars, and the resize handle. A style which paints no background and no
+// border costs no layer: any held layer is dropped and DrawCachedSelf is
+// skipped.
 //
 // **invariant:** the painted background and border come from resolveStyle
 // (the Variant-derived appearance overlaid by the style fields and any
@@ -832,7 +869,9 @@ func (c *Container) Draw(s canvas.Surface) {
 		if c.measureContent(c.scroll.viewport) != c.lastContent {
 			c.Layout(c.Bounds())
 		}
-		clip = c.scroll.viewport // exclude the gutter so content can't paint under the bar
+		if !c.clipToBounds {
+			clip = c.scroll.viewport // exclude the gutter so content can't paint under the bar
+		}
 	}
 	core.DrawChildrenClipped(s, clip, c.Children())
 	if c.scrollsAny() {

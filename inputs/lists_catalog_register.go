@@ -464,7 +464,7 @@ func treeStyle() []catalog.FieldSpec {
 		{
 			Name: "Frameless", Label: "Frameless",
 			Type: catalog.FieldBool, Default: false,
-			Doc: "Skip the outer background fill and border so the page surface shows straight through.",
+			Doc: "Skip the outer background fill and border. True forces the frame off; false is automatic (a frame is dropped when a surrounding surface already draws one).",
 			Get: func(w core.Widget) any { return w.(*Tree).Frameless },
 			Set: func(w core.Widget, v any) { w.(*Tree).Frameless = v.(bool); w.(*Tree).Repaint() },
 		},

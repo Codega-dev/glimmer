@@ -162,9 +162,10 @@ func hugScrolls(t *testing.T, middle core.Widget) {
 
 	tok := theme.Active().Tokens
 	barW := tok.Space(theme.ScrollbarUnits)
+	gutter := tok.ScrollbarGutter(barW)
 	gap := hugGap()
 	kids := col.Children()
-	nat := hugNaturals(kids, hugArea.W-barW)
+	nat := hugNaturals(kids, hugArea.W-gutter)
 	extent := hugSum(nat) + gap*(len(kids)-1)
 	t.Logf("natural heights %v, extent %d, viewport %d", nat, extent, hugArea.H)
 	if extent <= hugArea.H {

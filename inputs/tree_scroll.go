@@ -22,29 +22,32 @@ func (tt *Tree) ScrollsX() bool { return tt.OverflowX.scrolls() }
 // scrolling, not clipped away.
 func (tt *Tree) ScrollsY() bool { return tt.OverflowY.scrolls() }
 
-// scrollBarW is the gutter thickness for the Tree's own scrollbars, matching
-// what Container reserves so the two read alike side by side.
+// scrollBarW is the thickness of the Tree's own scrollbar bar, matching what
+// Container hands ScrollState so the two read alike side by side. The space the
+// bar claims out of the content beside it is
+// Tokens.ScrollbarGutter(scrollBarW()): the bar plus a tight gap.
 func (tt *Tree) scrollBarW() int {
 	w := theme.Active().Tokens.Space(theme.ScrollbarUnits)
 	return w
 }
 
 // gutterW / gutterH are the widths/heights the Tree's own scrollbars claim out
-// of coreBounds, or 0 when the Tree isn't scrolling itself. Reading the cached
+// of coreBounds — Tokens.ScrollbarGutter(scrollBarW()), the bar plus a tight
+// gap — or 0 when the Tree isn't scrolling itself. Reading the cached
 // visibility flags (rather than recomputing overflow) is what keeps column
 // resolution from recursing — see the showVBar comment on the struct.
 func (tt *Tree) gutterW() int {
 	if !tt.showVBar {
 		return 0
 	}
-	return tt.scrollBarW()
+	return theme.Active().Tokens.ScrollbarGutter(tt.scrollBarW())
 }
 
 func (tt *Tree) gutterH() int {
 	if !tt.showHBar {
 		return 0
 	}
-	return tt.scrollBarW()
+	return theme.Active().Tokens.ScrollbarGutter(tt.scrollBarW())
 }
 
 // bodyViewport is the rect the rows actually scroll within: coreBounds below the

@@ -6,6 +6,7 @@ import (
 
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/render"
+	"github.com/ricochet2200/glimmer/theme"
 )
 
 // bigTree builds a Tree with enough rows to overflow any sane viewport.
@@ -133,13 +134,13 @@ func TestTree_OverflowAuto_ReservesGutter(t *testing.T) {
 	if !tt.showVBar {
 		t.Fatal("vertical scrollbar not shown for 50 rows in a 200px viewport")
 	}
-	bar := tt.scrollBarW()
-	if got, want := tt.coreBounds().W, width-bar; got != want {
-		t.Errorf("coreBounds W = %d, want %d (width less the %dpx gutter)", got, want, bar)
+	gutter := theme.Active().Tokens.ScrollbarGutter(tt.scrollBarW())
+	if got, want := tt.coreBounds().W, width-gutter; got != want {
+		t.Errorf("coreBounds W = %d, want %d (width less the %dpx gutter)", got, want, gutter)
 	}
 	total := tt.TotalColumnsWidth()
-	if total > width-bar {
-		t.Errorf("columns total %d exceeds the %d available beside the scrollbar", total, width-bar)
+	if total > width-gutter {
+		t.Errorf("columns total %d exceeds the %d available beside the scrollbar", total, width-gutter)
 	}
 }
 
@@ -171,7 +172,7 @@ func TestTree_OverflowScroll_AlwaysReservesGutter(t *testing.T) {
 	if !tt.showVBar {
 		t.Error("OverflowScroll must reserve the bar even when the content fits")
 	}
-	if got, want := tt.gutterW(), tt.scrollBarW(); got != want {
+	if got, want := tt.gutterW(), theme.Active().Tokens.ScrollbarGutter(tt.scrollBarW()); got != want {
 		t.Errorf("gutterW = %d, want %d", got, want)
 	}
 }

@@ -274,3 +274,11 @@ A filter on a hierarchy keeps every match plus its ancestors (context rows,
 not counted by `FilteredCount`); a collapsed row hiding matches draws
 expanded while a rule is active without writing `Expanded`. Specified in
 [filtering.md](filtering.md).
+
+## Frameless
+
+`Frameless` skips the Tree's own outer background fill and border. A Tree
+inside a paper that already draws a frame (a Card, an Outlined or a visibly
+Filled Container) drops its own frame automatically; `Frameless = true`
+forces the frame off, and `Frameless = false` means automatic. Frameless
+changes paint only, not measure or layout.

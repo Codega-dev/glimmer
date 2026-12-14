@@ -166,26 +166,26 @@ func RenderBackgroundBorder(dst canvas.Surface, s *Style, r Rect) {
 	}
 }
 
-// paintRoundedClipped rasterises paint into an area-sized layer (local origin),
+// PaintRoundedClipped rasterises paint into an area-sized layer (local origin),
 // then stamps it onto dst clipped to the per-corner rounded shape of area — so a
 // gradient or image background rounds its corners instead of poking out square.
 // A fully-square shape short-circuits to a plain rectangular paint.
-func paintRoundedClipped(dst canvas.Surface, area image.Rectangle, rTL, rTR, rBR, rBL int, paint func(layer canvas.Surface, local image.Rectangle)) {
+func PaintRoundedClipped(dst canvas.Surface, area image.Rectangle, c Corners, paint func(layer canvas.Surface, local image.Rectangle)) {
 	local := image.Rect(0, 0, area.Dx(), area.Dy())
-	if rTL <= 0 && rTR <= 0 && rBR <= 0 && rBL <= 0 {
+	if c.IsZero() {
 		paint(dst.SubSurface(area), area)
 		return
 	}
 	layer := dst.NewLayer(area.Dx(), area.Dy())
 	paint(layer, local)
 	var clip canvas.Path
-	clip.RoundedRectCorners(area, rTL, rTR, rBR, rBL)
+	clip.RoundedRectCorners(area, c.TL, c.TR, c.BR, c.BL)
 	dst.DrawSurfaceClipped(layer, area.Min, &clip)
 }
 
 // fillGradientRounded paints g into area, clipped to the per-corner rounded shape.
 func fillGradientRounded(dst canvas.Surface, area image.Rectangle, rTL, rTR, rBR, rBL int, g *Gradient) {
-	paintRoundedClipped(dst, area, rTL, rTR, rBR, rBL, func(layer canvas.Surface, local image.Rectangle) {
+	PaintRoundedClipped(dst, area, Corners{TL: rTL, TR: rTR, BR: rBR, BL: rBL}, func(layer canvas.Surface, local image.Rectangle) {
 		drawGradient(layer, local, g)
 	})
 }
@@ -291,7 +291,7 @@ func renderBackgroundImage(dst canvas.Surface, s *Style, r Rect) {
 	}
 	tl, tr, bl, br := s.effectiveCorners()
 	iTL, iTR, iBL, iBR := intMax(0, tl-bw), intMax(0, tr-bw), intMax(0, bl-bw), intMax(0, br-bw)
-	paintRoundedClipped(dst, ir(inner), iTL, iTR, iBR, iBL, func(layer canvas.Surface, local image.Rectangle) {
+	PaintRoundedClipped(dst, ir(inner), Corners{TL: iTL, TR: iTR, BR: iBR, BL: iBL}, func(layer canvas.Surface, local image.Rectangle) {
 		drawFittedImage(layer, img, local, s.BackgroundImageFit)
 	})
 }

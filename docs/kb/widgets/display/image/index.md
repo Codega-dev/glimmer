@@ -12,6 +12,12 @@ and omni:// paths through a bound `files.FS`.
 **Key props:** `Path` (via `SetPath`), `Fit`, `Align`, `AspectRatio`.
 Constructor `NewImage(id, img)`.
 
+**Corner radii:** `SetCornerRadii(render.Corners)` / `CornerRadii()` clip the
+painted source to a per-corner rounded shape; zero corners mean square, and a
+setting that changes nothing is a no-op. A Card's full-bleed media band rides
+this to take the card's top corners; the error and empty placeholders follow
+the same radii.
+
 **Use when:** photos, logos, or any raster content.
 
 ## Variants

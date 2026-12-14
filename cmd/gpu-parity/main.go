@@ -258,6 +258,46 @@ func assertLargeRoundedRing(name string, img *image.RGBA) []string {
 	return bad
 }
 
+// clipImgCol is the opaque fill of the clipped-image scene's source.
+var clipImgCol = color.RGBA{42, 156, 95, 255}
+
+// assertClippedImage checks the corner-clipped image scene: the rounded TL/TR
+// corners are clipped away (their corner pixels transparent), the square BL/BR
+// corners and the centre are fully painted, and the arcs carry anti-aliased
+// edge pixels — the clip is one Bézier rounded-rect path replayed on both
+// backends.
+func assertClippedImage(name string, img *image.RGBA) []string {
+	var bad []string
+	clear4 := color.RGBA{A: 0}
+	for _, tc := range []struct {
+		what string
+		x, y int
+		want color.RGBA
+	}{
+		{"TL corner", 12, 12, clear4},
+		{"TR corner", 51, 12, clear4},
+		{"BL corner", 12, 51, clipImgCol},
+		{"BR corner", 51, 51, clipImgCol},
+		{"centre", 32, 32, clipImgCol},
+	} {
+		if got := img.RGBAAt(tc.x, tc.y); got != tc.want {
+			bad = append(bad, fmt.Sprintf("%s: %s (%d,%d) = %v, want %v", name, tc.what, tc.x, tc.y, got, tc.want))
+		}
+	}
+	aa := false
+	for y := 12; y < 20; y++ {
+		for x := 12; x < 20; x++ {
+			if c := img.RGBAAt(x, y); c.A > 0 && c.A < 255 {
+				aa = true
+			}
+		}
+	}
+	if !aa {
+		bad = append(bad, name+": no anti-aliased pixel in the TL corner band")
+	}
+	return bad
+}
+
 // buildTree mirrors the inputs test-suite's frame subject: a bordered table
 // with a top band, header strip, selection, and a scrollbar gutter.
 func buildTree() *inputs.Tree {
@@ -439,6 +479,34 @@ func (g *game) Update() error {
 	gpuGImg := readBack(gpuRawG)
 	failures = append(failures, crossDiff("halo", cpuG.Image(), gpuGImg, 48, 800)...)
 
+	// Scene H — a corner-clipped image: the per-corner rounded clip a Card's
+	// bleeding media band rides on. The clip is one Bézier rounded-rect path
+	// replayed on both backends and the blit is 1:1, so only the arcs' AA may
+	// differ. A fresh Image per backend: its cache and clip layers are
+	// backend-bound (Scene B's lesson), and a real app never draws one widget
+	// on two backends.
+	clipSrc := image.NewRGBA(image.Rect(0, 0, 40, 40))
+	for y := 0; y < 40; y++ {
+		for x := 0; x < 40; x++ {
+			clipSrc.Set(x, y, clipImgCol)
+		}
+	}
+	newClippedImage := func(id string) *inputs.Image {
+		im := inputs.NewImage(id, clipSrc)
+		im.SetCornerRadii(render.Corners{TL: 8, TR: 8})
+		im.Measure(render.Constraints{MaxW: 40, MaxH: 40})
+		im.Layout(render.Rect{X: 12, Y: 12, W: 40, H: 40})
+		return im
+	}
+	cpuH := canvas.NewCPUSurface(64, 64)
+	newClippedImage("parity-clipped-cpu").Draw(cpuH)
+	gpuRawH := ebiten.NewImage(64, 64)
+	newClippedImage("parity-clipped-gpu").Draw(gpu.NewEbitenSurface(gpuRawH))
+	cpuHImg, gpuHImg := cpuH.Image(), readBack(gpuRawH)
+	failures = append(failures, assertClippedImage("cpu/clipped-image", cpuHImg)...)
+	failures = append(failures, assertClippedImage("gpu/clipped-image", gpuHImg)...)
+	failures = append(failures, crossDiff("clipped image", cpuHImg, gpuHImg, 32, 120)...)
+
 	if len(failures) > 0 {
 		for _, f := range failures {
 			fmt.Fprintln(os.Stderr, "FAIL "+f)
@@ -446,7 +514,7 @@ func (g *game) Update() error {
 		g.code = 1
 		return ebiten.Termination
 	}
-	fmt.Println("ok  gpu-parity: frame ring exact on both backends; primitives, concave fill/clip, dashed strokes and the text halo within AA tolerance")
+	fmt.Println("ok  gpu-parity: frame ring exact on both backends; primitives, concave fill/clip, dashed strokes, the text halo and the clipped image within AA tolerance")
 	return ebiten.Termination
 }
 

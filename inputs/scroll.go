@@ -66,6 +66,12 @@ const minScrollThumb = 16
 // routes wheel/mouse events into its handlers. It owns no children and no bounds
 // of its own — the host supplies geometry.
 //
+// The host's viewport excludes the whole scrollbar gutter: the bar itself
+// (barW) plus a clear gap of Space(GapUnitTight) in front of it, so content
+// never touches the bar (Tokens.ScrollbarGutter). The painted bar sits at the
+// viewport edge plus that gap; the gutter hit rects cover gap + bar, so the
+// clear strip is still grabbable rather than a dead zone.
+//
 // **invariant:** OffsetX/OffsetY are clamped to [0, max(0, content − viewport)]
 // per axis after any mutation; an axis that does not overflow stays at offset 0.
 type ScrollState struct {
@@ -73,9 +79,10 @@ type ScrollState struct {
 
 	// Cached from the host's last Layout so event handlers can translate cursor
 	// deltas without the host threading geometry through every call.
-	viewport     render.Rect // content viewport in screen space (gutters excluded)
+	viewport     render.Rect // content viewport in screen space (scrollbar gutter excluded)
 	content      render.Size // virtual content extent laid out behind the viewport
-	barW         int         // gutter thickness (theme.Space(theme.ScrollbarUnits))
+	barW         int         // bar thickness (theme.Space(theme.ScrollbarUnits))
+	gap          int         // clear Space(GapUnitTight) between the content edge and the bar
 	showX, showY bool        // whether each bar currently paints
 
 	// Thumb-drag state. dragHorizontal selects the axis; dragStart is the cursor
@@ -116,10 +123,13 @@ func (s *ScrollState) noteScrolled() {
 	}
 }
 
-// SetMetrics records the viewport rect, virtual content size, gutter width, and
-// per-axis bar visibility computed by the host during Layout, then clamps.
+// SetMetrics records the viewport rect, virtual content size, bar thickness,
+// and per-axis bar visibility computed by the host during Layout, then clamps.
+// The clear gap in front of the bar is derived here (Space(GapUnitTight)) so
+// every host reserves the same gutter: Tokens.ScrollbarGutter(barW).
 func (s *ScrollState) SetMetrics(viewport render.Rect, content render.Size, barW int, showX, showY bool) {
 	s.viewport, s.content, s.barW, s.showX, s.showY = viewport, content, barW, showX, showY
+	s.gap = theme.Active().Tokens.Space(theme.GapUnitTight)
 	if s.followEnd && s.atEnd {
 		s.OffsetY = s.maxOffY()
 	}
@@ -182,28 +192,33 @@ func thumbGeom(track, content, offset int) (length, pos int) {
 }
 
 // vThumbRect / hThumbRect return the current thumb rectangles in screen space.
+// The bar sits gap pixels clear of the viewport edge, so the thumb starts one
+// pixel inside the painted bar strip at viewport edge + gap.
 func (s *ScrollState) vThumbRect() render.Rect {
 	length, pos := thumbGeom(s.viewport.H, s.content.H, s.OffsetY)
-	return render.Rect{X: s.viewport.Right() + 1, Y: s.viewport.Y + pos, W: s.barW - 2, H: length}
+	return render.Rect{X: s.viewport.Right() + s.gap + 1, Y: s.viewport.Y + pos, W: s.barW - 2, H: length}
 }
 
 func (s *ScrollState) hThumbRect() render.Rect {
 	length, pos := thumbGeom(s.viewport.W, s.content.W, s.OffsetX)
-	return render.Rect{X: s.viewport.X + pos, Y: s.viewport.Bottom() + 1, W: length, H: s.barW - 2}
+	return render.Rect{X: s.viewport.X + pos, Y: s.viewport.Bottom() + s.gap + 1, W: length, H: s.barW - 2}
 }
 
-// vGutter / hGutter return the full gutter columns/rows.
+// vGutter / hGutter return the full gutter columns/rows — the clear gap plus
+// the bar — so a press anywhere in the strip grabs the thumb, not only one on
+// the painted bar.
 func (s *ScrollState) vGutter() render.Rect {
-	return render.Rect{X: s.viewport.Right(), Y: s.viewport.Y, W: s.barW, H: s.viewport.H}
+	return render.Rect{X: s.viewport.Right(), Y: s.viewport.Y, W: s.gap + s.barW, H: s.viewport.H}
 }
 
 func (s *ScrollState) hGutter() render.Rect {
-	return render.Rect{X: s.viewport.X, Y: s.viewport.Bottom(), W: s.viewport.W, H: s.barW}
+	return render.Rect{X: s.viewport.X, Y: s.viewport.Bottom(), W: s.viewport.W, H: s.gap + s.barW}
 }
 
-// PressInGutter begins a thumb drag if p lands in a visible gutter. Off-thumb
-// track clicks jump the thumb centre under the cursor first. Returns true when a
-// drag started (the host should capture the mouse and mark the event handled).
+// PressInGutter begins a thumb drag if p lands in a visible gutter (the clear
+// gap plus the bar). Off-thumb track clicks jump the thumb centre under the
+// cursor first. Returns true when a drag started (the host should capture the
+// mouse and mark the event handled).
 func (s *ScrollState) PressInGutter(p render.Point) bool {
 	switch {
 	case s.showY && s.vGutter().ContainsPoint(p):
@@ -306,17 +321,20 @@ func (s *ScrollState) ClearHover() bool {
 	return true
 }
 
-// DrawScrollbars paints the gutters + thumbs for whichever bars are visible,
-// plus the small corner square where two bars meet. Colours come from the
-// scrollbar style table (Track/Thumb) with token fallbacks.
+// DrawScrollbars paints the bar strips + thumbs for whichever bars are visible,
+// plus the small corner square where two bars meet. Each strip is painted gap
+// pixels clear of the viewport edge (the clear gap itself stays the host's
+// background); the strips land on the same barW columns the old geometry
+// painted, so only the content edge moved. Colours come from the scrollbar
+// style table (Track/Thumb) with token fallbacks.
 func (s *ScrollState) DrawScrollbars(surf canvas.Surface) {
 	// One resolver for every scrollbar; it supplies the token defaults when a
 	// hand-built theme leaves ScrollArea's pointers unset.
 	gutterCol, thumbRest, thumbHot := theme.Active().ScrollbarColors()
 
 	if s.showY {
-		g := s.vGutter()
-		surf.FillRect(image.Rect(g.X, g.Y, g.X+g.W, g.Y+g.H), gutterCol)
+		bx := s.viewport.Right() + s.gap
+		surf.FillRect(image.Rect(bx, s.viewport.Y, bx+s.barW, s.viewport.Bottom()), gutterCol)
 		th := s.vThumbRect()
 		col := thumbRest
 		if s.hotY {
@@ -325,8 +343,8 @@ func (s *ScrollState) DrawScrollbars(surf canvas.Surface) {
 		render.DrawRoundedFilled(surf, th, theme.ScrollbarThumbRadius(th.W, th.H), col)
 	}
 	if s.showX {
-		g := s.hGutter()
-		surf.FillRect(image.Rect(g.X, g.Y, g.X+g.W, g.Y+g.H), gutterCol)
+		by := s.viewport.Bottom() + s.gap
+		surf.FillRect(image.Rect(s.viewport.X, by, s.viewport.Right(), by+s.barW), gutterCol)
 		th := s.hThumbRect()
 		col := thumbRest
 		if s.hotX {
@@ -336,6 +354,7 @@ func (s *ScrollState) DrawScrollbars(surf canvas.Surface) {
 	}
 	if s.showX && s.showY {
 		// Corner where both bars meet.
-		surf.FillRect(image.Rect(s.viewport.Right(), s.viewport.Bottom(), s.viewport.Right()+s.barW, s.viewport.Bottom()+s.barW), gutterCol)
+		cx, cy := s.viewport.Right()+s.gap, s.viewport.Bottom()+s.gap
+		surf.FillRect(image.Rect(cx, cy, cx+s.barW, cy+s.barW), gutterCol)
 	}
 }

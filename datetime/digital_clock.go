@@ -173,12 +173,14 @@ func (c *DigitalClock) syncSelection() {
 
 // scrolledColumnWidth is the width a vertical Segmented column needs inside a
 // vertically scrolling Container: the group's natural width (its widest
-// member) plus the scrollbar gutter the scroller reserves beside it.
+// member) plus the scrollbar gutter the scroller reserves beside it — the bar
+// plus its tight gap, through Tokens.ScrollbarGutter.
 func scrolledColumnWidth(g *inputs.ButtonGroup) int {
 	if g.Len() == 0 {
 		return 0
 	}
-	return g.Measure(render.Constraints{}).W + theme.Active().Tokens.Space(theme.ScrollbarUnits)
+	tok := theme.Active().Tokens
+	return g.Measure(render.Constraints{}).W + tok.ScrollbarGutter(tok.Space(theme.ScrollbarUnits))
 }
 
 // revealRow scrolls scroller so the selected row idx of g is centred in the
@@ -198,7 +200,8 @@ func revealRow(sc *inputs.Container, g *inputs.ButtonGroup, idx int) {
 func (c *DigitalClock) Measure(cs render.Constraints) render.Size {
 	tok := theme.Active().Tokens
 	// The widget owns its size hint: the column is at least as wide as the
-	// group's widest member plus the scroller's gutter, so no time label is
+	// group's widest member plus the scroller's gutter — the bar plus its
+	// tight gap, through Tokens.ScrollbarGutter — so no time label is
 	// squeezed under the scrollbar at the clock's own measure.
 	// DigitalClockMinWidth stays the floor.
 	w := max(tok.DigitalClockMinWidth, scrolledColumnWidth(c.list))

@@ -63,6 +63,19 @@ type Box struct {
 	Left, Top, Right, Bottom int
 }
 
+// Corners holds four independent corner radii in pixels, clockwise from the
+// top-left. It is the shape of a rounded-rectangle clip or fill whose corners
+// need not agree (a card's media band rounds its top two corners only, for
+// instance); zero at a position means a square corner there.
+type Corners struct {
+	TL, TR, BR, BL int
+}
+
+// IsZero reports whether every corner is square (radius 0 or less).
+func (c Corners) IsZero() bool {
+	return c.TL <= 0 && c.TR <= 0 && c.BR <= 0 && c.BL <= 0
+}
+
 type Constraints struct {
 	MinW, MinH, MaxW, MaxH int
 }

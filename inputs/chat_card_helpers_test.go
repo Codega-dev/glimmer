@@ -37,9 +37,11 @@ func transcriptGap() int { return theme.Active().Tokens.Space(1) }
 func transcriptContentH(c *Chat) int { return c.transcript.lastContent.H }
 
 // transcriptContentHeight measures the cards at transcript width w (the
-// scrollbar gutter is reserved), without laying anything out.
+// scrollbar gutter — bar plus its tight gap — is reserved), without laying
+// anything out.
 func transcriptContentHeight(c *Chat, w int) int {
-	sbW := theme.Active().Tokens.Space(theme.ScrollbarUnits)
+	tok := theme.Active().Tokens
+	sbW := tok.ScrollbarGutter(tok.Space(theme.ScrollbarUnits))
 	return c.transcript.LayoutEngine().Measure(c.transcript.LayoutInputs(), render.Constraints{MaxW: max(0, w-sbW)}).H
 }
 
