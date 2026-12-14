@@ -28,6 +28,13 @@ func init() {
 				Get:     func(w core.Widget) any { return w.(*Separator).Variant },
 				Set:     func(w core.Widget, v any) { w.(*Separator).Variant = v.(DividerVariant) },
 			},
+			{
+				Name: "TextAlign", Label: "Text align", Type: catalog.FieldEnum, Default: TextAlignLeft,
+				Options: textAlignOptions,
+				Doc:     "Where the embedded label sits along the rule.",
+				Get:     func(w core.Widget) any { return w.(*Separator).TextAlign },
+				Set:     func(w core.Widget, v any) { x := w.(*Separator); x.TextAlign = v.(TextAlign); x.Repaint() },
+			},
 		},
 		Style: []catalog.FieldSpec{
 			{
@@ -41,6 +48,12 @@ func init() {
 				Name: "TextColor", Label: "Label color", Type: catalog.FieldColor, Default: theme.ColorValue{},
 				Get: func(w core.Widget) any { return w.(*Separator).effTextColor() },
 				Set: func(w core.Widget, v any) { s := w.(*Separator); s.TextColor = v.(theme.ColorValue); s.RepaintSelf() },
+			},
+			{
+				Name: "Thickness", Label: "Thickness", Type: catalog.FieldInt, Default: 1,
+				Doc: "Rule thickness in pixels.",
+				Get: func(w core.Widget) any { return w.(*Separator).Thickness },
+				Set: func(w core.Widget, v any) { x := w.(*Separator); x.Thickness = v.(int); x.Repaint() },
 			},
 		},
 	})

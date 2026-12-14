@@ -52,6 +52,18 @@ func init() {
 				Get: func(w core.Widget) any { return w.(*ButtonGroup).SwitchOn() },
 				Set: func(w core.Widget, v any) { w.(*ButtonGroup).SetSwitchOn(v.(bool)) },
 			},
+			{
+				Name: "Active", Label: "Active index", Type: catalog.FieldInt, Default: -1,
+				Doc: "Index of the selected destination; -1 selects none. Set silently, after the buttons are added.",
+				Get: func(w core.Widget) any { return w.(*ButtonGroup).Active() },
+				Set: func(w core.Widget, v any) { w.(*ButtonGroup).SetActive(v.(int)) },
+			},
+			{
+				Name: "CheckedIndices", Label: "Checked indices", Type: catalog.FieldString, Default: []int(nil),
+				Doc: "MultiToggle only: the destination indices that are on. Set silently, after the buttons are added.",
+				Get: func(w core.Widget) any { return w.(*ButtonGroup).CheckedIndices() },
+				Set: func(w core.Widget, v any) { w.(*ButtonGroup).SetCheckedIndices(v.([]int)) },
+			},
 		},
 		Features: []catalog.FieldSpec{
 			{

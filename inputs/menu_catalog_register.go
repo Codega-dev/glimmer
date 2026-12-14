@@ -31,6 +31,14 @@ func init() {
 				Set: func(w core.Widget, v any) { w.(*Menu).SetComplete(v.(bool)) },
 			},
 		},
+		Fields: []catalog.FieldSpec{
+			{
+				Name: "MenuBarTitle", Label: "Menu bar title", Type: catalog.FieldString, Default: "",
+				Doc: "The title a MenuBar shows for this menu.",
+				Get: func(w core.Widget) any { return w.(*Menu).MenuBarTitle },
+				Set: func(w core.Widget, v any) { x := w.(*Menu); x.MenuBarTitle = v.(string); x.Repaint() },
+			},
+		},
 	})
 	catalog.RegisterBuiltinVariant(catalog.Variant{
 		Base:            "Menu",

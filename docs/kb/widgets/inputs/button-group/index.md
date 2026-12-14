@@ -119,6 +119,12 @@ the selection — or clears it with -1 — without publishing.
 or empty in single-select); `SetCheckedIndices` checks exactly a set,
 silently, on a MultiToggle rail.
 
+**Catalog fields.** Every property a page saves is a catalog field under its Go name ([how a catalog field is saved](../../../glimmer-files-and-catalog.md#how-a-catalog-field-is-saved)).
+The selection saves as `Active` (`SetActive`, default -1) and, on a
+MultiToggle rail, `CheckedIndices` (`SetCheckedIndices`), both in Fields
+beside `Checked`. A page's `SwitchOn()` / `SetSwitchOn()` is the `Checked`
+field under another name.
+
 **Choosing:** one-of-N → `Segmented`, several-of-N → `SegmentedMulti`,
 on/off or multi-state → `Switch`, moving between pages → `Navigation`,
 a primary action with close alternatives → `Split`,

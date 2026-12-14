@@ -58,6 +58,12 @@ func init() {
 				Get:     func(w core.Widget) any { return w.(*Container).OverflowY },
 				Set:     func(w core.Widget, v any) { w.(*Container).OverflowY = v.(Overflow) },
 			},
+			{
+				Name: "FollowEnd", Label: "Follow end", Type: catalog.FieldBool, Default: false,
+				Doc: "Keeps the view at the end while content grows, like a log or chat.",
+				Get: func(w core.Widget) any { return w.(*Container).FollowEnd() },
+				Set: func(w core.Widget, v any) { w.(*Container).SetFollowEnd(v.(bool)) },
+			},
 		},
 		Style: []catalog.FieldSpec{
 			{

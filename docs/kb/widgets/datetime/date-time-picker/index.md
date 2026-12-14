@@ -15,6 +15,8 @@ distinct flavor types you construct in code, not catalog variants.
 pickers — the shell paints it, the header takes its top corners, and the
 Calendar+clock row sits flush inside it as a Plain container.
 
+**Catalog fields:** `Value`.
+
 **Use when:** picking a full date-and-time moment.
 
 **Behaviour:** the Static toolbar header reads "Thu, May 28, 2:30 PM" by

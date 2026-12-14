@@ -116,6 +116,18 @@ func init() {
 				Get: func(w core.Widget) any { return w.(*TextInput).MaxRows },
 				Set: func(w core.Widget, v any) { w.(*TextInput).MaxRows = v.(int) },
 			},
+			{
+				Name: "Columns", Label: "Columns", Type: catalog.FieldInt, Default: 0,
+				Doc: "Natural width in characters; 0 uses the default width.",
+				Get: func(w core.Widget) any { return w.(*TextInput).Columns },
+				Set: func(w core.Widget, v any) { x := w.(*TextInput); x.Columns = v.(int); x.Repaint() },
+			},
+			{
+				Name: "SubmitOnEnter", Label: "Submit on Enter", Type: catalog.FieldBool, Default: false,
+				Doc: "Multiline: Enter submits and Shift+Enter inserts a newline.",
+				Get: func(w core.Widget) any { return w.(*TextInput).SubmitOnEnter },
+				Set: func(w core.Widget, v any) { x := w.(*TextInput); x.SubmitOnEnter = v.(bool); x.Repaint() },
+			},
 		},
 		Style: []catalog.FieldSpec{
 			{
@@ -149,6 +161,35 @@ func init() {
 					t.BorderWidth = v.(theme.DimValue)
 					t.chromeStyle = nil
 				},
+			},
+			{
+				Name: "ContentInsetX", Label: "Content inset X", Type: catalog.FieldInt, Default: 0,
+				Doc: "Extra horizontal text inset in pixels, on top of the variant padding.",
+				Get: func(w core.Widget) any { return w.(*TextInput).ContentInsetX },
+				Set: func(w core.Widget, v any) { x := w.(*TextInput); x.SetContentInsetX(v.(int)); x.Repaint() },
+			},
+			{
+				Name: "FloatLabel", Label: "Float label", Type: catalog.FieldBool, Default: false,
+				Doc: "Keeps the label floated into the outline whatever the value.",
+				Get: func(w core.Widget) any { return w.(*TextInput).FloatLabel },
+				Set: func(w core.Widget, v any) { x := w.(*TextInput); x.FloatLabel = v.(bool); x.Repaint() },
+			},
+			{
+				Name: "SquareCorners", Label: "Square corners", Type: catalog.FieldBool, Default: false,
+				Get: func(w core.Widget) any { return w.(*TextInput).SquareCorners },
+				Set: func(w core.Widget, v any) { x := w.(*TextInput); x.SquareCorners = v.(bool); x.Repaint() },
+			},
+			{
+				Name: "StartAdornmentFlush", Label: "Start adornment flush", Type: catalog.FieldBool, Default: false,
+				Doc: "Butts the text against the start adornment with no gap.",
+				Get: func(w core.Widget) any { return w.(*TextInput).StartAdornmentFlush },
+				Set: func(w core.Widget, v any) { x := w.(*TextInput); x.StartAdornmentFlush = v.(bool); x.Repaint() },
+			},
+			{
+				Name: "EndAdornmentFlush", Label: "End adornment flush", Type: catalog.FieldBool, Default: false,
+				Doc: "Puts the end adornment flush with the right outline at full height.",
+				Get: func(w core.Widget) any { return w.(*TextInput).EndAdornmentFlush },
+				Set: func(w core.Widget, v any) { x := w.(*TextInput); x.EndAdornmentFlush = v.(bool); x.Repaint() },
 			},
 		},
 	})

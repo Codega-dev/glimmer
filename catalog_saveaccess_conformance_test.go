@@ -252,6 +252,11 @@ func saveAccessSample(fs catalog.FieldSpec, vt reflect.Type, current any) (refle
 }
 
 // sampleOf builds a non-zero value of t from its shape; seed varies it.
+// Inside a struct sample an exported func field is left at its zero value
+// (nil) and does not count toward the struct being set: a func cannot be
+// written in saved page source as a literal sample, and nil funcs compare as
+// deeply equal. A func reached as a whole value — at the top level, or
+// through a slice, pointer or array element — still has no sample.
 func sampleOf(t reflect.Type, seed, depth int) (reflect.Value, error) {
 	if depth > 8 {
 		return reflect.Value{}, fmt.Errorf("no sample value for %s: nested too deeply", t)
@@ -278,6 +283,9 @@ func sampleOf(t reflect.Type, seed, depth int) (reflect.Value, error) {
 		set := false
 		for i := 0; i < t.NumField(); i++ {
 			if !t.Field(i).IsExported() {
+				continue
+			}
+			if t.Field(i).Type.Kind() == reflect.Func {
 				continue
 			}
 			fv, err := sampleOf(t.Field(i).Type, seed, depth+1)
@@ -381,15 +389,26 @@ func TestCatalogSaveAccessBacklogIsLive(t *testing.T) {
 
 type saveAccessInner struct{ Width float64 }
 
+// saveAccessPair is a struct field sample: one exported func field and one
+// exported data field. The sample builder leaves the func nil.
+type saveAccessPair struct {
+	Skip  func(int) bool
+	Count int
+}
+
 type saveAccessStub struct {
 	*core.BaseWidget
 	saveAccessInner
 	label string
 	size  int
+	pair  saveAccessPair
 }
 
 func (s *saveAccessStub) SetLabel(v string) { s.label = v }
 func (s *saveAccessStub) SetSize(v int)     { s.size = v * 2 }
+func (s *saveAccessStub) SetPair(v saveAccessPair) {
+	s.pair = v
+}
 
 // TestCatalogSaveAccessFires proves the rule bites on a synthetic widget,
 // without the live registry. It runs under -short.
@@ -419,6 +438,11 @@ func TestCatalogSaveAccessFires(t *testing.T) {
 				Get: func(w core.Widget) any { return stub(w).Width },
 				Set: func(w core.Widget, v any) { stub(w).Width = v.(float64) },
 			},
+			{ // struct with a func and a data field, met by a matching setter
+				Name: "Pair", Type: catalog.FieldString, Default: saveAccessPair{},
+				Get: func(w core.Widget) any { return stub(w).pair },
+				Set: func(w core.Widget, v any) { stub(w).SetPair(v.(saveAccessPair)) },
+			},
 			{ // untyped nil Default
 				Name: "Nothing", Type: catalog.FieldString,
 				Get: func(w core.Widget) any { return nil },
@@ -437,9 +461,9 @@ func TestCatalogSaveAccessFires(t *testing.T) {
 		},
 	}
 	findings, n := catalogSaveAccessFindings([]catalog.Widget{w})
-	// 6 non-func fields plus CommonFields' Visible, which BaseWidget's
+	// 7 non-func fields plus CommonFields' Visible, which BaseWidget's
 	// promoted SetVisible meets.
-	if want := 6 + len(catalog.CommonFields()); n != want {
+	if want := 7 + len(catalog.CommonFields()); n != want {
 		t.Errorf("checked %d fields, want %d", n, want)
 	}
 	for key, frag := range map[string]string{

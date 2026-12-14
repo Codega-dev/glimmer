@@ -21,4 +21,6 @@ style — and drives the value through `toggleMeridiem`, re-synced silently
 with `SetActive` whenever the value changes. Hidden with `AMPM = false`,
 when the clock measures exactly `ClockFaceSize`.
 
+**Catalog fields:** `Value`; features `Variant`, `AMPM`, `Views`, `MinutesStep`, `SecondsStep`, `Min`, `Max`, `DisablePast`, `DisableFuture`.
+
 **Use when:** touch-friendly time selection, or the body of a TimePicker.

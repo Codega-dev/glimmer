@@ -22,6 +22,8 @@ disabled or read-only Mobile summary field does not open its dialog. A Static
 picker holds no field. `TimeRangePicker` and `DateTimeRangePicker` have the
 same four setters over their two fields.
 
+**Catalog fields:** `Value`; features `PickerMode`, `Calendars`, and the shared `Variant`, `Size`, `Enabled`, `ReadOnly`.
+
 **Behaviour:** a Static picker opens on the value's month — `SetValue` moves
 the calendars to the range's start month, staggered one month per calendar,
 while user picks never move the view.

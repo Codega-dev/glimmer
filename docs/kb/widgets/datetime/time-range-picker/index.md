@@ -26,4 +26,6 @@ derived from the fields and the row. The row is a plain container
 row is, and each field keeps its segments inside its frame at whatever rect it
 is given.
 
+**Catalog fields:** `Value`; features the shared `Variant`, `Size`, `Enabled`, `ReadOnly`.
+
 <!-- seeded from the catalog summary; not yet written up -->

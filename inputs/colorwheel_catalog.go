@@ -1,6 +1,8 @@
 package inputs
 
 import (
+	"image/color"
+
 	"github.com/ricochet2200/glimmer/catalog"
 	"github.com/ricochet2200/glimmer/core"
 )
@@ -40,6 +42,14 @@ func init() {
 			Accessor: "Color", Subscribe: "SubscribeChanged", EventArg: "color.RGBA",
 		}},
 		New: func(id string) core.Widget { return NewColorWheel(id) },
+		Fields: []catalog.FieldSpec{
+			{
+				Name: "Color", Label: "Color", Type: catalog.FieldString, Default: initialPickerColor(),
+				Doc: "The picked colour as a literal color.RGBA.",
+				Get: func(w core.Widget) any { return w.(*ColorWheel).Color() },
+				Set: func(w core.Widget, v any) { w.(*ColorWheel).SetColor(v.(color.RGBA)) },
+			},
+		},
 	})
 	catalog.RegisterBuiltinVariant(catalog.Variant{
 		Base:            "ColorWheel",

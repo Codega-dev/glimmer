@@ -64,6 +64,43 @@ func init() {
 					}
 				},
 			},
+			{
+				Name: "Fill", Label: "Fill", Type: catalog.FieldColor, Default: theme.ColorValue{},
+				Get: func(w core.Widget) any { return w.(*RuleEditor).Fill },
+				Set: func(w core.Widget, v any) { x := w.(*RuleEditor); x.Fill = v.(theme.ColorValue); x.Repaint() },
+			},
+			{
+				Name: "ChipFill", Label: "Chip fill", Type: catalog.FieldColor, Default: theme.ColorValue{},
+				Get: func(w core.Widget) any { return w.(*RuleEditor).ChipFill },
+				Set: func(w core.Widget, v any) { x := w.(*RuleEditor); x.ChipFill = v.(theme.ColorValue); x.Repaint() },
+			},
+			{
+				Name: "ChipBorder", Label: "Chip border", Type: catalog.FieldColor, Default: theme.ColorValue{},
+				Get: func(w core.Widget) any { return w.(*RuleEditor).ChipBorder },
+				Set: func(w core.Widget, v any) { x := w.(*RuleEditor); x.ChipBorder = v.(theme.ColorValue); x.Repaint() },
+			},
+			{
+				Name: "RailColor", Label: "Rail color", Type: catalog.FieldColor, Default: theme.ColorValue{},
+				Get: func(w core.Widget) any { return w.(*RuleEditor).RailColor },
+				Set: func(w core.Widget, v any) { x := w.(*RuleEditor); x.RailColor = v.(theme.ColorValue); x.Repaint() },
+			},
+			{
+				Name: "TextColor", Label: "Text color", Type: catalog.FieldColor, Default: theme.ColorValue{},
+				Get: func(w core.Widget) any { return w.(*RuleEditor).TextColor },
+				Set: func(w core.Widget, v any) { x := w.(*RuleEditor); x.TextColor = v.(theme.ColorValue); x.Repaint() },
+			},
+			{
+				Name: "MutedColor", Label: "Muted color", Type: catalog.FieldColor, Default: theme.ColorValue{},
+				Doc: "Tone of secondary text such as messages and the otherwise row.",
+				Get: func(w core.Widget) any { return w.(*RuleEditor).MutedColor },
+				Set: func(w core.Widget, v any) { x := w.(*RuleEditor); x.MutedColor = v.(theme.ColorValue); x.Repaint() },
+			},
+			{
+				Name: "GapMult", Label: "Gap (units)", Type: catalog.FieldFloat, Default: float64(theme.GapUnitTight),
+				Doc: "Space between rows and the grip-to-content inset, in grid units.",
+				Get: func(w core.Widget) any { return w.(*RuleEditor).GapMult },
+				Set: func(w core.Widget, v any) { x := w.(*RuleEditor); x.GapMult = v.(float64); x.Repaint() },
+			},
 		},
 	})
 	for _, v := range []catalog.Variant{

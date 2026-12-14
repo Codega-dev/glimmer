@@ -20,4 +20,6 @@ Each pins `AMPM`, because the clock format rewrites every entry's label. The ste
 (`StepMinutes`, default 30) and `SkipDisabled` stay instance settings; both
 rebuild the list when changed.
 
+**Catalog fields:** `Value`; features `AMPM`, `StepMinutes`, `SkipDisabled`, `Min`, `Max`, `DisablePast`, `DisableFuture`.
+
 **Use when:** picking from discrete time slots (e.g. appointment times).

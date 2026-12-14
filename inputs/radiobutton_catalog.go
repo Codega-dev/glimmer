@@ -7,6 +7,7 @@ import (
 )
 
 func init() {
+	ol := optionListFields(func(w core.Widget) *SelectableList { return w.(*RadioButton).SelectableList }, NewRadioButton("", nil).SelectableList)
 	catalog.Register(catalog.Widget{
 		Name:        "RadioButton",
 		Summary:     "Single-select radio group.",
@@ -46,6 +47,8 @@ func init() {
 				Get: func(w core.Widget) any { return w.(*RadioButton).Value() },
 				Set: func(w core.Widget, v any) { w.(*RadioButton).SetValue(v.(string)) },
 			},
+			ol["OptionIcons"],
+			ol["SelectedIndex"],
 		},
 		Features: []catalog.FieldSpec{
 			{
@@ -66,6 +69,12 @@ func init() {
 				Get:     func(w core.Widget) any { return w.(*RadioButton).Color },
 				Set:     func(w core.Widget, v any) { w.(*RadioButton).Color = v.(WidgetColor) },
 			},
+			ol["Mode"],
+			ol["Orientation"],
+			ol["RequireSelection"],
+			ol["ContentInsetX"],
+			ol["Enabled"],
+			ol["StrikeOnComplete"],
 		},
 		Style: []catalog.FieldSpec{
 			{
@@ -73,6 +82,8 @@ func init() {
 				Get: func(w core.Widget) any { return w.(*RadioButton).effTextColor() },
 				Set: func(w core.Widget, v any) { w.(*RadioButton).TextColor = v.(theme.ColorValue) },
 			},
+			ol["RowHeightMult"],
+			ol["OptionSpacingMult"],
 		},
 	})
 }

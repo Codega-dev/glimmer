@@ -21,4 +21,6 @@ disabled days.
 `FixedWeekRows` (default 6, so the grid never reflows between months) is an
 instance setting on every variant.
 
+**Catalog fields:** `Variant`, `Views`, `OpenTo`, `DisplayWeekNumber`, `FixedWeekRows`, `RangeMode`, `Min`, `Max`, `DisablePast`, `DisableFuture`.
+
 **Use when:** you need a standalone month view, or are composing a custom picker.

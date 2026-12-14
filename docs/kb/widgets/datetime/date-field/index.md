@@ -64,6 +64,8 @@ Its own: `SetValue` / `Value()`, `Clear()`, `SetFormat`, `SetConstraints` /
 - **Disabled** takes no focus and no input; the frame dims the label, the
   value and the helper row, which stays.
 
+**Catalog fields:** `Value`, `Constraints`, plus the shared field specs `Label`, `HelperText`, `ErrorText`, `Variant`, `Size`, `Required`, `ValidationMessage`, `ValidateOn`, `Error`, `Enabled`, `ReadOnly`.
+
 **Use when:** you want inline date entry without a popup calendar.
 
 Bindable output: `value` (`time.Time`) — read via `Value()`, subscribed via `SubscribeChanged`; a condition refs it as `<id>.value`.

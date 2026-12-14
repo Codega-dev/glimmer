@@ -18,6 +18,7 @@ func init() {
 	for _, f := range append(append([]catalog.FieldSpec{}, sharedFields...), sharedFeatures...) {
 		shared[f.Name] = f
 	}
+	cf := comboFields(func(w core.Widget) *ComboBox { return w.(*ComboBox) }, NewComboBox("", nil))
 	// The style fields forward to the trigger TextInput's fields of the same
 	// names: the trigger draws the frame, so an authored value draws.
 	catalog.Register(catalog.Widget{
@@ -68,6 +69,8 @@ func init() {
 			},
 			shared["HelperText"],
 			shared["ErrorText"],
+			cf["Selected"],
+			cf["Values"],
 		},
 		Features: []catalog.FieldSpec{
 			{
@@ -102,6 +105,9 @@ func init() {
 			shared["Error"],
 			shared["Enabled"],
 			shared["ReadOnly"],
+			cf["ChipDisplay"],
+			cf["CreateNew"],
+			cf["OpenAbove"],
 		},
 		Style: []catalog.FieldSpec{
 			{
@@ -124,6 +130,8 @@ func init() {
 				Get: func(w core.Widget) any { return w.(*ComboBox).BorderWidth() },
 				Set: func(w core.Widget, v any) { w.(*ComboBox).SetBorderWidth(v.(theme.DimValue)) },
 			},
+			cf["MinWidth"],
+			cf["RowHeight"],
 		},
 	})
 }
