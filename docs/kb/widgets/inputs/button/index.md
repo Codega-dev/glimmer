@@ -17,7 +17,12 @@ toggleable button, `Loading` (swaps the label for a spinner and blocks clicks),
 `FullWidth` (without it a button keeps its label's width and sits at the
 leading edge of a stacked layout; set it for a button that spans its region,
 which keeps its label centred), `Tooltip` (the hover text; required on an icon-only button),
-`SetStartIcon` / `SetEndIcon`, and `Menu` (a slice of `MenuItem`)
+`SetStartIcon` / `SetEndIcon` — the `IconName` / `EndIconName` fields, with
+`IconGap`, `IconSize` and `IconTint` — Label's own fields promoted to the
+button (`Align`, `Wrap`, `Truncate`, `Typography`, `Editable`, `IconAbove`),
+`Flat` (the icon-button tint-only treatment: no state-layer rect, no focus
+ring), `SuppressTabIndicator` (skips a checked Tab variant's underline), and
+`Menu` (a slice of `MenuItem`)
 to make a click open a dropdown — a button styled as a combo. Subscribe to
 clicks with `SubscribeClicked`.
 

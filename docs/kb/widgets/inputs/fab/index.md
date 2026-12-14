@@ -10,6 +10,14 @@ affordance backed by an icon. `NewFAB(id, iconName)`.
 `FABSizeLarge` (96dp). Calling `SetLabel(text)` switches to the **Extended FAB**
 (icon + trailing label, fixed 56dp height).
 
+Backed by `Button`, the FAB's catalog also carries the button's fields:
+`Align`, `Checkable`, `Editable`, `Enabled`, `Flat`, `FullWidth`,
+`IconAbove`, `Loading`, `Size`, `Truncate`, `Typography`, `Variant` and
+`Wrap`; `IconName` / `EndIconName`, `Tooltip`, `Text` (the embedded button's
+label — the extended pill's text is the `Label` field), `IconGap`,
+`IconSize`, `IconTint`, `SuppressTabIndicator`, `BorderColor` and
+`BorderWidth`.
+
 **Use when:** the single most important action on a screen.
 
 ## Variants

@@ -10,7 +10,8 @@ universal read-only display — it can format any scalar as text.
 `Button` / `Overline` / `Placeholder`; `Inherit` is the no-override zero
 value). `Align`
 (`TextAlignLeft` / `Center` / `Right`) and `Truncate` (`TruncateNone` /
-`TruncateEllipsis`) tune layout. A `TextAttr` overrides `Variant` when set.
+`TruncateEllipsis` / `TruncateWrap`) tune layout. A `TextAttr` overrides
+`Variant` when set.
 
 **Inherit is Body:** a label left at `Inherit` paints the theme's Body role,
 through the default UI face — `theme.SetTheme` binds that face to Body (and
@@ -19,8 +20,9 @@ the small face to the Label role), so it measures and paints exactly as a
 `FontSize` (an italic marker, a family override) resolves to Body's size too.
 See [text units](../../../text-units.md#text-with-no-style).
 
-**Key props:** `Text`, `Variant`, `Align`, `Wrap`, `IconName` / `EndIconName`,
-`IconSize`, `IconAbove`. Constructor `NewLabel(id, text)`.
+**Key props:** `Text`, `Variant`, `Align`, `Wrap`, `Truncate`, `Editable`,
+`IconName` / `EndIconName`, `IconSize`, `IconGap`, `IconTint`, `IconAbove`.
+Constructor `NewLabel(id, text)`.
 
 **Overflow:** with `TruncateEllipsis` the label fills the space it is given,
 then ellipsizes — and hovering a dropped label shows the whole text in a

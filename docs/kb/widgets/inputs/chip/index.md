@@ -6,6 +6,14 @@ A compact label, optionally with a leading icon and a trailing delete
 affordance. Backed by `Button` for the pill + state-layer machinery.
 `NewChip(id, label)`; a tag is one line: `NewLabelChip(id, text, slot)`.
 
+Backed by `Button`, the chip's catalog also carries the button's fields:
+`Align`, `Editable`, `Flat`, `FullWidth`, `IconAbove`, `Loading`, `Size`,
+`Truncate`, `Typography`, `Variant` (the button treatment underneath the
+chip look) and `Wrap`; the icon fields `IconName` / `EndIconName` with
+`Tooltip`, `IconGap`, `IconSize`, `IconTint` and `SuppressTabIndicator`; and
+the `BorderWidth` / `Elevation` style overrides. The chip's text is the
+catalog field `Label`.
+
 **Variants** (`ChipVariant`; Filled is 0 and Outlined 1, so saved files keep
 their meaning; Soft and Label were appended):
 

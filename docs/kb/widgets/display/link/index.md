@@ -11,7 +11,10 @@ and keyboard activation come for free.
 / `LinkUnderlineNone`.
 
 **Key props:** colour defaults to theme Primary (override via `SetStyle`);
-`SubscribeClicked`. Constructor `NewLink(id, text)`.
+`SubscribeClicked`. Link embeds `Label`, so its text fields are promoted:
+`Text`, `IconName` / `EndIconName`, `Align`, `Wrap`, `Truncate`, `Typography`,
+`Editable`, `IconAbove`, `IconGap`, `IconSize` and `IconTint`. Constructor
+`NewLink(id, text)`.
 
 **Use when:** an inline navigational or actionable text run.
 
