@@ -36,6 +36,7 @@ var explorerTreeFields = map[string]bool{
 // constructor produces.
 var explorerTreeDefaults = map[string]any{
 	"SuppressHeader": true,
+	"HideRoot":       true,
 	"CellTruncate":   inputs.TruncateEllipsis,
 	"RowPadV":        1,
 	"OverflowY":      inputs.OverflowAuto,
@@ -94,8 +95,9 @@ func explorerCatalogFields() (fields, features, style []catalog.FieldSpec) {
 // openDialogDefaults are the Dialog properties a fresh OpenFileDialog has
 // away from the Dialog specs' Defaults.
 var openDialogDefaults = map[string]any{
-	"Scrollable":      true,
-	"MaxWidthVariant": dialogs.DialogMaxWidthSM,
+	"Scrollable":             true,
+	"DismissOnBackdropClick": true,
+	"MaxWidthVariant":        dialogs.DialogMaxWidthSM,
 }
 
 // openDialogDialog recovers the Dialog an OpenFileDialog embeds.
