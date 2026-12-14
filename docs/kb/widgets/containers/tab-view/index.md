@@ -28,6 +28,14 @@ to the left of the "+", on a vertical rail the slot above it; with no "+"
 it takes the end slot itself. An empty list hides the button and frees its
 space.
 
+## Hidden entries
+
+`SetTabHidden(idx, true)` removes a rail entry from layout, paint and hit-testing while keeping its index and every per-entry setting (icon, tooltip, badge, click handler) intact; `SetTabHidden(idx, false)` restores it. Use it for entries that exist only in some states (for example a voice entry that exists only while voice commands can run). Hiding the active destination selects the nearest visible destination; hiding an action entry leaves `Active()` unchanged.
+
+## Action entries' on state
+
+`SetActionOn(idx, true)` draws an action entry (added via `AddActionTab` / `AddMenuAction`) in the selected treatment a destination tab gets when active — the same indicator geometry and state-layer constant — without changing `Active()` or the stack page. Use it for an action that is engaged, such as a microphone while listening. It does nothing for a destination index.
+
 ## Where tall content scrolls
 
 A page taller than the host scrolls when its root Container has `OverflowY` Auto; the host lays the page out at its own rect and never squeezes it. The tab strip itself pans on wheel and chevrons when its headers overflow (`ScrollsX` / `ScrollsY` report it).
