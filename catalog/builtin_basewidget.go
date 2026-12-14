@@ -11,6 +11,9 @@ import (
 // entry is registered with an empty Category so host palettes skip it;
 // it exists so codegen and round-trip tooling can address core.BaseWidget
 // as a parent type for document roots.
+//
+// BaseWidget.Hints (core.SizeHints) is deliberately not listed: hosts edit
+// and save size hints through their layout controls, not as one property.
 
 func init() {
 	Register(Widget{
