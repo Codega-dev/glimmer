@@ -69,6 +69,7 @@ func TestFilesCatalogFields(t *testing.T) {
 		{"FileExplorer", "SuppressHierarchy", "bool"},
 		{"FileExplorer", "TimelineCol", "int"},
 		{"FileExplorer", "TimelineScale", "*inputs.GanttTimescale"},
+		{"FileExplorer", "GanttOverlay", "*inputs.GanttOverlayConfig"},
 		{"FileExplorer", "TotalsLabel", "string"},
 		{"OpenFileDialog", "BackdropBlur", "bool"},
 		{"OpenFileDialog", "BackdropColor", "theme.ColorValue"},
@@ -100,12 +101,6 @@ func TestFilesCatalogFields(t *testing.T) {
 		read                   func(core.Widget) any
 		sample                 any
 	}{}
-	// leftOut lists plan names not declared, with the reason: the
-	// catalog-save-access check cannot build a sample GanttOverlayConfig
-	// (its Critical field is a map), so declaring it fails TestCatalogSaveAccess.
-	leftOut := []struct{ widget, name string }{
-		{"FileExplorer", "GanttOverlay"},
-	}
 
 	for _, f := range fields {
 		spec, ok := catalog.FieldSpecFor(f.widget, f.name)
@@ -139,11 +134,6 @@ func TestFilesCatalogFields(t *testing.T) {
 		spec.Set(inst, a.sample)
 		if got := a.read(inst); !reflect.DeepEqual(got, a.sample) {
 			t.Errorf("%s.%s reads %#v after %s.Set(%#v)", a.widget, a.name, got, a.existing, a.sample)
-		}
-	}
-	for _, l := range leftOut {
-		if _, ok := catalog.FieldSpecFor(l.widget, l.name); ok {
-			t.Errorf("%s.%s is now a catalog field: move it to the fields table", l.widget, l.name)
 		}
 	}
 }

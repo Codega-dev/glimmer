@@ -300,11 +300,12 @@ Every property a page saves is a catalog field under its Go name (see
 Besides the fields above, the Tree's catalog lists `RowKinds`,
 `AcceptedRowTypes`, `GridEdit`, `ReorderableColumns`, `RowDragAlways`,
 `ShowColumnAlign`, `ShowColumnType`, `SortColumn`, `SortDir`,
-`SuppressCaret`, `TimelineCol` and `TimelineScale` (Features); and
-`CellPad`, `CellTruncate`, `IndentGuides` and `MinimalChrome` (Style).
-`CellBorder`, `CellBorderColor` and `CellGap` live on the `TreeCell` child
-kind. `GanttOverlay` is not a catalog field: the save-access check cannot
-build a sample `GanttOverlayConfig`, whose `Critical` is a map.
+`SuppressCaret`, `TimelineCol`, `TimelineScale` and `GanttOverlay`
+(Features); and `CellPad`, `CellTruncate`, `IndentGuides` and
+`MinimalChrome` (Style). `CellBorder`, `CellBorderColor` and `CellGap` live
+on the `TreeCell` child kind. `GanttOverlayConfig.Critical` is a
+`[]RowKey` (the chain `GanttCriticalPath` returns), not a set, so the
+overlay is a plain value a saved page can write.
 
 `inputs.TreeCatalogFields(tree)` and `inputs.TreeCellSpecs(tree)` return
 these lists with every closure reading the `*Tree` through `tree`, so a

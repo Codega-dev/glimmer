@@ -29,6 +29,7 @@ func TestTreeCatalogFields(t *testing.T) {
 		{"Tree", "SuppressCaret", "bool"},
 		{"Tree", "TimelineCol", "int"},
 		{"Tree", "TimelineScale", "*inputs.GanttTimescale"},
+		{"Tree", "GanttOverlay", "*inputs.GanttOverlayConfig"},
 	}
 	// aliases lists plan names left out because an existing catalog field
 	// already reads and writes the same state. Tree has none.
@@ -37,12 +38,6 @@ func TestTreeCatalogFields(t *testing.T) {
 		read                   func(*Tree) any
 		sample                 any
 	}{}
-	// leftOut lists plan names not declared, with the reason: the
-	// catalog-save-access check cannot build a sample GanttOverlayConfig
-	// (its Critical field is a map), so declaring it fails TestCatalogSaveAccess.
-	leftOut := []struct{ widget, name string }{
-		{"Tree", "GanttOverlay"},
-	}
 
 	for _, f := range fields {
 		spec, ok := catalog.FieldSpecFor(f.widget, f.name)
@@ -72,11 +67,6 @@ func TestTreeCatalogFields(t *testing.T) {
 		spec.Set(tt, a.sample)
 		if got := a.read(tt); !reflect.DeepEqual(got, a.sample) {
 			t.Errorf("%s.%s reads %#v after %s.Set(%#v)", a.widget, a.name, got, a.existing, a.sample)
-		}
-	}
-	for _, l := range leftOut {
-		if _, ok := catalog.FieldSpecFor(l.widget, l.name); ok {
-			t.Errorf("%s.%s is now a catalog field: move it to the fields table", l.widget, l.name)
 		}
 	}
 }

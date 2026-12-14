@@ -11,14 +11,12 @@ import (
 // explorerTreeFields names the embedded Tree's catalog fields a FileExplorer
 // lists. Variant and Shape stay off (the explorer's look is its own), and
 // MinimalChrome / IndentGuides are FileExplorer's own Style specs.
-// GanttOverlay is not a Tree catalog field: the save-access check cannot
-// build a sample of GanttOverlayConfig (its Critical field is a map).
 var explorerTreeFields = map[string]bool{
 	"AcceptedRowTypes": true, "ActionsOverflow": true, "ActionsReveal": true,
 	"CellPad": true, "CellTruncate": true, "ColumnDividers": true,
 	"Deletable": true, "Editable": true, "EmptyAction": true, "EmptyHint": true,
 	"EmptyIcon": true, "EmptyTitle": true, "FlatHeader": true, "Frameless": true,
-	"FrozenCols": true, "GridEdit": true, "HideRoot": true,
+	"FrozenCols": true, "GanttOverlay": true, "GridEdit": true, "HideRoot": true,
 	"Indent": true, "Insertable": true, "OverflowX": true, "OverflowY": true,
 	"PageLimit": true, "Pagination": true, "ReorderableColumns": true,
 	"ResizableColumns": true, "RowDragAlways": true, "RowFill": true,

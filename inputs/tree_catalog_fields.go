@@ -109,6 +109,13 @@ func treeNewFeatures(tree func(core.Widget) *Tree) []catalog.FieldSpec {
 			Get: func(w core.Widget) any { return tree(w).TimelineScale },
 			Set: func(w core.Widget, v any) { tt := tree(w); tt.TimelineScale = v.(*GanttTimescale); tt.Repaint() },
 		},
+		{
+			Name: "GanttOverlay", Label: "Gantt overlay",
+			Type: catalog.FieldString, Default: (*GanttOverlayConfig)(nil),
+			Doc: "Dependency arrows, critical path, today and boundary lines drawn over the timeline column (nil draws none).",
+			Get: func(w core.Widget) any { return tree(w).GanttOverlay },
+			Set: func(w core.Widget, v any) { tt := tree(w); tt.GanttOverlay = v.(*GanttOverlayConfig); tt.Repaint() },
+		},
 	}
 }
 
