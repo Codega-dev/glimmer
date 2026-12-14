@@ -13,3 +13,11 @@ with `Segmented`. `SubscribeChanged` delivers a `RadioChangeEvent`
 (index + value).
 
 Bindable output: `value` (string) — read via `Value()`, subscribed via `SubscribeChanged`; a condition refs it as `<id>.value`.
+
+**Catalog fields.** Every property a page saves is a catalog field under its Go name ([how a catalog field is saved](../../../glimmer-files-and-catalog.md#how-a-catalog-field-is-saved)).
+Fields: `Options`, `Descriptions`, `Trailing`, `Value`, `OptionIcons`,
+`SelectedIndex` (the saved seed; the `Selected` map is runtime state).
+Features: `Variant`, `Size`, `Color`, `Indicator`, `Mode`, `Orientation`,
+`RequireSelection`, `Enabled`, `StrikeOnComplete`. Style: `TextColor`,
+`RowHeightMult`, `OptionSpacingMult`, `ContentInsetX`. `Variant` and
+`Indicator` address the same state: `Variant` is the Ring / Card view of it.

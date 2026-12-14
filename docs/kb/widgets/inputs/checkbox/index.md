@@ -10,3 +10,11 @@ fill (default Primary).
 **Use when:** independent on/off choices. Supports an indeterminate state per row.
 
 Bindable output: `checked` (bool) — read via `Checked()`, subscribed via `SubscribeChanged`; a condition refs it as `<id>.checked`.
+
+**Catalog fields.** Every property a page saves is a catalog field under its Go name ([how a catalog field is saved](../../../glimmer-files-and-catalog.md#how-a-catalog-field-is-saved)).
+Fields: `Checked`, `Options`, `Descriptions`, `Trailing`, `OptionIcons`,
+`SelectedIndex` (the saved single-select seed; the `Selected` map is runtime
+state). Features: `Size`, `Color`, `Enabled`, `StrikeOnComplete`, `Indicator`,
+`Mode`, `Orientation`, `RequireSelection`. Style: `TextColor`,
+`RowHeightMult`, `OptionSpacingMult`, `ContentInsetX`. `SetEnabled` writes the
+`Enabled` field, so `w.SetEnabled(v)` and `w.Enabled = v` agree.
