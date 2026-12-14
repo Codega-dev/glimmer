@@ -69,7 +69,6 @@ func init() {
 				Get:     func(w core.Widget) any { return w.(*RadioButton).Color },
 				Set:     func(w core.Widget, v any) { w.(*RadioButton).Color = v.(WidgetColor) },
 			},
-			ol["Indicator"],
 			ol["Mode"],
 			ol["Orientation"],
 			ol["RequireSelection"],

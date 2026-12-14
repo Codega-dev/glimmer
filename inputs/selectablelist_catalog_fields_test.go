@@ -31,7 +31,6 @@ func TestOptionFamilyCatalogFields(t *testing.T) {
 
 		{"RadioButton", "ContentInsetX", "int"},
 		{"RadioButton", "Enabled", "bool"},
-		{"RadioButton", "Indicator", "inputs.SelectableIndicator"},
 		{"RadioButton", "Mode", "selection.Mode"},
 		{"RadioButton", "OptionIcons", "[]string"},
 		{"RadioButton", "OptionSpacingMult", "float64"},
@@ -99,7 +98,15 @@ func TestOptionFamilyCatalogFields(t *testing.T) {
 		build                  func() core.Widget
 		value                  any
 		read                   func(core.Widget) any
+		want                   any // what read returns; nil means value
 	}{
+		{
+			widget: "RadioButton", name: "Indicator", existing: "Variant",
+			build: func() core.Widget { return NewRadioButton("p", nil) },
+			value: RadioCard,
+			read:  func(w core.Widget) any { return w.(*RadioButton).Indicator },
+			want:  SelectableIndicatorCard,
+		},
 		{
 			widget: "SelectableList", name: "Variant", existing: "Indicator",
 			build: func() core.Widget { return NewSelectableList("p", nil) },
@@ -124,8 +131,12 @@ func TestOptionFamilyCatalogFields(t *testing.T) {
 		}
 		w := a.build()
 		spec.Set(w, a.value)
-		if got := a.read(w); !reflect.DeepEqual(got, a.value) {
-			t.Errorf("%s.%s after %s.Set(%v) = %v, want %v", a.widget, a.name, a.existing, a.value, got, a.value)
+		want := a.want
+		if want == nil {
+			want = a.value
+		}
+		if got := a.read(w); !reflect.DeepEqual(got, want) {
+			t.Errorf("%s.%s after %s.Set(%v) = %v, want %v", a.widget, a.name, a.existing, a.value, got, want)
 		}
 	}
 
