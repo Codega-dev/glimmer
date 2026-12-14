@@ -500,15 +500,15 @@ func (s *SelectableList) effTextColor() theme.ColorValue {
 // maxOptionLabelWidth is the label width SelectableList reserves for its widest
 // option. For each label it takes the larger of the proportional UI-face advance
 // DrawUIText actually paints (render.MeasureUITextWidth) and the fixed-cell
-// monospace estimate the old code used (render.MeasureTextWidth, the basis of
-// render.MaxOptionWidth). Reserving only the monospace estimate under-reserves
-// proportional labels — "sum"/"max" estimate ~21px but paint ~24px — and clip;
-// the max keeps the natural width at least as large as before. render.MaxOptionWidth
-// is deliberately left untouched for its other callers.
+// monospace estimate render.MaxOptionWidth produces. Reserving only the
+// monospace estimate under-reserves proportional labels — "sum"/"max" estimate
+// ~21px but paint ~24px — and clip; the max keeps the natural width at least
+// as large as before. render.MaxOptionWidth itself is deliberately left
+// untouched for its other callers.
 func maxOptionLabelWidth(options []string) int {
 	width := 0
 	for _, option := range options {
-		w := render.MeasureTextWidth(option)
+		w := render.MaxOptionWidth([]string{option})
 		if pw := render.MeasureUITextWidth(option); pw > w {
 			w = pw
 		}
