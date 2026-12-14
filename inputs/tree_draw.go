@@ -307,20 +307,7 @@ func (tt *Tree) drawHeaderStrip(ds treeDrawState) {
 				title = string(tt.editBuf)
 			}
 			if title != "" || editing {
-				pad := tt.cellPad()
-				// The title must stop before the funnel / "⋮" affordances
-				// so it never runs under them — otherwise a long title in
-				// a narrow column overdraws the icons. contentRight is the
-				// affordance edge, or the padded column edge when the
-				// column hosts no affordances.
-				contentRight := tt.headerAffordanceLeft(i, x+colW)
-				if contentRight >= x+colW {
-					contentRight = x + colW - pad
-				}
-				// Column 0 starts past the selection slot when row
-				// checkboxes show, so the title never paints under the
-				// header's select-all box (see headerTitleStart).
-				titleStart := tt.headerTitleStart(i, x)
+				titleStart, contentRight := tt.headerTitleSpan(ds.widths, i)
 				// Elide a too-wide title with an ellipsis rather than hard-
 				// clipping mid-glyph ("Status" → "St"). Skipped while renaming:
 				// the live buffer must stay whole so the caret math lines up.
@@ -350,23 +337,11 @@ func (tt *Tree) drawHeaderStrip(ds treeDrawState) {
 				// than overdrawing the funnel / "⋮".
 				titleTarget := ds.inner
 				if contentRight > x {
-					// Intersect with the widget's own strip: under ScrollX a
-					// scrolled-out column's x sits left of core.X, and an
-					// unbounded clip would paint its title outside the Tree.
-					clip := image.Rect(x, ds.core.Y, contentRight, ds.core.Y+ds.headerH).
-						Intersect(image.Rect(ds.core.X, ds.core.Y, ds.core.X+ds.core.W, ds.core.Y+ds.headerH))
-					// Scrollable titles also stop at the frozen block's
-					// right edge — the pinned columns paint their own
-					// titles over that span.
-					if i >= tt.frozenCount() {
-						if edge := tt.frozenEdge(ds.widths); clip.Min.X < edge {
-							clip.Min.X = edge
-						}
-					}
-					if clip.Empty() {
+					box, ok := tt.headerTitleBox(ds.widths, i)
+					if !ok {
 						continue
 					}
-					titleTarget = ds.inner.SubSurface(clip)
+					titleTarget = ds.inner.SubSurface(image.Rect(box.X, box.Y, box.Right(), box.Bottom()))
 				}
 				if editing && tt.selectAll && tw > 0 {
 					// Translucent highlight behind the whole title to
@@ -526,18 +501,18 @@ func (tt *Tree) drawRowRange(rowsTarget canvas.Surface, ds treeDrawState, firstR
 			if ds.st.TextColor != nil {
 				labelCol = *ds.st.TextColor
 			}
-			lx := ds.b.X + tt.cellPad()
+			rowRect := render.Rect{X: ds.b.X, Y: rowY, W: ds.b.W, H: rowH}
+			labelBox := tt.subheaderLabelBox(rowRect)
 			// A column that is still too narrow (a user-resized or
 			// fixed-width tree) ends the heading in an ellipsis, never
 			// mid-glyph — the same fit the header strip applies to titles.
 			label := node.Label
-			if avail := ds.b.W - 2*tt.cellPad(); avail <= 0 {
+			if avail := labelBox.W; avail <= 0 {
 				label = ""
 			} else {
 				label = fitSubheaderText(node.Label, avail)
 			}
-			drawSubheaderText(rowsTarget, label, lx,
-				render.Rect{X: ds.b.X, Y: rowY, W: ds.b.W, H: rowH}, labelCol)
+			drawSubheaderText(rowsTarget, label, labelBox.X, rowRect, labelCol)
 			// Bottom divider so the subheader reads as a section break
 			// from the content rows beneath it.
 			if ds.tok.OutlineVariant.A > 0 {
@@ -1224,3 +1199,67 @@ func (tt *Tree) drawFrameChrome(s canvas.Surface, key treeFrameKey) {
 }
 
 func emptyTreeMinNaturalW() int { return theme.Active().Tokens.Space(emptyTreeMinNaturalWMult) }
+
+// headerTitleSpan returns where column i's header title may start and the edge
+// it must stop at. The title stops before the funnel / "⋮" affordances so it
+// never runs under them — otherwise a long title in a narrow column overdraws
+// the icons: right is the affordance edge, or the padded column edge when the
+// column hosts no affordances. Column 0 starts past the selection slot when row
+// checkboxes show, so the title never paints under the header's select-all box
+// (see headerTitleStart). Shared by Draw and PaintedText.
+func (tt *Tree) headerTitleSpan(widths []int, i int) (start, right int) {
+	x := tt.columnLeftW(widths, i)
+	colW := widths[i]
+	right = tt.headerAffordanceLeft(i, x+colW)
+	if right >= x+colW {
+		right = x + colW - tt.cellPad()
+	}
+	return tt.headerTitleStart(i, x), right
+}
+
+// headerTitleBox returns the rect column i's header title is clipped to: the
+// column from its left edge to the title's right edge (headerTitleSpan), within
+// the header strip. False when the column paints no title in a clip: a folded or
+// floating action column, the timeline column, a title edge at or left of the
+// column edge, or a clip that comes out empty. Shared by Draw and PaintedText,
+// so the report cannot drift from the paint.
+func (tt *Tree) headerTitleBox(widths []int, i int) (render.Rect, bool) {
+	if i < 0 || i >= len(tt.columns) || i >= len(widths) {
+		return render.Rect{}, false
+	}
+	if tt.cellFolded(i) || tt.actionColumnFloats(i) || tt.timelineActiveFor(i) {
+		return render.Rect{}, false
+	}
+	x := tt.columnLeftW(widths, i)
+	_, right := tt.headerTitleSpan(widths, i)
+	if right <= x {
+		return render.Rect{}, false
+	}
+	core := tt.coreBounds()
+	headerH := tt.headerH()
+	// Intersect with the widget's own strip: under ScrollX a scrolled-out
+	// column's x sits left of core.X, and an unbounded clip would paint its
+	// title outside the Tree.
+	clip := image.Rect(x, core.Y, right, core.Y+headerH).
+		Intersect(image.Rect(core.X, core.Y, core.X+core.W, core.Y+headerH))
+	// Scrollable titles also stop at the frozen block's right edge — the
+	// pinned columns paint their own titles over that span.
+	if i >= tt.frozenCount() {
+		if edge := tt.frozenEdge(widths); clip.Min.X < edge {
+			clip.Min.X = edge
+		}
+	}
+	if clip.Empty() {
+		return render.Rect{}, false
+	}
+	return render.Rect{X: clip.Min.X, Y: clip.Min.Y, W: clip.Dx(), H: clip.Dy()}, true
+}
+
+// subheaderLabelBox returns the rect a group (subheader) row's heading is laid
+// out in: the row inset by the cell padding on both sides. Draw starts the
+// heading at its X and fits it to its W; PaintedText reports it. W may be zero
+// or negative for a row too narrow to hold any heading.
+func (tt *Tree) subheaderLabelBox(row render.Rect) render.Rect {
+	pad := tt.cellPad()
+	return render.Rect{X: row.X + pad, Y: row.Y, W: row.W - 2*pad, H: row.H}
+}

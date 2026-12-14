@@ -102,3 +102,9 @@ func TestNarrowButtonReportsShortBox(t *testing.T) {
 		t.Fatalf("NaturalW %d <= Box.W %d", runs[0].NaturalW, runs[0].Box.W)
 	}
 }
+
+// boxInside reports whether box lies wholly inside bounds.
+func boxInside(box, bounds render.Rect) bool {
+	return box.W > 0 && box.H > 0 && box.X >= bounds.X && box.Y >= bounds.Y &&
+		box.Right() <= bounds.Right() && box.Y+box.H <= bounds.Y+bounds.H
+}
