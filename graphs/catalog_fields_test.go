@@ -8,43 +8,38 @@ import (
 	"github.com/ricochet2200/glimmer/catalog"
 )
 
-// graphCatalogFields is every property this task declared in Graph's catalog,
-// with the Go type of its Default exactly as a page saves it.
-var graphCatalogFields = []struct {
-	name   string
-	goType string
-}{
-	{"MaxZoom", "float64"},
-	{"MinZoom", "float64"},
-	{"Strategy", "graphs.ArrangeStrategy"},
-	{"WaypointsEditable", "bool"},
-}
-
-// graphCatalogFieldAliases maps a property already in the catalog under
-// another name to that existing field. None here: every property above is a
-// new field.
-var graphCatalogFieldAliases = []struct {
-	name     string
-	existing string
-	value    any
-	read     func(*Graph) any
-}{}
-
 func TestGraphCatalogFields(t *testing.T) {
-	for _, f := range graphCatalogFields {
-		spec, ok := catalog.FieldSpecFor("Graph", f.name)
+	fields := []struct {
+		widget, name, goType string
+	}{
+		{"Graph", "MaxZoom", "float64"},
+		{"Graph", "MinZoom", "float64"},
+		{"Graph", "Strategy", "graphs.ArrangeStrategy"},
+		{"Graph", "WaypointsEditable", "bool"},
+	}
+	// aliases lists a property already in the catalog under another name,
+	// with a value and the Go accessor that reads it. None here: every
+	// property above is a new field.
+	aliases := []struct {
+		name, existing string
+		value          any
+		read           func(*Graph) any
+	}{}
+
+	for _, f := range fields {
+		spec, ok := catalog.FieldSpecFor(f.widget, f.name)
 		if !ok {
-			t.Errorf("Graph.%s: not a catalog field", f.name)
+			t.Errorf("%s.%s: not a catalog field", f.widget, f.name)
 			continue
 		}
 		if got := fmt.Sprintf("%T", spec.Default); got != f.goType {
-			t.Errorf("Graph.%s: Default is %s, want %s", f.name, got, f.goType)
+			t.Errorf("%s.%s: Default is %s, want %s", f.widget, f.name, got, f.goType)
 		}
 		if got := spec.Get(NewGraph("p")); !reflect.DeepEqual(got, spec.Default) {
-			t.Errorf("Graph.%s: Get(New) = %v, want Default %v", f.name, got, spec.Default)
+			t.Errorf("%s.%s: Get(New) = %v, want Default %v", f.widget, f.name, got, spec.Default)
 		}
 	}
-	for _, a := range graphCatalogFieldAliases {
+	for _, a := range aliases {
 		spec, ok := catalog.FieldSpecFor("Graph", a.existing)
 		if !ok {
 			t.Errorf("Graph.%s: alias names %s, which is not a catalog field", a.name, a.existing)

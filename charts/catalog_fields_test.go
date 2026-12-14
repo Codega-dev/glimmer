@@ -9,58 +9,52 @@ import (
 	"github.com/ricochet2200/glimmer/catalog"
 )
 
-// chartCatalogFields is every property this task declared in Chart's catalog,
-// with the Go type of its Default exactly as a page saves it.
-var chartCatalogFields = []struct {
-	name   string
-	goType string
-}{
-	{"AxisGapMult", "float64"},
-	{"LinThresh", "float64"},
-	{"Y2Scale", "charts.ScaleKind"},
-	{"YMax", "float64"},
-	{"YMin", "float64"},
-}
-
-// chartCatalogFieldAliases maps a property already in the catalog under
-// another name to that existing field. None here: every property above is a
-// new field.
-var chartCatalogFieldAliases = []struct {
-	name     string
-	existing string
-	value    any
-	read     func(*Chart) any
-}{}
-
-// chartCatalogNaN names the fields whose Default is NaN: deep-equal can never
-// match a NaN (NaN != NaN), so the constructor check requires both sides NaN
-// instead. NaN means "fit the data" for the axis pins.
-var chartCatalogNaN = map[string]bool{"YMin": true, "YMax": true}
-
 func TestChartCatalogFields(t *testing.T) {
-	for _, f := range chartCatalogFields {
-		spec, ok := catalog.FieldSpecFor("Chart", f.name)
+	fields := []struct {
+		widget, name, goType string
+	}{
+		{"Chart", "AxisGapMult", "float64"},
+		{"Chart", "LinThresh", "float64"},
+		{"Chart", "Y2Scale", "charts.ScaleKind"},
+		{"Chart", "YMax", "float64"},
+		{"Chart", "YMin", "float64"},
+	}
+	// aliases lists a property already in the catalog under another name,
+	// with a value and the Go accessor that reads it. None here: every
+	// property above is a new field.
+	aliases := []struct {
+		name, existing string
+		value          any
+		read           func(*Chart) any
+	}{}
+	// nanDefaults names the fields whose Default is NaN: deep-equal can never
+	// match a NaN (NaN != NaN), so the constructor check requires both sides
+	// NaN instead. NaN means "fit the data" for the axis pins.
+	nanDefaults := map[string]bool{"YMin": true, "YMax": true}
+
+	for _, f := range fields {
+		spec, ok := catalog.FieldSpecFor(f.widget, f.name)
 		if !ok {
-			t.Errorf("Chart.%s: not a catalog field", f.name)
+			t.Errorf("%s.%s: not a catalog field", f.widget, f.name)
 			continue
 		}
 		if got := fmt.Sprintf("%T", spec.Default); got != f.goType {
-			t.Errorf("Chart.%s: Default is %s, want %s", f.name, got, f.goType)
+			t.Errorf("%s.%s: Default is %s, want %s", f.widget, f.name, got, f.goType)
 		}
 		got := spec.Get(NewChart("p"))
-		if chartCatalogNaN[f.name] {
+		if nanDefaults[f.name] {
 			v, vok := got.(float64)
 			d, dok := spec.Default.(float64)
 			if !vok || !dok || !math.IsNaN(v) || !math.IsNaN(d) {
-				t.Errorf("Chart.%s: Get(New) = %v, want NaN like Default %v", f.name, got, spec.Default)
+				t.Errorf("%s.%s: Get(New) = %v, want NaN like Default %v", f.widget, f.name, got, spec.Default)
 			}
 			continue
 		}
 		if !reflect.DeepEqual(got, spec.Default) {
-			t.Errorf("Chart.%s: Get(New) = %v, want Default %v", f.name, got, spec.Default)
+			t.Errorf("%s.%s: Get(New) = %v, want Default %v", f.widget, f.name, got, spec.Default)
 		}
 	}
-	for _, a := range chartCatalogFieldAliases {
+	for _, a := range aliases {
 		spec, ok := catalog.FieldSpecFor("Chart", a.existing)
 		if !ok {
 			t.Errorf("Chart.%s: alias names %s, which is not a catalog field", a.name, a.existing)
