@@ -145,6 +145,11 @@ type TreeColumn struct {
 	// and copying keep reading the value. Empty leaves the column as it is.
 	ValueIcons []ValueIcon
 
+	// RowIcon, when true, means this column's ValueIcons mark the row: the
+	// column's own cells draw as plain text, and the first matching ValueIcons
+	// entry supplies the row's column-0 leading icon inked by the entry's Tone.
+	RowIcon bool
+
 	// ValueStyle picks how ValueIcons draw: ValueStyleIcon (the zero value)
 	// as above, or ValueStyleChip, where every non-empty value is a status
 	// chip with the entry's Icon (optional), Tone and Label, and a value with

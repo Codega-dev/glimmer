@@ -25,6 +25,14 @@ func init() {
 			{Field: "activeStep", Type: "int", Accessor: "ActiveStep", Subscribe: "SubscribeStepChanged", EventArg: "int"},
 		},
 		New: func(id string) core.Widget { return NewStepper(id) },
+		Fields: []catalog.FieldSpec{
+			{
+				Name: "CompletedThrough", Label: "Completed through", Type: catalog.FieldInt, Default: 0,
+				Doc: "Steps 1 through n show as done; 0 marks none.",
+				Get: func(w core.Widget) any { return w.(*Stepper).CompletedThrough() },
+				Set: func(w core.Widget, v any) { w.(*Stepper).SetCompletedThrough(v.(int)) },
+			},
+		},
 		Features: []catalog.FieldSpec{
 			{
 				Name: "Orientation", Label: "Orientation", Type: catalog.FieldEnum,
