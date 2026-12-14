@@ -23,6 +23,7 @@ The framework's scan engine — the package that walks the tree, parses each fil
 | `variant-complete` | Blocking | `glimmer/...` | `.:TestVariantConformance` | listed | [testing-and-conformance.md](../testing-and-conformance.md#variant-gate) |
 | `catalog-signals-resolve` | Blocking | `glimmer/...` | `.:TestCatalogSignalsConformance` | empty | [testing-and-conformance.md](../testing-and-conformance.md#catalog-signal-gate) |
 | `value-input-output` | Blocking | `glimmer/...` | `.:TestValueInputsDeclareOutputs` | listed | [testing-and-conformance.md](../testing-and-conformance.md#catalog-signal-gate) |
+| `catalog-set-form` | Blocking | `glimmer/...` | `.:TestCatalogSetFormConformance` | listed | [testing-and-conformance.md](../testing-and-conformance.md#catalog-set-form-gate) |
 | `drawable-glyph` | Blocking | `glimmer/...` | `.:TestGlyphConformance` | listed | [testing-and-conformance.md](../testing-and-conformance.md#glyph-gate) |
 | `icon-name-resolves` | Blocking | `glimmer/...` | `.:TestIconNameConformance` | empty | [testing-and-conformance.md](../testing-and-conformance.md#icon-gates) |
 | `catalog-icon-resolves` | Blocking | `glimmer/...` | `.:TestCatalogIconValuesResolve` | empty | [testing-and-conformance.md](../testing-and-conformance.md#icon-gates) |
