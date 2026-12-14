@@ -40,6 +40,12 @@ func init() {
 				Get: func(w core.Widget) any { return w.(*RadioButton).Trailing },
 				Set: func(w core.Widget, v any) { w.(*RadioButton).Trailing = v.([]string) },
 			},
+			{
+				Name: "Value", Label: "Selected", Type: catalog.FieldString, Default: "",
+				Doc: "The selected option's text; a value that is not an option selects nothing. Bind after Options.",
+				Get: func(w core.Widget) any { return w.(*RadioButton).Value() },
+				Set: func(w core.Widget, v any) { w.(*RadioButton).SetValue(v.(string)) },
+			},
 		},
 		Features: []catalog.FieldSpec{
 			{

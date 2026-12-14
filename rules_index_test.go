@@ -180,6 +180,14 @@ var gateRules = []gateRule{
 		Backlog:  func() int { return len(typeBacklog) },
 	},
 	{
+		Name:     "widget-reads-clock",
+		Severity: "Blocking",
+		Scope:    []string{"glimmer/..."},
+		Tests:    []string{"TestWidgetCodeReadsTheClock", "TestWallClockReadsFlags"},
+		Page:     "../testing-and-conformance.md#clock-gate",
+		Backlog:  func() int { return 0 },
+	},
+	{
 		Name:     "editors-browser-build",
 		Severity: "Blocking",
 		Scope:    []string{"glimmer/editors/golang"},

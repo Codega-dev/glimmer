@@ -84,6 +84,32 @@ func (r *RadioButton) Value() string {
 	return ""
 }
 
+// radioNoSelection is the SelectedIndex a fresh [NewSelectableList] starts
+// with: no option picked. SetValue falls back to it for a value that is not
+// an option.
+const radioNoSelection = -1
+
+// SetValue selects the option whose text is v, without publishing Changed; a v
+// that is not an option clears the selection to what a fresh group shows.
+// Options must be bound before Value: a host binds a row's fields in declared
+// order, so Value is declared after Options.
+func (r *RadioButton) SetValue(v string) {
+	idx := radioNoSelection
+	for i, o := range r.Options {
+		if o == v {
+			idx = i
+			break
+		}
+	}
+	if idx >= 0 {
+		r.Selected = map[int]bool{idx: true}
+	} else {
+		r.Selected = map[int]bool{}
+	}
+	r.SelectedIndex = idx
+	r.RepaintSelf()
+}
+
 // SubscribeChanged registers fn to be called when the selected option
 // changes. The payload carries the index and the corresponding option
 // value, matching the historical RadioButton signature.

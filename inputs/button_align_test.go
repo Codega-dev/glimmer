@@ -118,7 +118,7 @@ func contentBoxIn(full, empty *image.RGBA, x0, x1 int) render.Rect {
 	}
 	return render.Rect{X: minX, Y: minY, W: maxX - minX + 1, H: maxY - minY + 1}
 }
- 
+
 // findTips returns every ToolTip hosted beneath b.
 func findTips(b *inputs.Button) []*inputs.ToolTip {
 	var out []*inputs.ToolTip

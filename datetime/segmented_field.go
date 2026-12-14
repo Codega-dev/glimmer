@@ -2,6 +2,7 @@ package datetime
 
 import (
 	"fmt"
+	"github.com/ricochet2200/glimmer/clock"
 	"strconv"
 	"strings"
 	"time"
@@ -1060,7 +1061,7 @@ func (f *segmentedField) cycle(delta int) {
 	switch s.kind {
 	case segYear:
 		if v < 0 {
-			v = time.Now().Year()
+			v = clock.Now().Year()
 		}
 		v += delta
 	case segMonth, segMonthSh, segMonthNm:

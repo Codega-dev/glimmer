@@ -9,6 +9,7 @@ import (
 	_ "github.com/ricochet2200/glimmer/cmd/widget-shots/conditionshots"
 	_ "github.com/ricochet2200/glimmer/cmd/widget-shots/containershots"
 	_ "github.com/ricochet2200/glimmer/cmd/widget-shots/noticeshots"
+	_ "github.com/ricochet2200/glimmer/cmd/widget-shots/propertygridshots"
 	_ "github.com/ricochet2200/glimmer/cmd/widget-shots/ruleeditorshots"
 	_ "github.com/ricochet2200/glimmer/cmd/widget-shots/spacershots"
 )

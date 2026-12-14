@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/ricochet2200/glimmer/canvas"
+	"github.com/ricochet2200/glimmer/catalog"
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/layout"
 	"github.com/ricochet2200/glimmer/render"
@@ -115,6 +116,37 @@ func TestChipInputChipsRemovable(t *testing.T) {
 	}
 	if n != 1 || len(c.chips) != 2 {
 		t.Errorf("published %d, chips %d", n, len(c.chips))
+	}
+}
+
+// TestChipInputValuesField pins the catalog Values field: a stamped row's
+// chips bind through it, the SetValues invariant holds (blank and repeated
+// values dropped, nothing published), and a user removal afterwards still
+// publishes Changed.
+func TestChipInputValuesField(t *testing.T) {
+	spec, ok := catalog.FieldSpecFor("ChipInput", "Values")
+	if !ok {
+		t.Fatal("ChipInput has no Values field")
+	}
+	c := NewChipInput("ci")
+	var published [][]string
+	c.SubscribeChanged(func(v []string) { published = append(published, v) })
+	spec.Set(c, []string{"a", "b", "a", " "})
+	if got := c.Values(); !reflect.DeepEqual(got, []string{"a", "b"}) {
+		t.Fatalf("Values = %v, want [a b]", got)
+	}
+	if len(published) != 0 {
+		t.Fatalf("SetValues published %d times, want 0", len(published))
+	}
+	if got, _ := spec.Get(c).([]string); !reflect.DeepEqual(got, []string{"a", "b"}) {
+		t.Fatalf("Get = %v, want [a b]", got)
+	}
+	c.chips[0].deleted.Publish(struct{}{})
+	if len(published) != 1 {
+		t.Fatalf("removal published %d times, want 1", len(published))
+	}
+	if got := published[0]; !reflect.DeepEqual(got, []string{"b"}) {
+		t.Errorf("published = %v, want [b]", got)
 	}
 }
 

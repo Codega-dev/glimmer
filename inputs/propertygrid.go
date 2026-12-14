@@ -1,7 +1,6 @@
 package inputs
 
 import (
-	"fmt"
 	"slices"
 
 	"github.com/ricochet2200/glimmer/catalog"
@@ -232,9 +231,12 @@ func (g *PropertyGrid) columns() []TreeColumn {
 }
 
 // applyColumns pushes the column layout to the Tree and rebuilds bound rows.
+// The Tree's header stays suppressed unless a toggle title gives it the one
+// titled column to show.
 func (g *PropertyGrid) applyColumns() {
 	cols := g.columns()
 	g.gridTree.SetColumns(cols)
+	g.gridTree.SuppressHeader = g.toggleTitle == ""
 	if g.adapter != nil {
 		g.adapter.cols = cols
 		g.adapter.reload()
@@ -314,15 +316,6 @@ func (g *PropertyGrid) rowValueCell(id string, row PropertyRow) core.Widget {
 		return button
 	}
 	return g.valueCell(id, row)
-}
-
-// valueCell shows a PropertyValue row's value as read-only text.
-func (g *PropertyGrid) valueCell(id string, row PropertyRow) core.Widget {
-	text, ok := catalog.EncodeFieldValue(row.Field, row.Value)
-	if !ok {
-		text = fmt.Sprint(row.Value)
-	}
-	return NewLabel(id, text)
 }
 
 // actionsCell lays out the row's actions in the grid's declared order.

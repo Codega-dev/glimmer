@@ -196,6 +196,46 @@ func checkTabViewVariantState(t *testing.T, name string, tv *inputs.TabView, lay
 			t.Errorf("HeaderButton widths for tabs with differently-sized labels should differ; got %d vs %d", bx1.W, bx2.W)
 		}
 
+	case "tabview-count-badges":
+		if tv.Stack().Count() != 3 {
+			t.Errorf("Stack().Count: want 3, got %d", tv.Stack().Count())
+		}
+		if tv.Active() != 0 {
+			t.Errorf("Active: want 0 (Inbox), got %d", tv.Active())
+		}
+		if got := tv.TabBadgeCount(0); got != 12 {
+			t.Errorf("TabBadgeCount(0): want 12, got %d", got)
+		}
+		if got := tv.TabBadgeCount(1); got != 3 {
+			t.Errorf("TabBadgeCount(1): want 3, got %d", got)
+		}
+		if got := tv.TabBadgeCount(2); got != 0 {
+			t.Errorf("TabBadgeCount(2): want 0 (Sent has no badge), got %d", got)
+		}
+		if b := tv.TabBadge(2); b != nil {
+			t.Errorf("TabBadge(2): want nil (Sent shows no badge), got %+v", b)
+		}
+		b0 := tv.TabBadge(0)
+		if b0 == nil {
+			t.Fatalf("TabBadge(0): want non-nil count badge")
+		}
+		if b0.Variant != inputs.BadgeCount {
+			t.Errorf("TabBadge(0).Variant: want Count, got %v", b0.Variant)
+		}
+		if b0.Count != 12 {
+			t.Errorf("TabBadge(0).Count: want 12, got %d", b0.Count)
+		}
+		b1 := tv.TabBadge(1)
+		if b1 == nil {
+			t.Fatalf("TabBadge(1): want non-nil count badge")
+		}
+		if b1.Variant != inputs.BadgeCount {
+			t.Errorf("TabBadge(1).Variant: want Count, got %v", b1.Variant)
+		}
+		if b1.Count != 3 {
+			t.Errorf("TabBadge(1).Count: want 3, got %d", b1.Count)
+		}
+
 	case "tabview-tab-with-tooltip":
 		if got := tv.TabTooltip(1); got == "" {
 			t.Errorf("TabTooltip(1): want non-empty, got empty")

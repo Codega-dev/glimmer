@@ -28,6 +28,8 @@ wins, and a `Widget` the catalog does not know renders the plain text cell
 that publishes a signal the Tree knows how to surface — a Button's `Clicked`,
 a ButtonGroup Switch's `Changed`, a Checkbox's `Changed` — publishes
 `RowAction` with the column's index, so the existing wire grammar covers it.
+A templated widget's action carries the widget as `RowActionEvent.Cell`, so a
+host anchors a popover to the clicked cell.
 
 ## A fixed look and fixed values
 

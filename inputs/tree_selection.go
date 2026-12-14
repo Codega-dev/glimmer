@@ -732,24 +732,36 @@ func (tt *Tree) SubscribeRowClicked(fn func(RowActivated)) func() {
 // button fired) and Row is the same cheap row snapshot the Activated signal
 // carries. A consumer wires this to a method (Row.Node gives node-level
 // access, Row.Key the DataSource identity) or to a dialog's Open, pairing it
-// with an actionRow record binding for the data-flow half.
+// with an actionRow record binding for the data-flow half. Cell names the
+// templated widget that fired the action, so a host can anchor a popover to
+// the clicked cell.
 type RowActionEvent struct {
 	Col int
 	Row RowActivated
+	// Cell is the widget that fired the action when a column's CellTemplate widget did (its Clicked or Changed) — the anchor for a popover the action opens. Nil when the action was fired from Go through FireRowAction.
+	Cell core.Widget
 }
 
 // FireRowAction records the row as the last action target (for ActionRowKey)
 // and publishes a RowActionEvent for col. The button an action column renders
 // calls this from its Clicked handler; all behaviour then lives in the wires a
 // consumer attaches via SubscribeRowAction, keeping the button itself free of
-// consumer concepts. No-op when node is nil.
+// consumer concepts. No-op when node is nil. The event's Cell is nil: only a
+// column's CellTemplate widget path carries one.
 func (tt *Tree) FireRowAction(col int, node *TreeNode) {
+	tt.fireRowAction(col, node, nil)
+}
+
+// fireRowAction is FireRowAction's body with the widget that fired the
+// action: cell is published as RowActionEvent.Cell, nil when the action came
+// from Go rather than a templated cell widget.
+func (tt *Tree) fireRowAction(col int, node *TreeNode, cell core.Widget) {
 	if node == nil {
 		return
 	}
 	tt.lastActionKey = tt.RowKeyOf(node)
 	tt.lastActionNode = node
-	tt.actionPub.Publish(RowActionEvent{Col: col, Row: tt.rowSnapshot(node)})
+	tt.actionPub.Publish(RowActionEvent{Col: col, Row: tt.rowSnapshot(node), Cell: cell})
 }
 
 // SubscribeRowAction registers fn to fire on every action-column button click

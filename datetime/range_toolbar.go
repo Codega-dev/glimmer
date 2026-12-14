@@ -2,6 +2,7 @@ package datetime
 
 import (
 	"fmt"
+	"github.com/ricochet2200/glimmer/clock"
 	"image"
 	"math"
 	"time"
@@ -76,14 +77,6 @@ func (a toolbarAnchor) Bounds() render.Rect {
 	return b
 }
 
-// now is the picker's reference time: Now when set, else the wall clock.
-func (p *DateRangePicker) now() time.Time {
-	if p.Now != nil {
-		return p.Now()
-	}
-	return time.Now()
-}
-
 // toolbarShortcuts is the rail's presets: Shortcuts, else ToolbarShortcuts.
 func (p *DateRangePicker) toolbarShortcuts() []PickerShortcut {
 	if p.Shortcuts != nil {
@@ -147,7 +140,7 @@ func (p *DateRangePicker) triggerText() string {
 	if p.value.IsEmpty() {
 		return toolbarEmptyLabel
 	}
-	if i := shortcutMatch(p.toolbarShortcuts(), p.value, p.now()); i >= 0 {
+	if i := shortcutMatch(p.toolbarShortcuts(), p.value, clock.Now()); i >= 0 {
 		return p.toolbarShortcuts()[i].Label
 	}
 	return formatRangeDates(p.value)
@@ -194,7 +187,7 @@ func (p *DateRangePicker) initToolbar(id string, h pickerHooks[Range]) {
 // activeShortcut is the rail member that stands for draft.
 func (p *DateRangePicker) activeShortcut() int {
 	sc := p.tb.shortcuts
-	if i := shortcutMatch(sc, p.draft, p.now()); i >= 0 {
+	if i := shortcutMatch(sc, p.draft, clock.Now()); i >= 0 {
 		return i
 	}
 	for i, s := range sc {
@@ -243,7 +236,7 @@ func (p *DateRangePicker) openToolbar() {
 	t.static.SetValue(p.draft)
 	if p.draft.IsEmpty() {
 		for i, c := range t.static.cals {
-			c.SetDisplay(p.now().AddDate(0, i, 0))
+			c.SetDisplay(clock.Now().AddDate(0, i, 0))
 		}
 	}
 	t.static.SubscribeChanged(func(r Range) {
@@ -338,7 +331,7 @@ func (p *DateRangePicker) pickShortcut(i int, toCalendar bool) {
 		}
 		return
 	}
-	r := rangeDateOnly(s.Range(p.now()))
+	r := rangeDateOnly(s.Range(clock.Now()))
 	p.draft = r
 	t.static.SetValue(r)
 	p.syncDraft(false)

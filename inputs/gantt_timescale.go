@@ -1,6 +1,7 @@
 package inputs
 
 import (
+	"github.com/ricochet2200/glimmer/clock"
 	"time"
 )
 
@@ -81,7 +82,7 @@ func NewGanttTimescale(origin time.Time, pixelsPerDay float64) *GanttTimescale {
 // default over today.
 func GanttAutoTimescale(start, end time.Time, width int) *GanttTimescale {
 	if width <= 0 || !end.After(start) {
-		now := ganttDay(time.Now())
+		now := ganttDay(clock.Now())
 		return NewGanttTimescale(now, GanttZoomPixels(GanttZoomWeek))
 	}
 	days := end.Sub(ganttDay(start)).Hours() / 24

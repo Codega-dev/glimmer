@@ -29,6 +29,7 @@ The framework's scan engine — the package that walks the tree, parses each fil
 | `icon-seam` | Blocking | `glimmer/...` | `.:TestIconsResolveThroughTheSeam` | empty | [testing-and-conformance.md](../testing-and-conformance.md#icon-gates) |
 | `gpu-texture-owner` | Blocking | `glimmer/...` | `.:TestGPUTextureConformance` | empty | [testing-and-conformance.md](../testing-and-conformance.md#gpu-texture-gate) |
 | `text-reads-role` | Blocking | `glimmer/...` | `.:TestUITextReadsARole` | listed | [testing-and-conformance.md](../testing-and-conformance.md#text-role-gate) |
+| `widget-reads-clock` | Blocking | `glimmer/...` | `.:TestWidgetCodeReadsTheClock` | empty | [testing-and-conformance.md](../testing-and-conformance.md#clock-gate) |
 | `editors-browser-build` | Blocking | `glimmer/editors/golang` | `.:TestEditorsGolangBuildsForBrowser` | empty | [testing-and-conformance.md](../testing-and-conformance.md#running-the-tests) |
 | `claude-md-pointer` | Blocking | `glimmer` | `.:TestClaudeMdIsAPointer` | empty | [testing-and-conformance.md](../testing-and-conformance.md#claudemd-gate) |
 

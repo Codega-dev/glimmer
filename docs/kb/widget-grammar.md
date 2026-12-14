@@ -127,6 +127,7 @@ chat           := transcript-list & composer-field + variant
 commandpalette := search-field & option-list + variant
 filterbar      := <chip> & add-button + variant
 kanban         := <card-list> & dnd + variant
+propertygrid   := tree & <name & value-editor & [toggle] & [actions]> + variant
 timeline       := <event-row> + variant
 filedialog     := tree & explorer & filter-row & action-row + variant
 ```

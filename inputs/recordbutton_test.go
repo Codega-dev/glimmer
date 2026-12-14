@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ricochet2200/glimmer/clock"
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/testutil"
@@ -17,15 +18,16 @@ type recordProbe struct {
 
 // newProbedRecordButton wires a RecordButton to a fake clock and counters.
 // advance moves the clock; the widget never sleeps in tests.
-func newProbedRecordButton() (*RecordButton, *recordProbe, func(time.Duration)) {
-	rb := NewRecordButton("rec")
+func newProbedRecordButton(t *testing.T) (*RecordButton, *recordProbe, func(time.Duration)) {
+	t.Helper()
 	cur := time.Unix(1000, 0)
-	rb.now = func() time.Time { return cur }
+	t.Cleanup(clock.Set(clock.Fixed(cur)))
+	rb := NewRecordButton("rec")
 	p := &recordProbe{}
 	rb.SubscribeRecordStart(func() { p.starts++ })
 	rb.SubscribeRecordStop(func(held time.Duration) { p.stops = append(p.stops, held) })
 	rb.SubscribeRecordCancel(func() { p.cancels++ })
-	return rb, p, func(d time.Duration) { cur = cur.Add(d) }
+	return rb, p, func(d time.Duration) { cur = cur.Add(d); clock.Set(clock.Fixed(cur)) }
 }
 
 func pressRecord(rb *RecordButton, pos render.Point) {
@@ -37,7 +39,7 @@ func releaseRecord(rb *RecordButton, pos render.Point) {
 }
 
 func TestRecordButtonHoldFiresStartThenStop(t *testing.T) {
-	rb, p, advance := newProbedRecordButton()
+	rb, p, advance := newProbedRecordButton(t)
 	rb.Layout(render.Rect{X: 0, Y: 0, W: 40, H: 40})
 
 	pressRecord(rb, render.Point{X: 5, Y: 5})
@@ -69,7 +71,7 @@ func TestRecordButtonHoldFiresStartThenStop(t *testing.T) {
 }
 
 func TestRecordButtonShortTapCancels(t *testing.T) {
-	rb, p, advance := newProbedRecordButton()
+	rb, p, advance := newProbedRecordButton(t)
 	rb.Layout(render.Rect{X: 0, Y: 0, W: 40, H: 40})
 
 	pressRecord(rb, render.Point{X: 5, Y: 5})
@@ -88,7 +90,7 @@ func TestRecordButtonShortTapCancels(t *testing.T) {
 }
 
 func TestRecordButtonDragOffReleaseStillStops(t *testing.T) {
-	rb, p, advance := newProbedRecordButton()
+	rb, p, advance := newProbedRecordButton(t)
 	rb.Layout(render.Rect{X: 0, Y: 0, W: 40, H: 40})
 
 	pressRecord(rb, render.Point{X: 5, Y: 5})
@@ -108,9 +110,9 @@ func TestRecordButtonDragOffReleaseStillStops(t *testing.T) {
 }
 
 func TestRecordButtonUnsubscribe(t *testing.T) {
-	rb := NewRecordButton("rec")
 	cur := time.Unix(1000, 0)
-	rb.now = func() time.Time { return cur }
+	t.Cleanup(clock.Set(clock.Fixed(cur)))
+	rb := NewRecordButton("rec")
 
 	calls := 0
 	unsubStart := rb.SubscribeRecordStart(func() { calls++ })
@@ -122,6 +124,7 @@ func TestRecordButtonUnsubscribe(t *testing.T) {
 
 	pressRecord(rb, render.Point{X: 5, Y: 5})
 	cur = cur.Add(time.Second)
+	clock.Set(clock.Fixed(cur))
 	releaseRecord(rb, render.Point{X: 5, Y: 5})
 	pressRecord(rb, render.Point{X: 5, Y: 5})
 	releaseRecord(rb, render.Point{X: 5, Y: 5}) // short tap → cancel path
@@ -132,7 +135,7 @@ func TestRecordButtonUnsubscribe(t *testing.T) {
 }
 
 func TestRecordButtonElapsedLabelTicks(t *testing.T) {
-	rb, _, advance := newProbedRecordButton()
+	rb, _, advance := newProbedRecordButton(t)
 	rb.Layout(render.Rect{X: 0, Y: 0, W: 40, H: 40})
 
 	pressRecord(rb, render.Point{X: 5, Y: 5})

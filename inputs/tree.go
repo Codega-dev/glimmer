@@ -3,7 +3,6 @@ package inputs
 import (
 	"fmt"
 	"image/color"
-	"time"
 
 	"github.com/ricochet2200/glimmer/canvas"
 	"github.com/ricochet2200/glimmer/catalog"
@@ -145,6 +144,11 @@ type TreeColumn struct {
 	// the theme does not know all draw the value as text. Sorting, filtering
 	// and copying keep reading the value. Empty leaves the column as it is.
 	ValueIcons []ValueIcon
+
+	// RowIcon, when true, means this column's ValueIcons mark the row: the
+	// column's own cells draw as plain text, and the first matching ValueIcons
+	// entry supplies the row's column-0 leading icon inked by the entry's Tone.
+	RowIcon bool
 
 	// ValueStyle picks how ValueIcons draw: ValueStyleIcon (the zero value)
 	// as above, or ValueStyleChip, where every non-empty value is a status
@@ -1431,14 +1435,6 @@ type Tree struct {
 	// saved_filter_session.go. It reaches the Tree only through the live
 	// query, SetQuery and Repaint.
 	saved savedFilterSession
-
-	// now supplies "today" for the adaptive time-cell rendering (see
-	// formatCellDisplay in tree_cells.go): the clock the Auto form
-	// compares against. Default time.Now; tests fix it to a constant so
-	// a "today" cell does not depend on the wall clock. There is no
-	// repaint timer — a today-formatted cell keeps its time-only form
-	// past midnight until the row's cell is rebuilt.
-	now func() time.Time
 }
 
 type cellKey struct {
@@ -1490,7 +1486,6 @@ func NewTree(id string) *Tree {
 		cursorRow:     -1,
 		cursorCol:     -1,
 		draftErrCol:   -1,
-		now:           time.Now,
 		TimelineCol:   -1,
 		TotalsLabel:   "Total",
 		EmptyIcon:     treeEmptyIconDefault,

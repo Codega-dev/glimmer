@@ -16,6 +16,7 @@ func init() {
 		Category:    "inputs",
 		Constructor: "NewRuleEditor",
 		Qualifier:   "inputs",
+		Signals:     []catalog.SignalEntry{{Name: "Changed", ParamType: "predicate.Node"}},
 		New: func(id string) core.Widget {
 			return NewRuleEditor(id, nil, predicate.Node{Op: predicate.OpEq})
 		},
@@ -24,6 +25,18 @@ func init() {
 				Name: "Density", Label: "Density", Type: catalog.FieldString, Default: "Panel",
 				Get: func(w core.Widget) any { return w.(*RuleEditor).densityName() },
 				Set: func(w core.Widget, v any) { w.(*RuleEditor).setDensityName(v.(string)) },
+			},
+			{
+				Name: "Predicate", Label: "Rule", Type: catalog.FieldString, Default: "",
+				Doc: "The rule as canonical predicate text; text that does not parse seeds a blank rule.",
+				Get: func(w core.Widget) any { return w.(*RuleEditor).PredicateText() },
+				Set: func(w core.Widget, v any) { w.(*RuleEditor).SetPredicateText(v.(string)) },
+			},
+			{
+				Name: "Schema", Label: "Schema", Type: catalog.FieldString, Default: "",
+				Doc: "Name of a registered predicate schema (predicate.RegisterSchema) the rule's fields come from.",
+				Get: func(w core.Widget) any { return w.(*RuleEditor).SchemaName() },
+				Set: func(w core.Widget, v any) { w.(*RuleEditor).SetSchemaName(v.(string)) },
 			},
 		},
 		// ChildRoles mirrors the StyleRoles leafCell/headerCell tag (see

@@ -2,8 +2,8 @@ package inputs
 
 import (
 	"testing"
-	"time"
 
+	"github.com/ricochet2200/glimmer/clock"
 	"github.com/ricochet2200/glimmer/layout"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
@@ -12,9 +12,9 @@ import (
 func TestScrollingDiscussionReportsContentHeight(t *testing.T) {
 	installChatTheme(t)
 	installPopupLayer(t)
+	t.Cleanup(clock.Set(clock.Fixed(discNow)))
 	d := NewDiscussion("d")
 	d.OverflowY = OverflowScroll
-	d.SetNow(func() time.Time { return discNow })
 	src := &CommentSliceSource{Items: []Comment{cm("a", "", "first"), cm("b", "", "second")}}
 	d.SetSource(src)
 	a := d.Measure(render.Constraints{MaxW: 600, MaxH: 2000})

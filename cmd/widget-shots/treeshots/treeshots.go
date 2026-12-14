@@ -147,6 +147,7 @@ func All() []Shot {
 		shotKeyboardCursorRing(),
 		shotDisabledRow(),
 		shotRowWithIcon(),
+		shotRowIconTone(),
 		shotRowWithButton(),
 		shotRowWithChip(),
 		shotRowWithLink(),
@@ -2854,6 +2855,36 @@ func shotSavedSaveShared() Shot {
 			layoutLikeHarness(tt, w, h)
 			tt.OpenSavedFilterSave()
 			tt.OpenSavedFilterVisibleTo()
+			return tt
+		},
+	}
+}
+
+func shotRowIconTone() Shot {
+	return Shot{
+		Name: "tree-row-icon-tone", W: 660, H: 420,
+		Desc:   "List with Order and Status columns; Status has RowIcon: true with paid/pending/overdue ValueIcons (success/warning/error tones). Four rows SO-1042..SO-1045.",
+		Expect: "Four rows: each Order cell leads with a toned icon (check_circle success for Paid, schedule warning for Pending, error error for Overdue), and the Status column reads as text ('Paid', 'Pending', 'Overdue').",
+		Make: func() *inputs.Tree {
+			tt := inputs.NewTree("tree-row-icon-tone")
+			tt.SetColumns([]inputs.TreeColumn{
+				{Title: "Order"},
+				{Title: "Status", Field: "status", RowIcon: true,
+					ValueIcons: []inputs.ValueIcon{
+						{Value: "Paid", Icon: "check_circle", Tone: inputs.ToneSuccess},
+						{Value: "Pending", Icon: "schedule", Tone: inputs.ToneWarning},
+						{Value: "Overdue", Icon: "error", Tone: inputs.ToneError},
+					}},
+			})
+			tt.HideRoot = true
+			tt.SuppressHierarchy = true
+			rows := []inputs.Row{
+				{Key: "SO-1042", Label: "SO-1042", Record: map[string]any{"status": "Paid"}},
+				{Key: "SO-1043", Label: "SO-1043", Record: map[string]any{"status": "Pending"}},
+				{Key: "SO-1044", Label: "SO-1044", Record: map[string]any{"status": "Overdue"}},
+				{Key: "SO-1045", Label: "SO-1045", Record: map[string]any{"status": "Paid"}},
+			}
+			tt.SetSource(&inputs.SliceSource[inputs.Row]{Items: rows, Key: func(r inputs.Row) inputs.RowKey { return r.Key }, Row: func(r inputs.Row) inputs.Row { return r }})
 			return tt
 		},
 	}

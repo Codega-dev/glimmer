@@ -1,6 +1,9 @@
 package datetime
 
-import "time"
+import (
+	"github.com/ricochet2200/glimmer/clock"
+	"time"
+)
 
 // TemporalError is the typed validation outcome for every datetime
 // widget. Returned by [ValidateDate], [ValidateTime], [ValidateDateTime],
@@ -111,7 +114,7 @@ type DurationConstraints struct {
 
 // ValidateDate runs c against t under date-only semantics: Min / Max
 // are compared via [DateLess] after normalisation, DisablePast /
-// DisableFuture compare against [time.Now] reduced to its date,
+// DisableFuture compare against clock.Now reduced to its date,
 // ShouldDisableDay is given the day-only form of t. A zero t returns
 // ErrInvalid; otherwise it walks the rules in declaration order and
 // returns the first failure.
@@ -127,13 +130,13 @@ func ValidateDate(t time.Time, c Constraints) TemporalError {
 		return ErrMax
 	}
 	if c.DisablePast {
-		today := DateOnly(time.Now().In(t.Location()))
+		today := DateOnly(clock.Now().In(t.Location()))
 		if DateLess(d, today) {
 			return ErrPast
 		}
 	}
 	if c.DisableFuture {
-		today := DateOnly(time.Now().In(t.Location()))
+		today := DateOnly(clock.Now().In(t.Location()))
 		if DateLess(today, d) {
 			return ErrFuture
 		}
@@ -174,7 +177,7 @@ func ValidateTime(t time.Time, c Constraints) TemporalError {
 
 // ValidateDateTime runs c against t under full-meaning semantics: Min
 // / Max are compared with t.Before / t.After directly, DisablePast /
-// DisableFuture compare against time.Now (no normalisation), and every
+// DisableFuture compare against clock.Now (no normalisation), and every
 // ShouldDisable* callback applies in turn. A zero t returns
 // ErrInvalid.
 func ValidateDateTime(t time.Time, c Constraints) TemporalError {
@@ -187,7 +190,7 @@ func ValidateDateTime(t time.Time, c Constraints) TemporalError {
 	if !c.Max.IsZero() && t.After(c.Max) {
 		return ErrMax
 	}
-	now := time.Now()
+	now := clock.Now()
 	if c.DisablePast && t.Before(now) {
 		return ErrPast
 	}

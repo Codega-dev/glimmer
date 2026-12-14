@@ -117,7 +117,7 @@ func TestMenu_ActionItemsCollapseSeparators(t *testing.T) {
 		{Label: ""}, // leading: dropped
 		{ActionID: "save"},
 		{Label: ""},
-		{Label: ""}, // doubled: collapsed
+		{Label: ""},          // doubled: collapsed
 		{ActionID: "rename"}, // omitted
 		{Label: ""},
 		{ActionID: "open"},

@@ -2,6 +2,7 @@ package inputs
 
 import (
 	"fmt"
+	"github.com/ricochet2200/glimmer/clock"
 	"image/color"
 	"strconv"
 	"strings"
@@ -435,8 +436,11 @@ func (tt *Tree) defaultCellFor(node *TreeNode, col int) core.Widget {
 	// A matching value icon is the column's declaration too, like a template:
 	// it outranks the CellFromType hook, the dropdown hook, the bool
 	// derivation and the plain text cell below.
-	if w := tt.valueCell(node, col); w != nil {
-		return w
+	// However, when the column has RowIcon, cells draw as plain text.
+	if !(col >= 0 && col < len(tt.columns) && tt.columns[col].RowIcon) {
+		if w := tt.valueCell(node, col); w != nil {
+			return w
+		}
 	}
 	// Designer.CellFromType hook is consulted first when the column has
 	// a non-empty CellType — this is the path the Data tab uses to
@@ -499,7 +503,9 @@ func (tt *Tree) defaultCellFor(node *TreeNode, col int) core.Widget {
 	// A row carrying supporting text renders as an Material 3 two-line list item.
 	// Built before the plain-Label path because the detail line is not an
 	// editing target — the headline stays the editable value.
-	if col == 0 && node.Detail != "" {
+	// However, when a RowIcon column is active, the RowIcon logic takes
+	// precedence so the leading icon and its tone are applied to detail rows too.
+	if col == 0 && node.Detail != "" && tt.rowIconColumn() < 0 {
 		return tt.detailCell(node, col, text)
 	}
 	lbl := NewLabel(tt.cellID(node, col), text)
@@ -515,16 +521,58 @@ func (tt *Tree) defaultCellFor(node *TreeNode, col int) core.Widget {
 	// only — the label column. Label already lays an IconName before
 	// the text and reserves the slot, so menus / file rows / icon-prefixed
 	// list items get a leading icon without a bespoke cell.
-	if col == 0 && node.Icon != "" {
-		lbl.IconName = node.Icon
-		// The rasterised glyph is a white alpha mask; without IconTint it paints
-		// white regardless of the row's text colour. Tint it so a node icon (menu
-		// leading glyph, icon-prefixed list item) follows the text.
-		lbl.IconTint = true
-		// A leading node icon reads as a caption glyph, not a standalone
-		// affordance — size it to the row's text scale (matching the tree's own
-		// chevron / delete glyphs) rather than the Label's 24dp list-item default.
-		lbl.IconSize = theme.Active().Tokens.Space(theme.IconUnitSm)
+	// However, when a column has RowIcon, the first such column's ValueIcons
+	// supply the leading icon for column-0.
+	if col == 0 {
+		rowIconCol := tt.rowIconColumn()
+		if rowIconCol >= 0 {
+			displayText := tt.cellDisplayText(node, rowIconCol)
+			matchFound := false
+			for _, e := range tt.columns[rowIconCol].ValueIcons {
+				f := ColumnFilter{Op: FilterEquals, Value: e.Value}
+				if !f.matches(strings.TrimSpace(displayText)) {
+					continue
+				}
+				// First matching entry: use its Icon if non-empty,
+				// otherwise keep node.Icon via the fall-back below.
+				if e.Icon != "" {
+					lbl.IconName = e.Icon
+					// The entry's Color is ignored here: tones only.
+					// Use the shared toneColors helper so timeline and tree rules
+					// cannot drift.
+					if e.Tone != ToneNeutral {
+						_, _, onSoft := toneColors(theme.Active().Tokens, e.Tone)
+						lbl.TextColor = theme.LiteralColor(onSoft)
+					}
+					// ToneNeutral: leave TextColor zero (today's tint)
+					lbl.IconTint = true
+					lbl.IconSize = theme.Active().Tokens.Space(theme.IconUnitSm)
+				}
+				if e.Icon != "" {
+					matchFound = true
+					break
+				}
+			}
+			if !matchFound {
+				// Fall back to node.Icon if no matching ValueIcons entry
+				// or if the matching entry has an empty Icon.
+				if node.Icon != "" {
+					lbl.IconName = node.Icon
+					lbl.IconTint = true
+					lbl.IconSize = theme.Active().Tokens.Space(theme.IconUnitSm)
+				}
+			}
+		} else if node.Icon != "" {
+			lbl.IconName = node.Icon
+			// The rasterised glyph is a white alpha mask; without IconTint it paints
+			// white regardless of the row's text colour. Tint it so a node icon (menu
+			// leading glyph, icon-prefixed list item) follows the text.
+			lbl.IconTint = true
+			// A leading node icon reads as a caption glyph, not a standalone
+			// affordance — size it to the row's text scale (matching the tree's own
+			// chevron / delete glyphs) rather than the Label's 24dp list-item default.
+			lbl.IconSize = theme.Active().Tokens.Space(theme.IconUnitSm)
+		}
 	}
 	// A node with no icon in a list whose siblings carry one reserves the
 	// leading width, so every row's label starts at the same left edge.
@@ -693,16 +741,6 @@ func cellTextFor(node *TreeNode, col int) string {
 	return ""
 }
 
-// treeNow is the clock the adaptive time rendering compares against:
-// tt.now (default time.Now), guarded so a zero-value Tree still reads
-// the wall clock instead of panicking on a nil func.
-func (tt *Tree) treeNow() time.Time {
-	if tt.now != nil {
-		return tt.now()
-	}
-	return time.Now()
-}
-
 // formatCellDisplay renders a default cell's display text. Editable and
 // GridEdit cells format exactly like read-only ones; the raw text rides
 // along as the label's edit value (see defaultCellFor), so commits still
@@ -740,12 +778,12 @@ func (tt *Tree) formatColumnText(col int, raw any, text string) string {
 			return text
 		}
 		if cellType == "date" {
-			return timefmt.FormatDate(v, tt.treeNow())
+			return timefmt.FormatDate(v, clock.Now())
 		}
-		return timefmt.FormatDateTime(v, tt.treeNow())
+		return timefmt.FormatDateTime(v, clock.Now())
 	default:
 		if v, ok := detectCellTime(raw, text); ok {
-			return timefmt.Auto(v, tt.treeNow())
+			return timefmt.Auto(v, clock.Now())
 		}
 		return text
 	}
@@ -964,4 +1002,15 @@ func (tt *Tree) dispatchCellWrite(m RowMutator, node *TreeNode, col int, text st
 		}
 	}
 	m.UpdateCell(node, col, text)
+}
+
+// rowIconColumn returns the index of the first column with RowIcon set,
+// or -1 when none of the columns have it.
+func (tt *Tree) rowIconColumn() int {
+	for i, col := range tt.columns {
+		if col.RowIcon {
+			return i
+		}
+	}
+	return -1
 }

@@ -66,6 +66,8 @@ disagree. A nil schema means any ref is acceptable.
 `predicate.OpsFor(kind)` is the single operator vocabulary; the column
 `FilterOpsFor` delegates to it.
 
+Catalog binding: the `Predicate` field reads and writes the rule as canonical predicate text, the `Schema` field points the editor at a registered schema by name (`predicate.RegisterSchema`), and the `Changed` signal publishes every user edit.
+
 ## Two voices, one tree
 
 - `VoiceRequirement` ("must equal") — guards, where the wording explains

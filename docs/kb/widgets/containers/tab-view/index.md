@@ -31,3 +31,7 @@ space.
 ## Where tall content scrolls
 
 A page taller than the host scrolls when its root Container has `OverflowY` Auto; the host lays the page out at its own rect and never squeezes it. The tab strip itself pans on wheel and chevrons when its headers overflow (`ScrollsX` / `ScrollsY` report it).
+
+## Count badge
+
+`SetTabBadgeCount(idx, n)` shows a count badge on tab `idx` for `n > 0` (updating an existing count badge in place, replacing a non-count badge); `n <= 0` detaches it. Read it back with `TabBadgeCount(idx)`.

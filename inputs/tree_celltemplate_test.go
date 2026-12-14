@@ -172,6 +172,59 @@ func TestCellTemplate_ButtonFiresRowAction(t *testing.T) {
 	}
 }
 
+// The RowAction a templated widget fires carries the widget itself as Cell,
+// so a host has the clicked cell to anchor a popover to.
+func TestCellTemplate_RowActionCarriesTheCell(t *testing.T) {
+	cellTemplateTheme(t)
+	prev := dispatch.SetActiveDispatcher(dispatch.NewDispatcher())
+	t.Cleanup(func() { dispatch.SetActiveDispatcher(prev) })
+	d := dispatch.ActiveDispatcher()
+
+	tt := templateTree(t, &CellTemplate{Widget: "Button", Props: map[string]string{"Text": "verb"}},
+		map[string]any{"name": "alpha", "verb": "Approve"},
+	)
+	var got *RowActionEvent
+	tt.SubscribeRowAction(func(ev RowActionEvent) { e := ev; got = &e })
+
+	live := tt.VisibleNodes()[0]
+	btn, ok := tt.cellFor(live, 1).(*Button)
+	if !ok {
+		t.Fatalf("cell = %T, want *Button", tt.cellFor(live, 1))
+	}
+	bb := btn.Bounds()
+	if bb.W <= 0 || bb.H <= 0 {
+		t.Fatalf("button cell has empty bounds %+v after layout", bb)
+	}
+	d.SimulateClick(tt, core.MouseButtonLeft, render.ScreenPoint{X: bb.X + bb.W/2, Y: bb.Y + bb.H/2}, core.Modifiers(0), time.Now())
+
+	if got == nil {
+		t.Fatal("clicking the templated Button did not publish RowAction")
+	}
+	if got.Cell != btn {
+		t.Errorf("RowAction.Cell = %v, want the clicked button %v", got.Cell, btn)
+	}
+}
+
+// FireRowAction called from Go publishes the event with Cell nil: the widget
+// anchor belongs to the templated-cell path.
+func TestFireRowAction_FromGoHasNoCell(t *testing.T) {
+	cellTemplateTheme(t)
+	tt := templateTree(t, &CellTemplate{Widget: "Button", Props: map[string]string{"Text": "verb"}},
+		map[string]any{"name": "alpha", "verb": "Approve"},
+	)
+	var got *RowActionEvent
+	tt.SubscribeRowAction(func(ev RowActionEvent) { e := ev; got = &e })
+
+	tt.FireRowAction(1, tt.VisibleNodes()[0])
+
+	if got == nil {
+		t.Fatal("FireRowAction did not publish RowAction")
+	}
+	if got.Cell != nil {
+		t.Errorf("RowAction.Cell = %v, want nil for a fire from Go", got.Cell)
+	}
+}
+
 // A Link template takes its words from the mapped row field: the cell is a
 // *Link carrying the record's text, no mapping is skipped, and the link's own
 // Clicked surfaces as RowAction for the column.

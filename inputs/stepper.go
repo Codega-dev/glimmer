@@ -88,6 +88,12 @@ type Stepper struct {
 
 	activeStep int
 
+	// completedThrough remembers the CompletedThrough field value (a 1-based
+	// step count). Steps appended at index i are completed iff i < n. When
+	// the rail has at least n steps, CompletedThrough() reports the number of
+	// leading completed steps instead, so later manual calls are reflected.
+	completedThrough int
+
 	// stepSource, when set via SetSource, drives step membership (one step
 	// per row: label from row.Label, key from row.Key). See
 	// stepper_source.go. Do not assign directly.
@@ -177,6 +183,9 @@ func (s *Stepper) AddStep(label string, content core.Widget) {
 	s.nodes = append(s.nodes, n)
 	s.stepKeys = append(s.stepKeys, "")
 
+	// A remembered CompletedThrough value ticks steps appended later.
+	n.completed = len(s.nodes)-1 < s.completedThrough
+
 	// One page per step keeps node index == page index, so the invariant
 	// len(nodes) == stack.Count() holds and Select(i) drives the right page.
 	s.stack.AddPage(content)
@@ -217,6 +226,9 @@ func (s *Stepper) InsertStep(idx int, label string, content core.Widget) {
 	s.stepKeys = append(s.stepKeys, "")
 	copy(s.stepKeys[idx+1:], s.stepKeys[idx:])
 	s.stepKeys[idx] = ""
+
+	// A remembered CompletedThrough value ticks steps inserted later.
+	n.completed = idx < s.completedThrough
 
 	// One page per step, inserted at the same slot: the invariant
 	// len(nodes) == stack.Count() is what makes Select(i) drive the right page.
@@ -371,6 +383,7 @@ func (s *Stepper) Reset() {
 		n.completed = false
 		n.hasError = false
 	}
+	s.completedThrough = 0
 	if len(s.nodes) > 0 && s.activeStep != 0 {
 		s.stack.Select(0)
 	}
@@ -457,8 +470,53 @@ func (s *Stepper) MarkCompletedThrough(idx int) {
 			n.completed = done
 		}
 	}
+	s.completedThrough = idx + 1
 	s.refreshStates()
 	s.Repaint()
+}
+
+// SetCompletedThrough ticks steps 1 through n (indices 0..n-1) as completed
+// and clears every later step. n <= 0 clears every step. It does not move the
+// active step. Unlike MarkCompletedThrough (0-based index), n is a 1-based
+// step count. The value is remembered, so steps appended afterwards are
+// completed iff their index is less than n.
+func (s *Stepper) SetCompletedThrough(n int) {
+	if n < 0 {
+		n = 0
+	}
+	s.completedThrough = n
+	for i := range s.nodes {
+		nd := s.node(i)
+		if nd == nil {
+			continue
+		}
+		nd.completed = i < n
+	}
+	s.refreshStates()
+	s.Repaint()
+}
+
+// CompletedThrough reports the remembered value while the rail has fewer than
+// n steps; once it has at least n steps it reports the number of leading
+// completed steps, so a later MarkCompletedThrough, SetStepCompleted,
+// SyncWorkflowState or Reset is reflected.
+func (s *Stepper) CompletedThrough() int {
+	n := s.completedThrough
+	if n < 0 {
+		n = 0
+	}
+	if len(s.nodes) < n {
+		return n
+	}
+	count := 0
+	for i := range s.nodes {
+		nd := s.node(i)
+		if nd == nil || !nd.completed {
+			break
+		}
+		count++
+	}
+	return count
 }
 
 // SyncWorkflowState points the rail at the step carrying activeKey and marks
@@ -483,6 +541,7 @@ func (s *Stepper) SyncWorkflowState(activeKey string) bool {
 			n.hasError = false
 		}
 	}
+	s.completedThrough = idx
 	s.refreshStates()
 	s.relayout()
 	s.stepChanged.Publish(idx)
@@ -546,6 +605,17 @@ func (s *Stepper) StepLabel(idx int) string {
 func (s *Stepper) SetStepCompleted(idx int, done bool) {
 	if n := s.node(idx); n != nil {
 		n.completed = done
+		// Keep the remembered CompletedThrough value aligned with the
+		// leading completed run, so later calls win for future steps too.
+		n := 0
+		for i := range s.nodes {
+			if nd := s.node(i); nd != nil && nd.completed {
+				n++
+			} else {
+				break
+			}
+		}
+		s.completedThrough = n
 		s.refreshStates()
 		s.Repaint()
 	}
