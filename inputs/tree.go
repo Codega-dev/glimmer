@@ -95,8 +95,10 @@ type TreeColumn struct {
 	// ValueKind declares the type of the value behind Field — "bool",
 	// "string", "number", "enum", … — as design-time schema for tooling
 	// (a binding wizard offers only cell renderers valid for the kind).
-	// Free-form: glimmer attaches no behaviour to it; consumers define the
-	// vocabulary. Empty means undeclared (tooling applies no constraint).
+	// Free-form: consumers define the vocabulary. glimmer reads "number" and
+	// "currency" for default alignment (see EffectiveAlign) and attaches no
+	// other behaviour to it. Empty means undeclared (tooling applies no
+	// constraint).
 	ValueKind string
 
 	Sortable  bool
@@ -120,11 +122,12 @@ type TreeColumn struct {
 	NoFilter bool
 
 	// Align controls horizontal alignment of both the header title and
-	// the per-row cell content within this column. Default
-	// ColumnAlignLeft matches MUI Table's `align="left"` (the default).
-	// Use Center for narrow action columns (Button/Chip/ComboBox) and
-	// Right for trailing numeric columns; both header and content honour
-	// the choice so they never drift apart.
+	// the per-row cell content within this column. The zero value,
+	// ColumnAlignAuto, right-aligns number columns and left-aligns the rest
+	// (see EffectiveAlign), as M3 and MUI tables do; an explicit Left,
+	// Center or Right always wins. Use Center for narrow action columns
+	// (Button/Chip/ComboBox); header and content honour the same effective
+	// value so they never drift apart.
 	Align ColumnAlign
 
 	// HideTitle leaves this column's header cell blank while Title keeps
@@ -269,10 +272,41 @@ type ValueIcon struct {
 type ColumnAlign int
 
 const (
-	ColumnAlignLeft ColumnAlign = iota
+	// ColumnAlignAuto is the zero value: Auto right-aligns number columns
+	// and left-aligns the rest. TreeColumn.EffectiveAlign resolves it.
+	ColumnAlignAuto ColumnAlign = iota
+	ColumnAlignLeft
 	ColumnAlignCenter
 	ColumnAlignRight
 )
+
+// EffectiveAlign resolves the column's alignment, never returning
+// ColumnAlignAuto. An explicit Align wins. Auto resolves to Left for a
+// column whose cells are a template, value icons or text parts; to Right
+// for a "number" / "NumberInput" CellType; to Right for a plain ("" or
+// "Label") CellType whose ValueKind is "number" or "currency" or whose
+// Editor edits numbers; otherwise to Left.
+//
+// **invariant:** every reader of a column's alignment (body cells, header
+// title, sort caret and its hit rect, totals, column menu) goes through
+// EffectiveAlign, so they agree.
+func (c TreeColumn) EffectiveAlign() ColumnAlign {
+	if c.Align != ColumnAlignAuto {
+		return c.Align
+	}
+	if c.CellTemplate != nil || len(c.ValueIcons) > 0 || len(c.TextParts) > 0 {
+		return ColumnAlignLeft
+	}
+	switch c.CellType {
+	case "number", "NumberInput":
+		return ColumnAlignRight
+	case "", "Label":
+		if c.ValueKind == "number" || c.ValueKind == "currency" || c.Editor.Kind == EditNumber {
+			return ColumnAlignRight
+		}
+	}
+	return ColumnAlignLeft
+}
 
 // SortDir is the active sort direction for a Tree column.
 type SortDir int

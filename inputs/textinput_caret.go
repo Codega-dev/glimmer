@@ -74,7 +74,11 @@ func (t *TextInput) textContentBounds(st *render.Style) (left, right int) {
 // contentBoundsForWidth is textContentBounds for an explicit total width and
 // field height. The wrap model (textinput_wrap.go) computes its break width
 // through here against the logical-row height, keeping width independent of
-// the wrapped height.
+// the wrapped height. A multiline field with a row cap can overflow and show a
+// scrollbar, so its right edge is clamped to leave the scrollbar's gutter —
+// drawing, wrapping, the caret hit-test and chromeWidth all read this one
+// source and agree on the narrowed edge. The clamp only bites when the field's
+// right padding is narrower than the gutter.
 func (t *TextInput) contentBoundsForWidth(st *render.Style, totalW, fieldH int) (left, right int) {
 	left = st.Padding.Left
 	right = totalW - st.Padding.Right
@@ -102,6 +106,10 @@ func (t *TextInput) contentBoundsForWidth(st *render.Style, totalW, fieldH int) 
 			}
 			right = totalW - sz.W - vMargin - 8
 		}
+	}
+	if t.Multiline && t.MaxRows > 0 {
+		tok := theme.Active().Tokens
+		right = min(right, totalW-tok.ScrollbarGutter(tok.Space(theme.ScrollbarUnits)))
 	}
 	return left, right
 }

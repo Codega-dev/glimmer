@@ -161,7 +161,8 @@ func TestScrollbarShape_MultilineTextInput(t *testing.T) {
 			if thumbH > trackH {
 				thumbH = trackH
 			}
-			r := render.Rect{X: ti.Bounds().W - st.Padding.Right, Y: trackTop, W: width, H: thumbH}
+			_, textRight := ti.textContentBounds(st)
+			r := render.Rect{X: textRight + th.Tokens.Space(theme.GapUnitTight), Y: trackTop, W: width, H: thumbH}
 			_, rest, _ := th.ScrollbarColors()
 			assertThumbShape(t, surf.Image(), r, rest, role)
 		})

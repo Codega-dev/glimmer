@@ -43,9 +43,9 @@ func TestMarkdownTable_RoundTripWithAlignments(t *testing.T) {
 
 func TestMarkdownTable_LeftDelimiterNormalises(t *testing.T) {
 	// A ":---" (explicit left) delimiter normalises to a bare "---" —
-	// GFM renders both left-aligned, and inputs.ColumnAlign has no
-	// distinct "none" value. The data round-trips; the delimiter spelling
-	// is canonicalised.
+	// GFM renders both left-aligned, and the parser maps both to
+	// inputs.ColumnAlignLeft (never Auto). The data round-trips; the
+	// delimiter spelling is canonicalised.
 	src := "| A |\n| :--- |\n| x |"
 	want := "| A |\n| --- |\n| x |"
 	got := MarkdownFlavor{}.Serialize(MarkdownFlavor{}.Parse(src))

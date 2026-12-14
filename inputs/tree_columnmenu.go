@@ -255,7 +255,7 @@ func (tt *Tree) buildColumnMenuItems(col int) []menus.MenuItem {
 		})
 	}
 	if tt.ShowColumnAlign && col >= 0 && col < len(tt.columns) {
-		cur := tt.columns[col].Align
+		cur := tt.columns[col].EffectiveAlign()
 		mark := func(a ColumnAlign) string {
 			if a == cur {
 				return theme.IconCheck

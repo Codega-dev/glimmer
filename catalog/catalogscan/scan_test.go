@@ -163,8 +163,8 @@ func TestLoadRuleEditor(t *testing.T) {
 	if d.Set != catalogscan.SetUnrecognized || !strings.HasPrefix(d.Reason, "unexported target") {
 		t.Errorf("Density: %+v", d)
 	}
-	p := got["Predicate"]
+	p := got["PredicateText"]
 	if p.Set != catalogscan.SetMethod || p.Target != "SetPredicateText" || p.Value != "string" {
-		t.Errorf("Predicate: %+v", p)
+		t.Errorf("PredicateText: %+v", p)
 	}
 }

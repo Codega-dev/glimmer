@@ -17,9 +17,11 @@ func (e *Editor) SetScrollOffset(y int) {
 	e.clampScrollOffset()
 }
 
-// scrollbarWidth is the gutter reserved on the right edge for the
-// scroll thumb. Hidden when content fits in the viewport.
-const scrollbarWidth = 8
+// scrollbarW is the width of the scroll thumb track, in the theme's
+// scrollbar units. The track is hidden when content fits in the viewport.
+func scrollbarW() int {
+	return theme.Active().Tokens.Space(theme.ScrollbarUnits)
+}
 
 // contentHeight returns the natural pixel height of the document — the
 // sum of every block's measured height. Reads layoutCache, which is
@@ -112,7 +114,7 @@ func (e *Editor) scrollbarVisible() bool {
 // thumb. Only meaningful when scrollbarVisible() is true.
 func (e *Editor) scrollbarThumbRect() render.Rect {
 	st := e.themedStyle()
-	trackX := e.Bounds().W - st.Padding.Right - scrollbarWidth
+	trackX := e.Bounds().W - st.Padding.Right - scrollbarW()
 	trackTop := st.Padding.Top
 	trackH := e.viewportHeight() - st.Padding.Top - st.Padding.Bottom
 	if trackH < 1 {
@@ -134,7 +136,7 @@ func (e *Editor) scrollbarThumbRect() render.Rect {
 	if max > 0 {
 		thumbY += (trackH - thumbH) * e.offsetY / max
 	}
-	return render.Rect{X: trackX, Y: thumbY, W: scrollbarWidth, H: thumbH}
+	return render.Rect{X: trackX, Y: thumbY, W: scrollbarW(), H: thumbH}
 }
 
 // paintScrollbar draws the track and thumb in the editor's right strip.
@@ -145,10 +147,10 @@ func (e *Editor) paintScrollbar(layer canvas.Surface) {
 	}
 	st := e.themedStyle()
 	trackCol, thumbCol, _ := theme.Active().ScrollbarColors()
-	trackX := e.Bounds().W - st.Padding.Right - scrollbarWidth
+	trackX := e.Bounds().W - st.Padding.Right - scrollbarW()
 	fillRect(layer,
 		float64(trackX), float64(st.Padding.Top),
-		float64(scrollbarWidth),
+		float64(scrollbarW()),
 		float64(e.viewportHeight()-st.Padding.Top-st.Padding.Bottom),
 		trackCol)
 	thumb := e.scrollbarThumbRect()

@@ -296,6 +296,15 @@ func (e *Editor) Measure(c render.Constraints) render.Size {
 	innerC := render.Constraints{MaxW: max(0, c.MaxW-st.Padding.Left-st.Padding.Right-gw)}
 	ctx := e.renderCtx(innerC.MaxW)
 	natural := e.Doc.Measure(innerC, ctx)
+	// Fit-then-scroll, the rule the Container's scrolled layout uses: measure
+	// at the full width first; while the document overflows the viewport the
+	// bar shows and the text loses the scrollbar gutter, so measure once more
+	// at the narrowed width. A non-overflowing editor loses nothing.
+	if e.maxScrollOffset() > 0 {
+		innerC.MaxW = max(0, innerC.MaxW-theme.Active().Tokens.ScrollbarGutter(scrollbarW()))
+		ctx = e.renderCtx(innerC.MaxW)
+		natural = e.Doc.Measure(innerC, ctx)
+	}
 	natural.W += gw
 	natural = natural.Add(st.Padding)
 	if natural.W < editorMinWidth {
@@ -367,10 +376,23 @@ func (e *Editor) Layout(r render.Rect) {
 }
 
 // contentWidth returns the text-wrap column width: the inner width (bounds
-// minus padding and gutter) capped at MaxContentWidth when one is set. Both
-// the layout pass and the paint pass route through it so wrapping, caret
-// hit-testing, and rendering all agree on the same measure.
+// minus padding and gutter) capped at MaxContentWidth when one is set, less
+// the scrollbar's gutter while the document overflows the viewport — the bar
+// shows and the text keeps clear of it. Both the layout pass and the paint
+// pass route through it so wrapping, caret hit-testing, and rendering all
+// agree on the same measure.
 func (e *Editor) contentWidth() int {
+	w := e.contentWidthFull()
+	if e.maxScrollOffset() > 0 {
+		w = max(0, w-theme.Active().Tokens.ScrollbarGutter(scrollbarW()))
+	}
+	return w
+}
+
+// contentWidthFull is contentWidth's answer before the scrollbar gutter: the
+// full inner width. The layout pass records at it first — the fit — and at
+// contentWidth's narrowed answer when the document overflows, the scroll.
+func (e *Editor) contentWidthFull() int {
 	st := e.themedStyle()
 	innerW := max(0, e.Bounds().W-st.Padding.Left-st.Padding.Right-e.gutterWidth())
 	if e.MaxContentWidth > 0 && innerW > e.MaxContentWidth {
@@ -382,12 +404,22 @@ func (e *Editor) contentWidth() int {
 func (e *Editor) populateLayoutCache() {
 	st := e.themedStyle()
 	gw := e.gutterWidth()
-	innerW := e.contentWidth()
-	ctx := e.renderCtx(innerW)
 	bsp := themedBlockSpacing(e.Flavor)
 	x := st.Padding.Left + gw
 	y := st.Padding.Top
-	e.recordBlocks(e.Doc.Children(), x, y, innerW, ctx, bsp)
+	// Fit-then-scroll, the rule the Container's scrolled layout uses: record
+	// at the full width first; while the document overflows the viewport the
+	// bar shows and the text loses the scrollbar gutter, so record once more
+	// at the narrowed width — every cache entry is overwritten by the second
+	// pass. A non-overflowing editor loses nothing.
+	full := e.contentWidthFull()
+	ctx := e.renderCtx(full)
+	e.recordBlocks(e.Doc.Children(), x, y, full, ctx, bsp)
+	if e.maxScrollOffset() > 0 {
+		narrow := e.contentWidth()
+		ctx = e.renderCtx(narrow)
+		e.recordBlocks(e.Doc.Children(), x, y, narrow, ctx, bsp)
+	}
 	e.collectEmbeds()
 }
 

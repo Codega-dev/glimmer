@@ -476,7 +476,7 @@ func encodeGrid(g gridSnapshot) map[string]any {
 	}
 	aligns := make([]any, len(g.aligns))
 	for i, a := range g.aligns {
-		aligns[i] = int(a)
+		aligns[i] = alignToWire(a)
 	}
 	return map[string]any{
 		"headers":   headers,
@@ -537,9 +537,42 @@ func decodeGrid(m map[string]any) gridSnapshot {
 	}
 	for _, a := range toAnySlice(m["colAligns"]) {
 		ai, _ := a.(int)
-		g.aligns = append(g.aligns, inputs.ColumnAlign(ai))
+		g.aligns = append(g.aligns, alignFromWire(ai))
 	}
 	return g
+}
+
+// alignToWire maps a column alignment to the number the "colAligns" attr
+// stores. The numbers predate inputs.ColumnAlignAuto (Left 0, Center 1,
+// Right 2), so stored documents keep their meaning; Auto takes 3.
+//
+// **invariant:** the wire numbers never follow the inputs.ColumnAlign
+// ordinals; alignFromWire is the exact inverse.
+func alignToWire(a inputs.ColumnAlign) int {
+	switch a {
+	case inputs.ColumnAlignCenter:
+		return 1
+	case inputs.ColumnAlignRight:
+		return 2
+	case inputs.ColumnAlignAuto:
+		return 3
+	default:
+		return 0
+	}
+}
+
+// alignFromWire inverts alignToWire; an unknown number decodes as Left.
+func alignFromWire(n int) inputs.ColumnAlign {
+	switch n {
+	case 1:
+		return inputs.ColumnAlignCenter
+	case 2:
+		return inputs.ColumnAlignRight
+	case 3:
+		return inputs.ColumnAlignAuto
+	default:
+		return inputs.ColumnAlignLeft
+	}
 }
 
 // toStringSlice coerces an attr value to []string, dropping non-string

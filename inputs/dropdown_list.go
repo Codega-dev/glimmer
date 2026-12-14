@@ -171,14 +171,18 @@ func (d *dropdownList) Measure(render.Constraints) render.Size {
 }
 
 // Layout positions the List over the same body region and syncs the scroll
-// offset into it.
+// offset into it. An overflowing list leaves the scrollbar's gutter free.
 func (d *dropdownList) Layout(r render.Rect) {
 	d.SetBounds(r)
 	if m := d.maxScroll(); d.scrollY > m {
 		d.scrollY = m
 	}
 	d.list.ScrollY = d.scrollY
-	d.list.Layout(r)
+	body := r
+	if d.contentHeight() > r.H {
+		body.W -= theme.Active().Tokens.ScrollbarGutter(dropdownScrollbarW())
+	}
+	d.list.Layout(body)
 }
 
 func (d *dropdownList) Draw(s canvas.Surface) {

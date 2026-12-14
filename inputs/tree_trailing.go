@@ -820,20 +820,34 @@ func (tt *Tree) sortHitRect(i int) render.Rect {
 	colW := widths[i]
 	tw := measureSubheaderText(title)
 	titleStart := tt.headerTitleStart(i, x)
+	// The title's x follows the paint (drawHeader): aligned within
+	// [titleStart, contentRight], where contentRight stops at the funnel /
+	// "⋮" affordances or the padded column edge.
+	contentRight := tt.headerAffordanceLeft(i, x+colW)
+	if contentRight >= x+colW {
+		contentRight = x + colW - tt.cellPad()
+	}
 	tx := titleStart
-	switch c.Align {
+	align := c.EffectiveAlign()
+	switch align {
 	case ColumnAlignCenter:
-		tx = x + (colW-tw)/2
+		tx = titleStart + (contentRight-titleStart-tw)/2
 	case ColumnAlignRight:
-		tx = x + colW - tt.cellPad() - tw
+		tx = contentRight - tw
 	}
 	if tx < titleStart {
 		tx = titleStart
 	}
 	// Reserve room for a sort-caret icon whether or not this column is the
 	// active sort — keeps the hit area stable when sort engages so the
-	// user doesn't see the click target shift under their cursor.
+	// user doesn't see the click target shift under their cursor. A
+	// right-aligned title paints its caret on the leading side, half a
+	// cell-pad off the title, so the reserve sits left of the title there.
 	caretW := chevronIconSize
+	if align == ColumnAlignRight {
+		caretW += tt.cellPad() / 2
+		return render.Rect{X: tx - caretW, Y: tt.headerTop(), W: tw + caretW, H: headerH}
+	}
 	return render.Rect{X: tx, Y: tt.headerTop(), W: tw + caretW, H: headerH}
 }
 
