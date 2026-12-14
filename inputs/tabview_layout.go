@@ -267,7 +267,7 @@ func (tv *TabView) layoutVertical(r render.Rect) {
 			continue
 		}
 		btn.SuppressTabIndicator = true
-		if tv.NavRail && !tv.Stepper && tv.group.IsDestination(i) && btn.Variant != theme.ButtonNav {
+		if tv.NavRail && !tv.Stepper && (tv.group.IsDestination(i) || tv.group.IsAction(i)) && btn.Variant != theme.ButtonNav {
 			btn.SetVariant(theme.ButtonNav)
 		}
 	}
