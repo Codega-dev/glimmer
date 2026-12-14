@@ -26,8 +26,8 @@ closing are a handful of M3 *visual* conventions, not features.
   ring, tri-state indeterminate for mixed parents), not a painted glyph.
 - **Sortable columns** ✅ — clickable headers + ▲/▼ direction caret.
 - **Sticky header** ✅ — `StickyHeader` (MUI `stickyHeader`).
-- **Column alignment** ✅ — `ColumnAlign` Left/Center/Right, header + cells
-  locked together.
+- **Column alignment** ✅ — `ColumnAlign` Auto/Left/Center/Right, header +
+  cells locked together; Auto (the zero value) right-aligns number columns.
 - **Cell padding / row tokens** ✅ — `CellPad`, `RowH`, `HeaderH` are themed.
 - **Carets / icons** ✅ — chevron icons via the icon set, OnSurfaceVariant.
 
@@ -68,11 +68,13 @@ fine *compact* default, but M3 names three densities.
   / `RowHeightDefault=40` — add a comfortable step). Keep 40 as the default
   if that's your house density; just expose the M3 options.
 
-### 3. Numeric columns auto-right-align
-M3/MUI right-align numeric columns by default; the Tree needs an explicit
-`Align: ColumnAlignRight`.
-- *Suggestion:* when `CellType` is a number kind (NumberInput/numeric) and
-  `Align` is unset, default to `ColumnAlignRight`. Cheap, removes a footgun.
+### 3. Numeric columns auto-right-align  ✅ DONE
+M3/MUI right-align numeric columns by default. `ColumnAlignAuto` is now the
+zero value of `ColumnAlign`, and `TreeColumn.EffectiveAlign` resolves it:
+Right for a "number" / "NumberInput" `CellType`, or a plain cell whose
+`ValueKind` is "number" / "currency" or whose `Editor` is `EditNumber`; Left
+otherwise. An explicit `ColumnAlignLeft` still means left. A right-aligned
+header draws its sort caret on the title's leading side.
 
 ### 4. Sort affordance polish (verify)
 M3 shows the sort arrow only on the active/hovered sortable column and pairs
@@ -112,7 +114,7 @@ striping — is the substantive spreadsheet gap.
 ## Suggested order (remaining)
 
 1. ~~Zebra → dividers default~~ ✅ done (`RowSeparator`).
-2. Numeric auto-right-align (tiny, high value).
+2. ~~Numeric auto-right-align~~ ✅ done (`ColumnAlignAuto`).
 3. Density enum (exposes M3's 52/44/40 without losing your default).
 4. Header typography + sort-caret visual pass (verify-and-tweak).
 5. (Spreadsheet) cell/range selection model — see above.

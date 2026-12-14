@@ -181,6 +181,16 @@ filtering and copying keep reading the column's `Field`. Parts rank under
 `CellFor` and `CellTemplate` and over `ValueIcons`. Specified in
 [text-parts.md](text-parts.md).
 
+## Column alignment
+
+`TreeColumn.Align` defaults to `ColumnAlignAuto`, which right-aligns number
+columns (`CellType` "number" / "NumberInput", or a plain cell whose
+`ValueKind` is "number" / "currency" or whose `Editor` is `EditNumber`) and
+left-aligns the rest; an explicit `ColumnAlignLeft`, `Center` or `Right`
+always wins. `TreeColumn.EffectiveAlign` is the resolved value the body,
+header title, totals and column menu all read, and a right-aligned header
+draws its sort caret on the title's leading side.
+
 ## Totals row
 
 `ShowTotals` (a Feature) adds a one-row band directly under the body, above
