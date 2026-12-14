@@ -16,14 +16,17 @@ func init() {
 	})
 }
 
-// TestRuleEditorPredicateField pins the catalog Predicate field: canonical
-// predicate text seeds the tree silently, unparseable text seeds a blank
-// leaf, and Get round-trips through Canonical.
-func TestRuleEditorPredicateField(t *testing.T) {
+// TestRuleEditorPredicateTextField pins the catalog PredicateText field:
+// canonical predicate text seeds the tree silently, unparseable text seeds
+// a blank leaf, and Get round-trips through Canonical.
+func TestRuleEditorPredicateTextField(t *testing.T) {
 	installCardTheme(t)
-	spec, ok := catalog.FieldSpecFor("RuleEditor", "Predicate")
+	spec, ok := catalog.FieldSpecFor("RuleEditor", "PredicateText")
 	if !ok {
-		t.Fatal("RuleEditor has no Predicate field")
+		t.Fatal("RuleEditor has no PredicateText field")
+	}
+	if _, ok := catalog.FieldSpecFor("RuleEditor", "SchemaName"); !ok {
+		t.Fatal("RuleEditor has no SchemaName field")
 	}
 	ed := NewRuleEditor("re", ruleTestSchema(), predicate.Node{Op: predicate.OpEq})
 	fires := 0
@@ -49,14 +52,14 @@ func TestRuleEditorPredicateField(t *testing.T) {
 	}
 }
 
-// TestRuleEditorSchemaField pins the catalog Schema field: a registered name
-// points the editor at that schema (the field picker offers its labels), an
-// unknown name changes nothing.
+// TestRuleEditorSchemaField pins the catalog SchemaName field: a registered
+// name points the editor at that schema (the field picker offers its
+// labels), an unknown name changes nothing.
 func TestRuleEditorSchemaField(t *testing.T) {
 	installCardTheme(t)
-	spec, ok := catalog.FieldSpecFor("RuleEditor", "Schema")
+	spec, ok := catalog.FieldSpecFor("RuleEditor", "SchemaName")
 	if !ok {
-		t.Fatal("RuleEditor has no Schema field")
+		t.Fatal("RuleEditor has no SchemaName field")
 	}
 	ed := NewRuleEditor("re", nil, predicate.Node{Op: predicate.OpEq})
 	spec.Set(ed, "ruleeditor-test")

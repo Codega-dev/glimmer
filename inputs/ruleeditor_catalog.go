@@ -27,13 +27,13 @@ func init() {
 				Set: func(w core.Widget, v any) { w.(*RuleEditor).setDensityName(v.(string)) },
 			},
 			{
-				Name: "Predicate", Label: "Rule", Type: catalog.FieldString, Default: "",
+				Name: "PredicateText", Label: "Rule", Type: catalog.FieldString, Default: "",
 				Doc: "The rule as canonical predicate text; text that does not parse seeds a blank rule.",
 				Get: func(w core.Widget) any { return w.(*RuleEditor).PredicateText() },
 				Set: func(w core.Widget, v any) { w.(*RuleEditor).SetPredicateText(v.(string)) },
 			},
 			{
-				Name: "Schema", Label: "Schema", Type: catalog.FieldString, Default: "",
+				Name: "SchemaName", Label: "Schema", Type: catalog.FieldString, Default: "",
 				Doc: "Name of a registered predicate schema (predicate.RegisterSchema) the rule's fields come from.",
 				Get: func(w core.Widget) any { return w.(*RuleEditor).SchemaName() },
 				Set: func(w core.Widget, v any) { w.(*RuleEditor).SetSchemaName(v.(string)) },
