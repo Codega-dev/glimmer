@@ -1,9 +1,11 @@
 package editors
 
 import (
+	"reflect"
 	"testing"
 
 	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/nav"
 	"github.com/ricochet2200/glimmer/render"
 )
 
@@ -105,6 +107,56 @@ func TestAnchorClickScrollsNotPublished(t *testing.T) {
 	}
 	if e.ScrollOffset() == before {
 		t.Errorf("anchor click did not scroll (offset stayed %d)", before)
+	}
+}
+
+// onePageHost is a nav.PageHost double holding a single page.
+type onePageHost struct{ page core.Widget }
+
+func (h onePageHost) PageCount() int                        { return 1 }
+func (h onePageHost) PageAt(int) core.Widget                { return h.page }
+func (h onePageHost) Active() int                           { return 0 }
+func (h onePageHost) Select(int)                            {}
+func (h onePageHost) SubscribePageChanged(func(int)) func() { return func() {} }
+
+// TestEditorAppLinkPublishesAndOpens: an app URL ("#/…") in a document is
+// published once as LinkApp and opened through nav.Open, reaching the app's
+// route — it is not treated as a heading anchor and never scrolls.
+func TestEditorAppLinkPublishesAndOpens(t *testing.T) {
+	r := nav.New(onePageHost{page: core.NewBaseWidget("home")})
+	var rests [][]string
+	r.HandleRoute("tickets", func(rest []string) error {
+		rests = append(rests, rest)
+		return nil
+	})
+	nav.SetDefault(r)
+	defer nav.SetDefault(nil)
+
+	src := "# Section One\n\n# Tickets\n\nsee [t](#/tickets/t-1)\n"
+	e := NewEditorFromSource("e", src, MarkdownFlavor{})
+	defer e.Close()
+	e.SetEditable(false)
+	e.Layout(render.Rect{X: 0, Y: 0, W: 320, H: 80})
+	e.Draw(core.NewOffscreenSurface(320, 80))
+	if len(e.linkRegions) == 0 {
+		t.Fatal("no link regions recorded after Draw")
+	}
+
+	var got []core.LinkTarget
+	e.SubscribeLinkActivated(func(tg core.LinkTarget) { got = append(got, tg) })
+	before := e.ScrollOffset()
+
+	ev := clickFirstLink(e, false)
+	e.OnMouseDown(ev)
+
+	if len(got) != 1 || got[0].Kind != core.LinkApp || got[0].Href != "#/tickets/t-1" {
+		t.Fatalf("published %+v, want exactly one LinkApp #/tickets/t-1", got)
+	}
+	if len(rests) != 1 || !reflect.DeepEqual(rests[0], []string{"t-1"}) {
+		t.Fatalf("route received %q, want one call with [t-1]", rests)
+	}
+	if after := e.ScrollOffset(); after != before {
+		t.Errorf("app link scrolled %d → %d, want no scroll", before, after)
 	}
 }
 
