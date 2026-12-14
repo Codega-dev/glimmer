@@ -740,11 +740,8 @@ func (s *SelectableList) drawCardTiles(surf canvas.Surface) {
 				iconSize = tok.Space(theme.IconUnitSm)
 				iconImg = theme.Active().ResolveIcon(iconName, iconSize)
 			}
-			textX := pad + ring + gap
-			iconX := textX
-			if iconName != "" {
-				textX += iconSize + tok.Space(theme.IconLabelGapUnits)
-			}
+			iconX := pad + ring + gap
+			textX := s.cardTextBox(i).X
 			// While this option's label is being edited in place, paint the live
 			// edit buffer + caret instead of the static title — the Card analog of
 			// the drawIndicatorRows editor path, so double-click-to-rename shows a
@@ -774,10 +771,9 @@ func (s *SelectableList) drawCardTiles(surf canvas.Surface) {
 			}
 
 			if i < len(s.Trailing) && s.Trailing[i] != "" {
-				tw := render.MeasureUITextWidth(s.Trailing[i])
-				tx := w - pad - tw
-				ty := tileY + (baseH-render.UITextHeight)/2 + render.UITextBaseline
-				render.DrawUIText(layer, s.Trailing[i], tx, ty, titleCol)
+				tr := s.cardTrailingBox(i)
+				ty := tr.Y + (tr.H-render.UITextHeight)/2 + render.UITextBaseline
+				render.DrawUIText(layer, s.Trailing[i], tr.X, ty, titleCol)
 			}
 		}
 	})
@@ -943,13 +939,7 @@ func (s *SelectableList) drawIndicatorRows(surf canvas.Surface) {
 		y := st.Padding.Top + s.optionsVOffset()
 		rowH := s.effectiveRowHeight()
 
-		var indicatorW int
-		switch s.Indicator {
-		case SelectableIndicatorRing:
-			indicatorW = s.outerD()
-		default:
-			indicatorW = s.boxSize()
-		}
+		indicatorW := s.indicatorWidth()
 		stateLayerSize := indicatorW * 2
 		if stateLayerSize < 32 {
 			stateLayerSize = 32
@@ -974,8 +964,9 @@ func (s *SelectableList) drawIndicatorRows(surf canvas.Surface) {
 				s.drawBoxIndicator(layer, indicator, i, borderCol, fillCol, onCol)
 			}
 
-			textX := indicator.Right() + 8
-			textY := rowY + (rowH-render.UITextHeight)/2 + render.UITextBaseline
+			tb := s.indicatorTextBox(st, i)
+			textX := tb.X
+			textY := tb.Y + (tb.H-render.UITextHeight)/2 + render.UITextBaseline
 			switch {
 			case s.editing && i == s.editIndex:
 				s.drawOptionEditor(layer, textX, textY, textCol)
@@ -1069,4 +1060,52 @@ func drawRoundedBorder(s canvas.Surface, r render.Rect, radius, bw int, col colo
 // through the active theme's Space grid.
 func (s *SelectableList) optionGap() int {
 	return theme.Active().Tokens.Space(s.OptionSpacingMult)
+}
+
+// indicatorWidth is the width of the Box / Ring indicator a row paints before
+// its label.
+func (s *SelectableList) indicatorWidth() int {
+	if s.Indicator == SelectableIndicatorRing {
+		return s.outerD()
+	}
+	return s.boxSize()
+}
+
+// indicatorTextBox returns option i's label box in the list's layer-local
+// coordinates (its top-left is 0,0) for the Box / Ring variants: from where the
+// label starts past the indicator to the right padding edge, over the option's
+// row. Draw starts the label at its X and centres it in its height;
+// PaintedText reports it.
+func (s *SelectableList) indicatorTextBox(st *render.Style, i int) render.Rect {
+	x := st.Padding.Left + s.ContentInsetX
+	y := st.Padding.Top + s.optionsVOffset()
+	rowH := s.effectiveRowHeight()
+	textX := x + s.indicatorWidth() + 8
+	return render.Rect{
+		X: textX,
+		Y: y + i*(rowH+s.optionGap()),
+		W: s.Bounds().W - st.Padding.Right - textX,
+		H: rowH,
+	}
+}
+
+// cardTextBox returns card tile i's text column in layer-local coordinates:
+// from where the title starts (past the ring and any option icon) to the
+// tile's right padding edge, over the tile's base height. Draw starts the title
+// and description at its X; PaintedText reports it.
+func (s *SelectableList) cardTextBox(i int) render.Rect {
+	tok := theme.Active().Tokens
+	pad := s.cardPad()
+	textX := pad + s.outerD() + tok.Space(2)
+	if s.optionIcon(i) != "" {
+		textX += tok.Space(theme.IconUnitSm) + tok.Space(theme.IconLabelGapUnits)
+	}
+	return render.Rect{X: textX, Y: s.cardTileTop(i), W: s.Bounds().W - pad - textX, H: s.cardBaseTileHeight()}
+}
+
+// cardTrailingBox returns the rect card tile i's trailing text paints in, in
+// layer-local coordinates: right-aligned at the tile's padding edge.
+func (s *SelectableList) cardTrailingBox(i int) render.Rect {
+	tw := render.MeasureUITextWidth(s.Trailing[i])
+	return render.Rect{X: s.Bounds().W - s.cardPad() - tw, Y: s.cardTileTop(i), W: tw, H: s.cardBaseTileHeight()}
 }

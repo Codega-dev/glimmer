@@ -346,7 +346,7 @@ func (b *Badge) Draw(s canvas.Surface) {
 	// fix; route those through the AA circle path. Wider counts
 	// ("12", "99+") stay on the rounded-pill path.
 	// Pin the pill to the top of its allocated bounds.
-	pill := render.Rect{X: bounds.X, Y: bounds.Y, W: bounds.W, H: nat.H}
+	pill := b.countPillRect()
 	if nat.W == nat.H {
 		cx := float64(pill.X) + float64(pill.W)/2
 		cy := float64(pill.Y) + float64(pill.H)/2
@@ -371,3 +371,11 @@ func (b *Badge) Draw(s canvas.Surface) {
 func defaultDotSize() int   { return theme.Active().Tokens.Space(defaultDotSizeMult) }
 func defaultCountH() int    { return theme.Active().Tokens.Space(defaultCountHMult) }
 func defaultCountPadX() int { return theme.Active().Tokens.Space(defaultCountPadXMult) }
+
+// countPillRect is the pill a Count badge paints its digits in: the full width
+// of its bounds at the natural height, pinned to the top. Shared by Draw and
+// PaintedText.
+func (b *Badge) countPillRect() render.Rect {
+	bounds := b.Bounds()
+	return render.Rect{X: bounds.X, Y: bounds.Y, W: bounds.W, H: b.naturalSize().H}
+}

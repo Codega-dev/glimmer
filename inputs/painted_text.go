@@ -68,3 +68,6 @@ var (
 	_ core.TextPainter = (*Label)(nil)
 	_ core.TextPainter = (*Button)(nil)
 )
+
+// zeroFill is the Fill of a run whose text sits on its parent's background.
+var zeroFill color.RGBA
