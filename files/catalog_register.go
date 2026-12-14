@@ -7,6 +7,8 @@ import (
 )
 
 func init() {
+	feFields, feFeatures, feStyle := explorerCatalogFields()
+	ofdFields, ofdFeatures, ofdStyle := openDialogCatalogFields()
 	catalog.Register(catalog.Widget{
 		Name:        "FileExplorer",
 		Summary:     "Tree-based file system browser.",
@@ -15,21 +17,21 @@ func init() {
 		Qualifier:   "files",
 		Signals:     []catalog.SignalEntry{{Name: "OpenFile", ParamType: "files.FileEntry"}},
 		New:         func(id string) core.Widget { return NewFileExplorer(id) },
-		Fields: []catalog.FieldSpec{
+		Fields: append([]catalog.FieldSpec{
 			{
 				Name: "RootPath", Label: "Root path", Type: catalog.FieldString, Default: "",
 				Get: func(w core.Widget) any { return w.(*FileExplorer).RootPath },
 				Set: func(w core.Widget, v any) { w.(*FileExplorer).RootPath = v.(string) },
 			},
-		},
-		Features: []catalog.FieldSpec{
+		}, feFields...),
+		Features: append([]catalog.FieldSpec{
 			{
 				Name: "DragToMove", Label: "Drag to move", Type: catalog.FieldBool, Default: true,
 				Get: func(w core.Widget) any { return w.(*FileExplorer).DragToMove },
 				Set: func(w core.Widget, v any) { w.(*FileExplorer).DragToMove = v.(bool) },
 			},
-		},
-		Style: []catalog.FieldSpec{
+		}, feFeatures...),
+		Style: append([]catalog.FieldSpec{
 			{
 				Name: "Fill", Label: "Fill", Type: catalog.FieldColor, Default: theme.ColorValue{},
 				Get: func(w core.Widget) any { return w.(*FileExplorer).effFill() },
@@ -47,7 +49,7 @@ func init() {
 				Get: func(w core.Widget) any { return w.(*FileExplorer).IndentGuides },
 				Set: func(w core.Widget, v any) { fe := w.(*FileExplorer); fe.IndentGuides = v.(bool); fe.Repaint() },
 			},
-		},
+		}, feStyle...),
 	})
 
 	catalog.Register(catalog.Widget{
@@ -57,7 +59,7 @@ func init() {
 		Constructor: "NewOpenFileDialog",
 		Qualifier:   "files",
 		New:         func(id string) core.Widget { return NewOpenFileDialog(id) },
-		Fields: []catalog.FieldSpec{
+		Fields: append([]catalog.FieldSpec{
 			{
 				Name: "Title", Label: "Title", Type: catalog.FieldString, Default: "",
 				Get: func(w core.Widget) any { return w.(*OpenFileDialog).Title },
@@ -68,8 +70,8 @@ func init() {
 				Get: func(w core.Widget) any { return w.(*OpenFileDialog).InitialDir },
 				Set: func(w core.Widget, v any) { w.(*OpenFileDialog).InitialDir = v.(string) },
 			},
-		},
-		Features: []catalog.FieldSpec{
+		}, ofdFields...),
+		Features: append([]catalog.FieldSpec{
 			{
 				Name: "Mode", Label: "Mode", Type: catalog.FieldEnum, Default: DialogFilesOnly,
 				Options: []catalog.FieldOption{
@@ -85,6 +87,7 @@ func init() {
 				Get: func(w core.Widget) any { return w.(*OpenFileDialog).ShowHidden },
 				Set: func(w core.Widget, v any) { w.(*OpenFileDialog).ShowHidden = v.(bool) },
 			},
-		},
+		}, ofdFeatures...),
+		Style: ofdStyle,
 	})
 }
