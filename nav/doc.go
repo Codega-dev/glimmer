@@ -5,8 +5,11 @@
 // and calls Restore after the first layout; widgets navigate with Go and
 // Open. The router mirrors navigation into browser history when one is
 // installed (the wasm build) and otherwise runs off its own Back/Forward
-// stack.
+// stack. An app registers a route with Router.HandleRoute for a place that
+// is not a widget (`#/tickets/<id>`); the route resolves the rest of the
+// path itself and wins over a page with the same id.
 //
-// **invariant:** a URL names a page and a widget id, never an ancestry;
-// Go either reaches the target or changes nothing.
+// **invariant:** a URL names a page and a widget id, or a route and the
+// rest of its path, never an ancestry; Go either reaches the target or
+// changes nothing.
 package nav

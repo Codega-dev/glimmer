@@ -20,6 +20,10 @@ const (
 	// LinkAnchor is an in-document fragment ("#section"). The editor resolves
 	// it itself (scroll to the heading) rather than emitting a navigation.
 	LinkAnchor
+	// LinkApp is an app URL ("#/…") naming a place in the app. The editor
+	// publishes it to SubscribeLinkActivated subscribers and opens it with
+	// nav.Open.
+	LinkApp
 )
 
 // LinkTarget is the payload a link activation carries: the raw href exactly as
@@ -42,13 +46,16 @@ var webSchemes = map[string]bool{
 	"tel":    true,
 }
 
-// ClassifyLink derives a LinkTarget from a raw href. A leading "#" is an
-// Anchor; a well-known web scheme is External; everything else — relative
-// paths, slugs, and custom schemes alike — is Internal.
+// ClassifyLink derives a LinkTarget from a raw href. A leading "#/" is an
+// app URL; any other leading "#" is an Anchor; a well-known web scheme is
+// External; everything else — relative paths, slugs, and custom schemes
+// alike — is Internal.
 func ClassifyLink(href string) LinkTarget {
 	t := LinkTarget{Href: href}
 	s := strings.TrimSpace(href)
 	switch {
+	case strings.HasPrefix(s, "#/"):
+		t.Kind = LinkApp
 	case strings.HasPrefix(s, "#"):
 		t.Kind = LinkAnchor
 	case webSchemes[schemeOf(s)]:

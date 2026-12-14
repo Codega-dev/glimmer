@@ -15,6 +15,9 @@ A URL names the **page and the widget, not the full ancestry**:
 
 - `#/<page-id>` — a page.
 - `#/<page-id>/<widget-id>` — a widget on a page.
+- `#/<route>/<rest…>` — a route the app registered with `nav.Router.HandleRoute`; the
+  route resolves the rest of the path itself, and a route wins over a page with the
+  same id.
 
 The leading `#` is optional on input and always present on output (hash
 routing — see History below). Segments are widget ids, percent-encoded with
@@ -63,6 +66,10 @@ A host `AppShell` satisfies this with no adapter.
 - `Changed` (`core.Publisher[string]`) publishes once per navigation, never
   on a no-op.
 - `Restore()` reads the browser history once at startup and goes there.
+- `HandleRoute(name, fn)` registers a route whose `name` is a first path segment.
+  `fn` receives the remaining segments, percent-decoded, and returns an error to
+  abort the navigation. It returns a function that removes the route. A route
+  wins over a page with the same id.
 
 No reflection, no global widget registry: the page host and `FindByID` are
 the lookup.
@@ -130,6 +137,15 @@ with a route (`#/...`).
    startup.
 4. On wasm, nothing else: the `location.hash` history installs itself. On
    desktop, optionally wire `browser.SetOpener` so external links open.
+
+
+## Links in documents
+
+A link in a document is classified by `core.ClassifyLink`. An app URL (`#/…`) is
+published to the editor's `SubscribeLinkActivated` subscribers as `core.LinkApp`
+and then opened with `nav.Open`, the way `inputs.Link` does; it never scrolls.
+A `#fragment` that does not start with `/` scrolls to the matching heading
+instead and is not published.
 
 ## See also
 

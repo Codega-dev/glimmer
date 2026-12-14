@@ -13,9 +13,15 @@ func TestClassifyLink(t *testing.T) {
 		{"HTTPS://EXAMPLE.COM", LinkExternal}, // scheme is case-insensitive
 		{"mailto:a@b.com", LinkExternal},
 		{"tel:+15551234", LinkExternal},
+		// App URLs → LinkApp.
+		{"#/tickets", LinkApp},
+		{"#/tickets/3f2a9c1e-5b7d-4e8a-9c0f-1a2b3c4d5e6f", LinkApp},
+		{" #/a ", LinkApp},
 		// Fragments → Anchor.
 		{"#section", LinkAnchor},
 		{"#", LinkAnchor},
+		// Relative paths / slugs → Internal.
+		{"/a/b.md", LinkInternal},
 		// Custom schemes stay Internal — glimmer must not treat them as web.
 		{"omni://dataset/rows", LinkInternal},
 		{"git://repo/path", LinkInternal},
