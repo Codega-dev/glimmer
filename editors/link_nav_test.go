@@ -108,12 +108,115 @@ func TestAnchorClickScrollsNotPublished(t *testing.T) {
 	}
 }
 
+// TestScrollToAnchorBeforeLayout: the host path "load other-page.md and go
+// to its section" — a scroll requested after Reload and before any Layout
+// (the layout cache is still empty) is remembered and applied by the next
+// Layout, once.
+func TestScrollToAnchorBeforeLayout(t *testing.T) {
+	src := "# Intro\n\nlead paragraph\n\nfiller one\n\nfiller two\n\nfiller three\n\nfiller four\n\n# Target Heading\n\nafter the heading\n"
+	e := NewEditorFromSource("e", src, MarkdownFlavor{})
+	defer e.Close()
+	e.Reload(src)
+	if !e.ScrollToAnchor("target-heading") {
+		t.Fatal("ScrollToAnchor before layout reported no match")
+	}
+	// Short viewport so the heading is below the fold and scrolling is observable.
+	e.Layout(render.Rect{X: 0, Y: 0, W: 320, H: 80})
+	e.Draw(core.NewOffscreenSurface(320, 80))
+	if off := e.ScrollOffset(); off <= 0 {
+		t.Errorf("scroll offset after deferred anchor = %d, want > 0", off)
+	}
+}
+
+// TestScrollToAnchorUnknown: an unknown fragment and an empty fragment both
+// report false and leave the scroll offset unchanged.
+func TestScrollToAnchorUnknown(t *testing.T) {
+	src := "# Section One\n\nbody text\n"
+	e := NewEditorFromSource("e", src, MarkdownFlavor{})
+	defer e.Close()
+	e.Layout(render.Rect{X: 0, Y: 0, W: 320, H: 200})
+	e.Draw(core.NewOffscreenSurface(320, 200))
+	before := e.ScrollOffset()
+
+	for _, frag := range []string{"no-such-heading", "", "#", "  #  "} {
+		if e.ScrollToAnchor(frag) {
+			t.Errorf("ScrollToAnchor(%q) reported a match, want false", frag)
+		}
+	}
+	if after := e.ScrollOffset(); after != before {
+		t.Errorf("scroll offset moved %d → %d on unmatched fragments", before, after)
+	}
+}
+
+// TestScrollToAnchorDroppedByReload: a request remembered before layout
+// belonged to the old document — a second Reload whose document has no such
+// heading leaves it unapplied.
+func TestScrollToAnchorDroppedByReload(t *testing.T) {
+	withTarget := "# Target Heading\n\nfiller one\n\nfiller two\n\nfiller three\n"
+	without := "# Other Heading\n\nfiller one\n\nfiller two\n\nfiller three\n"
+	e := NewEditorFromSource("e", withTarget, MarkdownFlavor{})
+	defer e.Close()
+	e.Reload(withTarget)
+	if !e.ScrollToAnchor("target-heading") {
+		t.Fatal("setup: pre-layout request did not match the old document")
+	}
+	e.Reload(without)
+	e.Layout(render.Rect{X: 0, Y: 0, W: 320, H: 80})
+	e.Draw(core.NewOffscreenSurface(320, 80))
+	if off := e.ScrollOffset(); off != 0 {
+		t.Errorf("dropped anchor applied after the second Reload: offset = %d, want 0", off)
+	}
+}
+
+// TestDuplicateHeadingAnchors: repeated heading text is numbered in
+// document order — the first "Notes" keeps the slug, the second gains -1 —
+// and each number reaches its own heading.
+func TestDuplicateHeadingAnchors(t *testing.T) {
+	src := "# Intro\n\nlead paragraph\n\nfiller one\n\nfiller two\n\n# Notes\n\nfirst notes body\n\nfiller three\n\nfiller four\n\n# Notes\n\nsecond notes body\n\nfiller five\n"
+	e := NewEditorFromSource("e", src, MarkdownFlavor{})
+	defer e.Close()
+	e.Layout(render.Rect{X: 0, Y: 0, W: 320, H: 80})
+	e.Draw(core.NewOffscreenSurface(320, 80))
+
+	if !e.ScrollToAnchor("notes") {
+		t.Fatal("first 'Notes' heading not found by slug 'notes'")
+	}
+	first := e.ScrollOffset()
+	if !e.ScrollToAnchor("notes-1") {
+		t.Fatal("second 'Notes' heading not found by slug 'notes-1'")
+	}
+	second := e.ScrollOffset()
+	if second <= first {
+		t.Errorf("duplicate headings landed at the same place: first=%d second=%d, want second > first", first, second)
+	}
+}
+
+// TestNestedHeadingAnchor: a heading inside a block quote is found — the
+// search walks the whole document tree, not only the top-level blocks.
+func TestNestedHeadingAnchor(t *testing.T) {
+	src := "# Intro\n\nlead paragraph\n\nfiller one\n\n> # Quoted Heading\n>\n> quoted body text\n\nfiller two\n"
+	e := NewEditorFromSource("e", src, MarkdownFlavor{})
+	defer e.Close()
+	e.Layout(render.Rect{X: 0, Y: 0, W: 320, H: 80})
+	e.Draw(core.NewOffscreenSurface(320, 80))
+
+	if !e.ScrollToAnchor("quoted-heading") {
+		t.Fatal("heading inside a block quote not found by ScrollToAnchor")
+	}
+	if off := e.ScrollOffset(); off <= 0 {
+		t.Errorf("scroll offset = %d, want > 0 (the quoted heading sits below the fold)", off)
+	}
+}
+
 func TestSlugifyHeading(t *testing.T) {
 	cases := map[string]string{
 		"Target Heading":    "target-heading",
 		"  Hello, World!  ": "hello-world",
 		"API v2.0 (beta)":   "api-v20-beta",
 		"already-a-slug":    "already-a-slug",
+		"snake_case name":   "snake_case-name",
+		"Café Menu":         "café-menu",
+		"What's new?":       "whats-new",
 	}
 	for in, want := range cases {
 		if got := slugifyHeading(in); got != want {
