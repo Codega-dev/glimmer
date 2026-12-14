@@ -130,27 +130,6 @@ func init() {
 				Get: func(w core.Widget) any { return w.(*FAB).Wrap },
 				Set: func(w core.Widget, v any) { w.(*FAB).Wrap = v.(bool) },
 			},
-		},
-		Style: []catalog.FieldSpec{
-			{
-				Name: "Fill", Label: "Fill", Type: catalog.FieldColor, Default: theme.ColorValue{},
-				Get: func(w core.Widget) any { return w.(*FAB).effFill() },
-				Set: func(w core.Widget, v any) { f := w.(*FAB); f.Fill = v.(theme.ColorValue); f.invalidateStyleCache() },
-			},
-			{
-				Name: "TextColor", Label: "Text color", Type: catalog.FieldColor, Default: theme.ColorValue{},
-				Get: func(w core.Widget) any { return w.(*FAB).effText() },
-				Set: func(w core.Widget, v any) {
-					f := w.(*FAB)
-					f.TextColor = v.(theme.ColorValue)
-					f.invalidateStyleCache()
-				},
-			},
-			{
-				Name: "Elevation", Label: "Elevation", Type: catalog.FieldDim, Default: theme.DimValue{},
-				Get: func(w core.Widget) any { return w.(*FAB).effElevation() },
-				Set: func(w core.Widget, v any) { f := w.(*FAB); f.Elevation = v.(theme.DimValue); f.invalidateStyleCache() },
-			},
 			{
 				Name: "BorderColor", Label: "Border color", Type: catalog.FieldColor, Default: theme.ColorValue{},
 				Get: func(w core.Widget) any { return w.(*FAB).BorderColor },
@@ -192,6 +171,27 @@ func init() {
 				Doc: "With Variant Tab and a checked button, skips the self-painted 3dp Primary underline.",
 				Get: func(w core.Widget) any { return w.(*FAB).SuppressTabIndicator },
 				Set: func(w core.Widget, v any) { f := w.(*FAB); f.SuppressTabIndicator = v.(bool); f.Repaint() },
+			},
+		},
+		Style: []catalog.FieldSpec{
+			{
+				Name: "Fill", Label: "Fill", Type: catalog.FieldColor, Default: theme.ColorValue{},
+				Get: func(w core.Widget) any { return w.(*FAB).effFill() },
+				Set: func(w core.Widget, v any) { f := w.(*FAB); f.Fill = v.(theme.ColorValue); f.invalidateStyleCache() },
+			},
+			{
+				Name: "TextColor", Label: "Text color", Type: catalog.FieldColor, Default: theme.ColorValue{},
+				Get: func(w core.Widget) any { return w.(*FAB).effText() },
+				Set: func(w core.Widget, v any) {
+					f := w.(*FAB)
+					f.TextColor = v.(theme.ColorValue)
+					f.invalidateStyleCache()
+				},
+			},
+			{
+				Name: "Elevation", Label: "Elevation", Type: catalog.FieldDim, Default: theme.DimValue{},
+				Get: func(w core.Widget) any { return w.(*FAB).effElevation() },
+				Set: func(w core.Widget, v any) { f := w.(*FAB); f.Elevation = v.(theme.DimValue); f.invalidateStyleCache() },
 			},
 		},
 	})

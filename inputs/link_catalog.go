@@ -63,17 +63,6 @@ func init() {
 			{Name: "Wrap", Label: "Wrap", Type: catalog.FieldBool, Default: false,
 				Get: func(w core.Widget) any { return w.(*Link).Wrap },
 				Set: func(w core.Widget, v any) { w.(*Link).Wrap = v.(bool) }},
-		},
-		Style: []catalog.FieldSpec{
-			{Name: "TextColor", Label: "Text color", Type: catalog.FieldColor, Default: theme.ColorValue{},
-				Doc: "The link and underline colour; zero follows the theme link tone.",
-				Get: func(w core.Widget) any { return w.(*Link).effLinkTextColor() },
-				Set: func(w core.Widget, v any) {
-					l := w.(*Link)
-					l.TextColor = v.(theme.ColorValue)
-					l.syncLinkStyle()
-					l.RepaintSelf()
-				}},
 			{Name: "IconGap", Label: "Icon gap", Type: catalog.FieldInt, Default: 0,
 				Doc: "Overrides the gap between the leading icon and the text.",
 				Get: func(w core.Widget) any { return w.(*Link).IconGap },
@@ -86,6 +75,17 @@ func init() {
 				Doc: "Recolors a supplied icon to the text color instead of painting its raw mask.",
 				Get: func(w core.Widget) any { return w.(*Link).IconTint },
 				Set: func(w core.Widget, v any) { l := w.(*Link); l.IconTint = v.(bool); l.Repaint() }},
+		},
+		Style: []catalog.FieldSpec{
+			{Name: "TextColor", Label: "Text color", Type: catalog.FieldColor, Default: theme.ColorValue{},
+				Doc: "The link and underline colour; zero follows the theme link tone.",
+				Get: func(w core.Widget) any { return w.(*Link).effLinkTextColor() },
+				Set: func(w core.Widget, v any) {
+					l := w.(*Link)
+					l.TextColor = v.(theme.ColorValue)
+					l.syncLinkStyle()
+					l.RepaintSelf()
+				}},
 		},
 	})
 	catalog.RegisterBuiltinVariant(catalog.Variant{
