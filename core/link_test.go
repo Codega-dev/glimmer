@@ -16,6 +16,11 @@ func TestClassifyLink(t *testing.T) {
 		// Fragments → Anchor.
 		{"#section", LinkAnchor},
 		{"#", LinkAnchor},
+		// App URLs ("#/...") → App, never a heading anchor.
+		{"#/tickets", LinkApp},
+		{"#/tickets/3f2a9c1e-5b7d-4e8a-9c0f-1a2b3c4d5e6f", LinkApp},
+		{" #/a ", LinkApp},
+		{"/a/b.md", LinkInternal},
 		// Custom schemes stay Internal — glimmer must not treat them as web.
 		{"omni://dataset/rows", LinkInternal},
 		{"git://repo/path", LinkInternal},
