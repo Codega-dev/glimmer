@@ -62,6 +62,18 @@ func init() {
 				Get: func(w core.Widget) any { return w.(*Accordion).Variant() },
 				Set: func(w core.Widget, v any) { w.(*Accordion).SetVariant(v.(AccordionVariant)) },
 			},
+			{
+				Name: "Compact", Label: "Compact", Type: catalog.FieldBool, Default: false,
+				Doc: "Tighter header band.",
+				Get: func(w core.Widget) any { return w.(*Accordion).Compact },
+				Set: func(w core.Widget, v any) { w.(*Accordion).SetCompact(v.(bool)) },
+			},
+			{
+				Name: "DisableGutters", Label: "Disable gutters", Type: catalog.FieldBool, Default: false,
+				Doc: "Drops the header and body side padding.",
+				Get: func(w core.Widget) any { return w.(*Accordion).DisableGutters },
+				Set: func(w core.Widget, v any) { x := w.(*Accordion); x.DisableGutters = v.(bool); x.Repaint() },
+			},
 		},
 		Style: []catalog.FieldSpec{
 			{

@@ -10,7 +10,10 @@ tree position doesn't matter.
 `ToolTipRich` (a card with optional subhead and action buttons); `Placement` —
 `PlacementBottom` (default) / `Top` / `Left` / `Right`.
 
-**Key props:** `Text`, `Placement`, `Arrow`. Attach with
+**Key props:** `Text`, `Placement`, `Arrow`, `HoverDelay` (frames before
+showing, default 30), `LeaveDelay` (frames before hiding, default 0),
+`DisableFocusListener` (anchor focus does not show it), `MaxWidth` (0 = the
+theme token). Attach with
 `AttachToolTip(parent, "text")` (or `NewToolTip(id, text)`).
 
 **Use when:** brief hover help on an icon button or truncated label.

@@ -123,6 +123,18 @@ func init() {
 			shared["Error"],
 			shared["Enabled"],
 			shared["ReadOnly"],
+			{
+				Name: "Currency", Label: "Currency", Type: catalog.FieldString, Default: "",
+				Doc: "ISO 4217 code (USD, JPY) that sets the displayed precision; empty for none.",
+				Get: func(w core.Widget) any { return w.(*NumberInput).Currency },
+				Set: func(w core.Widget, v any) { x := w.(*NumberInput); x.Currency = v.(string); x.Repaint() },
+			},
+			{
+				Name: "Grouping", Label: "Grouping", Type: catalog.FieldBool, Default: false,
+				Doc: "Shows thousands separators in the displayed text.",
+				Get: func(w core.Widget) any { return w.(*NumberInput).Grouping },
+				Set: func(w core.Widget, v any) { x := w.(*NumberInput); x.Grouping = v.(bool); x.Repaint() },
+			},
 		},
 	})
 }

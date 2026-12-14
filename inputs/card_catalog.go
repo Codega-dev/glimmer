@@ -40,6 +40,26 @@ func init() {
 				Get: func(w core.Widget) any { return w.(*Card).Selectable },
 				Set: func(w core.Widget, v any) { c := w.(*Card); c.Selectable = v.(bool); c.Repaint() },
 			},
+			{
+				Name: "Selected", Label: "Selected", Type: catalog.FieldBool, Default: false,
+				Doc: "Shows the selected ring; the owner of a group of cards sets it.",
+				Get: func(w core.Widget) any { return w.(*Card).Selected() },
+				Set: func(w core.Widget, v any) { w.(*Card).SetSelected(v.(bool)) },
+			},
+			{
+				Name: "OverflowX", Label: "Overflow X", Type: catalog.FieldEnum, Default: OverflowDefault,
+				Options: containerOverflowOptions,
+				Doc:     "What happens to content wider than the card.",
+				Get:     func(w core.Widget) any { return w.(*Card).OverflowX },
+				Set:     func(w core.Widget, v any) { w.(*Card).OverflowX = v.(Overflow) },
+			},
+			{
+				Name: "OverflowY", Label: "Overflow Y", Type: catalog.FieldEnum, Default: OverflowDefault,
+				Options: containerOverflowOptions,
+				Doc:     "What happens to content taller than the card.",
+				Get:     func(w core.Widget) any { return w.(*Card).OverflowY },
+				Set:     func(w core.Widget, v any) { w.(*Card).OverflowY = v.(Overflow) },
+			},
 		},
 		Style: []catalog.FieldSpec{
 			{
@@ -62,6 +82,35 @@ func init() {
 				Name: "BorderWidth", Label: "Border width", Type: catalog.FieldDim, Default: theme.DimValue{},
 				Get: func(w core.Widget) any { return w.(*Card).effBorderWidth() },
 				Set: func(w core.Widget, v any) { c := w.(*Card); c.BorderWidth = v.(theme.DimValue); c.Repaint() },
+			},
+			{
+				Name: "TextColor", Label: "Text color", Type: catalog.FieldColor, Default: theme.ColorValue{},
+				Get: func(w core.Widget) any { return w.(*Card).TextColor },
+				Set: func(w core.Widget, v any) { x := w.(*Card); x.TextColor = v.(theme.ColorValue); x.Repaint() },
+			},
+			{
+				Name: "Elevation", Label: "Elevation", Type: catalog.FieldDim, Default: theme.DimValue{},
+				Doc: "The surface elevation; the card derives it each frame from Rest elevation and Hover elevation.",
+				Get: func(w core.Widget) any { return w.(*Card).Elevation },
+				Set: func(w core.Widget, v any) { x := w.(*Card); x.Elevation = v.(theme.DimValue); x.Repaint() },
+			},
+			{
+				Name: "RestElevation", Label: "Rest elevation", Type: catalog.FieldInt, Default: 0,
+				Doc: "Material 3 elevation level at rest; 0 follows the variant.",
+				Get: func(w core.Widget) any { return w.(*Card).RestElevation },
+				Set: func(w core.Widget, v any) { x := w.(*Card); x.RestElevation = v.(int); x.Repaint() },
+			},
+			{
+				Name: "HoverElevation", Label: "Hover elevation", Type: catalog.FieldInt, Default: 0,
+				Doc: "Material 3 elevation level under the pointer; 0 follows the variant.",
+				Get: func(w core.Widget) any { return w.(*Card).HoverElevation },
+				Set: func(w core.Widget, v any) { x := w.(*Card); x.HoverElevation = v.(int); x.Repaint() },
+			},
+			{
+				Name: "SelectedBorderUnits", Label: "Selected border (units)", Type: catalog.FieldFloat, Default: 0.5,
+				Doc: "Width of the selected ring in grid units.",
+				Get: func(w core.Widget) any { return w.(*Card).SelectedBorderUnits },
+				Set: func(w core.Widget, v any) { x := w.(*Card); x.SelectedBorderUnits = v.(float64); x.Repaint() },
 			},
 		},
 	})

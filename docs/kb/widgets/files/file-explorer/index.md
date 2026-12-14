@@ -24,4 +24,17 @@ inside the frame: the Tree paints the whole rounded frame and paper, the rows
 start below the strip via `RowOffset`, and the Tree's own scrollbars keep the
 strip pinned while the rows scroll beneath it.
 
+## Saved properties in the catalog
+
+Every property a page saves is a catalog field under its Go name (see
+[How a catalog field is saved](../../../glimmer-files-and-catalog.md#how-a-catalog-field-is-saved)).
+Besides its own `RootPath`, `NewFileBase`, `DragToMove`, `SpringOpenDelay`,
+`Fill`, `MinimalChrome` and `IndentGuides`, the explorer lists the embedded
+Tree's properties from `inputs.TreeCatalogFields` (every Tree field except
+`Variant` and `Shape`), with the Defaults its constructor sets
+(`HideRoot`, `SuppressHeader`, `Selection` Multi, `OverflowY` Auto,
+`CellTruncate` Ellipsis, `RowPadV`, `Indent`). The Tree's `TreeCell` child
+kind has one owner, so `CellBorder`, `CellBorderColor` and `CellGap` sit on
+the explorer's Style list, from the same `inputs.TreeCellSpecs` declaration.
+
 <!-- seeded from the catalog summary; not yet written up -->

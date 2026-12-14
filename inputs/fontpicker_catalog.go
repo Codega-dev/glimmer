@@ -6,6 +6,7 @@ import (
 )
 
 func init() {
+	cf := comboFields(func(w core.Widget) *ComboBox { return w.(*FontPicker).ComboBox }, NewFontPicker("").ComboBox)
 	catalog.Register(catalog.Widget{
 		Name:         "FontPicker",
 		Summary:      "Font-family selector with live typeface previews. Self-contained over the three bundled families; SetQuerySource swaps in a catalog-backed QuerySource for full Google-Fonts search.",
@@ -30,6 +31,7 @@ func init() {
 				Get: func(w core.Widget) any { return w.(*FontPicker).Placeholder() },
 				Set: func(w core.Widget, v any) { w.(*FontPicker).SetPlaceholder(v.(string)) },
 			},
+			cf["Selected"],
 		},
 		Features: []catalog.FieldSpec{
 			{
@@ -46,6 +48,16 @@ func init() {
 					}
 				},
 			},
+			cf["Multiple"],
+			cf["Clearable"],
+			cf["SortOptions"],
+			cf["ChipDisplay"],
+			cf["CreateNew"],
+			cf["OpenAbove"],
+		},
+		Style: []catalog.FieldSpec{
+			cf["MinWidth"],
+			cf["RowHeight"],
 		},
 	})
 	catalog.RegisterBuiltinVariant(catalog.Variant{

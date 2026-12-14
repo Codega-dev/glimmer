@@ -8,6 +8,7 @@ import (
 )
 
 func init() {
+	ol := optionListFields(func(w core.Widget) *SelectableList { return w.(*SelectableList) }, NewSelectableList("", nil))
 	catalog.Register(catalog.Widget{
 		Name:        "SelectableList",
 		Summary:     "Single/multi-select option list; the base Checkbox and RadioButton compose.",
@@ -21,6 +22,10 @@ func init() {
 				Get: func(w core.Widget) any { return w.(*SelectableList).Options },
 				Set: func(w core.Widget, v any) { w.(*SelectableList).SetOptions(v.([]string)) },
 			},
+			ol["Descriptions"],
+			ol["Trailing"],
+			ol["OptionIcons"],
+			ol["SelectedIndex"],
 		},
 		Features: []catalog.FieldSpec{
 			{
@@ -87,6 +92,8 @@ func init() {
 				Get: func(w core.Widget) any { return w.(*SelectableList).StrikeOnComplete },
 				Set: func(w core.Widget, v any) { w.(*SelectableList).SetStrikeOnComplete(v.(bool)) },
 			},
+			ol["RequireSelection"],
+			ol["ContentInsetX"],
 		},
 		Style: []catalog.FieldSpec{
 			{

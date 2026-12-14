@@ -35,8 +35,13 @@ func init() {
 			Field: "space", Type: "SpaceValue",
 			Accessor: "SpaceValue", Subscribe: "SubscribeChanged", EventArg: "SpaceValue",
 		}},
-		New:      func(id string) core.Widget { return NewSpaceField(id) },
-		Fields:   fields,
+		New: func(id string) core.Widget { return NewSpaceField(id) },
+		Fields: append(fields, catalog.FieldSpec{
+			Name: "SpaceValue", Label: "Space value", Type: catalog.FieldString, Default: theme.UnitsSpace(3),
+			Doc: "The picked spacing: a grid-unit multiple or raw pixels.",
+			Get: func(w core.Widget) any { return w.(*SpaceField).SpaceValue() },
+			Set: func(w core.Widget, v any) { w.(*SpaceField).SetSpaceValue(v.(theme.SpaceValue)) },
+		}),
 		Features: features,
 	})
 	// The shared field variant set (Outlined default, Filled, Bare), from the

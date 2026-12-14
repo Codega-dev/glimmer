@@ -11,7 +11,9 @@ widget.
 `Info`.
 
 **Key props:** `Value` (0..1), `Indeterminate`, `Buffered` + `ValueBuffer`
-(linear), `Size` / `Thickness` / `Rounded` (circular). Constructor
+(linear), `BarHeight` (linear track height, default 4), `Size` / `Thickness` /
+`Rounded` (circular), `Color` (a literal `color.RGBA` that overrides the
+variant fill when its alpha is non-zero). Constructor
 `NewProgressBar(id)`.
 
 **Use when:** determinate task progress or an indeterminate busy spinner.

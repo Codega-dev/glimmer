@@ -7,7 +7,8 @@ A draggable value selector mirroring MUI's Slider. `NewSlider(id)`.
 **Variants:** continuous (default) or discrete (`Step` > 0); single or dual-handle
 range (`Range`); track fill `SliderTrackNormal` / `Inverted` / `False`; optional
 tick `Marks` (manual or `MarksAuto`); a value-label bubble (`ValueLabelDisplay`:
-off / on / auto). Horizontal (default) or vertical orientation.
+off / on / auto; catalog field `ValueLabel`). A `Range` slider's upper handle
+is `Value2` (`SetValue2`). Horizontal (default) or vertical orientation.
 
 **Use when:** picking a number within a known range where the magnitude is visible.
 

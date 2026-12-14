@@ -148,15 +148,19 @@ var treeRowsChangedSignal = catalog.SignalEntry{Name: "RowsChanged", ParamType: 
 // the button only while EmptyAction is set). Nullary, backed by
 // SubscribeEmptyAction: a wire typically opens the create flow.
 func treeEmptyCatalog() ([]catalog.FieldSpec, catalog.SignalEntry) {
+	return treeEmptyCatalogFor(asTree)
+}
+
+func treeEmptyCatalogFor(tree func(core.Widget) *Tree) ([]catalog.FieldSpec, catalog.SignalEntry) {
 	return emptySlotCatalog(treeEmptyIconDefault,
-		func(w core.Widget) any { return w.(*Tree).EmptyIcon },
-		func(w core.Widget, v any) { tt := w.(*Tree); tt.EmptyIcon = v.(string); tt.Repaint() },
-		func(w core.Widget) any { return w.(*Tree).EmptyTitle },
-		func(w core.Widget, v any) { tt := w.(*Tree); tt.EmptyTitle = v.(string); tt.Repaint() },
-		func(w core.Widget) any { return w.(*Tree).EmptyHint },
-		func(w core.Widget, v any) { tt := w.(*Tree); tt.EmptyHint = v.(string); tt.Repaint() },
-		func(w core.Widget) any { return w.(*Tree).EmptyAction },
-		func(w core.Widget, v any) { tt := w.(*Tree); tt.EmptyAction = v.(string); tt.Repaint() },
+		func(w core.Widget) any { return tree(w).EmptyIcon },
+		func(w core.Widget, v any) { tt := tree(w); tt.EmptyIcon = v.(string); tt.Repaint() },
+		func(w core.Widget) any { return tree(w).EmptyTitle },
+		func(w core.Widget, v any) { tt := tree(w); tt.EmptyTitle = v.(string); tt.Repaint() },
+		func(w core.Widget) any { return tree(w).EmptyHint },
+		func(w core.Widget, v any) { tt := tree(w); tt.EmptyHint = v.(string); tt.Repaint() },
+		func(w core.Widget) any { return tree(w).EmptyAction },
+		func(w core.Widget, v any) { tt := tree(w); tt.EmptyAction = v.(string); tt.Repaint() },
 	)
 }
 
@@ -173,9 +177,9 @@ func treeSpec() catalog.Widget {
 		Signals:     []catalog.SignalEntry{treeSelectionSignal, treeSelectionCountSignal, treeRowClickedSignal, treeActivationSignal, treeRowActionSignal, treeRowsChangedSignal, treeDeleteErrorSignal, treeEmptyActionSignal},
 		Methods:     []catalog.MethodEntry{treeReloadMethod, treeCreateMethod, treeDeleteRowMethod, treeDeleteSelectedMethod},
 		New:         func(id string) core.Widget { return NewTable(id) },
-		Fields:      treeFields(),
-		Features:    treeFeatures(),
-		Style:       treeStyle(),
+		Fields:      treeFieldsFor(asTree),
+		Features:    treeFeaturesFor(asTree),
+		Style:       treeStyleFor(asTree),
 		// ChildKinds declares the virtual cell child: the painted body
 		// cells' border treatment, ink, and gap live here — not in Style
 		// — so cell chrome is addressable only as descendant style. The
@@ -185,29 +189,7 @@ func treeSpec() catalog.Widget {
 			{
 				Name:    "TreeCell",
 				Summary: "Painted body cells: border treatment, border ink, and inter-chip gap.",
-				Specs: []catalog.FieldSpec{
-					{
-						Name: "CellBorder", Label: "Cell border",
-						Type: catalog.FieldEnum, Default: CellBorderNone, Options: cellBorderOptions,
-						Doc: "Per-cell border treatment: None (grid rules separate cells), Solid hairline, or Dashed hairline chips.",
-						Get: func(w core.Widget) any { return w.(*Tree).CellBorder },
-						Set: func(w core.Widget, v any) { w.(*Tree).CellBorder = v.(TreeCellBorder); w.(*Tree).Repaint() },
-					},
-					{
-						Name: "CellBorderColor", Label: "Cell border color",
-						Type: catalog.FieldColor, Default: theme.ColorValue{},
-						Doc: "Per-cell border ink (unset = the Outline container tone).",
-						Get: func(w core.Widget) any { return w.(*Tree).effCellBorderColor() },
-						Set: func(w core.Widget, v any) { w.(*Tree).CellBorderColor = v.(theme.ColorValue); w.(*Tree).Repaint() },
-					},
-					{
-						Name: "CellGap", Label: "Cell gap",
-						Type: catalog.FieldInt, Default: 0,
-						Doc: "Breathing room between adjacent cell chips, as a spacing-grid multiple (0 = flush grid-table look).",
-						Get: func(w core.Widget) any { return w.(*Tree).CellGap },
-						Set: func(w core.Widget, v any) { w.(*Tree).CellGap = v.(int); w.(*Tree).Repaint() },
-					},
-				},
+				Specs:   TreeCellSpecs(asTree),
 			},
 		},
 		// The Tree tags no StyleRoles (cells are paint, not widgets), but
@@ -221,137 +203,169 @@ func treeSpec() catalog.Widget {
 
 // treeFields lists the Tree's data properties: per-instance values a binding
 // can feed.
-func treeFields() []catalog.FieldSpec {
-	emptyFields, _ := treeEmptyCatalog()
+// TreeCellSpecs returns the specs of the Tree's virtual TreeCell child:
+// CellBorder, CellBorderColor and CellGap. tree recovers the *Tree behind a
+// registered widget, so a widget embedding a Tree (files.FileExplorer)
+// declares the same three from this one declaration.
+func TreeCellSpecs(tree func(core.Widget) *Tree) []catalog.FieldSpec {
+	return []catalog.FieldSpec{
+		{
+			Name: "CellBorder", Label: "Cell border",
+			Type: catalog.FieldEnum, Default: CellBorderNone, Options: cellBorderOptions,
+			Doc: "Per-cell border treatment: None (grid rules separate cells), Solid hairline, or Dashed hairline chips.",
+			Get: func(w core.Widget) any { return tree(w).CellBorder },
+			Set: func(w core.Widget, v any) { tree(w).CellBorder = v.(TreeCellBorder); tree(w).Repaint() },
+		},
+		{
+			Name: "CellBorderColor", Label: "Cell border color",
+			Type: catalog.FieldColor, Default: theme.ColorValue{},
+			Doc: "Per-cell border ink (unset = the Outline container tone).",
+			Get: func(w core.Widget) any { return tree(w).effCellBorderColor() },
+			Set: func(w core.Widget, v any) { tree(w).CellBorderColor = v.(theme.ColorValue); tree(w).Repaint() },
+		},
+		{
+			Name: "CellGap", Label: "Cell gap",
+			Type: catalog.FieldInt, Default: 0,
+			Doc: "Breathing room between adjacent cell chips, as a spacing-grid multiple (0 = flush grid-table look).",
+			Get: func(w core.Widget) any { return tree(w).CellGap },
+			Set: func(w core.Widget, v any) { tree(w).CellGap = v.(int); tree(w).Repaint() },
+		},
+	}
+}
+
+func treeFields() []catalog.FieldSpec { return treeFieldsFor(asTree) }
+
+func treeFieldsFor(tree func(core.Widget) *Tree) []catalog.FieldSpec {
+	emptyFields, _ := treeEmptyCatalogFor(tree)
 	out := []catalog.FieldSpec{
 		{
 			Name: "TotalsLabel", Label: "Totals label",
 			Type: catalog.FieldString, Default: "Total",
 			Doc: "Caption the totals row shows in its first column without an Aggregate (empty shows none).",
-			Get: func(w core.Widget) any { return w.(*Tree).TotalsLabel },
-			Set: func(w core.Widget, v any) { tt := w.(*Tree); tt.TotalsLabel = v.(string); tt.Repaint() },
+			Get: func(w core.Widget) any { return tree(w).TotalsLabel },
+			Set: func(w core.Widget, v any) { tt := tree(w); tt.TotalsLabel = v.(string); tt.Repaint() },
 		},
 	}
 	return append(out, emptyFields...)
 }
 
-func treeFeatures() []catalog.FieldSpec {
-	return []catalog.FieldSpec{
+func treeFeaturesFor(tree func(core.Widget) *Tree) []catalog.FieldSpec {
+	out := []catalog.FieldSpec{
 		{
 			Name: "Variant", Label: "Variant",
 			Type: catalog.FieldEnum, Default: TreeTable,
 			Doc: "variant shape: Tree (hierarchical, expand/collapse carets), Table (flat multi-column), or List (flat single-column, no header). Sets hierarchy + chrome to match.",
-			Get: func(w core.Widget) any { return w.(*Tree).Variant() },
-			Set: func(w core.Widget, v any) { w.(*Tree).SetVariant(v.(TreeVariant)) },
+			Get: func(w core.Widget) any { return tree(w).Variant() },
+			Set: func(w core.Widget, v any) { tree(w).SetVariant(v.(TreeVariant)) },
 		},
 		{
 			Name: "SuppressHierarchy", Label: "Suppress hierarchy",
 			Type: catalog.FieldBool, Default: false,
 			Doc: "Hide caret and indent reservation in column 0.",
-			Get: func(w core.Widget) any { return w.(*Tree).SuppressHierarchy },
-			Set: func(w core.Widget, v any) { w.(*Tree).SuppressHierarchy = v.(bool) },
+			Get: func(w core.Widget) any { return tree(w).SuppressHierarchy },
+			Set: func(w core.Widget, v any) { tree(w).SuppressHierarchy = v.(bool) },
 		},
 		{
 			Name: "HideRoot", Label: "Hide root",
 			Type: catalog.FieldBool, Default: false,
 			Doc: "Hide the Root node itself from the flattened visible list.",
-			Get: func(w core.Widget) any { return w.(*Tree).HideRoot },
-			Set: func(w core.Widget, v any) { w.(*Tree).HideRoot = v.(bool) },
+			Get: func(w core.Widget) any { return tree(w).HideRoot },
+			Set: func(w core.Widget, v any) { tree(w).HideRoot = v.(bool) },
 		},
 		{
 			Name: "Selection", Label: "Selection mode",
 			Type: catalog.FieldEnum, Default: SelectionSingle,
 			Doc: "Single or multi selection model.",
-			Get: func(w core.Widget) any { return w.(*Tree).Selection },
-			Set: func(w core.Widget, v any) { w.(*Tree).Selection = v.(SelectionMode) },
+			Get: func(w core.Widget) any { return tree(w).Selection },
+			Set: func(w core.Widget, v any) { tree(w).Selection = v.(SelectionMode) },
 		},
 		{
 			Name: "Deletable", Label: "Deletable rows",
 			Type: catalog.FieldBool, Default: false,
 			Doc: "Allow rows to be removed via the trailing remove button or Delete key.",
-			Get: func(w core.Widget) any { return w.(*Tree).Deletable },
-			Set: func(w core.Widget, v any) { w.(*Tree).Deletable = v.(bool) },
+			Get: func(w core.Widget) any { return tree(w).Deletable },
+			Set: func(w core.Widget, v any) { tree(w).Deletable = v.(bool) },
 		},
 		{
 			Name: "Insertable", Label: "Inline add row",
 			Type: catalog.FieldBool, Default: false,
 			Doc: "Show a pinned editable \"+ new row\"; committing it inserts through the active mutator.",
-			Get: func(w core.Widget) any { return w.(*Tree).Insertable },
-			Set: func(w core.Widget, v any) { w.(*Tree).Insertable = v.(bool) },
+			Get: func(w core.Widget) any { return tree(w).Insertable },
+			Set: func(w core.Widget, v any) { tree(w).Insertable = v.(bool) },
 		},
 		{
 			Name: "Editable", Label: "Edit labels in place",
 			Type: catalog.FieldBool, Default: false,
 			Doc: "A list with no columns: double-click a row's label to edit it. A table's columns edit through each column's Editor; this switch does nothing there.",
-			Get: func(w core.Widget) any { return w.(*Tree).Editable },
-			Set: func(w core.Widget, v any) { w.(*Tree).Editable = v.(bool) },
+			Get: func(w core.Widget) any { return tree(w).Editable },
+			Set: func(w core.Widget, v any) { tree(w).Editable = v.(bool) },
 		},
 		{
 			Name: "Pagination", Label: "Pagination",
 			Type: catalog.FieldEnum, Default: PaginationOff,
 			Options: paginationModeOptions,
 			Doc:     "Footer paging chrome over the root window (Source mode only; static trees ignore it): Off keeps auto-window-on-scroll, Footer reserves a sticky Previous / Next band paging by PageLimit.",
-			Get:     func(w core.Widget) any { return w.(*Tree).Pagination },
-			Set:     func(w core.Widget, v any) { w.(*Tree).SetPagination(v.(PaginationMode)) },
+			Get:     func(w core.Widget) any { return tree(w).Pagination },
+			Set:     func(w core.Widget, v any) { tree(w).SetPagination(v.(PaginationMode)) },
 		},
 		{
 			Name: "PageLimit", Label: "Rows per page",
 			Type: catalog.FieldInt, Default: 0,
 			Doc: "Page size for Footer pagination (and the Source fetch window); 0 uses the default of 64. Changing it returns to page 1.",
-			Get: func(w core.Widget) any { return w.(*Tree).PageLimit },
-			Set: func(w core.Widget, v any) { tt := w.(*Tree); tt.PageLimit = v.(int); tt.Repaint() },
+			Get: func(w core.Widget) any { return tree(w).PageLimit },
+			Set: func(w core.Widget, v any) { tt := tree(w); tt.PageLimit = v.(int); tt.Repaint() },
 		},
 		{
 			Name: "ShowSort", Label: "Show sort",
 			Type: catalog.FieldBool, Default: false,
 			Doc: "Surface the in-grid sort affordance — a header click sorts and the column menu gains Sort items.",
-			Get: func(w core.Widget) any { return w.(*Tree).ShowSort },
-			Set: func(w core.Widget, v any) { w.(*Tree).ShowSort = v.(bool) },
+			Get: func(w core.Widget) any { return tree(w).ShowSort },
+			Set: func(w core.Widget, v any) { tree(w).ShowSort = v.(bool) },
 		},
 		{
 			Name: "ShowFilter", Label: "Show filter",
 			Type: catalog.FieldBool, Default: false,
 			Doc: "Show a per-column funnel that opens a filter popover.",
-			Get: func(w core.Widget) any { return w.(*Tree).ShowFilter },
-			Set: func(w core.Widget, v any) { w.(*Tree).ShowFilter = v.(bool) },
+			Get: func(w core.Widget) any { return tree(w).ShowFilter },
+			Set: func(w core.Widget, v any) { tree(w).ShowFilter = v.(bool) },
 		},
 		{
 			Name: "ResizableColumns", Label: "Resizable columns",
 			Type: catalog.FieldBool, Default: false,
 			Doc: "Let the user drag any column divider to resize it, regardless of each column's own Resizable flag. Per-column Resizable stays the code-level seam for granular widths.",
-			Get: func(w core.Widget) any { return w.(*Tree).ResizableColumns },
-			Set: func(w core.Widget, v any) { w.(*Tree).ResizableColumns = v.(bool) },
+			Get: func(w core.Widget) any { return tree(w).ResizableColumns },
+			Set: func(w core.Widget, v any) { tree(w).ResizableColumns = v.(bool) },
 		},
 		{
 			Name: "RowReorder", Label: "Reorderable rows",
 			Type: catalog.FieldEnum, Default: RowReorderOff,
 			Doc: "Let the user drag a row handle to reorder rows: Off, Flat (sibling reorder), or Hierarchical (also reparent onto another row). A source-backed tree also needs a MoveSource to persist the move, or the handle stays hidden.",
-			Get: func(w core.Widget) any { return w.(*Tree).RowReorder },
-			Set: func(w core.Widget, v any) { w.(*Tree).RowReorder = v.(RowReorderMode) },
+			Get: func(w core.Widget) any { return tree(w).RowReorder },
+			Set: func(w core.Widget, v any) { tree(w).RowReorder = v.(RowReorderMode) },
 		},
 		{
 			Name: "ActionsOverflow", Label: "Row actions overflow",
 			Type: catalog.FieldEnum, Default: ActionsOverflowNever,
 			Options: actionsOverflowOptions,
 			Doc:     "Whether action columns (cell type \"action\", or a Button cell template) stay one button per action or fold into one trailing overflow (more) column whose menu lists them by label: Never keeps them, Narrow folds when the grid cannot fit them beside its data columns and unfolds when it can, Always is the dense preset.",
-			Get:     func(w core.Widget) any { return w.(*Tree).ActionsOverflow },
-			Set:     func(w core.Widget, v any) { w.(*Tree).SetActionsOverflow(v.(ActionsOverflowMode)) },
+			Get:     func(w core.Widget) any { return tree(w).ActionsOverflow },
+			Set:     func(w core.Widget, v any) { tree(w).SetActionsOverflow(v.(ActionsOverflowMode)) },
 		},
 		{
 			Name: "ActionsReveal", Label: "Row actions",
 			Type: catalog.FieldEnum, Default: ActionsRevealAlways,
 			Options: actionsRevealOptions,
 			Doc:     "Always gives action columns their width and shows them on every row; On hover gives them no width and floats the actions over the trailing cells of the row under the pointer, the keyboard-cursor row, and a row whose action has focus or whose actions menu is open. Choose Always where there is no hover (touch). Shift+F10 opens the cursor row's actions menu in either mode.",
-			Get:     func(w core.Widget) any { return w.(*Tree).ActionsReveal },
-			Set:     func(w core.Widget, v any) { w.(*Tree).SetActionsReveal(v.(ActionsRevealMode)) },
+			Get:     func(w core.Widget) any { return tree(w).ActionsReveal },
+			Set:     func(w core.Widget, v any) { tree(w).SetActionsReveal(v.(ActionsRevealMode)) },
 		},
 		{
 			Name: "ShowTotals", Label: "Totals row",
 			Type: catalog.FieldBool, Default: false,
 			Doc: "Show a row under the body with each column's Aggregate over every row the table lists",
-			Get: func(w core.Widget) any { return w.(*Tree).ShowTotals },
+			Get: func(w core.Widget) any { return tree(w).ShowTotals },
 			Set: func(w core.Widget, v any) {
-				tt := w.(*Tree)
+				tt := tree(w)
 				tt.ShowTotals = v.(bool)
 				// A source-backed tree decides here whether its source
 				// reduces the totals or the root loads completely.
@@ -363,133 +377,147 @@ func treeFeatures() []catalog.FieldSpec {
 			Type: catalog.FieldEnum, Default: OverflowVisible,
 			Options: overflowOptions,
 			Doc:     "Auto/Scroll keeps the height the parent granted and scrolls the rows inside the Tree instead of growing the page; needs a bounded height (a fixed height or a stretch weight), or there is nothing to overflow.",
-			Get:     func(w core.Widget) any { return w.(*Tree).OverflowY },
-			Set:     func(w core.Widget, v any) { w.(*Tree).OverflowY = v.(Overflow) },
+			Get:     func(w core.Widget) any { return tree(w).OverflowY },
+			Set:     func(w core.Widget, v any) { tree(w).OverflowY = v.(Overflow) },
 		},
 		{
 			Name: "OverflowX", Label: "Horizontal overflow",
 			Type: catalog.FieldEnum, Default: OverflowVisible,
 			Options: overflowOptions,
 			Doc:     "Auto/Scroll keeps the granted width and scrolls the columns inside the Tree; only has anything to reveal once every column sits on its minimum and they still overflow.",
-			Get:     func(w core.Widget) any { return w.(*Tree).OverflowX },
-			Set:     func(w core.Widget, v any) { w.(*Tree).OverflowX = v.(Overflow) },
+			Get:     func(w core.Widget) any { return tree(w).OverflowX },
+			Set:     func(w core.Widget, v any) { tree(w).OverflowX = v.(Overflow) },
 		},
 		{
 			Name: "FrozenCols", Label: "Frozen columns",
 			Type: catalog.FieldInt, Default: 0,
 			Doc: "Pin the first N columns to the left edge so horizontal scrolling reveals only the rest (the Gantt timeline pattern).",
-			Get: func(w core.Widget) any { return w.(*Tree).FrozenCols },
-			Set: func(w core.Widget, v any) { w.(*Tree).SetFrozenCols(v.(int)) },
+			Get: func(w core.Widget) any { return tree(w).FrozenCols },
+			Set: func(w core.Widget, v any) { tree(w).SetFrozenCols(v.(int)) },
 		},
 		{
 			Name: "RowVisible", Label: "Row visible",
 			Type: catalog.FieldBool, Default: true, PerRow: true,
 			Doc: "Show each row. Give it per-row conditions to hide rows that match (closed tickets, archived records) without a query filter.",
-			Get: func(w core.Widget) any { return w.(*Tree).RowVisible },
+			Get: func(w core.Widget) any { return tree(w).RowVisible },
 			Set: func(w core.Widget, v any) {
-				tt := w.(*Tree)
+				tt := tree(w)
 				tt.RowVisible = v.(bool)
 				tt.refresh()
 				tt.Repaint()
 			},
 		},
 	}
+	return append(out, treeNewFeatures(tree)...)
 }
 
-func treeStyle() []catalog.FieldSpec {
-	return []catalog.FieldSpec{
+func treeStyleFor(tree func(core.Widget) *Tree) []catalog.FieldSpec {
+	out := []catalog.FieldSpec{
 		{
 			Name: "SuppressHeader", Label: "Suppress header",
 			Type: catalog.FieldBool, Default: false,
 			Doc: "Skip the header strip render.",
-			Get: func(w core.Widget) any { return w.(*Tree).SuppressHeader },
-			Set: func(w core.Widget, v any) { w.(*Tree).SuppressHeader = v.(bool) },
+			Get: func(w core.Widget) any { return tree(w).SuppressHeader },
+			Set: func(w core.Widget, v any) { tree(w).SuppressHeader = v.(bool) },
 		},
 		{
 			Name: "RowPadV", Label: "Cell padding",
 			Type: catalog.FieldInt, Default: rowPadDefault,
 			Doc: "Cell content padding on all four sides, as a spacing-grid multiple: rows and the header reserve it top/bottom, and cells inset content by it left/right, so text margins stay uniform. Rows fit their content (wrapping cells grow the row); this is the space added on top.",
-			Get: func(w core.Widget) any { return w.(*Tree).RowPadV },
-			Set: func(w core.Widget, v any) { w.(*Tree).RowPadV = v.(int) },
+			Get: func(w core.Widget) any { return tree(w).RowPadV },
+			Set: func(w core.Widget, v any) { tree(w).RowPadV = v.(int) },
 		},
 		{
 			Name: "Indent", Label: "Indent",
 			Type: catalog.FieldInt, Default: 0,
 			Doc: "Per-depth column-0 step as a spacing-grid multiple (0 = the 16dp default).",
-			Get: func(w core.Widget) any { return w.(*Tree).Indent },
-			Set: func(w core.Widget, v any) { w.(*Tree).Indent = v.(int) },
+			Get: func(w core.Widget) any { return tree(w).Indent },
+			Set: func(w core.Widget, v any) { tree(w).Indent = v.(int) },
 		},
 		{
 			Name: "SelectionStyle", Label: "Selection style",
 			Type: catalog.FieldEnum, Default: SelectionFill,
 			Doc: "How a selected row is visualised: Fill (filled row band), Checkbox (a leading checkbox on every row) or CheckboxOnHover (the same slot, its box shown on hover, keyboard cursor, selected rows, and every row once two or more are selected).",
-			Get: func(w core.Widget) any { return w.(*Tree).SelectionStyle },
-			Set: func(w core.Widget, v any) { w.(*Tree).SelectionStyle = v.(SelectionStyle) },
+			Get: func(w core.Widget) any { return tree(w).SelectionStyle },
+			Set: func(w core.Widget, v any) { tree(w).SelectionStyle = v.(SelectionStyle) },
 		},
 		{
 			Name: "StickyHeader", Label: "Sticky header",
 			Type: catalog.FieldBool, Default: false,
 			Doc: "Pin the header at the top of the widget when rows scroll.",
-			Get: func(w core.Widget) any { return w.(*Tree).StickyHeader },
-			Set: func(w core.Widget, v any) { w.(*Tree).StickyHeader = v.(bool) },
+			Get: func(w core.Widget) any { return tree(w).StickyHeader },
+			Set: func(w core.Widget, v any) { tree(w).StickyHeader = v.(bool) },
 		},
 		{
 			Name: "RowSeparator", Label: "Row separator",
 			Type: catalog.FieldEnum, Default: RowDividers,
 			Doc: "Row separation: Dividers (M3 default), Zebra, or None.",
-			Get: func(w core.Widget) any { return w.(*Tree).RowSeparator },
-			Set: func(w core.Widget, v any) { w.(*Tree).RowSeparator = v.(RowSeparator) },
+			Get: func(w core.Widget) any { return tree(w).RowSeparator },
+			Set: func(w core.Widget, v any) { tree(w).RowSeparator = v.(RowSeparator) },
 		},
 		{
 			Name: "FlatHeader", Label: "Flat header",
 			Type: catalog.FieldBool, Default: false,
 			Doc: "Drop the header's filled band, leaving titles on the surface with just the bottom rule.",
-			Get: func(w core.Widget) any { return w.(*Tree).FlatHeader },
-			Set: func(w core.Widget, v any) { w.(*Tree).FlatHeader = v.(bool) },
+			Get: func(w core.Widget) any { return tree(w).FlatHeader },
+			Set: func(w core.Widget, v any) { tree(w).FlatHeader = v.(bool) },
 		},
 		{
 			Name: "ColumnDividers", Label: "Column dividers",
 			Type: catalog.FieldBool, Default: false,
 			Doc: "Draw vertical gridlines between columns (off = M3 data table; on with row dividers = full grid).",
-			Get: func(w core.Widget) any { return w.(*Tree).ColumnDividers },
-			Set: func(w core.Widget, v any) { w.(*Tree).ColumnDividers = v.(bool); w.(*Tree).Repaint() },
+			Get: func(w core.Widget) any { return tree(w).ColumnDividers },
+			Set: func(w core.Widget, v any) { tree(w).ColumnDividers = v.(bool); tree(w).Repaint() },
 		},
 		{
 			Name: "Shape", Label: "Shape",
 			Type: catalog.FieldEnum, Default: render.Sharp, Options: shapeRoleOptions,
 			Doc: "Corner family for the container frame and the cell chips (Sharp = square, Soft = rounded, Pill = stadium).",
-			Get: func(w core.Widget) any { return w.(*Tree).Shape() },
-			Set: func(w core.Widget, v any) { w.(*Tree).SetShape(v.(render.ShapeRole)); w.(*Tree).Repaint() },
+			Get: func(w core.Widget) any { return tree(w).Shape() },
+			Set: func(w core.Widget, v any) { tree(w).SetShape(v.(render.ShapeRole)); tree(w).Repaint() },
 		},
 		{
 			Name: "Frameless", Label: "Frameless",
 			Type: catalog.FieldBool, Default: false,
 			Doc: "Skip the outer background fill and border. True forces the frame off; false is automatic (a frame is dropped when a surrounding surface already draws one).",
-			Get: func(w core.Widget) any { return w.(*Tree).Frameless },
-			Set: func(w core.Widget, v any) { w.(*Tree).Frameless = v.(bool); w.(*Tree).Repaint() },
+			Get: func(w core.Widget) any { return tree(w).Frameless },
+			Set: func(w core.Widget, v any) { tree(w).Frameless = v.(bool); tree(w).Repaint() },
 		},
 		{
 			Name: "SuppressHeaderRule", Label: "Suppress header rule",
 			Type: catalog.FieldBool, Default: false,
 			Doc: "Skip the header's 1dp bottom rule (FlatHeader drops the band but keeps the rule).",
-			Get: func(w core.Widget) any { return w.(*Tree).SuppressHeaderRule },
-			Set: func(w core.Widget, v any) { w.(*Tree).SuppressHeaderRule = v.(bool); w.(*Tree).Repaint() },
+			Get: func(w core.Widget) any { return tree(w).SuppressHeaderRule },
+			Set: func(w core.Widget, v any) { tree(w).SuppressHeaderRule = v.(bool); tree(w).Repaint() },
 		},
 		{
 			Name: "RowFill", Label: "Row fill",
 			Type: catalog.FieldColor, Default: theme.ColorValue{}, PerRow: true,
 			Doc: "Fill behind each row (unset = the body surface). Takes per-row conditions over the row's columns and state.",
-			Get: func(w core.Widget) any { return w.(*Tree).effRowFill() },
-			Set: func(w core.Widget, v any) { w.(*Tree).RowFill = v.(theme.ColorValue); w.(*Tree).Repaint() },
+			Get: func(w core.Widget) any { return tree(w).effRowFill() },
+			Set: func(w core.Widget, v any) { tree(w).RowFill = v.(theme.ColorValue); tree(w).Repaint() },
 		},
 		{
 			Name: "RowTextColor", Label: "Row text color",
 			Type: catalog.FieldColor, Default: theme.ColorValue{}, PerRow: true,
 			Doc: "Text colour of the table's own cells (unset = OnSurface). Takes per-row conditions; authored cells keep their own colour.",
-			Get: func(w core.Widget) any { return w.(*Tree).effRowTextColor() },
-			Set: func(w core.Widget, v any) { w.(*Tree).RowTextColor = v.(theme.ColorValue); w.(*Tree).Repaint() },
+			Get: func(w core.Widget) any { return tree(w).effRowTextColor() },
+			Set: func(w core.Widget, v any) { tree(w).RowTextColor = v.(theme.ColorValue); tree(w).Repaint() },
 		},
 	}
+	return append(out, treeNewStyle(tree)...)
+}
+
+// asTree is the Tree's own accessor: the registered widget is the *Tree.
+func asTree(w core.Widget) *Tree { return w.(*Tree) }
+
+// TreeCatalogFields returns the Tree's Fields, Features and Style lists with
+// every closure reading the *Tree through tree, so a widget that embeds a
+// Tree (files.FileExplorer) declares the Tree's properties from this one
+// declaration instead of a copy. The Defaults are a fresh NewTable's; a
+// caller whose constructor configures the Tree differently overrides them.
+func TreeCatalogFields(tree func(core.Widget) *Tree) (fields, features, style []catalog.FieldSpec) {
+	return treeFieldsFor(tree), treeFeaturesFor(tree), treeStyleFor(tree)
 }
 
 func init() {

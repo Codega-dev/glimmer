@@ -9,7 +9,9 @@ and omni:// paths through a bound `files.FS`.
 `FitNone` / `FitScaleDown`; `Align` positions the image within slack/overflow
 (`ImageAlignCenter` plus the eight edge/corner positions).
 
-**Key props:** `Path` (via `SetPath`), `Fit`, `Align`, `AspectRatio`.
+**Key props:** `Path` (via `SetPath`), `Fit`, `Align`, `AspectRatio`,
+`Loading` (shows the loading placeholder). `Variant()` / `SetVariant` read and
+write `Fit`, so the catalog lists that property once, as `Fit`.
 Constructor `NewImage(id, img)`.
 
 **Corner radii:** `SetCornerRadii(render.Corners)` / `CornerRadii()` clip the

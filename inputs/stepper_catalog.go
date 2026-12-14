@@ -32,6 +32,12 @@ func init() {
 				Get: func(w core.Widget) any { return w.(*Stepper).CompletedThrough() },
 				Set: func(w core.Widget, v any) { w.(*Stepper).SetCompletedThrough(v.(int)) },
 			},
+			{
+				Name: "ActiveStep", Label: "Active step", Type: catalog.FieldInt, Default: 0,
+				Doc: "Index of the active step.",
+				Get: func(w core.Widget) any { return w.(*Stepper).ActiveStep() },
+				Set: func(w core.Widget, v any) { w.(*Stepper).SetActiveStep(v.(int)) },
+			},
 		},
 		Features: []catalog.FieldSpec{
 			{

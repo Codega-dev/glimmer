@@ -118,6 +118,12 @@ func init() {
 					}
 				},
 			},
+			{
+				Name: "SegmentRoles", Label: "Segment roles", Type: catalog.FieldString, Default: ConditionSegmentRoles{},
+				Doc: "Style roles stamped on the field, operator and value segments.",
+				Get: func(w core.Widget) any { return w.(*Condition).SegmentRoles },
+				Set: func(w core.Widget, v any) { w.(*Condition).SetSegmentRoles(v.(ConditionSegmentRoles)) },
+			},
 		},
 	})
 

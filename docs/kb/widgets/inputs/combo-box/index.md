@@ -56,6 +56,15 @@ chips, so it reserves one Small chip row plus `Space(1)` above and below (the
 frame's content rule), with or without a chip, and does not jump when the first
 value is added. A 24 box cannot hold a 24px chip clear of the 2px focus ring.
 
+**Catalog fields.** Every property a page saves is a catalog field under its Go name ([how a catalog field is saved](../../../glimmer-files-and-catalog.md#how-a-catalog-field-is-saved)).
+Besides the shared TextInput fields above: Fields `Value`, `Options`,
+`OptionValues`, `Placeholder`, `Selected` (the single-select index) and
+`Values` (the multi-select set); Features `ComboVariant`, `Multiple`,
+`Clearable`, `SortOptions`, `ChipDisplay`, `CreateNew`, `OpenAbove`; Style
+`Fill`, `TextColor`, `BorderColor`, `BorderWidth`, `MinWidth`, `RowHeight`.
+`MinWidth`'s default is `Space(45)` of the active theme, 180 on the default
+4px grid.
+
 ## Options as chips
 
 A `ComboOption` is `{Value, Label, Detail, Icon, Tone, Chip}`. `Icon` is a

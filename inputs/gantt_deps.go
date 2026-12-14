@@ -27,7 +27,7 @@ import (
 // half-attached.
 type GanttOverlayConfig struct {
 	Edges        []GanttEdge
-	Critical     map[RowKey]bool
+	Critical     []RowKey
 	ShowToday    bool
 	Today        time.Time
 	ShowBoundary bool
@@ -41,11 +41,11 @@ type GanttEdge struct {
 }
 
 // GanttCriticalPath returns the RowKeys on the longest dependency chain
-// through edges (by hop count). Ties resolve to the first-discovered
+// through edges (by hop count), in chain order from its first task. Ties resolve to the first-discovered
 // chain; an empty edge set yields an empty set. The draw pass highlights
 // these bars and arrows in the critical tone — the "what drives the
 // finish date" answer.
-func GanttCriticalPath(edges []GanttEdge) map[RowKey]bool {
+func GanttCriticalPath(edges []GanttEdge) []RowKey {
 	succ := map[RowKey][]RowKey{}
 	indeg := map[RowKey]int{}
 	nodes := map[RowKey]bool{}
@@ -86,17 +86,20 @@ func GanttCriticalPath(edges []GanttEdge) map[RowKey]bool {
 			top, tip = best[n], n
 		}
 	}
-	out := map[RowKey]bool{}
+	var out []RowKey
 	if top <= 0 {
 		return out
 	}
 	for cur := tip; ; {
-		out[cur] = true
+		out = append(out, cur)
 		p, ok := prev[cur]
 		if !ok {
 			break
 		}
 		cur = p
+	}
+	for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {
+		out[i], out[j] = out[j], out[i]
 	}
 	return out
 }
@@ -152,6 +155,10 @@ func (tt *Tree) drawGanttOverlay(target canvas.Surface, widths []int) {
 	}
 	arrowCol := cfg.ArrowColor.Or(tok.OnSurfaceVariant)
 	critCol := theme.TokenColor(theme.ColorError).Resolve(tok)
+	critical := make(map[RowKey]bool, len(cfg.Critical))
+	for _, k := range cfg.Critical {
+		critical[k] = true
+	}
 	for _, edge := range cfg.Edges {
 		from, ok1 := barX[edge.From]
 		to, ok2 := barX[edge.To]
@@ -169,7 +176,7 @@ func (tt *Tree) drawGanttOverlay(target canvas.Surface, widths []int) {
 			midx = x0 + 4
 		}
 		col := arrowCol
-		if cfg.Critical[edge.From] && cfg.Critical[edge.To] {
+		if critical[edge.From] && critical[edge.To] {
 			col = critCol
 		}
 		render.DrawAAPolyline(target, [][2]float64{
