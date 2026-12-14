@@ -96,8 +96,57 @@ func (t *TextInput) drawUnderline(layer canvas.Surface, st *render.Style, th *th
 // Outlined: floated label sits on the top border, punching a notch through it.
 // Filled: floated label sits near the top of the fill; idle label is at text level inside the fill.
 func (t *TextInput) drawLabel(layer canvas.Surface, st *render.Style, th *theme.Theme) {
-	if !t.labelOnly() {
+	lp, ok := t.labelPaint(st, th)
+	if !ok {
 		return
+	}
+	labelText := t.label
+	// Notch (Outlined): a gap cleared out of the border behind the compact
+	// label, sized to the fully-floated label width + 2px halo. The layer is
+	// the field's own cached layer, transparent outside the chrome, so
+	// clearing lets the parent show through the gap — the body is transparent
+	// too, and a painted patch would read as a box.
+	if t.variant == theme.TextInputOutlined && lp.progress > 0.5 {
+		floatLabelH, _ := fieldCaptionMetrics()
+		vo := t.verticalOffset(st)
+		labelW := render.MeasureRichText(lp.text, fieldCaption()) + 4
+		notchY := t.labelRow() + vo - floatLabelH/2
+		notchH := floatLabelH - 2
+		if notchH < st.BorderWidth+2 {
+			notchH = st.BorderWidth + 2
+		}
+		layer.SubSurface(image.Rect(lp.x-2, notchY, lp.x-2+labelW, notchY+notchH)).Clear()
+	}
+	// The label text paints in the state colour and, when required, the
+	// trailing asterisk in the Error token (the disabled tone when disabled),
+	// so the required mark stays red in every state.
+	w := render.DrawRichStyledText(layer, labelText, lp.x, lp.y, lp.col, lp.attr)
+	if !t.Required {
+		return
+	}
+	starCol := th.Tokens.Error
+	if !t.Enabled {
+		starCol = lp.col
+	}
+	render.DrawRichStyledText(layer, " *", lp.x+w, lp.y, starCol, lp.attr)
+}
+
+// fieldLabelPaint is where and how the field label paints this frame: its
+// text (with the required mark), baseline origin in layer-local coordinates,
+// state colour, face, and float progress.
+type fieldLabelPaint struct {
+	text     string
+	x, y     int
+	col      color.RGBA
+	attr     render.TextAttr
+	progress float64
+}
+
+// labelPaint resolves the field label's paint for the current state: false
+// when the field shows no label. Shared by drawLabel and PaintedText.
+func (t *TextInput) labelPaint(st *render.Style, th *theme.Theme) (fieldLabelPaint, bool) {
+	if !t.labelOnly() {
+		return fieldLabelPaint{}, false
 	}
 	col := th.Tokens.OnSurfaceVariant
 	switch {
@@ -112,8 +161,7 @@ func (t *TextInput) drawLabel(layer canvas.Surface, st *render.Style, th *theme.
 	case t.focused:
 		col = th.Tokens.Primary
 	}
-	labelText := t.label
-	label := labelText
+	label := t.label
 	if t.Required {
 		label += " *"
 	}
@@ -139,21 +187,7 @@ func (t *TextInput) drawLabel(layer canvas.Surface, st *render.Style, th *theme.
 	// Vertical offset centers the chrome group when the widget is given more
 	// height than its natural size (e.g. a taller sibling in a row layout).
 	vo := t.verticalOffset(st)
-
-	// paintLabel draws the label text in the state colour and, when required,
-	// the trailing asterisk in the Error token (the disabled tone when
-	// disabled), so the required mark stays red in every state.
-	paintLabel := func(x, y int, c color.RGBA, a render.TextAttr) {
-		w := render.DrawRichStyledText(layer, labelText, x, y, c, a)
-		if !t.Required {
-			return
-		}
-		starCol := th.Tokens.Error
-		if !t.Enabled {
-			starCol = c
-		}
-		render.DrawRichStyledText(layer, " *", x+w, y, starCol, a)
-	}
+	lp := fieldLabelPaint{text: label, col: col, attr: attr, progress: progress}
 
 	switch t.variant {
 	case theme.TextInputOutlined:
@@ -163,24 +197,8 @@ func (t *TextInput) drawLabel(layer canvas.Surface, st *render.Style, th *theme.
 		// Floated: centred on the top border line, compact size.
 		floatX := st.Padding.Left
 		floatY := t.labelRow() + vo - floatLabelH/2 + floatLabelBaseline
-		x := int(float64(idleX)*(1-progress) + float64(floatX)*progress)
-		y := int(float64(idleY)*(1-progress) + float64(floatY)*progress)
-
-		// Notch: a gap cleared out of the border behind the compact label,
-		// sized to the fully-floated label width + 2px halo. The layer is the
-		// field's own cached layer, transparent outside the chrome, so clearing
-		// lets the parent show through the gap — the body is transparent too,
-		// and a painted patch would read as a box.
-		if progress > 0.5 {
-			labelW := render.MeasureRichText(label, fieldCaption()) + 4
-			notchY := t.labelRow() + vo - floatLabelH/2
-			notchH := floatLabelH - 2
-			if notchH < st.BorderWidth+2 {
-				notchH = st.BorderWidth + 2
-			}
-			layer.SubSurface(image.Rect(x-2, notchY, x-2+labelW, notchY+notchH)).Clear()
-		}
-		paintLabel(x, y, col, attr)
+		lp.x = int(float64(idleX)*(1-progress) + float64(floatX)*progress)
+		lp.y = int(float64(idleY)*(1-progress) + float64(floatY)*progress)
 
 	case theme.TextInputFilled:
 		// A labelled Small Filled field cannot hold the label inside its
@@ -194,8 +212,8 @@ func (t *TextInput) drawLabel(layer canvas.Surface, st *render.Style, th *theme.
 			if !t.Enabled {
 				fixed = render.WithOpacity(th.Tokens.OnSurface, render.DisabledContentOpacity)
 			}
-			paintLabel(st.Padding.Left, vo+floatLabelBaseline, fixed, fieldCaption())
-			return
+			lp.x, lp.y, lp.col, lp.attr, lp.progress = st.Padding.Left, vo+floatLabelBaseline, fixed, fieldCaption(), 0
+			return lp, true
 		}
 		// Idle: on the value-text baseline inside the fill (a cap below the
 		// top padding when the label strip lives inside the fill).
@@ -204,9 +222,8 @@ func (t *TextInput) drawLabel(layer canvas.Surface, st *render.Style, th *theme.
 		// Floated: a few pixels from the top of the fill, compact size.
 		floatX := st.Padding.Left
 		floatY := vo + filledFloatLabelTop() + floatLabelBaseline
-		x := int(float64(idleX)*(1-progress) + float64(floatX)*progress)
-		y := int(float64(idleY)*(1-progress) + float64(floatY)*progress)
-		paintLabel(x, y, col, attr)
+		lp.x = int(float64(idleX)*(1-progress) + float64(floatX)*progress)
+		lp.y = int(float64(idleY)*(1-progress) + float64(floatY)*progress)
 
 	default:
 		// Bare (never has a label in practice):
@@ -214,9 +231,9 @@ func (t *TextInput) drawLabel(layer canvas.Surface, st *render.Style, th *theme.
 		// Floated: in the labelRow above the underline, compact size.
 		idleY := t.labelRow() + vo + st.Padding.Top + render.UITextBaseline
 		floatY := t.labelRow() + vo - floatLabelH + floatLabelBaseline
-		y := int(float64(idleY)*(1-progress) + float64(floatY)*progress)
-		paintLabel(0, y, col, attr)
+		lp.y = int(float64(idleY)*(1-progress) + float64(floatY)*progress)
 	}
+	return lp, true
 }
 
 // drawBody renders the field's text content (multi-line aware), placeholder,
@@ -239,14 +256,15 @@ func (t *TextInput) drawBody(layer canvas.Surface, st *render.Style, th *theme.T
 	// Layout positioning that uses equal margins for the adornment).
 	vo := t.verticalOffset(st)
 	fieldTop := t.labelRow() + vo
-	fieldH := t.fieldHeight(st)
-	// vTextOffset re-centres the text run when the body box is taller than
-	// the field's natural height (a stretched cell editor); zero otherwise.
-	vTextOffset := (t.bodyBoxHeight(st) - fieldH) / 2
-	// Text content box [textX, textRight] — shared with the click hit-test
-	// (textContentBounds) so alignment, caret, and selection geometry agree.
-	// The grid-cell content inset and any start/end adornments are folded in.
-	textX, textRight := t.textContentBounds(st)
+	// The value box (valueBox, shared with PaintedText): its X..Right is the
+	// text content box [textX, textRight] — shared with the click hit-test
+	// (textContentBounds) so alignment, caret, and selection geometry agree —
+	// and its top sits vTextOffset below the field top, re-centring the text
+	// run when the body box is taller than the field's natural height (a
+	// stretched cell editor); zero otherwise.
+	vb := t.valueBox(st)
+	vTextOffset := vb.Y - fieldTop
+	textX, textRight := vb.X, vb.Right()
 
 	// Resting single-line fields ellipsize through the shared overflow seam:
 	// text (or placeholder) wider than the content box draws with an ellipsis
@@ -438,23 +456,13 @@ func (t *TextInput) drawHelperRow(layer canvas.Surface, st *render.Style, th *th
 	// recedes below the value rather than competing with the field content.
 	attr := fieldCaption()
 	lineH, ascent := fieldCaptionMetrics()
-	vo := t.verticalOffset(st)
-	y := t.labelRow() + vo + t.fieldHeight(st) + ascent
+	y := t.helperRowTop(st) + ascent
 	x := st.Padding.Left
 
 	// Helper or error text on the left, wrapped to the field's width (the
 	// helper row reserved a line for each). Disabled fields keep their
 	// helper text, dimmed to the disabled-content opacity.
-	var text string
-	col := th.Tokens.OnSurfaceVariant
-	if t.hasError && t.errorText != "" {
-		text, col = t.errorText, th.Tokens.Error
-	} else if !t.hasError && t.helperText != "" {
-		text, col = t.helperText, th.Tokens.OnSurfaceVariant
-	}
-	if !t.Enabled {
-		col = render.WithOpacity(th.Tokens.OnSurface, render.DisabledContentOpacity)
-	}
+	text, col := t.supportingPaint(th)
 	if text != "" {
 		for i, ln := range t.supportingLines(text, t.Bounds().W) {
 			render.DrawRichStyledText(layer, ln, x, y+i*lineH, col, attr)
@@ -464,17 +472,8 @@ func (t *TextInput) drawHelperRow(layer canvas.Surface, st *render.Style, th *th
 	// Character counter on the right.
 	if t.ShowCounter {
 		counter := t.counterText()
-		runes := []rune(t.text)
-		col := th.Tokens.OnSurfaceVariant
-		if t.MaxLength > 0 && len(runes) > t.MaxLength {
-			col = th.Tokens.Error
-		}
-		if !t.Enabled {
-			col = render.WithOpacity(th.Tokens.OnSurface, render.DisabledContentOpacity)
-		}
-		w := render.MeasureRichText(counter, attr)
-		cx := t.Bounds().W - st.Padding.Right - w
-		render.DrawRichStyledText(layer, counter, cx, y, col, attr)
+		col := t.counterColor(th)
+		render.DrawRichStyledText(layer, counter, t.counterRect(st).X, y, col, attr)
 	}
 }
 
@@ -532,4 +531,60 @@ func formatCounter(n, max int) string {
 }
 func formatCounterUnbounded(n int) string {
 	return fmt.Sprintf("%d", n)
+}
+
+// valueBox is the layer-local box the value (or placeholder) paints in: the
+// text content box [textX, textRight] across, the field's natural height down,
+// re-centred in a taller body box. Shared by drawBody and PaintedText.
+func (t *TextInput) valueBox(st *render.Style) render.Rect {
+	fieldH := t.fieldHeight(st)
+	top := t.labelRow() + t.verticalOffset(st) + (t.bodyBoxHeight(st)-fieldH)/2
+	textX, textRight := t.textContentBounds(st)
+	return render.Rect{X: textX, Y: top, W: textRight - textX, H: fieldH}
+}
+
+// helperRowTop is the layer-local top of the supporting-text row under the
+// field. Shared by drawHelperRow and PaintedText.
+func (t *TextInput) helperRowTop(st *render.Style) int {
+	return t.labelRow() + t.verticalOffset(st) + t.fieldHeight(st)
+}
+
+// counterRect is the layer-local rect the character counter paints in,
+// right-aligned at the padding edge of the helper row. Shared by
+// drawHelperRow and PaintedText.
+func (t *TextInput) counterRect(st *render.Style) render.Rect {
+	lineH, _ := fieldCaptionMetrics()
+	w := render.MeasureRichText(t.counterText(), fieldCaption())
+	return render.Rect{X: t.Bounds().W - st.Padding.Right - w, Y: t.helperRowTop(st), W: w, H: lineH}
+}
+
+// supportingPaint is the helper-row text on the left — the error text while
+// in error, else the helper text — and its colour. Disabled fields keep it,
+// dimmed to the disabled-content opacity. Shared by drawHelperRow and
+// PaintedText.
+func (t *TextInput) supportingPaint(th *theme.Theme) (string, color.RGBA) {
+	var text string
+	col := th.Tokens.OnSurfaceVariant
+	if t.hasError && t.errorText != "" {
+		text, col = t.errorText, th.Tokens.Error
+	} else if !t.hasError && t.helperText != "" {
+		text, col = t.helperText, th.Tokens.OnSurfaceVariant
+	}
+	if !t.Enabled {
+		col = render.WithOpacity(th.Tokens.OnSurface, render.DisabledContentOpacity)
+	}
+	return text, col
+}
+
+// counterColor is the character counter's colour: Error past MaxLength,
+// dimmed when disabled.
+func (t *TextInput) counterColor(th *theme.Theme) color.RGBA {
+	col := th.Tokens.OnSurfaceVariant
+	if t.MaxLength > 0 && len([]rune(t.text)) > t.MaxLength {
+		col = th.Tokens.Error
+	}
+	if !t.Enabled {
+		col = render.WithOpacity(th.Tokens.OnSurface, render.DisabledContentOpacity)
+	}
+	return col
 }

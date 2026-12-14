@@ -1357,6 +1357,15 @@ func (p *prefixAdornment) Draw(s canvas.Surface) {
 	render.DrawUIText(s, p.text, r.X, y, tok.OnSurfaceVariant)
 }
 
+// PaintedText reports the prefix text, painted at the adornment's bounds in
+// OnSurfaceVariant. Satisfies [core.TextPainter].
+func (p *prefixAdornment) PaintedText() []core.TextRun {
+	if p.text == "" || !laidOut(p.Bounds()) {
+		return nil
+	}
+	return []core.TextRun{uiTextRun(p.text, p.Bounds(), theme.Active().Tokens.OnSurfaceVariant, zeroFill)}
+}
+
 // numberEndGap is the horizontal gap between the units suffix text and the
 // Adornment spinner column inside a numberEndGroup.
 func numberEndGap() int {
