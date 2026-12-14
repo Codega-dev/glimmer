@@ -132,12 +132,12 @@ var gateRules = []gateRule{
 		Backlog:  func() int { return len(valueInputExemptions) },
 	},
 	{
-		Name:     "catalog-set-form",
+		Name:     "catalog-save-access",
 		Severity: "Blocking",
 		Scope:    []string{"glimmer/..."},
-		Tests:    []string{"TestCatalogSetFormConformance", "TestCatalogSetFormBacklogIsLive", "TestCatalogSetFormBacklogFires"},
-		Page:     "../testing-and-conformance.md#catalog-set-form-gate",
-		Backlog:  func() int { return len(catalogSetFormBacklog) },
+		Tests:    []string{"TestCatalogSaveAccess", "TestCatalogSaveAccessBacklogIsLive", "TestCatalogSaveAccessFires"},
+		Page:     "../testing-and-conformance.md#catalog-save-access-gate",
+		Backlog:  func() int { return len(catalogSaveAccessBacklog) },
 	},
 	{
 		Name:     "drawable-glyph",

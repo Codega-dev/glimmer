@@ -358,31 +358,36 @@ generated code. It has no backlog: a new mismatch must be fixed, not listed.
   `TestValueInputsExemptionsAreLive` fails an exemption whose widget is gone or
   now declares Outputs.
 
-### Catalog set-form gate
+### Catalog save-access gate
 
-Rules: `catalog-set-form`.
+Rules: `catalog-save-access`.
 
-**TestCatalogSetFormConformance** (`catalog_setform_conformance_test.go`)
-reads glimmer's catalog statically with `catalog/catalogscan`, which parses
-the `catalog.Register` calls and never runs them. A tool that saves widgets as
-Go source must know which exported setter or field each `FieldSpec.Set`
-writes, so every `Set` closure must take one of these forms, with an exported
-target:
+**TestCatalogSaveAccess** (`catalog_saveaccess_conformance_test.go`) checks
+that every catalog field is saved under its `Name`, against the live registry
+(the blank imports fill it), so a field list built by a helper or shared by
+several widgets is checked on each widget that registers it. For every
+registered widget with a `New`, and every `FieldSpec` in its `Fields`,
+`Features`, `Style`, each `ChildKinds[].Specs` and `catalog.CommonFields()`
+(`FieldFunc` fields excepted), it requires:
 
-- `func(w core.Widget, v any) { w.(*T).SetX(v.(U)) }`
-- `func(w core.Widget, v any) { w.(*T).X = v.(U) }`
-- either write inside the guard `if u, ok := v.(U); ok { ... }` with `u` as
-  the value. The widget may first be bound (`r := w.(*T)`) and written through
-  `r`, followed only by calls of unexported methods on `r` with no arguments
-  (`r.refresh()`).
+1. a save access on the type `New` returns: an exported method `Set<Name>`
+   with one non-variadic parameter that `Default`'s Go type is assignable to,
+   else an exported field `<Name>` (possibly promoted) of such a type. An
+   untyped nil `Default` is a finding;
+2. that writing one sample value through `Set` on a fresh widget and through
+   the save access on another leaves `Get` deeply equal on both. A panic on
+   either path is a finding.
 
-Anything else is unrecognized: an unexported target, a conversion or
-computation on `v`, several statements, a closure built by a helper, a
-`FieldSpec` built by a helper call, or a list the reader cannot follow. The
-gate fails for every unrecognized field not in the shrink-only
-`catalogSetFormBacklog` (key `<Widget>.<List>.<Name>`, value the reason).
-`TestCatalogSetFormBacklogIsLive` fails a backlog key whose field is gone or
-now recognized, and `TestCatalogSetFormBacklogFires` proves both checks bite.
+The sample is the other bool, another `Options` entry for a `FieldEnum`, else
+a non-zero value built from the type's shape; an interface, func, map or
+channel type is a finding. The test logs how many fields it checked (over
+500) and fails for every finding not in the shrink-only
+`catalogSaveAccessBacklog` (`catalog_saveaccess_backlog_test.go`, key
+`<Widget>.<Name>`, value the finding).
+`TestCatalogSaveAccessBacklogIsLive` fails a backlog key that names no
+registered field or no longer fails, and `TestCatalogSaveAccessFires` proves
+the rule bites on a synthetic widget under `-short`. The rule itself is
+explained in [glimmer-files-and-catalog.md](glimmer-files-and-catalog.md#how-a-catalog-field-is-saved).
 
 ### Glyph gate
 
