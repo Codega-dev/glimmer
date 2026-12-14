@@ -497,6 +497,28 @@ func (s *SelectableList) effTextColor() theme.ColorValue {
 	return theme.ColorValueForColor(selectableTextColor(theme.Active().Tokens))
 }
 
+// maxOptionLabelWidth is the label width SelectableList reserves for its widest
+// option. For each label it takes the larger of the proportional UI-face advance
+// DrawUIText actually paints (render.MeasureUITextWidth) and the fixed-cell
+// monospace estimate the old code used (render.MeasureTextWidth, the basis of
+// render.MaxOptionWidth). Reserving only the monospace estimate under-reserves
+// proportional labels — "sum"/"max" estimate ~21px but paint ~24px — and clip;
+// the max keeps the natural width at least as large as before. render.MaxOptionWidth
+// is deliberately left untouched for its other callers.
+func maxOptionLabelWidth(options []string) int {
+	width := 0
+	for _, option := range options {
+		w := render.MeasureTextWidth(option)
+		if pw := render.MeasureUITextWidth(option); pw > w {
+			w = pw
+		}
+		if w > width {
+			width = w
+		}
+	}
+	return width
+}
+
 func (s *SelectableList) Measure(cs render.Constraints) render.Size {
 	if s.Indicator == SelectableIndicatorCard {
 		return s.measureCard(cs)
@@ -510,7 +532,7 @@ func (s *SelectableList) Measure(cs render.Constraints) render.Size {
 		indicatorW = s.boxSize()
 	}
 	rowH := s.effectiveRowHeight()
-	labelW := render.MaxOptionWidth(s.Options)
+	labelW := maxOptionLabelWidth(s.Options)
 	labelGap := 0
 	if labelW > 0 {
 		labelGap = theme.Active().Tokens.Space(theme.GapUnitDefault) // only reserve indicator→label gap when at least one option has text
@@ -622,7 +644,7 @@ func (s *SelectableList) measureCard(cs render.Constraints) render.Size {
 	ring := s.outerD()
 	gap := tok.Space(2)
 
-	textW := render.MaxOptionWidth(s.Options)
+	textW := maxOptionLabelWidth(s.Options)
 	for _, d := range s.Descriptions {
 		if w := render.MeasureUITextWidthSmall(d); w > textW {
 			textW = w
@@ -1080,7 +1102,7 @@ func (s *SelectableList) indicatorTextBox(st *render.Style, i int) render.Rect {
 	x := st.Padding.Left + s.ContentInsetX
 	y := st.Padding.Top + s.optionsVOffset()
 	rowH := s.effectiveRowHeight()
-	textX := x + s.indicatorWidth() + 8
+	textX := x + s.indicatorWidth() + theme.Active().Tokens.Space(theme.GapUnitDefault)
 	return render.Rect{
 		X: textX,
 		Y: y + i*(rowH+s.optionGap()),
