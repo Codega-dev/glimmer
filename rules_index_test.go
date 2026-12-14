@@ -188,6 +188,14 @@ var gateRules = []gateRule{
 		Backlog:  func() int { return 0 },
 	},
 	{
+		Name:     "widget-reports-painted-text",
+		Severity: "Blocking",
+		Scope:    []string{"glimmer/..."},
+		Tests:    []string{"TestTextPaintersReportTheirText", "TestTextPainterBacklogCeiling", "TestTextPainterRuleFixtures"},
+		Page:     "../testing-and-conformance.md#painted-text-gate",
+		Backlog:  func() int { return len(textPainterBacklog) },
+	},
+	{
 		Name:     "editors-browser-build",
 		Severity: "Blocking",
 		Scope:    []string{"glimmer/editors/golang"},

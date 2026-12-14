@@ -302,6 +302,33 @@ handlers. See [Signals and pub/sub](signals-and-pubsub.md) for the
 `Publisher[T]` contract and [Events and
 dispatch](events-and-dispatch.md) for the input side.
 
+## Text a widget paints itself
+
+A Label is found by its type, but much of the text on screen is painted by the
+widget that owns it: a Button's label, a Tree's header titles and group rows, a
+list's options, a badge count, a field's value and placeholder. A widget that
+paints text itself reports it through `core.TextPainter`:
+
+```go
+type TextPainter interface{ PaintedText() []TextRun }
+```
+
+Each `core.TextRun` carries the whole `Text` the widget means to show (before
+any ellipsis it applies), the `Box` it is clipped to (in the same space as
+`Bounds`, inside them), the `NaturalW` / `NaturalH` the text needs on one line
+at its text role, the resolved text `Color`, and the opaque `Fill` painted
+directly under it (zero when the text sits on its parent's background).
+`PaintedText` reads only laid-out state: it returns what the next Draw paints,
+draws nothing, builds no widget, and returns nil for a widget that paints no
+text or is not laid out. A host's page checks read it to judge that text
+without drawing — does it fit its box, does it contrast with its fill, are its
+runes drawable. Draw and `PaintedText` share one rect helper per run
+(`headerTitleBox`, `valueBox`, `titleRect`, …) so the report cannot drift from
+the paint. An embedder inherits the report (Chip and RecordButton through
+Button, Link through Label) unless it paints its text itself, as FAB does. The
+gate is described in
+[testing-and-conformance.md](testing-and-conformance.md#painted-text-gate).
+
 ## See also
 
 - [Architecture](architecture.md) — where the widget model sits in the whole.

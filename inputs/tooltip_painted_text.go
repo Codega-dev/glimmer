@@ -1,7 +1,6 @@
 package inputs
 
 import (
-
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
