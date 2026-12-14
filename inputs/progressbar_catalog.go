@@ -66,6 +66,18 @@ func init() {
 				Get: func(w core.Widget) any { return w.(*ProgressBar).Rounded },
 				Set: func(w core.Widget, v any) { w.(*ProgressBar).Rounded = v.(bool) },
 			},
+			{
+				Name: "BarHeight", Label: "Bar height", Type: catalog.FieldInt, Default: 4,
+				Doc: "Linear track height in pixels.",
+				Get: func(w core.Widget) any { return w.(*ProgressBar).BarHeight },
+				Set: func(w core.Widget, v any) { x := w.(*ProgressBar); x.BarHeight = v.(int); x.Repaint() },
+			},
+			{
+				Name: "Color", Label: "Color", Type: catalog.FieldString, Default: color.RGBA{},
+				Doc: "Literal fill colour overriding the variant when its alpha is non-zero.",
+				Get: func(w core.Widget) any { return w.(*ProgressBar).Color },
+				Set: func(w core.Widget, v any) { x := w.(*ProgressBar); x.Color = v.(color.RGBA); x.RepaintSelf() },
+			},
 		},
 		Style: []catalog.FieldSpec{
 			{
@@ -86,18 +98,6 @@ func init() {
 				Name: "Thickness", Label: "Thickness", Type: catalog.FieldInt, Default: 0,
 				Get: func(w core.Widget) any { return w.(*ProgressBar).Thickness },
 				Set: func(w core.Widget, v any) { w.(*ProgressBar).Thickness = v.(int) },
-			},
-			{
-				Name: "BarHeight", Label: "Bar height", Type: catalog.FieldInt, Default: 4,
-				Doc: "Linear track height in pixels.",
-				Get: func(w core.Widget) any { return w.(*ProgressBar).BarHeight },
-				Set: func(w core.Widget, v any) { x := w.(*ProgressBar); x.BarHeight = v.(int); x.Repaint() },
-			},
-			{
-				Name: "Color", Label: "Color", Type: catalog.FieldString, Default: color.RGBA{},
-				Doc: "Literal fill colour overriding the variant when its alpha is non-zero.",
-				Get: func(w core.Widget) any { return w.(*ProgressBar).Color },
-				Set: func(w core.Widget, v any) { x := w.(*ProgressBar); x.Color = v.(color.RGBA); x.RepaintSelf() },
 			},
 		},
 	})

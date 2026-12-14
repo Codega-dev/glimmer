@@ -68,6 +68,12 @@ func init() {
 				Get: func(w core.Widget) any { return w.(*ToolTip).DisableFocusListener },
 				Set: func(w core.Widget, v any) { x := w.(*ToolTip); x.DisableFocusListener = v.(bool); x.Repaint() },
 			},
+			{
+				Name: "MaxWidth", Label: "Max width", Type: catalog.FieldInt, Default: 0,
+				Doc: "Maximum width in pixels; 0 uses the theme token.",
+				Get: func(w core.Widget) any { return w.(*ToolTip).MaxWidth },
+				Set: func(w core.Widget, v any) { x := w.(*ToolTip); x.MaxWidth = v.(int); x.Repaint() },
+			},
 		},
 		Style: []catalog.FieldSpec{
 			{
@@ -87,12 +93,6 @@ func init() {
 					t.TextColor = v.(theme.ColorValue)
 					t.plainChrome, t.richChrome = toolTipChromeMemo{}, toolTipChromeMemo{}
 				},
-			},
-			{
-				Name: "MaxWidth", Label: "Max width", Type: catalog.FieldInt, Default: 0,
-				Doc: "Maximum width in pixels; 0 uses the theme token.",
-				Get: func(w core.Widget) any { return w.(*ToolTip).MaxWidth },
-				Set: func(w core.Widget, v any) { x := w.(*ToolTip); x.MaxWidth = v.(int); x.Repaint() },
 			},
 		},
 	})

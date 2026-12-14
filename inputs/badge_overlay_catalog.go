@@ -76,6 +76,12 @@ func init() {
 				Get:     func(w core.Widget) any { return w.(*BadgeOverlay).Anchor },
 				Set:     func(w core.Widget, v any) { bo := w.(*BadgeOverlay); bo.Anchor = v.(BadgeAnchor); bo.Repaint() },
 			},
+			{
+				Name: "Overlap", Label: "Overlap (px)", Type: catalog.FieldInt, Default: 0,
+				Doc: "Diagonal badge offset in pixels; 0 uses Overlap (units).",
+				Get: func(w core.Widget) any { return w.(*BadgeOverlay).Overlap },
+				Set: func(w core.Widget, v any) { x := w.(*BadgeOverlay); x.Overlap = v.(int); x.Repaint() },
+			},
 		},
 		Style: []catalog.FieldSpec{
 			{
@@ -99,12 +105,6 @@ func init() {
 				Doc: "Digits of the count pill (unset = OnError). Only the count variant paints text.",
 				Get: func(w core.Widget) any { return w.(*BadgeOverlay).Badge().effTextColor() },
 				Set: func(w core.Widget, v any) { w.(*BadgeOverlay).SetTextColor(v.(theme.ColorValue)) },
-			},
-			{
-				Name: "Overlap", Label: "Overlap (px)", Type: catalog.FieldInt, Default: 0,
-				Doc: "Diagonal badge offset in pixels; 0 uses Overlap (units).",
-				Get: func(w core.Widget) any { return w.(*BadgeOverlay).Overlap },
-				Set: func(w core.Widget, v any) { x := w.(*BadgeOverlay); x.Overlap = v.(int); x.Repaint() },
 			},
 		},
 	})
