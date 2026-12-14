@@ -145,6 +145,54 @@ exist so a consumer can connect one widget's event to another's method, or bind
 a query result into a widget, again without reflection. They're optional —
 empty means "this widget exposes none."
 
+### How a catalog field is saved
+
+A page saved as Go source writes each property the designer set as one
+statement on the widget, and the catalog is the only list of those
+properties. One rule ties a catalog field to that statement: **the field's
+`Name` is the Go name it is saved under.** On the widget's own type (the type
+`New` returns), the save access is:
+
+- an exported method `Set<Name>` with exactly one parameter, not variadic,
+  that `Default`'s Go type is assignable to: a `FieldSpec{Name: "PredicateText",
+  Default: ""}` on `*inputs.RuleEditor` saves as `w.SetPredicateText(v)`; or, when there is
+  no such method,
+- an exported field `<Name>`, possibly promoted from an embedded struct or
+  embedded pointer, that `Default`'s Go type is assignable to: a
+  `FieldSpec{Name: "IndentMult", Default: 0.0}` on `*inputs.RuleEditor` saves
+  as `w.IndentMult = v`.
+
+The save access must also agree with the spec's `Set`: writing the same value
+through `Set` on one fresh widget and through the save access on another
+must leave `Get` reading the same on both. `Set` may do more than the save
+access (repaint, relay to a child, clear a cache) as long as `Get` reads the
+same afterwards. A `Default` with no type (untyped nil) breaks the rule, since
+there is no Go type to save.
+
+So a field's `Name` is never a display name. A property whose natural label
+differs from its Go name keeps the Go name in `Name` and puts the label in
+`Label` (Button's `Name: "IconName", Label: "Start icon"`).
+
+Shared lists fit the rule unchanged. A field list built by a helper and
+registered by several widgets (`inputs.FieldSpecs(frame, sync)`, the
+datetime range pickers' rewritten lists, one package reusing another's) is
+fine, because the rule is checked per widget against the live registry: each
+widget that registers the list must carry the setter or field itself, by its
+own method set or by embedding.
+
+A Go type no `FieldType` carries (a list, a struct, a `time.Time`) is
+declared `FieldString` with a typed `Default` (`Default: []string(nil)`).
+`DecodeFieldValue` already refuses to write such a field from text, so a host
+must look at `Default`'s type before offering a text editor for it.
+
+The `BaseWidget` entry and `CommonFields` (`Visible`) follow the same rule
+through `core.BaseWidget`'s promoted fields and methods: every widget embeds
+it, so `Visible` saves as `w.SetVisible(v)` on every widget.
+
+The gate is `catalog-save-access` (see
+[testing-and-conformance.md](testing-and-conformance.md#catalog-save-access-gate));
+fields that break the rule today are listed in its shrink-only backlog.
+
 ### Why it exists
 
 The catalog is the contract a designer needs: enumerate the available widgets,

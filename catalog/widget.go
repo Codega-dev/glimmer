@@ -505,9 +505,10 @@ type FieldOption struct {
 // Get and Set are typed closures supplied at registration time; consumers
 // read and write fields through them instead of reflecting on Name.
 type FieldSpec struct {
-	// Name is the Go field name on the underlying type. Informational —
-	// used for display and stable identity in saved designs. Not consulted
-	// at access time (Get / Set do the work).
+	// Name is the Go name the field is saved under: the widget's type has an
+	// exported Set<Name> method taking Default's type, or else an exported
+	// (possibly promoted) field <Name>, and writing through it leaves Get
+	// reading what Set leaves. A different display name goes in Label.
 	Name string
 
 	// Label is the human-facing label a host surface should show.
