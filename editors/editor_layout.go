@@ -354,6 +354,10 @@ func (e *Editor) Layout(r render.Rect) {
 		e.invalidateLayout()
 	}
 	e.populateLayoutCache()
+	// A ScrollToAnchor that landed while the cache was empty (right after a
+	// Reload or SetSource) applies here, once — the layout it waits for now
+	// exists.
+	e.applyPendingAnchor()
 	// The scroll offset was valid for the PREVIOUS content height. A document
 	// that shrank under it — SetSource to a shorter file, an undo, a deleted
 	// selection — would otherwise leave the view parked past the end, showing
