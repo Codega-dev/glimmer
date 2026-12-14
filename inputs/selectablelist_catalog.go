@@ -93,6 +93,7 @@ func init() {
 				Set: func(w core.Widget, v any) { w.(*SelectableList).SetStrikeOnComplete(v.(bool)) },
 			},
 			ol["RequireSelection"],
+			ol["ContentInsetX"],
 		},
 		Style: []catalog.FieldSpec{
 			{
@@ -112,7 +113,6 @@ func init() {
 				Get: func(w core.Widget) any { return w.(*SelectableList).effTextColor() },
 				Set: func(w core.Widget, v any) { s := w.(*SelectableList); s.TextColor = v.(theme.ColorValue); s.Repaint() },
 			},
-			ol["ContentInsetX"],
 		},
 	})
 	catalog.RegisterBuiltinVariant(catalog.Variant{

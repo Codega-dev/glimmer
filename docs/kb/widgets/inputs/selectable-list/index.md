@@ -10,8 +10,8 @@ Single/multi-select option list; the base that Checkbox and RadioButton compose.
 Fields: `Options`, `Descriptions`, `Trailing`, `OptionIcons`, `SelectedIndex`
 (the saved seed; the `Selected` map is runtime state). Features: `Indicator`,
 `Mode`, `Orientation`, `Size`, `Color`, `Enabled`, `StrikeOnComplete`,
-`RequireSelection`. Style: `RowHeightMult`, `OptionSpacingMult`, `TextColor`,
-`ContentInsetX`. A page's `Variant()` / `SetVariant()` is the `Indicator`
+`RequireSelection`, `ContentInsetX`. Style: `RowHeightMult`,
+`OptionSpacingMult`, `TextColor`. A page's `Variant()` / `SetVariant()` is the `Indicator`
 field under another name. `SetEnabled` writes the `Enabled` field, so
 `w.SetEnabled(v)` and `w.Enabled = v` agree.
 

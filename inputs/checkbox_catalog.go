@@ -73,6 +73,7 @@ func init() {
 			ol["Mode"],
 			ol["Orientation"],
 			ol["RequireSelection"],
+			ol["ContentInsetX"],
 		},
 		Style: []catalog.FieldSpec{
 			{
@@ -82,7 +83,6 @@ func init() {
 			},
 			ol["RowHeightMult"],
 			ol["OptionSpacingMult"],
-			ol["ContentInsetX"],
 		},
 	})
 }

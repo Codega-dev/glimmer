@@ -95,6 +95,13 @@ func optionListFields(list func(core.Widget) *SelectableList, def *SelectableLis
 			Get: func(w core.Widget) any { return list(w).StrikeOnComplete },
 			Set: func(w core.Widget, v any) { list(w).SetStrikeOnComplete(v.(bool)) },
 		},
+		{
+			// A layout contract with the Tree, not paint: a Feature.
+			Name: "ContentInsetX", Label: "Content inset", Type: catalog.FieldInt, Default: def.ContentInsetX,
+			Doc: "Extra horizontal inset, in pixels, before the option indicators (aligns a Tree cell editor with its column padding).",
+			Get: func(w core.Widget) any { return list(w).ContentInsetX },
+			Set: func(w core.Widget, v any) { s := list(w); s.SetContentInsetX(v.(int)); s.Repaint() },
+		},
 		// Style: spacing.
 		{
 			Name: "RowHeightMult", Label: "Row height", Type: catalog.FieldFloat, Default: def.RowHeightMult,
@@ -107,12 +114,6 @@ func optionListFields(list func(core.Widget) *SelectableList, def *SelectableLis
 			Doc: "Gap between options as a multiple of the theme's spacing base unit; 1 is 4px at the default grid.",
 			Get: func(w core.Widget) any { return list(w).OptionSpacingMult },
 			Set: func(w core.Widget, v any) { s := list(w); s.OptionSpacingMult = v.(float64); s.Repaint() },
-		},
-		{
-			Name: "ContentInsetX", Label: "Content inset", Type: catalog.FieldInt, Default: def.ContentInsetX,
-			Doc: "Extra horizontal inset, in pixels, before the option indicators (aligns a Tree cell editor with its column padding).",
-			Get: func(w core.Widget) any { return list(w).ContentInsetX },
-			Set: func(w core.Widget, v any) { s := list(w); s.SetContentInsetX(v.(int)); s.Repaint() },
 		},
 	}
 	out := make(map[string]catalog.FieldSpec, len(specs))

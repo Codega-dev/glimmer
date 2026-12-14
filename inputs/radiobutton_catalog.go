@@ -73,6 +73,7 @@ func init() {
 			ol["Mode"],
 			ol["Orientation"],
 			ol["RequireSelection"],
+			ol["ContentInsetX"],
 			ol["Enabled"],
 			ol["StrikeOnComplete"],
 		},
@@ -84,7 +85,6 @@ func init() {
 			},
 			ol["RowHeightMult"],
 			ol["OptionSpacingMult"],
-			ol["ContentInsetX"],
 		},
 	})
 }

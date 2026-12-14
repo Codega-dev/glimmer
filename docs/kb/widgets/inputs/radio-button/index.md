@@ -18,6 +18,6 @@ Bindable output: `value` (string) — read via `Value()`, subscribed via `Subscr
 Fields: `Options`, `Descriptions`, `Trailing`, `Value`, `OptionIcons`,
 `SelectedIndex` (the saved seed; the `Selected` map is runtime state).
 Features: `Variant`, `Size`, `Color`, `Indicator`, `Mode`, `Orientation`,
-`RequireSelection`, `Enabled`, `StrikeOnComplete`. Style: `TextColor`,
-`RowHeightMult`, `OptionSpacingMult`, `ContentInsetX`. `Variant` and
+`RequireSelection`, `Enabled`, `StrikeOnComplete`, `ContentInsetX`. Style:
+`TextColor`, `RowHeightMult`, `OptionSpacingMult`. `Variant` and
 `Indicator` address the same state: `Variant` is the Ring / Card view of it.

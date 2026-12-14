@@ -15,6 +15,7 @@ Bindable output: `checked` (bool) — read via `Checked()`, subscribed via `Subs
 Fields: `Checked`, `Options`, `Descriptions`, `Trailing`, `OptionIcons`,
 `SelectedIndex` (the saved single-select seed; the `Selected` map is runtime
 state). Features: `Size`, `Color`, `Enabled`, `StrikeOnComplete`, `Indicator`,
-`Mode`, `Orientation`, `RequireSelection`. Style: `TextColor`,
-`RowHeightMult`, `OptionSpacingMult`, `ContentInsetX`. `SetEnabled` writes the
+`Mode`, `Orientation`, `RequireSelection`, `ContentInsetX` (a Tree cell
+editor's alignment inset). Style: `TextColor`, `RowHeightMult`,
+`OptionSpacingMult`. `SetEnabled` writes the
 `Enabled` field, so `w.SetEnabled(v)` and `w.Enabled = v` agree.
