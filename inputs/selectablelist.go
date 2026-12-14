@@ -246,6 +246,16 @@ func (s *SelectableList) SetStrikeOnComplete(b bool) {
 // [Tree.Layout] so checkboxes and radios align correctly with other cell editors.
 func (s *SelectableList) SetContentInsetX(px int) { s.ContentInsetX = px }
 
+// SetEnabled sets the list's Enabled field, the flag its click handling and
+// paint read, alongside the base widget's enabled flag, and repaints. It
+// shadows [core.BaseWidget.SetEnabled] so `w.SetEnabled(v)` and `w.Enabled = v`
+// leave the list in the same state.
+func (s *SelectableList) SetEnabled(e bool) {
+	s.BaseWidget.SetEnabled(e)
+	s.Enabled = e
+	s.Repaint()
+}
+
 // optionStruck reports whether option i renders with the completed-task
 // treatment: StrikeOnComplete on and the option checked.
 func (s *SelectableList) optionStruck(i int) bool {

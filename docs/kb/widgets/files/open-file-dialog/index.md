@@ -56,3 +56,18 @@ flagged. `SetFS(fsys)` swaps the loader for an adapter over any synchronous
 keeps the right pane live; `Dispose()` releases it and is idempotent. Callers
 must invoke `Dispose()` when removing the dialog; `Close()` is the
 `Dialog` hide and does not release it.
+
+## Saved properties in the catalog
+
+Every property a page saves is a catalog field under its Go name (see
+[How a catalog field is saved](../../../glimmer-files-and-catalog.md#how-a-catalog-field-is-saved)).
+Besides its own `Title`, `InitialDir`, `DefaultName`, `Mode`, `Selection` and
+`ShowHidden`, the picker lists the embedded Dialog's properties from
+`dialogs.DialogCatalogFields` (`Variant`, `MaxWidthVariant`, `MaxWidthPx`,
+`Scrollable`, `DismissOnBackdropClick`, `FullWidth`, `HideBackdrop`,
+`BackdropBlur`, `Padding`, `Fill`, `BackdropColor`), all on its Features
+list, with the Defaults its constructor sets (`Scrollable` and
+`DismissOnBackdropClick` on, `MaxWidthVariant` SM). `Fill` and
+`BackdropColor` are Style on Dialog; here they are Features because every
+picker variant lists its `InspectorFields` and a Style spec must appear in
+one. The Dialog's `Title` is shadowed by the picker's own.
