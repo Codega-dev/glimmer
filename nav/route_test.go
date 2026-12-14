@@ -184,4 +184,48 @@ func TestRouteHistoryArrival(t *testing.T) {
 	if r.Current() != "#/tickets/z" {
 		t.Errorf("Current = %q", r.Current())
 	}
+	// An echo of the URL already current (our own Push coming back as a
+	// hashchange) does not re-run the handler, like the page grammar.
+	f.arrive("#/tickets/z")
+	if len(calls) != 1 {
+		t.Errorf("handler calls = %q, want still one call", calls)
+	}
+}
+
+// TestRouteBackErrorRecordsNothing: a handler that fails on the way back
+// leaves Current and both stacks untouched, so Back can retry the entry.
+func TestRouteBackErrorRecordsNothing(t *testing.T) {
+	setup(t)
+	h, _, _ := twoPageHost()
+	r := nav.New(h)
+	boom := errors.New("no such ticket")
+	fail := false
+	var calls [][]string
+	r.HandleRoute("tickets", func(rest []string) error {
+		calls = append(calls, rest)
+		if fail {
+			return boom
+		}
+		return nil
+	})
+	if err := r.Go("#/tickets/a"); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Go("#/beta"); err != nil {
+		t.Fatal(err)
+	}
+	fail = true
+	if r.Back() {
+		t.Errorf("Back moved to %q, want no move on a handler error", r.Current())
+	}
+	if r.Current() != "#/beta" {
+		t.Errorf("Current = %q, want #/beta unchanged", r.Current())
+	}
+	fail = false
+	if !r.Back() || r.Current() != "#/tickets/a" {
+		t.Errorf("retry Back → %q, want #/tickets/a", r.Current())
+	}
+	if len(calls) != 3 {
+		t.Errorf("handler calls = %q, want 3 (initial, failed Back, retry)", calls)
+	}
 }

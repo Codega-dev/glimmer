@@ -15,7 +15,6 @@ import (
 	"github.com/ricochet2200/glimmer/theme"
 )
 
-
 // embedAtPoint reverse-scans the per-frame embed bounds and returns the
 // NodeID of the embed under the bounds-local point local, or "" if no
 // embed sits there. Bounds are populated by RenderCtx.OnPaintEmbed each

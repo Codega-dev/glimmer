@@ -138,7 +138,6 @@ with a route (`#/...`).
 4. On wasm, nothing else: the `location.hash` history installs itself. On
    desktop, optionally wire `browser.SetOpener` so external links open.
 
-
 ## Links in documents
 
 An editor resolves links by `core.ClassifyLink`. An app URL (`#/…`) — an href

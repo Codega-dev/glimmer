@@ -306,15 +306,19 @@ func (r *Router) Back() bool {
 		return false
 	}
 	url := r.back[len(r.back)-1]
-	r.back = r.back[:len(r.back)-1]
-	r.forward = append(r.forward, r.current)
 	if name, rest, norm, ok := r.matchRoute(url); ok {
-		fn := r.routes[name].fn
-		if err := fn(rest); err == nil {
-			r.setCurrent(norm, false, histReplace)
+		// A failing route handler records nothing — the stacks stay put, so
+		// a later Back can retry the same entry once the handler succeeds.
+		if err := r.routes[name].fn(rest); err != nil {
+			return false
 		}
+		r.back = r.back[:len(r.back)-1]
+		r.forward = append(r.forward, r.current)
+		r.setCurrent(norm, false, histReplace)
 		return true
 	}
+	r.back = r.back[:len(r.back)-1]
+	r.forward = append(r.forward, r.current)
 	t, err := Parse(url)
 	if err != nil {
 		return true
@@ -329,18 +333,24 @@ func (r *Router) Forward() bool {
 		return false
 	}
 	url := r.forward[len(r.forward)-1]
+	if name, rest, norm, ok := r.matchRoute(url); ok {
+		if err := r.routes[name].fn(rest); err != nil {
+			return false
+		}
+		r.forward = r.forward[:len(r.forward)-1]
+		// Travelling forward is a fresh leg from the stack's view: the page we
+		// leave becomes reachable via Back again.
+		if r.current != "" {
+			r.back = append(r.back, r.current)
+		}
+		r.setCurrent(norm, false, histReplace)
+		return true
+	}
 	r.forward = r.forward[:len(r.forward)-1]
 	// Travelling forward is a fresh leg from the stack's view: the page we
 	// leave becomes reachable via Back again.
 	if r.current != "" {
 		r.back = append(r.back, r.current)
-	}
-	if name, rest, norm, ok := r.matchRoute(url); ok {
-		fn := r.routes[name].fn
-		if err := fn(rest); err == nil {
-			r.setCurrent(norm, false, histReplace)
-		}
-		return true
 	}
 	t, err := Parse(url)
 	if err != nil {
@@ -398,11 +408,13 @@ func (r *Router) onHostPageChanged(i int) {
 // fork its chain. Non-route fragments (the sign-in token) are ignored.
 func (r *Router) onBrowserChanged(raw string) {
 	if name, rest, norm, ok := r.matchRoute(raw); ok {
-		fn := r.routes[name].fn
-		if err := fn(rest); err != nil {
+		// Like the page grammar below, an arrival on the URL already current
+		// (our own Push echoes back as a hashchange) must not re-run the
+		// handler.
+		if norm == r.current {
 			return
 		}
-		if norm == r.current {
+		if err := r.routes[name].fn(rest); err != nil {
 			return
 		}
 		r.setCurrent(norm, false, histReplace)
