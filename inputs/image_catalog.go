@@ -35,6 +35,12 @@ func init() {
 				Options: imageAlignOptions,
 				Get:     func(w core.Widget) any { return w.(*Image).Align },
 				Set:     func(w core.Widget, v any) { w.(*Image).Align = v.(ImageAlign) }},
+			{
+				Name: "Loading", Label: "Loading", Type: catalog.FieldBool, Default: false,
+				Doc: "Shows the loading placeholder instead of the image.",
+				Get: func(w core.Widget) any { return w.(*Image).Loading },
+				Set: func(w core.Widget, v any) { x := w.(*Image); x.Loading = v.(bool); x.Repaint() },
+			},
 		},
 		Style: []catalog.FieldSpec{
 			{Name: "AspectRatio", Label: "Aspect ratio", Type: catalog.FieldFloat, Default: 0.0,

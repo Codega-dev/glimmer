@@ -30,6 +30,12 @@ func init() {
 				Get: func(w core.Widget) any { return w.(*Slider).Value() },
 				Set: func(w core.Widget, v any) { w.(*Slider).SetValue(v.(float64)) },
 			},
+			{
+				Name: "Value2", Label: "Upper value", Type: catalog.FieldFloat, Default: 1.0,
+				Doc: "The upper handle of a Range slider.",
+				Get: func(w core.Widget) any { return w.(*Slider).Value2() },
+				Set: func(w core.Widget, v any) { w.(*Slider).SetValue2(v.(float64)) },
+			},
 		},
 		Features: []catalog.FieldSpec{
 			{

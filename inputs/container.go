@@ -280,8 +280,8 @@ func (c *Container) ScrollTo(x, y int) {
 // default). While on and the view is at the end, content growth keeps the view
 // at the end in the same layout pass; scrolling away from the end (wheel,
 // thumb drag, track click, ScrollTo) releases it and scrolling back re-engages
-// it. Turning it on engages it. It is behaviour a host sets, not a layout
-// property, so it has no catalog field.
+// it. Turning it on engages it. It is behaviour, not a layout property, so
+// the catalog lists it as the FollowEnd feature.
 func (c *Container) SetFollowEnd(on bool) {
 	c.scroll.SetFollowEnd(on)
 	c.relayoutScrolled()

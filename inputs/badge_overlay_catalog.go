@@ -100,6 +100,12 @@ func init() {
 				Get: func(w core.Widget) any { return w.(*BadgeOverlay).Badge().effTextColor() },
 				Set: func(w core.Widget, v any) { w.(*BadgeOverlay).SetTextColor(v.(theme.ColorValue)) },
 			},
+			{
+				Name: "Overlap", Label: "Overlap (px)", Type: catalog.FieldInt, Default: 0,
+				Doc: "Diagonal badge offset in pixels; 0 uses Overlap (units).",
+				Get: func(w core.Widget) any { return w.(*BadgeOverlay).Overlap },
+				Set: func(w core.Widget, v any) { x := w.(*BadgeOverlay); x.Overlap = v.(int); x.Repaint() },
+			},
 		},
 	})
 	catalog.RegisterBuiltinVariant(catalog.Variant{

@@ -50,6 +50,24 @@ func init() {
 				Get: func(w core.Widget) any { return w.(*ToolTip).Arrow },
 				Set: func(w core.Widget, v any) { w.(*ToolTip).Arrow = v.(bool) },
 			},
+			{
+				Name: "HoverDelay", Label: "Hover delay", Type: catalog.FieldInt, Default: 30,
+				Doc: "Frames of hover before the tooltip shows.",
+				Get: func(w core.Widget) any { return w.(*ToolTip).HoverDelay },
+				Set: func(w core.Widget, v any) { x := w.(*ToolTip); x.HoverDelay = v.(int); x.Repaint() },
+			},
+			{
+				Name: "LeaveDelay", Label: "Leave delay", Type: catalog.FieldInt, Default: 0,
+				Doc: "Frames after the pointer leaves before the tooltip hides.",
+				Get: func(w core.Widget) any { return w.(*ToolTip).LeaveDelay },
+				Set: func(w core.Widget, v any) { x := w.(*ToolTip); x.LeaveDelay = v.(int); x.Repaint() },
+			},
+			{
+				Name: "DisableFocusListener", Label: "Disable focus listener", Type: catalog.FieldBool, Default: false,
+				Doc: "Keyboard focus on the anchor does not show the tooltip.",
+				Get: func(w core.Widget) any { return w.(*ToolTip).DisableFocusListener },
+				Set: func(w core.Widget, v any) { x := w.(*ToolTip); x.DisableFocusListener = v.(bool); x.Repaint() },
+			},
 		},
 		Style: []catalog.FieldSpec{
 			{
@@ -69,6 +87,12 @@ func init() {
 					t.TextColor = v.(theme.ColorValue)
 					t.plainChrome, t.richChrome = toolTipChromeMemo{}, toolTipChromeMemo{}
 				},
+			},
+			{
+				Name: "MaxWidth", Label: "Max width", Type: catalog.FieldInt, Default: 0,
+				Doc: "Maximum width in pixels; 0 uses the theme token.",
+				Get: func(w core.Widget) any { return w.(*ToolTip).MaxWidth },
+				Set: func(w core.Widget, v any) { x := w.(*ToolTip); x.MaxWidth = v.(int); x.Repaint() },
 			},
 		},
 	})
