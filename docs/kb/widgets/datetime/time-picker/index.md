@@ -15,4 +15,6 @@ construct in code, not catalog variants.
 card, the header takes its top corners, and the clock body sits one inset from
 its edges.
 
+**Catalog fields:** `Value`.
+
 **Use when:** picking a single time of day.

@@ -11,4 +11,6 @@ registers the responsive `NewDatePicker`, which returns a wrapper, so the varian
 pins nothing and names the form. `Static`, `Desktop` and `Mobile` are distinct
 flavor types you construct in code, not catalog variants.
 
+**Catalog fields:** `Value`.
+
 **Use when:** picking a single date with a visual month grid.

@@ -25,4 +25,6 @@ a selected row keeps it selected (`AllowNone` stays false).
 - [`WithSeconds`](with-seconds.md) — adds a seconds column; pins `WithSeconds` for
   the same reason.
 
+**Catalog fields:** `Value`; features `AMPM`, `WithSeconds`, `Steps`, `Min`, `Max`, `DisablePast`, `DisableFuture`.
+
 **Use when:** precise time entry with column-by-column selection.

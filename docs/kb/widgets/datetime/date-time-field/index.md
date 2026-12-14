@@ -23,6 +23,8 @@ shared with the other segmented fields — see
   cycling or clearing; **disabled** takes no focus and dims the label, value
   and helper.
 
+**Catalog fields:** `Value`, `Constraints`, plus the shared field specs `Label`, `HelperText`, `ErrorText`, `Variant`, `Size`, `Required`, `ValidationMessage`, `ValidateOn`, `Error`, `Enabled`, `ReadOnly`.
+
 **Use when:** inline entry of a full moment in time.
 
 Bindable output: `value` (`time.Time`) — read via `Value()`, subscribed via `SubscribeChanged`; a condition refs it as `<id>.value`.

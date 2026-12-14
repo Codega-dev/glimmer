@@ -9,4 +9,6 @@ unit beside it (the resting look). The unit columns are fixed at construction
 (`units...`), so the variant pins nothing; it names the form and anchors
 descendant styling.
 
+**Catalog fields:** `Value`.
+
 **Use when:** picking a duration with affordances beyond raw segment typing.
