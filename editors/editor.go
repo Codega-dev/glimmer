@@ -177,6 +177,12 @@ type Editor struct {
 	// adjust it; caret-driven mutations may auto-scroll via revealCaret.
 	offsetY int
 
+	// pendingAnchor is a fragment ScrollToAnchor matched while the layout
+	// cache was empty — a call between Reload/SetSource and the next Layout.
+	// The next Layout applies it once; a further Reload or SetSource drops
+	// it, because it named the old document.
+	pendingAnchor string
+
 	// scrollDragging tracks whether the user is currently dragging the
 	// scrollbar thumb. While true, mouse moves translate to offsetY
 	// changes instead of caret moves.
@@ -525,6 +531,8 @@ func (e *Editor) SetSource(src string) {
 	}
 	first := FirstPosition(doc)
 	e.Selection = Range{Anchor: first, Focus: first}
+	// A remembered anchor scroll named the old document.
+	e.pendingAnchor = ""
 	e.invalidateLayout()
 }
 
@@ -635,6 +643,8 @@ func (e *Editor) Reload(src string) {
 	}
 	first := FirstPosition(doc)
 	e.Selection = Range{Anchor: first, Focus: first}
+	// A remembered anchor scroll named the old document.
+	e.pendingAnchor = ""
 	e.savedBaseline = e.Source()
 	if e.lastDirty {
 		e.lastDirty = false
