@@ -15,6 +15,10 @@ A URL names the **page and the widget, not the full ancestry**:
 
 - `#/<page-id>` — a page.
 - `#/<page-id>/<widget-id>` — a widget on a page.
+- `#/<route>/<rest…>` — a route the app registered with
+  `Router.HandleRoute`, which resolves the rest of the path itself (a ticket
+  id is no widget id). A route **wins over a page with the same id**: a
+  route named like a page hides that page from URLs.
 
 The leading `#` is optional on input and always present on output (hash
 routing — see History below). Segments are widget ids, percent-encoded with
@@ -63,6 +67,31 @@ A host `AppShell` satisfies this with no adapter.
 - `Changed` (`core.Publisher[string]`) publishes once per navigation, never
   on a no-op.
 - `Restore()` reads the browser history once at startup and goes there.
+
+### Routes
+
+Some places are not widgets: `#/tickets/<ticket id>` names a ticket, and the
+view that shows tickets need not be a shell page called `tickets`. The app
+registers a route for it:
+
+```go
+remove := router.HandleRoute("tickets", func(rest []string) error {
+    return openTicket(rest) // rest is ["<ticket id>", …]
+})
+```
+
+`name` is a first path segment. When the first segment of a URL names a
+route, the router calls its handler with the remaining segments —
+percent-decoded, empty segments dropped — and does not look for a page.
+A handler that returns an error makes `Go` return it and records nothing;
+one that returns nil makes the router record the URL as `Current()`, push
+history and publish `Changed`, the same as a page navigation. The recorded
+URL is normalized: `#/`, then each segment escaped with `url.PathEscape`,
+joined by `/`. `Back`, `Forward`, history arrivals and `Restore` reach a
+route the same way, so Back to `#/tickets/<id>` calls the handler again.
+Registering a name again replaces the earlier handler; the returned function
+removes the route, after which the name goes back to the page grammar.
+glimmer registers no route itself.
 
 No reflection, no global widget registry: the page host and `FindByID` are
 the lookup.
@@ -133,11 +162,15 @@ with a route (`#/...`).
 
 ## Links in documents
 
-An editor resolves two kinds of link differently. An in-document anchor — an
-href starting with `#` — never leaves the editor: it scrolls to the heading
-the fragment names. Every other target is classified by `core.ClassifyLink`
-and published to `SubscribeLinkActivated` subscribers, which resolve it
-(external → browser, internal slug / custom scheme → app).
+An editor resolves three kinds of link differently. An app URL — an href
+starting with `#/`, `core.LinkApp` — is published to its
+`SubscribeLinkActivated` subscribers and then opened with `nav.Open`, the way
+`inputs.Link` does, so `#/tickets/<id>` reaches the app's route; it never
+scrolls. An in-document anchor — a `#fragment` that does not start with `/`,
+`core.LinkAnchor` — never leaves the editor: it scrolls to the heading the
+fragment names and is not published. Every other target is classified by
+`core.ClassifyLink` and published to `SubscribeLinkActivated` subscribers,
+which resolve it (external → browser, internal slug / custom scheme → app).
 
 The fragment is matched against heading slugs produced by one rule, GitHub's:
 lower-case the heading text, keep Unicode letters, Unicode digits, `-` and
