@@ -141,11 +141,33 @@ with a route (`#/...`).
 
 ## Links in documents
 
-A link in a document is classified by `core.ClassifyLink`. An app URL (`#/…`) is
-published to the editor's `SubscribeLinkActivated` subscribers as `core.LinkApp`
-and then opened with `nav.Open`, the way `inputs.Link` does; it never scrolls.
-A `#fragment` that does not start with `/` scrolls to the matching heading
-instead and is not published.
+An editor resolves links by `core.ClassifyLink`. An app URL (`#/…`) — an href
+whose fragment starts with `/` — is published to the editor's
+`SubscribeLinkActivated` subscribers as `core.LinkApp` and then opened with
+`nav.Open`, the way `inputs.Link` does; it never scrolls. A `#fragment` that
+does not start with `/` is an in-document anchor: it never leaves the editor
+and scrolls to the heading the fragment names, and is not published.
+
+Every other target is classified by `core.ClassifyLink` and published to
+`SubscribeLinkActivated` subscribers, which resolve it (external → browser,
+internal slug / custom scheme → app).
+
+The fragment is matched against heading slugs produced by one rule, GitHub's:
+lower-case the heading text, keep Unicode letters, Unicode digits, `-` and
+`_`, turn each space into `-`, drop every other character. The same rule
+slugs a fragment, so an anchor written for GitHub matches here. Repeated
+heading text is numbered in document order: the first "Notes" keeps `notes`,
+the second gets `notes-1`, the third `notes-2`. The search covers every
+heading in the document tree, at any depth — inside block quotes and list
+items included.
+
+A host that loads a page with `Reload` (or `SetSource`) and wants to land on
+one of its sections calls `ScrollToAnchor(fragment)` after the load; the
+fragment may carry the leading `#` and is percent-decoded, and the call
+reports whether a heading matched. Called before the editor's next `Layout` —
+while the layout cache is still empty — the request is remembered and
+applied by that layout, once; a further `Reload` or `SetSource` drops it,
+because it named the old document.
 
 ## See also
 

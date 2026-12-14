@@ -16,16 +16,6 @@ import (
 )
 
 
-// pendingAnchor remembers a ScrollToAnchor request that landed while the
-// layout cache was empty, keyed by editor so the out-of-surface Editor
-// struct field is not required.
-type pendingAnchor struct {
-	frag string
-	doc  Node
-}
-
-var pendingAnchors = map[*Editor]pendingAnchor{}
-
 // embedAtPoint reverse-scans the per-frame embed bounds and returns the
 // NodeID of the embed under the bounds-local point local, or "" if no
 // embed sits there. Bounds are populated by RenderCtx.OnPaintEmbed each
@@ -137,7 +127,7 @@ func (e *Editor) ScrollToAnchor(fragment string) bool {
 	}
 	lo, ok := e.layoutCache[node.NodeID()]
 	if !ok {
-		pendingAnchors[e] = pendingAnchor{frag: frag, doc: e.Doc}
+		e.pendingAnchor = frag
 		return true
 	}
 	e.scrollHeadingTo(lo)
@@ -147,15 +137,11 @@ func (e *Editor) ScrollToAnchor(fragment string) bool {
 // applyPendingAnchor applies a scroll requested before the layout existed,
 // once, after populateLayoutCache has given every block an origin.
 func (e *Editor) applyPendingAnchor() {
-	pa, ok := pendingAnchors[e]
-	if !ok {
+	if e.pendingAnchor == "" {
 		return
 	}
-	delete(pendingAnchors, e)
-	if e.Doc != pa.doc {
-		return
-	}
-	frag := pa.frag
+	frag := e.pendingAnchor
+	e.pendingAnchor = ""
 	node := e.findHeadingNode(slugifyHeading(frag))
 	if node == nil {
 		return
