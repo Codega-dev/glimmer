@@ -10,6 +10,7 @@ import (
 
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/dispatch"
+	"github.com/ricochet2200/glimmer/nav"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
 )
@@ -74,21 +75,31 @@ func (e *Editor) updateLinkCursor(local render.Point) {
 }
 
 // activateLink follows a link's href: an in-document anchor scrolls to the
-// matching heading; every other target is classified and published to
-// SubscribeLinkActivated subscribers, which resolve it (external → browser,
-// internal slug / custom scheme → app plugin).
+// matching heading; an app URL ("#/…") is published to SubscribeLinkActivated
+// subscribers and then opened with nav.Open, the way inputs.Link does, and
+// never scrolls; every other target is classified and published to
+// subscribers, which resolve it (external → browser, internal slug / custom
+// scheme → app plugin).
 func (e *Editor) activateLink(href string) {
 	t := core.ClassifyLink(href)
-	if t.Kind == core.LinkAnchor {
+	switch t.Kind {
+	case core.LinkAnchor:
 		e.ScrollToAnchor(t.Href) // best-effort; no-op when no heading matches
+		return
+	case core.LinkApp:
+		e.linkActivatedPub.Publish(t)
+		// Errors (no router, unknown page or route) are ignored: subscribers
+		// have the target already and a link must never fail a click.
+		_ = nav.Open(strings.TrimSpace(t.Href))
 		return
 	}
 	e.linkActivatedPub.Publish(t)
 }
 
 // SubscribeLinkActivated registers fn to receive a LinkTarget whenever a link
-// is followed (anchors excepted — the editor scrolls to those itself). Returns
-// an unsubscribe handle. The host resolves the target.
+// is followed. Anchors never reach subscribers — the editor scrolls to those
+// itself; app URLs ("#/…") do, and the editor then opens them with nav.Open.
+// Returns an unsubscribe handle. The host resolves the target.
 func (e *Editor) SubscribeLinkActivated(fn func(core.LinkTarget)) func() {
 	return e.linkActivatedPub.Subscribe(fn)
 }
