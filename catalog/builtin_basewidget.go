@@ -12,6 +12,12 @@ import (
 // it exists so codegen and round-trip tooling can address core.BaseWidget
 // as a parent type for document roots.
 //
+// The entry's fields are the base properties every widget saves: each Get
+// and Set goes through w.Base(), so it works on any widget, not only on a
+// bare BaseWidget. A host reads these lists as the base properties of
+// every widget. catalog.CommonFields() stays the short list every widget's
+// own property list shows.
+//
 // BaseWidget.Hints (core.SizeHints) is deliberately not listed: hosts edit
 // and save size hints through their layout controls, not as one property.
 
