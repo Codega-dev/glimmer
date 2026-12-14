@@ -7,6 +7,7 @@ import (
 )
 
 func init() {
+	ol := optionListFields(func(w core.Widget) *SelectableList { return w.(*Checkbox).SelectableList }, NewCheckbox("", nil).SelectableList)
 	catalog.Register(catalog.Widget{
 		Name:         "Checkbox",
 		Summary:      "Multi-option checkbox group.",
@@ -39,6 +40,10 @@ func init() {
 				Get: func(w core.Widget) any { return w.(*Checkbox).Options },
 				Set: func(w core.Widget, v any) { w.(*Checkbox).Options = v.([]string) },
 			},
+			ol["Descriptions"],
+			ol["Trailing"],
+			ol["OptionIcons"],
+			ol["SelectedIndex"],
 		},
 		Features: []catalog.FieldSpec{
 			{
@@ -64,6 +69,10 @@ func init() {
 				Get: func(w core.Widget) any { return w.(*Checkbox).StrikeOnComplete },
 				Set: func(w core.Widget, v any) { w.(*Checkbox).SetStrikeOnComplete(v.(bool)) },
 			},
+			ol["Indicator"],
+			ol["Mode"],
+			ol["Orientation"],
+			ol["RequireSelection"],
 		},
 		Style: []catalog.FieldSpec{
 			{
@@ -71,6 +80,9 @@ func init() {
 				Get: func(w core.Widget) any { return w.(*Checkbox).effTextColor() },
 				Set: func(w core.Widget, v any) { w.(*Checkbox).TextColor = v.(theme.ColorValue) },
 			},
+			ol["RowHeightMult"],
+			ol["OptionSpacingMult"],
+			ol["ContentInsetX"],
 		},
 	})
 }
