@@ -56,6 +56,11 @@ that keeps the normal look and hover — used by ComboBox and ColorField). A
 required field's label ends in an asterisk in the Error tone (the disabled tone
 when disabled). `SetReadOnly` / `SetRequired` repaint.
 
+**Layout and composer props** (catalog fields too): `Columns` (natural width in
+characters), `SubmitOnEnter` (multiline Enter submits, Shift+Enter breaks), and
+the Style flags composers set: `ContentInsetX`, `FloatLabel`, `SquareCorners`,
+`StartAdornmentFlush`, `EndAdornmentFlush`.
+
 **Password:** the built-in `Password` variant ([password.md](password.md)) pins `Type=Password` + `RevealToggle` for a masked field with an eye toggle; masked text cannot be copied or cut. The eye is a Small Icon Button in a Small field (16 square) and the Medium one otherwise, so a Small password field with its eye showing stays 24.
 
 **One frame for every field:** `SetContent(w)` / `Content()` hosts a composer's

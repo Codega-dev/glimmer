@@ -30,8 +30,8 @@ simply empty in the designer and at runtime.
 ## Follow end
 
 `SetFollowEnd(true)` / `FollowEnd()` give vertical scrolling a follow-end mode,
-off by default (a behaviour a host sets, so there is no catalog field). While
-on and the view is at the end, growth of the content keeps the view at the end
+off by default; the catalog lists it as the `FollowEnd` feature, saved as
+`w.SetFollowEnd(v)`. While on and the view is at the end, growth of the content keeps the view at the end
 in the same layout pass, never one frame late. Scrolling away from the end
 (wheel, thumb drag, a track click, `ScrollTo`) releases it; scrolling back to
 the end re-engages it; calling `SetFollowEnd(true)` again engages it and goes
