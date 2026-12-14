@@ -185,9 +185,13 @@ declared `FieldString` with a typed `Default` (`Default: []string(nil)`).
 `DecodeFieldValue` already refuses to write such a field from text, so a host
 must look at `Default`'s type before offering a text editor for it.
 
-The `BaseWidget` entry and `CommonFields` (`Visible`) follow the same rule
-through `core.BaseWidget`'s promoted fields and methods: every widget embeds
-it, so `Visible` saves as `w.SetVisible(v)` on every widget.
+The `BaseWidget` entry's fields are the base properties every widget
+saves: they live on `core.BaseWidget`, whose promoted fields and methods
+carry the save access on every widget — `Focusable` saves as
+`w.Focusable = v`, `Shape` as `w.SetShape(v)`. A host reads the entry's
+lists as the base properties of every widget. `CommonFields` stays the
+short list every widget's own property list shows (`Visible`, which saves
+as `w.SetVisible(v)`).
 
 The gate is `catalog-save-access` (see
 [testing-and-conformance.md](testing-and-conformance.md#catalog-save-access-gate));

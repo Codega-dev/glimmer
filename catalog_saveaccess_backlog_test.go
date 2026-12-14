@@ -22,7 +22,6 @@ var catalogSaveAccessBacklog = map[string]string{
 	"Chart.ShowDwell":           "Features: no save access: *charts.Chart has no method SetShowDwell(bool) and no exported field ShowDwell of a type bool is assignable to",
 	"Chart.SquareNodes":         "Style: no save access: *charts.Chart has no method SetSquareNodes(bool) and no exported field SquareNodes of a type bool is assignable to",
 	"Chart.Variant":             "Features: no save access: *charts.Chart has no method SetVariant(string) and no exported field Variant of a type string is assignable to",
-	"Checkbox.Enabled":          "Features: Set and SetEnabled disagree: Get reads different values after each (sample of type bool)",
 	"Chip.Label":                "Fields: no save access: *inputs.Chip has no method SetLabel(string) and no exported field Label of a type string is assignable to",
 	"Diagram.EdgeLabelsOnHover": "Style: no save access: *uml.Diagram has no method SetEdgeLabelsOnHover(bool) and no exported field EdgeLabelsOnHover of a type bool is assignable to",
 	"Diagram.GridSpacing":       "Style: no save access: *uml.Diagram has no method SetGridSpacing(int) and no exported field GridSpacing of a type int is assignable to",
@@ -30,7 +29,6 @@ var catalogSaveAccessBacklog = map[string]string{
 	"FontPicker.FreeSolo":       "Features: no save access: *inputs.FontPicker has no method SetFreeSolo(bool) and no exported field FreeSolo of a type bool is assignable to",
 	"IconDropdown.Selected":     "Features: no save access: *inputs.IconDropdown has no method SetSelected(int) and no exported field Selected of a type int is assignable to",
 	"RuleEditor.Density":        "Fields: no save access: *inputs.RuleEditor has no method SetDensity(string) and no exported field Density of a type string is assignable to",
-	"SelectableList.Enabled":    "Features: Set and SetEnabled disagree: Get reads different values after each (sample of type bool)",
 	"Slider.ValueLabel":         "Features: no save access: *inputs.Slider has no method SetValueLabel(inputs.SliderValueLabelDisplay) and no exported field ValueLabel of a type inputs.SliderValueLabelDisplay is assignable to",
 	"TabView.NonLinear":         "Features: no save access: *inputs.TabView has no method SetNonLinear(bool) and no exported field NonLinear of a type bool is assignable to",
 }

@@ -1,6 +1,8 @@
 package charts
 
 import (
+	"math"
+
 	"github.com/ricochet2200/glimmer/catalog"
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/icons/material"
@@ -275,6 +277,46 @@ func chartFeatureFields() []catalog.FieldSpec {
 				}
 			},
 		},
+		enumField("Y2Scale", "Second value scale", func(c *Chart) any { return c.Y2Scale },
+			func(c *Chart, v any) { c.Y2Scale, _ = v.(ScaleKind); c.haveGeom = false },
+			ScaleLinear,
+			opt(ScaleLinear, "Linear"), opt(ScaleLog, "Log"), opt(ScaleSymlog, "Symlog"),
+			"Scale of the second value axis, read by layers that bind to it."),
+		{
+			Name: "LinThresh", Label: "Linear threshold", Type: catalog.FieldFloat,
+			Default: 1.0, Doc: "Half-width of a symlog axis' linear region, in data units.",
+			Get: func(w core.Widget) any { return ch(w).LinThresh },
+			Set: func(w core.Widget, v any) {
+				if c := ch(w); c != nil {
+					c.LinThresh = asFloat(v, 1)
+					c.haveGeom = false
+				}
+			},
+		},
+		{
+			Name: "YMin", Label: "Value axis minimum", Type: catalog.FieldFloat,
+			Default: math.NaN(), Doc: "Pins the bottom of the value axis; NaN fits the data.",
+			Get: func(w core.Widget) any { return ch(w).YMin },
+			Set: func(w core.Widget, v any) {
+				if c := ch(w); c != nil {
+					c.YMin, _ = v.(float64)
+					c.haveGeom = false
+				}
+			},
+		},
+		{
+			Name: "YMax", Label: "Value axis maximum", Type: catalog.FieldFloat,
+			Default: math.NaN(), Doc: "Pins the top of the value axis; NaN fits the data.",
+			Get: func(w core.Widget) any { return ch(w).YMax },
+			Set: func(w core.Widget, v any) {
+				if c := ch(w); c != nil {
+					c.YMax, _ = v.(float64)
+					c.haveGeom = false
+				}
+			},
+		},
+		spacingField("AxisGapMult", "Axis gap", func(c *Chart) any { return c.AxisGapMult },
+			func(c *Chart, v any) { c.AxisGapMult = asFloat(v, 2); c.haveGeom = false }, 2),
 	}
 }
 
