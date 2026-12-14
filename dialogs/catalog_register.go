@@ -120,7 +120,10 @@ func DialogCatalogFields(dialog func(core.Widget) *Dialog) (fields, features, st
 		Get: func(w core.Widget) any { return dialog(w).MaxWidthPx },
 		Set: func(w core.Widget, v any) { d := dialog(w); d.MaxWidthPx = v.(int); d.Repaint() },
 	})
-	style = append(style, catalog.FieldSpec{
+	// Padding sizes the frame around title, body and actions, a layout
+	// contract, so it is a Feature (and no variant's InspectorFields has to
+	// list it, as a Style spec would).
+	features = append(features, catalog.FieldSpec{
 		Name: "Padding", Label: "Padding", Type: catalog.FieldInt,
 		Default: theme.Active().Tokens.Space(theme.InsetUnitXL),
 		Doc:     "Inset in pixels between the card edge and its title, body and actions.",

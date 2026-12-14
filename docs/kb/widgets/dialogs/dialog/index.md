@@ -71,9 +71,10 @@ via `AddAction`. For an inline (non-modal) status banner, reach for a
 
 Every property a page saves is a catalog field under its Go name (see
 [How a catalog field is saved](../../../glimmer-files-and-catalog.md#how-a-catalog-field-is-saved)):
-`Title` (Fields); `MaxWidthVariant`, `MaxWidthPx`, `Variant`, `Scrollable`,
-`DismissOnBackdropClick`, `FullWidth`, `HideBackdrop` and `BackdropBlur`
-(Features); `Fill`, `BackdropColor` and `Padding` (Style).
+`Title` (Fields); `MaxWidthVariant`, `Variant`, `Scrollable`,
+`DismissOnBackdropClick`, `FullWidth`, `HideBackdrop`, `BackdropBlur`,
+`MaxWidthPx` and `Padding` (Features); `Fill` and `BackdropColor` (Style).
+`Padding` sizes the frame, a layout contract, so it is a Feature.
 `dialogs.DialogCatalogFields(dialog)` returns these lists with every closure
 reading the `*Dialog` through `dialog`, so a widget that embeds a Dialog
 (`files.OpenFileDialog`) lists the same declarations rather than a copy.

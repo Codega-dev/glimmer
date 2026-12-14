@@ -8,7 +8,7 @@ import (
 
 func init() {
 	feFields, feFeatures, feStyle := explorerCatalogFields()
-	ofdFields, ofdFeatures, ofdStyle := openDialogCatalogFields()
+	ofdFields, ofdFeatures := openDialogCatalogFields()
 	catalog.Register(catalog.Widget{
 		Name:        "FileExplorer",
 		Summary:     "Tree-based file system browser.",
@@ -88,6 +88,5 @@ func init() {
 				Set: func(w core.Widget, v any) { w.(*OpenFileDialog).ShowHidden = v.(bool) },
 			},
 		}, ofdFeatures...),
-		Style: ofdStyle,
 	})
 }

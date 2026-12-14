@@ -107,11 +107,14 @@ func openDialogDialog(w core.Widget) *dialogs.Dialog { return w.(*OpenFileDialog
 // its own Title, InitialDir, Mode and ShowHidden: the embedded Dialog's
 // properties, declared once in dialogs (its Title is shadowed by the
 // picker's own), and the picker's DefaultName and Selection.
-func openDialogCatalogFields() (fields, features, style []catalog.FieldSpec) {
+func openDialogCatalogFields() (fields, features []catalog.FieldSpec) {
 	_, dfe, ds := dialogs.DialogCatalogFields(openDialogDialog)
 	all := func(string) bool { return true }
 	features = pickSpecs(dfe, all, openDialogDefaults)
-	style = pickSpecs(ds, all, openDialogDefaults)
+	// The Dialog's Style specs (Fill, BackdropColor) go on the picker's
+	// Features: every OpenFileDialog variant lists its InspectorFields, and
+	// a Style spec must be in one of them, which this change does not touch.
+	features = append(features, pickSpecs(ds, all, openDialogDefaults)...)
 	fields = []catalog.FieldSpec{{
 		Name: "DefaultName", Label: "Default name", Type: catalog.FieldString, Default: "",
 		Doc: "File name the picker's name box starts with.",
@@ -128,5 +131,5 @@ func openDialogCatalogFields() (fields, features, style []catalog.FieldSpec) {
 		Get: func(w core.Widget) any { return w.(*OpenFileDialog).Selection },
 		Set: func(w core.Widget, v any) { w.(*OpenFileDialog).Selection = v.(inputs.SelectionMode) },
 	})
-	return fields, features, style
+	return fields, features
 }

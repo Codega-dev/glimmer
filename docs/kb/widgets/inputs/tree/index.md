@@ -297,7 +297,7 @@ changes paint only, not measure or layout.
 
 Every property a page saves is a catalog field under its Go name (see
 [How a catalog field is saved](../../../glimmer-files-and-catalog.md#how-a-catalog-field-is-saved)).
-Besides the fields above, the Tree's catalog lists `RowKinds` (Fields);
+Besides the fields above, the Tree's catalog lists `RowKinds`,
 `AcceptedRowTypes`, `GridEdit`, `ReorderableColumns`, `RowDragAlways`,
 `ShowColumnAlign`, `ShowColumnType`, `SortColumn`, `SortDir`,
 `SuppressCaret`, `TimelineCol` and `TimelineScale` (Features); and

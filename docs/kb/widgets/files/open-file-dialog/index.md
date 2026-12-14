@@ -62,9 +62,12 @@ must invoke `Dispose()` when removing the dialog; `Close()` is the
 Every property a page saves is a catalog field under its Go name (see
 [How a catalog field is saved](../../../glimmer-files-and-catalog.md#how-a-catalog-field-is-saved)).
 Besides its own `Title`, `InitialDir`, `DefaultName`, `Mode`, `Selection` and
-`ShowHidden`, the picker lists the embedded Dialog's Features and Style from
+`ShowHidden`, the picker lists the embedded Dialog's properties from
 `dialogs.DialogCatalogFields` (`Variant`, `MaxWidthVariant`, `MaxWidthPx`,
 `Scrollable`, `DismissOnBackdropClick`, `FullWidth`, `HideBackdrop`,
-`BackdropBlur`, `Fill`, `BackdropColor`, `Padding`), with the Defaults its
-constructor sets (`Scrollable` and `DismissOnBackdropClick` on, `MaxWidthVariant` SM).
-The Dialog's `Title` is shadowed by the picker's own.
+`BackdropBlur`, `Padding`, `Fill`, `BackdropColor`), all on its Features
+list, with the Defaults its constructor sets (`Scrollable` and
+`DismissOnBackdropClick` on, `MaxWidthVariant` SM). `Fill` and
+`BackdropColor` are Style on Dialog; here they are Features because every
+picker variant lists its `InspectorFields` and a Style spec must appear in
+one. The Dialog's `Title` is shadowed by the picker's own.

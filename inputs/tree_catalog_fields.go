@@ -20,9 +20,11 @@ var sortDirOptions = []catalog.FieldOption{
 	{Value: SortDesc, Label: "Descending"},
 }
 
-// treeNewFields lists the Tree's data properties a saved page writes that
-// were not catalog fields before: the per-depth kind names.
-func treeNewFields(tree func(core.Widget) *Tree) []catalog.FieldSpec {
+// treeNewFeatures lists the Tree's capability and state properties a saved
+// page writes that were not catalog fields before. RowKinds names the kind
+// chip per depth; it is a Feature, as the Tree's Fields are its totals and
+// empty-state captions alone.
+func treeNewFeatures(tree func(core.Widget) *Tree) []catalog.FieldSpec {
 	return []catalog.FieldSpec{
 		{
 			Name: "RowKinds", Label: "Row kinds",
@@ -31,13 +33,6 @@ func treeNewFields(tree func(core.Widget) *Tree) []catalog.FieldSpec {
 			Get: func(w core.Widget) any { return tree(w).RowKinds },
 			Set: func(w core.Widget, v any) { tt := tree(w); tt.RowKinds = v.([]string); tt.Repaint() },
 		},
-	}
-}
-
-// treeNewFeatures lists the Tree's capability and state properties a saved
-// page writes that were not catalog fields before.
-func treeNewFeatures(tree func(core.Widget) *Tree) []catalog.FieldSpec {
-	return []catalog.FieldSpec{
 		{
 			Name: "AcceptedRowTypes", Label: "Accepted row types",
 			Type: catalog.FieldString, Default: []string(nil),

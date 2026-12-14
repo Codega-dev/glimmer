@@ -246,8 +246,7 @@ func treeFieldsFor(tree func(core.Widget) *Tree) []catalog.FieldSpec {
 			Set: func(w core.Widget, v any) { tt := tree(w); tt.TotalsLabel = v.(string); tt.Repaint() },
 		},
 	}
-	out = append(out, emptyFields...)
-	return append(out, treeNewFields(tree)...)
+	return append(out, emptyFields...)
 }
 
 func treeFeaturesFor(tree func(core.Widget) *Tree) []catalog.FieldSpec {
