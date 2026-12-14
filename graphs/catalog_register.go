@@ -33,6 +33,34 @@ func init() {
 				Get: func(w core.Widget) any { return w.(*Graph).Zoom },
 				Set: func(w core.Widget, v any) { w.(*Graph).Zoom = v.(float64) },
 			},
+			{
+				Name: "MinZoom", Label: "Minimum zoom", Type: catalog.FieldFloat, Default: 0.2,
+				Doc: "Lower clamp applied to Zoom.",
+				Get: func(w core.Widget) any { return w.(*Graph).MinZoom },
+				Set: func(w core.Widget, v any) { w.(*Graph).MinZoom = v.(float64) },
+			},
+			{
+				Name: "MaxZoom", Label: "Maximum zoom", Type: catalog.FieldFloat, Default: 4.0,
+				Doc: "Upper clamp applied to Zoom.",
+				Get: func(w core.Widget) any { return w.(*Graph).MaxZoom },
+				Set: func(w core.Widget, v any) { w.(*Graph).MaxZoom = v.(float64) },
+			},
+			{
+				Name: "Strategy", Label: "Arrange strategy", Type: catalog.FieldEnum, Default: ArrangeDagre,
+				Options: []catalog.FieldOption{
+					{Value: ArrangeDagre, Label: "Layered (Dagre)"},
+					{Value: ArrangeHola, Label: "Stress (Hola)"},
+				},
+				Doc: "Node-placement algorithm AutoArrange runs.",
+				Get: func(w core.Widget) any { return w.(*Graph).Strategy },
+				Set: func(w core.Widget, v any) { w.(*Graph).Strategy = v.(ArrangeStrategy) },
+			},
+			{
+				Name: "WaypointsEditable", Label: "Editable waypoints", Type: catalog.FieldBool, Default: false,
+				Doc: "Gates the waypoint gestures on edges.",
+				Get: func(w core.Widget) any { return w.(*Graph).WaypointsEditable },
+				Set: func(w core.Widget, v any) { w.(*Graph).WaypointsEditable = v.(bool) },
+			},
 		},
 		Style: []catalog.FieldSpec{
 			{
