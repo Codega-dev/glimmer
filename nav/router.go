@@ -2,7 +2,6 @@ package nav
 
 import (
 	"errors"
-	"net/url"
 	"strings"
 
 	"github.com/ricochet2200/glimmer/browser"
@@ -39,11 +38,8 @@ const (
 // installed. Build one per shell with New; the app-wide instance lives
 // behind SetDefault/Default.
 //
-// **invariant:** current is always a normalized URL — a Format output, or
-// a route URL in routeURL's form — ("" before the first navigation); back
-// and forward hold normalized URLs only.
-// **invariant:** a URL whose first segment names a registered route is
-// resolved by that route's handler and never by the page grammar.
+// **invariant:** current is always a normalized Format output ("" before
+// the first navigation); back and forward hold normalized URLs only.
 // **invariant:** Changed publishes once per navigation, never on a no-op —
 // an unknown page or widget, or a URL equal to Current, publishes nothing
 // and changes nothing.
@@ -54,7 +50,6 @@ type Router struct {
 	forward   []string
 	changed   core.Publisher[string]
 	inGo      bool
-	routes    map[string]*route
 	hostUnsub func()
 	histUnsub func()
 }
@@ -154,116 +149,6 @@ func Reveal(w core.Widget) {
 	}
 }
 
-// route is one registered HandleRoute handler. The pointer identifies the
-// registration, so the remover of a replaced handler leaves its successor.
-type route struct {
-	fn func(rest []string) error
-}
-
-// HandleRoute registers fn as the resolver for URLs whose first segment is
-// name: `#/<name>/<rest…>`. Go, Back, Forward, history arrivals and Restore
-// call fn with the remaining segments, percent-decoded, empty segments
-// dropped, instead of looking for a page. When fn returns an error the
-// navigation returns it and records nothing; when it returns nil the router
-// records the normalized URL as Current, pushes history and publishes
-// Changed, the same as a page navigation.
-//
-// A route wins over a page with the same id: registering a name that equals
-// a page id hides that page from URLs (shell clicks still select it).
-// Registering a name that is already registered replaces the earlier
-// handler. The returned function removes this registration; it does nothing
-// once a later HandleRoute has replaced it.
-func (r *Router) HandleRoute(name string, fn func(rest []string) error) func() {
-	if r.routes == nil {
-		r.routes = map[string]*route{}
-	}
-	rt := &route{fn: fn}
-	r.routes[name] = rt
-	return func() {
-		if r.routes[name] == rt {
-			delete(r.routes, name)
-		}
-	}
-}
-
-// splitURL returns the percent-decoded, non-empty path segments of an app
-// URL (leading "#" optional, then "/"), or ok=false when url is not one or a
-// segment does not decode.
-func splitURL(raw string) (segs []string, ok bool) {
-	t := strings.TrimPrefix(strings.TrimSpace(raw), "#")
-	if !strings.HasPrefix(t, "/") {
-		return nil, false
-	}
-	for _, seg := range strings.Split(t, "/") {
-		if seg == "" {
-			continue
-		}
-		d, err := url.PathUnescape(seg)
-		if err != nil {
-			return nil, false
-		}
-		if d != "" {
-			segs = append(segs, d)
-		}
-	}
-	return segs, true
-}
-
-// routeURL is the normalized form of a route URL: a leading "#/", each
-// segment escaped with url.PathEscape, joined by "/".
-func routeURL(segs []string) string {
-	esc := make([]string, len(segs))
-	for i, s := range segs {
-		esc[i] = url.PathEscape(s)
-	}
-	return "#/" + strings.Join(esc, "/")
-}
-
-// matchRoute returns the route the first segment of raw names, with the
-// decoded segments, or nil when raw names no registered route.
-func (r *Router) matchRoute(raw string) (*route, []string) {
-	segs, ok := splitURL(raw)
-	if !ok || len(segs) == 0 {
-		return nil, nil
-	}
-	rt := r.routes[segs[0]]
-	if rt == nil {
-		return nil, nil
-	}
-	return rt, segs
-}
-
-// normalize returns the URL raw records as Current: the route form when a
-// route claims it, the page grammar's Format otherwise, "" when it is no
-// app URL.
-func (r *Router) normalize(raw string) string {
-	if _, segs := r.matchRoute(raw); segs != nil {
-		return routeURL(segs)
-	}
-	t, err := Parse(raw)
-	if err != nil {
-		return ""
-	}
-	return Format(t)
-}
-
-// resolve navigates to raw: a registered route first, then the page and
-// widget grammar. Either way an error changes nothing.
-func (r *Router) resolve(raw string, pushStack bool, op historyOp) error {
-	if rt, segs := r.matchRoute(raw); rt != nil {
-		if err := rt.fn(segs[1:]); err != nil {
-			return err
-		}
-		r.setCurrent(routeURL(segs), pushStack, op)
-		return nil
-	}
-	t, err := Parse(raw)
-	if err != nil {
-		return err
-	}
-	return r.navigate(t, pushStack, op)
-}
-
 // navigate validates t fully before mutating anything — an unknown page or
 // widget returns an error and changes nothing, never a "closest" page —
 // then selects the page, reveals and focuses the widget, and records the
@@ -322,15 +207,17 @@ func (r *Router) setCurrent(url string, pushStack bool, op historyOp) {
 // (inactive tabs are searched), reveals it through its ancestors, focuses
 // it when it accepts focus, and pushes history. With only a page it
 // selects the page. An unknown page or widget returns an error and changes
-// nothing. A URL whose first segment names a route registered with
-// HandleRoute goes to that route's handler instead of the page grammar.
+// nothing.
 func (r *Router) Go(url string) error {
-	return r.resolve(url, true, histPush)
+	t, err := Parse(url)
+	if err != nil {
+		return err
+	}
+	return r.navigate(t, true, histPush)
 }
 
 // Current returns the URL of the active page (or of the last revealed
-// widget on it, or the normalized URL of the last route reached), or ""
-// before the first navigation.
+// widget on it), or "" before the first navigation.
 func (r *Router) Current() string { return r.current }
 
 // Back steps to the previous navigation from the router's own stack —
@@ -343,7 +230,11 @@ func (r *Router) Back() bool {
 	url := r.back[len(r.back)-1]
 	r.back = r.back[:len(r.back)-1]
 	r.forward = append(r.forward, r.current)
-	_ = r.resolve(url, false, histReplace)
+	t, err := Parse(url)
+	if err != nil {
+		return true
+	}
+	_ = r.navigate(t, false, histReplace)
 	return true
 }
 
@@ -359,7 +250,11 @@ func (r *Router) Forward() bool {
 	if r.current != "" {
 		r.back = append(r.back, r.current)
 	}
-	_ = r.resolve(url, false, histReplace)
+	t, err := Parse(url)
+	if err != nil {
+		return true
+	}
+	_ = r.navigate(t, false, histReplace)
 	return true
 }
 
@@ -377,7 +272,11 @@ func (r *Router) Restore() {
 	if cur == "" || cur == r.current {
 		return
 	}
-	_ = r.resolve(cur, false, histReplace)
+	t, err := Parse(cur)
+	if err != nil {
+		return
+	}
+	_ = r.navigate(t, false, histReplace)
 }
 
 // onHostPageChanged folds person-driven page changes (shell clicks) into
@@ -398,11 +297,14 @@ func (r *Router) onHostPageChanged(i int) {
 // router without pushing: the browser already travelled, so pushing would
 // fork its chain. Non-route fragments (the sign-in token) are ignored.
 func (r *Router) onBrowserChanged(url string) {
-	norm := r.normalize(url)
-	if norm == "" || norm == r.current {
+	t, err := Parse(url)
+	if err != nil {
 		return
 	}
-	_ = r.resolve(url, false, histReplace)
+	if Format(t) == r.current {
+		return
+	}
+	_ = r.navigate(t, false, histReplace)
 }
 
 var defaultRouter *Router
