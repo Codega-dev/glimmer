@@ -358,6 +358,32 @@ generated code. It has no backlog: a new mismatch must be fixed, not listed.
   `TestValueInputsExemptionsAreLive` fails an exemption whose widget is gone or
   now declares Outputs.
 
+### Catalog set-form gate
+
+Rules: `catalog-set-form`.
+
+**TestCatalogSetFormConformance** (`catalog_setform_conformance_test.go`)
+reads glimmer's catalog statically with `catalog/catalogscan`, which parses
+the `catalog.Register` calls and never runs them. A tool that saves widgets as
+Go source must know which exported setter or field each `FieldSpec.Set`
+writes, so every `Set` closure must take one of these forms, with an exported
+target:
+
+- `func(w core.Widget, v any) { w.(*T).SetX(v.(U)) }`
+- `func(w core.Widget, v any) { w.(*T).X = v.(U) }`
+- either write inside the guard `if u, ok := v.(U); ok { ... }` with `u` as
+  the value. The widget may first be bound (`r := w.(*T)`) and written through
+  `r`, followed only by calls of unexported methods on `r` with no arguments
+  (`r.refresh()`).
+
+Anything else is unrecognized: an unexported target, a conversion or
+computation on `v`, several statements, a closure built by a helper, a
+`FieldSpec` built by a helper call, or a list the reader cannot follow. The
+gate fails for every unrecognized field not in the shrink-only
+`catalogSetFormBacklog` (key `<Widget>.<List>.<Name>`, value the reason).
+`TestCatalogSetFormBacklogIsLive` fails a backlog key whose field is gone or
+now recognized, and `TestCatalogSetFormBacklogFires` proves both checks bite.
+
 ### Glyph gate
 
 Rules: `drawable-glyph`.
