@@ -2,6 +2,7 @@ package nav
 
 import (
 	"errors"
+	"net/url"
 	"strings"
 
 	"github.com/ricochet2200/glimmer/browser"
@@ -33,6 +34,13 @@ const (
 	histReplace
 )
 
+// routeRegistration holds a route handler and a unique id so an unregister
+// handle only removes the registration it was created for.
+type routeRegistration struct {
+	fn func([]string) error
+	id int
+}
+
 // Router navigates a PageHost between app URLs, remembering where it has
 // been for Back/Forward and mirroring into browser history when one is
 // installed. Build one per shell with New; the app-wide instance lives
@@ -52,13 +60,15 @@ type Router struct {
 	inGo      bool
 	hostUnsub func()
 	histUnsub func()
+	routes    map[string]routeRegistration
+	routeSeq  int
 }
 
 // New builds a Router over host. It subscribes to the host's page changes
 // (so person-driven shell clicks update Current and history) and to
 // browser history arrivals (Back/Forward, typed hashes).
 func New(host PageHost) *Router {
-	r := &Router{host: host}
+	r := &Router{host: host, routes: map[string]routeRegistration{}}
 	r.hostUnsub = host.SubscribePageChanged(r.onHostPageChanged)
 	r.histUnsub = browser.SubscribeHistoryChanged(r.onBrowserChanged)
 	return r
@@ -203,12 +213,80 @@ func (r *Router) setCurrent(url string, pushStack bool, op historyOp) {
 	r.changed.Publish(url)
 }
 
+// HandleRoute registers a route whose name is a first path segment, such as
+// "tickets". fn receives the remaining segments, percent-decoded, with empty
+// segments dropped. The returned function removes the route. Registering a
+// name that is already registered replaces the earlier handler. A route name
+// that equals a page id hides that page from URLs.
+func (r *Router) HandleRoute(name string, fn func(rest []string) error) func() {
+	if r.routes == nil {
+		r.routes = map[string]routeRegistration{}
+	}
+	r.routeSeq++
+	reg := routeRegistration{fn: fn, id: r.routeSeq}
+	r.routes[name] = reg
+	return func() {
+		if cur, ok := r.routes[name]; ok && cur.id == reg.id {
+			delete(r.routes, name)
+		}
+	}
+}
+
+// matchRoute reports whether url's first segment names a registered route.
+// On a match it returns the route name, the decoded remaining segments, and
+// the normalized URL form.
+func (r *Router) matchRoute(raw string) (string, []string, string, bool) {
+	t := strings.TrimSpace(raw)
+	t = strings.TrimPrefix(t, "#")
+	if !strings.HasPrefix(t, "/") {
+		return "", nil, "", false
+	}
+	var segs []string
+	for _, seg := range strings.Split(t, "/") {
+		if seg != "" {
+			segs = append(segs, seg)
+		}
+	}
+	if len(segs) == 0 {
+		return "", nil, "", false
+	}
+	name, err := url.PathUnescape(segs[0])
+	if err != nil || name == "" {
+		return "", nil, "", false
+	}
+	reg, ok := r.routes[name]
+	if !ok || reg.fn == nil {
+		return "", nil, "", false
+	}
+	rest := []string{}
+	for _, seg := range segs[1:] {
+		dec, err := url.PathUnescape(seg)
+		if err != nil {
+			return "", nil, "", false
+		}
+		rest = append(rest, dec)
+	}
+	norm := "#/" + url.PathEscape(name)
+	for _, seg := range rest {
+		norm += "/" + url.PathEscape(seg)
+	}
+	return name, rest, norm, true
+}
+
 // Go navigates to url: it selects the page, finds the widget within it
 // (inactive tabs are searched), reveals it through its ancestors, focuses
 // it when it accepts focus, and pushes history. With only a page it
 // selects the page. An unknown page or widget returns an error and changes
 // nothing.
 func (r *Router) Go(url string) error {
+	if name, rest, norm, ok := r.matchRoute(url); ok {
+		fn := r.routes[name].fn
+		if err := fn(rest); err != nil {
+			return err
+		}
+		r.setCurrent(norm, true, histPush)
+		return nil
+	}
 	t, err := Parse(url)
 	if err != nil {
 		return err
@@ -228,6 +306,17 @@ func (r *Router) Back() bool {
 		return false
 	}
 	url := r.back[len(r.back)-1]
+	if name, rest, norm, ok := r.matchRoute(url); ok {
+		// A failing route handler records nothing — the stacks stay put, so
+		// a later Back can retry the same entry once the handler succeeds.
+		if err := r.routes[name].fn(rest); err != nil {
+			return false
+		}
+		r.back = r.back[:len(r.back)-1]
+		r.forward = append(r.forward, r.current)
+		r.setCurrent(norm, false, histReplace)
+		return true
+	}
 	r.back = r.back[:len(r.back)-1]
 	r.forward = append(r.forward, r.current)
 	t, err := Parse(url)
@@ -244,6 +333,19 @@ func (r *Router) Forward() bool {
 		return false
 	}
 	url := r.forward[len(r.forward)-1]
+	if name, rest, norm, ok := r.matchRoute(url); ok {
+		if err := r.routes[name].fn(rest); err != nil {
+			return false
+		}
+		r.forward = r.forward[:len(r.forward)-1]
+		// Travelling forward is a fresh leg from the stack's view: the page we
+		// leave becomes reachable via Back again.
+		if r.current != "" {
+			r.back = append(r.back, r.current)
+		}
+		r.setCurrent(norm, false, histReplace)
+		return true
+	}
 	r.forward = r.forward[:len(r.forward)-1]
 	// Travelling forward is a fresh leg from the stack's view: the page we
 	// leave becomes reachable via Back again.
@@ -272,6 +374,14 @@ func (r *Router) Restore() {
 	if cur == "" || cur == r.current {
 		return
 	}
+	if name, rest, norm, ok := r.matchRoute(cur); ok {
+		fn := r.routes[name].fn
+		if err := fn(rest); err != nil {
+			return
+		}
+		r.setCurrent(norm, false, histReplace)
+		return
+	}
 	t, err := Parse(cur)
 	if err != nil {
 		return
@@ -296,8 +406,21 @@ func (r *Router) onHostPageChanged(i int) {
 // onBrowserChanged folds Back/Forward and typed-hash arrivals into the
 // router without pushing: the browser already travelled, so pushing would
 // fork its chain. Non-route fragments (the sign-in token) are ignored.
-func (r *Router) onBrowserChanged(url string) {
-	t, err := Parse(url)
+func (r *Router) onBrowserChanged(raw string) {
+	if name, rest, norm, ok := r.matchRoute(raw); ok {
+		// Like the page grammar below, an arrival on the URL already current
+		// (our own Push echoes back as a hashchange) must not re-run the
+		// handler.
+		if norm == r.current {
+			return
+		}
+		if err := r.routes[name].fn(rest); err != nil {
+			return
+		}
+		r.setCurrent(norm, false, histReplace)
+		return
+	}
+	t, err := Parse(raw)
 	if err != nil {
 		return
 	}

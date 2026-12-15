@@ -399,7 +399,7 @@ func (tt *Tree) Layout(r render.Rect) {
 			pad := tt.cellPad()
 			align := ColumnAlignLeft
 			if col < len(tt.columns) {
-				align = tt.columns[col].Align
+				align = tt.columns[col].EffectiveAlign()
 			}
 			// An editor cell (TextInput / ComboBox / Autocomplete — any
 			// widget implementing cellInsetEditor) is laid out by

@@ -612,7 +612,7 @@ func (tt *Tree) layoutTotalsCell(lbl *Label, col int) {
 		w = inner.W
 	}
 	x := inner.X
-	switch tt.columns[col].Align {
+	switch tt.columns[col].EffectiveAlign() {
 	case ColumnAlignCenter:
 		x += (inner.W - w) / 2
 	case ColumnAlignRight:
@@ -709,7 +709,7 @@ func (tt *Tree) drawTotalsPlaceholder(target canvas.Surface, tok theme.Tokens, c
 		h = inner.H
 	}
 	x := inner.X
-	switch tt.columns[col].Align {
+	switch tt.columns[col].EffectiveAlign() {
 	case ColumnAlignCenter:
 		x += (inner.W - w) / 2
 	case ColumnAlignRight:

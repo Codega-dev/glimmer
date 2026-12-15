@@ -2,11 +2,15 @@ package editors
 
 import (
 	"image/color"
+	"net/url"
+	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/dispatch"
+	"github.com/ricochet2200/glimmer/nav"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
 )
@@ -71,70 +75,154 @@ func (e *Editor) updateLinkCursor(local render.Point) {
 }
 
 // activateLink follows a link's href: an in-document anchor scrolls to the
-// matching heading; every other target is classified and published to
-// SubscribeLinkActivated subscribers, which resolve it (external → browser,
-// internal slug / custom scheme → app plugin).
+// matching heading; an app URL ("#/…") is published to SubscribeLinkActivated
+// subscribers and then opened with nav.Open, the way inputs.Link does, and
+// never scrolls; every other target is classified and published to
+// subscribers, which resolve it (external → browser, internal slug / custom
+// scheme → app plugin).
 func (e *Editor) activateLink(href string) {
 	t := core.ClassifyLink(href)
-	if t.Kind == core.LinkAnchor {
-		e.scrollToAnchor(t.Href) // best-effort; no-op when no heading matches
+	switch t.Kind {
+	case core.LinkAnchor:
+		e.ScrollToAnchor(t.Href) // best-effort; no-op when no heading matches
+		return
+	case core.LinkApp:
+		e.linkActivatedPub.Publish(t)
+		// Errors (no router, unknown page or route) are ignored: subscribers
+		// have the target already and a link must never fail a click.
+		_ = nav.Open(strings.TrimSpace(t.Href))
 		return
 	}
 	e.linkActivatedPub.Publish(t)
 }
 
 // SubscribeLinkActivated registers fn to receive a LinkTarget whenever a link
-// is followed (anchors excepted — the editor scrolls to those itself). Returns
-// an unsubscribe handle. The host resolves the target.
+// is followed. Anchors never reach subscribers — the editor scrolls to those
+// itself; app URLs ("#/…") do, and the editor then opens them with nav.Open.
+// Returns an unsubscribe handle. The host resolves the target.
 func (e *Editor) SubscribeLinkActivated(fn func(core.LinkTarget)) func() {
 	return e.linkActivatedPub.Subscribe(fn)
 }
 
-// scrollToAnchor scrolls the matching heading to the top of the viewport and
-// reports whether one was found. The fragment is matched against each heading
-// paragraph's GitHub-style slug. No-op (false) when nothing matches.
-func (e *Editor) scrollToAnchor(href string) bool {
-	frag := strings.TrimPrefix(strings.TrimSpace(href), "#")
+// ScrollToAnchor scrolls the document to the heading whose slug matches
+// fragment, with or without a leading "#". The fragment is percent-decoded
+// first — one that does not decode is used as written — and matched against
+// every heading in the document tree, at any depth and in document order,
+// with the same slug rule heading text gets. It reports whether a heading
+// matched; an empty fragment matches nothing.
+//
+// When the matched heading has no layout yet — the call landed right after a
+// Reload or SetSource, before the next Layout — the request is remembered
+// and applied by that Layout, once. A further Reload or SetSource drops a
+// remembered request: it named the old document.
+func (e *Editor) ScrollToAnchor(fragment string) bool {
+	frag := anchorFragment(fragment)
 	if frag == "" {
 		return false
 	}
-	want := slugifyHeading(frag)
-	for _, block := range e.Doc.Children() {
-		para, ok := block.(*ParagraphNode)
+	node := e.findHeadingNode(slugifyHeading(frag))
+	if node == nil {
+		return false
+	}
+	lo, ok := e.layoutCache[node.NodeID()]
+	if !ok {
+		e.pendingAnchor = frag
+		return true
+	}
+	e.scrollHeadingTo(lo)
+	return true
+}
+
+// applyPendingAnchor applies a scroll requested before the layout existed,
+// once, after populateLayoutCache has given every block an origin.
+func (e *Editor) applyPendingAnchor() {
+	if e.pendingAnchor == "" {
+		return
+	}
+	frag := e.pendingAnchor
+	e.pendingAnchor = ""
+	node := e.findHeadingNode(slugifyHeading(frag))
+	if node == nil {
+		return
+	}
+	if lo, ok := e.layoutCache[node.NodeID()]; ok {
+		e.scrollHeadingTo(lo)
+	}
+}
+
+// scrollHeadingTo brings the heading laid out at lo to the top of the
+// viewport — the position an anchor click has always used.
+func (e *Editor) scrollHeadingTo(lo nodeLayout) {
+	e.offsetY = lo.Origin.Y - render.BasicTextHeight
+	e.clampScrollOffset()
+	e.Repaint()
+}
+
+// anchorFragment normalizes an href or host-supplied fragment: the leading
+// "#" and surrounding space are dropped, then the fragment is
+// percent-decoded. One that does not decode is used as written.
+func anchorFragment(s string) string {
+	frag := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(s), "#"))
+	if frag == "" {
+		return ""
+	}
+	if dec, err := url.PathUnescape(frag); err == nil {
+		return dec
+	}
+	return frag
+}
+
+// findHeadingNode returns the heading whose numbered slug equals slug,
+// searching the whole document tree — headings inside block quotes and list
+// items included — in document order. Repeated heading text is numbered
+// GitHub-style: the first keeps the slug, the second gains -1, the third -2.
+func (e *Editor) findHeadingNode(slug string) Node {
+	if e.Doc == nil {
+		return nil
+	}
+	counts := map[string]int{}
+	var found Node
+	walkNodes(e.Doc, func(n Node) bool {
+		if found != nil {
+			return false
+		}
+		para, ok := n.(*ParagraphNode)
 		if !ok {
-			continue
+			return !n.IsLeaf()
 		}
 		if hl, _ := para.Attr("headerLevel").(int); hl <= 0 {
-			continue
+			return !para.IsLeaf()
 		}
 		// Heading text lives in the paragraph's child runs, not on the
 		// ParagraphNode itself — aggregate the leaves before slugifying.
-		if slugifyHeading(blockSourceText(para)) != want {
-			continue
+		base := slugifyHeading(blockSourceText(para))
+		nth := counts[base]
+		counts[base]++
+		if nth > 0 {
+			base += "-" + strconv.Itoa(nth)
 		}
-		lo, ok := e.layoutCache[block.NodeID()]
-		if !ok {
+		if base == slug {
+			found = para
 			return false
 		}
-		e.offsetY = lo.Origin.Y - render.BasicTextHeight
-		e.clampScrollOffset()
-		e.Repaint()
-		return true
-	}
-	return false
+		return !para.IsLeaf()
+	})
+	return found
 }
 
-// slugifyHeading converts heading text (or a fragment) to a GitHub-style
-// anchor slug: lowercased, spaces to hyphens, and any character that isn't a
-// letter, digit, or hyphen dropped.
+// slugifyHeading converts heading text (or a fragment) to GitHub's anchor
+// slug: lowercased, Unicode letters, Unicode digits, "-" and "_" kept, each
+// space turned into a hyphen, every other character dropped. One function
+// produces the slug for headings and for fragments, so an anchor written for
+// GitHub matches here.
 func slugifyHeading(s string) string {
 	var b strings.Builder
 	for _, r := range strings.ToLower(strings.TrimSpace(s)) {
 		switch {
-		case r >= 'a' && r <= 'z', r >= '0' && r <= '9', r == '-':
-			b.WriteRune(r)
 		case r == ' ':
 			b.WriteByte('-')
+		case unicode.IsLetter(r), unicode.IsDigit(r), r == '-', r == '_':
+			b.WriteRune(r)
 		}
 	}
 	return b.String()

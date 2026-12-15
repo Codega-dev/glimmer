@@ -383,7 +383,8 @@ func (t *TextInput) drawBody(layer canvas.Surface, st *render.Style, th *theme.T
 func (t *TextInput) drawMultilineScrollbar(layer canvas.Surface, st *render.Style, th *theme.Theme, fieldTop, totalLines int) {
 	width := th.Tokens.Space(theme.ScrollbarUnits)
 	bodyH := t.fieldHeight(st)
-	trackX := t.Bounds().W - st.Padding.Right
+	_, textRight := t.textContentBounds(st)
+	trackX := textRight + th.Tokens.Space(theme.GapUnitTight)
 	trackTop := fieldTop + t.valuePadTop(st)
 	trackH := bodyH - t.valuePadTop(st) - st.Padding.Bottom
 	if trackH <= 0 {

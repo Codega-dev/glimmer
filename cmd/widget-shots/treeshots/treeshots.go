@@ -2229,7 +2229,7 @@ func shotCellTypes() Shot {
 	return Shot{
 		Name: "tree-celltypes", W: 660, H: 420,
 		Desc:   "Read-only table with CellType number / boolean / date columns; default formatCellText applies — no CellFor override.",
-		Expect: "Qty column: '42', '7.50', '100'. Active column: 'Yes', 'No', 'Yes'. Created column: 'Jan 15, 2024', 'Mar 1, 2024', 'Dec 25, 2024'.",
+		Expect: "Qty column right-aligned, header 'Qty' included: '42', '7.50', '100' share a right edge. Active column: 'Yes', 'No', 'Yes'. Created column: 'Jan 15, 2024', 'Mar 1, 2024', 'Dec 25, 2024'.",
 		Make: func() *inputs.Tree {
 			tt := inputs.NewTree("tree-celltypes")
 			tt.SetColumns([]inputs.TreeColumn{

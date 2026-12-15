@@ -257,8 +257,11 @@ func (e *Editor) completionRect() (x, y, w, h, rows int, ok bool) {
 	anchor := e.pointForPosition(e.completion.AnchorPos)
 	x = anchor.X
 	y = anchor.Y + completionPopupRowHeight() + 1
-	if x+w > e.Bounds().W-st.Padding.Right {
-		x = e.Bounds().W - st.Padding.Right - w
+	// Clamp to the text's right edge — contentWidth carries the scrollbar
+	// gutter while the bar shows, so the popup never sits over the scrollbar.
+	textRight := st.Padding.Left + e.gutterWidth() + e.contentWidth()
+	if x+w > textRight {
+		x = textRight - w
 	}
 	if x < st.Padding.Left {
 		x = st.Padding.Left
