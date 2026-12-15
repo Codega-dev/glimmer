@@ -131,24 +131,6 @@ func init() {
 				Set: func(w core.Widget, v any) { w.(*FAB).Wrap = v.(bool) },
 			},
 			{
-				Name: "BorderColor", Label: "Border color", Type: catalog.FieldColor, Default: theme.ColorValue{},
-				Get: func(w core.Widget) any { return w.(*FAB).BorderColor },
-				Set: func(w core.Widget, v any) {
-					f := w.(*FAB)
-					f.BorderColor = v.(theme.ColorValue)
-					f.invalidateStyleCache()
-				},
-			},
-			{
-				Name: "BorderWidth", Label: "Border width", Type: catalog.FieldDim, Default: theme.DimValue{},
-				Get: func(w core.Widget) any { return w.(*FAB).BorderWidth },
-				Set: func(w core.Widget, v any) {
-					f := w.(*FAB)
-					f.BorderWidth = v.(theme.DimValue)
-					f.invalidateStyleCache()
-				},
-			},
-			{
 				Name: "IconGap", Label: "Icon gap", Type: catalog.FieldInt, Default: 8,
 				Doc: "Overrides the gap between the leading icon and the text; the constructor default is the 8dp grid step.",
 				Get: func(w core.Widget) any { return w.(*FAB).IconGap },
@@ -192,6 +174,24 @@ func init() {
 				Name: "Elevation", Label: "Elevation", Type: catalog.FieldDim, Default: theme.DimValue{},
 				Get: func(w core.Widget) any { return w.(*FAB).effElevation() },
 				Set: func(w core.Widget, v any) { f := w.(*FAB); f.Elevation = v.(theme.DimValue); f.invalidateStyleCache() },
+			},
+			{
+				Name: "BorderColor", Label: "Border color", Type: catalog.FieldColor, Default: theme.ColorValue{},
+				Get: func(w core.Widget) any { return w.(*FAB).BorderColor },
+				Set: func(w core.Widget, v any) {
+					f := w.(*FAB)
+					f.BorderColor = v.(theme.ColorValue)
+					f.invalidateStyleCache()
+				},
+			},
+			{
+				Name: "BorderWidth", Label: "Border width", Type: catalog.FieldDim, Default: theme.DimValue{},
+				Get: func(w core.Widget) any { return w.(*FAB).BorderWidth },
+				Set: func(w core.Widget, v any) {
+					f := w.(*FAB)
+					f.BorderWidth = v.(theme.DimValue)
+					f.invalidateStyleCache()
+				},
 			},
 		},
 	})
