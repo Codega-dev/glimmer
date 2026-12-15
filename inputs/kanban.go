@@ -143,7 +143,7 @@ type KanbanCardMapping struct {
 // the row of lanes scrolls sideways when they do not fit. A lane builds tiles
 // for its first LaneLimit cards and offers "Show N more" for the rest. Tiles
 // and lanes are kept across changes, so a live board keeps its scroll
-// positions and hover state. Clicking a tile selects it; with the board
+// positions and hover state. Clicking a tile selects it (SubscribeCardClicked); with the board
 // focused the arrow keys move the selection, Enter or a double-click
 // activates a card (SubscribeCardActivated) and Esc clears the selection.
 //
@@ -246,6 +246,9 @@ type Kanban struct {
 	Movable  bool
 	selected data.Key
 	selPub   core.Publisher[data.Key]
+	// clickPub fires a card key on every click on its tile, after the click
+	// selected it. Subscribe via SubscribeCardClicked.
+	clickPub core.Publisher[data.Key]
 	// activatePub fires a card key on a double-click on its tile and on
 	// Enter while it is selected. Subscribe via SubscribeCardActivated.
 	activatePub core.Publisher[data.Key]
@@ -584,6 +587,15 @@ func (kb *Kanban) SelectedCardKey() string { return string(kb.selected) }
 // SubscribeSelectedChanged registers fn for selection changes (string keys).
 func (kb *Kanban) SubscribeSelectedChanged(fn func(string)) func() {
 	return kb.selPub.Subscribe(func(k data.Key) { fn(string(k)) })
+}
+
+// SubscribeCardClicked registers fn for clicks on a tile: every completed
+// left click, after it selected the card, including a click on the card that
+// is already selected. A drag, and a selection moved by key, never fire it.
+// fn receives the card key. A double-click fires it once per click and then
+// CardActivated.
+func (kb *Kanban) SubscribeCardClicked(fn func(string)) func() {
+	return kb.clickPub.Subscribe(func(k data.Key) { fn(string(k)) })
 }
 
 // SubscribeCardActivated registers fn for card activation: a double-click on

@@ -235,7 +235,9 @@ reached:
 	ctrl := dnd.NewController()
 	d.AttachDragLayer(ctrl)
 
-	var selected, activated []string
+	var selected, clicked, activated []string
+	unsubClick := kb.SubscribeCardClicked(func(k string) { clicked = append(clicked, k) })
+	defer unsubClick()
 	unsubSel := kb.SubscribeSelectedChanged(func(k string) { selected = append(selected, k) })
 	defer unsubSel()
 	unsubAct := kb.SubscribeCardActivated(func(k string) { activated = append(activated, k) })
@@ -247,12 +249,19 @@ reached:
 	if len(selected) != 1 || selected[0] != "a" {
 		t.Fatalf("click on the icon selected %v, want [a]", selected)
 	}
+	if len(clicked) != 1 || clicked[0] != "a" {
+		t.Fatalf("click on the icon published CardClicked %v, want [a]", clicked)
+	}
 	// A second click right after is a double-click: the card activates.
 	for _, p := range testutil.RunGesture(t, kb, 600, 400, testutil.ClickGesture(mid), nil, d, si) {
 		t.Error(p)
 	}
 	if len(activated) != 1 || activated[0] != "a" {
 		t.Fatalf("double-click on the icon activated %v, want [a]", activated)
+	}
+	// The card was already selected: the click still publishes.
+	if len(clicked) != 2 || len(selected) != 1 {
+		t.Fatalf("second click: clicked %v selected %v, want two clicks and one selection", clicked, selected)
 	}
 	// A press on the icon arms a drag through the production path.
 	sawActive := false
@@ -266,6 +275,9 @@ reached:
 	}
 	if !sawActive {
 		t.Fatal("a drag from the icon never went active")
+	}
+	if len(clicked) != 2 {
+		t.Fatalf("a drag published CardClicked: %v", clicked)
 	}
 }
 

@@ -163,7 +163,7 @@ var catalogSetFormBacklog = map[string]string{
 	"Graph.Style.EdgesVisible":                                "several statements",
 	"Graph.Style.Fill":                                        "several statements",
 	"Graph.Style.GridSpacing":                                 "several statements",
-	"Kanban.Fields.kanban_catalog.go:28":                      "list not statically resolvable",
+	"Kanban.Fields.kanban_catalog.go:29":                      "list not statically resolvable",
 	"Label.Features.IconAbove":                                "several statements",
 	"Label.Fields.EndIconName":                                "several statements",
 	"Label.Fields.IconName":                                   "several statements",

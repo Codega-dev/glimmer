@@ -38,7 +38,10 @@ func (kb *Kanban) buildTile(col KanbanColumn, card KanbanCard) *Card {
 	tile.Selectable = true
 	kb.fillTile(tile, KanbanCard{}, card)
 	key := card.Key
-	tile.SubscribeClicked(func() { kb.selectCard(key) })
+	tile.SubscribeClicked(func() {
+		kb.selectCard(key)
+		kb.clickPub.Publish(key)
+	})
 	tile.OnDoubleClick = func(ev *core.MouseEvent) {
 		kb.activateCard(key)
 		ev.Handled = true
