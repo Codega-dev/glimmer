@@ -200,27 +200,27 @@ func init() {
 		Name:            "Small",
 		Summary:         "Compact circular FAB for dense layouts; pins FABSize to Small.",
 		FieldOverrides:  []catalog.FieldOverride{{Field: "FABSize", Value: theme.FABSizeSmall}},
-		InspectorFields: []string{"FABVariant", "Fill", "TextColor", "Elevation"},
+		InspectorFields: []string{"FABVariant", "Fill", "TextColor", "Elevation", "BorderColor", "BorderWidth"},
 	})
 	catalog.RegisterBuiltinVariant(catalog.Variant{
 		Base:            "FAB",
 		Name:            "Standard",
 		Summary:         "Regular circular FAB, the primary-action default; pins FABSize to Medium.",
 		FieldOverrides:  []catalog.FieldOverride{{Field: "FABSize", Value: theme.FABSizeMedium}},
-		InspectorFields: []string{"FABVariant", "Fill", "TextColor", "Elevation"},
+		InspectorFields: []string{"FABVariant", "Fill", "TextColor", "Elevation", "BorderColor", "BorderWidth"},
 	})
 	catalog.RegisterBuiltinVariant(catalog.Variant{
 		Base:            "FAB",
 		Name:            "Large",
 		Summary:         "Prominent circular FAB for a lone hero action; pins FABSize to Large.",
 		FieldOverrides:  []catalog.FieldOverride{{Field: "FABSize", Value: theme.FABSizeLarge}},
-		InspectorFields: []string{"FABVariant", "Fill", "TextColor", "Elevation"},
+		InspectorFields: []string{"FABVariant", "Fill", "TextColor", "Elevation", "BorderColor", "BorderWidth"},
 	})
 	catalog.RegisterBuiltinVariant(catalog.Variant{
 		Base:            "FAB",
 		Name:            "Extended",
 		Summary:         "Pill FAB with a text label beside the icon once Label is set; sits at the Medium size.",
 		FieldOverrides:  []catalog.FieldOverride{{Field: "FABSize", Value: theme.FABSizeMedium}},
-		InspectorFields: []string{"Label", "FABVariant", "Fill", "TextColor", "Elevation"},
+		InspectorFields: []string{"Label", "FABVariant", "Fill", "TextColor", "Elevation", "BorderColor", "BorderWidth"},
 	})
 }
