@@ -264,9 +264,9 @@ The rules that follow from this:
   them (`BaseWidget.Draw` and `Container.Draw` skip `DrawCachedSelf` and drop
   any held layer), so a chrome-free layout container costs no texture.
 
-`GARNISH_PERF=1` makes the host log, every 10 seconds, how many frames it drew
-and skipped and which widgets marked them, with the call stack that did. An
-idle window should report nearly every frame skipped.
+Running garnish with `--perf` makes the host log, every 10 seconds, how many
+frames it drew and skipped and which widgets marked them, with the call stack
+that did. An idle window should report nearly every frame skipped.
 
 ## Two style slots
 
