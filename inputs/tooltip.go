@@ -589,19 +589,38 @@ func (t *ToolTip) DrawOverlay(s canvas.Surface) {
 	if st.BackgroundColor != nil {
 		bgCol = *st.BackgroundColor
 	}
-	textCol := color.Color(tok.InverseOnSurface)
-	if st.TextColor != nil {
-		textCol = *st.TextColor
-	}
+	textCol := t.textColor(st)
 
 	if t.Arrow && t.parent != nil {
 		drawTooltipArrow(s, r, t.parent.Bounds(), t.Placement, bgCol)
 	}
 
-	y := r.Y + st.Padding.Top + render.UITextBaseline
+	tb := tooltipTextBox(r, st, lines)
+	y := tb.Y + render.UITextBaseline
 	for _, line := range lines {
-		render.DrawUIText(s, line, r.X+st.Padding.Left, y, textCol)
+		render.DrawUIText(s, line, tb.X, y, textCol)
 		y += render.UITextHeight
+	}
+}
+
+// textColor is the plain tooltip's text colour: the style's TextColor, else
+// InverseOnSurface.
+func (t *ToolTip) textColor(st *render.Style) color.RGBA {
+	if st.TextColor != nil {
+		return *st.TextColor
+	}
+	return theme.Active().Tokens.InverseOnSurface
+}
+
+// tooltipTextBox is the rect a plain tooltip's wrapped lines paint in: the
+// card r inset by the style's padding, one UI text line per line. Shared by
+// DrawOverlay and PaintedText.
+func tooltipTextBox(r render.Rect, st *render.Style, lines []string) render.Rect {
+	return render.Rect{
+		X: r.X + st.Padding.Left,
+		Y: r.Y + st.Padding.Top,
+		W: r.W - st.Padding.Left - st.Padding.Right,
+		H: len(lines) * render.UITextHeight,
 	}
 }
 
@@ -838,15 +857,14 @@ func (p *richTooltipPopup) Draw(s canvas.Surface) {
 	render.DrawBackgroundBorder(s, &surfSt, b)
 
 	tok := theme.Active().Tokens
-	x := b.X + st.Padding.Left
-	baseY := b.Y + st.Padding.Top + render.UITextBaseline
+	subhead, body := p.textBoxes()
+	baseY := subhead.Y + render.UITextBaseline
 	for _, l := range p.subheadLines {
-		render.DrawUITextBold(s, l, x, baseY, tok.OnSurface)
+		render.DrawUITextBold(s, l, subhead.X, baseY, tok.OnSurface)
 		baseY += render.UITextHeight
 	}
-	if len(p.subheadLines) > 0 && len(p.bodyLines) > 0 {
-		baseY += tok.Space(theme.GapUnitTight)
-	}
+	x := body.X
+	baseY = body.Y + render.UITextBaseline
 	for _, l := range p.bodyLines {
 		render.DrawUIText(s, l, x, baseY, tok.OnSurfaceVariant)
 		baseY += render.UITextHeight
@@ -887,3 +905,22 @@ const (
 	tooltipPlainMaxPx = 300
 	tooltipRichMaxPx  = 320
 )
+
+// textBoxes returns the rects the rich card's subhead and supporting text
+// paint in: the card inset by its padding, the subhead lines first, then — a
+// tight gap below when both show — the body lines. Shared by Draw and
+// PaintedText.
+func (p *richTooltipPopup) textBoxes() (subhead, body render.Rect) {
+	st := render.StyleOrDefault(p.Style())
+	tok := theme.Active().Tokens
+	b := p.Bounds()
+	x := b.X + st.Padding.Left
+	w := b.W - st.Padding.Left - st.Padding.Right
+	subhead = render.Rect{X: x, Y: b.Y + st.Padding.Top, W: w, H: len(p.subheadLines) * render.UITextHeight}
+	y := subhead.Y + subhead.H
+	if len(p.subheadLines) > 0 && len(p.bodyLines) > 0 {
+		y += tok.Space(theme.GapUnitTight)
+	}
+	body = render.Rect{X: x, Y: y, W: w, H: len(p.bodyLines) * render.UITextHeight}
+	return subhead, body
+}

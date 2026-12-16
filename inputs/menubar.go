@@ -196,14 +196,30 @@ func (mb *MenuBar) surfaceChrome() *render.Style {
 func (mb *MenuBar) Draw(s canvas.Surface) {
 	st := mb.ResolveStyle(mb.surfaceChrome())
 	render.DrawBackgroundBorder(s, st, mb.Bounds())
-	textCol := color.Color(theme.Active().Tokens.OnSurface)
+	textCol := mb.titleColor(st)
+	for i, e := range mb.entries {
+		r := mb.titleRect(i)
+		render.DrawUIText(s, e.title, r.X, r.Y+(r.H-render.UITextHeight)/2+render.UITextBaseline, textCol)
+	}
+}
+
+// titleColor is the colour menu titles paint in: the bar style's TextColor,
+// else OnSurface.
+func (mb *MenuBar) titleColor(st *render.Style) color.RGBA {
 	if st.TextColor != nil {
-		textCol = *st.TextColor
+		return *st.TextColor
 	}
-	x := mb.Bounds().X
-	for _, e := range mb.entries {
-		w := mb.titleWidth(e.title)
-		render.DrawUIText(s, e.title, x+mb.titlePad, mb.Bounds().Y+(mb.rowH-render.UITextHeight)/2+render.UITextBaseline, textCol)
-		x += w
+	return theme.Active().Tokens.OnSurface
+}
+
+// titleRect is the rect entry i's title text paints in: inside its strip slot
+// (titleWidth wide) past the slot's leading pad, one row tall. Draw centres
+// the title in its height. Shared by Draw and PaintedText.
+func (mb *MenuBar) titleRect(i int) render.Rect {
+	b := mb.Bounds()
+	x := b.X
+	for j := 0; j < i; j++ {
+		x += mb.titleWidth(mb.entries[j].title)
 	}
+	return render.Rect{X: x + mb.titlePad, Y: b.Y, W: mb.titleWidth(mb.entries[i].title) - 2*mb.titlePad, H: mb.rowH}
 }

@@ -246,15 +246,12 @@ func (f *FAB) Draw(s canvas.Surface) {
 
 	if f.extended != "" {
 		// Extended FAB: icon flush to leading edge, label text to its right.
-		ix := b.X + fabExtLeadPad()
 		iconH := iconSz
 		iy := b.Y + (b.H-iconH)/2
-		drawIcon(ix, iy)
-		if icon != nil {
-			ix += icon.Bounds().Dx() + fabExtIconGap()
-		}
-		ty := b.Y + (b.H-render.UITextHeight)/2 + render.UITextBaseline
-		render.DrawUIText(s, f.extended, ix, ty, iconCol)
+		drawIcon(b.X+fabExtLeadPad(), iy)
+		tb := f.extendedTextBox(icon)
+		ty := tb.Y + (tb.H-render.UITextHeight)/2 + render.UITextBaseline
+		render.DrawUIText(s, f.extended, tb.X, ty, iconCol)
 	} else {
 		// Circular/rounded-square: icon centered.
 		if icon != nil {
@@ -269,3 +266,16 @@ func fabExtLeadPad() int  { return theme.Active().Tokens.Space(fabExtLeadPadMult
 func fabExtIconGap() int  { return theme.Active().Tokens.Space(fabExtIconGapMult) }
 func fabExtTrailPad() int { return theme.Active().Tokens.Space(fabExtTrailPadMult) }
 func fabExtH() int        { return theme.Active().Tokens.Space(fabExtHMult) }
+
+// extendedTextBox is the rect an extended FAB lays its label out in: from past
+// the leading pad and the icon (when one resolved) to the trailing pad, over
+// the full height. Draw starts the label at its X and centres it vertically;
+// PaintedText reports it.
+func (f *FAB) extendedTextBox(icon image.Image) render.Rect {
+	b := f.Bounds()
+	x := b.X + fabExtLeadPad()
+	if icon != nil {
+		x += icon.Bounds().Dx() + fabExtIconGap()
+	}
+	return render.Rect{X: x, Y: b.Y, W: b.Right() - fabExtTrailPad() - x, H: b.H}
+}

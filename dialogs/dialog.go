@@ -1125,8 +1125,8 @@ func (d *Dialog) drawSurface(s canvas.Surface) {
 		}
 		attr := theme.UIText(theme.UITextStyleTitle)
 		_, ascent := theme.UITextMetrics(theme.UITextStyleTitle)
-		ty := r.Y + dlgTitleTopPad() + ascent
-		render.DrawRichStyledText(s, d.Title, r.X+d.Padding, ty, col, attr)
+		tr := d.titleRect()
+		render.DrawRichStyledText(s, d.Title, tr.X, tr.Y+ascent, col, attr)
 	}
 
 	// Scrollable dividers and scrollbar — only when content overflows (Material 3).
@@ -1213,4 +1213,14 @@ func (d *Dialog) drawBlurredBackdrop(s canvas.Surface) {
 		base.A = uint8(255 * op * frac)
 		s.FillRect(image.Rect(r.X, r.Y, r.X+r.W, r.Y+r.H), base)
 	}
+}
+
+// titleRect is the line box the title paints in: dlgTitleTopPad below the
+// card top, inset by Padding on both sides, one Title-role line tall. Draw
+// sets the baseline at its top plus the role's ascent. Shared by drawSurface
+// and PaintedText.
+func (d *Dialog) titleRect() render.Rect {
+	r := d.Bounds()
+	h, _ := theme.UITextMetrics(theme.UITextStyleTitle)
+	return render.Rect{X: r.X + d.Padding, Y: r.Y + dlgTitleTopPad(), W: r.W - 2*d.Padding, H: h}
 }

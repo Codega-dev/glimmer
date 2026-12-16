@@ -160,7 +160,10 @@ the cards are next replaced by `SetCards` or a full source fetch.
 
 Clicking a tile selects its card (`SelectedChanged`, `SelectedCardKey`) and
 rings the tile; a card held back by the lane limit is never clicked, but
-selecting it expands its lane. A double-click on a tile, or Enter while a card
+selecting it expands its lane. Every click on a tile also publishes the card's
+key on `CardClicked` (`SubscribeCardClicked`), including a click on the card
+that is already selected, so a host can open a card on one click; a drag and a
+selection moved by key do not publish it. A double-click on a tile, or Enter while a card
 is selected, publishes the card's key on `CardActivated`
 (`SubscribeCardActivated`).
 

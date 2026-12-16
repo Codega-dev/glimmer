@@ -137,6 +137,28 @@ func (s *Separator) Draw(surf canvas.Surface) {
 	// With a text label: paint the line in two segments around the label.
 	labelPad := tk.Space(theme.GapUnitDefault) // Material 3 / MUI: 8dp gap between line and text
 	textCol := s.TextColor.Or(separatorText(tk, col))
+	tr := s.textRect()
+	textX, textW := tr.X, tr.W
+	leftSegEnd := textX - labelPad
+	rightSegStart := textX + textW + labelPad
+	if leftSegEnd > lineX {
+		surf.FillRect(image.Rect(lineX, lineY, leftSegEnd, lineY+thickness), col)
+	}
+	if rightSegStart < lineX+lineW {
+		surf.FillRect(image.Rect(rightSegStart, lineY, lineX+lineW, lineY+thickness), col)
+	}
+	textY := tr.Y + (tr.H-render.UITextHeight)/2 + render.UITextBaseline
+	render.DrawUIText(surf, s.Text, textX, textY, textCol)
+}
+
+// textRect is the rect the label paints in: its measured width, placed on the
+// line by TextAlign (Left / Right inset 16px from the line's ends, Center
+// centred) and kept within the line's span, over the full height. Shared by
+// Draw and PaintedText.
+func (s *Separator) textRect() render.Rect {
+	left, right := s.dividerInset()
+	lineX := s.Bounds().X + left
+	lineW := s.Bounds().W - left - right
 	textW := render.MeasureUITextWidth(s.Text)
 	var textX int
 	switch s.TextAlign {
@@ -153,16 +175,7 @@ func (s *Separator) Draw(surf canvas.Surface) {
 	if textX+textW > lineX+lineW {
 		textX = lineX + lineW - textW
 	}
-	leftSegEnd := textX - labelPad
-	rightSegStart := textX + textW + labelPad
-	if leftSegEnd > lineX {
-		surf.FillRect(image.Rect(lineX, lineY, leftSegEnd, lineY+thickness), col)
-	}
-	if rightSegStart < lineX+lineW {
-		surf.FillRect(image.Rect(rightSegStart, lineY, lineX+lineW, lineY+thickness), col)
-	}
-	textY := s.Bounds().Y + (s.Bounds().H-render.UITextHeight)/2 + render.UITextBaseline
-	render.DrawUIText(surf, s.Text, textX, textY, textCol)
+	return render.Rect{X: textX, Y: s.Bounds().Y, W: textW, H: s.Bounds().H}
 }
 
 // separatorLine is the resting line colour: OutlineVariant, falling back to

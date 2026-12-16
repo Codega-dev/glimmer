@@ -560,6 +560,35 @@ to grandfather. `TestWallClockReadsFlags` unit-tests the scan
 (`wallClockReads`) on in-memory sources for every flagged and
 not-flagged case.
 
+### Painted-text gate
+
+Rules: `widget-reports-painted-text`.
+
+A sibling gate, **`TestTextPaintersReportTheirText`**
+(`text_painter_conformance_test.go`, package `glimmer_test`, at the
+repository root, skipped under `-short`), requires every widget that paints
+text itself to implement `core.TextPainter` (see
+[core-widget-model.md](core-widget-model.md#text-a-widget-paints-itself)),
+so a host's page checks can judge that text without drawing. Over the ten
+widget packages together, a widget type (exported or not; widget-ness is
+the composition gate's cross-package fixpoint) is a text painter when one of
+its methods calls a `render.Draw…Text…` function (`DrawUIText`,
+`DrawUITextBold`, `DrawRichStyledText`, …) directly, or calls a package-level
+function of the same package whose body does (one level). A generic receiver
+(`pickerShell[V]`) matches by its base type name. A text painter must declare
+`PaintedText()` itself or embed a type that does (Chip and RecordButton
+inherit Button's, Link inherits Label's). A finding reads
+`<pkg>/<Type>: paints text (<file>:<line> render.<Fn>) but has no
+PaintedText`.
+
+Pre-existing painters sit in `textPainterBacklog`, shrink-only: an entry
+that stops firing fails as stale, and `TestTextPainterBacklogCeiling` fails
+when the backlog grows past `textPainterBacklogCeiling` (the ceiling only
+goes down). `TestTextPainterRuleFixtures` unit-tests the scan
+(`textPainterFindings`) on in-memory sources: flagged direct and one-level
+painters, and unflagged reporters, embedders of a reporter, and non-widget
+structs.
+
 ### CLAUDE.md gate
 
 Rules: `claude-md-pointer`.

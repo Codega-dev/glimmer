@@ -581,29 +581,12 @@ func (s *Slider) Draw(surf canvas.Surface) {
 		if denom == 0 {
 			return
 		}
-		// Reserve trackOffsetY for the value-label bubble row when On.
-		trackOffsetY := 0
-		if s.Orientation == SliderHorizontal && s.ValueLabelDisplay == SliderValueLabelOn {
-			trackOffsetY = render.BasicTextHeight + s.valueBubbleGap()
-		}
-
 		if s.Orientation == SliderVertical {
 			s.drawVertical(layer, activeTrackCol, inactiveTrackCol, handleCol, denom)
 			return
 		}
 
-		trackY := trackOffsetY + (s.Bounds().H-trackOffsetY-s.trackPx())/2
-		// When marks have labels, the labels eat into the bottom, so center
-		// the track in the upper portion of the remaining space.
-		if s.hasLabeledMarks() {
-			usable := s.Bounds().H - trackOffsetY - (render.BasicTextHeight + 4)
-			if usable < s.trackPx() {
-				usable = s.trackPx()
-			}
-			trackY = trackOffsetY + (usable-s.trackPx())/2
-		}
-		trackX := s.handlePx() / 2
-		trackW := s.Bounds().W - s.handlePx()
+		trackX, trackY, trackW := s.horizontalTrack()
 		if trackW <= 0 {
 			return
 		}
@@ -693,10 +676,8 @@ func (s *Slider) drawMarksHorizontal(layer canvas.Surface, trackX, trackY, track
 		dotR := render.Rect{X: x - dotSize/2, Y: trackY + (s.trackPx()-dotSize)/2, W: dotSize, H: dotSize}
 		layer.FillRect(image.Rect(dotR.X, dotR.Y, dotR.X+dotR.W, dotR.Y+dotR.H), dotCol)
 		if m.Label != "" {
-			labelW := render.MeasureUITextWidth(m.Label)
-			lx := x - labelW/2
-			ly := trackY + s.trackPx() + render.BasicTextHeight + 2
-			render.DrawUIText(layer, m.Label, lx, ly, dotCol)
+			lr := s.markLabelRect(m, trackX, trackY, trackW, denom)
+			render.DrawUIText(layer, m.Label, lr.X, lr.Y+render.UITextBaseline, dotCol)
 		}
 	}
 }
@@ -732,12 +713,8 @@ func (s *Slider) drawValueLabel(layer canvas.Surface, trackX, trackW int, denom 
 	for _, v := range values {
 		text := s.formatValue(v)
 		tw := render.MeasureUITextWidth(text)
-		bw := tw + 12
-		bh := render.BasicTextHeight + 4
-		progress := (v - s.Min) / denom
-		cx := trackX + int(float64(trackW)*progress)
-		bx := cx - bw/2
-		by := 0
+		bubble := s.valueBubbleRect(text, v, trackX, trackW, denom)
+		bx, by, bw, bh := bubble.X, bubble.Y, bubble.W, bubble.H
 		render.DrawBackgroundBorder(layer, &render.Style{
 			BackgroundColor: rgba(bubbleCol),
 			BorderRadius:    theme.ShapeRadius(s.Shape(), bw, bh),
@@ -747,3 +724,42 @@ func (s *Slider) drawValueLabel(layer canvas.Surface, trackX, trackW int, denom 
 }
 
 func sliderHorizTrackLength() int { return theme.Active().Tokens.Space(sliderHorizTrackLengthMult) }
+
+// horizontalTrack returns a horizontal slider's track in layer-local
+// coordinates: its left edge, top and length. The value-label bubble row is
+// reserved above it when the label is always On; when marks have labels, the
+// labels eat into the bottom, so the track centres in the upper portion of the
+// remaining space. Shared by Draw and PaintedText.
+func (s *Slider) horizontalTrack() (trackX, trackY, trackW int) {
+	trackOffsetY := 0
+	if s.ValueLabelDisplay == SliderValueLabelOn {
+		trackOffsetY = render.BasicTextHeight + s.valueBubbleGap()
+	}
+	trackY = trackOffsetY + (s.Bounds().H-trackOffsetY-s.trackPx())/2
+	if s.hasLabeledMarks() {
+		usable := s.Bounds().H - trackOffsetY - (render.BasicTextHeight + 4)
+		if usable < s.trackPx() {
+			usable = s.trackPx()
+		}
+		trackY = trackOffsetY + (usable-s.trackPx())/2
+	}
+	return s.handlePx() / 2, trackY, s.Bounds().W - s.handlePx()
+}
+
+// markLabelRect is the layer-local rect mark m's label paints in: its measured
+// width centred under the mark's tick, one UI text line tall below the track.
+func (s *Slider) markLabelRect(m SliderMark, trackX, trackY, trackW int, denom float64) render.Rect {
+	x := trackX + int(float64(trackW)*((m.Value-s.Min)/denom))
+	labelW := render.MeasureUITextWidth(m.Label)
+	baseline := trackY + s.trackPx() + render.BasicTextHeight + 2
+	return render.Rect{X: x - labelW/2, Y: baseline - render.UITextBaseline, W: labelW, H: render.UITextHeight}
+}
+
+// valueBubbleRect is the layer-local value-label bubble for value v showing
+// text: the text's width plus padding, centred over the handle, at the top.
+func (s *Slider) valueBubbleRect(text string, v float64, trackX, trackW int, denom float64) render.Rect {
+	bw := render.MeasureUITextWidth(text) + 12
+	bh := render.BasicTextHeight + 4
+	cx := trackX + int(float64(trackW)*((v-s.Min)/denom))
+	return render.Rect{X: cx - bw/2, Y: 0, W: bw, H: bh}
+}

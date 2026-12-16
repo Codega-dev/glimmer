@@ -20,6 +20,7 @@ func init() {
 		}},
 		Signals: []catalog.SignalEntry{
 			{Name: "SelectedChanged", ParamType: "string"},
+			{Name: "CardClicked", ParamType: "string"},
 			{Name: "CardActivated", ParamType: "string"},
 			{Name: "MoveFailed", ParamType: "KanbanMoveFailure"},
 			emptySignal,

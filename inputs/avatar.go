@@ -322,31 +322,8 @@ func (a *Avatar) Layout(r render.Rect) {
 
 func (a *Avatar) Draw(s canvas.Surface) {
 	tok := theme.Active().Tokens
-	sz := a.effectiveSize()
-	// When the layout shrinks our bounds below the natural avatar size,
-	// scale the painted frame down to fit instead of letting the layer
-	// clip the bottom-right. Favors keeping the whole avatar visible —
-	// content over chrome — at the cost of a smaller initial / icon glyph.
-	if b := a.Bounds(); b.W > 0 && b.W < sz {
-		sz = b.W
-	}
-	if b := a.Bounds(); b.H > 0 && b.H < sz {
-		sz = b.H
-	}
-
 	st := a.Style()
-	// Centre the square frame inside larger bounds (e.g. an AlignStretch row
-	// cell): the layer is bounds-sized, so offset every painted coordinate by
-	// the slack. When the bounds are smaller the shrink-to-fit above already
-	// sized sz down to them and the offsets stay zero.
-	ox, oy := 0, 0
-	if b := a.Bounds(); b.W > sz {
-		ox = (b.W - sz) / 2
-	}
-	if b := a.Bounds(); b.H > sz {
-		oy = (b.H - sz) / 2
-	}
-	ring := a.ringPx(tok, sz)
+	ox, oy, sz, ring := a.frameGeom(tok)
 	a.DrawCachedSelf(s, func(layer canvas.Surface) {
 		// Local copies: the ring below insets them for the inner frame.
 		ox, oy, sz := ox, oy, sz
@@ -373,10 +350,7 @@ func (a *Avatar) Draw(s canvas.Surface) {
 		// (the host-round-trippable override — lets Avatar serve as the
 		// reusable "icon in a coloured frame" badge), then the Fill field, then
 		// the derivation.
-		fillCol := a.Fill.Or(avatarFill(tok, a.Label, a.AutoColorOff))
-		if st != nil && st.BackgroundColor != nil {
-			fillCol = *st.BackgroundColor
-		}
+		fillCol, fg := a.resolvedColors(tok)
 		// The ring, when set, fills the whole shape in the ring colour; the
 		// avatar's own frame and its content then live in the inset inner
 		// frame. With no ring the inner frame is the whole frame, so the
@@ -398,10 +372,6 @@ func (a *Avatar) Draw(s canvas.Surface) {
 		// glyph through the seam. The default contrasts with whatever fill
 		// resolved to, so an overridden frame gets a legible glyph rather
 		// than the default's.
-		fg := a.TextColor.Or(avatarFg(tok, a.Label, a.AutoColorOff, fillCol))
-		if st != nil && st.TextColor != nil {
-			fg = *st.TextColor
-		}
 		if a.Icon != "" && theme.Active().KnownIcon(a.Icon) {
 			iconSz := sz / 2
 			if img := theme.Active().ResolveIcon(a.Icon, iconSz); img != nil {
@@ -443,4 +413,49 @@ func (a *Avatar) Draw(s canvas.Surface) {
 			}
 		}
 	})
+}
+
+// frameGeom returns the avatar's square frame in layer-local coordinates (its
+// offset ox, oy and side sz) and the ring width inset from it. When the layout
+// shrinks the bounds below the natural avatar size, the painted frame scales
+// down to fit instead of letting the layer clip the bottom-right — content over
+// chrome, at the cost of a smaller initial / icon glyph. Inside larger bounds
+// (e.g. an AlignStretch row cell) the frame is centred: the layer is
+// bounds-sized, so every painted coordinate is offset by the slack. Shared by
+// Draw and PaintedText.
+func (a *Avatar) frameGeom(tok theme.Tokens) (ox, oy, sz, ring int) {
+	sz = a.effectiveSize()
+	b := a.Bounds()
+	if b.W > 0 && b.W < sz {
+		sz = b.W
+	}
+	if b.H > 0 && b.H < sz {
+		sz = b.H
+	}
+	if b.W > sz {
+		ox = (b.W - sz) / 2
+	}
+	if b.H > sz {
+		oy = (b.H - sz) / 2
+	}
+	return ox, oy, sz, a.ringPx(tok, sz)
+}
+
+// resolvedColors returns the frame fill and the foreground (initials / icon)
+// colour Draw paints. Fill priority: an explicit Style().BackgroundColor (the
+// host-round-trippable override — lets Avatar serve as the reusable "icon in a
+// coloured frame" badge), then the Fill field, then the derivation. The
+// foreground default contrasts with whatever fill resolved to, so an
+// overridden frame gets a legible glyph rather than the default's.
+func (a *Avatar) resolvedColors(tok theme.Tokens) (fill, fg color.RGBA) {
+	st := a.Style()
+	fill = a.Fill.Or(avatarFill(tok, a.Label, a.AutoColorOff))
+	if st != nil && st.BackgroundColor != nil {
+		fill = *st.BackgroundColor
+	}
+	fg = a.TextColor.Or(avatarFg(tok, a.Label, a.AutoColorOff, fill))
+	if st != nil && st.TextColor != nil {
+		fg = *st.TextColor
+	}
+	return fill, fg
 }
