@@ -256,7 +256,8 @@ func saveAccessSample(fs catalog.FieldSpec, vt reflect.Type, current any) (refle
 // (nil) and does not count toward the struct being set: a func cannot be
 // written in saved page source as a literal sample, and nil funcs compare as
 // deeply equal. A func reached as a whole value — at the top level, or
-// through a slice, pointer or array element — still has no sample.
+// through a slice, pointer or array element — still has no sample. A map
+// sample holds one entry built from a sampled key and element.
 func sampleOf(t reflect.Type, seed, depth int) (reflect.Value, error) {
 	if depth > 8 {
 		return reflect.Value{}, fmt.Errorf("no sample value for %s: nested too deeply", t)
@@ -312,6 +313,17 @@ func sampleOf(t reflect.Type, seed, depth int) (reflect.Value, error) {
 			}
 			v.Index(i).Set(ev)
 		}
+	case reflect.Map:
+		kv, err := sampleOf(t.Key(), seed, depth+1)
+		if err != nil {
+			return reflect.Value{}, err
+		}
+		ev, err := sampleOf(t.Elem(), seed, depth+1)
+		if err != nil {
+			return reflect.Value{}, err
+		}
+		v.Set(reflect.MakeMapWithSize(t, 1))
+		v.SetMapIndex(kv, ev)
 	case reflect.Pointer:
 		ev, err := sampleOf(t.Elem(), seed, depth+1)
 		if err != nil {
@@ -396,18 +408,27 @@ type saveAccessPair struct {
 	Count int
 }
 
+// saveAccessMapHolder is a struct field sample holding a map field.
+type saveAccessMapHolder struct {
+	Values map[string]int
+}
+
 type saveAccessStub struct {
 	*core.BaseWidget
 	saveAccessInner
-	label string
-	size  int
-	pair  saveAccessPair
+	label  string
+	size   int
+	pair   saveAccessPair
+	holder saveAccessMapHolder
 }
 
 func (s *saveAccessStub) SetLabel(v string) { s.label = v }
 func (s *saveAccessStub) SetSize(v int)     { s.size = v * 2 }
 func (s *saveAccessStub) SetPair(v saveAccessPair) {
 	s.pair = v
+}
+func (s *saveAccessStub) SetHolder(v saveAccessMapHolder) {
+	s.holder = v
 }
 
 // TestCatalogSaveAccessFires proves the rule bites on a synthetic widget,
@@ -443,6 +464,11 @@ func TestCatalogSaveAccessFires(t *testing.T) {
 				Get: func(w core.Widget) any { return stub(w).pair },
 				Set: func(w core.Widget, v any) { stub(w).SetPair(v.(saveAccessPair)) },
 			},
+			{ // struct holding a map field, met by a matching setter
+				Name: "Holder", Type: catalog.FieldString, Default: saveAccessMapHolder{},
+				Get: func(w core.Widget) any { return stub(w).holder },
+				Set: func(w core.Widget, v any) { stub(w).SetHolder(v.(saveAccessMapHolder)) },
+			},
 			{ // untyped nil Default
 				Name: "Nothing", Type: catalog.FieldString,
 				Get: func(w core.Widget) any { return nil },
@@ -461,9 +487,9 @@ func TestCatalogSaveAccessFires(t *testing.T) {
 		},
 	}
 	findings, n := catalogSaveAccessFindings([]catalog.Widget{w})
-	// 7 non-func fields plus CommonFields' Visible, which BaseWidget's
+	// 8 non-func fields plus CommonFields' Visible, which BaseWidget's
 	// promoted SetVisible meets.
-	if want := 7 + len(catalog.CommonFields()); n != want {
+	if want := 8 + len(catalog.CommonFields()); n != want {
 		t.Errorf("checked %d fields, want %d", n, want)
 	}
 	for key, frag := range map[string]string{
