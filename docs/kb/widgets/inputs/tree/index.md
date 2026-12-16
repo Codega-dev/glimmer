@@ -303,9 +303,7 @@ Besides the fields above, the Tree's catalog lists `RowKinds`,
 `SuppressCaret`, `TimelineCol`, `TimelineScale` and `GanttOverlay`
 (Features); and `CellPad`, `CellTruncate`, `IndentGuides` and
 `MinimalChrome` (Style). `CellBorder`, `CellBorderColor` and `CellGap` live
-on the `TreeCell` child kind. `GanttOverlayConfig.Critical` is a
-`[]RowKey` (the chain `GanttCriticalPath` returns), not a set, so the
-overlay is a plain value a saved page can write.
+on the `TreeCell` child kind.
 
 `inputs.TreeCatalogFields(tree)` and `inputs.TreeCellSpecs(tree)` return
 these lists with every closure reading the `*Tree` through `tree`, so a

@@ -379,12 +379,13 @@ registered widget with a `New`, and every `FieldSpec` in its `Fields`,
    either path is a finding.
 
 The sample is the other bool, another `Options` entry for a `FieldEnum`, else
-a non-zero value built from the type's shape; an interface, func, map or
+a non-zero value built from the type's shape; an interface, func or
 channel type is a finding. Inside a struct sample an exported func field is
 left nil and does not count toward the struct being set; a func type reached
 as the whole value — at the top level, or through a slice, pointer or array
-element — remains a finding. The test logs how many fields it checked (over
-500) and fails for every finding not in the shrink-only
+element — remains a finding. A map sample holds one sampled entry. The test
+logs how many fields it checked (over 500) and fails for every finding not in
+the shrink-only
 `catalogSaveAccessBacklog` (`catalog_saveaccess_backlog_test.go`, key
 `<Widget>.<Name>`, value the finding).
 `TestCatalogSaveAccessBacklogIsLive` fails a backlog key that names no
