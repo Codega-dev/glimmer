@@ -150,6 +150,19 @@ type Chip struct {
 	// that measure clamps to the current min and would never shrink.
 	floorMinW int
 
+	// shrinkToFit, when true, makes the chip give way in a stretch layout: its
+	// Min.W is not raised to the natural content width (the chip's own floor
+	// stays), and its Max.W tracks the natural content width so it never grows
+	// past its text. Used by the kanban tile's label chips; off everywhere
+	// else. Unexported so the catalog, field schema and consumers never see it.
+	shrinkToFit bool
+	// autoMaxW is the Max.W this chip last pinned itself to in shrinkToFit
+	// mode (its natural content width, floored at Min.W). Measure re-pins a
+	// Max.W that still equals it (after lifting it back to 0 first, so a
+	// relabelled chip follows its new width); a caller's own Max.W that
+	// differs from this value is kept.
+	autoMaxW int
+
 	// styledFor is what applyChipStyles last styled the Button from; an
 	// unchanged key skips the restyle (see applyChipStyles).
 	styledFor chipStyleKey
@@ -484,19 +497,43 @@ func (c *Chip) Measure(cs render.Constraints) render.Size {
 	// A min this chip set itself tracks the content both ways (a dropped ✕
 	// shrinks it): it is lowered back to the prior floor before the natural
 	// measure, which clamps to the current min. A caller's own min is kept.
-	if bw := c.Base(); c.autoMinW > 0 && bw.Hints.Min.W == c.autoMinW {
-		bw.Hints.Min.W = c.floorMinW
-	}
-	natural := c.Button.Measure(render.Constraints{}).W
-	if bw := c.Base(); bw.Hints.Min.W < natural {
-		// Never floor above an explicit Max (a fixed / stretched chip stays
-		// capped — Min must not exceed Max, and that chip opted into clipping
-		// its content to a pinned width). Only widen the min for the common
-		// unbounded chip.
-		if bw.Hints.Max.W == 0 || natural <= bw.Hints.Max.W {
-			c.floorMinW = bw.Hints.Min.W
-			bw.Hints.Min.W = natural
-			c.autoMinW = natural
+	if c.shrinkToFit {
+		// Shrink-to-fit: never raise Min.W to the natural width, so the chip
+		// can give way in a stretch layout; its own floor (Space(6) or a
+		// caller's smaller min) stays in force. Max.W tracks the natural
+		// content width (floored at Min.W) so a stretch layout never grows
+		// the chip past its text; on a relabel the cap follows the new width.
+		// Lift a cap this chip wrote itself before measuring, mirroring the
+		// autoMinW lowering above, so a longer label is not clamped to the
+		// old cap. A caller's own Max.W (one that differs from autoMaxW) is
+		// kept.
+		if bw := c.Base(); c.autoMaxW > 0 && bw.Hints.Max.W == c.autoMaxW {
+			bw.Hints.Max.W = 0
+		}
+		natural := c.Button.Measure(render.Constraints{}).W
+		if bw := c.Base(); bw.Hints.Max.W == 0 || bw.Hints.Max.W == c.autoMaxW {
+			cap := natural
+			if cap < bw.Hints.Min.W {
+				cap = bw.Hints.Min.W
+			}
+			bw.Hints.Max.W = cap
+			c.autoMaxW = cap
+		}
+	} else {
+		if bw := c.Base(); c.autoMinW > 0 && bw.Hints.Min.W == c.autoMinW {
+			bw.Hints.Min.W = c.floorMinW
+		}
+		natural := c.Button.Measure(render.Constraints{}).W
+		if bw := c.Base(); bw.Hints.Min.W < natural {
+			// Never floor above an explicit Max (a fixed / stretched chip stays
+			// capped — Min must not exceed Max, and that chip opted into clipping
+			// its content to a pinned width). Only widen the min for the common
+			// unbounded chip.
+			if bw.Hints.Max.W == 0 || natural <= bw.Hints.Max.W {
+				c.floorMinW = bw.Hints.Min.W
+				bw.Hints.Min.W = natural
+				c.autoMinW = natural
+			}
 		}
 	}
 	sz := c.Button.Measure(cs)

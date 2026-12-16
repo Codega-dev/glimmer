@@ -243,15 +243,15 @@ func (kb *Kanban) cardFieldShown(f KanbanCardField) bool {
 
 // fillBody rebuilds tile's body: a vertical stack of the body row and one
 // bar row per shown value with progress. The body row holds the badge chip,
-// the label chips, the caption — the shown values without progress, their
-// texts joined with " · " in vocabulary order, a Caption label in
-// OnSurfaceVariant that takes the spare width, truncates with an ellipsis
-// and whose hover text lists every shown value as "Label: text", one per
-// line — or a spacer while there is no such text, then the avatars. It is
-// left out when it would hold nothing. A bar row is a linear ProgressBar in
-// the value's tone (kanbanToneProgress) taking the spare width, then the
-// value's text as a caption. A compact board shows neither the caption (the
-// spacer stays) nor the bar rows.
+// the label chips (which give way), the caption — the shown values without
+// progress, their texts joined with " · " in vocabulary order, a Caption
+// label in OnSurfaceVariant that takes the spare width, truncates with an
+// ellipsis and whose hover text lists every shown value as "Label: text",
+// one per line — or a spacer while there is no such text, then the avatars.
+// It is left out when it would hold nothing. A bar row is a linear
+// ProgressBar in the value's tone (kanbanToneProgress) taking the spare
+// width, then the value's text as a caption. A compact board shows neither
+// the caption (the spacer stays) nor the bar rows.
 func (kb *Kanban) fillBody(tile *Card, card KanbanCard) {
 	body := tile.Body()
 	for _, ch := range slices.Clone(body.Children()) {
@@ -285,7 +285,9 @@ func (kb *Kanban) fillBody(tile *Card, card KanbanCard) {
 }
 
 // bodyRow builds a tile's body row (kb.row.<card>): badge, label chips, the
-// field caption or a spacer, avatars, cross-aligned to the centre.
+// field caption or a spacer, avatars, cross-aligned to the centre. The label
+// chips give way (shrink-to-fit, stretch 1) so the badge and avatars keep
+// their size and the caption keeps its ellipsis behaviour.
 func (kb *Kanban) bodyRow(card KanbanCard, texts, tips []string) *Container {
 	tok := theme.Active().Tokens
 	row := NewContainer(kb.ID() + ".row." + string(card.Key))
@@ -299,6 +301,8 @@ func (kb *Kanban) bodyRow(card KanbanCard, texts, tips []string) *Container {
 	for i, lb := range card.Labels {
 		chip := NewChip(kb.ID()+".chip."+string(card.Key)+"."+strconv.Itoa(i), lb)
 		chip.SetChipSize(ChipSizeSmall)
+		chip.shrinkToFit = true
+		chip.SetStretch(1, 0)
 		row.AddChild(chip)
 	}
 	if len(texts) > 0 {

@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/ricochet2200/glimmer/canvas"
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/dispatch"
 	"github.com/ricochet2200/glimmer/dnd"
@@ -423,5 +424,90 @@ func TestKanbanTileHasEvenPadding(t *testing.T) {
 	bottom = bb.Y + bb.H - (badge.Bounds().Y + badge.Bounds().H)
 	if d := top - bottom; d < -1 || d > 1 {
 		t.Fatalf("badged tile padding uneven: top %d above title, bottom %d below the badge", top, bottom)
+	}
+}
+
+func TestKanbanTileLabelsGiveWayAtLaneMinimum(t *testing.T) {
+	kb := boardWithLanes(6)
+	long1 := strings.Repeat("x", 30)
+	long2 := strings.Repeat("y", 30)
+	kb.SetCards([]KanbanCard{{Key: "a", Column: "c0", Title: "A", Badge: "ORB-142  High",
+		Labels: []string{long1, long2}, Assignees: []string{"Ada Lovelace"}}})
+	layoutBoard(kb, 600, 400)
+	minW := theme.Active().Tokens.Space(kanbanLaneMinWidthUnits)
+	lane := kb.laneByKey["c0"]
+	if lane.Bounds().W != minW {
+		t.Fatalf("lane width = %d, want %d", lane.Bounds().W, minW)
+	}
+	s := canvas.NewCPUSurface(600, 400)
+	kb.Draw(s)
+	row, ok := core.FindByID(kb, "kb.row.a").(*Container)
+	if !ok {
+		t.Fatal("no body row kb.row.a")
+	}
+	rb := row.Bounds()
+	for _, ch := range row.Children() {
+		b := ch.Base().Bounds()
+		if b.X < rb.X || b.Right() > rb.Right() || b.Y < rb.Y || b.Bottom() > rb.Bottom() {
+			t.Errorf("child %s %v outside row %v", ch.Base().ID(), b, rb)
+		}
+	}
+	av := core.FindByID(kb, "kb.av.a.0")
+	if av == nil {
+		t.Fatal("kb.av.a.0 not found")
+	}
+	ab := av.Base().Bounds()
+	if ab.X < rb.X || ab.Right() > rb.Right() || ab.Y < rb.Y || ab.Bottom() > rb.Bottom() {
+		t.Errorf("kb.av.a.0 %v outside row %v", ab, rb)
+	}
+
+	chips := []*Chip{}
+	for _, ch := range row.Children() {
+		if c, ok := ch.(*Chip); ok && strings.Contains(c.Base().ID(), ".chip.") {
+			chips = append(chips, c)
+		}
+	}
+	dropped := false
+	for _, c := range chips {
+		if c.Label.overflow.droppedNow() {
+			dropped = true
+			if c.Label.overflow.full != c.Label.Text {
+				t.Errorf("chip %s overflow.full = %q, want %q", c.Base().ID(), c.Label.overflow.full, c.Label.Text)
+			}
+		}
+	}
+	if !dropped {
+		t.Fatal("no label chip dropped")
+	}
+
+	badge, ok := core.FindByID(kb, "kb.badge.a").(*Chip)
+	if !ok {
+		t.Fatal("no badge chip")
+	}
+	naturalBadge := badge.Measure(render.Constraints{}).W
+	if badge.Bounds().W < naturalBadge {
+		t.Errorf("badge width %d < natural %d", badge.Bounds().W, naturalBadge)
+	}
+}
+
+func TestKanbanTileLabelChipsKeepNaturalWidth(t *testing.T) {
+	kb := NewKanban("kb")
+	kb.SetColumns([]KanbanColumn{{Key: "todo", Title: "To Do"}})
+	kb.SetCards([]KanbanCard{{Key: "a", Column: "todo", Title: "A", Badge: "B",
+		Labels: []string{"short1", "short2"}, Assignees: []string{"Ada Lovelace"}}})
+	layoutBoard(kb, 1200, 400)
+	row, ok := core.FindByID(kb, "kb.row.a").(*Container)
+	if !ok {
+		t.Fatal("no body row kb.row.a")
+	}
+	for _, ch := range row.Children() {
+		chip, ok := ch.(*Chip)
+		if !ok || !strings.Contains(chip.Base().ID(), ".chip.") {
+			continue
+		}
+		natural := chip.Measure(render.Constraints{}).W
+		if chip.Bounds().W != natural {
+			t.Errorf("chip %s width %d != natural %d", chip.Base().ID(), chip.Bounds().W, natural)
+		}
 	}
 }

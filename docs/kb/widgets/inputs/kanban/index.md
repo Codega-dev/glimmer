@@ -60,7 +60,8 @@ kb                        the board
   hover raises it further and selection rings it in Primary. It holds a head
   row with the card's `Icon` (when it has one) and then the `Title`, then the
   body: a body row (`kb.row.<card>`, centre-aligned) of the `Badge` as a
-  small chip in the soft pair of the card's `BadgeTone`, the label chips, the
+  small chip in the soft pair of the card's `BadgeTone`, the label chips (which
+  give way), the
   field caption (`kb.fields.<card>`, see [Card fields](#card-fields)) or a
   spacer while it has nothing to say, and the assignee avatars in their own
   Plain container (`Space(1.5)` apart); under it one bar row per shown value
@@ -121,8 +122,10 @@ values, and the board shows the values of the fields that are switched on.
   with " · " in vocabulary order, into one Caption label in
   `OnSurfaceVariant` in the body row, between the label chips and the
   avatars. It takes the row's spare width and truncates with an ellipsis
-  before it reaches the avatars, so on a narrow lane the badge, the chips and
-  the avatars keep their size and the caption gives way. A value with empty
+  before it reaches the avatars, so on a narrow lane the badge and the avatars
+  keep their size; the label chips and the caption give way, ellipsizing with
+  the full text on hover, and the avatars stay inside the tile even at the
+  lane's minimum width. A value with empty
   text adds nothing; with no text to show the spacer stays. The caption's
   hover text lists every shown value with text as "Label: text", one per
   line, so a terse "12m" is never ambiguous.

@@ -1,6 +1,7 @@
 package inputs
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/ricochet2200/glimmer/core"
@@ -142,5 +143,46 @@ func TestChip_DisabledBlocksAllInput(t *testing.T) {
 	c.Base().OnClick(&core.MouseEvent{Button: core.MouseButtonLeft, Pos: render.Point{X: 90, Y: 16}})
 	if clicked != 0 || deleted != 0 {
 		t.Errorf("disabled chip fired: clicked=%d deleted=%d; want 0 / 0", clicked, deleted)
+	}
+}
+
+// TestChipDefaultFloorsMinAtNatural asserts a plain NewChip still floors
+// Hints.Min.W at its natural width, so the default behaviour is unchanged.
+func TestChipDefaultFloorsMinAtNatural(t *testing.T) {
+	installSelectionTheme(t)
+	c := NewChip("c", "a very long label that should floor the min width")
+	sz := c.Measure(render.Constraints{})
+	if c.Base().Hints.Min.W != sz.W {
+		t.Errorf("Min.W = %d, want natural %d", c.Base().Hints.Min.W, sz.W)
+	}
+}
+
+// TestChipShrinkToFit asserts the shrink-to-fit mode tracks Max.W to the
+// natural content width across a relabel and floors Max.W at Min.W.
+func TestChipShrinkToFit(t *testing.T) {
+	installSelectionTheme(t)
+	c := NewChip("c", "short")
+	c.shrinkToFit = true
+	c.Measure(render.Constraints{})
+	shortCap := c.Base().Hints.Max.W
+
+	long := strings.Repeat("x", 40)
+	c.Label.Text = long
+	c.Measure(render.Constraints{})
+	longCap := c.Base().Hints.Max.W
+	if longCap <= shortCap {
+		t.Fatalf("Max.W did not grow on relabel: short=%d long=%d", shortCap, longCap)
+	}
+	plain := NewChip("p", long)
+	natural := plain.Measure(render.Constraints{}).W
+	if longCap < natural {
+		t.Errorf("Max.W = %d, want at least natural %d", longCap, natural)
+	}
+
+	c2 := NewChip("c2", "a")
+	c2.shrinkToFit = true
+	c2.Measure(render.Constraints{})
+	if c2.Base().Hints.Max.W < c2.Base().Hints.Min.W {
+		t.Errorf("Max.W %d < Min.W %d", c2.Base().Hints.Max.W, c2.Base().Hints.Min.W)
 	}
 }
