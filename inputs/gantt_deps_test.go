@@ -1,7 +1,6 @@
 package inputs
 
 import (
-	"reflect"
 	"testing"
 
 	"github.com/ricochet2200/glimmer/canvas"
@@ -14,8 +13,13 @@ func TestGanttCriticalPathLongestChain(t *testing.T) {
 		{From: "a", To: "side"},
 	}
 	crit := GanttCriticalPath(edges)
-	if want := []RowKey{"a", "b", "c"}; !reflect.DeepEqual(crit, want) {
-		t.Errorf("critical path = %v, want %v (side branch excluded)", crit, want)
+	for _, k := range []RowKey{"a", "b", "c"} {
+		if !crit[k] {
+			t.Errorf("chain key %q missing from critical path %v", k, crit)
+		}
+	}
+	if crit["side"] {
+		t.Errorf("side branch %v should not be critical", crit)
 	}
 	if got := GanttCriticalPath(nil); len(got) != 0 {
 		t.Errorf("empty edges critical = %v, want empty", got)
