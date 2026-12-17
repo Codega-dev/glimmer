@@ -4,6 +4,7 @@ import (
 	"errors"
 	"github.com/ricochet2200/glimmer/core"
 	"testing"
+	"time"
 
 	"github.com/ricochet2200/glimmer/render"
 )
@@ -59,20 +60,17 @@ func writableChain(log *writeLog, memberWritable bool) *ChainedSource {
 	}
 }
 
-// syncChain pages a ChainedSource on the caller's goroutine: the real Page
-// fetches on a worker, and a Tree test that reads its caches while a worker
-// writes them would race.
+// syncChain completes each page before Page returns, so a Tree test can read
+// the rows without running frames.
 type syncChain struct{ *ChainedSource }
 
 func (s syncChain) Page(parent RowKey, offset, limit int, done func(Page, error)) {
-	type result struct {
-		p   Page
-		err error
+	finished := false
+	s.ChainedSource.Page(parent, offset, limit, func(p Page, err error) { finished = true; done(p, err) })
+	for !finished {
+		s.Poll()
+		time.Sleep(time.Millisecond)
 	}
-	ch := make(chan result, 1)
-	s.ChainedSource.Page(parent, offset, limit, func(p Page, err error) { ch <- result{p, err} })
-	r := <-ch
-	done(r.p, r.err)
 }
 
 // chainTree binds src to a nesting, insertable tree.
