@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/dispatch"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/testutil"
 )
@@ -13,8 +14,10 @@ func TestStackContainmentAndHits(t *testing.T) {
 	card := testutil.NewFakeLeaf("card", 150, 80)
 	badge := testutil.NewFakeLeaf("badge", 80, 50)
 
-	block.Base().SetStackAlignH(core.StackAlignStart)
-	block.Base().SetStackAlignV(core.StackAlignStart)
+	// block is stretched on both axes (the zero alignment), card is centred,
+	// badge is aligned to the end on both axes.
+	block.Base().SetStackAlignH(core.StackAlignStretch)
+	block.Base().SetStackAlignV(core.StackAlignStretch)
 	card.Base().SetStackAlignH(core.StackAlignCenter)
 	card.Base().SetStackAlignV(core.StackAlignCenter)
 	badge.Base().SetStackAlignH(core.StackAlignEnd)
@@ -24,20 +27,65 @@ func TestStackContainmentAndHits(t *testing.T) {
 	host.SetLayout(NewStackLayout())
 	host.SetChildren([]core.Widget{block, card, badge})
 
-	host.Measure(render.Constraints{MaxW: 300, MaxH: 300})
-	host.Layout(render.Rect{X: 0, Y: 0, W: 300, H: 300})
+	area := render.Rect{X: 0, Y: 0, W: 300, H: 300}
+	host.Measure(render.Constraints{MaxW: area.W, MaxH: area.H})
+	host.Layout(area)
+
+	if got := block.Bounds(); got != area {
+		t.Fatalf("stretched block bounds = %+v, want %+v", got, area)
+	}
+	if got := card.Bounds(); got != (render.Rect{X: 75, Y: 110, W: 150, H: 80}) {
+		t.Fatalf("centred card bounds = %+v, want {75 110 150 80}", got)
+	}
+	if got := badge.Bounds(); got != (render.Rect{X: 220, Y: 250, W: 80, H: 50}) {
+		t.Fatalf("end-aligned badge bounds = %+v, want {220 250 80 50}", got)
+	}
 
 	testutil.AssertBoundsContainment(t, host)
 
-	// Hit over the card should return the card (no error expected).
-	testutil.AssertHitTestProperty(t, host, []render.Point{{X: 160, Y: 140}}, func(w core.Widget, p render.Point) core.Widget {
-		return w
-	})
+	blockPoint := render.Point{X: 50, Y: 50}
+	cardPoint := render.Point{X: 100, Y: 120}
+	badgePoint := render.Point{X: 250, Y: 270}
+	points := []render.Point{blockPoint, cardPoint, badgePoint}
+	testutil.AssertHitTestProperty(t, host, points, dispatch.HitTest)
 
-	// Hit outside should report no error.
-	testutil.AssertHitTestProperty(t, host, []render.Point{{X: 50, Y: 50}}, func(w core.Widget, p render.Point) core.Widget {
-		return w
-	})
+	if hit := dispatch.HitTest(host, cardPoint); hit == nil || hit.ID() != "card" {
+		t.Errorf("HitTest over card = %v, want card", hitID(hit))
+	}
+	if hit := dispatch.HitTest(host, blockPoint); hit == nil || hit.ID() != "block" {
+		t.Errorf("HitTest outside card = %v, want block", hitID(hit))
+	}
+	if hit := dispatch.HitTest(host, badgePoint); hit == nil || hit.ID() != "badge" {
+		t.Errorf("HitTest over badge = %v, want badge", hitID(hit))
+	}
+
+	// An Inert stretched layer added last covers the whole area but is
+	// hit-transparent, so the card underneath still takes the hit.
+	scrim := testutil.NewFakeLeaf("scrim", 100, 100)
+	scrim.Base().SetStackAlignH(core.StackAlignStretch)
+	scrim.Base().SetStackAlignV(core.StackAlignStretch)
+	scrim.Base().Inert = true
+	host.AddChild(scrim)
+	host.Layout(area)
+
+	if got := scrim.Bounds(); got != area {
+		t.Fatalf("stretched inert layer bounds = %+v, want %+v", got, area)
+	}
+	testutil.AssertBoundsContainment(t, host)
+	testutil.AssertHitTestProperty(t, host, points, dispatch.HitTest)
+	if hit := dispatch.HitTest(host, cardPoint); hit == nil || hit.ID() != "card" {
+		t.Errorf("HitTest over card through inert layer = %v, want card", hitID(hit))
+	}
+	if hit := dispatch.HitTest(host, blockPoint); hit == nil || hit.ID() != "block" {
+		t.Errorf("HitTest outside card through inert layer = %v, want block", hitID(hit))
+	}
+}
+
+func hitID(w core.Widget) string {
+	if w == nil {
+		return "nil"
+	}
+	return w.ID()
 }
 
 func TestStackMeasureIsLargestChild(t *testing.T) {

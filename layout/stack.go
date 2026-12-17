@@ -5,9 +5,27 @@ import (
 	"github.com/ricochet2200/glimmer/render"
 )
 
-// StackLayout stacks every visible, non-nil child in the same inner area
-// (the area minus Padding()). On each axis, the child's alignment
+// StackLayout places every visible, non-nil child in the same inner area
+// (the area minus Padding()). On each axis the child's alignment
 // (StackAlignH/StackAlignV) controls its extent and position within that area.
+//
+// Measure measures each visible child with the inner constraints
+// (core.DeductPadding) and returns the per-axis maximum of their sizes plus
+// padding; MinSize is the per-axis maximum of the children's Hints.Min plus
+// padding. With zero children, or only nil or hidden ones, both return the
+// padding alone and Arrange places nothing. A hidden child contributes nothing
+// to Measure or MinSize and gets a zero-size slot at the inner area's origin.
+//
+// On each axis, StackAlignStretch gives the child the inner area's extent,
+// capped at Hints.Max on that axis when it is above zero, placed at the start.
+// StackAlignStart, StackAlignCenter and StackAlignEnd give it its measured
+// extent, placed at the start, centred (slack rounded down) or at the end. A
+// child bigger than the area (by measure, Hints.Min or Hints.Max) is clamped
+// to the area's extent on that axis: containment wins over Hints.Min.
+//
+// Draw order and hit order are child order: the last child is on top and takes
+// a hit at any point it covers, unless it is Inert, in which case the hit goes
+// to what lies below. Hit-testing code is not changed.
 //
 // **invariant:** every child's bounds lie inside the area passed to Arrange.
 type StackLayout struct {
@@ -118,6 +136,9 @@ func (sl *StackLayout) Arrange(children []core.Widget, area render.Rect) {
 		switch alignH {
 		case core.StackAlignStretch:
 			spanW = innerW
+			if hints.Max.W > 0 && spanW > hints.Max.W {
+				spanW = hints.Max.W
+			}
 			offX = 0
 		case core.StackAlignStart:
 			spanW = childSz.W
@@ -129,16 +150,15 @@ func (sl *StackLayout) Arrange(children []core.Widget, area render.Rect) {
 			spanW = childSz.W
 			offX = innerW - childSz.W
 		}
-		// Clamp spanW to child's natural width if somehow larger.
-		if spanW > childSz.W {
-			spanW = childSz.W
-		}
 
 		// Compute vertical extent and offset based on StackAlignV.
 		var offY, spanH int
 		switch alignV {
 		case core.StackAlignStretch:
 			spanH = innerH
+			if hints.Max.H > 0 && spanH > hints.Max.H {
+				spanH = hints.Max.H
+			}
 			offY = 0
 		case core.StackAlignStart:
 			spanH = childSz.H
@@ -149,10 +169,6 @@ func (sl *StackLayout) Arrange(children []core.Widget, area render.Rect) {
 		case core.StackAlignEnd:
 			spanH = childSz.H
 			offY = innerH - childSz.H
-		}
-		// Clamp spanH to child's natural height if somehow larger.
-		if spanH > childSz.H {
-			spanH = childSz.H
 		}
 
 		ch.Layout(render.Rect{
