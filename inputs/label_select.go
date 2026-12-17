@@ -46,6 +46,7 @@ func (l *Label) SetSelectable(b bool) {
 		if !l.editing {
 			l.wireSelectionHandlers()
 		}
+		l.syncLinkRuns()
 		return
 	}
 	// Disabling selection: clear state and handlers.
@@ -62,6 +63,7 @@ func (l *Label) SetSelectable(b bool) {
 	} else {
 		l.unwireSelectionHandlers()
 	}
+	l.syncLinkRuns()
 	l.Repaint()
 }
 
@@ -321,6 +323,10 @@ func (l *Label) wireSelectionHandlers() {
 		l.handleLinkMouseUp(ev)
 	}
 	l.OnKeyDown = func(ev *core.KeyEvent) {
+		l.syncLinkRuns()
+		if l.handleLinkKey(ev) {
+			return
+		}
 		if !ev.Modifiers.Has(core.ModCtrl) {
 			return
 		}
@@ -338,6 +344,8 @@ func (l *Label) wireSelectionHandlers() {
 		}
 	}
 	l.OnFocus = func(ev *core.FocusEvent) {
+		l.syncLinkRuns()
+		l.handleLinkFocus(ev)
 		if !ev.Gained {
 			// Clear selection on blur so stale highlights don't persist
 			// when the user tabs away or clicks somewhere else.

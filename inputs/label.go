@@ -59,8 +59,21 @@ type Label struct {
 	// linkPressRun is the link run armed by a mouse press, stored as run
 	// index+1 so the zero value means "no press armed".
 	linkPressRun int
+	// focusedLinkRun is the link run stop that currently holds the label's
+	// link focus, or -1 when none is focused.
+	focusedLinkRun int
+	// linkInit records that the zero-value focus/press state was seeded.
+	linkInit bool
+	// linkHasFocus records that the label itself currently holds keyboard
+	// focus (so the focused run draws its outline).
+	linkHasFocus bool
 	// linkRunsActive records whether the last sync saw at least one link run.
 	linkRunsActive bool
+	// linkRunsSaved records that link runs changed Focusable / SkipTabStop
+	// and the values to restore when they go away.
+	linkRunsSaved     bool
+	linkRunsPrevFocus bool
+	linkRunsPrevSkip  bool
 	// linkHandlersOwned records that this label installed its own link
 	// handlers (the non-Selectable path) and must remove them when link runs
 	// go away.
