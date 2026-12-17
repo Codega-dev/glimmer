@@ -473,20 +473,16 @@ func renderBackgroundImage(dst canvas.Surface, s *Style, r Rect) {
 	})
 }
 
-// drawFittedImage scales img into area per fit, clipped by dst.
-func drawFittedImage(dst canvas.Surface, img image.Image, area image.Rectangle, fit BackgroundFit) {
+// FittedImageRect returns the rectangle img is painted into when fitted into
+// area per fit: Cover, Contain and Stretch scale img and centre it inside
+// area; BackgroundTile repeats img at its natural size, so there is no single
+// rectangle it is drawn into and FittedImageRect returns the empty one. A
+// degenerate img or area also returns the empty rectangle.
+func FittedImageRect(img image.Image, area image.Rectangle, fit BackgroundFit) image.Rectangle {
 	iw, ih := img.Bounds().Dx(), img.Bounds().Dy()
 	dw, dh := area.Dx(), area.Dy()
-	if iw <= 0 || ih <= 0 || dw <= 0 || dh <= 0 {
-		return
-	}
-	if fit == BackgroundTile {
-		for y := area.Min.Y; y < area.Max.Y; y += ih {
-			for x := area.Min.X; x < area.Max.X; x += iw {
-				dst.DrawImageRect(img, image.Rect(x, y, x+iw, y+ih))
-			}
-		}
-		return
+	if iw <= 0 || ih <= 0 || dw <= 0 || dh <= 0 || fit == BackgroundTile {
+		return image.Rectangle{}
 	}
 	sx := float64(dw) / float64(iw)
 	sy := float64(dh) / float64(ih)
@@ -509,7 +505,25 @@ func drawFittedImage(dst canvas.Surface, img image.Image, area image.Rectangle, 
 	nw, nh := int(float64(iw)*sx), int(float64(ih)*sy)
 	ox := area.Min.X + (dw-nw)/2
 	oy := area.Min.Y + (dh-nh)/2
-	dst.DrawImageRect(img, image.Rect(ox, oy, ox+nw, oy+nh))
+	return image.Rect(ox, oy, ox+nw, oy+nh)
+}
+
+// drawFittedImage scales img into area per fit, clipped by dst.
+func drawFittedImage(dst canvas.Surface, img image.Image, area image.Rectangle, fit BackgroundFit) {
+	iw, ih := img.Bounds().Dx(), img.Bounds().Dy()
+	dw, dh := area.Dx(), area.Dy()
+	if iw <= 0 || ih <= 0 || dw <= 0 || dh <= 0 {
+		return
+	}
+	if fit == BackgroundTile {
+		for y := area.Min.Y; y < area.Max.Y; y += ih {
+			for x := area.Min.X; x < area.Max.X; x += iw {
+				dst.DrawImageRect(img, image.Rect(x, y, x+iw, y+ih))
+			}
+		}
+		return
+	}
+	dst.DrawImageRect(img, FittedImageRect(img, area, fit))
 }
 
 // RuntimeResizeHandleSize is the side length of the SE corner resize handle.
