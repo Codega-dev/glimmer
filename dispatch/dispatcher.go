@@ -70,6 +70,7 @@ type Dispatcher struct {
 	lastClicks   [3]clickRecord
 	pointer      touchPointer
 	touchPan     touchPanState
+	fling        flingState
 	// Layer slots wired by mainwindow. Nil until attached — callers that
 	// fire before MainWindow is created get no-op behaviour (same as the
 	// globalDispatcher == nil guard that existed before the split).
@@ -232,15 +233,38 @@ func (d *Dispatcher) DispatchFrame(root core.Widget) {
 		core.MarkFrameDirty()
 	}
 
+	// Momentum from a pan lift steps once per frame, before this frame's touch
+	// handling, so the lift frame that started it does not step it early. A new
+	// touch stops the fling and is swallowed for its whole life (it delivers no
+	// press, though it can still become a pan); a mouse press stops the fling
+	// and is delivered as usual. The wheel does not stop a fling.
+	stopFlingTouch := false
+	if d.fling.active {
+		if pf.touchPress {
+			d.fling.active = false
+			stopFlingTouch = true
+		} else if anyMouseButtonJustPressed() {
+			d.fling.active = false
+		}
+	}
+	if d.fling.active {
+		d.stepFling()
+	}
+
 	if pf.touchDriven {
 		touchDown := pf.touchPress
 		classifierFrame := false
 		if pf.touchPress {
 			if d.beginTouchClassifier(root, pf.cursor) {
+				d.touchPan.swallowed = stopFlingTouch
+				pf.touchPress = false
+				classifierFrame = true
+			} else if stopFlingTouch {
+				d.touchPan.inert = true
 				pf.touchPress = false
 				classifierFrame = true
 			}
-		} else if d.touchPan.held || d.touchPan.panning {
+		} else if d.touchPan.held || d.touchPan.panning || d.touchPan.inert {
 			d.stepTouchClassifier(root, &pf, mods, when)
 			classifierFrame = true
 		}

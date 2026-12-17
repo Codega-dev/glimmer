@@ -48,6 +48,14 @@ type touchPanState struct {
 	recent      [5]render.Point
 	recentCount int
 	cancelled   bool
+
+	// swallowed marks a touch that stopped a fling: held, it never delivers a
+	// press; if it passes slop along an axis with a scroller it pans as usual.
+	swallowed bool
+	// inert marks a swallowed touch that has no pan to become (it found no
+	// scroller, or passed slop along an axis without one). It suppresses every
+	// event of that touch until the touch lifts or is cancelled.
+	inert bool
 }
 
 // beginTouchClassifier decides whether a primary touch that just went down is
@@ -96,14 +104,24 @@ func (d *Dispatcher) beginTouchClassifier(root core.Widget, down render.ScreenPo
 func (d *Dispatcher) stepTouchClassifier(root core.Widget, pf *pointerFrame, mods core.Modifiers, when time.Time) {
 	tp := &d.touchPan
 	cur := pf.cursor
+	if tp.inert {
+		if pf.touchRelease {
+			tp.inert = false
+		}
+		pf.touchMove = false
+		return
+	}
 	if tp.held {
 		tp.frame++
 		// 1. Lift: a tap delivers the held press at the touch-down point, then
-		// the release and click at the last position.
+		// the release and click at the last position. A swallowed touch
+		// delivers nothing.
 		if pf.touchRelease && !pf.touchCancel {
 			tp.held = false
-			d.deliverHeldPress(root, cur, mods, when, false)
-			d.handleMouseUpKind(root, core.MouseButtonLeft, pf.releasePos, mods, when, core.PointerTouch)
+			if !tp.swallowed {
+				d.deliverHeldPress(root, cur, mods, when, false)
+				d.handleMouseUpKind(root, core.MouseButtonLeft, pf.releasePos, mods, when, core.PointerTouch)
+			}
 			pf.touchMove = false
 			return
 		}
@@ -125,14 +143,21 @@ func (d *Dispatcher) stepTouchClassifier(root core.Widget, pf *pointerFrame, mod
 			}
 			if chosen.w == nil {
 				// The dominant axis has no scroller: deliver the held press
-				// and continue as a pointer drag.
+				// and continue as a pointer drag. A swallowed touch delivers
+				// nothing and stays inert for its whole life.
 				tp.held = false
+				if tp.swallowed {
+					tp.inert = true
+					pf.touchMove = false
+					return
+				}
 				d.deliverHeldPress(root, cur, mods, when, true)
 				pf.touchMove = false
 				return
 			}
 			tp.held = false
 			tp.panning = true
+			tp.swallowed = false
 			tp.horizontal = horizontal
 			tp.scroller = chosen.s
 			tp.scrollWidget = chosen.w
@@ -144,8 +169,13 @@ func (d *Dispatcher) stepTouchClassifier(root core.Widget, pf *pointerFrame, mod
 			pf.touchMove = false
 			return
 		}
-		// 4. Held long enough without passing slop.
+		// 4. Held long enough without passing slop. A swallowed touch delivers
+		// nothing but stays held so a later move past slop can still pan.
 		if tp.frame >= TouchHoldFrames {
+			if tp.swallowed {
+				pf.touchMove = false
+				return
+			}
 			tp.held = false
 			d.deliverHeldPress(root, cur, mods, when, true)
 			pf.touchMove = false
@@ -157,11 +187,16 @@ func (d *Dispatcher) stepTouchClassifier(root core.Widget, pf *pointerFrame, mod
 	if tp.panning {
 		if pf.touchRelease {
 			// A lift or cancel ends the pan where it is: no press, no click.
-			tp.record(render.Point{})
+			// A lift starts momentum from the pan's recorded deltas; a cancel
+			// starts no fling.
+			tp.panning = false
+			tp.swallowed = false
 			if pf.touchCancel {
 				tp.cancelled = true
+			} else {
+				vx, vy := tp.flingVelocity()
+				d.startFling(vx, vy, tp.scrollChain())
 			}
-			tp.panning = false
 			pf.touchMove = false
 			return
 		}
@@ -216,40 +251,8 @@ func (tp *touchPanState) record(delta render.Point) {
 // applyPanDelta applies one frame's finger delta to the chosen scroller with
 // the axis lock and outward chaining the wheel uses.
 func (d *Dispatcher) applyPanDelta(delta render.Point) {
-	tp := &d.touchPan
-	if tp.locked {
-		if tp.horizontal {
-			delta.Y = 0
-		} else {
-			delta.X = 0
-		}
-	}
-	if delta.X == 0 && delta.Y == 0 {
-		return
-	}
 	// Content follows the finger: a finger moving down by d asks for offset -d.
-	restX, restY := tp.scroller.ScrollBy(-delta.X, -delta.Y)
-	for w := tp.scrollWidget.Parent(); w != nil && (restX != 0 || restY != 0); w = w.Parent() {
-		if tp.locked {
-			if tp.horizontal {
-				restY = 0
-			} else {
-				restX = 0
-			}
-			if restX == 0 && restY == 0 {
-				return
-			}
-		}
-		s, ok := w.(core.Scroller)
-		if !ok {
-			continue
-		}
-		at := cursorInWidgetSpace(w, tp.down)
-		if !s.CanScroll(at, restX, restY) {
-			continue
-		}
-		restX, restY = s.ScrollBy(restX, restY)
-	}
+	d.touchPan.scrollChain().apply(-delta.X, -delta.Y)
 }
 
 func absInt(v int) int {

@@ -1,8 +1,13 @@
 package inputs
 
 import (
+	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/render"
 )
+
+// TabView is a touch-scroll target: the dispatcher's pan classifier finds it
+// through core.Scroller, and the strip answers only for touches on itself.
+var _ core.Scroller = (*TabView)(nil)
 
 // scrollStep is one click/wheel of strip travel: the active tab's extent
 // along the scroll axis when measured (width horizontal, height vertical),
@@ -227,3 +232,81 @@ func (tv *TabView) ScrollsX() bool { return tv.stripMaxScroll > 0 }
 
 // ScrollsY reports whether the vertical rail overflows and pans (see ScrollsX).
 func (tv *TabView) ScrollsY() bool { return tv.stripMaxScrollY > 0 }
+
+// inStrip reports whether at lies on the scrollable strip: the top
+// StripHeight rows of a horizontal strip, or the rail column of a vertical
+// one. It mirrors the region tests OnWheel uses, so the touch pan and the
+// wheel agree on what the strip owns.
+func (tv *TabView) inStrip(at render.Point) bool {
+	b := tv.Bounds()
+	if tv.Vertical {
+		return at.X >= b.X && at.X < b.X+tv.effectiveRailWidth() &&
+			at.Y >= b.Y && at.Y < b.Bottom()
+	}
+	return at.Y >= b.Y && at.Y < b.Y+tv.StripHeight
+}
+
+// ScrollBy implements core.Scroller: a horizontal strip applies dx to
+// scrollX and a vertical rail applies dy to scrollY, then relayouts and
+// repaints exactly as the wheel handler does. Layout clamps the offset into
+// [0, max], so the clamp's remainder is returned for an enclosing scroller to
+// take. The strip never moves on its other axis, so that component is always
+// returned unapplied. ScrollBy(0, 0) changes nothing.
+func (tv *TabView) ScrollBy(dx, dy int) (restX, restY int) {
+	if dx == 0 && dy == 0 {
+		return 0, 0
+	}
+	if tv.Vertical {
+		if dy == 0 {
+			return dx, 0
+		}
+		before := tv.scrollY
+		tv.scrollY += dy
+		tv.Layout(tv.Bounds())
+		tv.Repaint()
+		return dx, dy - (tv.scrollY - before)
+	}
+	if dx == 0 {
+		return 0, dy
+	}
+	before := tv.scrollX
+	tv.scrollX += dx
+	tv.Layout(tv.Bounds())
+	tv.Repaint()
+	return dx - (tv.scrollX - before), dy
+}
+
+// CanScroll implements core.Scroller: true only when at is on the strip (the
+// rail column for a vertical TabView) and the overflowing strip can still
+// move in the requested direction. A touch in the tab body never pans the
+// strip, and CanScroll(at, 0, 0) is false.
+func (tv *TabView) CanScroll(at render.Point, dx, dy int) bool {
+	if dx == 0 && dy == 0 {
+		return false
+	}
+	if !tv.inStrip(at) {
+		return false
+	}
+	if tv.Vertical {
+		if tv.stripMaxScrollY <= 0 {
+			return false
+		}
+		switch {
+		case dy > 0:
+			return tv.scrollY < tv.stripMaxScrollY
+		case dy < 0:
+			return tv.scrollY > 0
+		}
+		return false
+	}
+	if tv.stripMaxScroll <= 0 {
+		return false
+	}
+	switch {
+	case dx > 0:
+		return tv.scrollX < tv.stripMaxScroll
+	case dx < 0:
+		return tv.scrollX > 0
+	}
+	return false
+}
