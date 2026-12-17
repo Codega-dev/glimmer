@@ -237,22 +237,99 @@ func prefixBlockquote(inner string) string {
 	return b.String()
 }
 
+// inlineMode selects how the inline writer spells a hard break.
+type inlineMode int
+
+const (
+	// inlineParagraph writes a hard break as a backslash followed by a
+	// newline, the canonical GLFM form.
+	inlineParagraph inlineMode = iota
+	// inlineSingleLine writes a hard break as a single space; H3-H6
+	// cannot hold a line break.
+	inlineSingleLine
+)
+
+// inlineState carries the block's inline mode and the output offsets of
+// the hard breaks written so far. Offsets record the start of the line
+// after each break; serializeInline's line-start pass visits them.
+type inlineState struct {
+	mode   inlineMode
+	breaks []int
+}
+
+// writeBreak writes one hard break into b and records where the next line
+// starts in inlineParagraph mode.
+func (st *inlineState) writeBreak(b *strings.Builder) {
+	if st.mode == inlineSingleLine {
+		b.WriteByte(' ')
+		return
+	}
+	b.WriteString("\\\n")
+	st.breaks = append(st.breaks, b.Len())
+}
+
+func flatListMarker(lt string) string {
+	switch lt {
+	case "bullet":
+		return "- "
+	case "ordered":
+		return "1. "
+	}
+	return ""
+}
+
 // serializeParagraphGLFM writes one flat block — heading hashes, flat-list
 // marker, then its inline body — the shape the editor creates directly.
 func serializeParagraphGLFM(block Node, b *strings.Builder) {
-	if hl, _ := block.Attr("headerLevel").(int); hl > 0 {
+	hl, _ := block.Attr("headerLevel").(int)
+	lt, _ := block.Attr("listType").(string)
+
+	if hl == 1 || hl == 2 {
+		var body strings.Builder
+		serializeInline(block, &body, inlineParagraph)
+		s := body.String()
+		if strings.Contains(s, "\n") {
+			// A setext heading is the only heading form goldmark reads a
+			// hard break from; ATX cannot hold one.
+			b.WriteString(s)
+			b.WriteByte('\n')
+			if hl == 1 {
+				b.WriteString("===")
+			} else {
+				b.WriteString("---")
+			}
+			return
+		}
+		for k := 0; k < hl; k++ {
+			b.WriteByte('#')
+		}
+		b.WriteByte(' ')
+		if marker := flatListMarker(lt); marker != "" {
+			b.WriteString(hangIndent(marker, s))
+		} else {
+			b.WriteString(s)
+		}
+		return
+	}
+	if hl > 2 {
 		for k := 0; k < hl && k < 6; k++ {
 			b.WriteByte('#')
 		}
 		b.WriteByte(' ')
-	}
-	if lt, _ := block.Attr("listType").(string); lt != "" {
-		switch lt {
-		case "bullet":
-			b.WriteString("- ")
-		case "ordered":
-			b.WriteString("1. ")
+		if marker := flatListMarker(lt); marker != "" {
+			var body strings.Builder
+			serializeInline(block, &body, inlineSingleLine)
+			b.WriteString(hangIndent(marker, body.String()))
+		} else {
+			serializeInline(block, b, inlineSingleLine)
 		}
+		return
+	}
+	if marker := flatListMarker(lt); marker != "" {
+		var body strings.Builder
+		serializeInline(block, &body, inlineParagraph)
+		b.WriteString(hangIndent(marker, body.String()))
+		return
 	}
 	serializeBlockBody(block, b)
 }
@@ -285,41 +362,11 @@ type emphRun struct {
 	marks inlineMarks
 	text  string
 	raw   bool
+	brk   bool
 }
 
-// emphasisRun reports a text leaf's emphasis marks, and whether the leaf
-// belongs to an emphasis group at all. Embeds, code spans, links and empty
-// runs do not: their delimiters bracket exactly one span each, so two
-// adjacent code spans must stay two rather than collapsing into one.
-func emphasisRun(n Node) (inlineMarks, bool) {
-	if eb, isEmbed := n.(*EmbedNode); isEmbed {
-		if eb.Kind() != "raw" {
-			return 0, false
-		}
-		if url, _ := n.Attr("linkURL").(string); url != "" {
-			return 0, false
-		}
-		var m inlineMarks
-		if v, _ := n.Attr("strike").(bool); v {
-			m |= markStrike
-		}
-		if v, _ := n.Attr("bold").(bool); v {
-			m |= markBold
-		}
-		if v, _ := n.Attr("italic").(bool); v {
-			m |= markItalic
-		}
-		return m, true
-	}
-	if !n.IsLeaf() || n.Text() == "" {
-		return 0, false
-	}
-	if url, _ := n.Attr("linkURL").(string); url != "" {
-		return 0, false
-	}
-	if code, _ := n.Attr("code").(bool); code {
-		return 0, false
-	}
+// leafMarks extracts the emphasis marks stamped on a leaf.
+func leafMarks(n Node) inlineMarks {
 	var m inlineMarks
 	if v, _ := n.Attr("strike").(bool); v {
 		m |= markStrike
@@ -330,7 +377,70 @@ func emphasisRun(n Node) (inlineMarks, bool) {
 	if v, _ := n.Attr("italic").(bool); v {
 		m |= markItalic
 	}
-	return m, true
+	return m
+}
+
+// breakCommonMarks gives a hard break the marks shared by the nearest
+// non-empty text run or raw leaf on each side of it in the block, so a
+// span crossing the break stays one span and a break at a span edge stays
+// outside the delimiters. No marks when either side has none.
+func breakCommonMarks(children []Node, i int) inlineMarks {
+	before, okB := nearestInlineMarks(children, i, -1)
+	after, okA := nearestInlineMarks(children, i, 1)
+	if !okB || !okA {
+		return 0
+	}
+	return before & after
+}
+
+func nearestInlineMarks(children []Node, i, step int) (inlineMarks, bool) {
+	for j := i + step; j >= 0 && j < len(children); j += step {
+		ch := children[j]
+		if isHardBreak(ch) {
+			continue
+		}
+		if isTextRun(ch) {
+			if ch.Text() == "" {
+				continue
+			}
+			return leafMarks(ch), true
+		}
+		if eb, ok := ch.(*EmbedNode); ok && eb.Kind() == "raw" {
+			return leafMarks(eb), true
+		}
+	}
+	return 0, false
+}
+
+// emphasisRun reports the emphasis marks of the leaf at children[i], and
+// whether the leaf belongs to an emphasis group at all. Embeds, code spans,
+// links and empty runs do not: their delimiters bracket exactly one span
+// each, so two adjacent code spans must stay two rather than collapsing into
+// one. A hard break joins the group with the marks common to its neighbours.
+func emphasisRun(children []Node, i int) (inlineMarks, bool) {
+	n := children[i]
+	if isHardBreak(n) {
+		return breakCommonMarks(children, i), true
+	}
+	if eb, isEmbed := n.(*EmbedNode); isEmbed {
+		if eb.Kind() != "raw" {
+			return 0, false
+		}
+		if url, _ := n.Attr("linkURL").(string); url != "" {
+			return 0, false
+		}
+		return leafMarks(n), true
+	}
+	if !n.IsLeaf() || n.Text() == "" {
+		return 0, false
+	}
+	if url, _ := n.Attr("linkURL").(string); url != "" {
+		return 0, false
+	}
+	if code, _ := n.Attr("code").(bool); code {
+		return 0, false
+	}
+	return leafMarks(n), true
 }
 
 // emitEmphasis writes runs with their emphasis delimiters, opening each
@@ -346,11 +456,11 @@ func emphasisRun(n Node) (inlineMarks, bool) {
 //
 // active is the set of marks already open in an enclosing call; every run
 // in runs carries it.
-func emitEmphasis(runs []emphRun, active inlineMarks, b *strings.Builder) {
+func emitEmphasis(runs []emphRun, active inlineMarks, b *strings.Builder, st *inlineState) {
 	for i := 0; i < len(runs); {
 		open := runs[i].marks &^ active
 		if open == 0 {
-			b.WriteString(runs[i].text)
+			writeEmphRun(runs[i], b, st)
 			i++
 			continue
 		}
@@ -366,9 +476,17 @@ func emitEmphasis(runs []emphRun, active inlineMarks, b *strings.Builder) {
 		for j < len(runs) && runs[j].marks&mark != 0 {
 			j++
 		}
-		emitMarkedSpan(runs[i:j], active|mark, delim, b)
+		emitMarkedSpan(runs[i:j], active|mark, delim, b, st)
 		i = j
 	}
+}
+
+func writeEmphRun(r emphRun, b *strings.Builder, st *inlineState) {
+	if r.brk {
+		st.writeBreak(b)
+		return
+	}
+	b.WriteString(r.text)
 }
 
 // emitMarkedSpan writes one delimiter pair around runs, which all carry
@@ -382,7 +500,7 @@ func emitEmphasis(runs []emphRun, active inlineMarks, b *strings.Builder) {
 //
 // A segment whose runs hold nothing but whitespace emits bare, with no
 // delimiters: markers around nothing are literal text on re-parse.
-func emitMarkedSpan(runs []emphRun, active inlineMarks, delim string, b *strings.Builder) {
+func emitMarkedSpan(runs []emphRun, active inlineMarks, delim string, b *strings.Builder, st *inlineState) {
 	trimmed := make([]emphRun, len(runs))
 	copy(trimmed, runs)
 	lead := peelLeadingSpace(&trimmed[0])
@@ -396,13 +514,13 @@ func emitMarkedSpan(runs []emphRun, active inlineMarks, delim string, b *strings
 	}
 	if empty {
 		for _, r := range runs {
-			b.WriteString(r.text)
+			writeEmphRun(r, b, st)
 		}
 		return
 	}
 	b.WriteString(lead)
 	b.WriteString(delim)
-	emitEmphasis(trimmed, active, b)
+	emitEmphasis(trimmed, active, b, st)
 	b.WriteString(delim)
 	b.WriteString(trail)
 }
@@ -412,7 +530,7 @@ func emitMarkedSpan(runs []emphRun, active inlineMarks, delim string, b *strings
 // at a span edge belongs to the paragraph's line structure, not to the
 // flanking of one delimiter pair.
 func peelLeadingSpace(r *emphRun) string {
-	if r.raw {
+	if r.raw || r.brk {
 		return ""
 	}
 	t := strings.TrimLeft(r.text, " \t")
@@ -425,7 +543,7 @@ func peelLeadingSpace(r *emphRun) string {
 // returning what was removed. See peelLeadingSpace for why newlines
 // stay put.
 func peelTrailingSpace(r *emphRun) string {
-	if r.raw {
+	if r.raw || r.brk {
 		return ""
 	}
 	t := strings.TrimRight(r.text, " \t")
@@ -440,13 +558,64 @@ func peelTrailingSpace(r *emphRun) string {
 // emission has one source of truth. Block-level prefixes (heading hashes,
 // list markers) are the caller's responsibility.
 func serializeBlockBody(block Node, b *strings.Builder) {
-	serializeInlineLeaves(block.Children(), b)
+	serializeInline(block, b, inlineParagraph)
+}
+
+// serializeInline writes a block's inline content in the given mode and
+// then runs the line-start pass: for each written hard break, the line that
+// follows it is checked for a block start goldmark would read there, and one
+// backslash is inserted where needed. Offsets are processed last to first so
+// earlier offsets stay valid while the string is edited.
+func serializeInline(block Node, b *strings.Builder, mode inlineMode) {
+	st := &inlineState{mode: mode}
+	serializeInlineLeaves(block.Children(), b, st)
+	if len(st.breaks) == 0 {
+		return
+	}
+	s := b.String()
+	changed := false
+	for k := len(st.breaks) - 1; k >= 0; k-- {
+		off := st.breaks[k]
+		if off > len(s) {
+			continue
+		}
+		// Leading spaces and tabs right after a break are dropped on save.
+		j := off
+		for j < len(s) && (s[j] == ' ' || s[j] == '\t') {
+			j++
+		}
+		if j > off {
+			s = s[:off] + s[j:]
+			changed = true
+		}
+		if off == len(s) {
+			// Nothing follows the break: never write a trailing backslash.
+			if off >= 2 && s[off-2] == '\\' && s[off-1] == '\n' {
+				s = s[:off-2]
+				changed = true
+			}
+			continue
+		}
+		end := strings.IndexByte(s[off:], '\n')
+		line := s[off:]
+		if end >= 0 {
+			line = line[:end]
+		}
+		if esc := lineStartEscapeIndex(line); esc >= 0 {
+			s = s[:off+esc] + "\\" + s[off+esc:]
+			changed = true
+		}
+	}
+	if changed {
+		b.Reset()
+		b.WriteString(s)
+	}
 }
 
 // serializeInlineLeaves writes a sequence of leaf nodes into b: embeds
 // from their attrs, links as whole spans (see writeLinkSpan), code spans
 // and emphasis groups.
-func serializeInlineLeaves(children []Node, b *strings.Builder) {
+func serializeInlineLeaves(children []Node, b *strings.Builder, st *inlineState) {
 	for i := 0; i < len(children); i++ {
 		leaf := children[i]
 		if !leaf.IsLeaf() {
@@ -517,7 +686,7 @@ func serializeInlineLeaves(children []Node, b *strings.Builder) {
 		// A link is written whole, not per run: one bracketed span per
 		// stretch of leaves sharing destination and title, with the
 		// marks inside the brackets (see writeLinkSpan).
-		if next := writeLinkSpan(children, i, b); next > i {
+		if next := writeLinkSpan(children, i, b, st); next > i {
 			i = next - 1 // the outer loop's i++ advances past the stretch
 			continue
 		}
@@ -534,25 +703,69 @@ func serializeInlineLeaves(children []Node, b *strings.Builder) {
 		// linkURL, so a linked leaf never joins an unlinked group.
 		var runs []emphRun
 		for ; i < len(children); i++ {
-			m, ok := emphasisRun(children[i])
+			if isTextRun(children[i]) && children[i].Text() == "" {
+				// Empty runs pad a break and emit nothing; skip them so
+				// they do not end the group around it.
+				continue
+			}
+			m, ok := emphasisRun(children, i)
 			if !ok {
 				break
+			}
+			if isHardBreak(children[i]) {
+				if breakPrecedesRawHTMLBlock(children, i) {
+					runs = append(runs, emphRun{marks: m, text: " ", raw: true})
+				} else {
+					runs = append(runs, emphRun{marks: m, text: "\\\n", brk: true})
+				}
+				continue
 			}
 			txt := children[i].Text()
 			raw := false
 			if eb, ok := children[i].(*EmbedNode); ok && eb.Kind() == "raw" {
 				raw = true
-				if d, _ := eb.Attr(rawDataAttr).(string); d != "" {
-					txt = d
-				} else {
-					txt = ""
-				}
+				txt = rawEmbedText(eb)
 			}
 			runs = append(runs, emphRun{marks: m, text: txt, raw: raw})
 		}
-		emitEmphasis(runs, 0, b)
+		emitEmphasis(runs, 0, b, st)
 		i-- // the outer loop's i++ must re-examine the child that stopped us
 	}
+}
+
+func rawEmbedText(eb *EmbedNode) string {
+	if eb.Kind() != "raw" {
+		return ""
+	}
+	if d, _ := eb.Attr(rawDataAttr).(string); d != "" {
+		return d
+	}
+	return ""
+}
+
+// breakPrecedesRawHTMLBlock reports whether the break at children[i] is
+// followed directly by a raw leaf whose data would start an HTML block of
+// types 1-6. Raw bytes are never escaped, so such a break becomes a space.
+func breakPrecedesRawHTMLBlock(children []Node, i int) bool {
+	for j := i + 1; j < len(children); j++ {
+		ch := children[j]
+		if isHardBreak(ch) {
+			return false
+		}
+		if isTextRun(ch) && ch.Text() == "" {
+			continue
+		}
+		eb, ok := ch.(*EmbedNode)
+		if !ok || eb.Kind() != "raw" {
+			return false
+		}
+		data := rawEmbedText(eb)
+		if nl := strings.IndexAny(data, "\r\n"); nl >= 0 {
+			data = data[:nl]
+		}
+		return isHTMLBlockStart(data)
+	}
+	return false
 }
 
 // writeLinkSpan writes the link at children[i] as one bracketed span and
@@ -566,7 +779,7 @@ func serializeInlineLeaves(children []Node, b *strings.Builder) {
 // The inside goes through the same inline writer over clones of the
 // stretch's leaves with the link attrs removed, so marks, code spans and
 // raw data inside the brackets survive.
-func writeLinkSpan(children []Node, i int, b *strings.Builder) int {
+func writeLinkSpan(children []Node, i int, b *strings.Builder, st *inlineState) int {
 	if i >= len(children) || !children[i].IsLeaf() {
 		return i
 	}
@@ -614,7 +827,7 @@ func writeLinkSpan(children []Node, i int, b *strings.Builder) int {
 		inside = append(inside, cl)
 	}
 	b.WriteByte('[')
-	serializeInlineLeaves(inside, b)
+	serializeInlineLeaves(inside, b, st)
 	b.WriteString("](")
 	b.WriteString(url)
 	if title != "" {
@@ -672,4 +885,180 @@ func isLinkableLeaf(n Node) bool {
 	}
 	eb, ok := n.(*EmbedNode)
 	return ok && eb.Kind() == "raw"
+}
+
+// lineStartEscapeIndex reports where a backslash must be inserted in line so
+// goldmark does not start a new block there, or -1 when the line is ordinary
+// paragraph text. The interrupt set is CommonMark's: ATX heading, bullet or
+// ordered list item (ordered only when numbered 1 and followed by a space),
+// blockquote, fence, thematic break, setext underline, and HTML blocks of
+// types 1-6. The ordered delimiter takes the escape before the '.' or ')'.
+func lineStartEscapeIndex(line string) int {
+	if line == "" {
+		return -1
+	}
+	if n := countLeading(line, '#'); n >= 1 && n <= 6 {
+		if n == len(line) || line[n] == ' ' || line[n] == '\t' {
+			return 0
+		}
+	}
+	if len(line) >= 2 && (line[0] == '-' || line[0] == '+' || line[0] == '*') &&
+		(line[1] == ' ' || line[1] == '\t') {
+		return 0
+	}
+	if line[0] == '>' {
+		return 0
+	}
+	if len(line) >= 3 && line[0] == '1' && (line[1] == '.' || line[1] == ')') &&
+		(line[2] == ' ' || line[2] == '\t') {
+		return 1
+	}
+	if isFenceStart(line) || isThematicBreak(line) || isSetextUnderline(line) || isHTMLBlockStart(line) {
+		return 0
+	}
+	return -1
+}
+
+func countLeading(s string, c byte) int {
+	i := 0
+	for i < len(s) && s[i] == c {
+		i++
+	}
+	return i
+}
+
+func isFenceStart(line string) bool {
+	s := strings.TrimLeft(line, " ")
+	if len(line)-len(s) > 3 || len(s) < 3 {
+		return false
+	}
+	c := s[0]
+	if c != '`' && c != '~' {
+		return false
+	}
+	n := countLeading(s, c)
+	if n < 3 {
+		return false
+	}
+	if c == '`' && strings.IndexByte(s[n:], '`') >= 0 {
+		return false
+	}
+	return true
+}
+
+func isThematicBreak(line string) bool {
+	s := strings.TrimLeft(line, " ")
+	if len(line)-len(s) > 3 {
+		return false
+	}
+	s = strings.TrimRight(s, " \t")
+	if s == "" {
+		return false
+	}
+	var ch byte
+	n := 0
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if c == ' ' || c == '\t' {
+			continue
+		}
+		if c != '*' && c != '-' && c != '_' {
+			return false
+		}
+		if ch == 0 {
+			ch = c
+		} else if c != ch {
+			return false
+		}
+		n++
+	}
+	return n >= 3
+}
+
+func isSetextUnderline(line string) bool {
+	trimmedLeft := strings.TrimLeft(line, " ")
+	if len(line)-len(trimmedLeft) > 3 {
+		return false
+	}
+	s := strings.TrimRight(trimmedLeft, " \t")
+	if s == "" {
+		return false
+	}
+	ch := s[0]
+	if ch != '=' && ch != '-' {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		if s[i] != ch {
+			return false
+		}
+	}
+	return true
+}
+
+var htmlBlockTags = map[string]bool{
+	"address": true, "article": true, "aside": true, "base": true,
+	"basefont": true, "blockquote": true, "body": true, "caption": true,
+	"center": true, "col": true, "colgroup": true, "dd": true,
+	"details": true, "dialog": true, "dir": true, "div": true,
+	"dl": true, "dt": true, "fieldset": true, "figcaption": true,
+	"figure": true, "footer": true, "form": true, "frame": true,
+	"frameset": true, "h1": true, "h2": true, "h3": true, "h4": true,
+	"h5": true, "h6": true, "head": true, "header": true, "hr": true,
+	"html": true, "iframe": true, "legend": true, "li": true,
+	"link": true, "main": true, "menu": true, "menuitem": true,
+	"nav": true, "noframes": true, "ol": true, "optgroup": true,
+	"option": true, "p": true, "param": true, "search": true,
+	"section": true, "summary": true, "table": true, "tbody": true,
+	"td": true, "tfoot": true, "th": true, "thead": true, "title": true,
+	"tr": true, "track": true, "ul": true,
+}
+
+// isHTMLBlockStart reports whether line starts an HTML block of CommonMark
+// types 1-6 (the types that can interrupt a paragraph).
+func isHTMLBlockStart(line string) bool {
+	s := strings.TrimLeft(line, " ")
+	if len(line)-len(s) > 3 || len(s) < 2 || s[0] != '<' {
+		return false
+	}
+	lower := strings.ToLower(s)
+	if strings.HasPrefix(lower, "<!--") || strings.HasPrefix(lower, "<?") ||
+		strings.HasPrefix(lower, "<![cdata[") {
+		return true
+	}
+	if strings.HasPrefix(lower, "<!") && len(s) >= 3 && isASCIIAlpha(s[2]) {
+		return true
+	}
+	for _, tag := range [...]string{"script", "pre", "style", "textarea"} {
+		if strings.HasPrefix(lower, "<"+tag) {
+			rest := lower[1+len(tag):]
+			if rest == "" || rest[0] == ' ' || rest[0] == '\t' || rest[0] == '>' {
+				return true
+			}
+		}
+	}
+	return isHTMLBlockType6(lower)
+}
+
+func isHTMLBlockType6(lower string) bool {
+	rest := lower[1:]
+	if strings.HasPrefix(rest, "/") {
+		rest = rest[1:]
+	}
+	n := 0
+	for n < len(rest) && (isASCIIAlpha(rest[n]) || (rest[n] >= '0' && rest[n] <= '9')) {
+		n++
+	}
+	if n == 0 || !htmlBlockTags[rest[:n]] {
+		return false
+	}
+	rest = rest[n:]
+	if rest == "" || rest[0] == ' ' || rest[0] == '\t' || rest[0] == '>' {
+		return true
+	}
+	return strings.HasPrefix(rest, "/>")
+}
+
+func isASCIIAlpha(c byte) bool {
+	return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
 }

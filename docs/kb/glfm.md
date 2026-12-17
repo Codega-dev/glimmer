@@ -55,12 +55,28 @@ What normalization does:
 - Single-quoted and parenthesised titles become double-quoted, and titles
   are otherwise kept as written. A host may read `width=N` from an image
   title when it draws the image (glimmer does not).
+- A hard line break is written as a backslash followed by a newline (`\` at the
+  end of the line), whatever form the source used: two or more trailing spaces
+  become the backslash form. A break with no content after it is dropped, and
+  spaces or tabs leading the line after a break are dropped on save.
+- A line after a hard break that goldmark would read as a new block (ATX
+  heading, bullet or ordered item, blockquote, fence, thematic break, setext
+  underline, or an HTML block of types 1-6) gets one backslash inserted to keep
+  it text: before the `.` or `)` of a `1.` / `1)` ordered marker, otherwise
+  before the line's first character. A line starting with raw inline HTML that
+  would start an HTML block becomes a space instead, because raw bytes are
+  never escaped. The inserted backslash shows as a visible backslash in the
+  editor after the next reload.
+- A heading H1 or H2 whose body holds a hard break is written in setext form
+  (the body, a newline, then `===` or `---`); H3-H6 cannot hold a break, so a
+  break there becomes a space. In a flat list paragraph, continuation lines
+  are indented by the marker's width.
+- Inside a table cell a line break is `<br>`, never a markdown hard break; see
+  [Table cells](#table-cells).
 
 Some normalizations lose information rather than reshaping it, so producers must not
 rely on them:
 
-- **A hard line break becomes a space.** There is no way to force a line break inside
-  a paragraph. Use separate paragraphs or a list.
 - **Link reference definitions are inlined.** `[text][ref]` plus a `[ref]: url`
   definition becomes `[text](url)`; the definition block disappears.
 - **A fenced block cannot contain a fence.** The writer always emits three backticks,
