@@ -562,9 +562,10 @@ func visualOffsetToRune(runes []rune, px int, scale float64) int {
 }
 
 // lineBoundary maps a Home (toEnd=false) / End (toEnd=true) press to the
-// start / end of the visual line the caret sits on. Soft-wrap aware: a
-// wrapped paragraph's Home/End land on the current wrap line, not the whole
-// block. Falls back to the leaf's bounds when no layout cache is available.
+// start / end of the visual line the caret sits on. Soft-wrap and hard-break
+// aware: a wrapped or broken paragraph's Home/End land on the current visual
+// line, not the whole block. Falls back to the leaf's bounds when no layout
+// cache is available.
 func (e *Editor) lineBoundary(p Position, toEnd bool) Position {
 	leaf := FindNode(e.Doc, p.NodeID)
 	block := BlockOf(e.Doc, p.NodeID)
@@ -579,21 +580,42 @@ func (e *Editor) lineBoundary(p Position, toEnd bool) Position {
 		}
 		return Position{NodeID: p.NodeID, Offset: 0}
 	}
-	// Single leaf per paragraph (the editor's caret model): the leaf's rune
-	// offsets are the paragraph's, so p.Offset indexes Wraps directly. The
-	// caret on a wrap boundary belongs to the line it starts; a caret parked
-	// past the last line's end falls through to that last line.
+	// A paragraph holds one visual line per run, so the caret's leaf-local
+	// offset is not the paragraph-stream index the wrap lines are cut at;
+	// blockRuneIndex is the translation.
+	idx := blockRuneIndex(block, p.NodeID, p.Offset)
+	if idx < 0 {
+		return p
+	}
 	line := lo.Wraps[len(lo.Wraps)-1]
-	for _, wl := range lo.Wraps {
-		if p.Offset >= wl.RuneStart && p.Offset < wl.RuneEnd {
+	for i, wl := range lo.Wraps {
+		if idx >= wl.RuneStart && idx <= wl.RuneEnd {
 			line = wl
+			// An index that ends line i and starts line i+1 — the shared
+			// boundary of a mid-word soft wrap — belongs to line i+1, where
+			// the caret is painted. A hard break's index ends its line but
+			// starts nothing (the next line begins after it), so End stops
+			// at that line's end instead of jumping to the paragraph's last
+			// line.
+			if i+1 < len(lo.Wraps) && idx == wl.RuneEnd && lo.Wraps[i+1].RuneStart == idx {
+				line = lo.Wraps[i+1]
+			}
 			break
 		}
 	}
+	// Map the boundary back through the run structure: Home/End must move the
+	// caret inside the run it is already on, not onto a neighbour's offset.
+	return clampToLeaf(leaf, positionAtBlockRune(block, toEndBoundary(line, toEnd)))
+}
+
+// toEndBoundary returns the paragraph-stream index of the boundary End or
+// Home moves to on a visual line: RuneEnd for End (the caret stops just
+// before a line's end), RuneStart for Home.
+func toEndBoundary(line render.WrapLine, toEnd bool) int {
 	if toEnd {
-		return clampToLeaf(leaf, Position{NodeID: p.NodeID, Offset: line.RuneEnd})
+		return line.RuneEnd
 	}
-	return clampToLeaf(leaf, Position{NodeID: p.NodeID, Offset: line.RuneStart})
+	return line.RuneStart
 }
 
 // clampToLeaf keeps an offset inside the leaf it names. Line boundaries come
