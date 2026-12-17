@@ -292,10 +292,44 @@ func All() []Shot {
 			Make: func() core.Widget {
 				return emptyResultChart("chart-empty-state")
 			},
-			Desc: "Time series over an empty result with EmptyTitle \"No data yet\", EmptyHint and EmptyAction set (EmptyIcon the default inbox).",
-			Expect: "No axes, grid or \"No data\" text — just the panel. Centred in the chart: " +
-				"the inbox glyph, bold \"No data yet\", the muted \"Connect a source to see the series here\" " +
-				"and a Filled \"Connect source\" button with a leading plus.",
+		Desc: "Time series over an empty result with EmptyTitle \"No data yet\", EmptyHint and EmptyAction set (EmptyIcon the default inbox).",
+		Expect: "No axes, grid or \"No data\" text — just the panel. Centred in the chart: " +
+			"the inbox glyph, bold \"No data yet\", the muted \"Connect a source to see the series here\" " +
+			"and a Filled \"Connect source\" button with a leading plus.",
+		},
+		{
+			Name: "chart-bar-time-axis", W: 640, H: 360,
+			Make: func() core.Widget {
+				const n = 10
+				times := make([]time.Time, n)
+				a := make([]float64, n)
+				b := make([]float64, n)
+				c := make([]float64, n)
+				base := time.Date(2026, time.January, 1, 0, 0, 0, 0, time.UTC)
+				for i := 0; i < n; i++ {
+					times[i] = base.AddDate(0, i, 0)
+					t := float64(i)
+					a[i] = 40 + 8*math.Sin(t/2)
+					b[i] = 25 + 6*math.Cos(t/3)
+					c[i] = 15 + 4*math.Sin(t/4+1)
+				}
+				fr := data.NewFrame("bars",
+					data.TimeField("time", times),
+					data.NumberField("a", a),
+					data.NumberField("b", b),
+					data.NumberField("c", c),
+				)
+				ch := charts.NewChart("chart-bar-time-axis")
+				ch.Layers = []charts.Layer{
+					{Mark: charts.MarkBar, X: "time", Y: "a", Label: "A"},
+					{Mark: charts.MarkBar, X: "time", Y: "b", Label: "B"},
+					{Mark: charts.MarkBar, X: "time", Y: "c", Label: "C"},
+				}
+				ch.SetFrames(fr)
+				return ch
+			},
+			Desc: "Three bar series over ten monthly timestamps on a time axis.",
+			Expect: "Grouped bars sitting inside the plot, first and last bars not clipped.",
 		},
 	}
 }
