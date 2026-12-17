@@ -292,13 +292,13 @@ func All() []Shot {
 			Make: func() core.Widget {
 				return emptyResultChart("chart-empty-state")
 			},
-		Desc: "Time series over an empty result with EmptyTitle \"No data yet\", EmptyHint and EmptyAction set (EmptyIcon the default inbox).",
-		Expect: "No axes, grid or \"No data\" text — just the panel. Centred in the chart: " +
-			"the inbox glyph, bold \"No data yet\", the muted \"Connect a source to see the series here\" " +
-			"and a Filled \"Connect source\" button with a leading plus.",
+			Desc: "Time series over an empty result with EmptyTitle \"No data yet\", EmptyHint and EmptyAction set (EmptyIcon the default inbox).",
+			Expect: "No axes, grid or \"No data\" text — just the panel. Centred in the chart: " +
+				"the inbox glyph, bold \"No data yet\", the muted \"Connect a source to see the series here\" " +
+				"and a Filled \"Connect source\" button with a leading plus.",
 		},
 		{
-			Name: "chart-bar-time-axis", W: 640, H: 360,
+			Name: "chart-bar-time-axis", W: 460, H: 420,
 			Make: func() core.Widget {
 				const n = 10
 				times := make([]time.Time, n)
@@ -328,7 +328,7 @@ func All() []Shot {
 				ch.SetFrames(fr)
 				return ch
 			},
-			Desc: "Three bar series over ten monthly timestamps on a time axis.",
+			Desc:   "Three bar series over ten monthly timestamps on a time axis.",
 			Expect: "Grouped bars sitting inside the plot, first and last bars not clipped.",
 		},
 	}
