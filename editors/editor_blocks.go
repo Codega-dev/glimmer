@@ -2,6 +2,7 @@ package editors
 
 import (
 	"encoding/base64"
+	"fmt"
 	"strings"
 	"unicode"
 
@@ -202,6 +203,27 @@ func (e *Editor) insertImageBlockAfter(blockIdx int, url, alt, title string) *Em
 		Focus:  Position{NodeID: embed.NodeID(), Offset: 0},
 	}
 	return embed
+}
+
+// insertImageBytes hands image bytes to the host's OnInsertImage seam and
+// inserts the returned address at blockIdx. The host owns storage; the
+// editor only normalizes the extension it names the format with.
+func (e *Editor) insertImageBytes(data []byte, ext, alt, title string, blockIdx int) (*EmbedNode, error) {
+	if e.OnInsertImage == nil {
+		return nil, fmt.Errorf("insert image: no OnInsertImage handler")
+	}
+	ext = strings.TrimPrefix(strings.ToLower(ext), ".")
+	if ext == "jpeg" {
+		ext = "jpg"
+	}
+	url, err := e.OnInsertImage(data, ext)
+	if err != nil {
+		return nil, err
+	}
+	if url == "" {
+		return nil, fmt.Errorf("insert image: OnInsertImage returned an empty address")
+	}
+	return e.insertImageBlockAfter(blockIdx, url, alt, title), nil
 }
 
 // InsertImageBlock inserts an image embed (![alt](url)) as its own block
