@@ -109,3 +109,35 @@ func assertNoNegativeBounds(t *testing.T, children []core.Widget, areaW, areaH, 
 		}
 	}
 }
+
+// FuzzStackLayout feeds random area dimensions, alignments, and child counts
+// to StackLayout.Arrange. Must not panic; must not produce negative child
+// bounds.
+func FuzzStackLayout(f *testing.F) {
+	f.Add(400, 300, 0, 1, 3)
+	f.Add(0, 0, 0, 0, 0)
+	f.Add(1, 1, 2, 3, 1)
+	f.Add(-1, 100, 1, 2, 3)
+	f.Add(1<<20, 1, 3, 0, 10)
+	f.Add(10000, 10000, 2, 2, 6)
+
+	f.Fuzz(func(t *testing.T, areaW, areaH, alignH, alignV, nChildren int) {
+		if nChildren < 0 || nChildren > 50 {
+			return
+		}
+		aligns := []core.StackAlign{
+			core.StackAlignStretch,
+			core.StackAlignStart,
+			core.StackAlignCenter,
+			core.StackAlignEnd,
+		}
+		children := makeChildren(nChildren)
+		for i, ch := range children {
+			ch.Base().SetStackAlignH(aligns[((alignH+i)%len(aligns)+len(aligns))%len(aligns)])
+			ch.Base().SetStackAlignV(aligns[((alignV+i)%len(aligns)+len(aligns))%len(aligns)])
+		}
+		sl := NewStackLayout()
+		sl.Arrange(children, render.Rect{W: areaW, H: areaH})
+		assertNoNegativeBounds(t, children, areaW, areaH, 0)
+	})
+}
