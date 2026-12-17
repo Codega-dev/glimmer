@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/ricochet2200/glimmer/data"
+	"github.com/ricochet2200/glimmer/numfmt"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
 )
@@ -28,6 +29,9 @@ type geom struct {
 	xUnit  string
 	yUnit  string
 	y2Unit string
+
+	yFormat  numfmt.Format
+	y2Format numfmt.Format
 
 	xTicks  []tick
 	yTicks  []tick
@@ -126,6 +130,7 @@ func (c *Chart) computeGeometry() geom {
 	yDataLo := c.smallestPositive(visible, 0)
 	y2DataLo := c.smallestPositive(visible, 1)
 	g.xUnit, g.yUnit, g.y2Unit = c.unitsFor(visible)
+	g.yFormat, g.y2Format = c.formatsFor(visible)
 
 	// A provisional plot height is enough to choose tick counts; the label
 	// widths that follow only depend on the values, not the pixels.
@@ -135,6 +140,7 @@ func (c *Chart) computeGeometry() geom {
 	}
 	g.ys = c.buildValueScale(c.YScale, yLo, yHi, 0, 0, yDataLo)
 	g.yTicks = c.valueTicks(g.ys, provH, g.yUnit)
+	relabelTicks(g.yTicks, g.yFormat)
 	leftGutter := inset
 	if c.ShowYAxis {
 		leftGutter = inset + maxTickLabelWidth(g.yTicks) + tickGap + tickLen
@@ -143,6 +149,7 @@ func (c *Chart) computeGeometry() geom {
 	if hasY2 {
 		g.y2 = c.buildValueScale(c.Y2Scale, y2Lo, y2Hi, 0, 0, y2DataLo)
 		g.y2Ticks = c.valueTicks(g.y2, provH, g.y2Unit)
+		relabelTicks(g.y2Ticks, g.y2Format)
 		rightGutter = inset + maxTickLabelWidth(g.y2Ticks) + tickGap + tickLen
 	}
 
@@ -163,9 +170,11 @@ func (c *Chart) computeGeometry() geom {
 	g.xs = c.buildPositionScale(visible, xLo, xHi, float64(g.plot.X), float64(g.plot.X+g.plot.W))
 	g.ys = c.buildValueScale(c.YScale, yLo, yHi, float64(g.plot.Y+g.plot.H), float64(g.plot.Y), yDataLo)
 	g.yTicks = c.valueTicks(g.ys, g.plot.H, g.yUnit)
+	relabelTicks(g.yTicks, g.yFormat)
 	if hasY2 {
 		g.y2 = c.buildValueScale(c.Y2Scale, y2Lo, y2Hi, float64(g.plot.Y+g.plot.H), float64(g.plot.Y), y2DataLo)
 		g.y2Ticks = c.valueTicks(g.y2, g.plot.H, g.y2Unit)
+		relabelTicks(g.y2Ticks, g.y2Format)
 	}
 	g.xTicks = c.positionTicks(g.xs, g.plot.W, g.xUnit)
 
@@ -373,6 +382,34 @@ func (c *Chart) y2DomainFor(ss []series) (float64, float64, bool) {
 		}
 	}
 	return 0, 1, false
+}
+
+// formatsFor picks the structured number format for each axis: the format shared
+// by every series on it, or Auto (the zero value) when they disagree or there
+// are none — a mixed axis has no honest format, and a rule line is ignored so
+// a currency chart with a goal line keeps currency ticks.
+func (c *Chart) formatsFor(ss []series) (y, y2 numfmt.Format) {
+	pick := func(axis int) numfmt.Format {
+		var f numfmt.Format
+		set := false
+		for _, s := range ss {
+			if s.yAxis != axis || s.layer.Mark == MarkRule {
+				continue
+			}
+			if !set {
+				f, set = s.format, true
+				continue
+			}
+			if f != s.format {
+				return numfmt.Format{}
+			}
+		}
+		if !set {
+			return numfmt.Format{}
+		}
+		return f
+	}
+	return pick(0), pick(1)
 }
 
 // unitsFor picks the display unit for each axis: the unit shared by every

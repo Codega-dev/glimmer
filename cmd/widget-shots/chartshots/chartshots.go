@@ -14,6 +14,7 @@ import (
 	"github.com/ricochet2200/glimmer/data"
 	"github.com/ricochet2200/glimmer/inputs"
 	"github.com/ricochet2200/glimmer/layout"
+	"github.com/ricochet2200/glimmer/numfmt"
 	"github.com/ricochet2200/glimmer/stats"
 	"github.com/ricochet2200/glimmer/theme"
 )
@@ -366,6 +367,33 @@ func All() []Shot {
 			},
 			Desc:   "Seven line series with a legend and a y-axis title.",
 			Expect: "Legend across the top in two rows of entries, the y-axis title \"Value\" on its own line below the last legend row, seven coloured lines.",
+		},
+		{
+			Name: "chart-currency-axis", W: 640, H: 360,
+			Make: func() core.Widget {
+				cats := []string{"Q1", "Q2", "Q3", "Q4", "Q5", "Q6"}
+				n := len(cats)
+				revenue := make([]float64, n)
+				rate := make([]float64, n)
+				for i := 0; i < n; i++ {
+					revenue[i] = 1000 + float64(i)*500
+					rate[i] = 0.1 + float64(i)*0.1
+				}
+				fr := data.NewFrame("sales",
+					data.StringField("q", cats),
+					data.NumberField("revenue", revenue).WithFormat(numfmt.Format{Kind: numfmt.KindCurrency, Decimals: 0}),
+					data.NumberField("rate", rate).WithFormat(numfmt.Format{Kind: numfmt.KindPercent, Decimals: 0, FromFraction: true}),
+				)
+				c := charts.NewChart("chart-currency-axis")
+				c.Layers = []charts.Layer{
+					{Mark: charts.MarkBar, X: "q", Y: "revenue", Label: "Revenue"},
+					{Mark: charts.MarkLine, X: "q", Y: "rate", Label: "Rate", YAxis: 1},
+				}
+				c.SetFrames(fr)
+				return c
+			},
+			Desc:   "Bars in currency on the left axis and a fraction-percent line on the right.",
+			Expect: "Left y ticks carry $, right y ticks carry %, bars and line share the categorical x axis.",
 		},
 	}
 }

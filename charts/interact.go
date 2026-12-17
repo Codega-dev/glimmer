@@ -1010,11 +1010,11 @@ func (c *Chart) readoutRows(g geom) []readoutRow {
 			px = g.xs.project(s.xs[i])
 		}
 		ys := g.yFor(s.yAxis)
-		value := FormatValue(s.ys[i], s.unit)
+		value := formatFull(s.format, s.ys[i], s.unit)
 		if s.hasBand() && !math.IsNaN(s.los[i]) {
 			// A banded series reports its interval, because a mean without
 			// its spread is the number that misleads.
-			value += "  ±" + FormatValue((s.his[i]-s.los[i])/2, s.unit)
+			value += "  ±" + formatFull(s.format, (s.his[i]-s.los[i])/2, s.unit)
 		}
 		rows = append(rows, readoutRow{
 			label:   s.label,

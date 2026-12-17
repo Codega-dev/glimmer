@@ -129,3 +129,15 @@ chart whose lines extend the axis well past the bars can still clip.
 
 When `YTitle` is set, the title gets its own line above the plot, clear of the
 legend band and the top y tick label.
+
+## Number format
+
+A field's `Format` drives its axis ticks (`Compact`), readout, arc legend, centre
+total and text summary (`Full`); an axis whose series disagree falls back to
+unit formatting; Auto (the zero value) keeps unit formatting. Ticks gain
+decimals when the tick step needs them, and an axis whose compact labels would
+repeat (above 1000) prints full figures. A histogram's count axis is never
+formatted, while its bin labels are. A goal line (`MarkRule`) keeps plain
+formatting in its tag and legend entry (`ruleLabel`, unchanged), so set the
+rule's `Label` to show a formatted figure. See
+[Number format](../../../number-format.md).
