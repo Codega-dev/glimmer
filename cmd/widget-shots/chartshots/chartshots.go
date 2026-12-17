@@ -20,7 +20,9 @@ import (
 
 // Shot describes one Chart scene: Name is the PNG filename (no extension),
 // W×H the canvas size, Make the configured widget, and Desc/Expect the
-// human-facing review notes.
+// human-facing review notes. Every Chart scene uses the 460x420 canvas,
+// because TestCanvasUniformPerWidget in scenes holds a widget's scenes to one
+// size.
 type Shot struct {
 	Name   string
 	W, H   int
