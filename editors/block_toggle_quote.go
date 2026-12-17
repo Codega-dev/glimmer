@@ -80,10 +80,12 @@ func quoteSpanningBoth(e *Editor, s, t Node) (q *ContainerNode, i, j int, ok boo
 			continue
 		}
 		if FindNode(c, t.NodeID()) == nil {
-			return nil, 0, 0, false
+			// Not this quote: an enclosing one may still span both.
+			cur = p
+			continue
 		}
-		_, si := FindParent(c, s.NodeID())
-		_, ti := FindParent(c, t.NodeID())
+		si := childIndexContaining(c, s)
+		ti := childIndexContaining(c, t)
 		if si < 0 || ti < 0 || si > ti {
 			return nil, 0, 0, false
 		}
@@ -174,8 +176,8 @@ func (e *Editor) wrapSelectionInQuote(s, t Node) {
 		}
 		p = par
 	}
-	_, ia := FindParent(p, a.NodeID())
-	_, ib := FindParent(p, b.NodeID())
+	ia := childIndexContaining(p, a)
+	ib := childIndexContaining(p, b)
 	if ia < 0 || ib < 0 || ia > ib {
 		return
 	}
@@ -222,4 +224,17 @@ func commonAncestor(e *Editor, a, b Node) Node {
 		}
 		cur = p
 	}
+}
+
+// childIndexContaining returns the index of the child of p whose subtree
+// holds target, or -1. The target may be the child itself or sit any depth
+// below it — a block's position in its container is what the wrap and lift
+// ranges are cut at.
+func childIndexContaining(p Node, target Node) int {
+	for i, ch := range p.Children() {
+		if FindNode(ch, target.NodeID()) != nil {
+			return i
+		}
+	}
+	return -1
 }
