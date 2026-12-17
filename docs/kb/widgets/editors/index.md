@@ -173,6 +173,8 @@ the host) provides them:
   problems list can show it. `ActivateDiagnostic(d)` jumps: a body diagnostic
   moves the caret, a `MetaKey` diagnostic opens the bound `MetaPanel` and
   focuses that field, a whole-file one does nothing.
+  A host's remote checker (links, images, anything the editor can't know)
+  plugs in with `HostValidator`; see [Host validation](host-validation.md).
 - **Removing links** — `RemoveLinks(match func(href string) bool) int` strips
   the link from every link whose destination `match` accepts, keeping the text
   and its marks, and returns how many it removed (inline, reference and auto
