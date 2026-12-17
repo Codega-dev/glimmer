@@ -1,7 +1,8 @@
 // Package graphshots renders the Graph widget's Figure variant for visual
 // review: a read-only diagram that fits the text width, is never scaled up,
 // and stops shrinking at half size. It also shows the edge markers and edge
-// label placements a diagram draws.
+// label placements a diagram draws, and the edges that skip the router:
+// anchored straight messages, self-loops, outline-clipped and side-pinned ends.
 package graphshots
 
 import (
@@ -11,7 +12,9 @@ import (
 	"github.com/ricochet2200/glimmer/catalog"
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/graphs"
+	"github.com/ricochet2200/glimmer/canvas"
 	"github.com/ricochet2200/glimmer/inputs"
+	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
 )
 
@@ -84,6 +87,114 @@ func pairs(specs []pairSpec) core.Widget {
 		e.FromID, e.ToID, e.Style = a, b, graphs.EdgeOrthogonal
 		_ = g.AddEdge(&e)
 	}
+	return g
+}
+
+// lane is a tall card with named rows, like a sequence diagram's lifeline: it
+// exposes each row's Y to the graph as an edge anchor.
+type lane struct {
+	*inputs.Card
+	rows map[string]int
+}
+
+// AnchorY reports the widget-local Y of a named row.
+func (l *lane) AnchorY(id string) (int, bool) {
+	y, ok := l.rows[id]
+	return y, ok
+}
+
+// diamond is a decision node: a diamond inside its box, which it reports as
+// its outline so edges end on the shape.
+type diamond struct {
+	*core.BaseWidget
+	label string
+	size  render.Size
+}
+
+// Measure reports the diamond's fixed size.
+func (d *diamond) Measure(c render.Constraints) render.Size { return d.ClampToHints(d.size, c) }
+
+// Layout records the diamond's box.
+func (d *diamond) Layout(r render.Rect) { d.SetBounds(r) }
+
+// Outline returns the diamond inscribed in b.
+func (d *diamond) Outline(b render.Rect) [][2]float64 {
+	cx, cy := float64(b.X)+float64(b.W)/2, float64(b.Y)+float64(b.H)/2
+	return [][2]float64{
+		{cx, float64(b.Y)}, {float64(b.Right()), cy},
+		{cx, float64(b.Bottom())}, {float64(b.X), cy},
+	}
+}
+
+// Draw fills the diamond, outlines it and centres its label.
+func (d *diamond) Draw(s canvas.Surface) {
+	b := d.Bounds()
+	tk := theme.Active().Tokens
+	poly := d.Outline(b)
+	render.DrawAAFilledQuad(s, poly[0], poly[1], poly[2], poly[3], tk.SurfaceDim)
+	render.DrawAAStrokePolygon(s, poly, 1, tk.Outline)
+	w := render.MeasureUITextWidth(d.label)
+	render.DrawUIText(s, d.label, b.X+(b.W-w)/2, b.Y+b.H/2+5, tk.OnSurface)
+}
+
+// directEdges builds the scene for the edges that skip the router: a sequence
+// of messages between two lifelines (straight, anchored on rows, one a
+// self-loop spanning its rows) and a small flow whose ends land on a
+// diamond's outline or on named sides.
+func directEdges() core.Widget {
+	g := graphs.NewGraph("direct")
+	if err := catalog.ApplyVariant(g, "Graph", "Figure"); err != nil {
+		panic(err)
+	}
+	mkLane := func(id, name string, x int) {
+		c := inputs.NewCard("card-" + id)
+		c.CardVariant = inputs.CardFilled
+		c.SetHeadline(name)
+		l := &lane{Card: c, rows: map[string]int{"m1": 70, "m2": 110, "s1": 150, "s2": 185, "m3": 235}}
+		_ = g.AddNode(&graphs.GraphNode{NodeID: id, X: x, Y: 10, W: 70, H: 270, Widget: l})
+	}
+	mkLane("alice", "Alice", 10)
+	mkLane("bob", "Bob", 190)
+	card := func(id, name string, x, y, w, h int) {
+		c := inputs.NewCard("card-" + id)
+		c.CardVariant = inputs.CardFilled
+		c.SetHeadline(name)
+		_ = g.AddNode(&graphs.GraphNode{NodeID: id, X: x, Y: y, W: w, H: h, Widget: c})
+	}
+	card("in", "in", 310, 32, 56, 56)
+	_ = g.AddNode(&graphs.GraphNode{NodeID: "ok", X: 410, Y: 10, W: 130, H: 100,
+		Widget: &diamond{BaseWidget: core.NewBaseWidget("ok"), label: "ok?", size: render.Size{W: 130, H: 100}}})
+	card("yes", "yes", 310, 200, 56, 56)
+	card("no", "no", 470, 200, 56, 56)
+
+	msg := func(from, to, fa, ta, label string, line graphs.LineStyle, m graphs.EdgeMarker) {
+		_ = g.AddEdge(&graphs.GraphEdge{
+			FromID: from, ToID: to, FromAnchor: fa, ToAnchor: ta, Label: label,
+			Style: graphs.EdgeStraight, Line: line, TargetMarker: m, Width: 1,
+		})
+	}
+	msg("alice", "bob", "m1", "m1", "hello", graphs.LineSolid, graphs.MarkerArrow)
+	msg("bob", "alice", "m2", "m2", "ack", graphs.LineDashed, graphs.MarkerOpenArrow)
+	msg("bob", "bob", "s1", "s2", "", graphs.LineSolid, graphs.MarkerArrow)
+	msg("alice", "bob", "m3", "m3", "bye", graphs.LineSolid, graphs.MarkerArrow)
+
+	// Into the diamond at a quarter of its height: the arrow stops on the
+	// slanted side, not at the box.
+	_ = g.AddEdge(&graphs.GraphEdge{
+		FromID: "in", ToID: "ok", Style: graphs.EdgeOrthogonal, TargetMarker: graphs.MarkerArrow, Width: 1,
+	})
+	// Centre to centre: both ends meet the outline or the box.
+	_ = g.AddEdge(&graphs.GraphEdge{
+		FromID: "ok", ToID: "yes", Style: graphs.EdgeStraight, TargetMarker: graphs.MarkerArrow, Width: 1,
+		Label: "yes", LabelPlacement: graphs.LabelOnLine,
+	})
+	// Pinned to the diamond's bottom tip and the card's top.
+	_ = g.AddEdge(&graphs.GraphEdge{
+		FromID: "ok", ToID: "no", Style: graphs.EdgeOrthogonal, TargetMarker: graphs.MarkerArrow, Width: 1,
+		FromSide: graphs.EdgeSideBottom, ToSide: graphs.EdgeSideTop,
+	})
+	// Laid out, never drawn.
+	_ = g.AddEdge(&graphs.GraphEdge{FromID: "yes", ToID: "no", Hidden: true})
 	return g
 }
 
@@ -166,6 +277,11 @@ func All() []Shot {
 					{"custom", "", e("authored", graphs.LabelAbove, theme.LiteralColor(color.RGBA{R: 0x1B, G: 0x7F, B: 0x4C, A: 255}))},
 				})
 			},
+		},
+		{
+			Name: "graph-direct-edges", W: canvasW, H: canvasH,
+			Desc: "Edges that skip the router: straight messages anchored on rows, a self-loop between two rows, ends on a diamond's outline, a side-pinned edge, and a hidden edge that draws nothing.",
+			Make: directEdges,
 		},
 	}
 }

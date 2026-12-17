@@ -188,6 +188,19 @@ type GraphEdge struct {
 	// that merely share a tip. Edges without it keep the legacy
 	// fan-out, which labelled workflow transitions rely on.
 	ExactDst bool
+	// Hidden keeps the edge in the model, and in everything that reads the
+	// model (AutoArrange still separates its endpoints), but never draws,
+	// routes or hover-tests it. Mermaid's invisible link (~~~) is this. Set it
+	// before AddEdge; the router does not revisit an edge after the fact.
+	Hidden bool
+	// FromSide / ToSide pin the edge's end to a named side of the node
+	// (EdgeSideAuto, the zero value, lets the router choose). The routed
+	// styles leave or enter through that side's midpoint, or the anchor's Y on
+	// the left and right sides when FromAnchor / ToAnchor resolves; a straight
+	// edge ends there. On a self-loop FromSide picks the side the loop leaves
+	// from (right by default).
+	FromSide EdgeSide
+	ToSide   EdgeSide
 	// Waypoints are hand-placed routing points in world coordinates,
 	// in source-to-destination order. A non-empty list chains the
 	// avoid router leg-by-leg through each point (see routeAvoidEdges);
@@ -197,6 +210,34 @@ type GraphEdge struct {
 	// RemoveEdgeWaypoint (and cleared by AutoArrange); mutate only
 	// through those so the route cache and subscribers stay coherent.
 	Waypoints []render.Point
+}
+
+// EdgeSide names one side of a node for GraphEdge.FromSide and ToSide.
+type EdgeSide int
+
+// EdgeSide values. The zero value leaves the choice to the router.
+const (
+	EdgeSideAuto EdgeSide = iota
+	EdgeSideTop
+	EdgeSideRight
+	EdgeSideBottom
+	EdgeSideLeft
+)
+
+// rectSide maps s to the internal side; ok is false for EdgeSideAuto and
+// out-of-range values.
+func (s EdgeSide) rectSide() (rectSide, bool) {
+	switch s {
+	case EdgeSideTop:
+		return sideTop, true
+	case EdgeSideRight:
+		return sideRight, true
+	case EdgeSideBottom:
+		return sideBottom, true
+	case EdgeSideLeft:
+		return sideLeft, true
+	}
+	return 0, false
 }
 
 // RowAnchorer is an optional interface a GraphNode's widget can
@@ -298,6 +339,9 @@ type Graph struct {
 	// points before the next overwrites them, so one buffer (grown to the
 	// widest route) replaces a per-edge, per-frame allocation.
 	edgePts []pointF
+	// directScratch holds a direct edge's world line while the router is
+	// paused for a drag (see routeScreenPts).
+	directScratch []pointF
 
 	// gridDots is a reusable scratch for the visible grid-dot rects, handed to
 	// render.DrawFilledRects as a single batched draw. Rebuilt each frame the

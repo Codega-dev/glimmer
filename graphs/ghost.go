@@ -57,6 +57,9 @@ func (g *Graph) hiddenEndpoints(e *GraphEdge) (fromHidden, toHidden bool) {
 // pill. A hidden subgraph with no visible edges stays fully invisible.
 func (g *Graph) hasVisibleIncidentEdge(id string) bool {
 	for _, e := range g.edges {
+		if e.Hidden {
+			continue
+		}
 		fromH, toH := g.hiddenEndpoints(e)
 		if !fromH && !toH {
 			continue

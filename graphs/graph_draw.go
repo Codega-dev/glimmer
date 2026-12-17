@@ -102,10 +102,21 @@ func (g *Graph) drawGrid(s canvas.Surface) {
 // edges draw sequentially and each consumes its points before the next
 // overwrites them.
 func (g *Graph) routeScreenPts(e *GraphEdge, avoidRoutes map[string][]pointF) []pointF {
-	if e.Style == EdgeStraight {
+	if g.usesLegacyLine(e) {
 		return nil
 	}
 	route, ok := avoidRoutes[e.EdgeID]
+	if (!ok || len(route) < 2) && isDirectEdge(e) {
+		// The router is paused for a node drag, but a direct edge costs one
+		// line: compute it live so a self-loop or an anchored message follows
+		// the node instead of collapsing to a centre line.
+		a, b := g.nodeIdx[e.FromID], g.nodeIdx[e.ToID]
+		if a == nil || b == nil {
+			return nil
+		}
+		g.directScratch = g.appendDirectRoute(g.directScratch[:0], e, a, b)
+		route, ok = g.directScratch, true
+	}
 	if !ok || len(route) < 2 {
 		return nil
 	}
@@ -169,6 +180,9 @@ func (g *Graph) drawEdges(s canvas.Surface) {
 	// uninterrupted over every neighbour in the same lane.
 	var hoveredEdge *GraphEdge
 	for _, e := range g.edges {
+		if e.Hidden {
+			continue
+		}
 		if g.hoverEdgeID != "" && e.EdgeID == g.hoverEdgeID {
 			hoveredEdge = e
 			continue
@@ -208,6 +222,9 @@ func (g *Graph) drawEdges(s canvas.Surface) {
 // legacy polyline keeps its authored line style instead of reading
 // as an unsolved-route dashed fallback.
 func (g *Graph) drawOneEdge(s canvas.Surface, e *GraphEdge, avoidRoutes map[string][]pointF, defaultCol color.RGBA, defaultWidth int, arrowCol, labelCol color.RGBA, highlight, dragPreview bool) {
+	if e.Hidden {
+		return
+	}
 	fa := g.frames[e.FromID]
 	fb := g.frames[e.ToID]
 	if fa == nil || fb == nil {
@@ -255,7 +272,9 @@ func (g *Graph) drawOneEdge(s canvas.Surface, e *GraphEdge, avoidRoutes map[stri
 	pts = g.routeScreenPts(e, avoidRoutes)
 	if pts == nil {
 		pts = edgePath(e.Style, fa.Bounds(), fb.Bounds())
-		fellBackToLegacy = true
+		// A straight edge is the author's explicit choice of no routing, so
+		// its line is the intended one, not a failed route to flag.
+		fellBackToLegacy = e.Style != EdgeStraight
 	}
 	if len(pts) < 2 {
 		return

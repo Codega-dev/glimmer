@@ -66,8 +66,28 @@ styling, motivated by diagramming:
 - **`LabelColor`** — a `theme.ColorValue` for all three labels; unset keeps the
   theme's edge-label colour. Bind a token, or author a literal.
 
+- **`EdgeStraight`** skips the router and draws solid, as authored. With
+  `FromAnchor` / `ToAnchor` it runs from the anchor row on the side facing the
+  other node (a sequence diagram's level messages); one anchored end makes the
+  other face it at its midpoint.
+- **Self-loops** (`FromID == ToID`, any style) are a rectangular loop out of the
+  right side and back, 30 units out, spanning the two anchor rows when anchors
+  resolve (otherwise a quarter of the height above and below the centre, never
+  less than 14 units). `FromSide` moves the loop to another side.
+- **`Hidden`** keeps an edge in the model and in `AutoArrange` but never draws,
+  routes or hover-tests it (Mermaid's `~~~`). Set it before `AddEdge`.
+- **`FromSide` / `ToSide`** (`EdgeSideTop`, `Right`, `Bottom`, `Left`) pin an
+  end to a named side: the side's midpoint, or the anchor's row on left and
+  right. Routed edges leave and enter outward; the unnamed end is chosen as
+  usual.
+- **`Outliner`** is an optional interface on a node's widget
+  (`Outline(b render.Rect) [][2]float64`, a closed polygon beside
+  `RowAnchorer`). Each routed or straight end moves along its last segment onto
+  the outline, so an arrow touches a diamond or a circle, not its box.
+
 ![Edge markers](../../../shots/graph-edge-markers.png)
 ![Edge labels](../../../shots/graph-edge-labels.png)
+![Direct edges](../../../shots/graph-direct-edges.png)
 
 `EdgesVisible` toggles whether committed edges draw at all. (In v1, edges are not
 individually hit-testable — remove by ID; markers and labels are decoration.)

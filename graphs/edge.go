@@ -7,6 +7,7 @@ import (
 
 	"github.com/ricochet2200/glimmer/canvas"
 	"github.com/ricochet2200/glimmer/render"
+	"github.com/ricochet2200/glimmer/theme"
 )
 
 // pointF is a float-precision point used for edge geometry. World-space node
@@ -747,7 +748,7 @@ func drawEdgeMidLabel(target canvas.Surface, pts []pointF, s string, placement E
 	total := polylineLength(pts)
 	at, _ := pointAtArcLength(pts, total/2)
 	lines := strings.Split(s, "\n")
-	lh := render.UILineHeightAtScale(1)
+	lh, ascent := theme.UITextMetrics(theme.UITextStyleBody)
 	switch placement {
 	case LabelOnLine:
 		blockW := 0
@@ -765,7 +766,7 @@ func drawEdgeMidLabel(target canvas.Surface, pts []pointF, s string, placement E
 		}
 		for i, ln := range lines {
 			x := int(math.Round(at.X)) - render.MeasureUITextWidth(ln)/2
-			render.DrawUIText(target, ln, x, top+i*lh+render.UIBaselineAtScale(1), c)
+			render.DrawUIText(target, ln, x, top+i*lh+ascent, c)
 		}
 	default:
 		// The last line keeps the single-line position (4 px above the
@@ -780,7 +781,7 @@ func drawEdgeMidLabel(target canvas.Surface, pts []pointF, s string, placement E
 
 // labelBackingPad is the margin of canvas colour around an on-line label, so
 // the line stops visibly short of the glyphs.
-const labelBackingPad = 3
+const labelBackingPad = 3 // conformance:ignore custom-spacing world-unit margin around label glyphs, not theme spacing
 
 // drawEdgeEndLabel renders an endpoint label (e.g. multiplicity) near pts[end].
 // atStart=true places the label near pts[0], otherwise near pts[len-1]. The
@@ -819,4 +820,180 @@ func drawEdgeEndLabel(target canvas.Surface, pts []pointF, s string, atStart boo
 	x := int(anchor.X+px*off) - textW/2
 	y := int(anchor.Y + py*off)
 	render.DrawUIText(target, s, x, y, c)
+}
+
+// selfLoopOut is how far a self-loop reaches out of its node, in world units,
+// and selfLoopMinSpan the least gap between its two ends, so a loop whose
+// anchors coincide (or that has none and sits on a tiny node) still reads as
+// a loop.
+const (
+	selfLoopOut     = 30
+	selfLoopMinSpan = 14
+)
+
+// isDirectEdge reports whether e is drawn from a line the graph computes
+// itself instead of one the avoid router solved: EdgeStraight edges (the
+// author's explicit choice of no obstacle avoidance) and self-loops, which no
+// router can solve between a node and itself.
+func isDirectEdge(e *GraphEdge) bool {
+	return e.Style == EdgeStraight || e.FromID == e.ToID
+}
+
+// anchorResolves reports whether n's widget resolves anchorID, the cheap
+// test behind resolveAnchorWorldY that allocates nothing.
+func anchorResolves(n *GraphNode, anchorID string) bool {
+	if anchorID == "" || n == nil || n.Widget == nil {
+		return false
+	}
+	a, ok := n.Widget.(RowAnchorer)
+	if !ok {
+		return false
+	}
+	_, ok = a.AnchorY(anchorID)
+	return ok
+}
+
+// usesLegacyLine reports whether e is a plain straight edge: no self-loop,
+// no resolved anchor, no named side, no outline on either end. Those draw
+// from the screen-space centre-to-centre line exactly as they always have;
+// every other direct edge draws from its cached world route (or, while the
+// router is paused for a drag, one computed on the spot).
+func (g *Graph) usesLegacyLine(e *GraphEdge) bool {
+	if e.Style != EdgeStraight || e.FromID == e.ToID || e.FromSide != EdgeSideAuto || e.ToSide != EdgeSideAuto {
+		return false
+	}
+	a, b := g.nodeIdx[e.FromID], g.nodeIdx[e.ToID]
+	if anchorResolves(a, e.FromAnchor) || anchorResolves(b, e.ToAnchor) {
+		return false
+	}
+	return !hasOutliner(a) && !hasOutliner(b)
+}
+
+// appendDirectRoute appends to dst the world-space polyline of a direct edge
+// (see isDirectEdge) between nodes a and b:
+//
+//   - a self-loop leaves its node through one side and comes back, spanning
+//     the two anchor rows when anchors are set;
+//   - otherwise the edge is a single segment. Without anchors or sides it runs
+//     centre to centre, clipped to each node's box. With anchors it runs from
+//     the anchor row on the side facing the other node, like the routed
+//     anchored edges, so a sequence message stays level; a named side pins
+//     that end to the side's midpoint (or the anchor's row on left and right).
+//
+// An end on a node with an Outliner finishes on the outline, not the box.
+func (g *Graph) appendDirectRoute(dst []pointF, e *GraphEdge, a, b *GraphNode) []pointF {
+	aw, ah := nodeSize(a)
+	ar := render.Rect{X: a.X, Y: a.Y, W: aw, H: ah}
+	if e.FromID == e.ToID {
+		return g.appendSelfLoop(dst, e, a, ar)
+	}
+	bw, bh := nodeSize(b)
+	br := render.Rect{X: b.X, Y: b.Y, W: bw, H: bh}
+	oa, ob := nodeOutline(a, ar), nodeOutline(b, br)
+	ay := g.resolveAnchorWorldY(a, e.FromAnchor, ar)
+	by := g.resolveAnchorWorldY(b, e.ToAnchor, br)
+	start := len(dst)
+	if ay == nil && by == nil && e.FromSide == EdgeSideAuto && e.ToSide == EdgeSideAuto {
+		dst = appendStraightPath(dst, ar, br)
+	} else {
+		cA := pointF{X: float64(ar.X) + float64(ar.W)/2, Y: float64(ar.Y) + float64(ar.H)/2}
+		cB := pointF{X: float64(br.X) + float64(br.W)/2, Y: float64(br.Y) + float64(br.H)/2}
+		facesRight := cB.X >= cA.X
+		// One anchored end makes the other face it at its midpoint, as the
+		// routed anchored edges do.
+		if ay != nil && by == nil {
+			m := br.Y + br.H/2
+			by = &m
+		} else if by != nil && ay == nil {
+			m := ar.Y + ar.H/2
+			ay = &m
+		}
+		p0, ok0 := directEnd(ar, e.FromSide, ay, facesRight)
+		p1, ok1 := directEnd(br, e.ToSide, by, !facesRight)
+		switch {
+		case !ok0 && !ok1:
+			p0, p1 = rectExit(ar, cA, cB), rectExit(br, cB, cA)
+		case !ok0:
+			p0 = rectExit(ar, cA, p1)
+		case !ok1:
+			p1 = rectExit(br, cB, p0)
+		}
+		dst = append(dst, p0, p1)
+	}
+	pts := dst[start:]
+	snapRouteToOutlines(pts, oa, ob)
+	return dst
+}
+
+// directEnd returns the point where a straight edge meets rect: the named
+// side's midpoint (with the anchor's row on left and right), or, with no
+// side but an anchor, the anchor's row on the facing side (right when
+// facesRight). ok is false when neither is set and the caller must clip the
+// centre line instead.
+func directEnd(rect render.Rect, side EdgeSide, anchorY *int, facesRight bool) (pointF, bool) {
+	if s, ok := side.rectSide(); ok {
+		p := sideMidpoint(rect, s)
+		if anchorY != nil && (s == sideLeft || s == sideRight) {
+			p.Y = float64(*anchorY)
+		}
+		return p, true
+	}
+	if anchorY == nil {
+		return pointF{}, false
+	}
+	x := float64(rect.X)
+	if facesRight {
+		x = float64(rect.Right())
+	}
+	return pointF{X: x, Y: float64(*anchorY)}, true
+}
+
+// appendSelfLoop appends the four-point rectangular loop of a self-edge:
+// out of the node through FromSide (right by default), selfLoopOut units
+// away, and back through the same side. On the left and right sides the
+// loop's two ends sit on FromAnchor's and ToAnchor's rows when they resolve
+// (a sequence diagram's self-message spans its row), otherwise a quarter of
+// the node's height above and below the centre. On the top and bottom they
+// sit a quarter of the width either side of the centre.
+func (g *Graph) appendSelfLoop(dst []pointF, e *GraphEdge, n *GraphNode, rect render.Rect) []pointF {
+	side, ok := e.FromSide.rectSide()
+	if !ok {
+		side = sideRight
+	}
+	cx := float64(rect.X) + float64(rect.W)/2
+	cy := float64(rect.Y) + float64(rect.H)/2
+	var pts [4]pointF
+	switch side {
+	case sideLeft, sideRight:
+		y0, y1 := cy-float64(rect.H)/4, cy+float64(rect.H)/4
+		if ay := g.resolveAnchorWorldY(n, e.FromAnchor, rect); ay != nil {
+			y0 = float64(*ay)
+		}
+		if by := g.resolveAnchorWorldY(n, e.ToAnchor, rect); by != nil {
+			y1 = float64(*by)
+		}
+		if math.Abs(y1-y0) < selfLoopMinSpan {
+			y1 = y0 + selfLoopMinSpan
+		}
+		x, out := float64(rect.Right()), float64(rect.Right()+selfLoopOut)
+		if side == sideLeft {
+			x, out = float64(rect.X), float64(rect.X-selfLoopOut)
+		}
+		pts = [4]pointF{{X: x, Y: y0}, {X: out, Y: y0}, {X: out, Y: y1}, {X: x, Y: y1}}
+	default:
+		x0, x1 := cx-float64(rect.W)/4, cx+float64(rect.W)/4
+		y, out := float64(rect.Bottom()), float64(rect.Bottom()+selfLoopOut)
+		if side == sideTop {
+			y, out = float64(rect.Y), float64(rect.Y-selfLoopOut)
+		}
+		pts = [4]pointF{{X: x0, Y: y}, {X: x0, Y: out}, {X: x1, Y: out}, {X: x1, Y: y}}
+	}
+	if poly := nodeOutline(n, rect); poly != nil {
+		// Each end slides inward from its side onto the outline; the loop's
+		// outer legs stay where they were.
+		in := pointF{X: -(pts[1].X - pts[0].X), Y: -(pts[1].Y - pts[0].Y)}
+		pts[0] = snapToOutline(poly, pts[0], in)
+		pts[3] = snapToOutline(poly, pts[3], in)
+	}
+	return append(dst, pts[:]...)
 }
