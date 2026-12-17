@@ -189,6 +189,8 @@ A typical use case is a hero band: a photo stretched to fill the area, a scrim
 over it made `Inert` so pointer events reach the content below, a centred
 heading, and a widget aligned to an edge.
 
+A Container picks the stack with `LayoutKind` Stack (`SetLayoutKind(LayoutStack)`).
+
 ## The padding model
 
 Padding comes from two independent places, and a layout deducts both:
