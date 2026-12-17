@@ -101,6 +101,11 @@ func (c *Chart) computeGeometry() geom {
 		return g
 	}
 
+	if c.YTitle != "" && c.ShowYAxis {
+		g.yTitleAt = render.Rect{X: inset, Y: top + capH}
+		top += lineH + tickGap + (capH+1)/2
+	}
+
 	visible := c.visibleSeries()
 	bottom := b.H - inset
 	if c.ShowXAxis {
@@ -170,9 +175,6 @@ func (c *Chart) computeGeometry() geom {
 	}
 	if c.ShowXAxis {
 		g.xTitleAt = render.Rect{X: g.plot.X, Y: b.H - inset}
-	}
-	if c.YTitle != "" {
-		g.yTitleAt = render.Rect{X: inset, Y: top - tickGap}
 	}
 	return g
 }
