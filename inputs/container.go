@@ -55,11 +55,18 @@ type Container struct {
 	// overridable field" model — the same one Alert uses (see orDerive). It
 	// replaced the theme.ContainerStyles table: the widget now owns the values it
 	// paints, and a variant restyles by overriding these fields.
-	Fill        theme.ColorValue // surface fill (derives per Variant)
-	TextColor   theme.ColorValue // text tone (derives OnSurface)
-	BorderColor theme.ColorValue // ring colour; paints only when the border width is > 0 (derives Outline)
-	BorderWidth theme.DimValue   // ring width (derives 1 for Outlined, 0 otherwise)
-	Elevation   theme.DimValue   // Material 3 elevation: drives Filled's fill tone AND drop shadow (derives 0)
+	Fill theme.ColorValue // surface fill (derives per Variant)
+	// FillGradient is a token-bound linear gradient fill. With two or more
+	// stops it paints instead of Fill, resolved against the active theme's
+	// tokens on every draw so a token-bound stop follows a theme switch;
+	// border, elevation, Frost and the corner shape still apply. With fewer
+	// than two stops it is ignored and the Container paints exactly as with
+	// it unset. EffectiveFill keeps reporting the solid fill.
+	FillGradient theme.GradientValue
+	TextColor    theme.ColorValue // text tone (derives OnSurface)
+	BorderColor  theme.ColorValue // ring colour; paints only when the border width is > 0 (derives Outline)
+	BorderWidth  theme.DimValue   // ring width (derives 1 for Outlined, 0 otherwise)
+	Elevation    theme.DimValue   // Material 3 elevation: drives Filled's fill tone AND drop shadow (derives 0)
 
 	// Frost is a backdrop blur, in spacing grid units: the blur radius is
 	// theme.Active().Tokens.Space(float64(Frost)); 0 or less is off. When it is
@@ -487,6 +494,10 @@ func (c *Container) resolveStyle() *render.Style {
 	if width > 0 {
 		bc := c.BorderColor.Or(tok.Outline)
 		st.BorderColor = &bc
+	}
+	if !c.FillGradient.IsZero() {
+		g := c.FillGradient.Resolve(tok)
+		st.BackgroundGradient = &g
 	}
 	return c.ResolveStyle(st)
 }
