@@ -128,9 +128,33 @@ the MCP server both use it, which is what keeps the two surfaces from drifting.
 (Markdown plus sentinel expansion). An unrecognized kind stays literal text, so
 nothing is lost when a document moves between surfaces.
 
-A wiki page may open with a `---`-delimited YAML **front matter** block carrying
-`title`, `weight`/`order`, and `description`. It is metadata for the page tree, not
-content, and only the wiki plugin reads it.
+### Front matter
+
+A document may open with a **front matter** block: YAML between two lines that
+are exactly `---` (TOML between `+++` lines is held as raw text). It is metadata
+for the document, not content. This section is normative.
+
+- **A per-surface switch, off by default.** `MarkdownFlavor.FrontMatter` turns
+  reading on. Wiki pages and documents set it; chat message bodies, ticket bodies
+  and every other markdown surface leave it off, and there a leading `---` block
+  is ordinary markdown (a thematic break, then text, or a setext heading), exactly
+  as before. `GlimmerDocFlavor` and `DocxFlavor` inherit the switch from the
+  markdown flavor they embed.
+- **Where the block ends.** The first line (after an optional BOM) is exactly
+  `---`, and the block ends at the next line that is exactly `---`, with or
+  without a final newline. The blank lines after it are the **gap**. Without a
+  closing line there is no front matter and the text stays markdown.
+- **It is not part of the body.** Parse takes the block out before the body is
+  parsed, so `---\ntitle: x\n---` never becomes a thematic break plus a heading.
+  The block lives on the document root (`editors.MetaOf`), and a copy of the
+  document keeps it.
+- **Round trip.** Serialize writes the block, then the gap, then the body, and the
+  block comes back byte for byte (comments, quoting, key order, unknown keys).
+  The body is written in canonical form, like any markdown. A document with no
+  front matter writes none.
+- **Leading thematic break.** With the switch on and no front matter, a thematic
+  break that opens the document is written `***`, so the file is never read back
+  as front matter. With the switch off it stays `---`.
 
 ## Mentions
 
@@ -200,7 +224,7 @@ func (e *Editor) Source() string {
 - `example.com/omnitable` — the shared omni-table fence parser.
 - The omni **search plugin** — the only producer of sources sections and code
   citations.
-- The omni **wiki plugin** — front matter and page serving.
+- The omni **wiki plugin** — page serving; it turns the front-matter switch on.
 - **mci** tools — pass search output through to models unchanged.
 - **A host app** — renders chat messages and wiki pages through the editor, and
   registers the omni-table builder.

@@ -40,6 +40,16 @@ type MarkdownFlavor struct {
 	// mutated, so a checked item still serializes to `- [x] text` with no
 	// literal `~~`. Off by default.
 	StrikeCompletedTasks bool
+
+	// FrontMatter, when true, makes Parse read a leading ---/+++ metadata
+	// block into the document root's Meta (see MetaOf) and Serialize write it
+	// back, byte for byte, ahead of the body. It is a per-surface switch, off
+	// by default: wiki pages and documents turn it on; chat messages, ticket
+	// bodies and every other markdown surface leave it off, where a leading
+	// "---" block stays ordinary text exactly as before. When on, a leading
+	// thematic break serializes as "***" so it is never re-read as front
+	// matter. GlimmerDocFlavor and DocxFlavor inherit the switch by embedding.
+	FrontMatter bool
 }
 
 // strikesCompletedTasks reports the flavor's completed-task render choice. It
@@ -277,7 +287,14 @@ func isCheckboxBlockAtCaret(e *Editor) bool {
 // editor's node tree (including ListNode/CodeBlockNode and the table /
 // image embeds) is produced by the AST mapper.
 func (f MarkdownFlavor) Parse(src string) Node {
+	var meta *Meta
+	if f.FrontMatter {
+		meta, src = ParseFrontMatter(src)
+	}
 	doc := f.parseGoldmark(src)
+	if d, ok := doc.(*DocNode); ok {
+		d.meta = meta
+	}
 	// Color fenced code blocks whose language has a registered highlighter
 	// (Go is built in) so an opened / reloaded document shows syntax colors
 	// without any per-keystroke work.
@@ -421,8 +438,16 @@ func (r *imageEmbedRenderer) Paint(layer canvas.Surface, origin render.Point) {
 // blank line (CommonMark paragraph separation) so the output re-parses
 // to the same tree, and the nested model (ListNode, CodeBlockNode,
 // nested blockquotes) round-trips.
-func (MarkdownFlavor) Serialize(root Node) string {
-	return serializeGLFM(root)
+//
+// With FrontMatter on, the root's Meta block (delimiters, text and gap) is
+// written first, unchanged, then the body. Without it, the body only.
+func (f MarkdownFlavor) Serialize(root Node) string {
+	if !f.FrontMatter {
+		return serializeGLFM(root)
+	}
+	meta := MetaOf(root)
+	body := serializeGLFMLead(root, meta == nil)
+	return meta.Block() + body
 }
 
 // Validate produces diagnostics for common markdown problems. Reports

@@ -164,8 +164,10 @@ highest line number plus room for a diagnostic marker dot.
 ## Front-matter metadata (`Meta`)
 
 `editors.Meta` models the `---` (YAML) or `+++` (TOML) block at the top of a
-markdown file. It is a library type for now: the markdown flavor and the editor
-do not use it yet.
+markdown file. `MarkdownFlavor{FrontMatter: true}` reads it into the document
+root (`editors.MetaOf(root)`, or `DocNode.Meta()`) and writes it back byte for
+byte; the switch is off by default (see glfm.md). `GlimmerDocFlavor` and
+`DocxFlavor` inherit it. There is no panel or undo for it yet.
 
 - `ParseFrontMatter(src)` returns the block and the body. A block starts on the
   first line (after an optional BOM) being exactly `---`, ends at the next line
