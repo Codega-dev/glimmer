@@ -396,12 +396,19 @@ type diagnosticSeg struct {
 // every diagnostic whose range falls inside a known leaf. Intra-leaf only;
 // cross-leaf ranges need rich-text + soft-wrap.
 //
+// A read-only editor paints nothing: a lint mark is an edit affordance on
+// content the reader cannot fix. Diagnostics stays computed and readable
+// by code either way.
+//
 // The underline geometry mirrors paintSelection: x comes from the block's
 // RuneOffsets, y from the wrap line's position and the line's scaled
 // baseline, one segment per wrapped line the range covers — so the mark
 // sits under the painted glyphs in proportional faces and follows soft
 // wraps instead of collapsing onto the paragraph's first line.
 func (e *Editor) paintDiagnostics(layer canvas.Surface) {
+	if !e.editable {
+		return
+	}
 	for _, d := range e.Diagnostics {
 		if d.Range.Anchor.NodeID != d.Range.Focus.NodeID {
 			continue

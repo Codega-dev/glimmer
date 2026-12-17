@@ -55,7 +55,13 @@ func (e *Editor) maybeFireHover() {
 	if !e.hoverHasPos || e.hoverState != nil {
 		return
 	}
-	// Nothing can produce a popup with neither a provider nor any diagnostics.
+	// Nothing can produce a popup with neither a provider nor any
+	// diagnostics. A read-only editor surfaces no diagnostics — the lint
+	// mark is an edit affordance — so with no provider there is nothing
+	// to ask either.
+	if !e.editable && e.HoverProvider == nil {
+		return
+	}
 	if e.HoverProvider == nil && len(e.Diagnostics) == 0 {
 		return
 	}
@@ -69,9 +75,14 @@ func (e *Editor) maybeFireHover() {
 	if pos.IsZero() {
 		return
 	}
-	// DiagnosticsAt walks the live doc tree, so gather synchronously on the
-	// main goroutine before any async provider call.
-	diagText := e.diagnosticHoverText(pos)
+	// Read-only editors carry no diagnostic text in the popup; the
+	// provider's docs, when one is installed, still show.
+	diagText := ""
+	if e.editable {
+		// DiagnosticsAt walks the live doc tree, so gather synchronously on
+		// the main goroutine before any async provider call.
+		diagText = e.diagnosticHoverText(pos)
+	}
 
 	if e.HoverProvider == nil {
 		if diagText != "" {

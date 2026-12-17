@@ -182,3 +182,56 @@ func TestDiagnosticUnderline_FollowsWraps(t *testing.T) {
 		t.Fatalf("wrap lines do not stack vertically (y0=%d y1=%d)", y0, y1)
 	}
 }
+
+func TestDiagnostics_HiddenWhenReadOnly(t *testing.T) {
+	marker := setWarningMarker(t)
+	// A guttered flavor so the gutter marker dot is in play too: read-only
+	// must hide the underline AND the dot.
+	e := NewEditorFromSource("e", "read only lint marks", lineGutterFlavor())
+	defer e.Close()
+	e.SetEditable(false)
+	e.Layout(render.Rect{X: 0, Y: 0, W: 400, H: 100})
+	leaf := LeavesInOrder(e.Doc)[0]
+	e.Diagnostics = []Diagnostic{{
+		Range: Range{
+			Anchor: Position{NodeID: leaf.NodeID(), Offset: 0},
+			Focus:  Position{NodeID: leaf.NodeID(), Offset: 6},
+		},
+		Severity: SeverityWarning,
+		Message:  "trailing whitespace",
+	}}
+	e.Repaint()
+
+	surf := canvas.NewCPUSurface(400, 100)
+	e.Draw(surf)
+	if n, _, _, _ := countMarkerPixels(surf.Image(), 400, 100, marker); n != 0 {
+		t.Errorf("read-only editor painted %d diagnostic pixels (underline or gutter marker), want 0", n)
+	}
+
+	// Parking the cursor over the diagnostic must not open a popup either.
+	mid := e.pointForPosition(Position{NodeID: leaf.NodeID(), Offset: 3})
+	e.noteHoverCursor(mid)
+	for i := 0; i < hoverIdleThreshold+1; i++ {
+		e.maybeFireHover()
+	}
+	if e.hoverState != nil {
+		t.Error("read-only editor opened a diagnostic hover popup")
+	}
+
+	// After SetEditable(true) the underline is painted — and the popup
+	// the read-only run refused now opens, proving the checks above were
+	// not passing on a dead hover path.
+	e.SetEditable(true)
+	e.Repaint()
+	surf2 := canvas.NewCPUSurface(400, 100)
+	e.Draw(surf2)
+	if n, _, _, _ := countMarkerPixels(surf2.Image(), 400, 100, marker); n == 0 {
+		t.Error("editable editor painted no diagnostic underline")
+	}
+	for i := 0; i < hoverIdleThreshold+1; i++ {
+		e.maybeFireHover()
+	}
+	if e.hoverState == nil {
+		t.Error("editable editor opened no diagnostic hover popup")
+	}
+}
