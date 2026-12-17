@@ -23,6 +23,7 @@ func RenderVectorDocument(root core.Widget, spec PageSpec, opts Options) (*canva
 	}
 	defer plan.restore()
 	doc := canvas.NewPDFDocument(spec.PageW, spec.PageH, spec.DPI)
+	doc.SetInfo(opts.Info)
 	bg := theme.Active().Tokens.SurfaceDim
 	// Paint the sheet background explicitly: raster pages fill
 	// SurfaceDim, and vector sheets must match.

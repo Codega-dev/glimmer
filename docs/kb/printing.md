@@ -142,6 +142,21 @@ custom host faces embed under a content-hashed name; faces the backend
 cannot read (non-go-text) are skipped, never approximated; vertical text
 offsets are ignored (shaping is LTR-only throughout glimmer).
 
+### Document metadata
+
+Both writers record the same document properties. Set `print.Options.Info`
+(a `canvas.PDFInfo`: Title, Author, Subject, Keywords) and the vector path
+passes it to `PDFDocument.SetInfo`; the raster path carries it on
+`Rendered.Info`, which `RenderDocument` copies from the options. Each writer
+then adds an `/Info` dictionary (trailer `/Info`) and an uncompressed XMP
+stream (catalog `/Metadata`) holding `dc:title`, `dc:creator` (authors as an
+ordered list), `dc:description` and `pdf:Keywords`. Non-ASCII text is
+UTF-16BE with a byte-order mark; `(`, `)` and `\` are escaped. The zero
+`PDFInfo` adds nothing, so output without metadata is byte for byte what it
+was. `editors.PDFInfoFor(meta, schema)` builds the value from a page's front
+matter through the export policy: title, authors, description and tags only,
+never a field flagged internal, and text keeps its source spelling.
+
 Authoring (variants, hints, `BuildPrint`) is identical under both — the
 override contract sits above the backend split.
 
