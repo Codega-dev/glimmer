@@ -3,6 +3,7 @@ package graphs
 import (
 	"image/color"
 	"math"
+	"strings"
 
 	"github.com/ricochet2200/glimmer/canvas"
 	"github.com/ricochet2200/glimmer/render"
@@ -312,9 +313,42 @@ func markerDims(kind EdgeMarker, strokeW int) (length, half float64) {
 		// midline, so total length is 2*length; pick a smaller
 		// length per side. 8×6 per-side at width=1.
 		return 6.5 + 1.5*sw, 4.5 + sw
+	case MarkerOpenArrow:
+		// Same footprint as the filled arrow, so switching a head between
+		// filled and open never moves the edge.
+		return 7.5 + 1.5*sw, 3.75 + 0.75*sw
+	case MarkerCross:
+		// A square X: length is the side, half the half-side.
+		side := 7 + 1.5*sw
+		return side, side / 2
+	case MarkerCircle, MarkerLollipop:
+		r := 3.5 + 0.75*sw
+		return 2 * r, r
+	case MarkerOne:
+		return erBarB + 1, erHalf + 0.5*sw
+	case MarkerZeroOrOne:
+		return erZeroRingAt + erRing + 0.5, erHalf + 0.5*sw
+	case MarkerOneOrMore:
+		return erFoot + erBarGap + 1, erHalf + 0.5*sw
+	case MarkerZeroOrMore:
+		return erFoot + erMoreRingAt + erRing + 0.5, erHalf + 0.5*sw
 	}
 	return 0, 0
 }
+
+// ER marker geometry, in pixels along the edge measured back from the tip.
+// The bars, ring and foot are fixed in size: only the foot's spread and the
+// stroke follow the edge width, so cardinalities stay legible side by side.
+const (
+	erBarA       = 2.0  // nearer bar of the "exactly one" pair, and the lone bar of zero-or-one
+	erBarB       = 6.0  // farther bar of the "exactly one" pair
+	erHalf       = 5.0  // base half-width of a bar or the foot's spread
+	erRing       = 3.5  // radius of the "zero" ring
+	erZeroRingAt = 9.0  // zero-or-one: ring centre
+	erFoot       = 10.0 // crow's foot: apex distance from the tip
+	erBarGap     = 3.0  // one-or-more: bar distance past the foot's apex
+	erMoreRingAt = 5.0  // zero-or-more: ring centre past the foot's apex
+)
 
 // drawArrowhead paints a filled triangle at tip pointing along dir. Uses
 // the AA filled-triangle primitive in render so the slanted edges
@@ -411,6 +445,91 @@ func drawEdgeMarker(target canvas.Surface, tip, dir pointF, kind EdgeMarker, str
 		drawDiamond(target, tip, dir, length, half, strokeW, false, c)
 	case MarkerFilledDiamond:
 		drawDiamond(target, tip, dir, length, half, strokeW, true, c)
+	case MarkerOpenArrow, MarkerCross, MarkerCircle, MarkerLollipop,
+		MarkerOne, MarkerZeroOrOne, MarkerOneOrMore, MarkerZeroOrMore:
+		drawStrokeMarker(target, tip, dir, kind, length, half, strokeW, markerInset(kind, strokeW), c)
+	}
+}
+
+// drawStrokeMarker paints the markers built from strokes and rings. Each one
+// also draws the stretch of line the router cut away (the inset), because a
+// hollow ring or an open head would otherwise leave a gap between the route
+// and the marker. Everything lands between tip-inset and tip along dir, and
+// within half of the edge's axis.
+func drawStrokeMarker(target canvas.Surface, tip, dir pointF, kind EdgeMarker, length, half float64, strokeW int, inset float64, c color.RGBA) {
+	mag := math.Sqrt(dir.X*dir.X + dir.Y*dir.Y)
+	if mag == 0 {
+		return
+	}
+	ux, uy := dir.X/mag, dir.Y/mag
+	px, py := -uy, ux
+	sw := float64(strokeW)
+	if sw < 1 {
+		sw = 1
+	}
+	// at returns the point d pixels back from the tip and o to the side.
+	at := func(d, o float64) pointF {
+		return pointF{X: tip.X - ux*d + px*o, Y: tip.Y - uy*d + py*o}
+	}
+	// stem draws the axis between two distances back from the tip.
+	stem := func(from, to float64) {
+		if from == to {
+			return
+		}
+		render.DrawAALine(target, at(from, 0).X, at(from, 0).Y, at(to, 0).X, at(to, 0).Y, sw, c)
+	}
+	bar := func(d, h float64) {
+		a, b := at(d, -h), at(d, h)
+		render.DrawAALine(target, a.X, a.Y, b.X, b.Y, sw, c)
+	}
+	ring := func(d float64) {
+		ctr := at(d, 0)
+		render.DrawCircleOutline(target, ctr.X, ctr.Y, erRing-sw/2, sw, c)
+	}
+	foot := func() {
+		apex := at(erFoot, 0)
+		for _, o := range []float64{-half, half} {
+			p := at(0, o)
+			render.DrawAALine(target, apex.X, apex.Y, p.X, p.Y, sw, c)
+		}
+	}
+	switch kind {
+	case MarkerOpenArrow:
+		stem(inset, 0)
+		l, r := at(length, half), at(length, -half)
+		drawPolyline(target, []pointF{l, tip, r}, strokeW, c)
+	case MarkerCross:
+		stem(inset, length/2)
+		for _, o := range []float64{-half, half} {
+			a, b := at(0, o), at(length, -o)
+			render.DrawAALine(target, a.X, a.Y, b.X, b.Y, sw, c)
+		}
+	case MarkerCircle:
+		stem(inset, length)
+		ctr := at(half, 0)
+		render.DrawFilledCircle(target, ctr.X, ctr.Y, half, c)
+	case MarkerLollipop:
+		stem(inset, length)
+		ctr := at(half, 0)
+		render.DrawCircleOutline(target, ctr.X, ctr.Y, half-sw/2, sw, c)
+	case MarkerOne:
+		stem(inset, 0)
+		bar(erBarA, half)
+		bar(erBarB, half)
+	case MarkerZeroOrOne:
+		stem(erZeroRingAt-erRing, 0)
+		stem(inset, erZeroRingAt+erRing)
+		bar(erBarA, half)
+		ring(erZeroRingAt)
+	case MarkerOneOrMore:
+		stem(inset, 0)
+		foot()
+		bar(erFoot+erBarGap, half)
+	case MarkerZeroOrMore:
+		stem(erFoot+erMoreRingAt-erRing, 0)
+		stem(inset, erFoot+erMoreRingAt+erRing)
+		foot()
+		ring(erFoot + erMoreRingAt)
 	}
 }
 
@@ -616,19 +735,52 @@ func edgeTipDirection(pts []pointF) pointF {
 }
 
 // drawEdgeMidLabel renders s near the polyline's midpoint by arc length.
-// The text sits a few pixels offset perpendicular to the local segment so
-// it doesn't overlap the line itself.
-func drawEdgeMidLabel(target canvas.Surface, pts []pointF, s string, c color.RGBA) {
+// LabelAbove sits the text a few pixels above the line so it doesn't overlap
+// it; LabelOnLine centres it on the line over a backing rectangle in
+// backing's colour (the canvas), so the line appears to pass behind the text.
+// s may hold several lines separated by "\n"; each is centred on the
+// midpoint and the block grows upward (above) or both ways (on line).
+func drawEdgeMidLabel(target canvas.Surface, pts []pointF, s string, placement EdgeLabelPlacement, c, backing color.RGBA) {
 	if s == "" || len(pts) < 2 {
 		return
 	}
 	total := polylineLength(pts)
 	at, _ := pointAtArcLength(pts, total/2)
-	textW := render.MeasureUITextWidth(s)
-	x := int(at.X) - textW/2
-	y := int(at.Y) - 4 // a touch above the line
-	render.DrawUIText(target, s, x, y, c)
+	lines := strings.Split(s, "\n")
+	lh := render.UILineHeightAtScale(1)
+	switch placement {
+	case LabelOnLine:
+		blockW := 0
+		for _, ln := range lines {
+			blockW = max(blockW, render.MeasureUITextWidth(ln))
+		}
+		blockH := lh * len(lines)
+		top := int(math.Round(at.Y)) - blockH/2
+		left := int(math.Round(at.X)) - blockW/2
+		if backing.A != 0 {
+			render.DrawFilledRects(target, []render.Rect{{
+				X: left - labelBackingPad, Y: top - labelBackingPad,
+				W: blockW + 2*labelBackingPad, H: blockH + 2*labelBackingPad,
+			}}, backing)
+		}
+		for i, ln := range lines {
+			x := int(math.Round(at.X)) - render.MeasureUITextWidth(ln)/2
+			render.DrawUIText(target, ln, x, top+i*lh+render.UIBaselineAtScale(1), c)
+		}
+	default:
+		// The last line keeps the single-line position (4 px above the
+		// midpoint) so one-line labels draw exactly as before.
+		for i, ln := range lines {
+			x := int(at.X) - render.MeasureUITextWidth(ln)/2
+			y := int(at.Y) - 4 - (len(lines)-1-i)*lh
+			render.DrawUIText(target, ln, x, y, c)
+		}
+	}
 }
+
+// labelBackingPad is the margin of canvas colour around an on-line label, so
+// the line stops visibly short of the glyphs.
+const labelBackingPad = 3
 
 // drawEdgeEndLabel renders an endpoint label (e.g. multiplicity) near pts[end].
 // atStart=true places the label near pts[0], otherwise near pts[len-1]. The

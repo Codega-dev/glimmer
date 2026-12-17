@@ -45,6 +45,28 @@ const (
 	MarkerFilledTriangle            // ▶ alt for emphasis
 	MarkerOpenDiamond               // ◇ aggregation
 	MarkerFilledDiamond             // ◆ composition
+	// The markers below were added for diagram rendering. They append to the
+	// enum so every existing value keeps its number.
+	MarkerOpenArrow  // async / open head: two strokes, no fill
+	MarkerCross      // lost message / cross end
+	MarkerCircle     // filled circle end
+	MarkerLollipop   // hollow ball on a stem (provided interface)
+	MarkerOne        // exactly one (ER)
+	MarkerZeroOrOne  // zero or one (ER)
+	MarkerOneOrMore  // one or more, crow's foot (ER)
+	MarkerZeroOrMore // zero or more, crow's foot (ER)
+)
+
+// EdgeLabelPlacement selects where an edge's Label sits relative to its route.
+type EdgeLabelPlacement int
+
+const (
+	// LabelAbove draws the label just above the midpoint, the original look.
+	// It is the zero value, so edges that never set a placement are unchanged.
+	LabelAbove EdgeLabelPlacement = iota
+	// LabelOnLine centres the label on the route over a backing rectangle in
+	// the canvas colour, the way Mermaid draws flowchart edge labels.
+	LabelOnLine
 )
 
 // LineStyle selects how the polyline is rasterised. Dashed and dotted are
@@ -138,7 +160,13 @@ type GraphEdge struct {
 	Label        string
 	SourceLabel  string
 	TargetLabel  string
-	UserData     any
+	// LabelPlacement positions Label (LabelAbove by default). Label may hold
+	// several lines separated by "\n"; they stack, each centred.
+	LabelPlacement EdgeLabelPlacement
+	// LabelColor overrides the label text colour; the zero value keeps the
+	// theme's edge-label colour. It colours Label, SourceLabel and TargetLabel.
+	LabelColor theme.ColorValue
+	UserData   any
 	// FromAnchor / ToAnchor name an interior attachment point on
 	// the corresponding node's widget. When set, the router asks
 	// the widget (via RowAnchorer) for the screen Y of that

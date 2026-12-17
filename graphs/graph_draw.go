@@ -288,14 +288,15 @@ func (g *Graph) drawOneEdge(s canvas.Surface, e *GraphEdge, avoidRoutes map[stri
 	if e.TargetMarker != MarkerNone {
 		drawEdgeMarker(s, endTip, endDir, e.TargetMarker, w, arrowCol)
 	}
+	edgeLabelCol := e.LabelColor.Or(labelCol)
 	if e.Label != "" && g.edgeLabelsVisible(highlight) {
-		drawEdgeMidLabel(s, pts, e.Label, labelCol)
+		drawEdgeMidLabel(s, pts, e.Label, e.LabelPlacement, edgeLabelCol, g.effFill().Resolve(theme.Active().Tokens))
 	}
 	if e.SourceLabel != "" && g.edgeLabelsVisible(highlight) {
-		drawEdgeEndLabel(s, pts, e.SourceLabel, true, labelCol)
+		drawEdgeEndLabel(s, pts, e.SourceLabel, true, edgeLabelCol)
 	}
 	if e.TargetLabel != "" && g.edgeLabelsVisible(highlight) {
-		drawEdgeEndLabel(s, pts, e.TargetLabel, false, labelCol)
+		drawEdgeEndLabel(s, pts, e.TargetLabel, false, edgeLabelCol)
 	}
 }
 

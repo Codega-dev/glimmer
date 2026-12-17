@@ -50,10 +50,24 @@ styling, motivated by diagramming:
   sitemaps), or `EdgeBezier`.
 - **`SourceMarker` / `TargetMarker`** — `MarkerArrow`, `MarkerOpenTriangle`,
   `MarkerFilledTriangle`, `MarkerOpenDiamond`, `MarkerFilledDiamond` (the UML
-  relationship vocabulary).
+  relationship vocabulary), plus the diagram markers `MarkerOpenArrow` (async
+  head), `MarkerCross`, `MarkerCircle`, `MarkerLollipop` and the ER
+  cardinalities `MarkerOne`, `MarkerZeroOrOne`, `MarkerOneOrMore`,
+  `MarkerZeroOrMore`. Each marker asks the router for `markerInset` of
+  headroom and draws the stretch of line it cuts away, so a hollow ring never
+  leaves a gap.
 - **`Line`** — `LineSolid`, `LineDashed`, `LineDotted`.
 - **`Label` / `SourceLabel` / `TargetLabel`** — text at the midpoint and near
-  each endpoint (typical home for multiplicity strings like `0..*`).
+  each endpoint (typical home for multiplicity strings like `0..*`). `Label`
+  may span several lines separated by `\n`.
+- **`LabelPlacement`** — `LabelAbove` (the default) sits the label above the
+  midpoint; `LabelOnLine` centres it on the route over a rectangle in the
+  canvas colour, as Mermaid draws flowchart labels.
+- **`LabelColor`** — a `theme.ColorValue` for all three labels; unset keeps the
+  theme's edge-label colour. Bind a token, or author a literal.
+
+![Edge markers](../../../shots/graph-edge-markers.png)
+![Edge labels](../../../shots/graph-edge-labels.png)
 
 `EdgesVisible` toggles whether committed edges draw at all. (In v1, edges are not
 individually hit-testable — remove by ID; markers and labels are decoration.)
