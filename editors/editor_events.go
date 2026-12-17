@@ -855,5 +855,6 @@ func (e *Editor) wireEmbedCallbacks(eb *EmbedNode) {
 		r.host.commit = func(body string) {
 			_ = e.SetEmbedAttr(embedID, fenceBodyAttr, body)
 		}
+		r.host.follow = e.activateLink
 	}
 }
