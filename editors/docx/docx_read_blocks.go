@@ -503,6 +503,12 @@ func (w *docxWalker) cellContent(c *docxCell) (plain, md string) {
 		}
 	}
 	plain = pb.String()
+	// A cell's markdown marks a line break <br>, the grid's cell line
+	// marker: serialising the HardBreakNode would write the markdown hard
+	// break (`\` + newline), which normalizeCell turns into a literal
+	// backslash plus <br>. The raw embed is the leaf a cell's <br> parses
+	// to, so the cell's source round-trips through the grid unchanged.
+	replaceBreaksWithCellBreaks(tmp)
 	md = editors.MarkdownFlavor{}.Serialize(tmp)
 	if md == plain {
 		md = ""
@@ -513,4 +519,23 @@ func (w *docxWalker) cellContent(c *docxCell) (plain, md string) {
 		return plain, ""
 	}
 	return plain, md
+}
+
+// replaceBreaksWithCellBreaks swaps every HardBreakNode in n for the raw
+// <br> embed a cell's markdown line break parses to: cell source carries
+// <br>, never the paragraph hard-break spelling.
+func replaceBreaksWithCellBreaks(n editors.Node) {
+	kids := n.Children()
+	changed := false
+	for i, kid := range kids {
+		if _, ok := kid.(*editors.HardBreakNode); ok {
+			kids[i] = editors.NewRawEmbed("html", "<br>")
+			changed = true
+			continue
+		}
+		replaceBreaksWithCellBreaks(kid)
+	}
+	if changed {
+		n.SetChildren(kids)
+	}
 }
