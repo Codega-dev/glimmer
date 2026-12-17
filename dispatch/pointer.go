@@ -270,6 +270,24 @@ func (d *Dispatcher) PointerPosition() (int, int) {
 	return mx, my
 }
 
+// HoverAvailable reports whether the last pointer this dispatcher saw can
+// hover: false from the frame a touch becomes primary until the mouse
+// position moves away from its touch-start value. See core.HoverAvailable.
+func (d *Dispatcher) HoverAvailable() bool {
+	if d == nil {
+		return true
+	}
+	return !d.pointer.hoverLost
+}
+
+// init routes core.HoverAvailable through the active dispatcher rather than a
+// package global, so a test that installs a fresh one starts with hover
+// available and leaves no state behind; with no dispatcher active the answer
+// is true.
+func init() {
+	core.HoverReporter = func() bool { return ActiveDispatcher().HoverAvailable() }
+}
+
 // handleTouchCancel ends a primary touch the browser cancelled: releases a
 // captured press without synthesizing a click, aborts an active drag instead
 // of dropping it, finishes an active resize, and never records the press for
