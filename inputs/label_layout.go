@@ -10,6 +10,34 @@ import (
 func (l *Label) Measure(c render.Constraints) render.Size {
 	if l.wrapActive() {
 		st := l.themedStyle()
+		if len(l.Runs) > 0 {
+			lineH, _ := l.wrapLineHeight()
+			availW := 0
+			if c.MaxW > 0 {
+				availW = c.MaxW - st.Padding.Left - st.Padding.Right
+			}
+			if mx := l.Hints.Max.W; mx > 0 {
+				capped := mx - st.Padding.Left - st.Padding.Right
+				if availW <= 0 || capped < availW {
+					availW = capped
+				}
+			}
+			rls := render.LayoutStyledRuns(l.runsStyledRuns(), availW)
+			maxW := 0
+			for _, rl := range rls {
+				if rl.Width > maxW {
+					maxW = rl.Width
+				}
+			}
+			if maxW == 0 {
+				maxW = emptyLabelW
+			}
+			natural := render.Size{
+				W: maxW + st.Padding.Left + st.Padding.Right,
+				H: len(rls)*lineH + st.Padding.Top + st.Padding.Bottom,
+			}
+			return l.ClampToHints(natural, c)
+		}
 		_, measure, offsets := l.lineMetrics()
 		lineH, _ := l.wrapLineHeight()
 		availW := 0

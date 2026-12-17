@@ -37,6 +37,15 @@ type Label struct {
 	Text     string
 	TextAttr *render.TextAttr
 
+	// Runs, when non-empty, is the label's text as a sequence of styled
+	// runs: mixed weights, italics, colours and links in one wrapped
+	// paragraph. The runs are the label's text (Text is ignored for
+	// drawing, measuring, selection and PaintedText); they always take the
+	// wrapped path, never truncate except by wrapping, draw no icons, and
+	// cannot be edited. Colour resolves against the active theme at draw
+	// time, so a token colour follows light and dark. An empty slice leaves
+	// every other behaviour unchanged.
+	Runs []LabelRun
 	// TextColor overlays the derived text tone; zero follows the theme.
 	TextColor    theme.ColorValue
 	textStyle    *render.Style
@@ -202,6 +211,9 @@ func UITextAttr(v theme.UITextStyleVariant) *render.TextAttr {
 // the live buffer is returned verbatim — case transforms are skipped so
 // the user sees what they typed, not a per-variant remapping.
 func (l *Label) displayText() string {
+	if len(l.Runs) > 0 {
+		return l.runsText()
+	}
 	if l.editing {
 		return string(l.editBuf)
 	}

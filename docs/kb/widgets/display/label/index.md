@@ -22,6 +22,12 @@ See [text units](../../../text-units.md#text-with-no-style).
 
 **Key props:** `Text`, `Variant`, `Align`, `Wrap`, `Truncate`, `Editable`,
 `IconName` / `EndIconName`, `IconSize`, `IconGap`, `IconTint`, `IconAbove`.
+
+**Runs:** `Runs []LabelRun` carries mixed styles and colours in one wrapped
+paragraph (code-only: no GLFM markup, no catalog field, no icons, no editing).
+A label with runs always wraps, truncates only by wrapping, ignores `Text`,
+`Editable` and `SplitPrint`, and link runs activate per the label-link-runs
+task. An empty slice leaves every other behaviour unchanged.
 Constructor `NewLabel(id, text)`.
 
 **Overflow:** with `TruncateEllipsis` the label fills the space it is given,

@@ -70,6 +70,9 @@ func (l *Label) SetSelectable(b bool) {
 // line the non-wrapping path paints. Both are what the user actually sees, so
 // a copy never yields text that was never on screen.
 func (l *Label) selectableText() string {
+	if len(l.Runs) > 0 {
+		return l.runsText()
+	}
 	if l.wrapActive() {
 		return l.displayText()
 	}
@@ -121,6 +124,9 @@ func (l *Label) selectionRange() (int, int) {
 // caretFromAbsX. The wrapping branch divides Y by wrapLineHeight's spaced line
 // height, so a click maps to the band the wrapped draw actually paints.
 func (l *Label) caretFromAbsPoint(absX, absY int) int {
+	if len(l.Runs) > 0 {
+		return l.caretFromAbsPointRuns(absX, absY)
+	}
 	if !l.wrapActive() {
 		return l.caretFromAbsX(absX)
 	}
