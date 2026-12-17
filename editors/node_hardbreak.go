@@ -19,7 +19,7 @@ type HardBreakNode struct {
 
 // NewHardBreakNode builds a hard-break leaf that ends a visual line.
 func NewHardBreakNode() *HardBreakNode {
-	return &HardBreakNode{BaseNode: newBaseNode(true, true)}
+	return &HardBreakNode{BaseNode: newBaseNode(false, true)}
 }
 
 func (n *HardBreakNode) Type() string   { return "hard_break" }
