@@ -21,6 +21,10 @@ type NoticeData struct {
 	Meta        string
 	Unread      bool
 	Dismissible bool
+	// Persistent keeps a Toasts item from timing out: it stays until closed
+	// (or folded behind "+N more"). It has no effect in the List and Stack
+	// layouts.
+	Persistent bool
 }
 
 // noticeKind tags where a synthesized Row came from, stashed under
@@ -36,8 +40,9 @@ const (
 )
 
 const (
-	noticeKindKey   = "__notice_kind"
-	noticeWidgetKey = "__notice_widget"
+	noticeKindKey       = "__notice_kind"
+	noticeWidgetKey     = "__notice_widget"
+	noticePersistentKey = "__notice_persistent"
 )
 
 // noticeSeverityStr/noticeSeverityFromStr map NoticeSeverity to and from the
@@ -101,6 +106,9 @@ func (n *NotificationList) rowFromData(key string, nd NoticeData, kind noticeKin
 	if !nd.Unread {
 		rec[n.ReadField] = clock.Now()
 	}
+	if nd.Persistent {
+		rec[noticePersistentKey] = true
+	}
 	if widget != nil {
 		rec[noticeWidgetKey] = widget
 	}
@@ -126,6 +134,7 @@ func (n *NotificationList) noticeDataFromRow(row Row) NoticeData {
 		ActionURL:   notificationStr(rec[n.ActionURLField]),
 		Unread:      n.isUnread(&TreeNode{Record: rec}),
 		Dismissible: true,
+		Persistent:  rec[noticePersistentKey] == true,
 	}
 }
 
@@ -275,13 +284,39 @@ func (n *NotificationList) Post(nd NoticeData) string {
 	n.postKeySeq++
 	key := fmt.Sprintf("post-%d", n.postKeySeq)
 	n.postedItems = append(n.postedItems, postedNotice{key: key, data: nd})
+	n.markToastArrival(RowKey(key))
 	n.rebuildConcat()
 	n.Repaint()
 	return key
 }
 
-// Remove detaches the posted item with key. No-op for an unknown key or a
-// key naming an authored/bound row.
+// Put posts nd under a key the caller chooses. When a posted item with that
+// key exists, its data is replaced. In the Toasts layout every Put is a new
+// arrival: the toast shows nd's content, moves to the top and restarts its
+// timeout, even when that key was shown, folded, timed out or closed before.
+// Keys starting with "post-" belong to the list (Post's generated keys and
+// the single-banner key "post-single").
+func (n *NotificationList) Put(key string, nd NoticeData) {
+	replaced := false
+	for i := range n.postedItems {
+		if n.postedItems[i].key == key {
+			n.postedItems[i].data = nd
+			replaced = true
+			break
+		}
+	}
+	if !replaced {
+		n.postedItems = append(n.postedItems, postedNotice{key: key, data: nd})
+	}
+	n.markToastArrival(RowKey(key))
+	n.rebuildConcat()
+	n.Repaint()
+}
+
+// Remove detaches the posted item with key. In the Toasts layout it also
+// takes away a shown or folded toast of any origin (locally, without
+// publishing Dismissed or Closed and without writing to a bound source). No-op
+// for an unknown key.
 func (n *NotificationList) Remove(key string) {
 	for i, p := range n.postedItems {
 		if p.key == key {
@@ -290,6 +325,11 @@ func (n *NotificationList) Remove(key string) {
 			n.Repaint()
 			return
 		}
+	}
+	if n.ListLayout == NotificationListLayoutToasts && n.removeHeldToast(RowKey(key)) {
+		n.settleToastHeld()
+		n.syncToastPresentation()
+		n.Repaint()
 	}
 }
 
@@ -307,9 +347,11 @@ func (n *NotificationList) Clear() {
 // ── Single-message methods: a lone banner reads like one ────────────────
 
 // Set replaces every posted item with exactly one, so a NotificationList
-// used as a single banner always has at most one posted message.
+// used as a single banner always has at most one posted message. In the
+// Toasts layout every Set is a new arrival under the key "post-single".
 func (n *NotificationList) Set(nd NoticeData) {
 	n.postedItems = []postedNotice{{key: "post-single", data: nd}}
+	n.markToastArrival("post-single")
 	n.rebuildConcat()
 	n.Repaint()
 }
@@ -327,32 +369,46 @@ func (n *NotificationList) ShowWarning(msg string) { n.showSingle(NoticeWarning,
 func (n *NotificationList) ShowError(msg string)   { n.showSingle(NoticeError, msg) }
 
 // singlePosted returns the one posted item Set/ShowX/SetBody/SetTitle/
-// SetSeverity maintain, creating it when there is none.
+// SetSeverity maintain, creating it when there is none. In the Toasts layout
+// it prefers a posted item whose toast is currently held, so the update lands
+// on a toast that is showing.
 func (n *NotificationList) singlePosted() *postedNotice {
+	if n.ListLayout == NotificationListLayoutToasts {
+		for _, slot := range n.toasts.held {
+			if kind, _ := noticeRowOrigin(slot.row); kind != noticeKindPosted {
+				continue
+			}
+			for i := range n.postedItems {
+				if RowKey(n.postedItems[i].key) == slot.row.Key {
+					return &n.postedItems[i]
+				}
+			}
+		}
+	}
 	if len(n.postedItems) == 0 {
 		n.postedItems = []postedNotice{{key: "post-single", data: NoticeData{Dismissible: true}}}
 	}
 	return &n.postedItems[0]
 }
 
-// SetBody edits the single posted item's body, creating it when there is
-// none.
+// SetBody edits the held toast's body (the single posted item in List/Stack),
+// creating it when there is none. It updates a showing toast in place without
+// reordering it or restarting its timeout.
 func (n *NotificationList) SetBody(msg string) {
 	n.singlePosted().data.Body = msg
 	n.rebuildConcat()
 	n.Repaint()
 }
 
-// SetTitle edits the single posted item's title, creating it when there is
-// none.
+// SetTitle edits the held toast's title, creating it when there is none.
 func (n *NotificationList) SetTitle(title string) {
 	n.singlePosted().data.Title = title
 	n.rebuildConcat()
 	n.Repaint()
 }
 
-// SetSeverity edits the single posted item's severity, creating it when
-// there is none.
+// SetSeverity edits the held toast's severity, creating it when there is
+// none.
 func (n *NotificationList) SetSeverity(s NoticeSeverity) {
 	n.singlePosted().data.Severity = s
 	n.rebuildConcat()
@@ -377,21 +433,29 @@ func (n *NotificationList) BodyText() string {
 
 // ── Whole-list visibility (Alert's Open/Show/Hide model) ─────────────────
 
-// Show makes the list visible.
+// Show makes the list visible. In the Toasts layout it shows whatever is held
+// (and pushes the overlay again).
 func (n *NotificationList) Show() {
 	if n.Open {
 		return
 	}
 	n.Open = true
+	if n.ListLayout == NotificationListLayoutToasts {
+		n.syncToastPresentation()
+	}
 	n.Repaint()
 }
 
-// Hide collapses the list to zero size. Mirrors Alert.Hide.
+// Hide collapses the list to zero size. Mirrors Alert.Hide. In the Toasts
+// layout nothing paints, takes a click, or times out while hidden.
 func (n *NotificationList) Hide() {
 	if !n.Open {
 		return
 	}
 	n.Open = false
+	if n.ListLayout == NotificationListLayoutToasts {
+		n.syncToastPresentation()
+	}
 	n.Repaint()
 }
 
@@ -408,6 +472,9 @@ func (n *NotificationList) SubscribeClosed(fn func()) func() {
 // NoticeRow.
 func (n *NotificationList) styleNotice(w *Notice) {
 	w.Surface = n.effectiveNoticeSurface()
+	// Every toast floats at level 3 whatever its Surface; an in-page Notice
+	// (Stack, List, authored) keeps the surface-driven elevation.
+	w.floating = n.ListLayout == NotificationListLayoutToasts
 	if len(n.descendantRules) > 0 {
 		_ = applyNoticeDescendantRules(w, n.descendantRules)
 	}
