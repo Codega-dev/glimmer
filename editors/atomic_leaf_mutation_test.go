@@ -286,6 +286,7 @@ func TestAtomicLeafEditsUndoInOneStep(t *testing.T) {
 		if got := atomicChildSnapshot(p); got != want {
 			t.Fatalf("after one undo children = %q, want %q", got, want)
 		}
+		assertInlineLeafInvariants(t, e)
 	})
 
 	t.Run("delete range ending on embed", func(t *testing.T) {
