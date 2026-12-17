@@ -271,8 +271,9 @@ type KanbanCardLayout struct {
 	// ColorBy is the field whose value colours a card's leading stripe;
 	// "" for none.
 	ColorBy string
-	// Compact drops the field caption and the progress rows and tightens
-	// the tile's padding.
+	// Compact tightens the tile's padding. With no field choice (Fields
+	// nil) it also drops the field caption and the progress; a choice shows
+	// its fields, with progress on the body row instead of under it.
 	Compact bool
 }
 
@@ -546,10 +547,11 @@ func (kb *Kanban) SetCardColorBy(key string) {
 	kb.editCard(func(c *KanbanCardLayout) { c.ColorBy = key })
 }
 
-// SetCardCompact records the tile density — compact drops the field
-// caption and the progress rows and tightens the padding — the way
-// SetShownCardFields applies: shown at once, saved once and published once
-// when it changed the arrangement.
+// SetCardCompact records the tile density: compact tightens the padding and,
+// with no field choice, drops the field caption and the progress; a choice
+// keeps its fields showing, with progress on the body row instead of under
+// it. It applies the way SetShownCardFields does: shown at once, saved once
+// and published once when it changed the arrangement.
 func (kb *Kanban) SetCardCompact(compact bool) {
 	kb.editCard(func(c *KanbanCardLayout) { c.Compact = compact })
 }
@@ -694,7 +696,8 @@ func (s *MemoryKanbanLayoutStore) Save(l KanbanLayout, done func(error)) {
 // changeCardFields applies change, a change to the card-field vocabulary or
 // to the card part of the person's arrangement (shown fields, colour by,
 // density), then re-renders every kept tile whose look it changed: the body
-// when its shown values or the density changed, the stripe and padding
+// when its shown values, the density or the presence of a field choice
+// changed, the stripe and padding
 // (syncTileLook) always — in place, the tile staying the same *Card, and
 // with no source fetch.
 func (kb *Kanban) changeCardFields(change func()) {
@@ -710,7 +713,7 @@ func (kb *Kanban) changeCardFields(change func()) {
 		if was.equal(now) {
 			continue
 		}
-		if !slices.Equal(was.vals, now.vals) || was.compact != now.compact {
+		if !slices.Equal(was.vals, now.vals) || was.compact != now.compact || was.chosen != now.chosen {
 			kb.fillBody(tile, card)
 		}
 		kb.syncTileLook(tile, card)
