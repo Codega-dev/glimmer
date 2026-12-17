@@ -112,13 +112,30 @@ A finger that goes down over or inside a scrolling widget may be a tap or a swip
 
 A delivered held press is followed in the same frame by an `OnMouseMove` to the current finger position when it differs, and the touch continues as a pointer drag for the rest of its life. Once a press has been delivered the touch never becomes a pan, so a widget that captured the mouse on that press keeps every later move. A pan applies the whole movement since touch-down on its first pan frame, then each frame's finger delta to the chosen scroller so content follows the finger (a finger moving down by d asks `ScrollBy(0, -d)`). A frame in which the finger did not move calls no `ScrollBy`.
 
-When the chosen scroller cannot scroll the other axis at the touch-down point (`CanScroll` false both ways on that axis), the pan is **locked** to its dominant axis and the other component of every frame's movement is dropped. Otherwise each frame's movement goes to the chosen scroller first and any remainder passes outward to the next `core.Scroller` ancestor that can take it, asked through `CanScroll` with the touch-down point mapped into that ancestor's space — the way the wheel bubbles today; an axis the pan is locked against is never passed on. `core.Scroller` takes whole pixels; momentum after a pan belongs to the touch-fling behaviour, and there is no rubber-band overscroll or scroll snapping.
+When the chosen scroller cannot scroll the other axis at the touch-down point (`CanScroll` false both ways on that axis), the pan is **locked** to its dominant axis and the other component of every frame's movement is dropped. Otherwise each frame's movement goes to the chosen scroller first and any remainder passes outward to the next `core.Scroller` ancestor that can take it, asked through `CanScroll` with the touch-down point mapped into that ancestor's space — the way the wheel bubbles today; an axis the pan is locked against is never passed on. `core.Scroller` takes whole pixels; momentum after a pan is the frame-stepped fling described below, and there is no rubber-band overscroll or scroll snapping.
 
 While a touch is held or panning, the touched widget still gets `OnHover` `Entered` on touch down, but hover does not follow the finger during a pan, and no `OnMouseMove` or drag-layer `OnMouseMove` is sent until the press is delivered. After delivery, moves flow as for a mouse drag. A cancelled touch during a hold delivers nothing; a cancelled touch during a pan ends the pan where it is, with no press, click or momentum; a cancelled touch after its press was delivered follows the cancel rule above. The second-finger and mouse rules still hold: a second finger during a hold or pan is ignored, and the mouse is ignored while the touch is down.
 
 Two values are deliberately fixed hit-slop values (see [Theme & tokens](theme-and-tokens.md) "Deliberate exceptions"), scaled by `render.UIScale()`: `dispatch.TouchSlop = 8` logical px, the Chebyshev distance from touch-down at which a finger has passed slop, and `doubleTapRadius = 24` logical px, the touch double-click pairing radius (the mouse keeps its 5px `doubleClickRadius`; both use the same 300 ms window).
 
 Tests script touches through the input source: `ScriptInput.Touch(id, x, y)` puts finger `id` down or moves it, `Lift(id)` raises it, and `CancelTouch(id)` reports it cancelled for the current frame (the next frame removes it). Touches persist across `NextFrame` until lifted or cancelled. In `testutil.Gesture`, use the `GestureTouch`, `GestureLift` and `GestureCancel` steps with `Step.ID` naming the finger.
+
+### Momentum after a swipe
+
+A pan that lifts while moving keeps scrolling as a **fling**: momentum is frame-stepped, never wall-clock timed, so tests and screenshots stay deterministic. The feel is set by the fixed constant `flingFriction = 0.967`, the velocity multiplier applied at the end of every fling frame. A 30 px/frame fling travels about 900 px, since `30 / (1 − 0.967) ≈ 909`.
+
+On the **lift** of a pan (not on a cancel, which starts no fling), the initial velocity `(vx, vy)` is the average of the pan's recorded frame deltas — the last 5, or all of them when the pan lasted fewer frames — negated into scroll direction as the pan applies them and with the pan's axis lock applied. A finger that rested before lifting records `(0, 0)` deltas, which slow the average; when `max(|vx|, |vy|)` is below 0.5 px/frame no fling starts.
+
+Each `DispatchFrame` after the lift adds the velocity to the carried fraction, applies the whole-pixel part (truncated toward zero) through `ScrollBy` on the pan's scroller with the pan's outward chaining, keeps the remaining fraction as the carry, multiplies the velocity by `flingFriction`, and calls `core.MarkFrameDirty()`. A frame whose whole-pixel part is `(0, 0)` calls no `ScrollBy`.
+
+A fling stops when:
+
+- `max(|vx|, |vy|)` drops below 0.5 px/frame;
+- on a frame with a non-zero whole-pixel delta, the scroller and its ancestors return all of it (an edge; a frame whose whole-pixel part is `(0, 0)` never counts as an edge);
+- a **new touch** appears — the touch is swallowed and delivers no press, tap or click, so stopping a list never activates the row under the finger. Lifted before slop, rested or cancelled, it delivers nothing; moved past slop along an axis with a scroller, it pans as usual;
+- a **mouse button is pressed** — the press is delivered as usual.
+
+The wheel does not stop a fling.
 
 ## Focus and tab order
 
