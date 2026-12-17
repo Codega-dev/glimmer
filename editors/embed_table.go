@@ -61,24 +61,21 @@ type tableEmbedRenderer struct {
 	// it must not commit a snapshot back over the attr being restored.
 	syncing bool
 
-	// cachedPlainByKey / cachedMDByKey remember the last snapshot's
-	// plain text and preserved markdown per row key (headers live in
-	// cachedPlainHeaders / cachedMDHeaders by column index), so
-	// snapshot can carry markdown forward for untouched cells while an
-	// edited cell degrades to plain. Refreshed by rebuildFromAttrs and
-	// by snapshot itself.
-	cachedPlainByKey   map[inputs.RowKey][]string
-	cachedMDByKey      map[inputs.RowKey][]string
-	cachedPlainHeaders []string
-	cachedMDHeaders    []string
+	// sources is the renderer's authority on each cell's durable value:
+	// one entry per body row (by RowKey), one source string per column
+	// (column 0 included). headerSources holds the header cells' sources
+	// by column index. The row store carries only display text — every
+	// mutation writes its source here, and snapshot derives the attr
+	// from these bytes.
+	sources       map[inputs.RowKey][]string
+	headerSources []string
 }
 
 // newTableEmbedRenderer builds a renderer wrapping an empty grid-edit table.
 func newTableEmbedRenderer() *tableEmbedRenderer {
 	r := &tableEmbedRenderer{
-		table:            inputs.NewTable("tbl-" + nextNodeID()),
-		cachedPlainByKey: map[inputs.RowKey][]string{},
-		cachedMDByKey:    map[inputs.RowKey][]string{},
+		table:   inputs.NewTable("tbl-" + nextNodeID()),
+		sources: map[inputs.RowKey][]string{},
 	}
 	r.src = &inputs.SliceSource[inputs.Row]{
 		Key: func(rw inputs.Row) inputs.RowKey { return rw.Key },
@@ -112,7 +109,9 @@ func newTableEmbedRenderer() *tableEmbedRenderer {
 // appendRow adds a blank body row. The source reports the insert, the
 // Tree announces it, and the SubscribeRowsChanged hook below commits.
 func (r *tableEmbedRenderer) appendRow() {
-	r.src.Append(inputs.Row{Key: r.freshRowKey()})
+	key := r.freshRowKey()
+	r.sources[key] = make([]string, len(r.table.Columns()))
+	r.src.Append(inputs.Row{Key: key})
 	r.table.Refresh()
 }
 
@@ -129,8 +128,9 @@ func (r *tableEmbedRenderer) freshRowKey() inputs.RowKey {
 func (r *tableEmbedRenderer) appendColumn() {
 	cols := r.table.Columns()
 	n := len(cols)
+	title := fmt.Sprintf("Column %d", n+1)
 	cols = append(cols, inputs.TreeColumn{
-		Title:     fmt.Sprintf("Column %d", n+1),
+		Title:     title,
 		Resizable: true,
 		Sortable:  true,
 	})
@@ -140,6 +140,13 @@ func (r *tableEmbedRenderer) appendColumn() {
 			r.src.Items[i].Texts = append(r.src.Items[i].Texts, "")
 		}
 	}
+	for key, entry := range r.sources {
+		for len(entry) <= n {
+			entry = append(entry, "")
+		}
+		r.sources[key] = entry
+	}
+	r.headerSources = append(r.headerSources, encodeCellEdit(title))
 	r.src.Reload()
 	r.table.Refresh()
 }
@@ -187,15 +194,14 @@ func (r *tableEmbedRenderer) SetExitHandler(fn func(EmbedEdge)) {
 
 // rebuildFromAttrs (re)builds the table's columns and rows from a decoded
 // "grid" attr. Used at construction and after undo/redo swaps the attr.
-// The grid shows plain text; preserved markdown rides in the attr and the
-// md cache below for the serializer.
+// The attr's cell markdown is the durable value: it lands in sources /
+// headerSources, while the columns and rows carry the display text.
 func (r *tableEmbedRenderer) rebuildFromAttrs(m map[string]any) {
 	g := decodeGrid(m)
 	cols := len(g.headers)
 
 	columns := make([]inputs.TreeColumn, cols)
-	cachedPlainHeaders := make([]string, cols)
-	cachedMDHeaders := make([]string, cols)
+	r.headerSources = make([]string, cols)
 	for i := range columns {
 		columns[i] = inputs.TreeColumn{
 			Title:     g.headers[i].plain,
@@ -205,24 +211,20 @@ func (r *tableEmbedRenderer) rebuildFromAttrs(m map[string]any) {
 		if i < len(g.aligns) {
 			columns[i].Align = g.aligns[i]
 		}
-		cachedPlainHeaders[i] = g.headers[i].plain
-		cachedMDHeaders[i] = g.headers[i].md
+		r.headerSources[i] = g.headers[i].md
 	}
 
 	r.syncing = true
 	defer func() { r.syncing = false }()
 
 	items := make([]inputs.Row, 0, len(g.rows))
-	r.cachedPlainByKey = map[inputs.RowKey][]string{}
-	r.cachedMDByKey = map[inputs.RowKey][]string{}
+	r.sources = map[inputs.RowKey][]string{}
 	for i, row := range g.rows {
 		texts := make([]string, len(row))
-		plains := make([]string, len(row))
-		mds := make([]string, len(row))
+		src := make([]string, len(row))
 		for j, c := range row {
 			texts[j] = c.plain
-			plains[j] = c.plain
-			mds[j] = c.md
+			src[j] = c.md
 		}
 		var label string
 		if len(row) > 0 {
@@ -234,11 +236,8 @@ func (r *tableEmbedRenderer) rebuildFromAttrs(m map[string]any) {
 			Label: label,
 			Texts: texts,
 		})
-		r.cachedPlainByKey[key] = plains
-		r.cachedMDByKey[key] = mds
+		r.sources[key] = src
 	}
-	r.cachedPlainHeaders = cachedPlainHeaders
-	r.cachedMDHeaders = cachedMDHeaders
 	r.nextRow = len(items)
 
 	r.table.SetColumns(columns)
@@ -248,69 +247,40 @@ func (r *tableEmbedRenderer) rebuildFromAttrs(m map[string]any) {
 
 // snapshot reads the table's current columns/rows back into a gridSnapshot —
 // the inverse of rebuildFromAttrs. Used to build the attr after an edit.
-// Reads the live materialised rows (skipping unpaged placeholders), so what
-// the user sees is what persists. Preserved cell markdown carries forward
-// for cells whose plain text matches the cache; an edited cell (plain
-// changed, or a brand-new row/column) degrades to plain text. The cache
-// refreshes here, so a later snapshot of untouched state reproduces the
-// attr exactly and syncEmbedRenderers sees no diff.
+// Body cells come from sources in VisibleNodes order (skipping unpaged
+// placeholders), so what the user sees is what persists; header cells come
+// from headerSources unless the column Title has been renamed since (a
+// Tree-side rename), in which case the new title becomes the source.
 func (r *tableEmbedRenderer) snapshot() gridSnapshot {
 	var g gridSnapshot
 	cols := r.table.Columns()
-	liveHeaders := make([]string, len(cols))
 	for i, col := range cols {
-		liveHeaders[i] = col.Title
 		g.aligns = append(g.aligns, col.Align)
-		md := col.Title
-		if i < len(r.cachedPlainHeaders) && r.cachedPlainHeaders[i] == col.Title &&
-			i < len(r.cachedMDHeaders) && r.cachedMDHeaders[i] != "" {
-			md = r.cachedMDHeaders[i]
+		src := ""
+		if i < len(r.headerSources) {
+			src = r.headerSources[i]
 		}
-		if md == col.Title {
-			md = ""
+		if col.Title != cellDisplayText(src) {
+			src = encodeCellEdit(col.Title)
 		}
-		g.headers = append(g.headers, gridCell{plain: col.Title, md: md})
+		g.headers = append(g.headers, gridCell{plain: cellDisplayText(src), md: src})
 	}
-	r.cachedPlainHeaders = liveHeaders
-	r.cachedMDHeaders = pluckMD(g.headers)
 	for _, node := range r.table.VisibleNodes() {
 		if node.IsPlaceholder {
 			continue
 		}
-		key := r.table.RowKeyOf(node)
+		src := r.sources[r.table.RowKeyOf(node)]
 		row := make([]gridCell, len(cols))
-		live := make([]string, len(cols))
 		for c := range row {
-			live[c] = cellTextAt(node, c)
-		}
-		cachedPlain, okP := r.cachedPlainByKey[key]
-		cachedMD, okM := r.cachedMDByKey[key]
-		md := make([]string, len(cols))
-		for c := range row {
-			md[c] = live[c]
-			if okP && okM && c < len(cachedPlain) && c < len(cachedMD) &&
-				cachedPlain[c] == live[c] && cachedMD[c] != "" {
-				md[c] = cachedMD[c]
+			s := ""
+			if c < len(src) {
+				s = src[c]
 			}
-			if md[c] == live[c] {
-				md[c] = ""
-			}
-			row[c] = gridCell{plain: live[c], md: md[c]}
+			row[c] = gridCell{plain: cellDisplayText(s), md: s}
 		}
-		r.cachedPlainByKey[key] = live
-		r.cachedMDByKey[key] = md
 		g.rows = append(g.rows, row)
 	}
 	return g
-}
-
-// pluckMD returns the md spellings of cells ("" where plain).
-func pluckMD(cells []gridCell) []string {
-	out := make([]string, len(cells))
-	for i, c := range cells {
-		out[i] = c.md
-	}
-	return out
 }
 
 // gridRowMutator maps the Tree's RowMutator onto the renderer's slice
@@ -332,13 +302,22 @@ func (m *gridRowMutator) rowIndex(key inputs.RowKey) int {
 }
 
 // InsertRow commits a new row from per-column cell text, mirroring the
-// static writeCellText layout (col 0 → Label, rest → Texts).
+// static writeCellText layout (col 0 → Label, rest → Texts). The cells are
+// edit text; each becomes its source, padded to the column count.
 func (m *gridRowMutator) InsertRow(cells []string, done func(ok bool)) {
 	var label string
 	if len(cells) > 0 {
 		label = cells[0]
 	}
-	m.r.src.Append(inputs.Row{Key: m.r.freshRowKey(), Label: label, Texts: cells})
+	key := m.r.freshRowKey()
+	src := make([]string, len(m.r.table.Columns()))
+	for i := range src {
+		if i < len(cells) {
+			src[i] = encodeCellEdit(cells[i])
+		}
+	}
+	m.r.sources[key] = src
+	m.r.src.Append(inputs.Row{Key: key, Label: label, Texts: cells})
 	m.changed()
 	if done != nil {
 		done(true)
@@ -372,7 +351,9 @@ func (m *gridRowMutator) UpdateCell(node *inputs.TreeNode, col int, text string)
 // this only serves programmatic callers — implemented for interface
 // completeness.
 func (m *gridRowMutator) DeleteRow(node *inputs.TreeNode) {
-	m.r.src.Remove(m.r.table.RowKeyOf(node))
+	key := m.r.table.RowKeyOf(node)
+	m.r.src.Remove(key)
+	delete(m.r.sources, key)
 	m.changed()
 }
 
