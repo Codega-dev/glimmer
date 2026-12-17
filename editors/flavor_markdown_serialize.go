@@ -399,7 +399,13 @@ func peelTrailingSpace(r *emphRun) string {
 // emission has one source of truth. Block-level prefixes (heading hashes,
 // list markers) are the caller's responsibility.
 func serializeBlockBody(block Node, b *strings.Builder) {
-	children := block.Children()
+	serializeInlineLeaves(block.Children(), b)
+}
+
+// serializeInlineLeaves writes a sequence of leaf nodes into b: embeds
+// from their attrs, links as whole spans (see writeLinkSpan), code spans
+// and emphasis groups.
+func serializeInlineLeaves(children []Node, b *strings.Builder) {
 	for i := 0; i < len(children); i++ {
 		leaf := children[i]
 		if !leaf.IsLeaf() {
@@ -410,18 +416,7 @@ func serializeBlockBody(block Node, b *strings.Builder) {
 		// not what we want to emit.
 		if eb, isEmbed := leaf.(*EmbedNode); isEmbed {
 			kind, _ := eb.Attr("kind").(string)
-			if kind == "raw" {
-				if url, _ := eb.Attr("linkURL").(string); url != "" {
-					data, _ := eb.Attr(rawDataAttr).(string)
-					b.WriteString("[")
-					b.WriteString(data)
-					b.WriteString("](")
-					b.WriteString(url)
-					b.WriteString(")")
-					continue
-				}
-				// Otherwise fall through to the text/emphasis path below.
-			} else {
+			if kind != "raw" {
 				switch kind {
 				case "checkbox":
 					checked, _ := leaf.Attr("checked").(bool)
@@ -465,29 +460,32 @@ func serializeBlockBody(block Node, b *strings.Builder) {
 				}
 				continue
 			}
+			// A raw leaf falls through to the shared path below: one
+			// with a linkURL opens a link span there, and an unlinked
+			// one joins the emphasis group as raw text.
 		}
 		text := leaf.Text()
 		if text == "" {
 			continue
 		}
-		// Links and code spans bracket exactly one run each and take
-		// precedence over emphasis; the emphasis marks nest inside, in
-		// markDelims order.
-		if url, ok := leaf.Attr("linkURL").(string); ok && url != "" {
-			b.WriteString("[")
-			b.WriteString(text)
-			b.WriteString("](")
-			b.WriteString(url)
-			b.WriteString(")")
+		// A link is written whole, not per run: one bracketed span per
+		// stretch of leaves sharing destination and title, with the
+		// marks inside the brackets (see writeLinkSpan).
+		if next := writeLinkSpan(children, i, b); next > i {
+			i = next - 1 // the outer loop's i++ advances past the stretch
 			continue
 		}
+		// Code spans bracket exactly one run each and take precedence
+		// over emphasis; the emphasis marks nest inside, in markDelims
+		// order.
 		if v, _ := leaf.Attr("code").(bool); v {
 			b.WriteString(codeSpanFor(text))
 			continue
 		}
 		// Emphasis delimiters bracket a span, not a run, so the whole
 		// adjacent group is gathered and emitted together — see
-		// emitEmphasis.
+		// emitEmphasis. emphasisRun returns false for any leaf with a
+		// linkURL, so a linked leaf never joins an unlinked group.
 		var runs []emphRun
 		for ; i < len(children); i++ {
 			m, ok := emphasisRun(children[i])
@@ -509,4 +507,78 @@ func serializeBlockBody(block Node, b *strings.Builder) {
 		emitEmphasis(runs, 0, b)
 		i-- // the outer loop's i++ must re-examine the child that stopped us
 	}
+}
+
+// writeLinkSpan writes the link at children[i] as one bracketed span and
+// returns the index just past it, or i when the leaf carries no linkURL.
+//
+// A link is written whole, not per run: the per-run form bracketed each
+// linked leaf alone, so [a **b** c](u) saved as [a ](u)[b](u)[ c](u)
+// (bold lost) and a link holding inline HTML split into one bracket per
+// fragment. The maximal stretch of consecutive text/raw leaves sharing
+// this leaf's destination and title becomes one [ ... ](url "title").
+// The inside goes through the same inline writer over clones of the
+// stretch's leaves with the link attrs removed, so marks, code spans and
+// raw data inside the brackets survive.
+func writeLinkSpan(children []Node, i int, b *strings.Builder) int {
+	if i >= len(children) || !children[i].IsLeaf() {
+		return i
+	}
+	url, _ := children[i].Attr("linkURL").(string)
+	if url == "" {
+		return i
+	}
+	title, _ := children[i].Attr("linkTitle").(string)
+	end := i + 1
+	for end < len(children) {
+		l := children[end]
+		if !l.IsLeaf() {
+			break
+		}
+		if l.Text() == "" {
+			// An empty run carries no content and must not break the
+			// span: a link whose text was edited down to nothing stays
+			// one link rather than splitting per run.
+			end++
+			continue
+		}
+		if !isLinkableLeaf(l) {
+			break
+		}
+		u, _ := l.Attr("linkURL").(string)
+		t, _ := l.Attr("linkTitle").(string)
+		if u != url || t != title {
+			break
+		}
+		end++
+	}
+	inside := make([]Node, 0, end-i)
+	for _, l := range children[i:end] {
+		cl := l.CloneFresh()
+		if m := cl.Attrs(); m != nil {
+			delete(m, "linkURL")
+			delete(m, "linkTitle")
+		}
+		inside = append(inside, cl)
+	}
+	b.WriteByte('[')
+	serializeInlineLeaves(inside, b)
+	b.WriteString("](")
+	b.WriteString(url)
+	if title != "" {
+		b.WriteByte(' ')
+		b.WriteString(title)
+	}
+	b.WriteByte(')')
+	return end
+}
+
+// isLinkableLeaf reports whether n can sit inside a link span: the
+// parser produces text runs and raw leaves as a link's content.
+func isLinkableLeaf(n Node) bool {
+	if _, ok := n.(*TextRunNode); ok {
+		return true
+	}
+	eb, ok := n.(*EmbedNode)
+	return ok && eb.Kind() == "raw"
 }
