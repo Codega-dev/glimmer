@@ -956,8 +956,7 @@ func (e *Editor) Undo() bool {
 	before := e.watchMetaFor(group)
 	redoGroup, last := e.applyOpGroup(group)
 	e.History.PushRedo(e.Author, redoGroup)
-	e.invalidateLayout()
-	e.syncEmbedRenderers()
+	e.refreshAfterMutation()
 	e.publishMetaIfChanged(before)
 	if last != nil {
 		e.snapCaretToOpEffect(last)
@@ -975,8 +974,7 @@ func (e *Editor) Redo() bool {
 	before := e.watchMetaFor(group)
 	undoGroup, last := e.applyOpGroup(group)
 	e.History.PushUndoPreserveRedo(e.Author, undoGroup)
-	e.invalidateLayout()
-	e.syncEmbedRenderers()
+	e.refreshAfterMutation()
 	e.publishMetaIfChanged(before)
 	if last != nil {
 		e.snapCaretToOpEffect(last)

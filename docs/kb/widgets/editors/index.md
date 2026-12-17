@@ -40,6 +40,13 @@ observe edits via `SubscribeChanged(func(string))` and
 `SubscribeDirtyChanged(func(bool))`. `Author` tags every Op for per-author undo;
 override it with a username before mounting if you want named history.
 
+**Dirty and saving.** `IsDirty` compares `Source()` with a saved baseline. A
+host with an asynchronous save captures `src := Source()`, sends it, and calls
+`MarkSavedAs(src)` from the reply, so text typed while the request was in
+flight stays dirty. `MarkSaved()` is `MarkSavedAs(Source())`, for a save with
+no gap. `SubscribeDirtyChanged` fires whenever either call, an edit or an undo
+moves `IsDirty`.
+
 ### Front-matter metadata
 
 With `MarkdownFlavor.FrontMatter` on, the document root holds the file's
@@ -157,6 +164,20 @@ the host) provides them:
   `AddValidator`. Read-only editors (`SetEditable(false)`) paint no marks and
   open no diagnostic hover popup — a lint mark is an edit affordance — while
   `Diagnostics` stays computed and readable by code.
+  `SubscribeDiagnosticsChanged(func([]Diagnostic))` fires once for each result
+  that replaces `Diagnostics` (the async worker, once per finished run, and
+  `ValidateNow`); a run cancelled by a newer edit reports nothing, and the
+  clearing that an edit does is silent. A diagnostic with `WholeFile` or a
+  `MetaKey` has a zero `Range` and is never painted, marked in the gutter or
+  found at the caret (`InBody` is false); the event still carries it, so a
+  problems list can show it. `ActivateDiagnostic(d)` jumps: a body diagnostic
+  moves the caret, a `MetaKey` diagnostic opens the bound `MetaPanel` and
+  focuses that field, a whole-file one does nothing.
+- **Removing links** — `RemoveLinks(match func(href string) bool) int` strips
+  the link from every link whose destination `match` accepts, keeping the text
+  and its marks, and returns how many it removed (inline, reference and auto
+  links, and links inside table cells). The whole call is one undo step. `match`
+  sees each link in document order, so a closure can pick one occurrence.
 - **Hover** — resting the cursor fires a hover request (LSP-backed flavors) and
   shows a documentation popup.
 - **Go to definition** — `LocalDefiner` flavors jump within the document

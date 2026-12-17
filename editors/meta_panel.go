@@ -81,6 +81,8 @@ type MetaPanel struct {
 
 	ed    *Editor
 	unsub func()
+	// unsubActivate drops the editor's MetaKey-diagnostic subscription.
+	unsubActivate func()
 
 	schema   MetaSchema
 	contexts []string
@@ -208,9 +210,14 @@ func (p *MetaPanel) Bind(ed *Editor) {
 		p.unsub()
 		p.unsub = nil
 	}
+	if p.unsubActivate != nil {
+		p.unsubActivate()
+		p.unsubActivate = nil
+	}
 	p.ed = ed
 	if ed != nil {
 		p.unsub = ed.SubscribeMetaChanged(func() { p.sync(!p.committing) })
+		p.unsubActivate = ed.SubscribeMetaDiagnosticActivated(func(key string) { p.FocusField(key) })
 	}
 	p.sync(true)
 }

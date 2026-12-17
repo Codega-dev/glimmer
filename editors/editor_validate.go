@@ -126,7 +126,48 @@ func (e *Editor) ValidateNow() {
 		diags = append(diags, safeRunValidator(ctx, fmt.Sprintf("validator#%d", i), v, clone, e.OnValidatorError)...)
 	}
 	e.Diagnostics = diags
+	e.diagnosticsChanged.Publish(diags)
 	e.Repaint()
+}
+
+// SubscribeDiagnosticsChanged registers fn to be called with the new
+// diagnostics each time a validation result replaces Diagnostics: a worker
+// result for the current document (async validators included, once per
+// finished run; a run cancelled by a newer edit reports nothing) and each
+// ValidateNow. Whole-file and MetaKey diagnostics are included, so a host
+// listing problems sees them all. It does not fire when an edit clears the
+// stale list; the next result replaces it. fn runs on the UI goroutine and
+// gets a slice it must not modify. Returns a handle that unsubscribes fn.
+func (e *Editor) SubscribeDiagnosticsChanged(fn func([]Diagnostic)) func() {
+	return e.diagnosticsChanged.Subscribe(fn)
+}
+
+// SubscribeMetaDiagnosticActivated registers fn to be called with the schema
+// key of a diagnostic that ActivateDiagnostic was given. A MetaPanel bound to
+// the editor listens by itself; hosts need this only for their own panels.
+// Returns a handle that unsubscribes fn.
+func (e *Editor) SubscribeMetaDiagnosticActivated(fn func(key string)) func() {
+	return e.metaActivated.Subscribe(fn)
+}
+
+// ActivateDiagnostic jumps to d, as picking it from a list does. A body
+// diagnostic moves the caret to its start. A diagnostic with a MetaKey is
+// published to SubscribeMetaDiagnosticActivated, which a bound MetaPanel
+// answers by opening and focusing that field. A whole-file diagnostic has no
+// place to go. Reports whether anything was done.
+func (e *Editor) ActivateDiagnostic(d Diagnostic) bool {
+	switch {
+	case d.MetaKey != "":
+		e.metaActivated.Publish(d.MetaKey)
+		return true
+	case d.WholeFile:
+		return false
+	}
+	if FindNode(e.Doc, d.Range.Anchor.NodeID) == nil {
+		return false
+	}
+	e.moveAndCollapse(d.Range.Start(e.Doc))
+	return true
 }
 
 // AddValidator registers a Validator that runs alongside Flavor.Validate

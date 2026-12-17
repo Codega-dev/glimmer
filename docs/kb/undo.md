@@ -83,6 +83,13 @@ including a removed key (back at its old position) and a removed block.
 - **Events.** `Editor.SubscribeMetaChanged` fires once per change (local,
   remote, undo, redo) and on `Reload` and `SetSource`.
 
+### Grouped edits
+
+A gesture made of several ops is one undo entry. `Editor.RemoveLinks` is an
+example: it sets `linkURL` and `linkTitle` to empty on every matching run, and
+rewrites each affected table's grid, under one group, so one Ctrl+Z restores
+every link.
+
 ## Widget-local histories and bubbling
 
 Small interactive widgets keep their own `History` over the same

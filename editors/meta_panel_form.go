@@ -49,6 +49,31 @@ func (p *MetaPanel) FieldWidget(key string) core.Widget {
 	return nil
 }
 
+// FocusField opens the panel if it is closed and moves focus to the input of
+// the field with the given key (a schema key, not a spelling in the file). It
+// is what a diagnostic with that MetaKey activates. In the YAML view there is
+// no field to focus, so the YAML text takes focus; in the form a key with no
+// control (unknown, YAML only, not in this context or group) leaves focus
+// where it was. Reports whether focus moved.
+func (p *MetaPanel) FocusField(key string) bool {
+	d := dispatch.ActiveDispatcher()
+	if p.ed == nil || d == nil {
+		return false
+	}
+	p.SetExpanded(true)
+	if !p.expanded {
+		return false // no block to open
+	}
+	var w core.Widget = p.yaml
+	if p.yaml == nil || !p.yaml.IsVisible() {
+		if w = p.FieldWidget(key); w == nil {
+			return false
+		}
+	}
+	d.SetFocus(w)
+	return true
+}
+
 // ReadOnly reports whether the panel cannot edit: the editor is read-only,
 // or its flavor reads no front matter. inputs.ValidateAll skips such a panel.
 func (p *MetaPanel) ReadOnly() bool { return !p.editable }

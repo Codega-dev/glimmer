@@ -26,6 +26,7 @@ func (e *Editor) Update() {
 		case msg := <-e.validateResults:
 			if msg.Gen == e.validateGen {
 				e.Diagnostics = msg.Diagnostics
+				e.diagnosticsChanged.Publish(msg.Diagnostics)
 				e.Repaint()
 			}
 			// Stale messages are dropped silently.

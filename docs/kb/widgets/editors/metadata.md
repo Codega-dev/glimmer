@@ -66,6 +66,12 @@ false for these: they are never painted, never marked in the gutter, never
 found by `DiagnosticsAt` and never a `JumpToDiagnostic` target. They belong to
 the metadata panel and the diagnostics list.
 
+To jump to one, call `editor.ActivateDiagnostic(d)`. For a `MetaKey` finding
+it opens a `MetaPanel` bound to the editor and focuses that field's input
+(`MetaPanel.FocusField(key)`, also callable directly); in the YAML view the
+YAML text takes focus, and in the form a key with no control (YAML only, or
+outside the panel's context) moves nothing. Body diagnostics move the caret.
+
 ## Export policy
 
 `MetaExport(meta, schema, target)` says what leaves with a document:
