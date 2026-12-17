@@ -49,23 +49,31 @@ func (tt *Tree) GridEnter(edge GridEdge) {
 	}
 }
 
-// cursorCell returns the *Label at the cell cursor, or nil when the
-// cursor is unset/out of range or the cell is not a default Label.
-func (tt *Tree) cursorCell() *Label {
+// cursorCell returns the GridCellEditor at the cell cursor, or nil when
+// the cursor is unset/out of range or the cell takes no grid edit: a
+// default Label cell is adapted, a CellFor cell that implements
+// GridCellEditor edits itself, and anything else (a Button, Link or Chat
+// cell) stays nil, as before.
+func (tt *Tree) cursorCell() GridCellEditor {
 	if tt.cursorRow < 0 || tt.cursorRow >= len(tt.visible) {
 		return nil
 	}
 	if tt.cursorCol < 0 || tt.cursorCol >= len(tt.columns) {
 		return nil
 	}
-	lbl, _ := tt.cellFor(tt.visible[tt.cursorRow], tt.cursorCol).(*Label)
-	return lbl
+	switch cell := tt.cellFor(tt.visible[tt.cursorRow], tt.cursorCol).(type) {
+	case *Label:
+		return labelGridCell{cell}
+	case GridCellEditor:
+		return cell
+	}
+	return nil
 }
 
 // commitGridEdit commits an in-progress edit on the cursor cell, if any.
 func (tt *Tree) commitGridEdit() {
-	if lbl := tt.cursorCell(); lbl != nil && lbl.IsEditing() {
-		lbl.CommitEdit()
+	if cell := tt.cursorCell(); cell != nil && cell.IsEditing() {
+		cell.CommitEdit()
 	}
 }
 
@@ -152,13 +160,20 @@ func (tt *Tree) clearCursorCell() {
 	}
 	node := tt.visible[tt.cursorRow]
 	writeCellText(node, tt.cursorCol, "")
-	if lbl := tt.cursorCell(); lbl != nil {
-		// Clearing empties both the display and the raw edit value —
-		// leaving a stale edit value would resurrect the old raw text
-		// on the next edit.
-		lbl.Text = ""
-		lbl.ClearEditValue()
-		lbl.Repaint()
+	if cell := tt.cursorCell(); cell != nil {
+		if lc, ok := cell.(labelGridCell); ok {
+			// Clearing empties both the display and the raw edit value —
+			// leaving a stale edit value would resurrect the old raw text
+			// on the next edit.
+			lc.Label.Text = ""
+			lc.Label.ClearEditValue()
+			lc.Label.Repaint()
+		} else {
+			// A non-Label cell rebuilds from the node value on the next
+			// cellFor, so drop the cached widget that still paints the
+			// text just cleared.
+			tt.invalidateCellCache()
+		}
 	}
 	tt.publishCellEdited(node, tt.cursorCol, "")
 	tt.announceRows(RowsUpdated, "", tt.levelOf(node), node)
@@ -168,10 +183,17 @@ func (tt *Tree) clearCursorCell() {
 // beginCursorEdit enters edit mode on the cursor cell without forwarding a
 // rune — used by double-click. Type-to-edit goes through gridHandleTextInput.
 func (tt *Tree) beginCursorEdit() {
-	if lbl := tt.cursorCell(); lbl != nil && !lbl.IsEditing() {
-		lbl.BeginEdit()
+	if cell := tt.cursorCell(); cell != nil && !cell.IsEditing() {
+		cell.BeginEdit()
 		tt.Repaint()
 	}
+}
+
+// BeginCellEdit starts editing the cell under the cursor without
+// forwarding a rune, as a double-click does. With the cursor unset or on
+// a cell that takes no grid edit it does nothing.
+func (tt *Tree) BeginCellEdit() {
+	tt.beginCursorEdit()
 }
 
 // gridHandleKey processes a key for the cell cursor. Returns true when it
@@ -180,24 +202,26 @@ func (tt *Tree) gridHandleKey(ev *core.KeyEvent) bool {
 	if !tt.GridEdit {
 		return false
 	}
-	lbl := tt.cursorCell()
-	editing := lbl != nil && lbl.IsEditing()
-	forward := func() bool {
-		if lbl != nil && lbl.OnKeyDown != nil {
-			lbl.OnKeyDown(ev)
-		}
+	cell := tt.cursorCell()
+	editing := cell != nil && cell.IsEditing()
+	if editing && cell.GridKey(ev) {
+		// A cell that takes keys while editing gets first refusal; the
+		// keys it declines (Enter, Tab, Escape, the cursor arrows,
+		// Ctrl+C and Ctrl+V) stay with the grid below.
 		return true
 	}
 	switch ev.Key {
 	case core.KeyArrowLeft:
 		if editing {
-			return forward()
+			// The cell declined the key: moving the cursor or clearing
+			// the cell mid-edit would fight the edit in progress.
+			return true
 		}
 		tt.moveCursor(0, -1)
 		return true
 	case core.KeyArrowRight:
 		if editing {
-			return forward()
+			return true
 		}
 		tt.moveCursor(0, +1)
 		return true
@@ -209,7 +233,7 @@ func (tt *Tree) gridHandleKey(ev *core.KeyEvent) bool {
 		return true
 	case core.KeyEnter:
 		if editing {
-			lbl.CommitEdit()
+			cell.CommitEdit()
 		}
 		// Enter commits and steps down a row but never leaves the grid —
 		// ArrowDown off the bottom edge handles exit, Tab handles
@@ -223,20 +247,20 @@ func (tt *Tree) gridHandleKey(ev *core.KeyEvent) bool {
 		return true
 	case core.KeyEscape:
 		if editing {
-			lbl.CancelEdit()
+			cell.CancelEdit()
 			tt.Repaint()
 			return true
 		}
 		return false // not editing — let Esc bubble (editor handoff)
 	case core.KeyBackspace, core.KeyDelete:
 		if editing {
-			return forward()
+			return true
 		}
 		tt.clearCursorCell()
 		return true
 	case core.KeyHome:
 		if editing {
-			return forward() // move the text caret within the cell
+			return true
 		}
 		if tt.cursorRow >= 0 {
 			tt.SetCellCursor(tt.cursorRow, 0)
@@ -244,7 +268,7 @@ func (tt *Tree) gridHandleKey(ev *core.KeyEvent) bool {
 		return true
 	case core.KeyEnd:
 		if editing {
-			return forward()
+			return true
 		}
 		if tt.cursorRow >= 0 {
 			tt.SetCellCursor(tt.cursorRow, len(tt.columns)-1)
@@ -254,15 +278,11 @@ func (tt *Tree) gridHandleKey(ev *core.KeyEvent) bool {
 		if !ev.Modifiers.Has(core.ModCtrl) {
 			return false
 		}
-		if lbl := tt.cursorCell(); lbl != nil {
+		if cell := tt.cursorCell(); cell != nil {
 			// Spreadsheet copy takes the underlying value: the raw edit
 			// value when one is set, the display text otherwise. Quote it so
 			// a value holding a newline or tab pastes back into one cell.
-			value := lbl.Text
-			if lbl.HasEditValue() {
-				value = lbl.EditValue()
-			}
-			_ = clipboard.SetClipboard(quoteTSVField(value))
+			_ = clipboard.SetClipboard(quoteTSVField(cell.GridValue()))
 		}
 		return true
 	case core.KeyV:
@@ -325,14 +345,17 @@ func (tt *Tree) gridHandleTextInput(r rune) {
 	if !tt.GridEdit || r < 0x20 {
 		return
 	}
-	lbl := tt.cursorCell()
-	if lbl == nil {
+	cell := tt.cursorCell()
+	if cell == nil {
 		return
 	}
-	if !lbl.IsEditing() {
-		lbl.BeginEdit() // requires lbl.Editable — set in defaultCellFor
+	if !cell.IsEditing() {
+		// A cell that cannot edit declines by leaving IsEditing false,
+		// and the rune is dropped — the same outcome a non-Editable
+		// Label cell had before the seam.
+		cell.BeginEdit()
 	}
-	if lbl.OnTextInput != nil {
-		lbl.OnTextInput(r)
+	if cell.IsEditing() {
+		cell.GridTextInput(r)
 	}
 }
