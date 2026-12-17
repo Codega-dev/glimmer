@@ -85,6 +85,26 @@ might be buried under a newer capture.
 
 A double-click is identified by position, time and button, within a 5px radius, never by widget identity, because rows are rebuilt between the two clicks. A click pairs press and release by cursor position, so a relayout between the press and the release does not drop `OnClick`.
 
+## Touch
+
+One finger is the pointer. A touch that appears while no touch is down and no mouse button is held becomes the **primary touch** (the lowest ID when several appear in the same frame), and its position drives the pointer, pressing `MouseButtonLeft` in that frame. While it is down its moves are delivered as a left-button mouse drag; a frame in which its position did not change sends no `OnMouseMove`.
+
+Each frame applies the rules in this order: the primary touch's lift or cancel first, then new touches, then moves. The frame in which the primary touch lifts reports it at its last position and delivers the left-button release there exactly as a mouse release — `OnMouseUp`, then `OnClick` / `OnDoubleClick` by the normal click rules.
+
+A cancelled touch (the source reports `Cancelled` true for that one frame) delivers `OnMouseUp` at the last position so a widget that captured the press ends its drag, but fires no `OnClick` or `OnDoubleClick` and its press is not recorded for double-click pairing. An active drag layer is aborted with `DragLayer.Cancel()` as Escape does instead of dropping, an active resize layer is ended with `Finish()`, and mouse capture is released as after any release. A cancelled touch that is not the primary changes nothing.
+
+Every other touch — a second finger while the primary is down, or a finger still down after the primary lifts — is ignored for its whole life: it moves nothing, presses nothing, and never becomes primary. The next touch to appear after every finger is up is primary again.
+
+Mouse and touch together: while the primary touch is down the mouse position and all mouse buttons are ignored, so no hover, move, press or release comes from the mouse. A mouse button that went down while the touch was down delivers neither its press nor, later, its release. A touch that appears while any mouse button is held is ignored for its whole life. The wheel and keys are unchanged; the wheel is delivered at the current pointer position.
+
+After a lift or cancel the pointer is gone: the dispatcher sends `OnHover` with `Entered=false` to the hovered widget and ignores the mouse position (no hover) until the mouse position differs from its value at touch start. `Dispatcher.PointerPosition()` returns the primary touch while one is down, the last touch position while the mouse position is being ignored, and the mouse once it moves.
+
+`MouseEvent`, `MouseMoveEvent` and `HoverEvent` carry a `Pointer` field (`core.PointerMouse`, the zero value, or `core.PointerTouch`). It is `PointerTouch` while the touch pointer drives the event, else `PointerMouse`. Mouse-only input behaves exactly as it did before touch existed.
+
+Two values are deliberately fixed hit-slop values (see [Theme & tokens](theme-and-tokens.md) "Deliberate exceptions"), scaled by `render.UIScale()`: `dispatch.TouchSlop = 8` logical px, the Chebyshev distance from touch-down at which a finger has passed slop, and `doubleTapRadius = 24` logical px, the touch double-click pairing radius (the mouse keeps its 5px `doubleClickRadius`; both use the same 300 ms window).
+
+Tests script touches through the input source: `ScriptInput.Touch(id, x, y)` puts finger `id` down or moves it, `Lift(id)` raises it, and `CancelTouch(id)` reports it cancelled for the current frame (the next frame removes it). Touches persist across `NextFrame` until lifted or cancelled. In `testutil.Gesture`, use the `GestureTouch`, `GestureLift` and `GestureCancel` steps with `Step.ID` naming the finger.
+
 ## Focus and tab order
 
 The dispatcher owns keyboard focus. A left-click moves focus to the nearest
