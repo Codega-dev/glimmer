@@ -29,6 +29,10 @@ const (
 	ModCtrl
 	ModAlt
 	ModMeta
+	// ModPrimary is a binding-only bit meaning the platform's primary key:
+	// Cmd on macOS, Ctrl elsewhere. The dispatcher never sets it on an event;
+	// an event is compared with a binding through Matches, never Has(ModPrimary).
+	ModPrimary
 )
 
 // KeyPageUp and KeyPageDown are the page-navigation keys.
@@ -48,9 +52,33 @@ const (
 
 func (m Modifiers) Has(other Modifiers) bool { return m&other == other }
 
-// Primary reports the platform primary modifier: Ctrl, or Cmd (Meta) on
-// macOS. Selection gestures read this instead of ModCtrl so Cmd+click works.
-func (m Modifiers) Primary() bool { return m&(ModCtrl|ModMeta) != 0 }
+// Primary reports whether m holds the platform primary modifier: Cmd on macOS,
+// Ctrl elsewhere.
+func (m Modifiers) Primary() bool { return m&PrimaryModifier() != 0 }
+
+// Matches reports whether event modifiers m satisfy a binding's modifiers.
+// Without ModPrimary in binding it is an exact comparison. With ModPrimary,
+// binding must not also name ModCtrl or ModMeta; m must equal the binding
+// with ModPrimary replaced by the platform primary modifier.
+func (m Modifiers) Matches(binding Modifiers) bool {
+	if binding&ModPrimary == 0 {
+		return m == binding
+	}
+	if binding&(ModCtrl|ModMeta) != 0 {
+		return false
+	}
+	return m == (binding&^ModPrimary)|PrimaryModifier()
+}
+
+// ChordClaimer is implemented by a widget whose parent chain can answer
+// whether a keyboard chord is claimed by a declared binding.
+//
+// **invariant:** ClaimsChord has no side effects and answers from the
+// widget's declared bindings only, so it is safe to call between frames
+// from a browser key event.
+type ChordClaimer interface {
+	ClaimsChord(key Key, mods Modifiers) bool
+}
 
 // MouseButton identifies a mouse button.
 type MouseButton uint8

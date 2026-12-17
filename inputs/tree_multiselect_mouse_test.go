@@ -86,6 +86,12 @@ func TestMultiMouse_PlainClickSelectsOnlyAndAnchors(t *testing.T) {
 func TestMultiMouse_PrimaryClickToggles(t *testing.T) {
 	gridTheme(t)
 	for _, mods := range []core.Modifiers{core.ModCtrl, core.ModMeta} {
+		restore := core.SetPlatformForTest(core.PlatformOther)
+		if mods == core.ModMeta {
+			restore()
+			restore = core.SetPlatformForTest(core.PlatformMac)
+		}
+		defer restore()
 		tt, rows := multiKindTree(t)
 		tt.Select(rows["a"])
 		tt.selectNode(rows["e"], mods)
