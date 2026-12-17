@@ -300,7 +300,7 @@ func (d *Dispatcher) handleTouchCancel(root core.Widget, cursor render.ScreenPoi
 				ev.Pos = cursorInWidgetSpace(w, cursor)
 				cb(ev)
 			}
-			if ev.Handled || stopBubbleAtCapture(captureFloor, w) {
+			if ev.Handled || stopBubbleAtCapture(captureFloor, w) || (d.overlayLayer != nil && d.overlayLayer.IsRegistered(w)) {
 				break
 			}
 		}
