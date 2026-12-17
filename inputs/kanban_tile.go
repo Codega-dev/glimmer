@@ -444,9 +444,14 @@ func kanbanToneProgress(tone Tone) ProgressVariant {
 }
 
 // badgeChip builds a card's badge: a small chip in the soft pair of the
-// card's BadgeTone (a status chip), the first child of the body row.
+// card's BadgeTone (a status chip), the first child of the body row. It
+// shrinks to fit like a label chip, so the body row can take width from it
+// last, after the caption, the progress bars and the labels, and it
+// ellipsises with its full text on hover.
 func (kb *Kanban) badgeChip(card KanbanCard) *Chip {
-	return NewStatusChip(kb.ID()+".badge."+string(card.Key), card.Badge, "", card.BadgeTone)
+	chip := NewStatusChip(kb.ID()+".badge."+string(card.Key), card.Badge, "", card.BadgeTone)
+	chip.shrinkToFit = true
+	return chip
 }
 
 // tileHead builds a tile's head row for the media slot: the card's icon in
