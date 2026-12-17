@@ -215,11 +215,14 @@ func (MarkdownFlavor) Commands() []Command {
 }
 
 // Keymap binds the inline marks to their conventional shortcuts plus list
-// indent/outdent. Strike takes Ctrl+Shift+X: Ctrl+Shift+S is already
-// the host's save-all, so X-for-cross-out avoids the collision. Block
-// headings and list toggles deliberately have no shortcuts — they're rare
-// enough that the toolbar buttons are sufficient and avoid colliding with
-// the editor's default navigation bindings.
+// indent/outdent. Block types (headings, lists, quotes, task items) are
+// reached by typing markdown — the Space triggers documented on
+// OnTextInput — and deliberately have no chords. The first binding reverts
+// a shortcut that just fired: Backspace while its arm is valid undoes the
+// conversion instead of deleting; its false return lets the default
+// Backspace run for every other case. Strike takes Ctrl+Shift+X:
+// Ctrl+Shift+S is already the host's save-all, so X-for-cross-out avoids
+// the collision.
 //
 // Tab / Shift+Tab nest / un-nest a list item (the sub-bullet gesture). They
 // return false when the caret isn't in an indentable list item, so the key
@@ -227,6 +230,7 @@ func (MarkdownFlavor) Commands() []Command {
 // it in the editor.
 func (MarkdownFlavor) Keymap() Keymap {
 	return Keymap{
+		{Key: core.KeyBackspace, Run: (*Editor).revertArmedShortcut},
 		{Key: core.KeyB, Mods: core.ModCtrl, Run: func(e *Editor) bool { e.ToggleMark("bold"); return true }},
 		{Key: core.KeyI, Mods: core.ModCtrl, Run: func(e *Editor) bool { e.ToggleMark("italic"); return true }},
 		{Key: core.KeyE, Mods: core.ModCtrl, Run: func(e *Editor) bool { e.ToggleMark("code"); return true }},
@@ -234,6 +238,30 @@ func (MarkdownFlavor) Keymap() Keymap {
 		{Key: core.KeyTab, Run: (*Editor).indentListItemAtCaret},
 		{Key: core.KeyTab, Mods: core.ModShift, Run: (*Editor).outdentListItemAtCaret},
 	}
+}
+
+// OnTextInput turns the Space key into markdown block shortcuts: a Space
+// completing a block trigger typed at the start of a paragraph's first
+// (non-code) leaf converts the block instead of inserting the literal
+// space. The triggers and the parents they fire under:
+//
+//   - "#" through "######" then Space: heading level 1–6; parent is the
+//     document, a blockquote, or a list item.
+//   - "-" or "*" then Space: bullet list item; parent is the document or
+//     a blockquote.
+//   - one to nine digits then "." then Space: ordered list item; parent is
+//     the document or a blockquote. A new list starts at the typed
+//     number; one joined from directly above keeps that list's start.
+//   - ">" then Space: blockquote (never joining the quote above); parent
+//     is the document or a blockquote.
+//   - "[ ]", "[x]", or "[X]" then Space: task item ("unchecked" /
+//     "checked"). The first child of a list item without a task attr takes
+//     the attr; otherwise the parent is the document or a blockquote.
+//
+// Anything else — "#######" included — inserts the Space literally. The
+// conversion machinery lives in markdown_shortcuts.go.
+func (MarkdownFlavor) OnTextInput(e *Editor, r rune) bool {
+	return r == ' ' && e.applySpaceShortcut()
 }
 
 // blockHeaderLevelAtCaret reports the headerLevel attr (1–6) of the block
