@@ -125,6 +125,29 @@ func (g *Graph) SetZoom(z float64) {
 	g.relayout()
 }
 
+// ScrollBy implements core.Scroller: a touch pan over the canvas moves the
+// viewport so content follows the finger, the same transform the mouse pan
+// applies. dx and dy are offset changes in the Scroller sense (positive dy
+// reveals later content); dividing by the zero-guarded zoom converts them to
+// the world units PanX/PanY are stored in. The graph has no scrollable edge,
+// so the remainder is always (0, 0) and nothing chains outward.
+func (g *Graph) ScrollBy(dx, dy int) (restX, restY int) {
+	zoom := g.Zoom
+	if zoom == 0 {
+		zoom = 1
+	}
+	g.PanX += float64(dx) / zoom
+	g.PanY += float64(dy) / zoom
+	g.relayout()
+	return 0, 0
+}
+
+// CanScroll implements core.Scroller. The canvas pans from any point in any
+// direction, so at is ignored.
+func (g *Graph) CanScroll(_ render.Point, dx, dy int) bool {
+	return true
+}
+
 // WorldToScreen maps world coordinates to screen space. Useful for subclass
 // overlays (e.g. annotations) that want to render after Graph.Draw.
 func (g *Graph) WorldToScreen(p render.Point) render.Point {
