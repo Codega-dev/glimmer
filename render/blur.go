@@ -2,6 +2,7 @@ package render
 
 import (
 	"image"
+	"sync"
 )
 
 // blurPasses is the number of box-blur passes BlurImage runs per axis; three
@@ -51,6 +52,66 @@ func BlurImage(src image.Image, radius int) *image.RGBA {
 		boxBlurPasses(pre, max(1, radius/blurPasses))
 	}
 	return unpremultiply(pre)
+}
+
+// blurKey identifies one cached blur result: the source image's identity and
+// the radius.
+type blurKey struct {
+	src    image.Image
+	radius int
+}
+
+// blurCache memoises BlurredImage results. Like gradientLayers it holds at
+// most blurCacheMax entries and is cleared wholesale when full.
+var (
+	blurMu    sync.Mutex
+	blurCache = map[blurKey]*image.RGBA{}
+	blurCount int
+)
+
+const blurCacheMax = 16
+
+// BlurredImage returns BlurImage(src, radius) behind a cache keyed by the
+// source image's identity and the radius, holding at most blurCacheMax
+// results and cleared wholesale when full. It is safe for concurrent use; an
+// src whose dynamic type is not comparable is blurred without caching.
+//
+// A cached src must not be mutated: the cache keys on the image value and
+// hands back the same result for the same key, so a changed picture is a new
+// image value.
+func BlurredImage(src image.Image, radius int) *image.RGBA {
+	blurMu.Lock()
+	defer blurMu.Unlock()
+	if !srcCacheable(src) {
+		return BlurImage(src, radius)
+	}
+	k := blurKey{src: src, radius: radius}
+	if d, ok := blurCache[k]; ok {
+		return d
+	}
+	d := BlurImage(src, radius)
+	if blurCount >= blurCacheMax {
+		clear(blurCache)
+		blurCount = 0
+	}
+	blurCache[k] = d
+	blurCount++
+	return d
+}
+
+// srcCacheable reports whether src's dynamic type is comparable, so it can
+// key the cache. Indexing a map with a non-comparable key panics, so the
+// check probes with a lookup and recovers rather than reaching for reflect,
+// which the framework discipline keeps out of glimmer's APIs. Callers must
+// hold blurMu: the probe reads blurCache.
+func srcCacheable(src image.Image) (ok bool) {
+	defer func() {
+		if recover() != nil {
+			ok = false
+		}
+	}()
+	_, ok = blurCache[blurKey{src: src}]
+	return ok
 }
 
 // copyImage returns a new *image.RGBA of src's pixels over src's bounds.
