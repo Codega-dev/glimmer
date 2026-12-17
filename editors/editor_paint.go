@@ -386,9 +386,21 @@ func (e *Editor) paintSelection(layer canvas.Surface) {
 	}
 }
 
+// diagnosticSeg is one underline segment in bounds-local coordinates: the
+// horizontal run [x0, x1) painted on row y.
+type diagnosticSeg struct {
+	x0, x1, y int
+}
+
 // paintDiagnostics overlays a per-severity squiggle / dotted underline for
 // every diagnostic whose range falls inside a known leaf. Intra-leaf only;
 // cross-leaf ranges need rich-text + soft-wrap.
+//
+// The underline geometry mirrors paintSelection: x comes from the block's
+// RuneOffsets, y from the wrap line's position and the line's scaled
+// baseline, one segment per wrapped line the range covers — so the mark
+// sits under the painted glyphs in proportional faces and follows soft
+// wraps instead of collapsing onto the paragraph's first line.
 func (e *Editor) paintDiagnostics(layer canvas.Surface) {
 	for _, d := range e.Diagnostics {
 		if d.Range.Anchor.NodeID != d.Range.Focus.NodeID {
@@ -396,10 +408,6 @@ func (e *Editor) paintDiagnostics(layer canvas.Surface) {
 		}
 		leaf := FindNode(e.Doc, d.Range.Anchor.NodeID)
 		if leaf == nil {
-			continue
-		}
-		lo, ok := e.layoutCache[leaf.NodeID()]
-		if !ok {
 			continue
 		}
 		a, b := d.Range.Anchor.Offset, d.Range.Focus.Offset
@@ -419,18 +427,93 @@ func (e *Editor) paintDiagnostics(layer canvas.Surface) {
 		if a > b {
 			a = b
 		}
-		startX := lo.Origin.X + render.MeasureTextWidth(string(runes[:a]))
-		endX := lo.Origin.X + render.MeasureTextWidth(string(runes[:b]))
-		// Underline sits one pixel below the glyph baseline for readability.
-		y := lo.Origin.Y - e.offsetY + render.BasicTextHeight - 1
+		if a == b {
+			continue
+		}
 		col := diagnosticColor(d.Severity)
-		switch d.Severity {
-		case SeverityError, SeverityWarning:
-			render.DrawSquiggle(layer, startX, y, endX, col)
-		default:
-			render.DrawDottedUnderline(layer, startX, y, endX, col)
+		for _, seg := range e.diagnosticSegments(leaf, a, b) {
+			switch d.Severity {
+			case SeverityError, SeverityWarning:
+				render.DrawSquiggle(layer, seg.x0, seg.y, seg.x1, col)
+			default:
+				render.DrawDottedUnderline(layer, seg.x0, seg.y, seg.x1, col)
+			}
 		}
 	}
+}
+
+// diagnosticSegments maps a leaf-local rune range [a, b) to one underline
+// segment per wrap line the range covers.
+//
+// Paragraph blocks carry the geometry paint and selection share: Wraps for
+// the line breaks, RuneOffsets for each rune's X, and the pitch heights and
+// glyph band from paragraphLineGeometry — the underline sits one pixel
+// below the line's scaled baseline. Blocks without rune offsets (code
+// blocks) keep the leaf's own layout origin and the basic text metrics.
+func (e *Editor) diagnosticSegments(leaf Node, a, b int) []diagnosticSeg {
+	block := BlockOf(e.Doc, leaf.NodeID())
+	if block == nil || block == e.Doc {
+		return nil
+	}
+	m := metricsFor(e.Flavor)
+	if blo, ok := e.layoutCache[block.NodeID()]; ok && len(blo.RuneOffsets) > 0 {
+		base := blockRuneIndex(block, leaf.NodeID(), 0)
+		if base < 0 {
+			return nil
+		}
+		sa, sb := base+a, base+b
+		wraps := blo.Wraps
+		if len(wraps) == 0 {
+			wraps = []render.WrapLine{{RuneStart: 0, RuneEnd: blockRuneCount(block)}}
+		}
+		scale := e.blockRenderScale(block)
+		heights, unspaced := e.paragraphLineGeometry(block, scale, wraps)
+		bulletW := e.blockBulletPrefixWidth(block, scale)
+		// One pixel below the glyph baseline for readability; the glyph
+		// band's position inside the pitch is lineTextTop's, the same
+		// split paint and the caret model read.
+		under := m.baseline(scale) + 1
+		var segs []diagnosticSeg
+		for i, line := range wraps {
+			if i >= len(heights) {
+				break
+			}
+			lo := sa
+			if lo < line.RuneStart {
+				lo = line.RuneStart
+			}
+			hi := sb
+			if hi > line.RuneEnd {
+				hi = line.RuneEnd
+			}
+			if hi <= lo {
+				continue // line entirely outside the range
+			}
+			x0 := runeXOnLine(blo, bulletW, i, line, lo)
+			x1 := runeXOnLine(blo, bulletW, i, line, hi)
+			if x1 <= x0 {
+				continue
+			}
+			y := blo.Origin.Y - e.offsetY + lineTextTop(heights, unspaced, i) + under
+			segs = append(segs, diagnosticSeg{x0: x0, x1: x1, y: y})
+		}
+		return segs
+	}
+	lo, ok := e.layoutCache[leaf.NodeID()]
+	if !ok {
+		return nil
+	}
+	runes := []rune(leaf.Text())
+	if a > len(runes) {
+		a = len(runes)
+	}
+	if b > len(runes) {
+		b = len(runes)
+	}
+	startX := lo.Origin.X + render.MeasureTextWidth(string(runes[:a]))
+	endX := lo.Origin.X + render.MeasureTextWidth(string(runes[:b]))
+	y := lo.Origin.Y - e.offsetY + render.BasicTextHeight - 1
+	return []diagnosticSeg{{x0: startX, x1: endX, y: y}}
 }
 
 // paintRemoteAwareness draws each remote user's selection highlight,
