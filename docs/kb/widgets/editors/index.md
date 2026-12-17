@@ -132,8 +132,14 @@ the host) provides them:
   goroutine with a cancellable context so fast typing doesn't pile up requests.
 - **Diagnostics** — `Validator`s run on a debounced worker goroutine against a
   clone of the document and return `Diagnostic`s (error / warning / info / hint),
-  painted as squiggles and gutter markers. A diagnostic can carry quick-`Fix`es,
-  surfaced via Ctrl+. Add validators with `AddValidator`.
+  painted as squiggles and gutter markers. Underline geometry follows the
+  selection painter — x from the block's `RuneOffsets`, y from the wrap line's
+  position and scaled baseline, one segment per wrapped line — so marks sit
+  under the glyphs in proportional faces and follow soft wraps. A diagnostic
+  can carry quick-`Fix`es, surfaced via Ctrl+. Add validators with
+  `AddValidator`. Read-only editors (`SetEditable(false)`) paint no marks and
+  open no diagnostic hover popup — a lint mark is an edit affordance — while
+  `Diagnostics` stays computed and readable by code.
 - **Hover** — resting the cursor fires a hover request (LSP-backed flavors) and
   shows a documentation popup.
 - **Go to definition** — `LocalDefiner` flavors jump within the document

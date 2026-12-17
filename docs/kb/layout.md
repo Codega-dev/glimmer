@@ -258,7 +258,11 @@ has to come from somewhere else. In order:
    Container whose size is fixed (`SetFixedSize`) and whose Overflow is left
    at Default is one too — see [Fixed size and overflow](#fixed-size-and-overflow).
    Without one, the nearest non-scrolling Container clips the overflow at
-   its edge.
+   its edge. A Container that scrolls also answers a swipe: the dispatcher
+   classifies a touch per axis and pans the nearest `core.Scroller` ancestor,
+   which every scrolling Container implements — and so does any type that
+   embeds `*inputs.Container`, since the methods are promoted — without turning
+   the swipe into wheel events.
 3. **Dialog bodies scroll on their own.** A Dialog is `Scrollable` by
    default: it caps its height to the screen and scrolls its content when the
    content is taller, so content in a dialog needs no scrolling Container of

@@ -3,8 +3,15 @@ package graphs
 import (
 	"math"
 
+	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/render"
 )
+
+// Graph is the nearest Scroller of a touch that starts on its canvas: the
+// dispatcher's touch classifier finds it before any scrolling ancestor, so a
+// swipe over a graph — or over a UML diagram's, which holds its Graph as a
+// child widget — pans the viewport instead of scrolling the page around it.
+var _ core.Scroller = (*Graph)(nil)
 
 // NodePositions returns a snapshot of every node's world position keyed by
 // NodeID. The returned map is a copy — mutating it does not affect the graph.
@@ -123,6 +130,36 @@ func (g *Graph) SetZoom(z float64) {
 	}
 	g.Zoom = z
 	g.relayout()
+}
+
+// ScrollBy implements core.Scroller: a touch pan over the canvas moves the
+// viewport so content follows the finger, the same transform the mouse pan
+// applies. dx and dy are offset changes in the Scroller sense (positive dy
+// reveals later content); dividing by the zero-guarded zoom converts them to
+// the world units PanX/PanY are stored in. The graph has no scrollable edge,
+// so the remainder is always (0, 0) and nothing chains outward. A zero delta
+// changes nothing — no relayout, no repaint.
+func (g *Graph) ScrollBy(dx, dy int) (restX, restY int) {
+	if dx == 0 && dy == 0 {
+		return 0, 0
+	}
+	zoom := g.Zoom
+	if zoom == 0 {
+		zoom = 1
+	}
+	g.PanX += float64(dx) / zoom
+	g.PanY += float64(dy) / zoom
+	g.relayout()
+	return 0, 0
+}
+
+// CanScroll implements core.Scroller. The canvas pans from any point in any
+// direction, so at is ignored; only the zero delta reports false.
+func (g *Graph) CanScroll(_ render.Point, dx, dy int) bool {
+	if dx == 0 && dy == 0 {
+		return false
+	}
+	return true
 }
 
 // WorldToScreen maps world coordinates to screen space. Useful for subclass

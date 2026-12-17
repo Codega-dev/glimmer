@@ -357,3 +357,235 @@ func TestGM_DocumentedNormalizations(t *testing.T) {
 	assertRoundTrip(t, "[text][ref]\n\n[ref]: https://x.test", "[text](https://x.test)")
 	assertStable(t, "[text](https://x.test)")
 }
+
+func TestGM_InlineHTMLIsKeptVerbatim(t *testing.T) {
+	s := `a <span class="k">b</span> c`
+	assertRoundTrip(t, s, s)
+	assertStable(t, s)
+}
+
+func TestGM_InlineHTMLCommentIsKept(t *testing.T) {
+	s := `x <!-- c --> y`
+	assertRoundTrip(t, s, s)
+	assertStable(t, s)
+}
+
+func TestGM_InlineHTMLInsideEmphasisRoundTrips(t *testing.T) {
+	s := `**a <kbd>x</kbd> c**`
+	assertRoundTrip(t, s, s)
+	assertStable(t, s)
+}
+
+func TestGM_InlineHTMLAtEmphasisStartRoundTrips(t *testing.T) {
+	s := `**<kbd>x</kbd> c**`
+	assertRoundTrip(t, s, s)
+	assertStable(t, s)
+}
+
+func TestGM_InlineHTMLAtEmphasisEndRoundTrips(t *testing.T) {
+	s := `**a <kbd>x</kbd>**`
+	assertRoundTrip(t, s, s)
+	assertStable(t, s)
+}
+
+func TestGM_InlineHTMLAloneInEmphasisRoundTrips(t *testing.T) {
+	s := `**<kbd>x</kbd>**`
+	assertRoundTrip(t, s, s)
+	assertStable(t, s)
+}
+
+func TestGM_InlineHTMLInImageAltIsKept(t *testing.T) {
+	s := `![<b>x</b>](u.png)`
+	assertRoundTrip(t, s, s)
+	assertStable(t, s)
+}
+
+func TestGM_MultiLineInlineHTMLInListIsKept(t *testing.T) {
+	s := "- <span\n  class=\"k\">x</span>"
+	assertRoundTrip(t, s, s)
+	assertStable(t, s)
+}
+
+func TestGM_IconSpanIsKept(t *testing.T) {
+	s := `Click <span class="material-icons">arrow_upward</span> to raise it.`
+	assertRoundTrip(t, s, s)
+	assertStable(t, s)
+}
+
+func TestGM_InlineHTMLInTableCellIsKept(t *testing.T) {
+	s := "| h |\n| --- |\n| x<br>y |"
+	assertRoundTrip(t, s, s)
+	assertStable(t, s)
+}
+
+func TestGM_BrOutsideTableIsOpaque(t *testing.T) {
+	s := `a<br>b`
+	assertRoundTrip(t, s, s)
+	assertStable(t, s)
+	d := gmParse(t, s)
+	bs := blocks(d)
+	if len(bs) != 1 {
+		t.Fatalf("want 1 block, got %d", len(bs))
+	}
+	para, ok := bs[0].(*ParagraphNode)
+	if !ok {
+		t.Fatalf("want ParagraphNode, got %T", bs[0])
+	}
+	leaves := LeavesInOrder(para)
+	if len(leaves) != 3 {
+		t.Fatalf("want 3 leaves, got %d", len(leaves))
+	}
+	tr0, ok0 := leaves[0].(*TextRunNode)
+	if !ok0 || tr0.Text() != "a" {
+		t.Errorf("leaf 0 = %T %q", leaves[0], leaves[0].Text())
+	}
+	eb, ok1 := leaves[1].(*EmbedNode)
+	if !ok1 || eb.Kind() != "raw" {
+		t.Errorf("leaf 1 = %T", leaves[1])
+	} else {
+		if got, _ := eb.Attr(rawDataAttr).(string); got != "<br>" {
+			t.Errorf("raw data = %q", got)
+		}
+	}
+	tr2, ok2 := leaves[2].(*TextRunNode)
+	if !ok2 || tr2.Text() != "b" {
+		t.Errorf("leaf 2 = %T %q", leaves[2], leaves[2].Text())
+	}
+}
+
+func TestGM_InlineHTMLOnlyParagraphIsNotAtomic(t *testing.T) {
+	s := `<b></b><i></i>`
+	assertRoundTrip(t, s, s)
+	assertStable(t, s)
+	d := gmParse(t, s)
+	bs := blocks(d)
+	if len(bs) != 1 {
+		t.Fatalf("want 1 block, got %d", len(bs))
+	}
+	para, ok := bs[0].(*ParagraphNode)
+	if !ok {
+		t.Fatalf("want ParagraphNode, got %T", bs[0])
+	}
+	leaves := LeavesInOrder(para)
+	if len(leaves) == 0 {
+		t.Fatal("no leaves")
+	}
+	if _, ok := leaves[0].(*TextRunNode); !ok {
+		t.Errorf("first leaf not TextRunNode: %T", leaves[0])
+	}
+	if _, ok := leaves[len(leaves)-1].(*TextRunNode); !ok {
+		t.Errorf("last leaf not TextRunNode: %T", leaves[len(leaves)-1])
+	}
+	if blockIsAtomic(para) {
+		t.Error("paragraph should not be atomic")
+	}
+}
+
+func TestGM_InlineHTMLOnlyListItemIsNotAtomic(t *testing.T) {
+	s := `- <b></b>`
+	assertRoundTrip(t, s, s)
+	assertStable(t, s)
+	d := gmParse(t, s)
+	bs := blocks(d)
+	if len(bs) != 1 {
+		t.Fatalf("want 1 block, got %d", len(bs))
+	}
+	list, ok := bs[0].(*ListNode)
+	if !ok {
+		t.Fatalf("want ListNode, got %T", bs[0])
+	}
+	if len(list.Children()) == 0 {
+		t.Fatal("no items")
+	}
+	item := list.Children()[0].(*ListItemNode)
+	var para *ParagraphNode
+	for _, c := range item.Children() {
+		if p, ok := c.(*ParagraphNode); ok {
+			para = p
+			break
+		}
+	}
+	if para == nil {
+		t.Fatal("no paragraph in item")
+	}
+	if blockIsAtomic(para) {
+		t.Error("item paragraph should not be atomic")
+	}
+}
+
+func TestGM_HTMLBlockStaysAtomic(t *testing.T) {
+	s := "<div>\nx\n</div>"
+	assertRoundTrip(t, s, s)
+	assertStable(t, s)
+	d := gmParse(t, s)
+	bs := blocks(d)
+	if len(bs) != 1 {
+		t.Fatalf("want 1 block, got %d", len(bs))
+	}
+	para, ok := bs[0].(*ParagraphNode)
+	if !ok {
+		t.Fatalf("want ParagraphNode, got %T", bs[0])
+	}
+	if !blockIsAtomic(para) {
+		t.Error("html block paragraph should be atomic")
+	}
+}
+
+func TestGM_EmailAutolinkKeepsMailto(t *testing.T) {
+	s := `<a@b.test>`
+	assertRoundTrip(t, s, s)
+	assertStable(t, s)
+	var found bool
+	for _, l := range LeavesInOrder(gmParse(t, s)) {
+		if url, _ := l.Attr("linkURL").(string); url == "mailto:a@b.test" && l.Text() == "a@b.test" {
+			found = true
+		}
+	}
+	if !found {
+		t.Error("email autolink run not stamped with mailto:a@b.test")
+	}
+}
+
+func TestGM_BareEmailKeepsMailto(t *testing.T) {
+	assertRoundTrip(t, "mail a@b.test now", "mail <a@b.test> now")
+	assertStable(t, "mail <a@b.test> now")
+}
+
+func TestGM_WwwAutolinkKeepsItsText(t *testing.T) {
+	assertRoundTrip(t, "www.x.test", "[www.x.test](http://www.x.test)")
+	assertStable(t, "[www.x.test](http://www.x.test)")
+}
+
+func TestGM_BareURLBeforeParenKeepsText(t *testing.T) {
+	src := `seen here (https://x.test/v). Next`
+	want := `seen here (<https://x.test/v)>. Next`
+	assertRoundTrip(t, src, want)
+	assertStable(t, want)
+	if got, orig := leafText(gmParse(t, want)), leafText(gmParse(t, src)); got != orig {
+		t.Errorf("re-parsed plain text = %q, want %q", got, orig)
+	}
+}
+
+func TestGM_SameTextLinkBecomesAngle(t *testing.T) {
+	assertRoundTrip(t, "[https://x.test](https://x.test)", "<https://x.test>")
+	assertStable(t, "<https://x.test>")
+}
+
+func TestGM_RelativeSameTextLinkStaysBracketed(t *testing.T) {
+	for _, s := range []string{"[page](page)", "[x.png](x.png)"} {
+		assertRoundTrip(t, s, s)
+		assertStable(t, s)
+	}
+}
+
+func TestGM_TitledSameTextLinkStaysBracketed(t *testing.T) {
+	s := `[https://x.test](https://x.test "T")`
+	assertRoundTrip(t, s, s)
+	assertStable(t, s)
+}
+
+func TestGM_ExplicitLinkWithOtherTextUnchanged(t *testing.T) {
+	s := `[docs](https://x.test)`
+	assertRoundTrip(t, s, s)
+	assertStable(t, s)
+}

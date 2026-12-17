@@ -207,6 +207,9 @@ type TextInput struct {
 	// handful of frames every time the property panel rebuilt.
 	floatSnapped bool
 	scrollLine   int // top visible line index (multiline + content > MaxRows)
+	// scrollAcc is the sub-line pixel accumulator behind ScrollBy: dy
+	// pixels that have not yet formed a whole multiline row.
+	scrollAcc int
 
 	// Local undo machinery — see textinput_ops.go for opSetText.
 	// localHistory tracks per-keystroke edits scoped to this widget.
@@ -807,3 +810,98 @@ func NewTextInput(id string) *TextInput {
 	}
 	return w
 }
+
+// scrollRowHeight is the painted row height that converts pixel deltas
+// into whole lines for ScrollBy. The multiline hit-test in
+// textinput_caret.go uses the same row height, with a 16 fallback.
+func (t *TextInput) scrollRowHeight() int {
+	if h := render.UITextHeight; h > 0 {
+		return h
+	}
+	return 16
+}
+
+// multilineScrollable reports whether this field can scroll at all: a
+// multiline field with a row cap whose content overflows the cap.
+func (t *TextInput) multilineScrollable() bool {
+	if !t.Multiline || t.MaxRows <= 0 {
+		return false
+	}
+	return t.maxScrollLine() > 0
+}
+
+// maxScrollLine is the highest valid scrollLine: painted row count minus
+// MaxRows, never negative.
+func (t *TextInput) maxScrollLine() int {
+	if !t.Multiline || t.MaxRows <= 0 {
+		return 0
+	}
+	m := t.wrappedTotalNow() - t.MaxRows
+	if m < 0 {
+		return 0
+	}
+	return m
+}
+
+// ScrollBy implements core.Scroller for Multiline fields: it converts dy
+// pixels to whole lines (keeping the sub-line remainder in scrollAcc),
+// clamps scrollLine with clampScrollLine, and repaints. It returns the
+// pixels that could not move because the first or last line was
+// reached; dx cannot move a TextInput, so it is unapplied.
+func (t *TextInput) ScrollBy(dx, dy int) (restX, restY int) {
+	if dx == 0 && dy == 0 {
+		return 0, 0
+	}
+	if !t.multilineScrollable() {
+		return dx, dy
+	}
+	rowH := t.scrollRowHeight()
+	acc := t.scrollAcc + dy
+	dl := acc / rowH
+	target := t.scrollLine + dl
+	maxScroll := t.maxScrollLine()
+	newLine := target
+	if newLine < 0 {
+		newLine = 0
+	}
+	if newLine > maxScroll {
+		newLine = maxScroll
+	}
+	applied := newLine - t.scrollLine
+	if applied != 0 {
+		t.scrollLine = newLine
+		t.clampScrollLine()
+		t.Repaint()
+	}
+	clamped := target < 0 || target > maxScroll
+	if clamped {
+		// The unmovable lines' pixels go to the parent for chaining;
+		// keep no sub-line debt for them in this widget.
+		t.scrollAcc = 0
+		restY = dy - applied*rowH
+	} else {
+		t.scrollAcc = acc - applied*rowH
+		restY = 0
+	}
+	return dx, restY
+}
+
+// CanScroll implements core.Scroller. A TextInput scrolls vertically
+// only; at is ignored. It reports whether a touch that started at at
+// may scroll this widget in the requested direction.
+func (t *TextInput) CanScroll(at render.Point, dx, dy int) bool {
+	if !t.multilineScrollable() || dx != 0 {
+		return false
+	}
+	if dy > 0 {
+		return t.scrollLine < t.maxScrollLine()
+	}
+	if dy < 0 {
+		return t.scrollLine > 0
+	}
+	return false
+}
+
+var (
+	_ core.Scroller = (*TextInput)(nil)
+)

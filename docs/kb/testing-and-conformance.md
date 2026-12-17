@@ -112,8 +112,9 @@ package goes into `scenes/all` in the same change that adds it.
 
 Every PNG committed under `docs/shots` must have a scene that draws it,
 match that scene's render pixel for pixel, and keep its subject inside the
-canvas. The gate is `cmd/widget-shots/gate_test.go` (package `main`, beside
-the shot harness, reading `../../docs/shots`):
+canvas. Every scene has a committed light and a dark shot. The gate is
+`cmd/widget-shots/gate_test.go` (package `main`, beside the shot harness,
+reading `../../docs/shots`):
 
 - **`TestEveryCommittedShotHasAProducer`** — every `*.png` is a scene name,
   or a scene name plus `-dark`. A file with no producer fails by name: delete
@@ -125,6 +126,8 @@ the shot harness, reading `../../docs/shots`):
   byte-identical `Pix` twice in a row.
 - **`TestEveryProducerHasACommittedShot`** — every scene has its PNG, so a
   new scene cannot land unshot.
+- **`TestEveryProducerHasACommittedDarkShot`** — every scene has its
+  `-dark` PNG, so a new scene cannot land unshot in either theme.
 - **`TestCommittedShotsAreCurrent`** — every scene renders under the light
   theme and matches its committed PNG exactly; a dimension mismatch is its
   own failure line. Collects every failing name, then fails once with the
@@ -178,7 +181,8 @@ go run ./cmd/widget-shots -dark  # dark set, files gain a -dark suffix
 Light and dark never go into one directory without checking for name
 collisions first (that is what the collision test guards). **A changed
 widget means regenerate and commit `docs/shots` in the same change** — a
-stale committed shot fails the full run by name.
+stale committed shot fails the full run by name, so run both and commit
+both sets.
 
 ### Widget drag gate
 
