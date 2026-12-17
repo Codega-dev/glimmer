@@ -105,6 +105,27 @@ var defaultEditorKeymap = Keymap{
 					Anchor: Position{NodeID: p.NodeID, Offset: p.Offset - 1},
 					Focus:  p,
 				})
+			} else if prev, ok := inlineLeafNeighbor(e.Doc, p, false); ok && e.editable {
+				// Offset 0 of a run that still has a previous leaf in
+				// its block: delete that neighbour (one rune from the
+				// text run, or the whole atomic leaf) instead of
+				// demoting or joining blocks, which would drop the
+				// caret run's marks.
+				e.beginUndoGroup()
+				if isAtomicInlineLeaf(prev) {
+					pos := e.removeInlineLeaf(prev.NodeID())
+					e.endUndoGroup()
+					if !pos.IsZero() {
+						e.Selection = Range{Anchor: pos, Focus: pos}
+					}
+				} else {
+					n := prev.RuneCount()
+					e.DeleteRange(Range{
+						Anchor: Position{NodeID: prev.NodeID(), Offset: n - 1},
+						Focus:  Position{NodeID: prev.NodeID(), Offset: n},
+					})
+					e.endUndoGroup()
+				}
 			} else if e.demoteBlockAtCaret(p) {
 				// Heading or list item at offset 0: first Backspace
 				// demotes to a plain paragraph rather than merging with
@@ -132,13 +153,32 @@ var defaultEditorKeymap = Keymap{
 					Focus:  Position{NodeID: p.NodeID, Offset: p.Offset + 1},
 				})
 			} else if leaf != nil && p.Offset == leaf.RuneCount() {
-				// Forward Delete at end of leaf: if a next block exists
-				// AND this is the block's last leaf, pull the next block
-				// up into this one. Mirrors Backspace's cross-block
-				// join at the other edge. Without this, Delete at EOL
-				// is a silent no-op — the symmetric counterpart to
-				// Backspace at SOL.
-				if block := BlockOf(e.Doc, p.NodeID); block != nil {
+				if next, ok := inlineLeafNeighbor(e.Doc, p, true); ok && e.editable {
+					// End of a run that still has a next leaf in its
+					// block: delete that neighbour (the first rune of
+					// the next text run, or the whole atomic leaf)
+					// instead of joining the next block.
+					e.beginUndoGroup()
+					if isAtomicInlineLeaf(next) {
+						pos := e.removeInlineLeaf(next.NodeID())
+						e.endUndoGroup()
+						if !pos.IsZero() {
+							e.Selection = Range{Anchor: pos, Focus: pos}
+						}
+					} else {
+						e.DeleteRange(Range{
+							Anchor: Position{NodeID: next.NodeID(), Offset: 0},
+							Focus:  Position{NodeID: next.NodeID(), Offset: 1},
+						})
+						e.endUndoGroup()
+					}
+				} else if block := BlockOf(e.Doc, p.NodeID); block != nil {
+					// Forward Delete at end of leaf: if a next block exists
+					// AND this is the block's last leaf, pull the next block
+					// up into this one. Mirrors Backspace's cross-block
+					// join at the other edge. Without this, Delete at EOL
+					// is a silent no-op — the symmetric counterpart to
+					// Backspace at SOL.
 					blockLeaves := LeavesInOrder(block)
 					isLastLeaf := len(blockLeaves) > 0 &&
 						blockLeaves[len(blockLeaves)-1].NodeID() == p.NodeID
