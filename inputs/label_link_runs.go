@@ -17,15 +17,70 @@ func (l *Label) hasLinkRun() bool {
 	return false
 }
 
-// syncLinkRuns observes the public Runs slice. It installs this label's own
-// mouse handlers when it has link runs and is not Selectable, and removes them
-// when the link runs go away.
+func (l *Label) firstLinkRun() int {
+	for i, r := range l.Runs {
+		if runIsLinkRun(r) {
+			return i
+		}
+	}
+	return -1
+}
+
+func (l *Label) nextLinkRun(from int) int {
+	for i := from + 1; i < len(l.Runs); i++ {
+		if runIsLinkRun(l.Runs[i]) {
+			return i
+		}
+	}
+	return -1
+}
+
+func (l *Label) prevLinkRun(from int) int {
+	for i := from - 1; i >= 0; i-- {
+		if runIsLinkRun(l.Runs[i]) {
+			return i
+		}
+	}
+	return -1
+}
+
+// syncLinkRuns observes the public Runs slice. It keeps Focusable and
+// SkipTabStop right for link runs, installs/removes this label's own handlers
+// on the non-Selectable path, and keeps focusedLinkRun valid.
 func (l *Label) syncLinkRuns() {
+	if !l.linkInit {
+		l.linkInit = true
+		l.focusedLinkRun = l.firstLinkRun()
+		l.linkPressRun = 0
+	}
 	has := l.hasLinkRun()
-	if has {
+	if has && !l.linkRunsActive {
 		l.linkRunsActive = true
-	} else {
+		if !(l.Focusable && !l.SkipTabStop) {
+			l.linkRunsSaved = true
+			l.linkRunsPrevFocus = l.Focusable
+			l.linkRunsPrevSkip = l.SkipTabStop
+			l.Focusable = true
+			l.SkipTabStop = false
+		}
+	} else if !has && l.linkRunsActive {
 		l.linkRunsActive = false
+		if l.linkRunsSaved {
+			l.Focusable = l.linkRunsPrevFocus
+			l.SkipTabStop = l.linkRunsPrevSkip
+			l.linkRunsSaved = false
+		}
+		l.focusedLinkRun = -1
+		l.linkHasFocus = false
+		l.linkPressRun = 0
+	}
+	if l.linkRunsActive && l.linkRunsSaved && (!l.Focusable || l.SkipTabStop) {
+		l.Focusable = true
+		l.SkipTabStop = false
+	}
+	if l.focusedLinkRun >= len(l.Runs) ||
+		(l.focusedLinkRun >= 0 && !runIsLinkRun(l.Runs[l.focusedLinkRun])) {
+		l.focusedLinkRun = l.firstLinkRun()
 	}
 	if l.Selectable {
 		// wireSelectionHandlers owns the handler slots while Selectable.
@@ -35,6 +90,65 @@ func (l *Label) syncLinkRuns() {
 	} else if !l.linkRunsActive && l.linkHandlersOwned {
 		l.unwireLinkHandlers()
 	}
+}
+
+// handleLinkFocus updates link-run focus. Gaining focus focuses the first
+// link run regardless of how focus arrived (core.FocusEvent has no
+// direction, so Shift+Tab entry focuses the first run too); losing focus
+// clears it.
+func (l *Label) handleLinkFocus(ev *core.FocusEvent) {
+	if ev.Gained {
+		if !l.linkRunsActive {
+			l.linkHasFocus = false
+			l.focusedLinkRun = -1
+			return
+		}
+		l.linkHasFocus = true
+		l.focusedLinkRun = l.firstLinkRun()
+		l.RepaintSelf()
+		return
+	}
+	had := l.linkHasFocus || l.focusedLinkRun >= 0
+	l.linkHasFocus = false
+	l.focusedLinkRun = -1
+	l.linkPressRun = 0
+	if had {
+		l.RepaintSelf()
+	}
+}
+
+// handleLinkKey handles Tab / Shift+Tab between link stops and Enter / Space
+// activation. Tab past the last stop (or Shift+Tab before the first) is left
+// unhandled so the dispatcher moves focus on.
+func (l *Label) handleLinkKey(ev *core.KeyEvent) bool {
+	if !l.linkRunsActive || l.focusedLinkRun < 0 || l.focusedLinkRun >= len(l.Runs) ||
+		!runIsLinkRun(l.Runs[l.focusedLinkRun]) {
+		return false
+	}
+	switch ev.Key {
+	case core.KeyTab:
+		if ev.Modifiers.Has(core.ModShift) {
+			prev := l.prevLinkRun(l.focusedLinkRun)
+			if prev < 0 {
+				return false
+			}
+			l.focusedLinkRun = prev
+		} else {
+			next := l.nextLinkRun(l.focusedLinkRun)
+			if next < 0 {
+				return false
+			}
+			l.focusedLinkRun = next
+		}
+		ev.Handled = true
+		l.RepaintSelf()
+		return true
+	case core.KeyEnter, core.KeySpace:
+		l.activateLinkRun(l.focusedLinkRun)
+		ev.Handled = true
+		return true
+	}
+	return false
 }
 
 // linkRunAtPoint returns the index of the activatable link run piece under the
@@ -136,6 +250,26 @@ func (l *Label) wireLinkHandlers() {
 		}
 		l.handleLinkMouseUp(ev)
 	}
+	prevKey := l.OnKeyDown
+	l.linkPrevKeyDown = prevKey
+	l.OnKeyDown = func(ev *core.KeyEvent) {
+		l.syncLinkRuns()
+		if prevKey != nil {
+			prevKey(ev)
+		}
+		if !ev.Handled {
+			l.handleLinkKey(ev)
+		}
+	}
+	prevFocus := l.OnFocus
+	l.linkPrevFocus = prevFocus
+	l.OnFocus = func(ev *core.FocusEvent) {
+		l.syncLinkRuns()
+		if prevFocus != nil {
+			prevFocus(ev)
+		}
+		l.handleLinkFocus(ev)
+	}
 }
 
 // unwireLinkHandlers removes the handlers wireLinkHandlers installed and
@@ -146,8 +280,12 @@ func (l *Label) unwireLinkHandlers() {
 	}
 	l.OnMouseDown = l.linkPrevMouseDown
 	l.OnMouseUp = l.linkPrevMouseUp
+	l.OnKeyDown = l.linkPrevKeyDown
+	l.OnFocus = l.linkPrevFocus
 	l.linkPrevMouseDown = nil
 	l.linkPrevMouseUp = nil
+	l.linkPrevKeyDown = nil
+	l.linkPrevFocus = nil
 	l.linkHandlersOwned = false
 }
 
