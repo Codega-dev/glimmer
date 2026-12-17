@@ -574,8 +574,12 @@ type TextStyle struct {
 	// LineSpacing is the role's line height as a multiple of its natural
 	// (font-metric) line height — the CSS line-height model (1.0 = natural,
 	// 1.5 = roomy). 0 means unset → treated as 1.0. The editor multiplies its
-	// per-line height by this for the role; the Theme page's font card edits it
-	// alongside size / weight. Distinct from inter-block paragraph spacing.
+	// per-line height by this for the role, and a wrapping Label lays its lines
+	// at its role's multiple too: values below 1.0 act as 1.0, a label with an
+	// explicit TextAttr keeps natural spacing, and single-line labels are
+	// unchanged. A Label reads LineSpacing, never LineHeight. The Theme page's
+	// font card edits it alongside size / weight. Distinct from inter-block
+	// paragraph spacing.
 	LineSpacing float64
 	// SpaceBefore / SpaceAfter are the editor's block air (dp) above and below
 	// a block of this role — a body paragraph, a heading (H1–H6), a code block.
