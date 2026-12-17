@@ -282,10 +282,16 @@ func (f MarkdownFlavor) mapInline(para *ParagraphNode, n gast.Node, src []byte, 
 		f.mapInlineChildren(para, v, src, m)
 
 	case *gast.AutoLink:
+		// Keep the visible label separate from the destination: an email
+		// autolink's label has no scheme, and goldmark may omit mailto:, so
+		// the destination must carry it or the link saves as relative.
 		url := string(v.URL(src))
+		if v.AutoLinkType == gast.AutoLinkEmail && !strings.HasPrefix(url, "mailto:") {
+			url = "mailto:" + url
+		}
 		m := marks
 		m.linkURL = url
-		para.AppendChild(runWithMarks(url, m))
+		para.AppendChild(runWithMarks(string(v.Label(src)), m))
 
 	case *gast.Image:
 		// The title rides the embed as an attr so it survives the round

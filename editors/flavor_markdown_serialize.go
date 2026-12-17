@@ -2,7 +2,18 @@ package editors
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
+)
+
+// The two autolink forms CommonMark recognizes (CommonMark 6.5 Autolinks):
+// a link whose text equals its absolute URI destination, and a link whose
+// text is an email address and whose destination is mailto: plus that text.
+// Only those can be written as <text> and re-parse as a link; a relative
+// destination like [page](page) would turn into inline raw HTML.
+var (
+	absoluteURIRe   = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]{1,31}:[^\x00-\x20<>]*$`)
+	emailAutolinkRe = regexp.MustCompile("^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$")
 )
 
 // serializeGLFM renders a DocNode tree back to GLFM markdown, the inverse
@@ -587,6 +598,12 @@ func writeLinkSpan(children []Node, i int, b *strings.Builder) int {
 		}
 		end++
 	}
+	if text, ok := angleLinkText(children[i:end], url, title); ok {
+		b.WriteByte('<')
+		b.WriteString(text)
+		b.WriteByte('>')
+		return end
+	}
 	inside := make([]Node, 0, end-i)
 	for _, l := range children[i:end] {
 		cl := l.CloneFresh()
@@ -606,6 +623,45 @@ func writeLinkSpan(children []Node, i int, b *strings.Builder) int {
 	}
 	b.WriteByte(')')
 	return end
+}
+
+// angleLinkText reports whether a link span can be written in angle-bracket
+// autolink form, and the text to put between the brackets. Only a plain,
+// unmarked, untitled link whose text is a CommonMark absolute URI equal to
+// its destination, or an email address whose destination is mailto: plus
+// the text, qualifies: anything else re-parses as raw HTML or loses marks.
+func angleLinkText(span []Node, url, title string) (string, bool) {
+	if title != "" {
+		return "", false
+	}
+	var text string
+	runs := 0
+	for _, l := range span {
+		tr, ok := l.(*TextRunNode)
+		if !ok {
+			return "", false
+		}
+		runs++
+		if runs > 1 {
+			return "", false
+		}
+		for _, attr := range [...]string{"bold", "italic", "strike", "code"} {
+			if v, _ := tr.Attr(attr).(bool); v {
+				return "", false
+			}
+		}
+		text = tr.Text()
+	}
+	if runs != 1 {
+		return "", false
+	}
+	if text == url && absoluteURIRe.MatchString(text) {
+		return text, true
+	}
+	if url == "mailto:"+text && emailAutolinkRe.MatchString(text) {
+		return text, true
+	}
+	return "", false
 }
 
 // isLinkableLeaf reports whether n can sit inside a link span: the
