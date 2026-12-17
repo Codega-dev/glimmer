@@ -28,12 +28,15 @@ func touchSlopPx() int {
 
 // touchPointer holds the dispatcher's touch-pointer state: the previous
 // frame's touch set, the primary touch, its last position, the mouse position
-// at touch start, and the mouse buttons whose presses must be ignored.
+// at touch start, the mouse buttons whose presses must be ignored, and
+// whether hover is lost.
 //
 // **invariant:** primaryDown is true only while primaryID names the primary
 // touch; ignored holds every non-primary touch for its whole life, never
 // outliving the touch it names; ignoredBtns holds only mouse buttons whose
-// press was suppressed and clears on that button's release.
+// press was suppressed and clears on that button's release; hoverLost is
+// true from the frame touchPress is set until the frame mouseReacquired is
+// set.
 type touchPointer struct {
 	prev            map[int]bool
 	ignored         map[int]bool
@@ -42,6 +45,7 @@ type touchPointer struct {
 	lastPos         render.ScreenPoint
 	mouseAtStart    render.ScreenPoint
 	mousePosIgnored bool
+	hoverLost       bool
 	ignoredBtns     [3]bool
 }
 
@@ -148,6 +152,10 @@ func (p *touchPointer) resolveFrame(rawMouse render.ScreenPoint, touches []core.
 			p.lastPos = render.ScreenPoint{X: t.X, Y: t.Y}
 			p.mouseAtStart = rawMouse
 			p.mousePosIgnored = false
+			if !p.hoverLost {
+				p.hoverLost = true
+				core.MarkFrameDirty()
+			}
 			pf.touchPress = true
 			pf.touchDriven = true
 			pf.kind = core.PointerTouch
@@ -189,6 +197,10 @@ func (p *touchPointer) resolveFrame(rawMouse render.ScreenPoint, touches []core.
 		if p.mousePosIgnored && rawMouse != p.mouseAtStart {
 			p.mousePosIgnored = false
 			pf.mouseReacquired = true
+			if p.hoverLost {
+				p.hoverLost = false
+				core.MarkFrameDirty()
+			}
 		}
 		if p.mousePosIgnored {
 			pf.present = false
