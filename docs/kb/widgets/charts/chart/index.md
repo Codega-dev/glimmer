@@ -117,3 +117,10 @@ The generated variant pages (`donut.md`, `pie.md`) come from `cmd/variant-shots`
 ## Labels on marks
 
 Chart text that sits on marks — Sankey captions and band labels, the funnel's count beside a bar and its lost label, the threshold rule's label — is cut out of them by a halo `Space(1.5)` wide (3px clear of the glyph edge at base spacing) in the panel colour, the same `Chart.Fill` override that paints the panel, so it vanishes on the ground; text that does not sit on marks (the inside-bar funnel count, the donut centre, legends, axes, titles, the tooltip card) gets no halo.
+
+## Bars on a time axis
+
+A bar layer on a time x axis widens the axis by half the end bars' slots, so the
+first and last bars sit inside the plot instead of being clipped. A chart without
+bars keeps the data extent; a zoom is shown as asked. A one-sample bar series in a
+chart whose lines extend the axis well past the bars can still clip.
