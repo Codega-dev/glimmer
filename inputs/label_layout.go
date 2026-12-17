@@ -22,7 +22,7 @@ func (l *Label) Measure(c render.Constraints) render.Size {
 					availW = capped
 				}
 			}
-			rls := render.LayoutStyledRuns(l.runsStyledRuns(), availW)
+			rls := l.runsLayout(availW)
 			maxW := 0
 			for _, rl := range rls {
 				if rl.Width > maxW {
