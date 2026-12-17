@@ -880,6 +880,11 @@ func (w *docxWriter) emitRun(b *strings.Builder, r docxRun) {
 		b.WriteString(w.drawingRun(r.imageURL, r.imageAlt, r))
 		return
 	}
+	// A brk run has no text, so it must emit before the empty-text return.
+	if r.brk {
+		b.WriteString(`<w:r><w:br/></w:r>`)
+		return
+	}
 	if r.text == "" {
 		return
 	}
