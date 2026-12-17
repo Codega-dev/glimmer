@@ -530,3 +530,62 @@ func TestGM_HTMLBlockStaysAtomic(t *testing.T) {
 		t.Error("html block paragraph should be atomic")
 	}
 }
+
+func TestGM_EmailAutolinkKeepsMailto(t *testing.T) {
+	s := `<a@b.test>`
+	assertRoundTrip(t, s, s)
+	assertStable(t, s)
+	var found bool
+	for _, l := range LeavesInOrder(gmParse(t, s)) {
+		if url, _ := l.Attr("linkURL").(string); url == "mailto:a@b.test" && l.Text() == "a@b.test" {
+			found = true
+		}
+	}
+	if !found {
+		t.Error("email autolink run not stamped with mailto:a@b.test")
+	}
+}
+
+func TestGM_BareEmailKeepsMailto(t *testing.T) {
+	assertRoundTrip(t, "mail a@b.test now", "mail <a@b.test> now")
+	assertStable(t, "mail <a@b.test> now")
+}
+
+func TestGM_WwwAutolinkKeepsItsText(t *testing.T) {
+	assertRoundTrip(t, "www.x.test", "[www.x.test](http://www.x.test)")
+	assertStable(t, "[www.x.test](http://www.x.test)")
+}
+
+func TestGM_BareURLBeforeParenKeepsText(t *testing.T) {
+	src := `seen here (https://x.test/v). Next`
+	want := `seen here (<https://x.test/v)>. Next`
+	assertRoundTrip(t, src, want)
+	assertStable(t, want)
+	if got, orig := leafText(gmParse(t, want)), leafText(gmParse(t, src)); got != orig {
+		t.Errorf("re-parsed plain text = %q, want %q", got, orig)
+	}
+}
+
+func TestGM_SameTextLinkBecomesAngle(t *testing.T) {
+	assertRoundTrip(t, "[https://x.test](https://x.test)", "<https://x.test>")
+	assertStable(t, "<https://x.test>")
+}
+
+func TestGM_RelativeSameTextLinkStaysBracketed(t *testing.T) {
+	for _, s := range []string{"[page](page)", "[x.png](x.png)"} {
+		assertRoundTrip(t, s, s)
+		assertStable(t, s)
+	}
+}
+
+func TestGM_TitledSameTextLinkStaysBracketed(t *testing.T) {
+	s := `[https://x.test](https://x.test "T")`
+	assertRoundTrip(t, s, s)
+	assertStable(t, s)
+}
+
+func TestGM_ExplicitLinkWithOtherTextUnchanged(t *testing.T) {
+	s := `[docs](https://x.test)`
+	assertRoundTrip(t, s, s)
+	assertStable(t, s)
+}
