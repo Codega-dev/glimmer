@@ -174,6 +174,47 @@ func (s *ScrollState) Wheel(dx, dy float64, step int) (scrolled bool) {
 	return s.OffsetX != beforeX || s.OffsetY != beforeY
 }
 
+// ScrollBy adds (dx, dy) whole pixels to the offsets on axes whose bar shows,
+// clamping as it goes, and returns the unapplied remainder. It is the
+// touch-pan seam: positive dy reveals later content, matching OffsetY growing.
+func (s *ScrollState) ScrollBy(dx, dy int) (restX, restY int) {
+	if dx == 0 && dy == 0 {
+		return 0, 0
+	}
+	beforeX, beforeY := s.OffsetX, s.OffsetY
+	moved := false
+	if s.showY && dy != 0 {
+		s.OffsetY += dy
+		moved = true
+	}
+	if s.showX && dx != 0 {
+		s.OffsetX += dx
+		moved = true
+	}
+	if moved {
+		s.Clamp()
+	}
+	if s.OffsetY != beforeY {
+		s.noteScrolled()
+	}
+	return dx - (s.OffsetX - beforeX), dy - (s.OffsetY - beforeY)
+}
+
+// CanScroll reports whether ScrollBy(dx, dy) would move an offset. ScrollState
+// has no notion of a point; Container.CanScroll is the widget-space entry.
+func (s *ScrollState) CanScroll(dx, dy int) bool {
+	if dx == 0 && dy == 0 {
+		return false
+	}
+	if s.showX && dx != 0 && render.ClampInt(s.OffsetX+dx, 0, s.maxOffX()) != s.OffsetX {
+		return true
+	}
+	if s.showY && dy != 0 && render.ClampInt(s.OffsetY+dy, 0, s.maxOffY()) != s.OffsetY {
+		return true
+	}
+	return false
+}
+
 // thumbGeom returns the thumb length and its position offset along a bar, given
 // the track length (viewport extent on that axis), the content extent, and the
 // current scroll offset.
@@ -213,6 +254,13 @@ func (s *ScrollState) vGutter() render.Rect {
 
 func (s *ScrollState) hGutter() render.Rect {
 	return render.Rect{X: s.viewport.X, Y: s.viewport.Bottom(), W: s.viewport.W, H: s.gap + s.barW}
+}
+
+// InGutter reports whether p lands in a visible scrollbar gutter (the clear gap
+// plus the bar). It is a pure query; PressInGutter is the side-effecting
+// entry that starts a thumb drag.
+func (s *ScrollState) InGutter(p render.Point) bool {
+	return (s.showY && s.vGutter().ContainsPoint(p)) || (s.showX && s.hGutter().ContainsPoint(p))
 }
 
 // PressInGutter begins a thumb drag if p lands in a visible gutter (the clear

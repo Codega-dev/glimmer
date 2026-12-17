@@ -34,8 +34,7 @@ Producers therefore should not hand-align markdown and expect it preserved. Writ
 canonical form and it stays byte-identical; write something else and the first edit
 in an editor rewrites it.
 
-What normalization does (this is a list rather than a table on purpose — see the
-flattening note below):
+What normalization does:
 
 - A setext heading (`Title` underlined with `=====`) becomes ATX: `# Title`.
 - `_italic_` becomes `*italic*`.
@@ -44,6 +43,18 @@ flattening note below):
 - A soft-wrapped paragraph joins onto one line. An emphasized span may cross the
   wrap; it is rejoined under a single pair of markers.
 - Several blank lines between blocks become exactly one.
+- Inline HTML is kept byte for byte as opaque source and shown as source in
+  the editor, never rendered as HTML.
+- A link is written as one span with its marks, code and inline HTML inside
+  the brackets: emphasis around a whole link moves inside it, and adjacent
+  links to the same destination and title merge into one.
+- A link whose text equals its absolute destination (or `mailto:` plus an
+  email text) is written `<…>`. A bare email or URL autolink is written
+  `<…>`, `www.` autolinks keep their text (`[www.x.test](http://www.x.test)`),
+  and relative links keep the bracket form (`[page](page)`).
+- Single-quoted and parenthesised titles become double-quoted, and titles
+  are otherwise kept as written. A host may read `width=N` from an image
+  title when it draws the image (glimmer does not).
 
 Some normalizations lose information rather than reshaping it, so producers must not
 rely on them:
@@ -52,11 +63,6 @@ rely on them:
   a paragraph. Use separate paragraphs or a list.
 - **Link reference definitions are inlined.** `[text][ref]` plus a `[ref]: url`
   definition becomes `[text](url)`; the definition block disappears.
-- **Table cells flatten to plain text.** Inline marks inside a cell do not survive: a
-  cell holding an inline-code span loses its backticks on the first save, and
-  whatever they were protecting parses as markup on the second. Put anything
-  containing markup in a list, not a table. (That is why the normalization list above
-  is a list.)
 - **A fenced block cannot contain a fence.** The writer always emits three backticks,
   so the four-backtick wrapper that would nest one is not preserved. To show fence
   syntax in a document, put the body in a fence and describe the opening line in
@@ -66,6 +72,17 @@ The tests in `editors/flavor_markdown_serialize_test.go` are the ground truth
 for all of this — `assertRoundTrip` pins the canonical form of each construct and
 `assertStable` pins idempotency. When this page and those tests disagree, the tests
 are right.
+
+## Table cells
+
+A cell's durable value is its source — the exact bytes between the pipes:
+
+- An untouched cell is written back byte for byte.
+- An edited cell keeps its markup: an edit replaces the cell's source with
+  the edited text, marks and all.
+- A `|` in a cell is written `\|`.
+- A line inside a cell is `<br>`, read in any spelling and case and written
+  `<br>`.
 
 ## Fence embeds
 

@@ -42,7 +42,7 @@ const (
 // the Tree's keyboard path plus its tests read them from here — where they
 // are declared makes no difference to callers spelling core.KeyPageUp.
 const (
-	KeyPageUp Key = KeyKPEqual + 1
+	KeyPageUp   Key = KeyKPEqual + 1
 	KeyPageDown Key = KeyKPEqual + 2
 )
 
@@ -65,6 +65,25 @@ const (
 type MouseButtonMask uint8
 
 func (m MouseButtonMask) IsPressed(b MouseButton) bool { return m&(1<<b) != 0 }
+
+// PointerKind identifies which device drove a pointer event.
+type PointerKind int
+
+const (
+	// PointerMouse is the zero value: the mouse drives the pointer.
+	PointerMouse PointerKind = iota
+	// PointerTouch means the primary touch drives the pointer.
+	PointerTouch
+)
+
+// Touch is one finger down this frame, in window coordinates. Cancelled is true
+// only in the one frame in which the source reports that the browser cancelled
+// the touch, after which the touch is gone.
+type Touch struct {
+	ID        int
+	X, Y      int
+	Cancelled bool
+}
 
 // MouseEvent describes a single mouse press, release, click, or double-click.
 // Handlers may set Handled to stop propagation up the parent chain.
@@ -96,6 +115,7 @@ type MouseEvent struct {
 	ScreenPos render.Point
 	Button    MouseButton
 	Modifiers Modifiers
+	Pointer   PointerKind // device that drove this event
 	When      time.Time
 	Handled   bool
 }
@@ -107,6 +127,7 @@ type MouseMoveEvent struct {
 	Pos     render.Point
 	Delta   render.Point
 	Buttons MouseButtonMask
+	Pointer PointerKind // device that drove this event
 	When    time.Time
 	Handled bool
 }
@@ -146,6 +167,7 @@ type HoverEvent struct {
 	ID      EventID
 	Entered bool
 	Pos     render.Point
+	Pointer PointerKind // device that drove this event
 	When    time.Time
 }
 

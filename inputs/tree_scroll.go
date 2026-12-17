@@ -136,6 +136,44 @@ func (tt *Tree) SetScrollOffset(x, y int) {
 	tt.Repaint()
 }
 
+// ScrollBy implements core.Scroller through the Tree's ScrollState: it applies
+// what it can of (dx, dy), relayouts only when an offset moved, and returns the
+// unapplied remainder for outward chaining.
+func (tt *Tree) ScrollBy(dx, dy int) (restX, restY int) {
+	if dx == 0 && dy == 0 {
+		return 0, 0
+	}
+	if !tt.scrollsAny() {
+		return dx, dy
+	}
+	beforeX, beforeY := tt.scroll.OffsetX, tt.scroll.OffsetY
+	restX, restY = tt.scroll.ScrollBy(dx, dy)
+	if tt.scroll.OffsetX != beforeX || tt.scroll.OffsetY != beforeY {
+		tt.applyScrollOffset()
+	}
+	return restX, restY
+}
+
+// CanScroll implements core.Scroller. A Tree scrolls at any point in its area,
+// so at is ignored; the ScrollState answers by axis and direction.
+func (tt *Tree) CanScroll(_ render.Point, dx, dy int) bool {
+	if !tt.scrollsAny() {
+		return false
+	}
+	return tt.scroll.CanScroll(dx, dy)
+}
+
+// InScrollbar implements core.ScrollbarHit: p is in a visible scrollbar gutter
+// of a Tree that scrolls on at least one axis.
+func (tt *Tree) InScrollbar(p render.Point) bool {
+	return tt.scrollsAny() && tt.scroll.InGutter(p)
+}
+
+var (
+	_ core.Scroller     = (*Tree)(nil)
+	_ core.ScrollbarHit = (*Tree)(nil)
+)
+
 // coreBounds is the Tree rect minus the top filter-bar band: the region the
 // header, rows, columns, dividers, and reorder feedback live in. Bottom(), X,
 // W, and Right() match Bounds(); only Y (→ headerTop) and H shrink, so

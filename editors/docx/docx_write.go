@@ -578,7 +578,10 @@ func (w *docxWriter) codeStyleFor(info string) string {
 // docxRun is one serialized run: literal text plus its marks, or a linked,
 // imaged, or line-broken variant.
 type docxRun struct {
-	text       string
+	text string
+	// brk marks a Word line break: a table cell's <br> must reach Word as
+	// a break, never as literal text.
+	brk        bool
 	bold       bool
 	italic     bool
 	strike     bool
@@ -675,6 +678,25 @@ func (w *docxWriter) runsOfParagraph(block editors.Node) []docxRun {
 				// Block-level embeds never sit mid-text from the parser;
 				// a hand-built tree gets a placeholder, not a drop.
 				out = append(out, docxRun{text: "[" + eb.Kind() + "]"})
+			case "raw":
+				data, _ := eb.Attr(editors.RawDataAttr).(string)
+				rr := docxRun{text: data}
+				if v, _ := eb.Attr("bold").(bool); v {
+					rr.bold = true
+				}
+				if v, _ := eb.Attr("italic").(bool); v {
+					rr.italic = true
+				}
+				if v, _ := eb.Attr("strike").(bool); v {
+					rr.strike = true
+				}
+				if v, _ := eb.Attr("linkURL").(string); v != "" {
+					rr.link = v
+					rr.underline = true
+				}
+				readSuggest(eb, &rr)
+				rr.comments = w.commentMarks[eb.NodeID()]
+				out = append(out, rr)
 			default:
 				if kind := eb.Kind(); kind != "" {
 					id, _ := eb.Attr("id").(string)
@@ -701,10 +723,36 @@ func runsOfMarkdown(md string) []docxRun {
 	for _, block := range doc.Children() {
 		for _, leaf := range editors.LeavesInOrder(block) {
 			if eb, ok := leaf.(*editors.EmbedNode); ok {
+				// A cell's <br> is a Word line break, not text: keep-inline-html
+				// would otherwise carry the tag's literal form into Word.
+				if editors.IsTableCellBreak(leaf) {
+					out = append(out, docxRun{brk: true})
+					continue
+				}
 				if eb.Kind() == "image" {
 					url, _ := eb.Attr("url").(string)
 					alt, _ := eb.Attr("alt").(string)
 					out = append(out, docxRun{imageURL: url, imageAlt: alt})
+					continue
+				}
+				if eb.Kind() == "raw" {
+					data, _ := eb.Attr(editors.RawDataAttr).(string)
+					rr := docxRun{text: data}
+					if v, _ := eb.Attr("bold").(bool); v {
+						rr.bold = true
+					}
+					if v, _ := eb.Attr("italic").(bool); v {
+						rr.italic = true
+					}
+					if v, _ := eb.Attr("strike").(bool); v {
+						rr.strike = true
+					}
+					if v, _ := eb.Attr("linkURL").(string); v != "" {
+						rr.link = v
+						rr.underline = true
+					}
+					out = append(out, rr)
+					continue
 				}
 				continue
 			}
@@ -830,6 +878,11 @@ func (w *docxWriter) commentsXML(store *editors.CommentStore) string {
 func (w *docxWriter) emitRun(b *strings.Builder, r docxRun) {
 	if r.imageURL != "" {
 		b.WriteString(w.drawingRun(r.imageURL, r.imageAlt, r))
+		return
+	}
+	// A brk run has no text, so it must emit before the empty-text return.
+	if r.brk {
+		b.WriteString(`<w:r><w:br/></w:r>`)
 		return
 	}
 	if r.text == "" {

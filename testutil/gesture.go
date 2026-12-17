@@ -22,15 +22,18 @@ const (
 	GestureType    = "type"
 	GestureWheel   = "wheel"
 	GestureWait    = "wait"
+	GestureTouch   = "touch"
+	GestureLift    = "lift"
+	GestureCancel  = "cancel"
 )
 
 // Step is one scripted input action. Kind is one of move | press | release |
-// key | keyup | type | wheel | wait.
+// key | keyup | type | wheel | wait | touch | lift | cancel.
 //
-// **invariant:** Kind is one of the Gesture* constants; X/Y name the cursor
-// position for pointer steps, Button the mouse button, Key the keyboard key,
-// Text the typed text, DX/DY the wheel delta, and Frames the frame count for
-// wait (1 when unset).
+// **invariant:** Kind is one of the Gesture* constants; X/Y name the cursor or
+// finger position, Button the mouse button, Key the keyboard key, Text the
+// typed text, DX/DY the wheel delta, ID the finger for touch | lift | cancel,
+// and Frames the frame count for wait (1 when unset).
 type Step struct {
 	Kind   string
 	X, Y   int
@@ -39,6 +42,7 @@ type Step struct {
 	Text   string
 	DX, DY float64
 	Frames int
+	ID     int
 }
 
 // Gesture is an ordered script of input steps.
@@ -85,6 +89,9 @@ type GestureInput interface {
 	SetKey(k core.Key, down bool)
 	SetWheel(dx, dy float64)
 	Type(text string)
+	Touch(id, x, y int)
+	Lift(id int)
+	CancelTouch(id int)
 	NextFrame()
 }
 
@@ -160,6 +167,12 @@ func applyGestureStep(si GestureInput, s Step) {
 	case GestureWheel:
 		si.MoveTo(s.X, s.Y)
 		si.SetWheel(s.DX, s.DY)
+	case GestureTouch:
+		si.Touch(s.ID, s.X, s.Y)
+	case GestureLift:
+		si.Lift(s.ID)
+	case GestureCancel:
+		si.CancelTouch(s.ID)
 	case GestureWait:
 		// No change: hover settles and double-click timing advances.
 	default:

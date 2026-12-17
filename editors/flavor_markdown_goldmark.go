@@ -54,12 +54,14 @@ func (f MarkdownFlavor) mapBlock(n gast.Node, src []byte) Node {
 		para.SetAttr("headerLevel", b.Level)
 		f.mapInlineChildren(para, b, src, markSet{})
 		ensureNonEmptyPara(para)
+		padInlineRawEdges(para)
 		return para
 
 	case *gast.Paragraph:
 		para := NewParagraphNode()
 		f.mapInlineChildren(para, b, src, markSet{})
 		ensureNonEmptyPara(para)
+		padInlineRawEdges(para)
 		return para
 
 	case *gast.TextBlock:
@@ -68,6 +70,7 @@ func (f MarkdownFlavor) mapBlock(n gast.Node, src []byte) Node {
 		para := NewParagraphNode()
 		f.mapInlineChildren(para, b, src, markSet{})
 		ensureNonEmptyPara(para)
+		padInlineRawEdges(para)
 		return para
 
 	case *gast.FencedCodeBlock:
@@ -163,9 +166,9 @@ func (f MarkdownFlavor) mapList(l *gast.List, src []byte) Node {
 
 // mapTable maps a GFM table into the existing table embed (a paragraph
 // holding one table EmbedNode), reusing newTableEmbed so editing / serialize
-// stay on the one table path. Each cell keeps its markdown source (marks,
-// code spans, links) alongside the plain display text, so unedited cells
-// serialize back byte-for-byte.
+// stay on the one table path. Each cell keeps its exact source bytes
+// alongside its display text, so an unedited cell serializes back
+// byte-for-byte.
 func (f MarkdownFlavor) mapTable(t *east.Table, src []byte) Node {
 	aligns := make([]inputs.ColumnAlign, len(t.Alignments))
 	for i, a := range t.Alignments {
@@ -184,11 +187,7 @@ func (f MarkdownFlavor) mapTable(t *east.Table, src []byte) Node {
 		plain, md := f.rowCells(r, src)
 		cells := make([]gridCell, len(plain))
 		for i := range plain {
-			m := md[i]
-			if m == plain[i] {
-				m = ""
-			}
-			cells[i] = gridCell{plain: plain[i], md: m}
+			cells[i] = gridCell{plain: plain[i], md: md[i]}
 		}
 		if _, ok := r.(*east.TableHeader); ok {
 			headers = cells
@@ -201,18 +200,20 @@ func (f MarkdownFlavor) mapTable(t *east.Table, src []byte) Node {
 	return para
 }
 
-// rowCells collects each cell's plain text and markdown source of a table
-// row. Plain text feeds the grid display; markdown (marks re-emitted
-// through the shared run serializer) feeds the round-trip.
+// rowCells collects each cell's source bytes and display text of a table
+// row. The source is the cell's exact trimmed bytes between the pipes —
+// its durable value, written back byte for byte when untouched; the
+// display text is what the grid shows.
 func (f MarkdownFlavor) rowCells(row gast.Node, src []byte) (plain, md []string) {
 	for c := row.FirstChild(); c != nil; c = c.NextSibling() {
-		if _, ok := c.(*east.TableCell); ok {
-			plain = append(plain, string(c.Text(src))) //nolint:staticcheck // cell text is plain
-			tmp := NewParagraphNode()
-			f.mapInlineChildren(tmp, c, src, markSet{})
-			var b strings.Builder
-			serializeBlockBody(tmp, &b)
-			md = append(md, b.String())
+		if cell, ok := c.(*east.TableCell); ok {
+			var s string
+			if lines := cell.Lines(); lines.Len() > 0 {
+				seg := lines.At(0)
+				s = string(seg.Value(src))
+			}
+			md = append(md, s)
+			plain = append(plain, cellDisplayText(s))
 		}
 	}
 	return plain, md
@@ -224,11 +225,12 @@ func (f MarkdownFlavor) rowCells(row gast.Node, src []byte) (plain, md []string)
 // it — so `**a *b* c**` correctly yields bold "a ", bold+italic "b", bold
 // " c".
 type markSet struct {
-	bold    bool
-	italic  bool
-	code    bool
-	strike  bool
-	linkURL string
+	bold      bool
+	italic    bool
+	code      bool
+	strike    bool
+	linkURL   string
+	linkTitle string
 }
 
 // mapInlineChildren walks the inline children of block n, appending
@@ -276,25 +278,60 @@ func (f MarkdownFlavor) mapInline(para *ParagraphNode, n gast.Node, src []byte, 
 	case *gast.Link:
 		m := marks
 		m.linkURL = string(v.Destination)
+		m.linkTitle = string(v.Title)
 		f.mapInlineChildren(para, v, src, m)
 
 	case *gast.AutoLink:
+		// Keep the visible label separate from the destination: an email
+		// autolink's label has no scheme, and goldmark may omit mailto:, so
+		// the destination must carry it or the link saves as relative.
 		url := string(v.URL(src))
+		if v.AutoLinkType == gast.AutoLinkEmail && !strings.HasPrefix(url, "mailto:") {
+			url = "mailto:" + url
+		}
 		m := marks
 		m.linkURL = url
-		para.AppendChild(runWithMarks(url, m))
+		para.AppendChild(runWithMarks(string(v.Label(src)), m))
 
 	case *gast.Image:
-		para.AppendChild(f.newImageEmbed(string(v.Destination), inlineText(n, src)))
+		// The title rides the embed as an attr so it survives the round
+		// trip — hosts store image widths there (width=N) — kept
+		// byte for byte as goldmark gives it, backslash escapes and all.
+		embed := f.newImageEmbed(string(v.Destination), inlineText(n, src))
+		if title := string(v.Title); title != "" {
+			embed.SetAttr("title", title)
+		}
+		para.AppendChild(embed)
 
 	case *east.TaskCheckBox:
 		// Handled at the list-item level (lifted onto the item's task
 		// attr); skip here so it doesn't emit a literal glyph.
 
 	case *gast.RawHTML:
-		// Degradation: surface raw inline HTML as literal text rather than
-		// dropping it.
-		para.AppendChild(runWithMarks(inlineText(n, src), marks))
+		// Keep the raw bytes as an opaque leaf so they survive a save
+		// verbatim; never render them as HTML.
+		var sb strings.Builder
+		for i := 0; i < v.Segments.Len(); i++ {
+			seg := v.Segments.At(i)
+			sb.Write(seg.Value(src))
+		}
+		eb := newRawEmbed("html", sb.String())
+		if marks.bold {
+			eb.SetAttr("bold", true)
+		}
+		if marks.italic {
+			eb.SetAttr("italic", true)
+		}
+		if marks.strike {
+			eb.SetAttr("strike", true)
+		}
+		if marks.linkURL != "" {
+			eb.SetAttr("linkURL", marks.linkURL)
+		}
+		if marks.linkTitle != "" {
+			eb.SetAttr("linkTitle", marks.linkTitle)
+		}
+		para.AppendChild(eb)
 
 	default:
 		// Unknown inline with children: descend so nested text survives.
@@ -306,7 +343,8 @@ func (f MarkdownFlavor) mapInline(para *ParagraphNode, n gast.Node, src []byte, 
 
 // runWithMarks builds a TextRunNode for text stamped with marks. Mirrors
 // the attr names the serializer + inline renderer already understand
-// (bold / italic / code / strike / linkURL), so a mapped run round-trips.
+// (bold / italic / code / strike / linkURL / linkTitle), so a mapped run
+// round-trips.
 func runWithMarks(textStr string, m markSet) *TextRunNode {
 	run := NewTextRunNode(textStr)
 	if m.bold {
@@ -327,6 +365,9 @@ func runWithMarks(textStr string, m markSet) *TextRunNode {
 	if m.linkURL != "" {
 		run.SetAttr("linkURL", m.linkURL)
 		run.SetAttr("underline", true)
+	}
+	if m.linkTitle != "" {
+		run.SetAttr("linkTitle", m.linkTitle)
 	}
 	return run
 }
@@ -356,6 +397,11 @@ func inlineText(n gast.Node, src []byte) string {
 			out = append(out, v.Segment.Value(src)...)
 		case *gast.String:
 			out = append(out, v.Value...)
+		case *gast.RawHTML:
+			for i := 0; i < v.Segments.Len(); i++ {
+				seg := v.Segments.At(i)
+				out = append(out, seg.Value(src)...)
+			}
 		default:
 			for c := node.FirstChild(); c != nil; c = c.NextSibling() {
 				walk(c)
@@ -414,6 +460,36 @@ func leadingTaskCheckbox(block gast.Node) (checked bool, ok bool) {
 // caret can land in it (an empty heading / paragraph still needs a run).
 func ensureNonEmptyPara(para *ParagraphNode) {
 	if len(para.Children()) == 0 {
+		para.AppendChild(NewTextRunNode(""))
+	}
+}
+
+// padInlineRawEdges adds empty text runs at the ends of a paragraph that
+// holds an inline raw leaf when an end is occupied by a non-text leaf, so
+// the paragraph keeps text positions and is not treated as an atomic block.
+func padInlineRawEdges(para *ParagraphNode) {
+	leaves := LeavesInOrder(para)
+	hasRaw := false
+	for _, l := range leaves {
+		if eb, ok := l.(*EmbedNode); ok && eb.Kind() == "raw" {
+			hasRaw = true
+			break
+		}
+	}
+	if !hasRaw {
+		return
+	}
+	if len(leaves) == 0 {
+		return
+	}
+	if _, ok := leaves[0].(*TextRunNode); !ok {
+		para.InsertChildAt(0, NewTextRunNode(""))
+	}
+	leaves = LeavesInOrder(para)
+	if len(leaves) == 0 {
+		return
+	}
+	if _, ok := leaves[len(leaves)-1].(*TextRunNode); !ok {
 		para.AppendChild(NewTextRunNode(""))
 	}
 }
