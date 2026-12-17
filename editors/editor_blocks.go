@@ -298,6 +298,62 @@ func (e *Editor) insertPickedImage(entry files.FileEntry) {
 	_, _ = e.insertImageBytes(data, ext, "", "", e.indexAfterCaretBlock())
 }
 
+// pasteImageSource handles a clipboard text that is a base64 image data
+// address, either bare or as a single markdown image. It reports whether it
+// consumed the paste; false leaves the text to the ordinary text-paste path.
+func (e *Editor) pasteImageSource(text string) bool {
+	t := strings.TrimSpace(text)
+	if t == "" {
+		return false
+	}
+	url, alt, title := "", "", ""
+	if _, _, ok := parseImageDataURI(t); ok {
+		url = t
+	} else if _, ok := e.Flavor.(imageEmbedFlavor); ok {
+		doc := MarkdownFlavor{}.Parse(t)
+		blocks := doc.Children()
+		if len(blocks) != 1 {
+			return false
+		}
+		para, ok := blocks[0].(*ParagraphNode)
+		if !ok {
+			return false
+		}
+		var embed *EmbedNode
+		for _, leaf := range LeavesInOrder(para) {
+			// Empty text leaves carry no pasted content; a single image
+			// embed is the only thing this paste accepts.
+			if leaf.RuneCount() == 0 {
+				continue
+			}
+			eb, ok := leaf.(*EmbedNode)
+			if !ok || eb.Kind() != "image" || embed != nil {
+				return false
+			}
+			embed = eb
+		}
+		if embed == nil {
+			return false
+		}
+		url, _ = embed.Attr("url").(string)
+		alt, _ = embed.Attr("alt").(string)
+		title, _ = embed.Attr("title").(string)
+	} else {
+		return false
+	}
+	data, ext, ok := parseImageDataURI(url)
+	if !ok || e.OnInsertImage == nil {
+		return false
+	}
+	e.beginUndoGroup()
+	if !e.Selection.IsCollapsed() {
+		e.DeleteRange(e.Selection)
+	}
+	_, _ = e.insertImageBytes(data, ext, alt, title, e.indexAfterCaretBlock())
+	e.endUndoGroup()
+	return true
+}
+
 // InsertImageBlock inserts an image embed (![alt](url)) as its own block
 // immediately after the caret's top-level block, then parks the caret on
 // the image. No-op when the active flavor can't build image embeds or
