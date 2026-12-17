@@ -161,7 +161,7 @@ func All() []Shot {
 				fade.SetVariant(theme.ContainerPlain)
 				fade.Base().Inert = true
 				fade.FillGradient = theme.GradientValue{
-					Angle: 90,
+					Angle: 270,
 					Stops: []theme.GradientStopValue{
 						{Offset: 0, Color: theme.TokenColor(theme.ColorSurface), Opacity: 1},
 						{Offset: 1, Color: theme.TokenColor(theme.ColorSurface), Opacity: theme.OpacityTransparent},

@@ -193,8 +193,9 @@ The **edge-fade** recipe is an `Inert`, stretched Plain Container last in the
 stack, so it paints over the content it fades and lets pointer events fall
 through to that content. Its `FillGradient` runs from the band's token at
 `Opacity` 1 to the same token at `Opacity` `theme.OpacityTransparent` (0.001;
-`Opacity` 0 means opaque), with the gradient's angle pointing the transparent
-end toward the edge to soften. A horizontal gradient bound to `Surface` under a
+`Opacity` 0 means opaque), with the gradient's angle pointing its opaque end
+toward the edge to soften so it covers and fades that content (a right-edge
+fade runs to the left, Angle 270). A horizontal gradient bound to `Surface` under a
 paragraph fades the text's trailing edge into the surface; a vertical one over
 a photo fades it into the band.
 
