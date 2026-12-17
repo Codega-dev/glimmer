@@ -44,21 +44,44 @@ func (tt *Tree) trailingReserveW() int {
 	return 0
 }
 
+// rowShowsTrash reports whether the row at the given visible index shows its
+// Deletable trash under ActionsRevealAlways: the hovered (hot) row when a
+// pointer can hover, or — when hover is unavailable (a finger cannot hover) —
+// a selected row. Exactly one of the two rules is live at a time: under no
+// hover the hot row is a phantom (the row a press landed on, not a row a
+// pointer rests over), so revealing on it would put the trash under the
+// finger's own press and turn the first tap on a row into a delete. A
+// subheader, a NoDelete row or the draft row never shows it.
+//
+// **invariant:** rowDeleteRect, Tree.Children, layoutDeleteBtn and the row
+// draw all read this predicate, so the trash is drawn, laid out, exposed and
+// routed by exactly one rule.
+func (tt *Tree) rowShowsTrash(row int) bool {
+	if !tt.Deletable || tt.ActionsReveal != ActionsRevealAlways || row < 0 || row >= len(tt.visible) {
+		return false
+	}
+	n := tt.visible[row]
+	if n == nil || n.IsSubheader || n.NoDelete || n == tt.draftNode {
+		return false
+	}
+	if core.HoverAvailable() {
+		return n == tt.hot
+	}
+	return tt.IsSelected(n)
+}
+
 // rowDeleteRect returns the trailing trash slot for the row at the given
-// visible index when Deletable is set under ActionsRevealAlways and that row is
-// the hovered (hot) row. Empty rect otherwise — the delete affordance is
-// hover-revealed, matching MUI's ListItem secondary actions, and under
-// ActionsRevealOnHover the trash floats with the row's other actions
-// (layoutRowActions) instead of owning a slot. The rect is where deleteBtnFor's
-// icon button gets laid out. The slot ends at the right edge of the row
+// visible index when that row shows its trash under ActionsRevealAlways
+// (rowShowsTrash: the hovered row, or a selected row when hover is unavailable).
+// Empty rect otherwise — the delete affordance is revealed per row, matching
+// MUI's ListItem secondary actions, and under ActionsRevealOnHover the trash
+// floats with the row's other actions (layoutRowActions) instead of owning a
+// slot. The rect is where deleteBtnFor's icon button gets laid out. The slot ends at the right edge of the row
 // viewport: when the Tree scrolls itself its vertical scrollbar gutter sits
 // inside Bounds(), and the slot stops short of it (gutterW is zero otherwise),
 // so the glyph is never clipped or covered.
 func (tt *Tree) rowDeleteRect(row int) render.Rect {
-	if !tt.Deletable || tt.ActionsReveal != ActionsRevealAlways || row < 0 || row >= len(tt.visible) {
-		return render.Rect{}
-	}
-	if tt.visible[row] != tt.hot || tt.visible[row].IsSubheader || tt.visible[row].NoDelete {
+	if !tt.rowShowsTrash(row) {
 		return render.Rect{}
 	}
 	return tt.trashSlotRect(row)
@@ -209,14 +232,19 @@ func (tt *Tree) layoutShownRowActions() {
 
 // shownActionRows returns the rows whose floating group is shown now, in
 // visible order: only the hovered, keyboard-cursor, focused-action and
-// menu-open rows can be, so the candidates are checked, not every row. Nil
-// under ActionsRevealAlways.
+// menu-open rows can be — and, when hover is unavailable, every selected row —
+// so the candidates are checked, not every row. Nil under ActionsRevealAlways.
 func (tt *Tree) shownActionRows() []*TreeNode {
 	if tt.ActionsReveal != ActionsRevealOnHover {
 		return nil
 	}
 	fc := tt.focusedOwnChild()
 	cands := []*TreeNode{tt.hot, tt.keyCursor, tt.actionsFold.menuRow}
+	if !core.HoverAvailable() {
+		// A finger cannot hover: the selected rows' actions show on them
+		// (rowActionsShownWith), so they join the candidates.
+		cands = append(cands, tt.SelectedNodes()...)
+	}
 	if fc != nil {
 		// The focused widget's row: only a row action can reveal its row, so
 		// the walk is over the listed rows' action widgets alone.
