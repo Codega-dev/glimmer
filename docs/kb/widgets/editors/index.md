@@ -161,6 +161,24 @@ The **gutter** is the line-number strip on the left, shown only when the active
 flavor returns `HasGutter() == true` (code flavors). Its width sizes to the
 highest line number plus room for a diagnostic marker dot.
 
+## Front-matter metadata (`Meta`)
+
+`editors.Meta` models the `---` (YAML) or `+++` (TOML) block at the top of a
+markdown file. It is a library type for now: the markdown flavor and the editor
+do not use it yet.
+
+- `ParseFrontMatter(src)` returns the block and the body. A block starts on the
+  first line (after an optional BOM) being exactly `---`, ends at the next line
+  that is exactly `---`, and owns the blank lines after it. The rule matches
+  omni's wiki, which is pinned to it by `editors/testdata/meta_boundary.json`.
+- `Block()` returns the block byte for byte; `Set` and `Remove` rewrite only one
+  key's lines, so comments, quoting, key order and unknown keys survive.
+- Values are typed (text, number, bool, date, list, map). Strings are written
+  double-quoted so `"1.10"` stays text.
+- A block that is not a YAML mapping (bad YAML, duplicate keys, a list, TOML) is
+  kept as raw text with an error message and refuses key edits.
+- YAML is read with `go.yaml.in/yaml/v3` in node mode; no reflection into user types.
+
 ## Not yet written up
 
 These widgets have a page seeded from the catalog summary; the prose
