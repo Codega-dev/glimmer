@@ -1,0 +1,116 @@
+package view
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/diagram"
+	"github.com/ricochet2200/glimmer/inputs"
+	"github.com/ricochet2200/glimmer/render"
+)
+
+func TestSummary(t *testing.T) {
+	d := labelledDoc("x")
+	if got, want := Summary(d), "Flowchart, 4 nodes, 3 edges"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+	d.Title, d.AccTitle, d.AccDescr = "Pipeline", "A pipeline", "Four stages"
+	if got, want := Summary(d), "Pipeline. A pipeline. Four stages. Flowchart, 4 nodes, 3 edges"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+	one := &diagram.Doc{Kind: diagram.KindFlowchart, Graph: &diagram.GraphData{Nodes: []*diagram.Node{{ID: "a"}}}}
+	if got := Summary(one); got != "Flowchart, 1 node, 0 edges" {
+		t.Errorf("got %q", got)
+	}
+	if got := Summary(&diagram.Doc{Kind: diagram.KindPie}); got != "Pie chart" {
+		t.Errorf("got %q", got)
+	}
+	if Summary(nil) != "" {
+		t.Errorf("nil doc must summarise to nothing")
+	}
+}
+
+// TestBuild: a title draws above the body in the Title role; a kind with a
+// builder draws through it; a kind without one shows its summary.
+func TestBuild(t *testing.T) {
+	registerBuilder("test-kind", func(d *diagram.Doc, h Host) core.Widget { return inputs.NewLabel("body", "BODY") })
+	t.Cleanup(func() { delete(builders, "test-kind") })
+
+	w := Build(&diagram.Doc{Kind: "test-kind", Title: "Heading"}, nil)
+	kids := w.Children()
+	if len(kids) != 2 {
+		t.Fatalf("%d children, want a title and a body", len(kids))
+	}
+	title, ok := kids[0].(*inputs.Label)
+	if !ok || title.Text != "Heading" || title.Typography == 0 {
+		t.Errorf("title %+v", kids[0])
+	}
+	sz := w.Measure(render.Constraints{MaxW: 400})
+	w.Layout(render.Rect{W: sz.W, H: sz.H})
+	if kids[0].Bounds().Y >= kids[1].Bounds().Y {
+		t.Errorf("title at y=%d is not above the body at y=%d", kids[0].Bounds().Y, kids[1].Bounds().Y)
+	}
+
+	// No title: the body alone, no wrapper.
+	if b := Build(&diagram.Doc{Kind: "test-kind"}, nil); b.ID() != "body" {
+		t.Errorf("untitled build is %q, want the body itself", b.ID())
+	}
+
+	// No builder: a note carrying the summary.
+	d := labelledDoc("x")
+	note, ok := Build(d, nil).(*inputs.Label)
+	if !ok || !strings.Contains(note.Text, "4 nodes") {
+		t.Errorf("fallback %+v", note)
+	}
+	if Build(nil, nil) == nil {
+		t.Errorf("Build(nil) returned nil")
+	}
+}
+
+func TestRegisterBuilder_RejectsDuplicates(t *testing.T) {
+	registerBuilder("dup-kind", nil)
+	t.Cleanup(func() { delete(builders, "dup-kind") })
+	defer func() {
+		if recover() == nil {
+			t.Errorf("a second registration did not panic")
+		}
+	}()
+	registerBuilder("dup-kind", nil)
+}
+
+// TestSpecimens: every sheet builds, measures to a size, draws, and the shapes
+// sheet holds one node per shape.
+func TestSpecimens(t *testing.T) {
+	for _, name := range Specimens() {
+		w, ok := Specimen(name)
+		if !ok {
+			t.Fatalf("no specimen %q", name)
+		}
+		sz := w.Measure(render.Constraints{MaxW: 800})
+		if sz.W <= 0 || sz.H <= 0 {
+			t.Errorf("%s measures %+v", name, sz)
+		}
+		w.Layout(render.Rect{W: sz.W, H: sz.H})
+		_ = paint(w.Draw, sz.W, sz.H)
+	}
+	if _, ok := Specimen("nope"); ok {
+		t.Errorf("an unknown specimen reported true")
+	}
+	w, _ := Specimen("shapes")
+	n := 0
+	var walk func(core.Widget)
+	walk = func(x core.Widget) {
+		if _, ok := x.(*shapeNode); ok {
+			n++
+			return
+		}
+		for _, c := range x.Children() {
+			walk(c)
+		}
+	}
+	walk(w)
+	if n != len(knownShapes()) {
+		t.Errorf("shapes sheet has %d nodes, want %d", n, len(knownShapes()))
+	}
+}

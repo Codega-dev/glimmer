@@ -3,8 +3,7 @@
 The `diagram` package is glimmer's format-neutral model of a diagram and the
 contract a text format implements to read and write it. This page covers the
 model and the codec contract. Codecs live beside the package (`diagram/mermaid`
-is the first) and drawing lives in `diagram/view`; each has its own page when
-it lands.
+is the first) and drawing lives in `diagram/view`; each has its own page.
 
 ## Why a model
 
@@ -130,6 +129,8 @@ may change. A duplicate name panics at start-up.
 
 - [The Mermaid codec](mermaid.md): how the Mermaid codec writes an edited
   document, the canonical forms and the edit-to-statement mapping.
+- [The diagram view](view.md): the shapes, labels, theme defaults, links and
+  layout spacing every kind's drawing builds on.
 - [Testing and conformance](../testing-and-conformance.md): the doc and
   invariant gate this package passes.
 - [GLFM](../glfm.md): the document format that fence-embeds a diagram.

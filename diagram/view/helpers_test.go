@@ -1,0 +1,44 @@
+package view
+
+import (
+	"image"
+	"image/color"
+	"os"
+	"testing"
+
+	"github.com/ricochet2200/glimmer/canvas"
+	"github.com/ricochet2200/glimmer/diagram"
+	"github.com/ricochet2200/glimmer/render"
+	"github.com/ricochet2200/glimmer/theme"
+	"github.com/ricochet2200/glimmer/themes"
+)
+
+func TestMain(m *testing.M) {
+	theme.SetTheme(themes.Light())
+	os.Exit(m.Run())
+}
+
+// laid builds a node of shape with label and style, measures it and lays it
+// out at (3, 5) so a coordinate-space mistake shows.
+func laid(shape diagram.Shape, label, style string) *shapeNode {
+	n := specNode("n", label, shape, style)
+	sz := n.Measure(render.Constraints{MaxW: 1024})
+	n.Layout(render.Rect{X: 3, Y: 5, W: sz.W, H: sz.H})
+	return n
+}
+
+// paint draws w onto a fresh CPU surface of the given size.
+func paint(draw func(canvas.Surface), w, h int) *image.RGBA {
+	s := canvas.NewCPUSurface(w, h)
+	draw(s)
+	return s.Image()
+}
+
+func pixel(img *image.RGBA, x, y int) color.RGBA { return img.RGBAAt(x, y) }
+
+func useTheme(t *testing.T, th *theme.Theme) {
+	t.Helper()
+	prev := theme.Active()
+	theme.SetTheme(th)
+	t.Cleanup(func() { theme.SetTheme(prev) })
+}

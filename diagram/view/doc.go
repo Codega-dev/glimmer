@@ -1,0 +1,27 @@
+// Package view draws a [diagram.Doc]: the read-only picture of a diagram that a
+// document embeds.
+//
+// [Build] returns the widget for a document and [Summary] a one-line reading of
+// it for an assistive surface. A [Host] is what the diagram asks of whatever
+// shows it (today: follow a link). Each diagram kind registers its own builder
+// from its own file's init; this file's package holds what every kind shares:
+// the shape node, the rich label, the theme defaults, the link behaviour and
+// the layout spacing that leaves room for edge labels.
+//
+// The package is a widget package for every styling rule. A diagram's own
+// styles (classDef, style) draw as the raw colours they name, held as
+// theme.ColorValue literals by the model (decision 2); every part a diagram
+// leaves unstyled reads the theme's tokens, so it is light or dark with the
+// page (decision 2b). Its node widgets are unexported and the package exports
+// no New constructor: a diagram is a document embed, not a designer widget, so
+// it has no catalog entry and no variants.
+//
+// **invariant:** a part draws raw colour only when the document set it; every
+// other colour is a theme token read at draw time, so a theme switch needs no
+// rebuild.
+// **invariant:** every widget measures to its natural size under
+// render.Constraints and draws on the CPU surface, so a Word export can
+// snapshot it unchanged.
+// **invariant:** the view never runs a link callback, and calls Host.FollowLink
+// only from a click on a node's outline.
+package view

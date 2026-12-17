@@ -21,6 +21,7 @@ import (
 	"github.com/ricochet2200/glimmer/cmd/widget-shots/colorpickershots"
 	"github.com/ricochet2200/glimmer/cmd/widget-shots/comboboxshots"
 	"github.com/ricochet2200/glimmer/cmd/widget-shots/datetimeshots"
+	_ "github.com/ricochet2200/glimmer/cmd/widget-shots/diagramshots"
 	"github.com/ricochet2200/glimmer/cmd/widget-shots/dialogshots"
 	_ "github.com/ricochet2200/glimmer/cmd/widget-shots/discussionshots"
 	"github.com/ricochet2200/glimmer/cmd/widget-shots/editorshots"

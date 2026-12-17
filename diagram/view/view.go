@@ -1,0 +1,102 @@
+package view
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/diagram"
+	"github.com/ricochet2200/glimmer/inputs"
+	"github.com/ricochet2200/glimmer/layout"
+	"github.com/ricochet2200/glimmer/theme"
+)
+
+// builder turns a document of one kind into its drawing, without the title.
+type builder func(d *diagram.Doc, host Host) core.Widget
+
+// builders is filled from each kind file's init, and read-only afterwards.
+var builders = map[diagram.Kind]builder{}
+
+// registerBuilder installs the drawing for a kind. It is called from init;
+// a kind registers once.
+func registerBuilder(k diagram.Kind, b builder) {
+	if _, dup := builders[k]; dup {
+		panic("view: kind registered twice: " + string(k))
+	}
+	builders[k] = b
+}
+
+// Build returns the read-only widget that draws d, with its title above it.
+//
+// **Requires:** d is non-nil; host may be nil, in which case a click on a link
+// does nothing.
+// **Ensures:** the result measures to its natural size under any width and
+// draws without a window; a kind with no drawing yet shows its summary instead
+// of failing.
+// **On nil d:** returns an empty widget.
+func Build(d *diagram.Doc, host Host) core.Widget {
+	root := core.NewBaseWidget("diagram")
+	if d == nil {
+		return root
+	}
+	var body core.Widget
+	if b := builders[d.Kind]; b != nil {
+		body = b(d, host)
+	} else {
+		note := inputs.NewLabel("diagram.summary", Summary(d))
+		note.Wrap = true
+		body = note
+	}
+	if d.Title == "" {
+		return body
+	}
+	title := inputs.NewLabel("diagram.title", d.Title)
+	title.Typography = theme.UITextStyleTitle
+	root.SetLayout(layout.NewVerticalLayout(theme.Active().Tokens.Space(theme.GapUnitDefault)))
+	root.AddChild(title)
+	root.AddChild(body)
+	return root
+}
+
+// kindNames is how a kind reads in a summary.
+var kindNames = map[diagram.Kind]string{
+	diagram.KindFlowchart: "Flowchart", diagram.KindState: "State diagram",
+	diagram.KindClass: "Class diagram", diagram.KindER: "Entity relationship diagram",
+	diagram.KindSequence: "Sequence diagram", diagram.KindMindmap: "Mind map",
+	diagram.KindC4: "C4 diagram", diagram.KindBlock: "Block diagram",
+	diagram.KindArchitecture: "Architecture diagram", diagram.KindPie: "Pie chart",
+	diagram.KindXYChart: "XY chart", diagram.KindSankey: "Sankey diagram",
+	diagram.KindGantt: "Gantt chart", diagram.KindUnsupported: "Diagram",
+}
+
+// Summary reads a document in one string for an assistive surface: its title,
+// accessible title and description when it has them, then its kind and, for a
+// graph, how many nodes and edges it holds ("Flowchart, 16 nodes, 21 edges").
+func Summary(d *diagram.Doc) string {
+	if d == nil {
+		return ""
+	}
+	var parts []string
+	for _, s := range []string{d.Title, d.AccTitle, d.AccDescr} {
+		if s = strings.TrimSpace(s); s != "" {
+			parts = append(parts, s)
+		}
+	}
+	name := kindNames[d.Kind]
+	if name == "" {
+		name = "Diagram"
+	}
+	desc := name
+	if d.Graph != nil {
+		desc = fmt.Sprintf("%s, %s, %s", name, plural(len(d.Graph.Nodes), "node"), plural(len(d.Graph.Edges), "edge"))
+	}
+	parts = append(parts, desc)
+	return strings.Join(parts, ". ")
+}
+
+func plural(n int, noun string) string {
+	if n == 1 {
+		return "1 " + noun
+	}
+	return fmt.Sprintf("%d %ss", n, noun)
+}

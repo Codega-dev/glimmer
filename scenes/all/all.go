@@ -13,6 +13,7 @@ import (
 	_ "github.com/ricochet2200/glimmer/cmd/widget-shots/conditionshots"
 	_ "github.com/ricochet2200/glimmer/cmd/widget-shots/containershots"
 	_ "github.com/ricochet2200/glimmer/cmd/widget-shots/datetimeshots"
+	_ "github.com/ricochet2200/glimmer/cmd/widget-shots/diagramshots"
 	_ "github.com/ricochet2200/glimmer/cmd/widget-shots/dialogshots"
 	_ "github.com/ricochet2200/glimmer/cmd/widget-shots/editorshots"
 	_ "github.com/ricochet2200/glimmer/cmd/widget-shots/emptystateshots"
