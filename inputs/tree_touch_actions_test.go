@@ -28,9 +28,11 @@ import (
 // touchTree builds a Deletable Table with two data columns and the three
 // action columns every touch test folds (actionLabels), laid out 640 wide
 // under mode. It is themed, refreshed and laid out; the caller selects and
-// re-layouts to exercise a reveal.
-func touchTree(t *testing.T, mode ActionsRevealMode, rows int) *Tree {
+// re-layouts to exercise a reveal. The rows DeleteNode reports back are
+// appended to t.deleted.
+func touchTree(t *testing.T, mode ActionsRevealMode, rows int) (*Tree, *[]*TreeNode) {
 	t.Helper()
+	deleted := new([]*TreeNode)
 	cellTemplateTheme(t)
 	tt := NewTree("touch")
 	tt.HideRoot = true
@@ -62,10 +64,18 @@ func touchTree(t *testing.T, mode ActionsRevealMode, rows int) *Tree {
 		Key:   func(r Row) RowKey { return r.Key },
 		Row:   func(r Row) Row { return r },
 	})
+	// A source-backed Tree never detaches a row itself: DeleteNode asks the
+	// backend, and the RowsChanged subscriber is that backend. Recording the
+	// deletes here is how a tap test sees its row leave.
+	tt.SubscribeRowsChanged(func(ev RowsChanged) {
+		if ev.Kind == RowsDeleted {
+			*deleted = append(*deleted, ev.Node)
+		}
+	})
 	tt.SetActionsReveal(mode)
 	tt.Refresh()
 	tt.Layout(render.Rect{X: 0, Y: 0, W: 640, H: 240})
-	return tt
+	return tt, deleted
 }
 
 // noHover makes core.HoverAvailable report false for the rest of the test:
@@ -84,7 +94,7 @@ func noHover(t *testing.T) {
 // render; an unselected row's are not shown at all.
 func TestTreeActionsShowOnSelectedRowWithoutHover(t *testing.T) {
 	noHover(t)
-	tt := touchTree(t, ActionsRevealOnHover, 3)
+	tt, _ := touchTree(t, ActionsRevealOnHover, 3)
 	nodes := tt.VisibleNodes()
 	if len(nodes) != 3 {
 		t.Fatalf("visible rows = %d, want 3", len(nodes))
@@ -113,6 +123,15 @@ func TestTreeActionsShowOnSelectedRowWithoutHover(t *testing.T) {
 		}
 		if got := tt.layoutRowActions(nodes[row]); !got.IsEmpty() {
 			t.Errorf("unselected row %d got a non-empty floating group %+v", row, got)
+		}
+		// Hidden means no controls: a hidden row's actions must not keep a
+		// tap target (the "no dead controls" rule). A full re-layout is the
+		// path that clears them, so the tree is laid out again and checked.
+		tt.Layout(tt.Bounds())
+		for i, w := range tt.rowActionGroup(nodes[row]) {
+			if b := w.Bounds(); !b.IsEmpty() {
+				t.Errorf("hidden row %d's action %d kept bounds %+v", row, i, b)
+			}
 		}
 	}
 
@@ -152,7 +171,7 @@ func TestTreeActionsShowOnSelectedRowWithoutHover(t *testing.T) {
 // rowDeleteRect for the selected row and an empty one for an unselected row.
 func TestTreeTrashOnSelectedRowWithoutHover(t *testing.T) {
 	noHover(t)
-	tt := touchTree(t, ActionsRevealAlways, 3)
+	tt, _ := touchTree(t, ActionsRevealAlways, 3)
 	nodes := tt.VisibleNodes()
 
 	// Nothing selected: no row shows its trash.
@@ -190,7 +209,7 @@ func TestTreeTrashOnSelectedRowWithoutHover(t *testing.T) {
 // layoutDeleteBtn lays it out, so a tap on it deletes that row.
 func TestTreeTrashTapDeletesSelectedRowWithoutHover(t *testing.T) {
 	noHover(t)
-	tt := touchTree(t, ActionsRevealAlways, 3)
+	tt, deleted := touchTree(t, ActionsRevealAlways, 3)
 	nodes := tt.VisibleNodes()
 	tt.Select(nodes[1])
 	tt.Layout(tt.Bounds())
@@ -206,13 +225,11 @@ func TestTreeTrashTapDeletesSelectedRowWithoutHover(t *testing.T) {
 
 	tapAt(t, tt, render.Point{X: slot.X + slot.W/2, Y: slot.Y + slot.H/2})
 
-	if len(tt.VisibleNodes()) != 2 {
-		t.Fatalf("rows after the tap = %d, want 2", len(tt.VisibleNodes()))
-	}
-	for _, n := range tt.VisibleNodes() {
-		if n == nodes[1] {
-			t.Error("the tapped row survived its own trash button")
-		}
+	// The source stays whole (removing the row is the backend's job), so the
+	// tap is seen in the delete the button fired, and in the tree no longer
+	// offering that row a trash.
+	if len(*deleted) != 1 || (*deleted)[0] != nodes[1] {
+		t.Fatalf("trash taps deleted %v, want exactly the selected row %v", *deleted, nodes[1])
 	}
 }
 
@@ -224,7 +241,7 @@ func TestTreeTrashTapDeletesSelectedRowWithoutHover(t *testing.T) {
 // phantom, so hotness alone reveals no trash.
 func TestTreeTapOnHiddenTrashDeletesNothingWithoutHover(t *testing.T) {
 	noHover(t)
-	tt := touchTree(t, ActionsRevealAlways, 3)
+	tt, deleted := touchTree(t, ActionsRevealAlways, 3)
 	nodes := tt.VisibleNodes()
 	tt.Select(nodes[0])
 	tt.Layout(tt.Bounds())
@@ -249,8 +266,8 @@ func TestTreeTapOnHiddenTrashDeletesNothingWithoutHover(t *testing.T) {
 	slot := tt.trashSlotRect(2)
 	tapAt(t, tt, render.Point{X: slot.X + slot.W/2, Y: slot.Y + slot.H/2})
 
-	if len(tt.VisibleNodes()) != 3 {
-		t.Fatalf("rows after the tap = %d, want 3 (nothing deleted)", len(tt.VisibleNodes()))
+	if len(*deleted) != 0 {
+		t.Fatalf("the tap on an unselected row's trash slot deleted %v, want nothing", *deleted)
 	}
 	if !tt.IsSelected(target) {
 		t.Error("the tap on the unselected row's trailing slot did not select it")

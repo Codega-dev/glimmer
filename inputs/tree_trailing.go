@@ -76,10 +76,10 @@ func (tt *Tree) rowShowsTrash(row int) bool {
 // Empty rect otherwise — the delete affordance is revealed per row, matching
 // MUI's ListItem secondary actions, and under ActionsRevealOnHover the trash
 // floats with the row's other actions (layoutRowActions) instead of owning a
-// slot. The rect is where deleteBtnFor's icon button gets laid out. The slot ends at the right edge of the row
-// viewport: when the Tree scrolls itself its vertical scrollbar gutter sits
-// inside Bounds(), and the slot stops short of it (gutterW is zero otherwise),
-// so the glyph is never clipped or covered.
+// slot. The rect is where deleteBtnFor's icon button gets laid out. The slot
+// ends at the right edge of the row viewport: when the Tree scrolls itself its
+// vertical scrollbar gutter sits inside Bounds(), and the slot stops short of it
+// (gutterW is zero otherwise), so the glyph is never clipped or covered.
 func (tt *Tree) rowDeleteRect(row int) render.Rect {
 	if !tt.rowShowsTrash(row) {
 		return render.Rect{}
@@ -175,7 +175,13 @@ func (tt *Tree) rowActionsRight(row int) int {
 // apart, the group's right edge at rowActionsRight. A group wider than its
 // anchor column keeps that right edge and runs left over the neighbouring
 // cells. It returns the group's rect (the row's height tall); empty when the
-// mode is Always, the row is not listed, or it offers nothing.
+// mode is Always, the row is not listed, it offers nothing, or its actions are
+// not shown now (rowActionsShown) — a hidden row keeps no bounds on its action
+// widgets either, so a hidden control is never a tap target ("no dead
+// controls"). Callers that want the geometry for a row they already know is
+// shown (handleMouseMove) can lay out unconditionally; the shown check is the
+// guard every other caller needs, since a row's reveal changes without a
+// layout (a selection, a focus move, a menu closing).
 //
 // Layout calls it for every shown row, handleMouseMove for a new hot row (the
 // trash is per-row, so the new row's must be placed before the next paint),
@@ -191,6 +197,9 @@ func (tt *Tree) layoutRowActions(node *TreeNode) render.Rect {
 	}
 	group := tt.rowActionGroup(node)
 	if len(group) == 0 {
+		return render.Rect{}
+	}
+	if !tt.rowActionsShown(node) {
 		return render.Rect{}
 	}
 	rowY := tt.bodyTop() + tt.rowYOf(row)
