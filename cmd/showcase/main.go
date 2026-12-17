@@ -47,7 +47,7 @@ func uniquePath(base string) string {
 }
 
 // buildRoot sets the dark theme and builds the showcase widget tree.
-func buildRoot() core.Widget {
+func buildRoot(sandbox string) core.Widget {
 	theme.SetTheme(themes.Dark())
 
 	root := core.NewBaseWidget("root")
@@ -599,10 +599,6 @@ func buildRoot() core.Widget {
 	filesTab := core.NewBaseWidget("filesTab")
 	filesTab.SetLayout(layout.NewVerticalLayout(8))
 
-	sandbox, err := os.MkdirTemp("", "glimmer-showcase-")
-	if err != nil {
-		log.Fatal(err)
-	}
 	for _, name := range []string{"README.md", "main.go", "util.go"} {
 		_ = os.WriteFile(filepath.Join(sandbox, name), []byte("// "+name+"\n"), 0o644)
 	}
@@ -997,9 +993,15 @@ func buildRoot() core.Widget {
 }
 
 func main() {
-	mw := mainwindow.NewMainWindow(buildRoot())
+	sandbox, err := os.MkdirTemp("", "glimmer-showcase-")
+	if err != nil {
+		log.Fatal(err)
+	}
+	mw := mainwindow.NewMainWindow(buildRoot(sandbox))
 	mw.MeasureAndLayout(900, 700)
-	if err := mainwindow.NewGame(mw).Run("glimmer showcase", 900, 700); err != nil {
+	err = mainwindow.NewGame(mw).Run("glimmer showcase", 900, 700)
+	_ = os.RemoveAll(sandbox)
+	if err != nil {
 		log.Fatal(err)
 	}
 }
