@@ -50,6 +50,13 @@ type MarkdownFlavor struct {
 	// thematic break serializes as "***" so it is never re-read as front
 	// matter. GlimmerDocFlavor and DocxFlavor inherit the switch by embedding.
 	FrontMatter bool
+
+	// IconLookup, when non-nil, lets the unknown-icon rule see the host's icon
+	// sets: an image whose address it calls an icon address that no set knows
+	// is an error, with up to three nearest names as fixes. Nil, the default,
+	// turns the rule off, since glimmer itself holds no icon-set registry.
+	// Like the other format rules it runs only where FrontMatter is on.
+	IconLookup IconLookup
 }
 
 // strikesCompletedTasks reports the flavor's completed-task render choice. It
@@ -455,8 +462,11 @@ func (f MarkdownFlavor) Serialize(root Node) string {
 
 // Validate produces diagnostics for common markdown problems. Reports
 // unmatched emphasis markers (**, *, _, `), trailing whitespace, and
-// lines that mix bullet styles (an info hint, not a hard error).
-func (MarkdownFlavor) Validate(ctx context.Context, root Node) []Diagnostic {
+// lines that mix bullet styles (an info hint, not a hard error). With
+// FrontMatter on it also runs the format rules (see formatRuleDiagnostics):
+// hidden HTML, a paragraph-ending backslash and, when IconLookup is set, an
+// unknown icon address.
+func (f MarkdownFlavor) Validate(ctx context.Context, root Node) []Diagnostic {
 	_ = ctx
 	var out []Diagnostic
 	// Unmatched-emphasis check operates on the serialized source so it
@@ -509,6 +519,9 @@ func (MarkdownFlavor) Validate(ctx context.Context, root Node) []Diagnostic {
 				})
 			}
 		}
+	}
+	if f.FrontMatter {
+		out = append(out, f.formatRuleDiagnostics(root)...)
 	}
 	return out
 }

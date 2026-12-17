@@ -156,6 +156,32 @@ for the document, not content. This section is normative.
   break that opens the document is written `***`, so the file is never read back
   as front matter. With the switch off it stays `---`.
 
+## Format rules
+
+`MarkdownFlavor.Validate` carries three rules about the format itself. They run
+only where the per-surface `FrontMatter` switch is on (pages and documents), so
+chat and ticket bodies, plain-text and code flavors never report them. Each
+finding has a `Source` of `FormatRuleSource` and quick fixes that edit through
+the OpLog, so one undo reverts a fix.
+
+| Rule | Severity | Message | Fix |
+| --- | --- | --- | --- |
+| Hidden HTML | warning | `<tag> looks like an HTML tag, so the page does not show it` | Show as text: the tag becomes inline code |
+| Paragraph-ending backslash | warning | `the paragraph ends with a backslash, which the page prints` (a paragraph holding only one: `a line holding only a backslash prints a stray \ on the page`) | Remove backslash (a spacer paragraph is removed whole) |
+| Unknown icon address | error | `<address> is not an icon any icon set knows` | Use `<address>`, up to three suggestions |
+
+Hidden HTML is a raw-HTML leaf holding a tag whose name is not a real HTML
+element, or one that draws nothing (`link`, `meta`, `script`). Real elements
+such as `<br>` and `<kbd>`, comments, escaped `\<`, code spans and code blocks
+are never reported. The fix is offered when the source is one line. A backslash
+before a line break inside a paragraph is a line break and is left alone, as is
+an escaped `\\`.
+
+The unknown-icon rule is off until the host sets `MarkdownFlavor.IconLookup`,
+because glimmer holds no icon-set registry of its own. The lookup answers, for an
+image address, whether it is an icon address, whether a set knows it, and up to
+three replacement addresses.
+
 ## Mentions
 
 A mention is an ordinary link with the `user:` scheme and the user's id:
