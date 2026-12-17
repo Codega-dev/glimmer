@@ -3,6 +3,7 @@ package editors
 import (
 	"encoding/base64"
 	"fmt"
+	"path/filepath"
 	"strings"
 	"unicode"
 
@@ -265,6 +266,38 @@ func (e *Editor) ReplaceImageAddress(old, new string) int {
 	return changed
 }
 
+// indexAfterCaretBlock returns the top-level insertion index just after the
+// block containing the caret (the caret may sit nested inside a list or
+// blockquote). Falls back to the end of the document.
+func (e *Editor) indexAfterCaretBlock() int {
+	for i, b := range e.Doc.Children() {
+		if FindNode(b, e.Selection.Focus.NodeID) != nil {
+			return i + 1
+		}
+	}
+	return len(e.Doc.Children())
+}
+
+// insertPickedImage handles a file chosen in the Insert Image picker. With a
+// host storage seam it sends the file's bytes through OnInsertImage so the
+// embedded address is the stored one, not the local path; without one it
+// embeds the path directly as before.
+func (e *Editor) insertPickedImage(entry files.FileEntry) {
+	if e.OnInsertImage == nil {
+		e.InsertImageBlock(entry.Path, "")
+		return
+	}
+	ext := strings.TrimPrefix(filepath.Ext(entry.Path), ".")
+	if !isImageFileExt(ext) || entry.Size > maxImageFileBytes {
+		return
+	}
+	data, err := files.DefaultReadFile(entry.Path)
+	if err != nil || len(data) > maxImageFileBytes {
+		return
+	}
+	_, _ = e.insertImageBytes(data, ext, "", "", e.indexAfterCaretBlock())
+}
+
 // InsertImageBlock inserts an image embed (![alt](url)) as its own block
 // immediately after the caret's top-level block, then parks the caret on
 // the image. No-op when the active flavor can't build image embeds or
@@ -274,16 +307,7 @@ func (e *Editor) InsertImageBlock(url, alt string) {
 	if !e.editable || url == "" {
 		return
 	}
-	// Insert after the top-level block that contains the caret (the caret
-	// may sit in a leaf nested inside a list / blockquote).
-	idx := len(e.Doc.Children())
-	for i, b := range e.Doc.Children() {
-		if FindNode(b, e.Selection.Focus.NodeID) != nil {
-			idx = i + 1
-			break
-		}
-	}
-	e.insertImageBlockAfter(idx, url, alt, "")
+	e.insertImageBlockAfter(e.indexAfterCaretBlock(), url, alt, "")
 }
 
 // pasteClipboardImage stores an image pulled from the clipboard via the
@@ -321,7 +345,7 @@ func (e *Editor) openInsertImageDialog() {
 	dlg := files.NewOpenFileDialog("insert-image-dlg")
 	dlg.Title = "Insert Image"
 	dlg.Filters = []files.FileFilter{
-		{Label: "Images", Patterns: []string{"*.png", "*.jpg", "*.jpeg", "*.gif", "*.webp"}},
+		{Label: "Images", Patterns: []string{"*.png", "*.jpg", "*.jpeg", "*.gif", "*.webp", "*.bmp", "*.svg", "*.avif", "*.ico"}},
 		{Label: "All Files", Patterns: []string{"*"}},
 	}
 	dlg.OnAccept = func(entries []files.FileEntry) {
@@ -329,7 +353,7 @@ func (e *Editor) openInsertImageDialog() {
 		if len(entries) == 0 {
 			return
 		}
-		e.InsertImageBlock(entries[0].Path, "")
+		e.insertPickedImage(entries[0])
 	}
 	dlg.OnCancel = func() { dlg.Dispose() }
 	w, h := e.rootSize()
