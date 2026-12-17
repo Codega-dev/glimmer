@@ -1,6 +1,8 @@
 package inputs
 
 import (
+	"reflect"
+
 	"github.com/ricochet2200/glimmer/core"
 )
 
@@ -44,18 +46,51 @@ func (l *Label) prevLinkRun(from int) int {
 	return -1
 }
 
+func labelRunsDataPtr(runs []LabelRun) uintptr {
+	if len(runs) == 0 {
+		return 0
+	}
+	return reflect.ValueOf(runs).Pointer()
+}
+
+func (l *Label) linkRunsSliceChanged() bool {
+	if labelRunsDataPtr(l.Runs) != l.linkRunsSeenPtr ||
+		len(l.Runs) != l.linkRunsSeenLen || len(l.Runs) != len(l.linkRunsSeen) {
+		return true
+	}
+	for i := range l.Runs {
+		if l.Runs[i] != l.linkRunsSeen[i] {
+			return true
+		}
+	}
+	return false
+}
+
+func (l *Label) recordLinkRuns() {
+	l.linkRunsSeenPtr = labelRunsDataPtr(l.Runs)
+	l.linkRunsSeenLen = len(l.Runs)
+	l.linkRunsSeen = append(l.linkRunsSeen[:0], l.Runs...)
+}
+
 // syncLinkRuns observes the public Runs slice. It keeps Focusable and
 // SkipTabStop right for link runs, installs/removes this label's own handlers
 // on the non-Selectable path, and keeps focusedLinkRun valid.
 func (l *Label) syncLinkRuns() {
+	changed := false
 	if !l.linkInit {
 		l.linkInit = true
+		l.recordLinkRuns()
 		l.focusedLinkRun = l.firstLinkRun()
 		l.linkPressRun = 0
+	} else if l.linkRunsSliceChanged() {
+		l.recordLinkRuns()
+		l.focusedLinkRun = l.firstLinkRun()
+		changed = true
 	}
 	has := l.hasLinkRun()
 	if has && !l.linkRunsActive {
 		l.linkRunsActive = true
+		changed = true
 		if !(l.Focusable && !l.SkipTabStop) {
 			l.linkRunsSaved = true
 			l.linkRunsPrevFocus = l.Focusable
@@ -65,6 +100,7 @@ func (l *Label) syncLinkRuns() {
 		}
 	} else if !has && l.linkRunsActive {
 		l.linkRunsActive = false
+		changed = true
 		if l.linkRunsSaved {
 			l.Focusable = l.linkRunsPrevFocus
 			l.SkipTabStop = l.linkRunsPrevSkip
@@ -80,6 +116,9 @@ func (l *Label) syncLinkRuns() {
 	}
 	if l.focusedLinkRun >= len(l.Runs) ||
 		(l.focusedLinkRun >= 0 && !runIsLinkRun(l.Runs[l.focusedLinkRun])) {
+		if l.focusedLinkRun != l.firstLinkRun() {
+			changed = true
+		}
 		l.focusedLinkRun = l.firstLinkRun()
 	}
 	if l.Selectable {
@@ -89,6 +128,9 @@ func (l *Label) syncLinkRuns() {
 		l.wireLinkHandlers()
 	} else if !l.linkRunsActive && l.linkHandlersOwned {
 		l.unwireLinkHandlers()
+	}
+	if changed {
+		l.RepaintSelf()
 	}
 }
 

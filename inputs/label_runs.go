@@ -220,5 +220,20 @@ func (l *Label) drawWrappedRuns(layer canvas.Surface, st *render.Style) {
 			col := l.runColor(p.Run)
 			render.DrawRichStyledText(layer, part, xLine+p.X, y, col, render.EnsureAttrDefaults(attr))
 		}
+		if l.linkHasFocus && l.focusedLinkRun >= 0 && l.focusedLinkRun < len(l.Runs) &&
+			runIsLinkRun(l.Runs[l.focusedLinkRun]) {
+			outline := theme.Active().Tokens.Primary
+			for _, p := range rl.Pieces {
+				if p.Run != l.focusedLinkRun || p.Width <= 0 {
+					continue
+				}
+				drawOutline(layer, render.Rect{
+					X: xLine + p.X,
+					Y: lineTop,
+					W: p.Width,
+					H: lineH,
+				}, outline)
+			}
+		}
 	}
 }
