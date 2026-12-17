@@ -4,6 +4,8 @@ CommonMark + GFM on a chrome-free surface. Lossless round-trip. Pins FlavorKind 
 
 Widget overview: [index.md](index.md).
 
+Images: see [images.md](images.md) for image bytes going to the host (`OnInsertImage`), supported formats, and image pasting.
+
 Page chrome: no border slots — a chrome-free surface has no border to paint.
 
 **Inspector:** `Source`, `Editable`, `MinRows`, `MaxRows`, `Fill`, `TextColor`.
