@@ -189,6 +189,15 @@ A typical use case is a hero band: a photo stretched to fill the area, a scrim
 over it made `Inert` so pointer events reach the content below, a centred
 heading, and a widget aligned to an edge.
 
+The **edge-fade** recipe is an `Inert`, stretched Plain Container last in the
+stack, so it paints over the content it fades and lets pointer events fall
+through to that content. Its `FillGradient` runs from the band's token at
+`Opacity` 1 to the same token at `Opacity` `theme.OpacityTransparent` (0.001;
+`Opacity` 0 means opaque), with the gradient's angle pointing the transparent
+end toward the edge to soften. A horizontal gradient bound to `Surface` under a
+paragraph fades the text's trailing edge into the surface; a vertical one over
+a photo fades it into the band.
+
 A Container picks the stack with `LayoutKind` Stack (`SetLayoutKind(LayoutStack)`).
 
 ## The padding model
