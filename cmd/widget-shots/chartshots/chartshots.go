@@ -365,7 +365,7 @@ func All() []Shot {
 				return ch
 			},
 			Desc:   "Seven line series with a legend and a y-axis title.",
-			Expect: "Legend across the top, y-axis title on its own line, seven coloured lines.",
+			Expect: "Legend across the top in two rows of entries, the y-axis title \"Value\" on its own line below the last legend row, seven coloured lines.",
 		},
 	}
 }
