@@ -27,6 +27,9 @@ const emptyLabelW = 80
 // "wrap to multiple lines", and reading it here is what makes that true. Before,
 // every caller had to notice the field did nothing and set Wrap itself.
 func (l *Label) wrapActive() bool {
+	if len(l.Runs) > 0 {
+		return true
+	}
 	wrap := l.Wrap || l.Truncate == TruncateWrap
 	return wrap && l.Icon == nil && l.IconName == "" &&
 		l.EndIcon == nil && l.EndIconName == ""
@@ -217,6 +220,10 @@ func caretLineCol(starts []int, lines []string, cursor int) (line, col int) {
 // spaced height; a line's glyphs start lead below its top, so spacing widens
 // the band without dragging the baseline down with it.
 func (l *Label) drawWrapped(layer canvas.Surface, st *render.Style) {
+	if len(l.Runs) > 0 {
+		l.drawWrappedRuns(layer, st)
+		return
+	}
 	natural, measure, offsets := l.lineMetrics()
 	lineH, lead := l.wrapLineHeight()
 	innerW := l.wrapInnerW(st)

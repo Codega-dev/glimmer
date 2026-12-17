@@ -198,6 +198,9 @@ func (l *Label) SubscribeEdited(fn func(string)) func() {
 // single-line buffer would overstrike every line at one baseline and let
 // a blur-commit flatten the value.
 func (l *Label) BeginEdit() {
+	if len(l.Runs) > 0 {
+		return
+	}
 	if l.editing || !l.Editable {
 		return
 	}
