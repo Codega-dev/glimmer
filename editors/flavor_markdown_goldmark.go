@@ -227,11 +227,12 @@ func (f MarkdownFlavor) rowCells(row gast.Node, src []byte) (plain, md []string)
 // it — so `**a *b* c**` correctly yields bold "a ", bold+italic "b", bold
 // " c".
 type markSet struct {
-	bold    bool
-	italic  bool
-	code    bool
-	strike  bool
-	linkURL string
+	bold      bool
+	italic    bool
+	code      bool
+	strike    bool
+	linkURL   string
+	linkTitle string
 }
 
 // mapInlineChildren walks the inline children of block n, appending
@@ -279,6 +280,7 @@ func (f MarkdownFlavor) mapInline(para *ParagraphNode, n gast.Node, src []byte, 
 	case *gast.Link:
 		m := marks
 		m.linkURL = string(v.Destination)
+		m.linkTitle = string(v.Title)
 		f.mapInlineChildren(para, v, src, m)
 
 	case *gast.AutoLink:
@@ -288,7 +290,14 @@ func (f MarkdownFlavor) mapInline(para *ParagraphNode, n gast.Node, src []byte, 
 		para.AppendChild(runWithMarks(url, m))
 
 	case *gast.Image:
-		para.AppendChild(f.newImageEmbed(string(v.Destination), inlineText(n, src)))
+		// The title rides the embed as an attr so it survives the round
+		// trip — hosts store image widths there (width=N) — kept
+		// byte for byte as goldmark gives it, backslash escapes and all.
+		embed := f.newImageEmbed(string(v.Destination), inlineText(n, src))
+		if title := string(v.Title); title != "" {
+			embed.SetAttr("title", title)
+		}
+		para.AppendChild(embed)
 
 	case *east.TaskCheckBox:
 		// Handled at the list-item level (lifted onto the item's task
@@ -315,6 +324,9 @@ func (f MarkdownFlavor) mapInline(para *ParagraphNode, n gast.Node, src []byte, 
 		if marks.linkURL != "" {
 			eb.SetAttr("linkURL", marks.linkURL)
 		}
+		if marks.linkTitle != "" {
+			eb.SetAttr("linkTitle", marks.linkTitle)
+		}
 		para.AppendChild(eb)
 
 	default:
@@ -327,7 +339,8 @@ func (f MarkdownFlavor) mapInline(para *ParagraphNode, n gast.Node, src []byte, 
 
 // runWithMarks builds a TextRunNode for text stamped with marks. Mirrors
 // the attr names the serializer + inline renderer already understand
-// (bold / italic / code / strike / linkURL), so a mapped run round-trips.
+// (bold / italic / code / strike / linkURL / linkTitle), so a mapped run
+// round-trips.
 func runWithMarks(textStr string, m markSet) *TextRunNode {
 	run := NewTextRunNode(textStr)
 	if m.bold {
@@ -348,6 +361,9 @@ func runWithMarks(textStr string, m markSet) *TextRunNode {
 	if m.linkURL != "" {
 		run.SetAttr("linkURL", m.linkURL)
 		run.SetAttr("underline", true)
+	}
+	if m.linkTitle != "" {
+		run.SetAttr("linkTitle", m.linkTitle)
 	}
 	return run
 }
