@@ -88,6 +88,7 @@ func (g *Graph) layoutNode(id string, visited map[string]bool) {
 		// making the node visually appear as a container even when empty.
 		f.containmentExpanded = true
 		f.headerH = screenH
+		f.headerInset = 0
 	} else if kids := g.childrenOf[id]; len(kids) > 0 {
 		// Union with every descendant's already-laid-out frame.
 		for _, did := range g.allDescendants(id) {
@@ -104,9 +105,11 @@ func (g *Graph) layoutNode(id string, visited map[string]bool) {
 		bounds.H += 2 * pad
 		f.containmentExpanded = true
 		f.headerH = screenH
+		f.headerInset = pad
 	} else {
 		f.containmentExpanded = false
 		f.headerH = screenH
+		f.headerInset = 0
 	}
 	// SetBounds dirties on a move. No blanket repaint: the frame's own flag
 	// is never read (the scaled cache keys on its inner subtree), and

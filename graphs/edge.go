@@ -745,8 +745,15 @@ func drawEdgeMidLabel(target canvas.Surface, pts []pointF, s string, placement E
 	if s == "" || len(pts) < 2 {
 		return
 	}
-	total := polylineLength(pts)
-	at, _ := pointAtArcLength(pts, total/2)
+	at, _ := pointAtArcLength(pts, polylineLength(pts)/2)
+	drawEdgeLabelAt(target, at, s, placement, c, backing)
+}
+
+// drawEdgeLabelAt draws a mid label centred on at; see drawEdgeMidLabel.
+func drawEdgeLabelAt(target canvas.Surface, at pointF, s string, placement EdgeLabelPlacement, c, backing color.RGBA) {
+	if s == "" {
+		return
+	}
 	lines := strings.Split(s, "\n")
 	lh, ascent := theme.UITextMetrics(theme.UITextStyleBody)
 	switch placement {
@@ -882,13 +889,11 @@ func (g *Graph) usesLegacyLine(e *GraphEdge) bool {
 //
 // An end on a node with an Outliner finishes on the outline, not the box.
 func (g *Graph) appendDirectRoute(dst []pointF, e *GraphEdge, a, b *GraphNode) []pointF {
-	aw, ah := nodeSize(a)
-	ar := render.Rect{X: a.X, Y: a.Y, W: aw, H: ah}
+	ar := g.endpointRect(a)
 	if e.FromID == e.ToID {
 		return g.appendSelfLoop(dst, e, a, ar)
 	}
-	bw, bh := nodeSize(b)
-	br := render.Rect{X: b.X, Y: b.Y, W: bw, H: bh}
+	br := g.endpointRect(b)
 	oa, ob := nodeOutline(a, ar), nodeOutline(b, br)
 	ay := g.resolveAnchorWorldY(a, e.FromAnchor, ar)
 	by := g.resolveAnchorWorldY(b, e.ToAnchor, br)

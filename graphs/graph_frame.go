@@ -29,6 +29,22 @@ type graphNodeFrame struct {
 	scaled              scaledFrame
 	containmentExpanded bool
 	headerH             int
+	// headerInset is how far (screen pixels) the header widget sits inside
+	// the chrome of an auto-expanded group: the group's padding, so the title
+	// is part of the frame, clear of the border, and drawn where the node's
+	// own X, Y, W, H say its header is. Zero for everything else.
+	headerInset int
+}
+
+// contentRect is where the hosted widget composites: the frame's bounds, less
+// the header inset on the top and left.
+func (f *graphNodeFrame) contentRect() render.Rect {
+	b := f.Bounds()
+	b.X += f.headerInset
+	b.Y += f.headerInset
+	b.W -= f.headerInset
+	b.H -= f.headerInset
+	return b
 }
 
 func newGraphNodeFrame(g *Graph, n *GraphNode) *graphNodeFrame {
@@ -95,7 +111,7 @@ func (f *graphNodeFrame) Measure(c render.Constraints) render.Size {
 // laid out at supersampled coordinates, so the divisor is Zoom/RenderScale
 // (the same factor the Draw composite uses).
 func (f *graphNodeFrame) TransformCursor(p render.ScreenPoint) render.Point {
-	return f.scaled.transformCursor(f.Bounds(), p)
+	return f.scaled.transformCursor(f.contentRect(), p)
 }
 
 // LocalToScreen is the inverse of TransformCursor — it maps a point in
@@ -105,7 +121,7 @@ func (f *graphNodeFrame) TransformCursor(p render.ScreenPoint) render.Point {
 // reverse so their popup paints at the on-screen position the user
 // expects, instead of at the raw node-local rect on the screen image.
 func (f *graphNodeFrame) LocalToScreen(p render.Point) render.ScreenPoint {
-	return f.scaled.localToScreen(f.Bounds(), p)
+	return f.scaled.localToScreen(f.contentRect(), p)
 }
 
 // Layout is intentionally minimal — the parent Graph drives positioning of
@@ -120,12 +136,23 @@ func (f *graphNodeFrame) Draw(s canvas.Surface) {
 	// behind both the header widget and any descendant frames (which the
 	// Graph draws after this in z-order).
 	if f.containmentExpanded {
-		chrome := graphContainerChrome(theme.Active().Tokens)
-		render.DrawBackgroundBorder(s, chrome, f.Bounds())
+		tk := theme.Active().Tokens
+		node := f.scaled.parent.nodeIdx[f.nodeID]
+		chrome := groupChromeStyle(tk, node)
+		if node != nil && node.ChromeDash && chrome.BorderColor != nil {
+			col := *chrome.BorderColor
+			chrome.BorderWidth = 0
+			render.DrawBackgroundBorder(s, chrome, f.Bounds())
+			z := f.scaled.parent.Zoom
+			render.DrawDashedRoundedOutline(s, f.Bounds(), theme.RadiusMd, 1,
+				float64(tk.Space(2))*z, float64(tk.Space(1))*z, col)
+		} else {
+			render.DrawBackgroundBorder(s, chrome, f.Bounds())
+		}
 	}
 	// Composite the native-size subtree scaled by Zoom/RenderScale; see
 	// scaledFrame.composite for the caching contract.
-	f.scaled.composite(s, f.Bounds())
+	f.scaled.composite(s, f.contentRect())
 	n := f.scaled.parent.nodeIdx[f.nodeID]
 	if n != nil && n.Selected {
 		f.scaled.parent.drawSelectionChrome(s, f.Bounds(), n.Widget)

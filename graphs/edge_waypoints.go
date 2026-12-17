@@ -167,12 +167,7 @@ func worldStraightRoute(g *Graph, e *GraphEdge) []pointF {
 	if a == nil || b == nil {
 		return nil
 	}
-	aw, ah := nodeSize(a)
-	bw, bh := nodeSize(b)
-	return straightPath(
-		render.Rect{X: a.X, Y: a.Y, W: aw, H: ah},
-		render.Rect{X: b.X, Y: b.Y, W: bw, H: bh},
-	)
+	return straightPath(g.endpointRect(a), g.endpointRect(b))
 }
 
 // waypointInsertIndex returns the waypoint-list position for a click at pt

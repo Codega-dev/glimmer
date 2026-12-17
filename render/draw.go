@@ -375,6 +375,9 @@ func DrawDottedRoundedOutline(dst canvas.Surface, r Rect, radius int, dotRadius,
 	canvas.DrawDottedRoundedOutline(dst, ir(r), radius, float64(dotRadius), float64(dotSpacing), col)
 }
 
+// dashEpsilon is the shortest dash run worth drawing, in pixels.
+const dashEpsilon = 1e-6
+
 // DrawDashedRoundedOutline strokes an AA dashed rounded-rectangle outline
 // inside r: dash pixels on, gap pixels off, flowing continuously around the
 // corners. A dashed ring reads as an annotation or a provisional boundary
@@ -408,11 +411,18 @@ func DrawDashedRoundedOutline(dst canvas.Surface, r Rect, radius int, strokeWidt
 		for t < segLen {
 			phase := math.Mod(segStart+t, period)
 			if phase >= dash {
-				t += period - phase // inside a gap: skip to the next on-run
+				t += max(period-phase, dashEpsilon) // inside a gap: skip to the next on-run
 				continue
 			}
 			// Inside a dash: emit until the dash ends or the segment does.
 			runLen := dash - phase
+			if runLen < dashEpsilon {
+				// The phase sits within rounding of the dash's end, and a step
+				// this small would not move t at all (a hang on dashes that
+				// are not whole numbers, as a zoomed dash is).
+				t += dashEpsilon
+				continue
+			}
 			if runLen > segLen-t {
 				runLen = segLen - t
 			}

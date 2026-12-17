@@ -1,0 +1,55 @@
+package graphs
+
+import (
+	"github.com/ricochet2200/glimmer/render"
+	"github.com/ricochet2200/glimmer/theme"
+)
+
+// isGroup reports whether n draws as a group: a node with members whose
+// chrome auto-expands around them. A FixedChrome node keeps its declared box
+// and is routed as an ordinary node.
+func (g *Graph) isGroup(n *GraphNode) bool {
+	return n != nil && !n.FixedChrome && len(g.childrenOf[n.NodeID]) > 0
+}
+
+// endpointRect is the world rectangle an edge attaches to for n: the chrome
+// of a group, so an edge into or out of a group meets the group's outline, and
+// the node's own box otherwise.
+//
+// **Requires:** n is a node of g.
+// **Ensures:** a node with no members yields exactly its header rect, so an
+// ungrouped graph routes as it always did.
+func (g *Graph) endpointRect(n *GraphNode) render.Rect {
+	w, h := nodeSize(n)
+	r := render.Rect{X: n.X, Y: n.Y, W: w, H: h}
+	if !g.isGroup(n) {
+		return r
+	}
+	for _, cid := range g.childrenOf[n.NodeID] {
+		if c := g.nodeIdx[cid]; c != nil {
+			r = r.Union(g.endpointRect(c))
+		}
+	}
+	pad := theme.Active().Tokens.Space(g.containerPaddingMult)
+	return render.Rect{X: r.X - pad, Y: r.Y - pad, W: r.W + 2*pad, H: r.H + 2*pad}
+}
+
+// groupChromeStyle is the frame around a group: the graph's default chrome
+// with the node's ChromeFill and ChromeStroke laid over it. A dashed group
+// leaves the border off the style, because the frame draws it as a dashed
+// outline (see drawDashedChrome).
+func groupChromeStyle(t theme.Tokens, n *GraphNode) *render.Style {
+	st := graphContainerChrome(t)
+	if n == nil {
+		return st
+	}
+	if !n.ChromeFill.IsZero() {
+		c := n.ChromeFill.Resolve(t)
+		st.BackgroundColor = &c
+	}
+	if !n.ChromeStroke.IsZero() {
+		c := n.ChromeStroke.Resolve(t)
+		st.BorderColor = &c
+	}
+	return st
+}

@@ -57,14 +57,8 @@ func (g *Graph) contentBounds() (render.Rect, bool) {
 		if n.Hidden {
 			continue
 		}
-		if len(g.childrenOf[n.NodeID]) > 0 {
-			if b, ok := g.virtualChromeBounds(n.NodeID, nil); ok {
-				add(b)
-				continue
-			}
-		}
-		w, h := nodeSize(n)
-		add(render.Rect{X: n.X, Y: n.Y, W: w, H: h})
+		// A group counts as its drawn chrome, which pads each nesting level.
+		add(g.endpointRect(n))
 	}
 	if g.EdgesVisible && len(g.edges) > 0 {
 		routes := g.avoidEdgeRoutes()

@@ -134,13 +134,11 @@ func (g *Graph) routeAvoidEdges(edges []*GraphEdge) (map[string][]pointF, map[st
 			if a == nil || b == nil {
 				continue
 			}
-			if shapeBy[e.FromID] == nil || shapeBy[e.ToID] == nil {
+			if (shapeBy[e.FromID] == nil && !g.isGroup(a)) || (shapeBy[e.ToID] == nil && !g.isGroup(b)) {
 				continue
 			}
-			aw, ah := nodeSize(a)
-			bw, bh := nodeSize(b)
-			srcRect := render.Rect{X: a.X, Y: a.Y, W: aw, H: ah}
-			dstRect := render.Rect{X: b.X, Y: b.Y, W: bw, H: bh}
+			srcRect := g.endpointRect(a)
+			dstRect := g.endpointRect(b)
 			srcAnchorY := g.resolveAnchorWorldY(a, e.FromAnchor, srcRect)
 			dstAnchorY := g.resolveAnchorWorldY(b, e.ToAnchor, dstRect)
 			var srcEnd, dstEnd avoid.ConnEnd
@@ -409,10 +407,10 @@ func (g *Graph) affectedEdges() []*GraphEdge {
 		if n == nil {
 			continue
 		}
-		nw, nh := nodeSize(n)
+		r := g.endpointRect(n)
 		// Grown by one world unit so a route merely grazing the moved
 		// rect still counts as disturbed.
-		moved = append(moved, render.Rect{X: n.X - 1, Y: n.Y - 1, W: nw + 2, H: nh + 2})
+		moved = append(moved, render.Rect{X: r.X - 1, Y: r.Y - 1, W: r.W + 2, H: r.H + 2})
 	}
 	var out []*GraphEdge
 	for _, e := range g.edges {
@@ -949,6 +947,11 @@ func (g *Graph) invalidateRoutesFor(nodeIDs []string) {
 			g.dirtyNodes = map[string]bool{}
 		}
 		g.dirtyNodes[id] = true
+		// A moved member reshapes every enclosing group's chrome, and an
+		// edge may end on that chrome.
+		for p := g.nodeIdx[id].ParentID; p != ""; p = g.nodeIdx[p].ParentID {
+			g.dirtyNodes[p] = true
+		}
 	}
 }
 
@@ -1059,10 +1062,8 @@ func (g *Graph) applyEdgeSides(e *GraphEdge, srcEnd, dstEnd avoid.ConnEnd) (avoi
 	if a == nil || b == nil {
 		return srcEnd, dstEnd
 	}
-	aw, ah := nodeSize(a)
-	bw, bh := nodeSize(b)
-	srcRect := render.Rect{X: a.X, Y: a.Y, W: aw, H: ah}
-	dstRect := render.Rect{X: b.X, Y: b.Y, W: bw, H: bh}
+	srcRect := g.endpointRect(a)
+	dstRect := g.endpointRect(b)
 	if s, ok := e.FromSide.rectSide(); ok {
 		srcEnd = sideConnEnd(srcRect, s, g.resolveAnchorWorldY(a, e.FromAnchor, srcRect))
 	}

@@ -2,13 +2,15 @@
 // review: a read-only diagram that fits the text width, is never scaled up,
 // and stops shrinking at half size. It also shows the edge markers and edge
 // label placements a diagram draws, and the edges that skip the router:
-// anchored straight messages, self-loops, outline-clipped and side-pinned ends.
+// anchored straight messages, self-loops, outline-clipped and side-pinned ends,
+// and nested groups arranged in different directions.
 package graphshots
 
 import (
 	"fmt"
 	"image/color"
 
+	"github.com/ricochet2200/ariadne/layered"
 	"github.com/ricochet2200/glimmer/catalog"
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/graphs"
@@ -198,6 +200,66 @@ func directEdges() core.Widget {
 	return g
 }
 
+// nestedGroups is an invented data-pipeline diagram, left to right, whose
+// platform group holds a top-to-bottom ingest group and a right-to-left storage
+// group restyled with a tint and a dashed outline. Edges end on groups, cross
+// between them and leave one.
+func nestedGroups() core.Widget {
+	g := graphs.NewGraph("nested")
+	if err := catalog.ApplyVariant(g, "Graph", "Figure"); err != nil {
+		panic(err)
+	}
+	add := func(id, name, parent string, w, h int, group bool) *graphs.GraphNode {
+		var wd core.Widget
+		if group {
+			// A group's title is plain text inside its frame.
+			wd = inputs.NewLabel("title-"+id, name)
+		} else {
+			c := inputs.NewCard("card-" + id)
+			c.CardVariant = inputs.CardFilled
+			c.SetHeadline(name)
+			wd = c
+		}
+		n := &graphs.GraphNode{NodeID: id, ParentID: parent, W: w, H: h, Widget: wd, ZBack: group}
+		_ = g.AddNode(n)
+		return n
+	}
+	add("client", "Client", "", 92, 56, false)
+	add("platform", "Platform", "", 110, 28, true)
+	add("ingest", "Ingest", "platform", 90, 28, true)
+	add("queue", "Queue", "ingest", 92, 56, false)
+	add("check", "Validate", "ingest", 92, 56, false)
+	store := add("storage", "Storage", "platform", 90, 28, true)
+	store.ChromeFill = theme.TokenColor(theme.ColorSurfaceVariant)
+	store.ChromeStroke = theme.TokenColor(theme.ColorPrimary)
+	store.ChromeDash = true
+	add("hot", "Hot", "storage", 92, 56, false)
+	add("cold", "Cold", "storage", 92, 56, false)
+	add("report", "Report", "", 92, 56, false)
+
+	edge := func(from, to, label string) {
+		_ = g.AddEdge(&graphs.GraphEdge{
+			FromID: from, ToID: to, Label: label,
+			Style: graphs.EdgeOrthogonal, TargetMarker: graphs.MarkerArrow, Width: 1,
+		})
+	}
+	edge("queue", "check", "")
+	edge("hot", "cold", "ages")
+	edge("client", "ingest", "events") // into a group
+	edge("check", "hot", "")           // across the boundary between groups
+	edge("storage", "report", "")      // out of a group
+	g.AutoArrangeNested(graphs.NestedArrange{
+		Base:      layered.Options{NodeSep: 24, LayerSep: 56},
+		Direction: graphs.ArrangeLR,
+		GroupDirection: map[string]graphs.ArrangeDirection{
+			"platform": graphs.ArrangeLR,
+			"ingest":   graphs.ArrangeTB,
+			"storage":  graphs.ArrangeRL,
+		},
+	})
+	return g
+}
+
 // pairSpec is one row of the marker and label shots.
 type pairSpec struct {
 	from, to string
@@ -282,6 +344,11 @@ func All() []Shot {
 			Name: "graph-direct-edges", W: canvasW, H: canvasH,
 			Desc: "Edges that skip the router: straight messages anchored on rows, a self-loop between two rows, ends on a diamond's outline, a side-pinned edge, and a hidden edge that draws nothing.",
 			Make: directEdges,
+		},
+		{
+			Name: "graph-nested-groups", W: canvasW, H: canvasH,
+			Desc: "Groups inside groups, each in its own direction: a left-to-right diagram holding a left-to-right platform whose ingest group runs top-down and whose dashed, restyled storage group runs right-to-left. Edges end on a group, cross between groups, and leave one.",
+			Make: nestedGroups,
 		},
 	}
 }

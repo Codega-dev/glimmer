@@ -32,6 +32,9 @@ Notable node fields:
   sync.
 - `FixedChrome` — pins a container's boundary to its declared size (a
   user-resizable tenant) rather than auto-expanding to enclose children.
+- `ChromeFill` / `ChromeStroke` (`theme.ColorValue`) and `ChromeDash` — override
+  the colours of a group's chrome, and draw its outline dashed (a subgraph's
+  `style`). Unset keeps the theme's translucent surface and hairline.
 - `Selected` / `Active` — selection chrome vs. a distinct edit-focus accent
   border.
 - `ZBack` — paints the node behind its siblings (used for containment
@@ -88,6 +91,7 @@ styling, motivated by diagramming:
 ![Edge markers](../../../shots/graph-edge-markers.png)
 ![Edge labels](../../../shots/graph-edge-labels.png)
 ![Direct edges](../../../shots/graph-direct-edges.png)
+![Nested groups](../../../shots/graph-nested-groups.png)
 
 `EdgesVisible` toggles whether committed edges draw at all. (In v1, edges are not
 individually hit-testable — remove by ID; markers and labels are decoration.)
@@ -101,6 +105,23 @@ individually hit-testable — remove by ID; markers and labels are decoration.)
   via a layered Sugiyama algorithm (`github.com/ricochet2200/ariadne/layered`) — good for the dozens-of-nodes UML and
   flow workloads it targets — and publish each move so a persistence layer can
   save the result.
+- **Nested auto-layout:** `AutoArrangeNested(NestedArrange)` arranges a graph
+  with groups. Each group's members (member groups stand in as single boxes the
+  size of their own arranged chrome) are one layered problem in that group's
+  direction, solved bottom-up and then placed top-down, so a group's chrome
+  encloses its members and sits clear of every unrelated node. An edge across a
+  group boundary is lifted to the sibling ancestors at each level, and an edge
+  that ends on a group takes part where that group is a member.
+  `Direction` is the top level's (`ArrangeTB`, `ArrangeBT`, `ArrangeLR`,
+  `ArrangeRL`; BT and RL are the top-down and left-to-right results mirrored),
+  and `GroupDirection` overrides it for one group and the groups inside it that
+  name none. `Base` carries the layered tuning, and `Base.Pinned` keeps nodes
+  put (a pinned group keeps its subtree; free nodes are not moved clear of
+  it). `FixedChrome` nodes are not groups here. A graph with no groups arranges
+  top-down exactly as `AutoArrange` does; left-to-right measures boxes the right
+  way round, which `AutoArrange`'s does not.
+- **Edges and groups:** an edge into or out of a group meets the group's chrome,
+  not its header box, and follows the chrome as members move.
 - **Signals:** subscribe to `SubscribeNodeMoved`, `SubscribeNodeResized`,
   `SubscribeNodeRemoved`, `SubscribeEdgeRemoved`, `SubscribeNodeReparented`,
   `SubscribeSelectionChanged`, `SubscribeNodeContextMenu` (right-click), and

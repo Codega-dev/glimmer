@@ -309,7 +309,8 @@ func (g *Graph) drawOneEdge(s canvas.Surface, e *GraphEdge, avoidRoutes map[stri
 	}
 	edgeLabelCol := e.LabelColor.Or(labelCol)
 	if e.Label != "" && g.edgeLabelsVisible(highlight) {
-		drawEdgeMidLabel(s, pts, e.Label, e.LabelPlacement, edgeLabelCol, g.effFill().Resolve(theme.Active().Tokens))
+		at := edgeLabelAnchor(pts, e.Label, e.LabelPlacement, g.labelObstacles())
+		drawEdgeLabelAt(s, at, e.Label, e.LabelPlacement, edgeLabelCol, g.effFill().Resolve(theme.Active().Tokens))
 	}
 	if e.SourceLabel != "" && g.edgeLabelsVisible(highlight) {
 		drawEdgeEndLabel(s, pts, e.SourceLabel, true, edgeLabelCol)

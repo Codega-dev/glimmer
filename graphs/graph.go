@@ -115,6 +115,14 @@ type GraphNode struct {
 	// unchanged — clicks still resolve to whichever node is topmost in
 	// reverse-insertion order.
 	ZBack bool
+	// ChromeFill and ChromeStroke override the colours of this node's
+	// container chrome (a subgraph's `style` in a diagram). Zero keeps the
+	// theme's translucent surface and hairline outline. They apply when the
+	// node draws as a group, that is, when it has members or is FixedChrome.
+	ChromeFill   theme.ColorValue
+	ChromeStroke theme.ColorValue
+	// ChromeDash draws the container outline dashed.
+	ChromeDash bool
 	// RenderScale enlarges the offscreen buffer the frame composites from.
 	// Default 0/1 = no supersampling (innerCache sized to node W×H). Values
 	// > 1 lay out the inner widget at (W*RenderScale, H*RenderScale) and

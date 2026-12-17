@@ -152,18 +152,22 @@ func (g *Graph) LayoutScore() LayoutScore {
 			s.NodeHits += countRectCrossings(lines[i].pts, rectOf[n.NodeID])
 		}
 	}
-	// Label boxes at arc-length midpoints, mirroring drawEdgeMidLabel.
+	// Label boxes where edgeLabelAnchor puts them: the midpoint unless a
+	// node covers it. Node boxes here are header boxes, as the labels see them.
 	type box struct{ r render.Rect }
 	labels := []box{}
+	obstacles := make([]render.Rect, 0, len(g.nodes))
+	for _, n := range g.nodes {
+		obstacles = append(obstacles, rectOf[n.NodeID])
+	}
 	for _, l := range lines {
 		if l.edge.Label == "" {
 			continue
 		}
-		total := polylineLength(l.pts)
-		at, _ := pointAtArcLength(l.pts, total/2)
-		w := render.MeasureUITextWidth(l.edge.Label)
-		h := render.UITextHeight
-		labels = append(labels, box{r: render.Rect{X: int(at.X) - w/2, Y: int(at.Y) - h, W: w, H: h}})
+		at := edgeLabelAnchor(l.pts, l.edge.Label, l.edge.LabelPlacement, obstacles)
+		r := edgeLabelBox(at, l.edge.Label, l.edge.LabelPlacement)
+		labels = append(labels, box{r: r})
+		w, h := r.W, r.H
 		// Label touching a bend vertex of its own edge.
 		for k := 1; k < len(l.pts)-1; k++ {
 			if math.Abs(l.pts[k].X-at.X) < float64(w)/2+4 && math.Abs(l.pts[k].Y-at.Y) < float64(h)/2+4 {
@@ -172,8 +176,8 @@ func (g *Graph) LayoutScore() LayoutScore {
 			}
 		}
 		// Label overlapping any node rect.
-		for _, n := range g.nodes {
-			if !labels[len(labels)-1].r.Intersect(rectOf[n.NodeID]).IsEmpty() {
+		for _, o := range obstacles {
+			if !r.Intersect(o).IsEmpty() {
 				s.LabelHits++
 				break
 			}
