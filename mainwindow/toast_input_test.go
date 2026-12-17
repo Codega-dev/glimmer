@@ -299,6 +299,50 @@ func TestToastInput_HiddenPutPaintsNothingTakesNoClickAndShowRevealsIt(t *testin
 	}
 }
 
+func TestToastInput_ExpandedWheelScrollsToastsWithFooterInsideWindow(t *testing.T) {
+	m, root, nl, _ := newToastMainWindow(t, 400, 260)
+	si := dispatch.NewScriptInput()
+	si.MoveTo(-100, -100)
+	prevInput := dispatch.SetInputSource(si)
+	t.Cleanup(func() { dispatch.SetInputSource(prevInput) })
+
+	nl.MaxVisible = 3
+	for i := 1; i <= 8; i++ {
+		nl.Put(fmt.Sprintf("w%d", i), inputs.NoticeData{
+			Body:       fmt.Sprintf("row %d with enough wrapping text to make the expanded column taller than the window", i),
+			Persistent: true,
+		})
+	}
+	drawToastOverlay(nl, 400, 260)
+	more := toastButtonByText(t, nl, "+5 more")
+	clickScreenPoint(t, m, root, more.Bounds())
+	drawToastOverlay(nl, 400, 260)
+	notices := toastNoticesOf(t, nl)
+	if len(notices) != 8 {
+		t.Fatalf("expanded toasts = %d, want 8", len(notices))
+	}
+	hostChildren := toastHost(t, nl).Children()
+	footer := hostChildren[len(hostChildren)-1]
+	fb := footer.Bounds()
+	if fb.Y < 0 || fb.Y+fb.H > 260 {
+		t.Fatalf("footer bounds %+v not inside the 260px window", fb)
+	}
+	beforeY := notices[0].Bounds().Y
+	r := notices[0].Bounds()
+	si.MoveTo(r.X+r.W/2, r.Y+r.H/2)
+	si.SetWheel(0, -1)
+	m.UpdateRoot()
+	drawToastOverlay(nl, 400, 260)
+	if toastNoticesOf(t, nl)[0].Bounds().Y >= beforeY {
+		t.Errorf("wheel did not scroll the expanded toasts: y=%d, want < %d", toastNoticesOf(t, nl)[0].Bounds().Y, beforeY)
+	}
+	hostChildren = toastHost(t, nl).Children()
+	fb = hostChildren[len(hostChildren)-1].Bounds()
+	if fb.Y < 0 || fb.Y+fb.H > 260 {
+		t.Errorf("footer moved outside the window after wheel: %+v", fb)
+	}
+}
+
 func TestToastInput_ArrivalWhileDialogShownMovesToTopAndCloses(t *testing.T) {
 	m, root, nl, _ := newToastMainWindow(t, 400, 300)
 	var closed int

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/render"
@@ -248,6 +249,33 @@ func TestNotificationList_ToastsExpandedShowLessCloseAllAndPromotion(t *testing.
 	}
 	if len(n.postedItems) != 0 {
 		t.Errorf("postedItems after Close all = %d, want 0", len(n.postedItems))
+	}
+}
+
+func TestNotificationList_ToastsBoundBatchKeepsSourceOrderAndTimeoutNeverWrites(t *testing.T) {
+	src := &fakeNoticeSource{}
+	n := NewNotificationList("toasts-bound")
+	n.AutoHideDuration = 2
+	n.SetSource(src)
+	n.SetLayout(NotificationListLayoutToasts)
+
+	src.items = []map[string]any{
+		noticeItem("b1", "First", "body one", "info", time.Now(), nil),
+		noticeItem("b2", "Second", "body two", "info", time.Now(), nil),
+	}
+	src.changes.Publish(Change{Kind: ChangeReload, Parent: ""})
+	notices := toastNoticeWidgets(n)
+	if len(notices) != 2 || notices[0].Title != "First" || notices[1].Title != "Second" {
+		t.Fatalf("bound batch order = %v, want [First, Second] (first row on top)", notices)
+	}
+	for i := 0; i < 2; i++ {
+		n.Update()
+	}
+	if got := len(toastNoticeWidgets(n)); got != 0 {
+		t.Fatalf("bound toasts still shown after timeout: %d", got)
+	}
+	if len(src.updated) != 0 {
+		t.Errorf("a bound toast timeout wrote to the source: %v", src.updated)
 	}
 }
 
