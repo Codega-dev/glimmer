@@ -86,6 +86,10 @@ type tableEmbedRenderer struct {
 	// document as one undo step. wireEmbedCallbacks installs both.
 	canEdit  func() bool
 	onRemove func()
+
+	// structureMenu is the renderer-owned popup opened by right-click or
+	// Shift+F10, created on first open and reused with fresh Items.
+	structureMenu *inputs.Menu
 }
 
 // newTableEmbedRenderer builds a renderer wrapping an empty grid-edit table.
@@ -166,6 +170,7 @@ func newTableEmbedRenderer() *tableEmbedRenderer {
 	// host subscribers present and publishes on click.
 	r.table.SubscribeAddRow(r.appendRow)
 	r.table.SubscribeAddColumn(r.appendColumn)
+	r.installStructureMenuHandlers()
 	return r
 }
 
