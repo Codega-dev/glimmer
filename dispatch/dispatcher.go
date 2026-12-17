@@ -403,7 +403,7 @@ func (d *Dispatcher) dispatchMouseMoveKind(root core.Widget, cursor render.Scree
 			ev.Pos = cursorInWidgetSpace(w, cursor)
 			cb(ev)
 		}
-		if ev.Handled || stopBubbleAtCapture(captureFloor, w) {
+		if ev.Handled || stopBubbleAtCapture(captureFloor, w) || (d.overlayLayer != nil && d.overlayLayer.IsRegistered(w)) {
 			break
 		}
 	}
@@ -488,7 +488,7 @@ func (d *Dispatcher) handleMouseDownKind(root core.Widget, btn core.MouseButton,
 			ev.Pos = cursorInWidgetSpace(w, cursor)
 			cb(ev)
 		}
-		if ev.Handled || stopBubbleAtCapture(captureFloor, w) {
+		if ev.Handled || stopBubbleAtCapture(captureFloor, w) || (d.overlayLayer != nil && d.overlayLayer.IsRegistered(w)) {
 			break
 		}
 	}
@@ -556,7 +556,7 @@ func (d *Dispatcher) handleMouseUpKind(root core.Widget, btn core.MouseButton, c
 				ev.Pos = cursorInWidgetSpace(w, cursor)
 				cb(ev)
 			}
-			if ev.Handled || stopBubbleAtCapture(captureFloor, w) {
+			if ev.Handled || stopBubbleAtCapture(captureFloor, w) || (d.overlayLayer != nil && d.overlayLayer.IsRegistered(w)) {
 				break
 			}
 		}
@@ -583,7 +583,7 @@ func (d *Dispatcher) handleMouseUpKind(root core.Widget, btn core.MouseButton, c
 				ctxEv.Pos = cursorInWidgetSpace(w, cursor)
 				cb(ctxEv)
 			}
-			if ctxEv.Handled || stopBubbleAtCapture(captureFloor, w) {
+			if ctxEv.Handled || stopBubbleAtCapture(captureFloor, w) || (d.overlayLayer != nil && d.overlayLayer.IsRegistered(w)) {
 				break
 			}
 		}
@@ -594,7 +594,7 @@ func (d *Dispatcher) handleMouseUpKind(root core.Widget, btn core.MouseButton, c
 			clickEv.Pos = cursorInWidgetSpace(w, cursor)
 			cb(clickEv)
 		}
-		if clickEv.Handled || stopBubbleAtCapture(captureFloor, w) {
+		if clickEv.Handled || stopBubbleAtCapture(captureFloor, w) || (d.overlayLayer != nil && d.overlayLayer.IsRegistered(w)) {
 			break
 		}
 	}
@@ -620,7 +620,7 @@ func (d *Dispatcher) handleMouseUpKind(root core.Widget, btn core.MouseButton, c
 				dblEv.Pos = cursorInWidgetSpace(w, cursor)
 				cb(dblEv)
 			}
-			if dblEv.Handled || stopBubbleAtCapture(captureFloor, w) {
+			if dblEv.Handled || stopBubbleAtCapture(captureFloor, w) || (d.overlayLayer != nil && d.overlayLayer.IsRegistered(w)) {
 				break
 			}
 		}
@@ -740,7 +740,7 @@ func (d *Dispatcher) dispatchWheel(cursor render.ScreenPoint, when time.Time) {
 			ev.Pos = cursorInWidgetSpace(w, cursor)
 			cb(ev)
 		}
-		if ev.Handled || stopBubbleAtCapture(captureFloor, w) {
+		if ev.Handled || stopBubbleAtCapture(captureFloor, w) || (d.overlayLayer != nil && d.overlayLayer.IsRegistered(w)) {
 			break
 		}
 	}
@@ -877,6 +877,33 @@ func (d *Dispatcher) capturedOrHitTest(root core.Widget, cursor render.ScreenPoi
 	if d.popupLayer != nil {
 		if hit := d.popupLayer.HitTest(cursor); hit != nil {
 			return hit
+		}
+	}
+	// Overlays sit above the main tree but below popups. Limits:
+	//  - a non-overlay capturer suppresses the overlay step entirely, so a
+	//    drag passing over a toast is not interrupted;
+	//  - an overlay capturer (a shown Dialog) only asks overlays pushed
+	//    after it, so toasts under its scrim take no click.
+	if d.overlayLayer != nil {
+		askOverlays := true
+		var floor core.Widget
+		if cap := d.Captured(); cap != nil {
+			if d.overlayLayer.IsRegistered(cap) {
+				floor = cap
+			} else {
+				askOverlays = false
+			}
+		}
+		if askOverlays {
+			var hit core.Widget
+			if floor == nil {
+				hit = d.overlayLayer.HitTest(cursor)
+			} else {
+				hit = d.overlayLayer.HitTestAfter(cursor, floor)
+			}
+			if hit != nil {
+				return hit
+			}
 		}
 	}
 	if cap := d.Captured(); cap != nil {

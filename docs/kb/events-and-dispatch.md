@@ -172,9 +172,13 @@ hooks: the dispatcher's single key-down path (shared by real input and
 The package-level popup and overlay helpers find their layer through
 `dispatch.ActiveDispatcher()`, so a dispatcher is the one place a live layer lives.
 
-Resolution order when routing a click: an active mouse capture wins first, then
-the popup layer (newest popup first — popups paint above the main tree, so they
-hit-test above it), then the main tree from the root. Overlays and the drag ghost
+Resolution order when routing a click: the popup layer (newest popup first —
+popups paint above the main tree, so they hit-test above it), then the overlay
+layer (HitTestable overlays, newest pushed first), then an active mouse
+capture, then the main tree from the root. Two limits apply to the overlay
+step: while a widget holds the capture and is itself a registered overlay (a
+shown Dialog), only overlays pushed after it are asked; while any other widget
+holds the capture, overlays are not asked at all. Overlays and the drag ghost
 paint on top in that order so the drag image is always frontmost.
 
 Within the main tree itself, z-order is just child order: `Children()` returns

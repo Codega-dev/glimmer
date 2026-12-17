@@ -4,6 +4,7 @@ import (
 	"github.com/ricochet2200/glimmer/canvas"
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/dispatch"
+	"github.com/ricochet2200/glimmer/render"
 )
 
 // Overlay is implemented by widgets that paint above the main widget tree.
@@ -11,14 +12,28 @@ import (
 // Root.Draw finishes — so they appear on top regardless of where the widget
 // sits in the tree. Use PushOverlay to register and PopOverlay to remove.
 //
-// Hit-testing is unchanged: overlays that need input grab it via CaptureMouse.
-// The overlay system is purely about paint ordering.
+// An overlay is paint-only by default: it takes no input. To make an overlay
+// receive clicks, hover and wheel, implement HitTestable as well — the
+// dispatcher hit-tests HitTestable overlays above the main tree. Overlays
+// that need exclusive input for a gesture can still grab it via CaptureMouse.
 //
 // **invariant:** DrawOverlay must not modify the widget tree or dispatcher
 // state — it is called in the deferred draw pass after layout and input
 // have settled for the frame.
 type Overlay interface {
 	DrawOverlay(s canvas.Surface)
+}
+
+// HitTestable is implemented by overlays that participate in input routing.
+// HitTestOverlay returns the deepest widget of the overlay under p, or nil
+// when the overlay has nothing there. An overlay that does not implement
+// this interface stays paint-only, as before.
+//
+// **invariant:** the returned widget, if non-nil, is a descendant of (or
+// equal to) the overlay widget.
+type HitTestable interface {
+	Overlay
+	HitTestOverlay(p render.ScreenPoint) core.Widget
 }
 
 // DismissibleOverlay is implemented by transient overlays (dropdowns, menus,
@@ -70,6 +85,56 @@ func (l *overlayLayer) Draw(s canvas.Surface) {
 	for _, o := range l.overlays {
 		o.DrawOverlay(s)
 	}
+}
+
+// HitTest returns the deepest widget under cursor among the HitTestable
+// overlays, the last one pushed first. Paint-only overlays are skipped.
+func (l *overlayLayer) HitTest(cursor render.ScreenPoint) core.Widget {
+	for i := len(l.overlays) - 1; i >= 0; i-- {
+		if ht, ok := l.overlays[i].(HitTestable); ok {
+			if hit := ht.HitTestOverlay(cursor); hit != nil {
+				return hit
+			}
+		}
+	}
+	return nil
+}
+
+// IsRegistered reports whether w is one of the registered overlays.
+func (l *overlayLayer) IsRegistered(w core.Widget) bool {
+	if w == nil {
+		return false
+	}
+	for _, o := range l.overlays {
+		if ow, ok := o.(core.Widget); ok && ow == w {
+			return true
+		}
+	}
+	return false
+}
+
+// HitTestAfter is like HitTest but only considers overlays pushed after
+// `after` (which must be a registered overlay). Used by the dispatcher to
+// honour the capture limit for an overlay that holds the mouse capture.
+func (l *overlayLayer) HitTestAfter(cursor render.ScreenPoint, after core.Widget) core.Widget {
+	start := -1
+	for i, o := range l.overlays {
+		if ow, ok := o.(core.Widget); ok && ow == after {
+			start = i
+			break
+		}
+	}
+	if start < 0 {
+		return l.HitTest(cursor)
+	}
+	for i := len(l.overlays) - 1; i > start; i-- {
+		if ht, ok := l.overlays[i].(HitTestable); ok {
+			if hit := ht.HitTestOverlay(cursor); hit != nil {
+				return hit
+			}
+		}
+	}
+	return nil
 }
 
 // PushOverlay registers o on the active overlay layer. Any currently-registered

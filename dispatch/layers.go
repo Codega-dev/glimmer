@@ -23,11 +23,17 @@ type PopupLayer interface {
 
 // OverlayLayer is implemented by the overlay subsystem and plugged into the
 // Dispatcher by mainwindow. The dispatcher calls Draw once per frame after
-// the main tree to paint registered overlays.
+// the main tree to paint registered overlays, and HitTest to route input to
+// hit-testable overlays.
 //
-// **invariant:** none — see individual exported symbols.
+// **invariant:** HitTest returns nil when no registered HitTestable overlay
+// has content under the cursor, allowing the dispatcher to fall through to
+// the next layer.
 type OverlayLayer interface {
 	Draw(s canvas.Surface)
+	HitTest(cursor render.ScreenPoint) core.Widget
+	IsRegistered(w core.Widget) bool
+	HitTestAfter(cursor render.ScreenPoint, after core.Widget) core.Widget
 }
 
 // DragLayer is implemented by the dnd subsystem and plugged into the
