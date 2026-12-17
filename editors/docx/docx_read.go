@@ -124,7 +124,7 @@ func (f *DocxFlavor) parseDocx(data []byte) (editors.Node, error) {
 			return nil, fmt.Errorf("docx: archive too large")
 		}
 	}
-	var docXML, relsXML, numberingXML, stylesXML, commentsXML []byte
+	var docXML, relsXML, numberingXML, stylesXML, commentsXML, coreXML, customXML []byte
 	media := map[string][]byte{}
 	carried := map[string][]byte{}
 	for _, fz := range zr.File {
@@ -160,6 +160,17 @@ func (f *DocxFlavor) parseDocx(data []byte) (editors.Node, error) {
 		case name == "word/comments.xml":
 			if read() {
 				commentsXML = part
+			}
+		case name == docxPropsCore || name == docxPropsCustom:
+			// Parsed into Meta, and also kept: the writer patches the
+			// elements it models and copies the rest through.
+			if read() {
+				carried[name] = part
+				if name == docxPropsCore {
+					coreXML = part
+				} else {
+					customXML = part
+				}
 			}
 		case name == "[Content_Types].xml" || name == "_rels/.rels":
 			// Regenerated unconditionally: skipped, never carried.
@@ -220,6 +231,9 @@ func (f *DocxFlavor) parseDocx(data []byte) (editors.Node, error) {
 			}
 		}
 		d.commentLeaves[cid] = leaves
+	}
+	if dn, ok := doc.(*editors.DocNode); ok {
+		dn.SetMeta(readDocxProps(coreXML, customXML, f.metaSchema()))
 	}
 	f.Comments = d.commentThreads(parseDocxComments(commentsXML), doc)
 	f.carriedParts = carried

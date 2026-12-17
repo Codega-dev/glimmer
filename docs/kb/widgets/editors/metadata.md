@@ -77,3 +77,42 @@ the metadata panel and the diagnostics list.
 - a **PDF** carries just `title`, `authors`, `description` and `tags`.
 
 The docx and PDF writers apply this policy; see the Word and printing pages.
+
+### Word properties
+
+`DocxFlavor` writes the document's `Meta` to `docProps/core.xml` and
+`docProps/custom.xml`, registers both in `_rels/.rels` and
+`[Content_Types].xml` so Word shows them under File > Properties, and reads
+them back on open. A host's schema goes in `DocxFlavor.MetaSchema`; nil is the
+default policy. With no `Meta` the archive is exactly what it was.
+
+| Meta | Word |
+| --- | --- |
+| title | `dc:title` |
+| description | `dc:subject` and `dc:description` (Comments); on read `dc:description` wins |
+| authors (the key whose schema field has `standard: authors`) | `dc:creator`, joined with `; ` |
+| tags | `cp:keywords`, joined with `, ` |
+| version | `cp:version` |
+| language | `dc:language` |
+| created, modified | `dcterms:created`, `dcterms:modified` (W3CDTF) |
+| any other exported key | a custom property |
+
+Custom properties are typed where Word allows: text `lpwstr`, whole numbers
+`i4` (else `r8`), bool, and date `filetime` (a date-only value is midnight UTC
+and reads back date-only). Lists, maps and null have no Word type, so each is
+JSON in an `lpwstr`, and the reserved `_glimmer_json` property names those keys:
+a plain string that looks like JSON stays a string. A key that fills a text
+slot, or a schema field of a text type, goes out as its source text, so
+`1.10` stays `1.10`. Word matches names without regard to case, so of two keys
+that differ only by case the first is written and the second is dropped
+silently. Dates nested inside a list or
+map are written as strings and read back as strings.
+
+A single creator reads back as a string, several as a list; keywords always as
+a list.
+
+Opening and saving a Word file keeps what glimmer does not model. The original
+`core.xml` and `custom.xml` are kept, and a save replaces only the elements
+above (and the custom properties it read), copying every other element
+(`lastModifiedBy`, `revision`, `category`, `contentStatus`, a `vt:vector`
+property) through unchanged.
