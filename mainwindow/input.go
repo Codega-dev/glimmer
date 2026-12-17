@@ -79,6 +79,13 @@ func (ebitenInput) AppendJustReleasedKeys(out []core.Key) []core.Key {
 	return out
 }
 func (ebitenInput) AppendInputChars(out []rune) []rune { return ebiten.AppendInputChars(out) }
+func (ebitenInput) AppendDroppedFiles(out []core.DroppedFile) []core.DroppedFile {
+	fsys := ebiten.DroppedFiles()
+	if fsys == nil {
+		return out
+	}
+	return append(out, readDroppedFS(fsys, core.MaxDroppedFileBytes)...)
+}
 func (ebitenInput) AppendTouches(out []core.Touch) []core.Touch {
 	ids := ebiten.AppendTouchIDs(nil)
 	type touchEntry struct {
