@@ -1,6 +1,10 @@
 package editors
 
 import (
+	"encoding/base64"
+	"strings"
+	"unicode"
+
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/files"
 )
@@ -95,6 +99,75 @@ func (e *Editor) rootSize() (int, int) {
 // EmbedNode — MarkdownFlavor and, by embedding it, GlimmerDocFlavor.
 type imageEmbedFlavor interface {
 	newImageEmbed(url, alt string) *EmbedNode
+}
+
+// maxImageFileBytes caps an image the editor handles before handing bytes to
+// OnInsertImage. The host applies its own, usually much lower, limit too.
+const maxImageFileBytes = 64 << 20
+
+// imageDataTypes maps a data-address media type to the extension the host
+// stores, matching the riki wiki's upload set.
+var imageDataTypes = map[string]string{
+	"image/png":                "png",
+	"image/jpeg":               "jpg",
+	"image/jpg":                "jpg",
+	"image/gif":                "gif",
+	"image/webp":               "webp",
+	"image/svg+xml":            "svg",
+	"image/bmp":                "bmp",
+	"image/avif":               "avif",
+	"image/x-icon":             "ico",
+	"image/vnd.microsoft.icon": "ico",
+}
+
+// isImageFileExt reports whether ext (without a dot) names an image format
+// the Insert Image picker and image host support.
+func isImageFileExt(ext string) bool {
+	switch strings.ToLower(ext) {
+	case "png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "avif", "ico":
+		return true
+	}
+	return false
+}
+
+// parseImageDataURI decodes a base64 image data address (`data:<type>;base64,
+// <payload>`, scheme and type case-insensitive, payload whitespace ignored).
+// Anything else, an unsupported type, or an empty or oversized result reports
+// ok false so the caller can fall back to pasting the text.
+func parseImageDataURI(s string) (data []byte, ext string, ok bool) {
+	s = strings.TrimSpace(s)
+	if len(s) < 5 || !strings.EqualFold(s[:5], "data:") {
+		return nil, "", false
+	}
+	rest := s[5:]
+	comma := strings.IndexByte(rest, ',')
+	if comma < 0 {
+		return nil, "", false
+	}
+	meta := rest[:comma]
+	const base64Suffix = ";base64"
+	if len(meta) <= len(base64Suffix) || !strings.EqualFold(meta[len(meta)-len(base64Suffix):], base64Suffix) {
+		return nil, "", false
+	}
+	ext, ok = imageDataTypes[strings.ToLower(meta[:len(meta)-len(base64Suffix)])]
+	if !ok {
+		return nil, "", false
+	}
+	payload := strings.Map(func(r rune) rune {
+		if unicode.IsSpace(r) {
+			return -1
+		}
+		return r
+	}, rest[comma+1:])
+	// Refuse an oversized payload before DecodeString allocates the bytes.
+	if len(payload) > base64.StdEncoding.EncodedLen(maxImageFileBytes) {
+		return nil, "", false
+	}
+	decoded, err := base64.StdEncoding.DecodeString(payload)
+	if err != nil || len(decoded) == 0 || len(decoded) > maxImageFileBytes {
+		return nil, "", false
+	}
+	return decoded, ext, true
 }
 
 // insertImageBlockAfter inserts an image paragraph at top-level index
