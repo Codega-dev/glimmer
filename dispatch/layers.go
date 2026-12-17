@@ -32,8 +32,6 @@ type PopupLayer interface {
 type OverlayLayer interface {
 	Draw(s canvas.Surface)
 	HitTest(cursor render.ScreenPoint) core.Widget
-	IsRegistered(w core.Widget) bool
-	HitTestAfter(cursor render.ScreenPoint, after core.Widget) core.Widget
 }
 
 // DragLayer is implemented by the dnd subsystem and plugged into the
@@ -95,3 +93,30 @@ func (d *Dispatcher) PopupLayer() PopupLayer { return d.popupLayer }
 // package's helpers resolve their live layer through this getter on the
 // active dispatcher, so the dispatcher is the one place that layer lives.
 func (d *Dispatcher) OverlayLayer() OverlayLayer { return d.overlayLayer }
+
+// overlayIsRegistered reports whether w is a registered overlay, if the
+// attached layer can answer; false otherwise.
+func (d *Dispatcher) overlayIsRegistered(w core.Widget) bool {
+	type ext interface {
+		IsRegistered(core.Widget) bool
+	}
+	if e, ok := d.overlayLayer.(ext); ok {
+		return e.IsRegistered(w)
+	}
+	return false
+}
+
+// overlayHitTestAfter asks the layer for overlays pushed after `after`, if it
+// supports that; otherwise falls back to the full HitTest.
+func (d *Dispatcher) overlayHitTestAfter(cursor render.ScreenPoint, after core.Widget) core.Widget {
+	type ext interface {
+		HitTestAfter(render.ScreenPoint, core.Widget) core.Widget
+	}
+	if e, ok := d.overlayLayer.(ext); ok {
+		return e.HitTestAfter(cursor, after)
+	}
+	if d.overlayLayer != nil {
+		return d.overlayLayer.HitTest(cursor)
+	}
+	return nil
+}
