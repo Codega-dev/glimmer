@@ -1,0 +1,20 @@
+# Round-trip corpus
+
+Inputs for the Mermaid codec's tests. Every file is read by `TestCorpus_SpansCover`,
+which requires a gap-free source map, `Write(Parse(s)) == s` and a valid model, as
+the file is, with CRLF line endings, and without its final newline.
+
+- `wiki/` holds the 32 distinct diagrams of a real wiki: 29 flowcharts, one state
+  diagram, one class diagram and one sequence diagram (`wiki-01.mmd` to
+  `wiki-32.mmd`). They are **anonymised**: glimmer is a public repository and holds
+  no consumer concepts, so every word of every label and every identifier is
+  replaced by an invented word of the same length and capitalisation, URLs are
+  `example.invalid`, and anchors are `.#section-N`. Everything else is as the
+  wiki had it: quoting, `<br>`, `<sup>`, `&`, `;`, `\n`, `%%` lines, the init
+  directive, indentation, trailing blanks and the odd leading blank line. A
+  letter `x` or `o` stays where the original had one at the edge of a word,
+  because Mermaid lexes `--no-->` as the link `o-->`. Node, edge, subgraph, link
+  and style counts were checked against Mermaid 12.4.1 on the originals and on
+  these files and are identical. `TestWikiCorpus_Anonymised` checks the folder
+  against a deny-list of hashed names; `TestWikiCorpus_Census` pins the counts.
+- `mermaid-12.4.1/` holds Mermaid's own examples at the pinned release; see its README.
