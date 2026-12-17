@@ -6,6 +6,14 @@ Plot with statistics — time series, scatter with regression, error bands, hist
 
 <!-- seeded from the catalog summary; not yet written up -->
 
+## Touch
+
+A finger cannot hover, so on touch a tap shows the read-out at the tapped
+point until the next tap elsewhere; the hover leave the dispatcher sends as
+the finger lifts does not clear it. Tapping where there is no data clears the
+read-out, as moving there with a mouse would. A Sankey band is tapped to
+select it.
+
 ## Stroke style
 
 `Layer.Stroke` picks how a layer's line is stroked: `StrokeSolid` (the zero
