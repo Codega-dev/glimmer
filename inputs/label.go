@@ -69,6 +69,11 @@ type Label struct {
 	linkHasFocus bool
 	// linkRunsActive records whether the last sync saw at least one link run.
 	linkRunsActive bool
+	// linkRunsSeen remembers the Runs slice observed last sync so assigning
+	// a new slice resets the focused run.
+	linkRunsSeen    []LabelRun
+	linkRunsSeenPtr uintptr
+	linkRunsSeenLen int
 	// linkRunsSaved records that link runs changed Focusable / SkipTabStop
 	// and the values to restore when they go away.
 	linkRunsSaved     bool
