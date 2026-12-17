@@ -76,11 +76,16 @@ func TestSerGLFM_EmphasisAcrossSoftLineBreak(t *testing.T) {
 	assertStable(t, "**a *b* c**")
 }
 
-// Adjacent code spans and adjacent links are separate spans the author
-// wrote as two, so they must never be merged into one delimiter pair.
+// Adjacent code spans are separate spans the author wrote as two, so
+// they must never be merged into one delimiter pair. Links are the
+// writer's chosen exception: adjacent links sharing destination and
+// title are one link's worth of leaves, so they merge into one span
+// ([a](x)[b](x) writes as [ab](x)); links to different destinations
+// stay two (TestGM_AdjacentLinksStayTwo).
 func TestSerGLFM_AdjacentSpansDoNotMerge(t *testing.T) {
 	assertRoundTrip(t, "`code` `span`", "`code` `span`")
-	assertRoundTrip(t, "[a](x)[b](x)", "[a](x)[b](x)")
+	assertRoundTrip(t, "[a](x)[b](x)", "[ab](x)")
+	assertStable(t, "[ab](x)")
 }
 
 // Marking a run that carries boundary whitespace — the mouse selection
@@ -289,4 +294,104 @@ func TestSerGLFM_MixedDocument(t *testing.T) {
 		"> a quote\n\n" +
 		"~~struck~~ and **bold**"
 	assertStable(t, canonical)
+}
+
+// A link is written whole: one bracketed span per link, with the marks
+// inside the brackets. The per-run form bracketed each linked leaf alone
+// and saved [a **b** c](u) as [a ](u)[b](u)[ c](u) — bold lost.
+func TestGM_EmphasisInsideLinkIsKept(t *testing.T) {
+	s := "[a **b** c](u)"
+	assertRoundTrip(t, s, s)
+	assertStable(t, s)
+}
+
+// A code span inside a link keeps its backticks: the per-run link form
+// bracketed the run and dropped the code mark.
+func TestGM_CodeInsideLinkIsKept(t *testing.T) {
+	s := "[`x`](u)"
+	assertRoundTrip(t, s, s)
+	assertStable(t, s)
+}
+
+// Inline HTML that is a whole link's text stays one link. The per-run
+// form bracketed each fragment alone: [<kbd>](u)[x](u)[</kbd>](u).
+func TestGM_InlineHTMLAsWholeLinkTextIsKept(t *testing.T) {
+	s := "[<kbd>x</kbd>](u)"
+	assertRoundTrip(t, s, s)
+	assertStable(t, s)
+}
+
+func TestGM_InlineHTMLInsideLinkTextIsKept(t *testing.T) {
+	s := "[a <b>c</b> d](u)"
+	assertRoundTrip(t, s, s)
+	assertStable(t, s)
+}
+
+// A link whose text is inline HTML keeps its brackets whole even though
+// the plain text before it is not part of the link.
+func TestGM_LinkedInlineHTMLAfterTextKeepsLink(t *testing.T) {
+	s := "x [<b>c</b>](u)"
+	assertRoundTrip(t, s, s)
+	assertStable(t, s)
+}
+
+// Two links to different destinations are two spans. (Adjacent links
+// sharing destination and title merge into one — see
+// TestSerGLFM_AdjacentSpansDoNotMerge.)
+func TestGM_AdjacentLinksStayTwo(t *testing.T) {
+	s := "[a](u)[b](v)"
+	assertRoundTrip(t, s, s)
+	assertStable(t, s)
+}
+
+func TestGM_ImageTitleIsKept(t *testing.T) {
+	s := `![Safety poster](https://x.test/y.png "height=480")`
+	assertRoundTrip(t, s, s)
+	assertStable(t, s)
+}
+
+// The riki wiki stores image widths in the title; dropping it on save
+// resized every image on the page.
+func TestGM_ImageWidthTitleIsKept(t *testing.T) {
+	s := `![alt](src.png "width=300")`
+	assertRoundTrip(t, s, s)
+	assertStable(t, s)
+}
+
+// goldmark hands a title back with the source's backslash escapes
+// intact, so the writer must not add a second escaping layer.
+func TestGM_TitleQuotesAreEscaped(t *testing.T) {
+	s := `[a](u "say \"hi\"")`
+	assertRoundTrip(t, s, s)
+	assertStable(t, s)
+}
+
+func TestGM_SingleQuotedTitleBecomesDoubleQuoted(t *testing.T) {
+	assertRoundTrip(t, "[a](u 't')", `[a](u "t")`)
+	assertStable(t, `[a](u "t")`)
+}
+
+func TestGM_LinkTitleIsKept(t *testing.T) {
+	s := `[a](https://x.test "T")`
+	assertRoundTrip(t, s, s)
+	assertStable(t, s)
+}
+
+func TestGM_ImageTitleInTableCellIsKept(t *testing.T) {
+	s := "| h |\n| --- |\n| ![](x.png \"width=30\") |"
+	assertRoundTrip(t, s, s)
+	assertStable(t, s)
+}
+
+// InsertImageBlock keeps creating images with no title: newImageEmbed's
+// signature is unchanged and the inserted embed carries no title attr,
+// so the writer emits ![alt](url) with no quotes.
+func TestGM_InsertedImageHasNoTitle(t *testing.T) {
+	e := NewEditorFromSource("e", "", MarkdownFlavor{})
+	defer e.Close()
+	e.SetEditable(true) // InsertImageBlock does nothing on a read-only editor
+	e.InsertImageBlock("u.png", "a")
+	if got := e.Source(); !strings.Contains(got, "![a](u.png)") || strings.Contains(got, `"`) {
+		t.Errorf("inserted image: got %q, want ![a](u.png) and no title quotes", got)
+	}
 }
