@@ -1,12 +1,30 @@
 package dispatch
 
 import (
+	"math"
 	"sort"
 	"time"
 
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/render"
 )
+
+// TouchSlop is the maximum movement, in logical pixels, a finger may make
+// before it has passed slop, measured as Chebyshev distance from its touch-down
+// point. It is a deliberately fixed hit-slop value
+// (docs/kb/theme-and-tokens.md "Deliberate exceptions"), scaled by
+// render.UIScale() through touchSlopPx.
+const TouchSlop = 8
+
+// touchSlopPx resolves TouchSlop into physical pixels the same way clickRadius
+// resolves doubleClickRadius.
+func touchSlopPx() int {
+	scaled := int(math.Round(TouchSlop * render.UIScale()))
+	if scaled < TouchSlop {
+		return TouchSlop
+	}
+	return scaled
+}
 
 // touchPointer holds the dispatcher's touch-pointer state: the previous
 // frame's touch set, the primary touch, its last position, the mouse position

@@ -20,6 +20,12 @@ const (
 	// clicks and double-clicks would be dropped on high-DPI displays.
 	doubleClickRadius = 5
 
+	// doubleTapRadius is the "same spot" allowance for touch double-taps, in
+	// LOGICAL pixels — read it through doubleTapRadiusPx(), never raw. It
+	// scales with render.UIScale() like doubleClickRadius and is a deliberately
+	// fixed hit-slop value (docs/kb/theme-and-tokens.md "Deliberate exceptions").
+	doubleTapRadius = 24
+
 	// Held-key repeat thresholds. Tuned to feel like a desktop OS at the
 	// default Ebiten 60 TPS: ~500ms initial delay before repeats start,
 	// then ~30Hz while the key stays down.
@@ -446,6 +452,7 @@ func (d *Dispatcher) handleMouseUp(root core.Widget, btn core.MouseButton, curso
 
 func (d *Dispatcher) handleMouseUpKind(root core.Widget, btn core.MouseButton, cursor render.ScreenPoint, mods core.Modifiers, when time.Time, pointer core.PointerKind) {
 	downTarget := d.downTargets[btn]
+	pressPointer := d.downPointer[btn]
 	d.downTargets[btn] = nil
 	d.downPointer[btn] = core.PointerMouse
 
@@ -558,7 +565,7 @@ func (d *Dispatcher) handleMouseUpKind(root core.Widget, btn core.MouseButton, c
 	last := d.lastClicks[btn]
 	if !last.when.IsZero() &&
 		when.Sub(last.when) < doubleClickWindow &&
-		withinClickRadius(cursor, last.pos) {
+		withinDoubleClickRadius(cursor, last.pos, pressPointer) {
 		dblEv := &core.MouseEvent{ID: core.NextEventID(), Pos: render.Point(cursor), ScreenPos: render.Point(cursor), Button: btn, Modifiers: mods, Pointer: pointer, When: when}
 		for w := downTarget; w != nil; w = w.Parent() {
 			if cb := w.Base().OnDoubleClick; cb != nil {
@@ -613,12 +620,35 @@ func withinClickRadius(a, b render.ScreenPoint) bool {
 	return render.AbsInt(a.X-b.X) <= r && render.AbsInt(a.Y-b.Y) <= r
 }
 
+// withinDoubleClickRadius reports whether two screen points are close enough
+// to pair into a double-click: doubleTapRadiusPx for a touch press, clickRadius
+// for a mouse press.
+func withinDoubleClickRadius(a, b render.ScreenPoint, pointer core.PointerKind) bool {
+	r := clickRadius()
+	if pointer == core.PointerTouch {
+		r = doubleTapRadiusPx()
+	}
+	return render.AbsInt(a.X-b.X) <= r && render.AbsInt(a.Y-b.Y) <= r
+}
+
 // clickRadius resolves doubleClickRadius into the physical-pixel space the
 // cursor and widget bounds live in. See the constant's doc comment.
 func clickRadius() int {
 	scaled := int(math.Round(doubleClickRadius * render.UIScale()))
 	if scaled < doubleClickRadius {
 		return doubleClickRadius
+	}
+	return scaled
+}
+
+// doubleTapRadiusPx resolves doubleTapRadius into the physical-pixel space the
+// cursor and widget bounds live in. The touch double-tap allowance is a
+// deliberately fixed hit-slop value (docs/kb/theme-and-tokens.md "Deliberate
+// exceptions"), scaled the same way clickRadius scales doubleClickRadius.
+func doubleTapRadiusPx() int {
+	scaled := int(math.Round(doubleTapRadius * render.UIScale()))
+	if scaled < doubleTapRadius {
+		return doubleTapRadius
 	}
 	return scaled
 }
