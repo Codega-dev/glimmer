@@ -94,9 +94,9 @@ func TestMarkdownTable_MarkedHeaderAndLinkRoundTrip(t *testing.T) {
 	assertStable(t, src)
 }
 
-func TestMarkdownTable_EditedCellDegradesUntouchedCellsKeepMarks(t *testing.T) {
-	// The grid edits plain text: a committed cell serializes as plain,
-	// while cells the user never touched keep their markdown.
+func TestMarkdownTable_EditedCellKeepsUntouchedCellsMarks(t *testing.T) {
+	// An edit replaces the touched cell's source with the edit text;
+	// cells the user never touched keep their markdown bytes.
 	e := NewEditor("e", MarkdownFlavor{})
 	defer e.Close()
 	e.SetEditable(true)

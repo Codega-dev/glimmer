@@ -133,9 +133,9 @@ func TestDecodeGrid_PreMarksAttrDecodesAsPlain(t *testing.T) {
 }
 
 func TestTableEmbed_UndoRestoresCellMarks(t *testing.T) {
-	// A cell commit degrades the touched cell to plain; undo must bring
-	// the preserved markdown back (rebuildFromAttrs refreshes the md
-	// cache from the attr).
+	// A cell commit replaces the cell's source with the edit text; undo
+	// swaps the attr back and rebuildFromAttrs restores the parsed
+	// source, so the marks come back.
 	e := NewEditor("e", MarkdownFlavor{})
 	defer e.Close()
 	e.SetEditable(true)
