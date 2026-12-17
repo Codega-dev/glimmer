@@ -33,3 +33,47 @@ type GridCellEditor interface {
 	// copy writes to the clipboard.
 	GridValue() string
 }
+
+// labelGridCell adapts a *Label to GridCellEditor so the grid edits its
+// default Label cells through the same seam a custom cell uses.
+//
+// It is an adapter rather than methods on *Label because Button, Link
+// and Chat embed *Label: methods promoted to those embedders would make
+// their cells grid-editable too, and a control cell is not an editable
+// text cell.
+type labelGridCell struct{ *Label }
+
+func (c labelGridCell) BeginEdit()      { c.Label.BeginEdit() }
+func (c labelGridCell) IsEditing() bool { return c.Label.IsEditing() }
+func (c labelGridCell) CommitEdit()     { c.Label.CommitEdit() }
+func (c labelGridCell) CancelEdit()     { c.Label.CancelEdit() }
+
+// GridKey forwards exactly the six keys the grid used to hand to a
+// Label mid-edit (caret movement and deletion within the cell); every
+// other key — the grid's own Enter, Tab, Escape, cursor arrows, Ctrl+C
+// and Ctrl+V — is declined and stays with the grid.
+func (c labelGridCell) GridKey(ev *core.KeyEvent) bool {
+	switch ev.Key {
+	case core.KeyArrowLeft, core.KeyArrowRight, core.KeyBackspace, core.KeyDelete, core.KeyHome, core.KeyEnd:
+		if c.Label.OnKeyDown != nil {
+			c.Label.OnKeyDown(ev)
+		}
+		return true
+	}
+	return false
+}
+
+func (c labelGridCell) GridTextInput(r rune) {
+	if c.Label.OnTextInput != nil {
+		c.Label.OnTextInput(r)
+	}
+}
+
+// GridValue is the value grid copy writes: the raw edit value when one
+// is set, the display text otherwise.
+func (c labelGridCell) GridValue() string {
+	if c.Label.HasEditValue() {
+		return c.Label.EditValue()
+	}
+	return c.Label.Text
+}
