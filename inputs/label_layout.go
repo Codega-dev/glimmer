@@ -10,7 +10,8 @@ import (
 func (l *Label) Measure(c render.Constraints) render.Size {
 	if l.wrapActive() {
 		st := l.themedStyle()
-		lineH, measure, offsets := l.lineMetrics()
+		_, measure, offsets := l.lineMetrics()
+		lineH, _ := l.wrapLineHeight()
 		availW := 0
 		if c.MaxW > 0 {
 			availW = c.MaxW - st.Padding.Left - st.Padding.Right
