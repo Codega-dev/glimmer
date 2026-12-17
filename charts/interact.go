@@ -49,6 +49,12 @@ func (c *Chart) installInteraction() {
 		if ev.Entered {
 			return
 		}
+		// A finger cannot hover: under touch the leave arrives when the finger
+		// lifts, so the read-out a tap pinned stays until the next tap
+		// elsewhere instead of vanishing at once.
+		if !core.HoverAvailable() {
+			return
+		}
 		dirty := c.clearCrosshair()
 		if c.setArcHot(-1) {
 			dirty = true
@@ -103,6 +109,31 @@ func (c *Chart) installInteraction() {
 	c.OnClick = func(ev *core.MouseEvent) {
 		p := c.local(ev.Pos)
 		g := c.geometry()
+		// Under touch there is no hover to maintain the read-out or the hot
+		// states, so a tap applies the same updates the mouse-move path does
+		// at the tapped point. A tap where the crosshair finds nothing clears
+		// it, as moving there would.
+		if !core.HoverAvailable() {
+			dirty := false
+			if c.arcOnly() {
+				if c.updateArcHot(p.X, p.Y) {
+					dirty = true
+				}
+			} else {
+				if c.updateCrosshair(p.X, p.Y) {
+					dirty = true
+				}
+				if c.updateLegendHot(p.X, p.Y) {
+					dirty = true
+				}
+				if c.updateSankeyHot(p.X, p.Y) {
+					dirty = true
+				}
+			}
+			if dirty {
+				c.RepaintSelf()
+			}
+		}
 		if c.flowClickAt(g, p.X, p.Y) {
 			return
 		}
