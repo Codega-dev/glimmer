@@ -97,6 +97,40 @@ type imageEmbedFlavor interface {
 	newImageEmbed(url, alt string) *EmbedNode
 }
 
+// insertImageBlockAfter inserts an image paragraph at top-level index
+// blockIdx, parks the caret on the image, and returns the embed. nil when
+// the editor is read-only, the active flavor can't build image embeds, url
+// is empty, or the insert op fails.
+func (e *Editor) insertImageBlockAfter(blockIdx int, url, alt, title string) *EmbedNode {
+	if !e.editable || url == "" {
+		return nil
+	}
+	f, ok := e.Flavor.(imageEmbedFlavor)
+	if !ok {
+		return nil
+	}
+	embed := f.newImageEmbed(url, alt)
+	if title != "" {
+		embed.SetAttr("title", title)
+	}
+	para := NewParagraphNode()
+	para.AppendChild(embed)
+	if err := e.applyOp(&OpInsertNode{
+		ParentID: e.Doc.NodeID(),
+		Index:    blockIdx,
+		Inserted: para,
+		AuthorID: e.Author,
+		Stamp:    nextLamportTS(),
+	}); err != nil {
+		return nil
+	}
+	e.Selection = Range{
+		Anchor: Position{NodeID: embed.NodeID(), Offset: 0},
+		Focus:  Position{NodeID: embed.NodeID(), Offset: 0},
+	}
+	return embed
+}
+
 // InsertImageBlock inserts an image embed (![alt](url)) as its own block
 // immediately after the caret's top-level block, then parks the caret on
 // the image. No-op when the active flavor can't build image embeds or
@@ -104,10 +138,6 @@ type imageEmbedFlavor interface {
 // file-add from the explorer.
 func (e *Editor) InsertImageBlock(url, alt string) {
 	if !e.editable || url == "" {
-		return
-	}
-	f, ok := e.Flavor.(imageEmbedFlavor)
-	if !ok {
 		return
 	}
 	// Insert after the top-level block that contains the caret (the caret
@@ -119,22 +149,7 @@ func (e *Editor) InsertImageBlock(url, alt string) {
 			break
 		}
 	}
-	embed := f.newImageEmbed(url, alt)
-	para := NewParagraphNode()
-	para.AppendChild(embed)
-	if err := e.applyOp(&OpInsertNode{
-		ParentID: e.Doc.NodeID(),
-		Index:    idx,
-		Inserted: para,
-		AuthorID: e.Author,
-		Stamp:    nextLamportTS(),
-	}); err != nil {
-		return
-	}
-	e.Selection = Range{
-		Anchor: Position{NodeID: embed.NodeID(), Offset: 0},
-		Focus:  Position{NodeID: embed.NodeID(), Offset: 0},
-	}
+	e.insertImageBlockAfter(idx, url, alt, "")
 }
 
 // pasteClipboardImage stores an image pulled from the clipboard via the
