@@ -5,8 +5,8 @@ import (
 	"strings"
 
 	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/data"
 	"github.com/ricochet2200/glimmer/inputs"
-	"github.com/ricochet2200/glimmer/layout"
 	"github.com/ricochet2200/glimmer/theme"
 )
 
@@ -17,6 +17,7 @@ const (
 	metaPanelInvalidHead  = "These settings aren't valid YAML. Expand to fix."
 	metaPanelTOMLNote     = "These settings are TOML. Edit them as text."
 	metaPanelValueMaxLen  = 120
+	metaRecordLabelUnits  = 24
 )
 
 // MetaPanel is the properties panel of a document's front matter: a header
@@ -35,12 +36,26 @@ const (
 //   - Collapsed, with a block: the header summary line, built from the schema
 //     fields marked Summary as `Label “value”` joined with " · ", with
 //     "No <label> *" for a required one that is missing.
-//   - Expanded: the form view by default (the schema-driven form fills the
-//     form area; until then the area lists the keys as read-only rows), or the
-//     YAML view, a text field of the block. Keys of read-only schema fields
-//     (a signature log, say) never appear in that text: they are rows of label
-//     and value under it, and survive every edit byte for byte. Emptying
-//     the text removes the block unless such a key remains.
+//   - Expanded: the form view by default, or the YAML view, a text field of
+//     the block. The form has one control per schema field, by type (text,
+//     longtext, number, switch, date, person, tags, choice), in a grid that
+//     is two columns where the width allows and one where it does not; a
+//     Wide field spans the row. Each control writes only its own key, through
+//     one metadata op, so every other byte of the block stays as it was. A
+//     key the file spells by an alias is edited under that alias. A field
+//     that applies only in some contexts (AppliesTo, SetContext) or belongs
+//     to a feature group (SetGroupsInUse) is on the form only there. A
+//     YAMLOnly field, and any key the schema does not name, has no control;
+//     the "Edit as YAML" button's tooltip lists them. Read-only fields show
+//     their value in a read-only control, and record fields as rows of label
+//     and value under the form. Keys of read-only fields never appear in the
+//     YAML text, and survive every edit byte for byte. Emptying the text
+//     removes the block unless such a key remains.
+//   - Errors: each control shows the problem MetaValidator finds for its
+//     key (a required field marked with an asterisk, a value of the wrong
+//     type). They are held back while focus is inside the panel and show
+//     when it leaves; Validate (so inputs.ValidateAll) shows them at once and
+//     opens a collapsed panel. An error clears with the edit that fixes it.
 //   - Invalid YAML, or a TOML block: the summary reads "These settings aren't
 //     valid YAML. Expand to fix." in the Error colour; expanded, the YAML view
 //     replaces the form and shows the whole raw text under the parser's
@@ -56,6 +71,8 @@ const (
 // dropped; then the panel is in the fallback above until it parses again.
 //
 // **invariant:** the panel never edits the document except through the bound Editor's metadata methods.
+// **invariant:** a form control writes only the key it shows (under the spelling the file uses), and only when the editor is editable and the block parses.
+// **invariant:** a control is never overwritten from the document by the change its own edit caused, so half-typed text survives.
 // **invariant:** a key of a read-only field is never part of the YAML text while the block parses, and survives every YAML edit unchanged.
 // **invariant:** the YAML text is replaced from the document only when the change did not come from the panel's own edit, so typing is never interrupted.
 // **invariant:** with no bound editor the panel shows the title and no controls beyond it.
@@ -88,6 +105,17 @@ type MetaPanel struct {
 	pushing bool
 	// editable is the editor state the panel was last synced with.
 	editable bool
+
+	// The form: its controls and the grid holding them, rebuilt when the
+	// schema, context, feature groups or people change.
+	controls  []*metaControl
+	formHost  *inputs.Container
+	formDirty bool
+	groups    map[string]bool
+	people    data.QuerySource[string]
+	// inside is whether focus was in the panel at the last Update, and
+	// forced that Validate asked for every error to show.
+	inside, forced bool
 
 	head, rows                     *inputs.Container
 	chevron, toggle                *inputs.Button
@@ -190,6 +218,7 @@ func (p *MetaPanel) Bind(ed *Editor) {
 // SetSchema sets the host's description of the keys it knows.
 func (p *MetaPanel) SetSchema(s MetaSchema) {
 	p.schema = cloneMetaSchema(s)
+	p.formDirty = true
 	p.sync(true)
 }
 
@@ -197,6 +226,7 @@ func (p *MetaPanel) SetSchema(s MetaSchema) {
 // field that does not apply in any of them is ignored.
 func (p *MetaPanel) SetContext(contexts ...string) {
 	p.contexts = append([]string(nil), contexts...)
+	p.formDirty = true
 	p.sync(true)
 }
 
@@ -263,6 +293,10 @@ func (p *MetaPanel) Update() {
 	if p.ed != nil && p.ed.metaEditable() != p.editable {
 		p.sync(true)
 	}
+	if in := p.focusInside(); in != p.inside {
+		p.inside = in
+		p.refreshErrors()
+	}
 }
 
 // createBlock is the chip's action: create the block from the template and
@@ -291,7 +325,7 @@ func (p *MetaPanel) meta() *Meta {
 func (p *MetaPanel) readOnlyKeys(m *Meta) []string {
 	var keys []string
 	for _, k := range m.Keys() {
-		if f, ok := p.schema.Field(k); ok && f.ReadOnly && f.AppliesIn(p.contexts...) {
+		if f, ok := p.schema.Field(k); ok && (f.ReadOnly || f.Type == MetaFieldRecord) && f.AppliesIn(p.contexts...) {
 			keys = append(keys, k)
 		}
 	}
@@ -428,52 +462,8 @@ func (p *MetaPanel) sync(resetText bool) {
 		}
 	}
 
-	p.rebuildRows(m, open && !invalid)
+	p.rebuildRows(m, open && !invalid, resetText)
 	p.Repaint()
-}
-
-// rebuildRows is the form area. It lists keys as read-only label and value
-// rows: every key in the form view (the place the schema-driven form
-// replaces), only the read-only records in the YAML view.
-func (p *MetaPanel) rebuildRows(m *Meta, show bool) {
-	for _, c := range append([]core.Widget(nil), p.rows.Children()...) {
-		p.rows.RemoveChild(c)
-	}
-	var keys []string
-	if show {
-		if p.yamlView {
-			keys = p.readOnlyKeys(m)
-		} else {
-			keys = m.Keys()
-		}
-	}
-	p.rows.SetVisible(len(keys) > 0)
-	gap := theme.Active().Tokens.Space(theme.GapUnitDefault)
-	for i, k := range keys {
-		label := k
-		if f, ok := p.schema.Field(k); ok && f.Label != "" {
-			label = f.Label
-		}
-		v, _ := m.Get(k)
-		row := inputs.NewContainer(p.ID() + "-row-" + strconv.Itoa(i))
-		row.SetVariant(theme.ContainerPlain)
-		row.SetStretch(1, 0)
-		row.SetLayout(layout.NewHorizontalLayout(gap))
-		name := inputs.NewLabel(row.ID()+"-name", label)
-		name.Typography = theme.UITextStyleLabel
-		name.TextColor = theme.ColorValue{Token: "OnSurfaceVariant"}
-		name.SetMinSize(theme.Active().Tokens.Space(24), 0)
-		val := inputs.NewLabel(row.ID()+"-value", metaDisplay(v))
-		val.Typography = theme.UITextStyleBody
-		val.TextColor = theme.ColorValue{Token: "OnSurface"}
-		val.Truncate = inputs.TruncateEllipsis
-		val.Align = inputs.TextAlignLeft
-		val.SetStretch(1, 0)
-		val.SetMinSize(0, 0)
-		row.AddChild(name)
-		row.AddChild(val)
-		p.rows.AddChild(row)
-	}
 }
 
 // summaryOf builds the collapsed header line from the Summary fields.
