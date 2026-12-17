@@ -48,6 +48,10 @@ What normalization does:
 - A link is written as one span with its marks, code and inline HTML inside
   the brackets: emphasis around a whole link moves inside it, and adjacent
   links to the same destination and title merge into one.
+- A link whose text equals its absolute destination (or `mailto:` plus an
+  email text) is written `<…>`. A bare email or URL autolink is written
+  `<…>`, `www.` autolinks keep their text (`[www.x.test](http://www.x.test)`),
+  and relative links keep the bracket form (`[page](page)`).
 - Single-quoted and parenthesised titles become double-quoted, and titles
   are otherwise kept as written. A host may read `width=N` from an image
   title when it draws the image (glimmer does not).
