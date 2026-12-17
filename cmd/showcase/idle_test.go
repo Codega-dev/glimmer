@@ -11,7 +11,7 @@ import (
 // input: after the first draw the frame must be skipped (an idle window does
 // no work), so at most 3 frames are painted (first draw plus settling).
 func TestShowcaseGoesIdle(t *testing.T) {
-	mw := mainwindow.NewMainWindow(buildRoot())
+	mw := mainwindow.NewMainWindow(buildRoot(t.TempDir()))
 	const w, h = 900, 700
 	screen := ebiten.NewImage(w, h)
 	for frame := 0; frame < 120; frame++ {
