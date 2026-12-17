@@ -139,7 +139,7 @@ var (
 	}
 	typographyOptions = []catalog.FieldOption{
 		{Value: theme.UITextStyleInherit, Label: "Inherit"},
-		{Value: theme.UITextStyleDisplay, Label: "Display"},
+		{Value: theme.UITextStyleDisplaySmall, Label: "Display Small"},
 		{Value: theme.UITextStyleHeadline, Label: "Headline"},
 		{Value: theme.UITextStyleTitle, Label: "Title"},
 		{Value: theme.UITextStyleSubtitle, Label: "Subtitle"},
