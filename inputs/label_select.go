@@ -275,7 +275,12 @@ func (l *Label) drawSelectionHighlight(layer canvas.Surface, st *render.Style, v
 // overwrites OnKeyDown and OnFocus for the duration of the edit; exitEdit
 // restores them via a second call to this method.
 func (l *Label) wireSelectionHandlers() {
+	// Selection handlers now own these slots; any earlier non-Selectable
+	// link-only wrappers are superseded.
+	l.linkHandlersOwned = false
 	l.OnMouseDown = func(ev *core.MouseEvent) {
+		l.syncLinkRuns()
+		l.handleLinkMouseDown(ev)
 		// Ignore right-click, middle-click, and clicks during edit mode.
 		if ev.Button != core.MouseButtonLeft || l.editing {
 			return
@@ -309,9 +314,11 @@ func (l *Label) wireSelectionHandlers() {
 		l.Repaint()
 	}
 	l.OnMouseUp = func(ev *core.MouseEvent) {
+		l.syncLinkRuns()
 		if ev.Button == core.MouseButtonLeft {
 			l.selDragging = false
 		}
+		l.handleLinkMouseUp(ev)
 	}
 	l.OnKeyDown = func(ev *core.KeyEvent) {
 		if !ev.Modifiers.Has(core.ModCtrl) {
