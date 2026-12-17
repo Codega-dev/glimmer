@@ -53,8 +53,10 @@ type tableEmbedRenderer struct {
 	// 0 (pre-layout) reports the natural width.
 	maxW int
 
-	// OnCommit, when set, is invoked with a fresh "grid" attr snapshot each
-	// time the table's data changes (cell commit, row append, cell clear).
+	// OnCommit, when set, is invoked with a fresh "grid" attr snapshot
+	// whenever the table's data really changes (cell commit, row append,
+	// cell clear); an announcement that leaves the grid data where it was
+	// never fires it, so an unchanged edit records no op.
 	// Editor.Children wires it to SetEmbedAttr so a commit becomes one
 	// OpSetAttr on the doc.
 	OnCommit func(grid map[string]any)
@@ -63,6 +65,12 @@ type tableEmbedRenderer struct {
 	// (undo/redo/dataset reload): the wholesale reload publishes too, but
 	// it must not commit a snapshot back over the attr being restored.
 	syncing bool
+
+	// committed is the grid data the renderer last committed through
+	// OnCommit, or rebuilt from. The rows-changed hook compares a fresh
+	// snapshot against it, so an unchanged edit records no op and a
+	// gesture that announces its edit twice records exactly one.
+	committed gridSnapshot
 
 	// sources is the renderer's authority on each cell's durable value:
 	// one entry per body row (by RowKey), one source string per column
@@ -127,15 +135,26 @@ func newTableEmbedRenderer() *tableEmbedRenderer {
 	r.table.SubscribeDesignerCellEdited(func(ev inputs.DesignerCellEditedEvent) {
 		r.table.Mutator.UpdateCell(ev.Node, ev.Col, ev.Text)
 	})
-	// Every grid-data change publishes through SubscribeRowsChanged; turn it
-	// into a fresh whole-grid attr snapshot for the host.
+	// Every grid-data change publishes through SubscribeRowsChanged; turn
+	// it into a fresh whole-grid attr snapshot for the host — but only
+	// when the data differs from what was last committed or rebuilt.
+	// Grid paste and clear announce the same edit twice (the row refresh
+	// publishes, then the grid announces the change itself), and an
+	// unchanged edit re-announces what is already stored; each gesture
+	// must record one op and an unchanged edit none.
 	r.table.SubscribeRowsChanged(func(inputs.RowsChanged) {
 		if r.syncing {
 			return
 		}
-		if r.OnCommit != nil {
-			r.OnCommit(encodeGrid(r.snapshot()))
+		snap := r.snapshot()
+		if gridEqual(r.committed, snap) {
+			return
 		}
+		if r.OnCommit == nil {
+			return
+		}
+		r.committed = snap
+		r.OnCommit(encodeGrid(snap))
 	})
 	// "+ Add row" / "+ Add column" affordances — the Tree renders them with
 	// host subscribers present and publishes on click.
@@ -281,6 +300,9 @@ func (r *tableEmbedRenderer) rebuildFromAttrs(m map[string]any) {
 	r.table.SetColumns(columns)
 	r.src.Items = items
 	r.src.Reload()
+	// The rebuilt state is the baseline the commit hook compares against:
+	// the attr the doc holds now is what the renderer shows.
+	r.committed = r.snapshot()
 }
 
 // snapshot reads the table's current columns/rows back into a gridSnapshot —
@@ -686,14 +708,15 @@ func toAnySlice(v any) []any {
 
 // gridEqual reports whether two decoded grids hold the same data: each
 // cell's source (md) — plain is derived from the source, so it never adds
-// a difference. Explicit slice comparison rather than reflect.DeepEqual —
-// glimmer is a TinyGo/wasm candidate and avoids runtime reflect (enforced
-// by the conformance suite).
+// a difference — and the column alignments. Explicit slice comparison
+// rather than reflect.DeepEqual — glimmer is a TinyGo/wasm candidate and
+// avoids runtime reflect (enforced by the conformance suite).
 func gridEqual(a, b gridSnapshot) bool {
 	eqCell := func(x, y gridCell) bool { return x.md == y.md }
 	eqRow := func(x, y []gridCell) bool { return slices.EqualFunc(x, y, eqCell) }
 	return slices.EqualFunc(a.headers, b.headers, eqCell) &&
-		slices.EqualFunc(a.rows, b.rows, eqRow)
+		slices.EqualFunc(a.rows, b.rows, eqRow) &&
+		slices.Equal(a.aligns, b.aligns)
 }
 
 // tableEmbedOf returns the tableEmbedRenderer when block is a paragraph whose
