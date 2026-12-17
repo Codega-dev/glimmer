@@ -427,7 +427,8 @@ type Tokens struct {
 // buttons, menus, notifications). Inspired by MUI v2 / Material Design 2 which
 // uses a pragmatic, flat hierarchy optimized for interface chrome.
 // Inherit (the zero value) means "no override — use the field's regular UI text rendering."
-// The scale runs Display Small (big dashboard numbers), Headline (page
+// The scale runs Display Large and Display Medium (hero and section headings
+// on display pages), Display Small (big dashboard numbers), Headline (page
 // titles, headline values), Title (dialogs, section headers), then the smaller
 // roles.
 // Values are persisted in glimmer files and saved themes, so a new role is
@@ -474,6 +475,15 @@ const (
 	// UITextStyleStrong is emphasised text at Body size, such as totals and
 	// the strong part of a line (Rem 0.875, weight 700).
 	UITextStyleStrong
+	// UITextStyleDisplayLarge is for a display page's hero heading (Rem 4.0,
+	// weight 300; FontSize 72 at the default base (54 px em)). Appended after
+	// Strong so every older value keeps its number: glimmer files and saved
+	// themes store these values. Owner decision, 2026-12-17.
+	UITextStyleDisplayLarge
+	// UITextStyleDisplayMedium is for section headings on a display page
+	// (Rem 3.125, weight 300; FontSize 56 at the default base (42 px em)).
+	// Owner decision, 2026-12-17.
+	UITextStyleDisplayMedium
 	uiTextStyleVariantCount
 )
 
@@ -517,6 +527,8 @@ type UITextStyleOption struct {
 func UITextStyleVariants() []UITextStyleOption {
 	return []UITextStyleOption{
 		{UITextStyleInherit, "Inherit"},
+		{UITextStyleDisplayLarge, "Display Large"},
+		{UITextStyleDisplayMedium, "Display Medium"},
 		{UITextStyleDisplaySmall, "Display Small"},
 		{UITextStyleHeadline, "Headline"},
 		{UITextStyleTitle, "Title"},
