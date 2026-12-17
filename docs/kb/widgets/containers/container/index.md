@@ -34,6 +34,26 @@ default 0), and it is promoted to widgets that embed `*Container` — a frosted
 catalog offers it in the designer; the Filled variant's inspector lists it
 beside Elevation and Fill.
 
+## FillGradient
+
+`FillGradient` is a token-bound linear gradient fill (`theme.GradientValue`):
+a CSS-convention `Angle` (0 = to top, 90 = to right, 180 = to bottom) and
+ordered stops, each a colour at an `Offset` with an optional `Opacity`
+(`Opacity` 0 means opaque; `theme.OpacityTransparent` is the smallest stored
+value and resolves to alpha 0). With **two or more stops** it paints instead of
+`Fill`, resolved against the active theme's tokens on every draw so a
+token-bound stop follows a theme switch or live edit. Border, elevation, the
+corner shape and `Frost` (which still paints first, under the gradient) all
+apply as usual. With **fewer than two stops** the gradient is ignored and the
+Container paints exactly as it does today; `EffectiveFill` keeps returning the
+solid fill.
+
+The field is a Container style slot (the catalog's Style list, a gradient,
+default the zero value), and it is promoted to widgets that embed `*Container`
+— a `Card` with a gradient wears it through the embedded field. Only
+Container's catalog offers it in the designer; the Filled and Outlined
+variants' inspectors list it beside Fill.
+
 ## Filling a container at runtime
 
 Three idioms cover every case where what a Container holds is decided while
