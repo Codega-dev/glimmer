@@ -116,7 +116,7 @@ insertDefaults: {"component": "inputs/combobox"}
 
 The body is line-oriented `key: value`; `#` starts a comment; unknown keys are
 preserved rather than dropped, so a newer document degrades gracefully in an older
-renderer. `example.com/omnitable` is the single shared parser — a host wiki and
+renderer. `example.com/omni/omnitable` is the single shared parser — a host wiki and
 the MCP server both use it, which is what keeps the two surfaces from drifting.
 
 `query: table` with a `table:` key is the current form. Earlier documents used
@@ -197,7 +197,7 @@ func (e *Editor) Source() string {
 
 - `editors` — `MarkdownFlavor` (the parser) and `serializeGLFM` (the canonical
   writer); the round-trip tests are this page's ground truth.
-- `example.com/omnitable` — the shared omni-table fence parser.
+- `example.com/omni/omnitable` — the shared omni-table fence parser.
 - The omni **search plugin** — the only producer of sources sections and code
   citations.
 - The omni **wiki plugin** — front matter and page serving.
