@@ -149,6 +149,21 @@ Tab moves focus to the next `Focusable` widget in tree order, and Shift+Tab to t
 previous, both wrapping around — unless a widget consumes the Tab itself (a
 multi-line editor that wants Tab for indentation).
 
+## The primary modifier
+
+The platform's primary key is Cmd on macOS and Ctrl everywhere else, decided by
+`core.CurrentPlatform()`. On a Mac, Ctrl is left to macOS's own text keys. A
+binding names this key with `core.ModPrimary`, which is a binding-only bit:
+the dispatcher never sets it on an event, and an event is compared with a
+binding through `core.Modifiers.Matches`, never `Has(core.ModPrimary)`. Tests
+pin the platform with `core.SetPlatformForTest`; packages whose tests drive
+Ctrl chords pin `core.PlatformOther` in a `TestMain`.
+
+Cmd+Q, Cmd+W, Cmd+H, Cmd+M, Cmd+T and Cmd+N belong to macOS or the browser
+(quit, close window or tab, hide, minimise, new tab, new window), and
+Cmd+Space and Cmd+Tab belong to macOS. None of them reaches the page or the
+app, and no glimmer binding uses them.
+
 ## Action shortcuts
 
 `dispatch.SetActions(reg)` wires the registry's chords into the single
