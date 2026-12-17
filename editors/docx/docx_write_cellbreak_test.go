@@ -20,10 +20,10 @@ func cellRunSeq(t *testing.T, doc string) [][]string {
 	inText := false
 	for {
 		tok, err := dec.Token()
-		if err == io.EOF {
-			return cells
-		}
 		if err != nil {
+			if err == io.EOF {
+				break
+			}
 			t.Fatalf("parse word/document.xml: %v", err)
 		}
 		switch el := tok.(type) {
