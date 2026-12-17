@@ -126,5 +126,50 @@ func All() []Shot {
 				return root
 			},
 		},
+		{
+			Name: "container-gradient-fill", W: 200, H: 120,
+			Desc:   "Filled container with a three-stop 45 degree FillGradient bound to Primary, Surface and SurfaceHigh.",
+			Expect: "A diagonal gradient through Primary, Surface and SurfaceHigh paints the whole rounded card instead of a solid Fill.",
+			Make: func() core.Widget {
+				c := inputs.NewContainer("c-grad")
+				c.SetVariant(theme.ContainerFilled)
+				c.FillGradient = theme.GradientValue{
+					Angle: 45,
+					Stops: []theme.GradientStopValue{
+						{Offset: 0, Color: theme.TokenColor(theme.ColorPrimary)},
+						{Offset: 0.5, Color: theme.TokenColor(theme.ColorSurface)},
+						{Offset: 1, Color: theme.TokenColor(theme.ColorSurfaceHigh)},
+					},
+				}
+				c.SetMinSize(168, 88)
+				return c
+			},
+		},
+		{
+			Name: "container-edge-fade", W: 240, H: 140,
+			Desc:   "Stack of a wrapped Label paragraph under an Inert stretched Plain Container whose FillGradient fades Surface from opaque to transparent.",
+			Expect: "The paragraph's trailing edge fades into Surface; the Inert fade layer does not interrupt the text beneath it.",
+			Make: func() core.Widget {
+				root := inputs.NewContainer("c-fade-root")
+				root.SetVariant(theme.ContainerPlain)
+				root.SetLayout(layout.NewStackLayout())
+				root.SetMinSize(216, 104)
+				para := inputs.NewLabel("c-fade-para", "A paragraph of body text laid under a stretched fade layer: its trailing edge transitions smoothly into the surface tone while the leading text stays fully legible and the inert overlay leaves it untouched.")
+				para.Wrap = true
+				root.AddChild(para)
+				fade := inputs.NewContainer("c-fade")
+				fade.SetVariant(theme.ContainerPlain)
+				fade.Base().Inert = true
+				fade.FillGradient = theme.GradientValue{
+					Angle: 90,
+					Stops: []theme.GradientStopValue{
+						{Offset: 0, Color: theme.TokenColor(theme.ColorSurface), Opacity: 1},
+						{Offset: 1, Color: theme.TokenColor(theme.ColorSurface), Opacity: theme.OpacityTransparent},
+					},
+				}
+				root.AddChild(fade)
+				return root
+			},
+		},
 	}
 }
