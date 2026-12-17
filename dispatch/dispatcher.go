@@ -60,7 +60,9 @@ type Dispatcher struct {
 	cursorValid  bool
 	downTargets  [3]core.Widget
 	downPos      [3]render.ScreenPoint
+	downPointer  [3]core.PointerKind
 	lastClicks   [3]clickRecord
+	pointer      touchPointer
 	// Layer slots wired by mainwindow. Nil until attached — callers that
 	// fire before MainWindow is created get no-op behaviour (same as the
 	// globalDispatcher == nil guard that existed before the split).
