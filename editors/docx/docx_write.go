@@ -723,6 +723,12 @@ func runsOfMarkdown(md string) []docxRun {
 	for _, block := range doc.Children() {
 		for _, leaf := range editors.LeavesInOrder(block) {
 			if eb, ok := leaf.(*editors.EmbedNode); ok {
+				// A cell's <br> is a Word line break, not text: keep-inline-html
+				// would otherwise carry the tag's literal form into Word.
+				if editors.IsTableCellBreak(leaf) {
+					out = append(out, docxRun{brk: true})
+					continue
+				}
 				if eb.Kind() == "image" {
 					url, _ := eb.Attr("url").(string)
 					alt, _ := eb.Attr("alt").(string)
