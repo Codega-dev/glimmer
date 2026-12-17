@@ -20,6 +20,12 @@ const (
 	// clicks and double-clicks would be dropped on high-DPI displays.
 	doubleClickRadius = 5
 
+	// doubleTapRadius is the "same spot" allowance for touch double-taps, in
+	// LOGICAL pixels — read it through doubleTapRadiusPx(), never raw. It
+	// scales with render.UIScale() like doubleClickRadius and is a deliberately
+	// fixed hit-slop value (docs/kb/theme-and-tokens.md "Deliberate exceptions").
+	doubleTapRadius = 24
+
 	// Held-key repeat thresholds. Tuned to feel like a desktop OS at the
 	// default Ebiten 60 TPS: ~500ms initial delay before repeats start,
 	// then ~30Hz while the key stays down.
@@ -60,7 +66,9 @@ type Dispatcher struct {
 	cursorValid  bool
 	downTargets  [3]core.Widget
 	downPos      [3]render.ScreenPoint
+	downPointer  [3]core.PointerKind
 	lastClicks   [3]clickRecord
+	pointer      touchPointer
 	// Layer slots wired by mainwindow. Nil until attached — callers that
 	// fire before MainWindow is created get no-op behaviour (same as the
 	// globalDispatcher == nil guard that existed before the split).
@@ -209,9 +217,12 @@ func (d *Dispatcher) DispatchFrame(root core.Widget) {
 		return
 	}
 	when := time.Now()
-	cx, cy := input.CursorPosition()
-	cursor := render.ScreenPoint{X: cx, Y: cy}
+	mx, my := input.CursorPosition()
+	rawMouse := render.ScreenPoint{X: mx, Y: my}
 	mods := readModifiers()
+	touches := input.AppendTouches(nil)
+	pf := d.pointer.resolveFrame(rawMouse, touches)
+	cursor := pf.cursor
 
 	// Input is a frame change in itself: hover highlights, drag ghosts and
 	// pointer-tracking widgets paint from it, so a frame with input is never
@@ -219,9 +230,32 @@ func (d *Dispatcher) DispatchFrame(root core.Widget) {
 	if !d.cursorValid || cursor != d.lastCursor {
 		core.MarkFrameDirty()
 	}
-	d.updateHover(root, cursor, when)
-	d.dispatchMouseMove(root, cursor, when)
-	d.dispatchMouseButtons(root, cursor, mods, when)
+
+	if pf.touchDriven {
+		if d.pointer.primaryDown {
+			d.updateHoverKind(root, cursor, when, pf.kind)
+		}
+		if pf.touchMove {
+			d.dispatchMouseMoveKind(root, cursor, when, pf.kind)
+		}
+		d.dispatchMouseButtons(root, pf, mods, when)
+		if pf.touchRelease && !d.pointer.primaryDown {
+			d.clearHover(pf.releasePos, when, core.PointerTouch)
+		}
+		d.dispatchWheel(cursor, when)
+		d.dispatchKeyboard(root, mods, when)
+		d.lastCursor = cursor
+		d.cursorValid = true
+		return
+	}
+
+	if pf.present {
+		d.updateHoverKind(root, cursor, when, core.PointerMouse)
+		if !pf.mouseReacquired {
+			d.dispatchMouseMoveKind(root, cursor, when, core.PointerMouse)
+		}
+	}
+	d.dispatchMouseButtons(root, pf, mods, when)
 	d.dispatchWheel(cursor, when)
 	d.dispatchKeyboard(root, mods, when)
 
@@ -230,6 +264,10 @@ func (d *Dispatcher) DispatchFrame(root core.Widget) {
 }
 
 func (d *Dispatcher) updateHover(root core.Widget, cursor render.ScreenPoint, when time.Time) {
+	d.updateHoverKind(root, cursor, when, core.PointerMouse)
+}
+
+func (d *Dispatcher) updateHoverKind(root core.Widget, cursor render.ScreenPoint, when time.Time, pointer core.PointerKind) {
 	hoverTarget := d.capturedOrHitTest(root, cursor)
 	if d.hoverTarget == hoverTarget {
 		return
@@ -237,18 +275,36 @@ func (d *Dispatcher) updateHover(root core.Widget, cursor render.ScreenPoint, wh
 	core.MarkFrameDirty()
 	if d.hoverTarget != nil {
 		if cb := d.hoverTarget.Base().OnHover; cb != nil {
-			cb(&core.HoverEvent{ID: core.NextEventID(), Entered: false, Pos: cursorInWidgetSpace(d.hoverTarget, cursor), When: when})
+			cb(&core.HoverEvent{ID: core.NextEventID(), Entered: false, Pos: cursorInWidgetSpace(d.hoverTarget, cursor), Pointer: pointer, When: when})
 		}
 	}
 	if hoverTarget != nil {
 		if cb := hoverTarget.Base().OnHover; cb != nil {
-			cb(&core.HoverEvent{ID: core.NextEventID(), Entered: true, Pos: cursorInWidgetSpace(hoverTarget, cursor), When: when})
+			cb(&core.HoverEvent{ID: core.NextEventID(), Entered: true, Pos: cursorInWidgetSpace(hoverTarget, cursor), Pointer: pointer, When: when})
 		}
 	}
 	d.hoverTarget = hoverTarget
 }
 
+// clearHover clears the current hover target and notifies it that the pointer
+// left, used after the primary touch lifts or is cancelled.
+func (d *Dispatcher) clearHover(cursor render.ScreenPoint, when time.Time, pointer core.PointerKind) {
+	if d.hoverTarget == nil {
+		return
+	}
+	target := d.hoverTarget
+	d.hoverTarget = nil
+	core.MarkFrameDirty()
+	if cb := target.Base().OnHover; cb != nil {
+		cb(&core.HoverEvent{ID: core.NextEventID(), Entered: false, Pos: cursorInWidgetSpace(target, cursor), Pointer: pointer, When: when})
+	}
+}
+
 func (d *Dispatcher) dispatchMouseMove(root core.Widget, cursor render.ScreenPoint, when time.Time) {
+	d.dispatchMouseMoveKind(root, cursor, when, core.PointerMouse)
+}
+
+func (d *Dispatcher) dispatchMouseMoveKind(root core.Widget, cursor render.ScreenPoint, when time.Time, pointer core.PointerKind) {
 	if !d.cursorValid || cursor == d.lastCursor {
 		return
 	}
@@ -288,7 +344,8 @@ func (d *Dispatcher) dispatchMouseMove(root core.Widget, cursor render.ScreenPoi
 		ID:      core.NextEventID(),
 		Pos:     render.Point(cursor),
 		Delta:   render.Point{X: cursor.X - d.lastCursor.X, Y: cursor.Y - d.lastCursor.Y},
-		Buttons: readMouseButtonMask(),
+		Buttons: d.readMouseButtonMask(),
+		Pointer: pointer,
 		When:    when,
 	}
 	// Snapshot capture before dispatch — a handler can release it
@@ -306,20 +363,46 @@ func (d *Dispatcher) dispatchMouseMove(root core.Widget, cursor render.ScreenPoi
 	}
 }
 
-func (d *Dispatcher) dispatchMouseButtons(root core.Widget, cursor render.ScreenPoint, mods core.Modifiers, when time.Time) {
+func (d *Dispatcher) dispatchMouseButtons(root core.Widget, pf pointerFrame, mods core.Modifiers, when time.Time) {
 	for _, btn := range []core.MouseButton{core.MouseButtonLeft, core.MouseButtonRight, core.MouseButtonMiddle} {
-		if input.IsMouseButtonJustPressed(btn) {
-			core.MarkFrameDirty()
-			d.handleMouseDown(root, btn, cursor, mods, when)
+		if pf.droppedReleases.IsPressed(btn) {
+			d.downTargets[btn] = nil
+			d.downPos[btn] = render.ScreenPoint{}
+			d.downPointer[btn] = core.PointerMouse
 		}
-		if input.IsMouseButtonJustReleased(btn) {
+	}
+	if pf.touchRelease {
+		core.MarkFrameDirty()
+		if pf.touchCancel {
+			d.handleTouchCancel(root, pf.releasePos, mods, when)
+		} else {
+			d.handleMouseUpKind(root, core.MouseButtonLeft, pf.releasePos, mods, when, core.PointerTouch)
+		}
+	}
+	if pf.touchPress {
+		core.MarkFrameDirty()
+		d.handleMouseDownKind(root, core.MouseButtonLeft, pf.cursor, mods, when, core.PointerTouch)
+	}
+	if pf.suppressMouse {
+		return
+	}
+	for _, btn := range []core.MouseButton{core.MouseButtonLeft, core.MouseButtonRight, core.MouseButtonMiddle} {
+		if pf.mouseDownMask.IsPressed(btn) {
 			core.MarkFrameDirty()
-			d.handleMouseUp(root, btn, cursor, mods, when)
+			d.handleMouseDownKind(root, btn, pf.cursor, mods, when, core.PointerMouse)
+		}
+		if pf.mouseUpMask.IsPressed(btn) {
+			core.MarkFrameDirty()
+			d.handleMouseUpKind(root, btn, pf.cursor, mods, when, core.PointerMouse)
 		}
 	}
 }
 
 func (d *Dispatcher) handleMouseDown(root core.Widget, btn core.MouseButton, cursor render.ScreenPoint, mods core.Modifiers, when time.Time) {
+	d.handleMouseDownKind(root, btn, cursor, mods, when, core.PointerMouse)
+}
+
+func (d *Dispatcher) handleMouseDownKind(root core.Widget, btn core.MouseButton, cursor render.ScreenPoint, mods core.Modifiers, when time.Time, pointer core.PointerKind) {
 	// Click-outside-dismiss: any open popups that don't contain the
 	// cursor get closed before the rest of the dispatch sees the click.
 	// We deliberately do NOT consume the click — it still routes to its
@@ -334,13 +417,14 @@ func (d *Dispatcher) handleMouseDown(root core.Widget, btn core.MouseButton, cur
 	target := d.capturedOrHitTest(root, cursor)
 	d.downTargets[btn] = target
 	d.downPos[btn] = cursor
+	d.downPointer[btn] = pointer
 	if btn == core.MouseButtonLeft {
 		d.handleFocusOnClick(target)
 		// Runtime resize handle wins over drag-start and user handlers.
 		// If tryStartRuntimeResize captures, the drag-controller's
 		// onMouseDown is skipped so a press on the handle isn't also
 		// queued as a potential drag-source threshold-cross.
-		ev := &core.MouseEvent{ID: core.NextEventID(), Pos: render.Point(cursor), ScreenPos: render.Point(cursor), Button: btn, Modifiers: mods, When: when}
+		ev := &core.MouseEvent{ID: core.NextEventID(), Pos: render.Point(cursor), ScreenPos: render.Point(cursor), Button: btn, Modifiers: mods, Pointer: pointer, When: when}
 		if d.resizeLayer != nil && d.resizeLayer.TryStart(target, ev) {
 			return
 		}
@@ -352,7 +436,7 @@ func (d *Dispatcher) handleMouseDown(root core.Widget, btn core.MouseButton, cur
 		return
 	}
 	captureFloor := d.Captured()
-	ev := &core.MouseEvent{ID: core.NextEventID(), Pos: render.Point(cursor), ScreenPos: render.Point(cursor), Button: btn, Modifiers: mods, When: when}
+	ev := &core.MouseEvent{ID: core.NextEventID(), Pos: render.Point(cursor), ScreenPos: render.Point(cursor), Button: btn, Modifiers: mods, Pointer: pointer, When: when}
 	for w := target; w != nil; w = w.Parent() {
 		if cb := w.Base().OnMouseDown; cb != nil {
 			ev.Pos = cursorInWidgetSpace(w, cursor)
@@ -365,8 +449,14 @@ func (d *Dispatcher) handleMouseDown(root core.Widget, btn core.MouseButton, cur
 }
 
 func (d *Dispatcher) handleMouseUp(root core.Widget, btn core.MouseButton, cursor render.ScreenPoint, mods core.Modifiers, when time.Time) {
+	d.handleMouseUpKind(root, btn, cursor, mods, when, core.PointerMouse)
+}
+
+func (d *Dispatcher) handleMouseUpKind(root core.Widget, btn core.MouseButton, cursor render.ScreenPoint, mods core.Modifiers, when time.Time, pointer core.PointerKind) {
 	downTarget := d.downTargets[btn]
+	pressPointer := d.downPointer[btn]
 	d.downTargets[btn] = nil
+	d.downPointer[btn] = core.PointerMouse
 
 	// Runtime resize takes priority over drag-controller and click
 	// synthesis. Releasing the button always ends the drag — same shape
@@ -414,7 +504,7 @@ func (d *Dispatcher) handleMouseUp(root core.Widget, btn core.MouseButton, curso
 		}
 	}
 	if releaseTarget != nil {
-		ev := &core.MouseEvent{ID: core.NextEventID(), Pos: render.Point(cursor), ScreenPos: render.Point(cursor), Button: btn, Modifiers: mods, When: when}
+		ev := &core.MouseEvent{ID: core.NextEventID(), Pos: render.Point(cursor), ScreenPos: render.Point(cursor), Button: btn, Modifiers: mods, Pointer: pointer, When: when}
 		for w := releaseTarget; w != nil; w = w.Parent() {
 			if cb := w.Base().OnMouseUp; cb != nil {
 				ev.Pos = cursorInWidgetSpace(w, cursor)
@@ -441,7 +531,7 @@ func (d *Dispatcher) handleMouseUp(root core.Widget, btn core.MouseButton, curso
 	// to the normal OnClick. Both bubble; handlers can stop either chain
 	// independently by setting Handled.
 	if btn == core.MouseButtonRight {
-		ctxEv := &core.MouseEvent{ID: core.NextEventID(), Pos: render.Point(cursor), ScreenPos: render.Point(cursor), Button: btn, Modifiers: mods, When: when}
+		ctxEv := &core.MouseEvent{ID: core.NextEventID(), Pos: render.Point(cursor), ScreenPos: render.Point(cursor), Button: btn, Modifiers: mods, Pointer: pointer, When: when}
 		for w := downTarget; w != nil; w = w.Parent() {
 			if cb := w.Base().OnContextMenu; cb != nil {
 				ctxEv.Pos = cursorInWidgetSpace(w, cursor)
@@ -452,7 +542,7 @@ func (d *Dispatcher) handleMouseUp(root core.Widget, btn core.MouseButton, curso
 			}
 		}
 	}
-	clickEv := &core.MouseEvent{ID: core.NextEventID(), Pos: render.Point(cursor), ScreenPos: render.Point(cursor), Button: btn, Modifiers: mods, When: when}
+	clickEv := &core.MouseEvent{ID: core.NextEventID(), Pos: render.Point(cursor), ScreenPos: render.Point(cursor), Button: btn, Modifiers: mods, Pointer: pointer, When: when}
 	for w := downTarget; w != nil; w = w.Parent() {
 		if cb := w.Base().OnClick; cb != nil {
 			clickEv.Pos = cursorInWidgetSpace(w, cursor)
@@ -477,8 +567,8 @@ func (d *Dispatcher) handleMouseUp(root core.Widget, btn core.MouseButton, curso
 	last := d.lastClicks[btn]
 	if !last.when.IsZero() &&
 		when.Sub(last.when) < doubleClickWindow &&
-		withinClickRadius(cursor, last.pos) {
-		dblEv := &core.MouseEvent{ID: core.NextEventID(), Pos: render.Point(cursor), ScreenPos: render.Point(cursor), Button: btn, Modifiers: mods, When: when}
+		withinDoubleClickRadius(cursor, last.pos, pressPointer) {
+		dblEv := &core.MouseEvent{ID: core.NextEventID(), Pos: render.Point(cursor), ScreenPos: render.Point(cursor), Button: btn, Modifiers: mods, Pointer: pointer, When: when}
 		for w := downTarget; w != nil; w = w.Parent() {
 			if cb := w.Base().OnDoubleClick; cb != nil {
 				dblEv.Pos = cursorInWidgetSpace(w, cursor)
@@ -532,12 +622,35 @@ func withinClickRadius(a, b render.ScreenPoint) bool {
 	return render.AbsInt(a.X-b.X) <= r && render.AbsInt(a.Y-b.Y) <= r
 }
 
+// withinDoubleClickRadius reports whether two screen points are close enough
+// to pair into a double-click: doubleTapRadiusPx for a touch press, clickRadius
+// for a mouse press.
+func withinDoubleClickRadius(a, b render.ScreenPoint, pointer core.PointerKind) bool {
+	r := clickRadius()
+	if pointer == core.PointerTouch {
+		r = doubleTapRadiusPx()
+	}
+	return render.AbsInt(a.X-b.X) <= r && render.AbsInt(a.Y-b.Y) <= r
+}
+
 // clickRadius resolves doubleClickRadius into the physical-pixel space the
 // cursor and widget bounds live in. See the constant's doc comment.
 func clickRadius() int {
 	scaled := int(math.Round(doubleClickRadius * render.UIScale()))
 	if scaled < doubleClickRadius {
 		return doubleClickRadius
+	}
+	return scaled
+}
+
+// doubleTapRadiusPx resolves doubleTapRadius into the physical-pixel space the
+// cursor and widget bounds live in. The touch double-tap allowance is a
+// deliberately fixed hit-slop value (docs/kb/theme-and-tokens.md "Deliberate
+// exceptions"), scaled the same way clickRadius scales doubleClickRadius.
+func doubleTapRadiusPx() int {
+	scaled := int(math.Round(doubleTapRadius * render.UIScale()))
+	if scaled < doubleTapRadius {
+		return doubleTapRadius
 	}
 	return scaled
 }
@@ -947,16 +1060,18 @@ func readModifiers() core.Modifiers {
 	return m
 }
 
-func readMouseButtonMask() core.MouseButtonMask {
+func (d *Dispatcher) readMouseButtonMask() core.MouseButtonMask {
+	if d.pointer.primaryDown {
+		return core.MouseButtonMask(1) << uint(core.MouseButtonLeft)
+	}
 	var m core.MouseButtonMask
-	if input.IsMouseButtonPressed(core.MouseButtonLeft) {
-		m |= 1 << core.MouseButtonLeft
-	}
-	if input.IsMouseButtonPressed(core.MouseButtonRight) {
-		m |= 1 << core.MouseButtonRight
-	}
-	if input.IsMouseButtonPressed(core.MouseButtonMiddle) {
-		m |= 1 << core.MouseButtonMiddle
+	for i, b := range []core.MouseButton{core.MouseButtonLeft, core.MouseButtonRight, core.MouseButtonMiddle} {
+		if d.pointer.ignoredBtns[i] {
+			continue
+		}
+		if input.IsMouseButtonPressed(b) {
+			m |= core.MouseButtonMask(1) << uint(b)
+		}
 	}
 	return m
 }
