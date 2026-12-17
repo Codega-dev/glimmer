@@ -69,27 +69,30 @@ func chainFixture() *ChainedSource {
 	}
 }
 
+// pollSource polls s, as a bound widget does each frame, until ready holds.
+func pollSource(t *testing.T, s Poller, ready func() bool) {
+	t.Helper()
+	for end := time.Now().Add(5 * time.Second); !ready(); time.Sleep(time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("the source never delivered")
+		}
+		s.Poll()
+	}
+}
+
 // pageSync invokes Page and fails the test on unexpected errors. Page
-// dispatches Fetch on a worker goroutine, so this waits (bounded) for
-// done — the same wait any Tree does via Repaint/Poll.
+// dispatches Fetch on a worker goroutine, so this polls for done.
 func pageSync(t *testing.T, s *ChainedSource, parent RowKey, offset, limit int) Page {
 	t.Helper()
-	type result struct {
-		p   Page
-		err error
+	var got Page
+	var gerr error
+	done := false
+	s.Page(parent, offset, limit, func(p Page, err error) { got, gerr, done = p, err, true })
+	pollSource(t, s, func() bool { return done })
+	if gerr != nil {
+		t.Fatalf("Page(%q): unexpected error: %v", string(parent), gerr)
 	}
-	ch := make(chan result, 1)
-	s.Page(parent, offset, limit, func(p Page, err error) { ch <- result{p, err} })
-	select {
-	case r := <-ch:
-		if r.err != nil {
-			t.Fatalf("Page(%q): unexpected error: %v", string(parent), r.err)
-		}
-		return r.p
-	case <-time.After(5 * time.Second):
-		t.Fatalf("Page(%q): done never invoked", string(parent))
-		return Page{}
-	}
+	return got
 }
 
 // TestChainedSource_UsersGroupsRoles walks the full Settings-shaped
@@ -212,13 +215,9 @@ func TestChainedSource_FetchError(t *testing.T) {
 	}}}
 	var perr error
 	var got Page
-	done := make(chan struct{})
-	s.Page("", 0, 0, func(p Page, err error) { got, perr = p, err; close(done) })
-	select {
-	case <-done:
-	case <-time.After(5 * time.Second):
-		t.Fatal("FetchError: done never invoked")
-	}
+	done := false
+	s.Page("", 0, 0, func(p Page, err error) { got, perr, done = p, err, true })
+	pollSource(t, s, func() bool { return done })
 	if !errors.Is(perr, boom) {
 		t.Fatalf("want boom, got %v", perr)
 	}

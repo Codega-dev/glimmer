@@ -27,6 +27,10 @@ the parent row through `parent.Record` link fields. Each level also owns:
   the foreign key can be filled; `Update`/`Delete` receive the raw (unprefixed)
   key. A success publishes `ChangeInsert` (the new row), `ChangeUpdate`, or, for
   a delete, `ChangeReload` of the parent.
+- **Delivery.** `Fetch` runs on a worker goroutine, and a mutator may finish on
+  one. Both wait for `Poll`, which `Tree.Update` calls each frame, so nothing
+  touches the tree off the UI goroutine. Code that pages a `ChainedSource`
+  without a widget must call `Poll` itself.
 - **The read-only rule.** A level without the function refuses with
   `ErrLevelReadOnly`, and the source answers `CanInsertChild(parent)` false so
   the tree hides its Add affordance while the draft would land under that
