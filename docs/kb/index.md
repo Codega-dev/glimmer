@@ -43,6 +43,8 @@ This knowledge base is organized in three tiers. If you're new, read them in ord
 - **[Text units](text-units.md)** — how font sizes flow from `Rem` to painted
   pixels: `Rem × BaseFontSize`, the intended 16 → 12px mapping, and the UI
   role table.
+- **[Number format](number-format.md)** — `numfmt.Format`: the four kinds, the
+  grouped `Full` and short `Compact` forms, and the US-separators/USD decision.
 - **[Variants & styles](variants-and-styles.md)** — named variants and the
   fields-vs-style split.
 - **[Field conditions](field-conditions.md)** — any field chosen by an ordered
