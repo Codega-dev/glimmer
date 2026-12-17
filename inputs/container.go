@@ -1024,7 +1024,10 @@ func (c *Container) frostTarget() (image.Image, image.Rectangle, bool) {
 	if p := c.Parent(); p != nil {
 		kids := p.Children()
 		for i, k := range kids {
-			if k != core.Widget(c) {
+			// sameWidget, not pointer equality: an outer widget that embeds
+			// this Container (a Card) registers itself as the child, so the
+			// parent's children hold the outer value, not this one.
+			if !sameWidget(k, core.Widget(c)) {
 				continue
 			}
 			for j := i - 1; j >= 0; j-- {
