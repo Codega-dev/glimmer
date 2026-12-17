@@ -24,9 +24,8 @@ const MaxChainLevels = 4
 //     parent Row (Key "" plus nil Record at root) with [offset,
 //     offset+limit) and returns that window plus the parent's Total.
 //     limit == 0 means "all remaining from offset". Fetch runs on a worker
-//     goroutine inside Page — it may block on network round-trips — and
-//     done is invoked from that goroutine once it returns, which the
-//     PagedSource contract allows (Tree marshals via Repaint).
+//     goroutine inside Page, so it may block on network round-trips; its
+//     result waits for Poll.
 //   - Fetch MUST scope via parent.Record link fields (e.g.
 //     parent.Record["id"]), never parent.Key: ChainedSource prefixes Keys
 //     per level ("L1/…") so two levels never collide, and the prefix is
@@ -53,7 +52,8 @@ const MaxChainLevels = 4
 //     plus nil Record at root; Record carries the raw link fields, like
 //     Fetch) and cells keyed by field name; it returns the new row's raw
 //     key. Update and Delete receive the raw (unprefixed) key. They may
-//     complete asynchronously; done must be called exactly once.
+//     complete asynchronously, from any goroutine; done must be called
+//     exactly once.
 type ChainLevel struct {
 	Name      string
 	Columns   []string
@@ -89,15 +89,20 @@ var ErrLevelReadOnly = errors.New("inputs: chain level is read-only")
 // **invariant:** a write is dispatched to the level the target row (or the
 // new row's parent) belongs to; a level without the function is refused
 // with ErrLevelReadOnly and nothing is published.
+// **invariant:** done callbacks and Changes run on the UI goroutine: work that
+// finishes later is queued and delivered by Poll, which the bound widget calls
+// each frame. The Tree keeps its rows in plain maps, so a callback from a
+// worker would corrupt them.
 type ChainedSource struct {
 	Levels []ChainLevel
 	Cols   []TreeColumn
 
 	changes core.Publisher[Change]
 
-	mu    sync.Mutex
-	known map[RowKey]knownRow
-	keyOf func(*TreeNode) RowKey
+	mu      sync.Mutex
+	known   map[RowKey]knownRow
+	keyOf   func(*TreeNode) RowKey
+	pending []func() // finished work for Poll, in completion order
 }
 
 // knownRow remembers which level a returned key belongs to plus the raw
@@ -114,6 +119,53 @@ type knownRow struct {
 var _ DataSource = (*ChainedSource)(nil)
 var _ RowMutator = (*ChainedSource)(nil)
 var _ HierarchicalInserter = (*ChainedSource)(nil)
+var _ Poller = (*ChainedSource)(nil)
+
+// Poll delivers the pages and writes that finished since the last call. It
+// implements Poller; Tree.Update calls it on the UI goroutine.
+func (s *ChainedSource) Poll() {
+	s.mu.Lock()
+	pending := s.pending
+	s.pending = nil
+	s.mu.Unlock()
+	for _, fn := range pending {
+		fn()
+	}
+}
+
+// post queues fn for the next Poll. Safe from any goroutine.
+func (s *ChainedSource) post(fn func()) {
+	s.mu.Lock()
+	s.pending = append(s.pending, fn)
+	s.mu.Unlock()
+}
+
+// settle runs a level write and the apply step it finishes with. A write that
+// finished by the time start returns is applied here, on the caller's
+// goroutine, so an in-memory level stays synchronous; a later one waits for
+// Poll.
+func (s *ChainedSource) settle(start func(finish func(apply func()))) {
+	var mu sync.Mutex
+	var ready func()
+	returned := false
+	start(func(apply func()) {
+		mu.Lock()
+		if !returned {
+			ready = apply
+			mu.Unlock()
+			return
+		}
+		mu.Unlock()
+		s.post(apply)
+	})
+	mu.Lock()
+	returned = true
+	fn := ready
+	mu.Unlock()
+	if fn != nil {
+		fn()
+	}
+}
 
 // Columns returns the column layout advertised to Tree on SetSource. May
 // be nil, in which case Tree keeps its existing Columns.
@@ -135,7 +187,7 @@ func (s *ChainedSource) Changes() *core.Publisher[Change] { return &s.changes }
 // the error.
 //
 // Page returns immediately and runs Fetch on a worker goroutine so remote
-// levels never block the UI thread; done is invoked from that goroutine.
+// levels never block the UI thread; done runs in the next Poll.
 func (s *ChainedSource) Page(parent RowKey, offset, limit int, done func(Page, error)) {
 	if done == nil {
 		return
@@ -153,7 +205,7 @@ func (s *ChainedSource) Page(parent RowKey, offset, limit int, done func(Page, e
 		lvl := s.Levels[depth]
 		page, err := lvl.Fetch(parentRow, offset, limit)
 		if err != nil {
-			done(Page{Total: 0}, err)
+			s.post(func() { done(Page{Total: 0}, err) })
 			return
 		}
 		out := make([]Row, 0, len(page.Items))
@@ -165,7 +217,7 @@ func (s *ChainedSource) Page(parent RowKey, offset, limit int, done func(Page, e
 			out = append(out, r)
 			s.remember(r, raw, depth, parent)
 		}
-		done(Page{Items: out, Total: page.Total}, nil)
+		s.post(func() { done(Page{Items: out, Total: page.Total}, nil) })
 	}()
 }
 
@@ -381,27 +433,34 @@ func (s *ChainedSource) InsertUnder(parent RowKey, cells map[string]string, done
 		done("", ErrLevelReadOnly)
 		return
 	}
-	s.Levels[depth].Insert(parentRaw, cells, func(raw RowKey, err error) {
-		if err != nil {
-			done("", err)
-			return
-		}
-		key := RowKey(fmt.Sprintf("L%d/%s", depth, string(raw)))
-		rec := make(map[string]any, len(cells))
-		for k, v := range cells {
-			rec[k] = v
-		}
-		row := Row{Key: key, Record: rec}
-		if f := s.fieldsOf(depth); len(f) > 0 {
-			row.Label = cells[f[0]]
-		}
-		row.HasKids = s.hasKids(depth, row)
-		rawRow := row
-		row = s.project(depth, row)
-		s.remember(row, rawRow, depth, parent)
-		s.changes.Publish(Change{Kind: ChangeInsert, Parent: parent, Index: math.MaxInt32, Key: key, Item: &row})
-		done(key, nil)
+	s.settle(func(finish func(func())) {
+		s.Levels[depth].Insert(parentRaw, cells, func(raw RowKey, err error) {
+			finish(func() { s.applyInsert(parent, depth, cells, raw, err, done) })
+		})
 	})
+}
+
+// applyInsert records and publishes the row a level Insert created.
+func (s *ChainedSource) applyInsert(parent RowKey, depth int, cells map[string]string, raw RowKey, err error, done func(RowKey, error)) {
+	if err != nil {
+		done("", err)
+		return
+	}
+	key := RowKey(fmt.Sprintf("L%d/%s", depth, string(raw)))
+	rec := make(map[string]any, len(cells))
+	for k, v := range cells {
+		rec[k] = v
+	}
+	row := Row{Key: key, Record: rec}
+	if f := s.fieldsOf(depth); len(f) > 0 {
+		row.Label = cells[f[0]]
+	}
+	row.HasKids = s.hasKids(depth, row)
+	rawRow := row
+	row = s.project(depth, row)
+	s.remember(row, rawRow, depth, parent)
+	s.changes.Publish(Change{Kind: ChangeInsert, Parent: parent, Index: math.MaxInt32, Key: key, Item: &row})
+	done(key, nil)
 }
 
 // InsertRow implements RowMutator: a root-level insert into level 0.
@@ -470,10 +529,7 @@ func (s *ChainedSource) UpdateField(node *TreeNode, field string, text string) {
 	if !carried {
 		return
 	}
-	s.Levels[kr.level].Update(rawKey(key), map[string]string{field: text}, func(err error) {
-		if err != nil {
-			return
-		}
+	apply := func() {
 		raw := kr.raw
 		rec := make(map[string]any, len(raw.Record)+1)
 		for k, v := range raw.Record {
@@ -486,6 +542,13 @@ func (s *ChainedSource) UpdateField(node *TreeNode, field string, text string) {
 		s.known[key] = knownRow{level: kr.level, parent: kr.parent, row: row, raw: raw}
 		s.mu.Unlock()
 		s.changes.Publish(Change{Kind: ChangeUpdate, Key: key, Item: &row})
+	}
+	s.settle(func(finish func(func())) {
+		s.Levels[kr.level].Update(rawKey(key), map[string]string{field: text}, func(err error) {
+			if err == nil {
+				finish(apply)
+			}
+		})
 	})
 }
 
@@ -503,13 +566,17 @@ func (s *ChainedSource) DeleteRow(node *TreeNode) {
 	if !found || kr.level >= len(s.Levels) || s.Levels[kr.level].Delete == nil {
 		return
 	}
-	s.Levels[kr.level].Delete(rawKey(key), func(err error) {
-		if err != nil {
-			return
-		}
+	apply := func() {
 		s.mu.Lock()
 		delete(s.known, key)
 		s.mu.Unlock()
 		s.changes.Publish(Change{Kind: ChangeReload, Parent: kr.parent})
+	}
+	s.settle(func(finish func(func())) {
+		s.Levels[kr.level].Delete(rawKey(key), func(err error) {
+			if err == nil {
+				finish(apply)
+			}
+		})
 	})
 }
