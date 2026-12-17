@@ -185,20 +185,16 @@ func NewBlockquoteNode() *ContainerNode {
 }
 
 // TableCell is one table-embed cell for the docx leaf: Plain is the
-// display/edit text, MD the cell's source — the durable value, "" reading
-// as Plain. An edit replaces the source; an untouched cell keeps its
-// bytes.
+// display/edit text, MD the cell's source — the durable value, never ""
+// once normalised for a cell with content. An edit replaces the source;
+// an untouched cell keeps its bytes.
 type TableCell struct {
 	Plain string
 	MD    string
 }
 
-// Markdown returns the cell's serialize form: its source, or the plain
-// text when no source is set — docx cells are authored as plain.
+// Markdown returns the cell's serialize form: its source.
 func (c TableCell) Markdown() string {
-	if c.MD == "" {
-		return c.Plain
-	}
 	return c.MD
 }
 

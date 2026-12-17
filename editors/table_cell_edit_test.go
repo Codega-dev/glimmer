@@ -115,6 +115,23 @@ func TestTableCell_UnchangedEditKeepsSource(t *testing.T) {
 	}
 }
 
+// The Label cell seeds its edit buffer from the cell's source edit text,
+// so an unchanged Enter commit on a marked cell writes the source back
+// unchanged instead of the plain display text.
+func TestTableCell_UnchangedLabelCommitKeepsSource(t *testing.T) {
+	e, r := cellTable(t, cellTableSrc)
+	r.table.SetCellCursor(0, 0)
+	r.table.BeginCellEdit()
+	r.table.OnKeyDown(&core.KeyEvent{Key: core.KeyEnter})
+	if got := e.Source(); got != cellTableSrc {
+		t.Errorf("unchanged label commit changed Source():\n got:  %q\n want: %q", got, cellTableSrc)
+	}
+	_, rows := reparsedGrid(t, e)
+	if rows[0][0].MD != "**keep**" {
+		t.Errorf("row 0 col 0 source after label commit: %q, want **keep**", rows[0][0].MD)
+	}
+}
+
 func TestTableCell_PipeAndNewlineStayInOneCell(t *testing.T) {
 	e, r := cellTable(t, cellTableSrc)
 	commitCell(r, 0, 1, "x | y")

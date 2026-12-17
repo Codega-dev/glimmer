@@ -95,15 +95,17 @@ func newTableEmbedRenderer() *tableEmbedRenderer {
 	// CellFor gives every cell the editable Label Tree's default cell would
 	// build for it, without the machinery embed rows never use: no Record
 	// behind CellRawValue, no templates, glyphs, Editors or totals row. The
-	// edit routes straight to the mutator — the one commit path — and the
-	// display refreshes to the formatted form of the committed value.
+	// cell takes its text from the renderer's sources, never from the row:
+	// it paints the source's display text and edits the source's edit text,
+	// so an unchanged commit writes the cell back unchanged instead of
+	// stripping its marks. The edit routes straight to the mutator — the one
+	// commit path — and the label refreshes from the stored source.
 	r.table.CellFor = func(node *inputs.TreeNode, col int) core.Widget {
-		raw := cellTextAt(node, col)
-		text := formatCellDisplayText(raw)
-		lbl := inputs.NewLabel(fmt.Sprintf("%s.%s.c%d", r.table.ID(), r.table.RowKeyOf(node), col), text)
-		if text != raw {
-			lbl.SetEditValue(raw)
-		}
+		key := r.table.RowKeyOf(node)
+		src := r.cellSourceAt(key, col)
+		lbl := inputs.NewLabel(fmt.Sprintf("%s.%s.c%d", r.table.ID(), key, col),
+			formatCellDisplayText(cellDisplayText(src)))
+		lbl.SetEditValue(cellEditValue(src))
 		lbl.Wrap = true
 		on := theme.Active().Tokens.OnSurface
 		if st := r.table.ResolveStyle(&render.Style{TextColor: &on}); st != nil && st.TextColor != nil {
@@ -113,13 +115,9 @@ func newTableEmbedRenderer() *tableEmbedRenderer {
 		lbl.Editable = true
 		lbl.SubscribeEdited(func(v string) {
 			r.table.Mutator.UpdateCell(node, col, v)
-			if f := formatCellDisplayText(v); f != v {
-				lbl.SetEditValue(v)
-				lbl.SetText(f)
-			} else {
-				lbl.ClearEditValue()
-				lbl.SetText(v)
-			}
+			src := r.cellSourceAt(key, col)
+			lbl.SetEditValue(cellEditValue(src))
+			lbl.SetText(formatCellDisplayText(cellDisplayText(src)))
 		})
 		return lbl
 	}
@@ -151,7 +149,7 @@ func newTableEmbedRenderer() *tableEmbedRenderer {
 func (r *tableEmbedRenderer) appendRow() {
 	key := r.freshRowKey()
 	r.sources[key] = make([]string, len(r.table.Columns()))
-	r.src.Append(inputs.Row{Key: key})
+	r.src.Append(r.newRow(key))
 	r.table.Refresh()
 }
 
@@ -344,12 +342,9 @@ func rowIndexOf(items []inputs.Row, key inputs.RowKey) int {
 
 // InsertRow commits a new row from per-column cell text, mirroring the
 // static writeCellText layout (col 0 → Label, rest → Texts). The cells are
-// edit text; each becomes its source, padded to the column count.
+// edit text; each becomes its source, padded to the column count, and the
+// store row carries display text in a fresh Texts slice of its own.
 func (m *gridRowMutator) InsertRow(cells []string, done func(ok bool)) {
-	var label string
-	if len(cells) > 0 {
-		label = cells[0]
-	}
 	key := m.r.freshRowKey()
 	src := make([]string, len(m.r.table.Columns()))
 	for i := range src {
@@ -358,7 +353,7 @@ func (m *gridRowMutator) InsertRow(cells []string, done func(ok bool)) {
 		}
 	}
 	m.r.sources[key] = src
-	m.r.src.Append(inputs.Row{Key: key, Label: label, Texts: cells})
+	m.r.src.Append(m.r.newRow(key))
 	m.changed()
 	if done != nil {
 		done(true)
@@ -409,6 +404,23 @@ func (r *tableEmbedRenderer) setCellSource(key inputs.RowKey, col int, src strin
 	r.refreshRow(key)
 }
 
+// newRow builds the store row for a key's sources: a freshly allocated
+// Texts slice holding each column's display text, Label the first
+// column's. The store never shares a slice with the sources or with a
+// caller, and never holds edit text.
+func (r *tableEmbedRenderer) newRow(key inputs.RowKey) inputs.Row {
+	src := r.sources[key]
+	texts := make([]string, len(src))
+	for j, s := range src {
+		texts[j] = cellDisplayText(s)
+	}
+	row := inputs.Row{Key: key, Texts: texts}
+	if len(texts) > 0 {
+		row.Label = texts[0]
+	}
+	return row
+}
+
 // refreshRow rebuilds one row in the store from its sources — fresh Texts,
 // display text only — and publishes it, so the grid shows what the source
 // says and the commit hook snapshots the result.
@@ -417,15 +429,11 @@ func (r *tableEmbedRenderer) refreshRow(key inputs.RowKey) {
 	if i < 0 {
 		return
 	}
-	src := r.sources[key]
 	item := r.src.Items[i]
-	texts := make([]string, len(src))
-	for j, s := range src {
-		texts[j] = cellDisplayText(s)
-	}
-	item.Texts = texts
-	if len(texts) > 0 {
-		item.Label = texts[0]
+	fresh := r.newRow(key)
+	item.Texts = fresh.Texts
+	if len(fresh.Texts) > 0 {
+		item.Label = fresh.Label
 	}
 	r.src.Update(key, item)
 }
@@ -434,6 +442,16 @@ func (r *tableEmbedRenderer) refreshRow(key inputs.RowKey) {
 // reported through the source, announced as RowsChanged, and committed by
 // the SubscribeRowsChanged hook — so there is nothing to do here directly.
 func (m *gridRowMutator) changed() {}
+
+// cellSourceAt returns the stored source for a row key and column, or ""
+// when the sources do not carry the cell.
+func (r *tableEmbedRenderer) cellSourceAt(key inputs.RowKey, col int) string {
+	entry := r.sources[key]
+	if col < 0 || col >= len(entry) {
+		return ""
+	}
+	return entry[col]
+}
 
 // cellTextAt returns the string content of column c of a table row node:
 // col 0 from Label, the rest from Texts.
