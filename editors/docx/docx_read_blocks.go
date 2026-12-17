@@ -225,6 +225,24 @@ func (w *docxWalker) appendRuns(para *editors.ParagraphNode, runs []docxRun) {
 			w.markCommentLeaves(r.comments, eb.NodeID())
 			continue
 		}
+		if r.brk {
+			// A break leaf carries suggestion stamps and comment marks
+			// like any other leaf, but never link or mark attrs: it has
+			// no text of its own to carry them.
+			hb := editors.NewHardBreakNode()
+			if r.suggest == editors.SuggestIns || r.suggest == editors.SuggestDel {
+				hb.SetAttr(editors.SuggestAttr, r.suggest)
+				if r.suggestBy != "" {
+					hb.SetAttr(editors.SuggestByAttr, r.suggestBy)
+				}
+				if r.suggestAt != 0 {
+					hb.SetAttr(editors.SuggestAtAttr, r.suggestAt)
+				}
+			}
+			para.AppendChild(hb)
+			w.markCommentLeaves(r.comments, hb.NodeID())
+			continue
+		}
 		if r.text == "" {
 			continue
 		}
@@ -260,6 +278,9 @@ func (w *docxWalker) appendRuns(para *editors.ParagraphNode, runs []docxRun) {
 		para.AppendChild(leaf)
 		w.markCommentLeaves(r.comments, leaf.NodeID())
 	}
+	// Every break needs a text run on each side; empty runs pad breaks at
+	// the paragraph edges and between adjacent breaks.
+	editors.EnsureHardBreakRuns(para)
 }
 
 // markCommentLeaves records a leaf under every open comment range ID.
