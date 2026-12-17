@@ -14,6 +14,9 @@ type validateRequest struct {
 	Doc        Node
 	Flavor     Flavor
 	Validators []Validator
+	// Clash holds the merge-clash findings, which depend on editor state a
+	// worker may not read.
+	Clash []Diagnostic
 }
 
 type validateMsg struct {
@@ -75,6 +78,7 @@ func (e *Editor) runValidation(ctx context.Context, req validateRequest) {
 		}
 		diags = append(diags, safeRunValidator(ctx, fmt.Sprintf("validator#%d", i), v, req.Doc, e.OnValidatorError)...)
 	}
+	diags = append(diags, req.Clash...)
 	if ctx.Err() != nil {
 		return
 	}
@@ -125,6 +129,7 @@ func (e *Editor) ValidateNow() {
 	for i, v := range e.Validators {
 		diags = append(diags, safeRunValidator(ctx, fmt.Sprintf("validator#%d", i), v, clone, e.OnValidatorError)...)
 	}
+	diags = append(diags, e.clashDiagnostics(clone)...)
 	e.Diagnostics = diags
 	e.diagnosticsChanged.Publish(diags)
 	e.Repaint()
@@ -150,7 +155,8 @@ func (e *Editor) SubscribeMetaDiagnosticActivated(fn func(key string)) func() {
 	return e.metaActivated.Subscribe(fn)
 }
 
-// ActivateDiagnostic jumps to d, as picking it from a list does. A body
+// ActivateDiagnostic jumps to d, as picking it from a list does. The
+// whole-file finding for unresolved merge clashes jumps to the first one. A body
 // diagnostic moves the caret to its start. A diagnostic with a MetaKey is
 // published to SubscribeMetaDiagnosticActivated, which a bound MetaPanel
 // answers by opening and focusing that field. A whole-file diagnostic has no
@@ -161,7 +167,12 @@ func (e *Editor) ActivateDiagnostic(d Diagnostic) bool {
 		e.metaActivated.Publish(d.MetaKey)
 		return true
 	case d.WholeFile:
-		return false
+		// A merge-clash finding carries the first clash's position.
+		if d.Source != MergeClashSource || FindNode(e.Doc, d.Range.Anchor.NodeID) == nil {
+			return false
+		}
+		e.moveAndCollapse(d.Range.Start(e.Doc))
+		return true
 	}
 	if FindNode(e.Doc, d.Range.Anchor.NodeID) == nil {
 		return false
@@ -306,6 +317,7 @@ func (e *Editor) kickValidate() {
 		Doc:        clone,
 		Flavor:     e.Flavor,
 		Validators: validators,
+		Clash:      e.clashDiagnostics(clone),
 	}
 	select {
 	case e.validateRequests <- req:

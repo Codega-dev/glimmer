@@ -92,10 +92,14 @@ func (e *Editor) SetMetaValue(key string, v MetaValue) bool {
 			return false
 		}
 	}
-	return e.applyOp(&OpSetMeta{
+	ok := e.applyOp(&OpSetMeta{
 		NodeID: e.metaTarget(), Key: key, Raw: raw, Index: -1,
 		AuthorID: e.Author, Stamp: nextLamportTS(),
 	}) == nil
+	if ok {
+		e.ResolveMetaClash(key)
+	}
+	return ok
 }
 
 // RemoveMetaKey deletes one top-level key. It reports whether the document
@@ -106,10 +110,14 @@ func (e *Editor) RemoveMetaKey(key string) bool {
 	if !e.metaEditable() || m == nil || !m.Valid() || m.find(key) < 0 {
 		return false
 	}
-	return e.applyOp(&OpSetMeta{
+	ok := e.applyOp(&OpSetMeta{
 		NodeID: e.metaTarget(), Key: key, Remove: true,
 		AuthorID: e.Author, Stamp: nextLamportTS(),
 	}) == nil
+	if ok {
+		e.ResolveMetaClash(key)
+	}
+	return ok
 }
 
 // SetMetaText replaces the text between the delimiters, for a YAML view. The
@@ -128,7 +136,11 @@ func (e *Editor) SetMetaText(text string) bool {
 		m = NewMeta()
 	}
 	m.SetText(text)
-	return e.setMetaBlock(m, true)
+	ok := e.setMetaBlock(m, true)
+	if ok {
+		e.metaClashes = nil
+	}
+	return ok
 }
 
 // CreateMeta adds a YAML block holding entries, in order, when the document
@@ -153,9 +165,13 @@ func (e *Editor) RemoveMeta() bool {
 	if !e.metaEditable() || MetaOf(e.Doc) == nil {
 		return false
 	}
-	return e.applyOp(&OpSetMetaBlock{
+	ok := e.applyOp(&OpSetMetaBlock{
 		NodeID: e.metaTarget(), AuthorID: e.Author, Stamp: nextLamportTS(),
 	}) == nil
+	if ok {
+		e.metaClashes = nil
+	}
+	return ok
 }
 
 // setMetaBlock mints OpSetMetaBlock for m's block text, after checking that

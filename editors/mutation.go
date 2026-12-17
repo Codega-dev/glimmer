@@ -954,6 +954,10 @@ func (e *Editor) Undo() bool {
 		return false
 	}
 	before := e.watchMetaFor(group)
+	if len(group) > 0 && e.incomingAnchor != nil && group[0] == e.incomingAnchor {
+		// Undoing a merge takes its front-matter clashes with it.
+		e.metaClashes, e.incomingAnchor = nil, nil
+	}
 	redoGroup, last := e.applyOpGroup(group)
 	e.History.PushRedo(e.Author, redoGroup)
 	e.refreshAfterMutation()

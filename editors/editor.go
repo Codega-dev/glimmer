@@ -266,6 +266,14 @@ type Editor struct {
 	// (worker result or ValidateNow). See SubscribeDiagnosticsChanged.
 	diagnosticsChanged core.Publisher[[]Diagnostic]
 
+	// metaClashes holds the front-matter clashes ApplyIncoming reported and
+	// nobody has resolved, by key; incomingSeq numbers its clashes and
+	// incomingAnchor is the first op of its undo group (see
+	// UnresolvedClashes).
+	metaClashes    map[string]Clash
+	incomingSeq    int
+	incomingAnchor Op
+
 	// metaActivated fires when ActivateDiagnostic is given a diagnostic
 	// with a MetaKey. See SubscribeMetaDiagnosticActivated.
 	metaActivated core.Publisher[string]
@@ -547,6 +555,7 @@ func (e *Editor) SetSource(src string) {
 	e.Selection = Range{Anchor: first, Focus: first}
 	// A remembered anchor scroll named the old document.
 	e.pendingAnchor = ""
+	e.metaClashes = nil
 	e.invalidateLayout()
 	e.metaChanged.Publish(struct{}{})
 }
@@ -676,6 +685,7 @@ func (e *Editor) Reload(src string) {
 	e.Selection = Range{Anchor: first, Focus: first}
 	// A remembered anchor scroll named the old document.
 	e.pendingAnchor = ""
+	e.metaClashes = nil
 	e.savedBaseline = e.Source()
 	if e.lastDirty {
 		e.lastDirty = false

@@ -219,6 +219,34 @@ byte; the switch is off by default (see glfm.md). `GlimmerDocFlavor` and
   kept as raw text with an error message and refuses key edits.
 - YAML is read with `go.yaml.in/yaml/v3` in node mode; no reflection into user types.
 
+## Merging a newer version (`Merge3`, `ApplyIncoming`)
+
+When a save is refused because the file changed since it was opened, the host
+holds three texts: the version it loaded (base), the editor's unsaved text
+(mine) and what the file holds now (theirs).
+
+- `editors.Merge3(base, mine, theirs)` merges them line by line, as git's diff3
+  does, and returns the merged text plus the `Clash`es. A region only one side
+  changed takes that side; the same change on both sides is taken once; a
+  region changed differently is a clash, and the merged text keeps mine while
+  the clash carries theirs. Edits on neighbouring lines count as one region.
+  Table rows both sides edited merge cell by cell. Front matter merges per
+  top-level key (a key changed on both sides to different values is a clash
+  with `Front` set); a block that is not valid YAML is compared as one unit.
+  Text is kept byte for byte (CRLF, a last line without a newline).
+- `Editor.ApplyIncoming(base, theirs, by)` applies that merge to the live
+  editor as one undo step. Only the changed top-level blocks are replaced, so
+  the rest keep their nodes, caret and suggestions. Each body clash becomes a
+  suggested deletion of mine and a suggested insertion of theirs, credited to
+  `by`: accepting gives theirs, rejecting gives mine. The saved baseline does
+  not move, so the editor stays dirty. Until the user decides, `Source()` holds
+  both texts (suggestion marks flatten in markdown), so the host should not
+  save while `SuggestionHighlights()` is non-empty.
+- A clash that cannot be marked (inside a code block, a table cell, a fence)
+  makes `ApplyIncoming` return `ErrClashNotShown` and change nothing, so the
+  host keeps the file stale. A front-matter clash is not text: the editor keeps
+  its own value and `IncomingResult.MetaClashes` carries theirs.
+
 ## Not yet written up
 
 These widgets have a page seeded from the catalog summary; the prose
