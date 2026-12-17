@@ -79,6 +79,7 @@ func (l *Label) runLayoutMaxW(availW int) int {
 // runsLayout lays the runs out at availW, or unbounded (maxW 0, breaking
 // only at '\n') when the label does not ask to wrap.
 func (l *Label) runsLayout(availW int) []render.RunLine {
+	l.syncLinkRuns()
 	return render.LayoutStyledRuns(l.runsStyledRuns(), l.runLayoutMaxW(availW))
 }
 
