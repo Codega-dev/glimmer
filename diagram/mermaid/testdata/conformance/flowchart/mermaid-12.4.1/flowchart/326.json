@@ -1,0 +1,46 @@
+{
+ "ok": true,
+ "type": "flowchart-v2",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "vertices": [
+  {
+   "id": "default",
+   "text": "default",
+   "type": null,
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "monograph",
+   "text": "monograph",
+   "type": null,
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  }
+ ],
+ "subgraphVertices": [],
+ "edges": [
+  {
+   "start": "default",
+   "end": "monograph",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  }
+ ],
+ "subgraphs": [],
+ "classes": []
+}

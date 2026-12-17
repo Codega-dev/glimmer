@@ -1,0 +1,23 @@
+{
+ "ok": true,
+ "type": "flowchart-v2",
+ "direction": "LR",
+ "accTitle": "",
+ "accDescr": "",
+ "vertices": [
+  {
+   "id": "id",
+   "text": "This ❤ Unicode",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  }
+ ],
+ "subgraphVertices": [],
+ "edges": [],
+ "subgraphs": [],
+ "classes": []
+}

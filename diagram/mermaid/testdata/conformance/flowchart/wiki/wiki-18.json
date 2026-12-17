@@ -1,0 +1,399 @@
+{
+ "ok": true,
+ "type": "flowchart-v2",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "vertices": [
+  {
+   "id": "Dukilipafajek",
+   "text": "Dukilipafajek",
+   "type": "square",
+   "styles": [],
+   "classes": [
+    "clickable"
+   ],
+   "link": ".#section-7",
+   "linkTarget": "_self",
+   "tooltip": "Zef Wutipovima buvovez"
+  },
+  {
+   "id": "_Sozumulahanowolawe",
+   "text": "Juz zo kupe oijo Bakajaf Bomepat",
+   "type": "inv_trapezoid",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "_Maropobapiwemunelap",
+   "text": "Vanewusu mesofela fis",
+   "type": "inv_trapezoid",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "Tuzod",
+   "text": "Tuzod",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "gazilenukaj",
+   "text": "gazilenukaj",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "_Popagobidas",
+   "text": "Sibep hidabi zo num?",
+   "type": "hexagon",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "bizovumev",
+   "text": "bizovumev",
+   "type": "square",
+   "styles": [],
+   "classes": [
+    "clickable"
+   ],
+   "link": ".#section-11",
+   "linkTarget": "_self",
+   "tooltip": "Zef Mupegoh Buvovez"
+  },
+  {
+   "id": "Pepasozejan.Galuf",
+   "text": "Pepasozejan.Galuf",
+   "type": "square",
+   "styles": [],
+   "classes": [
+    "clickable"
+   ],
+   "link": ".#section-10",
+   "linkTarget": "_self",
+   "tooltip": "Zef Jil Ludu Luva Buvovez"
+  },
+  {
+   "id": "jifivukapehig",
+   "text": "Nusek Dogi Ludu",
+   "type": "square",
+   "styles": [],
+   "classes": [
+    "clickable"
+   ],
+   "link": ".#section-9",
+   "linkTarget": "_self",
+   "tooltip": "Zef Dogi Ludu Buvovez"
+  },
+  {
+   "id": "dupofefoli",
+   "text": "dupofefoli",
+   "type": "square",
+   "styles": [],
+   "classes": [
+    "clickable"
+   ],
+   "link": ".#section-6",
+   "linkTarget": "_self",
+   "tooltip": "Zef Hupi Ludu Buvovez"
+  },
+  {
+   "id": "Jiveve",
+   "text": "Jiveve",
+   "type": "square",
+   "styles": [],
+   "classes": [
+    "clickable"
+   ],
+   "link": ".#section-8",
+   "linkTarget": "_self",
+   "tooltip": "Zef Jiveve Buvovez"
+  }
+ ],
+ "subgraphVertices": [
+  {
+   "id": "Mupegoh",
+   "text": "Mupegoh",
+   "type": null,
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "Pepasozejan",
+   "text": "Pepasozejan",
+   "type": null,
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "Fuvebige",
+   "text": "Fuvebige",
+   "type": null,
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "Vefinoka",
+   "text": "Vefinoka",
+   "type": null,
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "Hizuremame",
+   "text": "Hizuremame",
+   "type": null,
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  }
+ ],
+ "edges": [
+  {
+   "start": "Dukilipafajek",
+   "end": "_Sozumulahanowolawe",
+   "text": "danole",
+   "type": "arrow_point",
+   "stroke": "dotted",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "_Sozumulahanowolawe",
+   "end": "_Maropobapiwemunelap",
+   "text": "Kab pek sobane oijo bakajaf bomepat",
+   "type": "arrow_point",
+   "stroke": "thick",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "Tuzod",
+   "end": "_Maropobapiwemunelap",
+   "text": "danole",
+   "type": "arrow_point",
+   "stroke": "dotted",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "_Maropobapiwemunelap",
+   "end": "gazilenukaj",
+   "text": "lupi lub bakajaf vowa bomepat",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "gazilenukaj",
+   "end": "_Popagobidas",
+   "text": "lemakijivirusanu",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "_Popagobidas",
+   "end": "Mupegoh",
+   "text": "lukonota gifuw ludu kab, vo daf hidabi",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "Mupegoh",
+   "end": "Pepasozejan",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "Pepasozejan",
+   "end": "Fuvebige",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "Fuvebige",
+   "end": "Vefinoka",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "Vefinoka",
+   "end": "Hizuremame",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  }
+ ],
+ "subgraphs": [
+  {
+   "id": "Wutipovima",
+   "title": "Wutipovima",
+   "nodes": [
+    "_Sozumulahanowolawe",
+    "Dukilipafajek"
+   ],
+   "dir": null,
+   "classes": []
+  },
+  {
+   "id": "Mupegoh",
+   "title": "Mupegoh",
+   "nodes": [
+    "bizovumev"
+   ],
+   "dir": null,
+   "classes": []
+  },
+  {
+   "id": "Pepasozejan",
+   "title": "Pepasozejan",
+   "nodes": [
+    "Pepasozejan.Galuf"
+   ],
+   "dir": null,
+   "classes": []
+  },
+  {
+   "id": "Fuvebige",
+   "title": "Fuvebige",
+   "nodes": [
+    "jifivukapehig"
+   ],
+   "dir": null,
+   "classes": []
+  },
+  {
+   "id": "Vefinoka",
+   "title": "Vefinoka",
+   "nodes": [
+    "dupofefoli"
+   ],
+   "dir": null,
+   "classes": []
+  },
+  {
+   "id": "Hizuremame",
+   "title": "Hizuremame",
+   "nodes": [
+    "Jiveve"
+   ],
+   "dir": null,
+   "classes": []
+  },
+  {
+   "id": "Morikeh",
+   "title": "Morikeh",
+   "nodes": [
+    "_Maropobapiwemunelap",
+    "Tuzod",
+    "gazilenukaj",
+    "_Popagobidas",
+    "Mupegoh",
+    "Pepasozejan",
+    "Fuvebige",
+    "Vefinoka",
+    "Hizuremame"
+   ],
+   "dir": null,
+   "classes": []
+  },
+  {
+   "id": "Fubekozim",
+   "title": "Fubekozim",
+   "nodes": [
+    "Wutipovima",
+    "Morikeh"
+   ],
+   "dir": null,
+   "classes": []
+  }
+ ],
+ "classes": [
+  {
+   "id": "clickable",
+   "styles": [
+    "fill:blue",
+    "stroke:#333",
+    "stroke-width:4px"
+   ]
+  }
+ ]
+}

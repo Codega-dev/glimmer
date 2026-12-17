@@ -1,0 +1,25 @@
+{
+ "ok": true,
+ "type": "flowchart-v2",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "vertices": [
+  {
+   "id": "Q",
+   "text": "Q",
+   "type": null,
+   "styles": [
+    "background:#fff"
+   ],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  }
+ ],
+ "subgraphVertices": [],
+ "edges": [],
+ "subgraphs": [],
+ "classes": []
+}

@@ -1,0 +1,4 @@
+{
+ "ok": false,
+ "error": "No such shape: rect_left_inv_arrow. Shape names should be lowercase."
+}

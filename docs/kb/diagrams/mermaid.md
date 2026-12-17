@@ -131,6 +131,15 @@ flowchart in the corpora, in all three line-ending forms, and requires a valid
 source map and a text that reads back as the edited model; `MUT_SEEDS=150`
 raises the count and `MUT_DEBUG=1` prints each fall-back.
 
+`conformance_test.go` compares the reader with Mermaid 12.4.1 itself.
+`testdata/conformance/gen/gen.mjs` runs Mermaid's parser on every flowchart in the
+corpora and commits a JSON projection of its database (vertices, edges, subgraphs,
+classes, direction, links) per file under `testdata/conformance/flowchart/`;
+`TestConformance_Flowchart` projects our reading of the same file and compares. The
+test needs no Node. The generator's README says how to regenerate the fixtures when
+the pin moves, and lists where the model differs from Mermaid's database on purpose
+(group order, label serialisation, `clickable`, `fill:none`, `curve`).
+
 ## Adding a kind
 
 Register a `kindWriter` from the kind's own file's `init`: `facets` (value every
