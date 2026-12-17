@@ -92,6 +92,12 @@ the dispatcher's mouse events:
    `OnDragLeave` before clearing state — a drop target never gets stranded
    thinking a drag is still hovering.
 
+On touch there is no mouse button: the dispatcher delivers the held left press
+when the finger rests `TouchHoldFrames` (about 120 ms) or long-presses
+(`LongPressFrames`, 500 ms), which arms the source, and the drag starts when
+the finger then moves past the 8 px threshold. A finger that moves past slop
+sooner scrolls the surrounding scroller instead.
+
 ## Target resolution: capture and hit-test drift
 
 Picking the target under the cursor mirrors how clicks route, with two
