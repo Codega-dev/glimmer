@@ -1,11 +1,17 @@
 package editors
 
 import (
+	"encoding/base64"
+	"strings"
 	"testing"
 
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/render"
 )
+
+// png1x1Base64 is a valid 1 by 1 PNG; data-address tests decode it to check
+// the host receives the image bytes, not the address text.
+const png1x1Base64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
 
 // TestPasteClipboardImage inserts an image embed when the clipboard holds
 // an image: OnClipboardImage supplies the bytes, OnInsertImage persists
@@ -79,5 +85,118 @@ func TestInsertImageBlock_GlimmerDoc(t *testing.T) {
 	e.InsertImageBlock("pic.png", "alt")
 	if got := e.Source(); got != "doc\n\n![alt](pic.png)" {
 		t.Fatalf("GlimmerDoc image insert Source = %q", got)
+	}
+}
+
+// TestPasteDataURIStoresBytes pastes a bare base64 image data address: the
+// host receives the decoded PNG bytes and the editor embeds its returned
+// address as one undoable block.
+func TestPasteDataURIStoresBytes(t *testing.T) {
+	e := NewEditorFromSource("e", "", MarkdownFlavor{})
+	defer e.Close()
+	e.SetEditable(true)
+	e.Layout(render.Rect{X: 0, Y: 0, W: 600, H: 400})
+	e.focused = true
+	e.Selection = Range{Anchor: FirstPosition(e.Doc), Focus: FirstPosition(e.Doc)}
+
+	var stored []byte
+	var storedExt string
+	e.OnClipboardImage = func() ([]byte, string, bool) { return nil, "", false }
+	e.OnInsertImage = func(data []byte, ext string) (string, error) {
+		stored, storedExt = data, ext
+		return "stored.png", nil
+	}
+	paste(e, "data:image/png;base64,"+png1x1Base64)
+
+	want, err := base64.StdEncoding.DecodeString(png1x1Base64)
+	if err != nil {
+		t.Fatalf("test PNG constant is not valid base64: %v", err)
+	}
+	if string(stored) != string(want) {
+		t.Fatalf("OnInsertImage got %d bytes, want the decoded PNG (%d bytes)", len(stored), len(want))
+	}
+	if storedExt != "png" {
+		t.Fatalf("OnInsertImage ext = %q, want png", storedExt)
+	}
+	if got := strings.TrimSpace(e.Source()); got != "![](stored.png)" {
+		t.Fatalf("after data URI paste Source = %q, want %q", got, "![](stored.png)")
+	}
+	if !e.Undo() {
+		t.Fatal("Undo should report removing the pasted image")
+	}
+	if got := e.Source(); got != "" {
+		t.Fatalf("after Undo Source = %q, want empty", got)
+	}
+}
+
+// TestPasteMarkdownDataImageKeepsAltAndTitle confirms a lone markdown image
+// around a data address keeps its alt and title on the stored address.
+func TestPasteMarkdownDataImageKeepsAltAndTitle(t *testing.T) {
+	e := NewEditorFromSource("e", "", MarkdownFlavor{})
+	defer e.Close()
+	e.SetEditable(true)
+	e.Layout(render.Rect{X: 0, Y: 0, W: 600, H: 400})
+	e.focused = true
+	e.Selection = Range{Anchor: FirstPosition(e.Doc), Focus: FirstPosition(e.Doc)}
+
+	var storedExt string
+	e.OnClipboardImage = func() ([]byte, string, bool) { return nil, "", false }
+	e.OnInsertImage = func(data []byte, ext string) (string, error) {
+		storedExt = ext
+		return "stored.png", nil
+	}
+	paste(e, `![Logo](data:image/png;base64,`+png1x1Base64+` "width=40")`)
+
+	if storedExt != "png" {
+		t.Fatalf("OnInsertImage ext = %q, want png", storedExt)
+	}
+	if got := strings.TrimSpace(e.Source()); got != `![Logo](stored.png "width=40")` {
+		t.Fatalf("after markdown data image paste Source = %q", got)
+	}
+}
+
+// TestPasteDataURIWithoutHostPastesText confirms that with no OnInsertImage
+// host the data address stays clipboard text, as it did before.
+func TestPasteDataURIWithoutHostPastesText(t *testing.T) {
+	e := NewEditorFromSource("e", "", MarkdownFlavor{})
+	defer e.Close()
+	e.SetEditable(true)
+	e.Layout(render.Rect{X: 0, Y: 0, W: 600, H: 400})
+	e.focused = true
+	e.Selection = Range{Anchor: FirstPosition(e.Doc), Focus: FirstPosition(e.Doc)}
+
+	e.OnClipboardImage = func() ([]byte, string, bool) { return nil, "", false }
+	uri := "data:image/png;base64," + png1x1Base64
+	paste(e, uri)
+
+	if got := e.Source(); got != uri {
+		t.Fatalf("text paste Source = %q, want %q", got, uri)
+	}
+}
+
+// TestPasteUnknownDataTypePastesText confirms an unsupported data-address
+// media type is pasted as text and never reaches the image host.
+func TestPasteUnknownDataTypePastesText(t *testing.T) {
+	e := NewEditorFromSource("e", "", MarkdownFlavor{})
+	defer e.Close()
+	e.SetEditable(true)
+	e.Layout(render.Rect{X: 0, Y: 0, W: 600, H: 400})
+	e.focused = true
+	e.Selection = Range{Anchor: FirstPosition(e.Doc), Focus: FirstPosition(e.Doc)}
+
+	called := false
+	e.OnClipboardImage = func() ([]byte, string, bool) { return nil, "", false }
+	e.OnInsertImage = func([]byte, string) (string, error) {
+		called = true
+		return "stored.png", nil
+	}
+	uri := "data:image/tiff;base64,AAAA"
+	paste(e, uri)
+
+	if called {
+		t.Error("unsupported data type must not call OnInsertImage")
+	}
+	if got := e.Source(); got != uri {
+		t.Fatalf("text paste Source = %q, want %q", got, uri)
 	}
 }
