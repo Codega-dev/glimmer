@@ -4,11 +4,19 @@ import (
 	"reflect"
 
 	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/render"
 )
 
 // runIsLinkRun reports whether r is an activatable link run: it must have both
 // text and a target. An empty Text is not a stop; an empty Link is plain text.
 func runIsLinkRun(r LabelRun) bool { return r.Text != "" && r.Link != "" }
+
+// SetBounds shadows the embedded BaseWidget.SetBounds so laying the label out
+// also observes the current Runs slice.
+func (l *Label) SetBounds(r render.Rect) {
+	l.syncLinkRuns()
+	l.BaseWidget.SetBounds(r)
+}
 
 func (l *Label) hasLinkRun() bool {
 	for _, r := range l.Runs {
