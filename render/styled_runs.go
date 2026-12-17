@@ -73,7 +73,6 @@ func LayoutStyledRuns(runs []StyledRun, maxW int) []RunLine {
 	runEnds := make([]int, n)
 	offsets := make([][]int, n)
 	offsetsValid := make([]bool, n)
-	baseWidth := make([]int, n)
 
 	var allRunes []rune
 	for i := range runs {
@@ -87,17 +86,18 @@ func LayoutStyledRuns(runs []StyledRun, maxW int) []RunLine {
 		offsets[i] = off
 		valid := off != nil && len(off) == len(runes)+1
 		offsetsValid[i] = valid
-		if valid {
-			baseWidth[i] = off[len(off)-1]
-		} else {
-			baseWidth[i] = MeasureRichText(runs[i].Text, attrs[i])
-		}
 	}
 
 	width := func(lo, hi int) int {
+		// First pass: touched runs and their estimate contribution.
+		type touched struct {
+			r   int
+			ls  int
+			le  int
+		}
+		var ts []touched
 		est := 0
-		estOK := true
-		exact := 0
+		allValid := true
 		for r := 0; r < n; r++ {
 			rs, re := runStarts[r], runEnds[r]
 			oStart := lo
@@ -113,22 +113,39 @@ func LayoutStyledRuns(runs []StyledRun, maxW int) []RunLine {
 			}
 			ls := oStart - rs
 			le := oEnd - rs
-			runes := []rune(runs[r].Text)
-			part := string(runes[ls:le])
-			exact += MeasureRichText(part, attrs[r])
+			ts = append(ts, touched{r: r, ls: ls, le: le})
 			if !offsetsValid[r] {
-				estOK = false
+				allValid = false
 				continue
 			}
 			est += offsets[r][le] - offsets[r][ls]
 		}
-		if !estOK {
+		// If any touched run lacks a normalising face, measure exactly.
+		if !allValid {
+			exact := 0
+			for _, t := range ts {
+				runes := []rune(runs[t.r].Text)
+				part := string(runes[t.ls:t.le])
+				exact += MeasureRichText(part, attrs[t.r])
+			}
 			return exact
 		}
 		if maxW <= 0 {
+			exact := 0
+			for _, t := range ts {
+				runes := []rune(runs[t.r].Text)
+				part := string(runes[t.ls:t.le])
+				exact += MeasureRichText(part, attrs[t.r])
+			}
 			return exact
 		}
 		if est > maxW-wrapEstimateSlack && est < maxW+wrapEstimateSlack {
+			exact := 0
+			for _, t := range ts {
+				runes := []rune(runs[t.r].Text)
+				part := string(runes[t.ls:t.le])
+				exact += MeasureRichText(part, attrs[t.r])
+			}
 			return exact
 		}
 		return est
