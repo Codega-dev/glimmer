@@ -72,6 +72,12 @@ func init() {
 				Set: func(w core.Widget, v any) { c := w.(*Container); c.Fill = v.(theme.ColorValue); c.Repaint() },
 			},
 			{
+				Name: "FillGradient", Label: "Fill gradient", Type: catalog.FieldGradient, Default: theme.GradientValue{},
+				Doc: "Token-bound linear gradient; two or more stops paint instead of Fill.",
+				Get: func(w core.Widget) any { return w.(*Container).FillGradient },
+				Set: func(w core.Widget, v any) { c := w.(*Container); c.FillGradient = v.(theme.GradientValue); c.Repaint() },
+			},
+			{
 				Name: "TextColor", Label: "Text color", Type: catalog.FieldColor, Default: theme.ColorValue{},
 				Get: func(w core.Widget) any { return w.(*Container).effText() },
 				Set: func(w core.Widget, v any) { c := w.(*Container); c.TextColor = v.(theme.ColorValue); c.Repaint() },
