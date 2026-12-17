@@ -35,6 +35,16 @@ type parser struct {
 	headerWord string
 	dirWord    string
 	hasHeader  bool
+
+	// loose and the rs fields serve the writer, which re-reads one statement
+	// to learn its shape (which ids, links and decorations it spelled). A
+	// loose parse runs no builder actions, so context the statement depends on
+	// (how many edges exist for a linkStyle index) is not checked.
+	loose bool
+	rs    rstmt
+	recs  []rstmt
+	// vtxBracket is set by vertex when the id carried a bracketed shape.
+	vtxBracket bool
 }
 
 // sgFrame is a subgraph being read: its header, and what its body holds.
@@ -103,6 +113,39 @@ func (p *parser) firstLineEnd(t token) int {
 		return min(p.text.o[t.start+k]+1, len(p.src))
 	}
 	return p.tokEnd(t)
+}
+
+// nearestLineEnd is the end of the line a statement that ends at from sits on,
+// when only blanks lie between: guess is where the newline token says it ends.
+// The two differ after a `}`, where Mermaid's preprocessing drops the blank
+// lines and the comment lines that follow, so the newline that is left is the
+// last of them, or the one appended at the end of the text, and a statement
+// that trusted it would swallow lines that are not its own.
+func (p *parser) nearestLineEnd(from, guess int) int {
+	i := from
+	blanks := func() {
+		for i < len(p.src) && (p.src[i] == ' ' || p.src[i] == '\t') {
+			i++
+		}
+	}
+	blanks()
+	if i < len(p.src) && p.src[i] == '}' {
+		// The brace that closes shape data makes no token, so a statement that
+		// ends with one ends just before it.
+		i++
+		blanks()
+	}
+	switch {
+	case i < len(p.src) && p.src[i] == '\n':
+		i++
+	case i+1 < len(p.src) && p.src[i] == '\r' && p.src[i+1] == '\n':
+		i += 2
+	case i < len(p.src) && p.src[i] == '\r':
+		i++
+	default:
+		return guess
+	}
+	return min(i, guess)
 }
 
 // run parses a whole document of statements until the end token of the
@@ -237,6 +280,7 @@ func (p *parser) statement(parse func() (string, bool)) {
 	p.ops = nil
 	p.members = nil
 	p.dirSet = false
+	p.rs = rstmt{}
 	var kind string
 	var noSep bool
 	ok := p.try(func() { kind, noSep = parse() })
@@ -251,7 +295,7 @@ func (p *parser) statement(parse func() (string, bool)) {
 		switch sep.kind {
 		case tNewline:
 			p.next()
-			end = p.firstLineEnd(sep)
+			end = p.nearestLineEnd(end, p.firstLineEnd(sep))
 		case tSemi:
 			p.next()
 			end = p.tokEnd(sep)
@@ -261,11 +305,15 @@ func (p *parser) statement(parse func() (string, bool)) {
 			return
 		}
 	} else if nx := p.peek(); nx.kind == tNewline {
-		end = p.firstLineEnd(nx)
+		end = p.nearestLineEnd(end, p.firstLineEnd(nx))
 	}
 	p.b.refs = nil
-	for _, f := range p.ops {
-		f(p.b)
+	p.rs.kind = kind
+	p.recs = append(p.recs, p.rs)
+	if !p.loose {
+		for _, f := range p.ops {
+			f(p.b)
+		}
 	}
 	refs := p.b.refs
 	if n := len(p.stack); n > 0 {

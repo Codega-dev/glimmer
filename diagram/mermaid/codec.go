@@ -43,15 +43,6 @@ func (codec) Capabilities() diagram.Capabilities {
 	return diagram.Capabilities{Kinds: kinds, Positions: diagram.PositionsComment}
 }
 
-// Write returns the text a parsed document came from. Until the writer lands
-// an edited document is not re-emitted: only the untouched case is lossless.
-func (codec) Write(d *diagram.Doc) string {
-	if d != nil && d.Source != nil && d.Source.Codec == "mermaid" {
-		return d.Source.Text
-	}
-	return ""
-}
-
 // Parse reads src. It never fails: a header it cannot place, or a kind with
 // no reader yet, gives KindUnsupported with the whole body as one raw
 // statement, and a statement it cannot read inside a diagram becomes a raw

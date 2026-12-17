@@ -288,9 +288,9 @@ func (b *builder) addSingleLink(start, end string, l linkInfo, id string) {
 	e.key = "e" + strconv.Itoa(len(b.edges))
 	b.edges = append(b.edges, e)
 	b.ref("edge:"+e.key, "decl")
-	if e.hasText {
-		b.ref("edge:"+e.key, "label")
-	}
+	// The label is a facet of every edge, written or not, so the statement
+	// that declares the edge is the one that owns a label added later.
+	b.ref("edge:"+e.key, "label")
 }
 
 // updateLink is linkStyle's style update; pos "default" is the default style.

@@ -58,12 +58,33 @@
 //
 // # Writing
 //
-// Write returns the text a document was parsed from. Re-emitting edited
-// statements is the writer's job and lands in its own step.
+// Write copies the text a document was parsed from. When the model changed it
+// compares the facets of each element with Source.Orig, copies every statement
+// none of whose refs changed, re-emits the others from the model, and adds
+// canonical statements for what no statement says. The engine (write.go) is
+// the same for every kind; a kind registers a kindWriter from its own file's
+// init saying how to value its facets, how to spell its statements, and what
+// to add. The flowchart's is flowchart_write.go and flowchart_chain.go, and
+// the canonical spellings are in emit.go; docs/kb/diagrams/mermaid.md lists
+// them.
+//
+// The spliced text is read back with Parse and compared with the model (the
+// facets the writer owns). If they differ the document is written canonically
+// instead, with the statements the model cannot say (raw ones, unknown
+// `%% glimmer:` records) kept verbatim; the splice is the rule and this is the
+// net under it, and write reports when it was used.
+//
+// The positions block (meta.go) is rewritten when any position changed: the
+// first `pos` record is replaced by one line per positioned node, the other
+// `pos` records, stale ones included, are dropped, and unknown records stay.
 //
 // **invariant:** Parse is total: for every input it returns a non-nil Doc, never
 // panics, and its Source covers the input exactly (Source.Check holds).
 // **invariant:** Write(Parse(s)) == s for every string s.
+// **invariant:** an edited document's text reads back as the edited model, in the
+// facets the writer owns (nodes, edges, groups, classes, direction, titles for
+// accessibility): by splicing where it can, canonically where it cannot.
+// **invariant:** a statement the reader marked raw is in the output of every Write.
 // **invariant:** the readers hold no package state beyond the immutable lexer
 // tables and the reader registry filled at init, so Parse is safe for
 // concurrent use.

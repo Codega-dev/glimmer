@@ -128,6 +128,8 @@ may change. A duplicate name panics at start-up.
 
 ## See also
 
+- [The Mermaid codec](mermaid.md): how the Mermaid codec writes an edited
+  document, the canonical forms and the edit-to-statement mapping.
 - [Testing and conformance](../testing-and-conformance.md): the doc and
   invariant gate this package passes.
 - [GLFM](../glfm.md): the document format that fence-embeds a diagram.

@@ -115,3 +115,19 @@ func readMeta(d *diagram.Doc, src string, stmts []diagram.Stmt) {
 		}
 	}
 }
+
+// posBlock is the `%% glimmer: pos` lines of the current model, one per
+// positioned node in declaration order, each ending in a line break.
+func (w *writer) posBlock() string {
+	if w.d.Graph == nil {
+		return ""
+	}
+	var b strings.Builder
+	for _, n := range w.d.Graph.Nodes {
+		if n.Pos != nil {
+			b.WriteString(posLine(n.ID, *n.Pos))
+			b.WriteString(w.nl)
+		}
+	}
+	return b.String()
+}

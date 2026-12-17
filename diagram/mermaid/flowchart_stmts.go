@@ -135,6 +135,7 @@ func (p *parser) vertexStmt() string {
 		}
 		p.skipSpaces()
 		li := p.link()
+		p.rs.links = append(p.rs.links, li)
 		nxt := p.nodeSet()
 		starts, ends := cur, nxt
 		p.op(func(b *builder) { b.addLink(starts, ends, li) })
@@ -149,7 +150,8 @@ func (p *parser) vertexStmt() string {
 // nodeSet is the grammar's `node` with its shape data: one or more
 // `&`-joined vertices.
 func (p *parser) nodeSet() []string {
-	ids := []string{p.styledVertex()}
+	items := []rvtx{p.styledItem()}
+	ids := []string{items[0].id}
 	hadData := false
 	for {
 		t, j := p.peekAfterSpaces()
@@ -163,7 +165,8 @@ func (p *parser) nodeSet() []string {
 				p.fail("& needs a space after it")
 			}
 			p.skipSpaces()
-			ids = append(ids, p.styledVertex())
+			it := p.styledItem()
+			items, ids = append(items, it), append(ids, it.id)
 			hadData = false
 		case tShapeData:
 			if hadData {
@@ -173,8 +176,10 @@ func (p *parser) nodeSet() []string {
 			p.i = j
 			data, doc := p.shapeData()
 			last := ids[len(ids)-1]
+			items[len(items)-1].data = true
 			p.op(func(b *builder) { b.addVertex(vtxArgs{id: last, doc: doc, data: &data}) })
 		default:
+			p.rs.sets = append(p.rs.sets, items)
 			return ids
 		}
 	}
@@ -206,21 +211,26 @@ func (p *parser) shapeData() (string, shapeDoc) {
 	return data, doc
 }
 
-// styledVertex is `vertex` or `vertex ::: class`.
-func (p *parser) styledVertex() string {
+// styledItem is `vertex` or `vertex ::: class`, with what the writer needs to
+// know about how it was spelled.
+func (p *parser) styledItem() rvtx {
+	p.vtxBracket = false
 	id := p.vertex()
+	it := rvtx{id: id, bracket: p.vtxBracket}
 	if p.peek().kind == tStyleSep {
 		p.next()
 		cls := p.idString()
+		it.class = cls
 		p.op(func(b *builder) { b.setClass(id, cls) })
 	}
-	return id
+	return it
 }
 
 // vertex is the grammar's `vertex`: an id and, optionally, a bracketed shape.
 func (p *parser) vertex() string {
 	id := p.idString()
 	add := func(l label, typ string) {
+		p.vtxBracket = true
 		p.op(func(b *builder) { b.addVertex(vtxArgs{id: id, text: &l, typ: typ}) })
 	}
 	switch p.peek().kind {
@@ -270,6 +280,7 @@ func (p *parser) vertex() string {
 		p.expect(tPipe)
 		l := p.labelText()
 		p.expect(tSQE)
+		p.vtxBracket = true
 		p.op(func(b *builder) {
 			b.addVertex(vtxArgs{id: id, text: &l, typ: "rect", props: map[string]string{field: value}})
 		})
@@ -364,6 +375,7 @@ func (p *parser) styleStmt() string {
 	id := p.idString()
 	p.expect(tSpace)
 	styles := p.stylesOpt()
+	p.rs.ids, p.rs.styles = []string{id}, styles
 	p.op(func(b *builder) { b.addVertex(vtxArgs{id: id, styles: styles}) })
 	return "style"
 }
@@ -383,6 +395,7 @@ func (p *parser) classDefStmt() string {
 	ids := p.idString()
 	p.expect(tSpace)
 	styles := p.stylesOpt()
+	p.rs.ids, p.rs.styles = strings.Split(ids, ","), styles
 	p.op(func(b *builder) { b.addClass(ids, styles) })
 	return "classDef"
 }
@@ -393,6 +406,7 @@ func (p *parser) classStmt() string {
 	ids := p.idString()
 	p.expect(tSpace)
 	cls := p.idString()
+	p.rs.ids, p.rs.cls = strings.Split(ids, ","), cls
 	p.op(func(b *builder) { b.setClass(ids, cls) })
 	return "class"
 }
@@ -412,7 +426,7 @@ func (p *parser) linkStyleStmt() string {
 		}
 		// Mermaid throws for an index past the last edge.
 		for _, s := range pos {
-			if i, _ := strconv.Atoi(s); i >= len(p.b.edges) {
+			if i, _ := strconv.Atoi(s); !p.loose && i >= len(p.b.edges) {
 				p.fail("linkStyle index out of range")
 			}
 		}
@@ -432,6 +446,7 @@ func (p *parser) linkStyleStmt() string {
 	} else {
 		styles = p.stylesOpt()
 	}
+	p.rs.pos, p.rs.interp, p.rs.hasInterp, p.rs.styles = pos, interp, hasInterp, styles
 	p.op(func(b *builder) {
 		if hasInterp {
 			b.updateLinkInterpolate(pos, interp)
@@ -446,6 +461,7 @@ func (p *parser) linkStyleStmt() string {
 func (p *parser) clickStmt() string {
 	p.expect(tClickKw)
 	ids := p.expect(tClick).text
+	p.rs.ids = strings.Split(ids, ",")
 	var tip *string
 	tooltip := func() {
 		if p.peek().kind == tSpace && p.toks[p.i+1].kind == tStr {
