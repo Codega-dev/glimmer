@@ -79,6 +79,42 @@ mutator implements it, `UpdateCell` by index otherwise (see "Writing back" in
 [files and the catalog](../../../glimmer-files-and-catalog.md#data-driven-containers)). Bulk edit skips a refused row and
 leaves it unchanged. Gantt bars keep their own path.
 
+## Grid copy and paste
+
+In `GridEdit` mode Ctrl+C copies the single cursor cell's value (the raw edit
+value when one is set, the display text otherwise). A value holding a newline,
+tab or quote is written quoted with its inner quotes doubled; any other value
+is written as-is. Ctrl+V pastes tab-separated rows and columns starting at the
+cursor cell, reading that quoting so a quoted field lands in one cell, and an
+empty line advances to the next row (the Excel and Google Sheets convention).
+
+## Cells that are not a Label
+
+`GridEdit` edits a cell through the `GridCellEditor` seam. A cell that
+implements `inputs.GridCellEditor` — a `CellFor` widget that defines the seven
+methods — edits itself: the grid calls `BeginEdit`, offers keys through
+`GridKey` and typed runes through `GridTextInput` only while `IsEditing` is
+true, commits or cancels through `CommitEdit` / `CancelEdit`, and reads
+`GridValue` for Ctrl+C. A default `*Label` cell is adapted to the seam
+internally (`labelGridCell`), so Label cells keep today's behaviour.
+
+Widgets that only embed a `*Label` — `Button`, `Link`, `Chat` — are not
+grid-editable: promotion would make their cells edit like text, and a control
+cell is not one. Their cursor cell stays nil, as before: no edit starts,
+Ctrl+C copies nothing, and Backspace still empties the node value (the cell
+widget itself is left cached).
+
+The grid keeps its own keys when a cell declines them: Enter, Tab, Escape,
+ArrowUp, ArrowDown, Ctrl+C and Ctrl+V stay with the grid even while a cell is
+editing — the cell consumes them only by taking them in `GridKey`. A key the
+editing cell declines never moves the cursor or clears the cell mid-edit.
+`Tree.BeginCellEdit` starts an edit on the cursor cell without forwarding a
+rune, as a double-click does; with the cursor unset or on a cell that takes no
+grid edit it does nothing.
+
+A row with a non-Label cell measures as a control cell — see "Row heights" in
+[index.md](index.md).
+
 ## Precedence
 
 `defaultCellFor` resolves in order: the column's `CellTemplate`, value
