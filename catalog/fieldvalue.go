@@ -198,12 +198,41 @@ func FieldSpecFor(base, name string) (FieldSpec, bool) {
 // CommonFields are the fields every widget has by virtue of being one — they
 // live on core.BaseWidget, so no widget's registration lists them. Visible is
 // the one a host edits: it is how a page shows a control only when
-// something holds (a condition) or hides it outright.
+// something holds (a condition) or hides it outright. StackAlignH and
+// StackAlignV place a child of a stack layout; every other layout ignores
+// them. A widget never given an alignment keeps the default (Stretch), so
+// saving writes no alignment for it.
 func CommonFields() []FieldSpec {
-	return []FieldSpec{{
-		Name: "Visible", Label: "Visible", Type: FieldBool, Default: true,
-		Doc: "Show the widget. Give it conditions to show it only when something on the page holds.",
-		Get: func(w core.Widget) any { return w.Base().IsVisible() },
-		Set: func(w core.Widget, v any) { w.Base().SetVisible(v.(bool)); w.Base().Repaint() },
-	}}
+	return []FieldSpec{
+		{
+			Name: "Visible", Label: "Visible", Type: FieldBool, Default: true,
+			Doc: "Show the widget. Give it conditions to show it only when something on the page holds.",
+			Get: func(w core.Widget) any { return w.Base().IsVisible() },
+			Set: func(w core.Widget, v any) { w.Base().SetVisible(v.(bool)); w.Base().Repaint() },
+		},
+		{
+			Name: "StackAlignH", Label: "Stack align H", Type: FieldEnum, Default: core.StackAlignStretch,
+			Options: []FieldOption{
+				{Value: core.StackAlignStretch, Label: "Stretch"},
+				{Value: core.StackAlignStart, Label: "Start"},
+				{Value: core.StackAlignCenter, Label: "Center"},
+				{Value: core.StackAlignEnd, Label: "End"},
+			},
+			Doc: "Place a child of a stack layout on the horizontal axis; every other layout ignores it.",
+			Get: func(w core.Widget) any { return w.Base().StackAlignH() },
+			Set: func(w core.Widget, v any) { w.Base().SetStackAlignH(v.(core.StackAlign)); w.Base().Repaint() },
+		},
+		{
+			Name: "StackAlignV", Label: "Stack align V", Type: FieldEnum, Default: core.StackAlignStretch,
+			Options: []FieldOption{
+				{Value: core.StackAlignStretch, Label: "Stretch"},
+				{Value: core.StackAlignStart, Label: "Start"},
+				{Value: core.StackAlignCenter, Label: "Center"},
+				{Value: core.StackAlignEnd, Label: "End"},
+			},
+			Doc: "Place a child of a stack layout on the vertical axis; every other layout ignores it.",
+			Get: func(w core.Widget) any { return w.Base().StackAlignV() },
+			Set: func(w core.Widget, v any) { w.Base().SetStackAlignV(v.(core.StackAlign)); w.Base().Repaint() },
+		},
+	}
 }
