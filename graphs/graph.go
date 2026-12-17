@@ -466,6 +466,12 @@ type Graph struct {
 	// time so pan and zoom are O(1) per frame — they only change
 	// the viewport transform, not the routes themselves.
 	cachedRoutes map[string][]pointF
+	// labelSpotCache is where every mid label drew last, valid while
+	// labelSpotKey matches (see edgeLabelSpots). labelSpots is the set the
+	// frame in progress draws from, nil while a node drag pauses the router.
+	labelSpotCache map[string]labelSpot
+	labelSpotKey   uint64
+	labelSpots     map[string]labelSpot
 	// cachedRouteBounds is the world-space bounding box of each cached route,
 	// keyed by EdgeID and rebuilt with cachedRoutes. updateEdgeHover uses it to
 	// skip the per-segment distance test for edges nowhere near the cursor —

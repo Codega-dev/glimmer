@@ -7,7 +7,6 @@ import (
 
 	"github.com/ricochet2200/glimmer/canvas"
 	"github.com/ricochet2200/glimmer/render"
-	"github.com/ricochet2200/glimmer/theme"
 )
 
 // pointF is a float-precision point used for edge geometry. World-space node
@@ -431,10 +430,19 @@ func drawDiamond(target canvas.Surface, tip, dir pointF, length, half float64, s
 // drawEdgeMarker dispatches by EdgeMarker kind to the right shape painter.
 // Marker dimensions come from markerDims so heads scale with stroke width.
 func drawEdgeMarker(target canvas.Surface, tip, dir pointF, kind EdgeMarker, strokeW int, c color.RGBA) {
+	drawEdgeMarkerScaled(target, tip, dir, kind, strokeW, strokeW, 1, c)
+}
+
+// drawEdgeMarkerScaled is drawEdgeMarker at scale k: the head is k times the
+// size it has for an edge of width w, and its own strokes are drawn strokeW
+// wide (w scaled, never under a pixel). k of 1 with strokeW equal to w is
+// drawEdgeMarker.
+func drawEdgeMarkerScaled(target canvas.Surface, tip, dir pointF, kind EdgeMarker, w, strokeW int, k float64, c color.RGBA) {
 	if kind == MarkerNone {
 		return
 	}
-	length, half := markerDims(kind, strokeW)
+	length, half := markerDims(kind, w)
+	length, half = length*k, half*k
 	switch kind {
 	case MarkerArrow:
 		drawArrowhead(target, tip, dir, length, half, c)
@@ -448,7 +456,8 @@ func drawEdgeMarker(target canvas.Surface, tip, dir pointF, kind EdgeMarker, str
 		drawDiamond(target, tip, dir, length, half, strokeW, true, c)
 	case MarkerOpenArrow, MarkerCross, MarkerCircle, MarkerLollipop,
 		MarkerOne, MarkerZeroOrOne, MarkerOneOrMore, MarkerZeroOrMore:
-		drawStrokeMarker(target, tip, dir, kind, length, half, strokeW, markerInset(kind, strokeW), c)
+		length, half = length/k, half/k
+		drawStrokeMarker(target, tip, dir, kind, length, half, strokeW, k, markerInset(kind, w), c)
 	}
 }
 
@@ -457,7 +466,10 @@ func drawEdgeMarker(target canvas.Surface, tip, dir pointF, kind EdgeMarker, str
 // hollow ring or an open head would otherwise leave a gap between the route
 // and the marker. Everything lands between tip-inset and tip along dir, and
 // within half of the edge's axis.
-func drawStrokeMarker(target canvas.Surface, tip, dir pointF, kind EdgeMarker, length, half float64, strokeW int, inset float64, c color.RGBA) {
+//
+// length, half and inset are at scale 1, and k scales every distance along and
+// across the axis and every ring radius; strokeW is the stroke as drawn.
+func drawStrokeMarker(target canvas.Surface, tip, dir pointF, kind EdgeMarker, length, half float64, strokeW int, k float64, inset float64, c color.RGBA) {
 	mag := math.Sqrt(dir.X*dir.X + dir.Y*dir.Y)
 	if mag == 0 {
 		return
@@ -470,6 +482,7 @@ func drawStrokeMarker(target canvas.Surface, tip, dir pointF, kind EdgeMarker, l
 	}
 	// at returns the point d pixels back from the tip and o to the side.
 	at := func(d, o float64) pointF {
+		d, o = d*k, o*k
 		return pointF{X: tip.X - ux*d + px*o, Y: tip.Y - uy*d + py*o}
 	}
 	// stem draws the axis between two distances back from the tip.
@@ -485,7 +498,7 @@ func drawStrokeMarker(target canvas.Surface, tip, dir pointF, kind EdgeMarker, l
 	}
 	ring := func(d float64) {
 		ctr := at(d, 0)
-		render.DrawCircleOutline(target, ctr.X, ctr.Y, erRing-sw/2, sw, c)
+		render.DrawCircleOutline(target, ctr.X, ctr.Y, erRing*k-sw/2, sw, c)
 	}
 	foot := func() {
 		apex := at(erFoot, 0)
@@ -508,11 +521,11 @@ func drawStrokeMarker(target canvas.Surface, tip, dir pointF, kind EdgeMarker, l
 	case MarkerCircle:
 		stem(inset, length)
 		ctr := at(half, 0)
-		render.DrawFilledCircle(target, ctr.X, ctr.Y, half, c)
+		render.DrawFilledCircle(target, ctr.X, ctr.Y, half*k, c)
 	case MarkerLollipop:
 		stem(inset, length)
 		ctr := at(half, 0)
-		render.DrawCircleOutline(target, ctr.X, ctr.Y, half-sw/2, sw, c)
+		render.DrawCircleOutline(target, ctr.X, ctr.Y, half*k-sw/2, sw, c)
 	case MarkerOne:
 		stem(inset, 0)
 		bar(erBarA, half)
@@ -751,37 +764,54 @@ func drawEdgeMidLabel(target canvas.Surface, pts []pointF, s string, placement E
 
 // drawEdgeLabelAt draws a mid label centred on at; see drawEdgeMidLabel.
 func drawEdgeLabelAt(target canvas.Surface, at pointF, s string, placement EdgeLabelPlacement, c, backing color.RGBA) {
+	drawEdgeLabelScaled(target, at, s, placement, c, backing, 1, false)
+}
+
+// drawEdgeLabelScaled is drawEdgeLabelAt at scale k. forceBacking lays the
+// backing under a LabelAbove label too, for a label that has to sit over
+// another line: the text stays readable and the line stops short of it.
+// backing's alpha of 0 draws none either way.
+func drawEdgeLabelScaled(target canvas.Surface, at pointF, s string, placement EdgeLabelPlacement, c, backing color.RGBA, k float64, forceBacking bool) {
 	if s == "" {
 		return
 	}
 	lines := strings.Split(s, "\n")
-	lh, ascent := theme.UITextMetrics(theme.UITextStyleBody)
-	switch placement {
-	case LabelOnLine:
+	f := labelFontAt(k)
+	lh, ascent := f.lh, f.ascent
+	pad := max(1, f.scaled(labelBackingPad))
+	switch {
+	case placement == LabelOnLine:
 		blockW := 0
 		for _, ln := range lines {
-			blockW = max(blockW, render.MeasureUITextWidth(ln))
+			blockW = max(blockW, f.width(ln))
 		}
 		blockH := lh * len(lines)
 		top := int(math.Round(at.Y)) - blockH/2
 		left := int(math.Round(at.X)) - blockW/2
 		if backing.A != 0 {
 			render.DrawFilledRects(target, []render.Rect{{
-				X: left - labelBackingPad, Y: top - labelBackingPad,
-				W: blockW + 2*labelBackingPad, H: blockH + 2*labelBackingPad,
+				X: left - pad, Y: top - pad,
+				W: blockW + 2*pad, H: blockH + 2*pad,
 			}}, backing)
 		}
 		for i, ln := range lines {
-			x := int(math.Round(at.X)) - render.MeasureUITextWidth(ln)/2
-			render.DrawUIText(target, ln, x, top+i*lh+ascent, c)
+			x := int(math.Round(at.X)) - f.width(ln)/2
+			render.DrawUITextZoomed(target, ln, x, top+i*lh+ascent, c, f.k)
 		}
 	default:
 		// The last line keeps the single-line position (4 px above the
 		// midpoint) so one-line labels draw exactly as before.
+		if forceBacking && backing.A != 0 {
+			box := edgeLabelBoxK(at, s, placement, k)
+			render.DrawFilledRects(target, []render.Rect{{
+				X: box.X + labelClearance - pad, Y: box.Y + labelClearance - pad,
+				W: box.W - 2*labelClearance + 2*pad, H: box.H - 2*labelClearance + 2*pad,
+			}}, backing)
+		}
 		for i, ln := range lines {
-			x := int(at.X) - render.MeasureUITextWidth(ln)/2
-			y := int(at.Y) - 4 - (len(lines)-1-i)*lh
-			render.DrawUIText(target, ln, x, y, c)
+			x := int(at.X) - f.width(ln)/2
+			y := int(at.Y) - f.scaled(4) - (len(lines)-1-i)*lh
+			render.DrawUITextZoomed(target, ln, x, y, c, f.k)
 		}
 	}
 }
@@ -795,6 +825,12 @@ const labelBackingPad = 3 // conformance:ignore custom-spacing world-unit margin
 // label is offset perpendicular to the local segment so it doesn't sit on
 // top of any marker.
 func drawEdgeEndLabel(target canvas.Surface, pts []pointF, s string, atStart bool, c color.RGBA) {
+	drawEdgeEndLabelScaled(target, pts, s, atStart, c, 1)
+}
+
+// drawEdgeEndLabelScaled is drawEdgeEndLabel at scale k: the text and both
+// offsets shrink together.
+func drawEdgeEndLabelScaled(target canvas.Surface, pts []pointF, s string, atStart bool, c color.RGBA, k float64) {
 	if s == "" || len(pts) < 2 {
 		return
 	}
@@ -815,18 +851,18 @@ func drawEdgeEndLabel(target canvas.Surface, pts []pointF, s string, atStart boo
 	// Step inward 14 px from the endpoint along the segment so we sit clear
 	// of any marker, then nudge perpendicular by 8 px so we sit beside the
 	// line instead of on it.
-	var inward float64 = 14
+	inward := 14 * k
 	if atStart {
 		anchor = pointF{X: anchor.X + ux*inward, Y: anchor.Y + uy*inward}
 	} else {
 		anchor = pointF{X: anchor.X - ux*inward, Y: anchor.Y - uy*inward}
 	}
 	px, py := -uy, ux
-	off := 8.0
-	textW := render.MeasureUITextWidth(s)
+	off := 8 * k
+	textW := render.MeasureUITextZoomed(s, k)
 	x := int(anchor.X+px*off) - textW/2
 	y := int(anchor.Y + py*off)
-	render.DrawUIText(target, s, x, y, c)
+	render.DrawUITextZoomed(target, s, x, y, c, k)
 }
 
 // selfLoopOut is how far a self-loop reaches out of its node, in world units,

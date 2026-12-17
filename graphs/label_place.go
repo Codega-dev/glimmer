@@ -11,23 +11,73 @@ import (
 // edgeLabelBox is the rectangle a mid label centred on at occupies, in the
 // space of at, with a margin so text never touches what it clears.
 func edgeLabelBox(at pointF, label string, placement EdgeLabelPlacement) render.Rect {
-	lines := strings.Split(label, "\n")
+	return edgeLabelBoxK(at, label, placement, 1)
+}
+
+// labelFont is the label text at scale k: line height, ascent and the width
+// of a line, in screen pixels. k of 1 is the theme's body text exactly; a
+// smaller k scales all three together, so the box, the glyphs and the spacing
+// between lines agree.
+type labelFont struct {
+	k          float64
+	lh, ascent int
+}
+
+// labelFontAt is the label text at scale k.
+func labelFontAt(k float64) labelFont {
 	lh, ascent := theme.UITextMetrics(theme.UITextStyleBody)
+	if k != 1 && k > 0 {
+		lh = max(1, int(math.Round(float64(lh)*k)))
+		ascent = max(1, int(math.Round(float64(ascent)*k)))
+	} else {
+		k = 1
+	}
+	return labelFont{k: k, lh: lh, ascent: ascent}
+}
+
+// width is the advance of one line of label text.
+func (f labelFont) width(s string) int { return render.MeasureUITextZoomed(s, f.k) }
+
+// scaled is v, a length drawn at scale 1, at this font's scale, rounded.
+func (f labelFont) scaled(v float64) int { return int(math.Round(v * f.k)) }
+
+// labelShape is the measured text of one label at one scale.
+type labelShape struct {
+	f     labelFont
+	lines int
+	w     int
+}
+
+// measureLabel measures label at scale k.
+func measureLabel(label string, k float64) labelShape {
+	f := labelFontAt(k)
+	lines := strings.Split(label, "\n")
 	w := 0
 	for _, ln := range lines {
-		w = max(w, render.MeasureUITextWidth(ln))
+		w = max(w, f.width(ln))
 	}
+	return labelShape{f: f, lines: len(lines), w: w}
+}
+
+// box is the rectangle the label occupies when centred on at.
+func (m labelShape) box(at pointF, placement EdgeLabelPlacement) render.Rect {
+	lh, ascent := m.f.lh, m.f.ascent
 	var top, h int
 	if placement == LabelOnLine {
-		h = lh * len(lines)
+		h = lh * m.lines
 		top = int(math.Round(at.Y)) - h/2
 	} else {
-		baseline := int(at.Y) - 4
-		top = baseline - ascent - (len(lines)-1)*lh
-		h = ascent + (len(lines)-1)*lh + (lh - ascent)
+		baseline := int(at.Y) - m.f.scaled(4)
+		top = baseline - ascent - (m.lines-1)*lh
+		h = ascent + (m.lines-1)*lh + (lh - ascent)
 	}
-	left := int(math.Round(at.X)) - w/2
-	return render.Rect{X: left - labelClearance, Y: top - labelClearance, W: w + 2*labelClearance, H: h + 2*labelClearance}
+	left := int(math.Round(at.X)) - m.w/2
+	return render.Rect{X: left - labelClearance, Y: top - labelClearance, W: m.w + 2*labelClearance, H: h + 2*labelClearance}
+}
+
+// edgeLabelBoxK is edgeLabelBox for a label drawn at scale k.
+func edgeLabelBoxK(at pointF, label string, placement EdgeLabelPlacement, k float64) render.Rect {
+	return measureLabel(label, k).box(at, placement)
 }
 
 // labelClearance is the margin kept between a label's text and any node,
@@ -43,10 +93,15 @@ const labelClearance = 2 // conformance:ignore custom-spacing world-unit text cl
 // **Ensures:** a route whose midpoint label already clears every obstacle
 // gets exactly the midpoint, as before.
 func edgeLabelAnchor(pts []pointF, label string, placement EdgeLabelPlacement, obstacles []render.Rect) pointF {
+	return edgeLabelAnchorK(pts, label, placement, obstacles, 1)
+}
+
+// edgeLabelAnchorK is edgeLabelAnchor for a label drawn at scale k.
+func edgeLabelAnchorK(pts []pointF, label string, placement EdgeLabelPlacement, obstacles []render.Rect, k float64) pointF {
 	total := polylineLength(pts)
 	mid, _ := pointAtArcLength(pts, total/2)
 	clear := func(at pointF) bool {
-		box := edgeLabelBox(at, label, placement)
+		box := edgeLabelBoxK(at, label, placement, k)
 		for _, o := range obstacles {
 			if !box.Intersect(o).IsEmpty() {
 				return false
@@ -92,4 +147,260 @@ func (g *Graph) labelObstacles() []render.Rect {
 		out = append(out, f.Bounds())
 	}
 	return out
+}
+
+// routeItem is one drawn edge as the label placer sees it: its polyline in
+// screen space, and whether its mid label draws.
+type routeItem struct {
+	edge     *GraphEdge
+	pts      []pointF
+	labelled bool
+}
+
+// labelSpot is where one edge's mid label draws.
+type labelSpot struct {
+	At  pointF
+	Box render.Rect
+	// Hits is how many things the box still overlaps: another edge's route,
+	// another label, a node. Zero when the label sits clear.
+	Hits int
+}
+
+// Cost weights of a label spot, in square pixels of overlap: a node or another
+// label is worse than a line, and any overlap at all costs a flat amount, so a
+// small overlap does not beat a clear spot a little further along.
+const (
+	labelAreaWeight = 4.0
+	labelLineWeight = 12.0
+	labelHitCost    = 100.0
+	// A label over a node hides the node's text as well as its own, so a node
+	// outweighs anything else the label could sit on.
+	labelNodeWeight  = 12.0
+	labelNodeHitCost = 1000.0
+	labelStep        = 4.0
+	labelRefinePass  = 2
+)
+
+// placeEdgeLabels picks, for every labelled route, the spot on its polyline
+// where its mid label sits, keeping the box off every node box in obstacles,
+// off every other edge's route and off every other label.
+//
+// Each label tries the arc-length midpoint first, then spots further out,
+// alternating either side, and takes the nearest spot that overlaps nothing.
+// With none, it takes the spot of least overlap. Labels are placed in route
+// order, and a label that ended up overlapping another is placed again with
+// the others held fixed, so an early label does not hog the only clear stretch
+// of a later one.
+//
+// **Requires:** k is the label scale (1 for body-size text).
+// **Ensures:** a label whose midpoint overlaps nothing sits exactly on it;
+// every spot lies on its own route, 14k from either end or further when the
+// route is long enough, so arrowheads stay clear; the result depends only on
+// the arguments, so equal inputs give equal spots.
+func placeEdgeLabels(routes []routeItem, obstacles []render.Rect, k float64) map[string]labelSpot {
+	shapes := make([]labelShape, len(routes))
+	spots := make(map[string]labelSpot)
+	placed := make([]render.Rect, len(routes))
+	has := make([]bool, len(routes))
+	hits := make([]int, len(routes))
+	segBox := make([][]render.Rect, len(routes))
+	for i, r := range routes {
+		segBox[i] = make([]render.Rect, max(len(r.pts)-1, 0))
+		for s := range segBox[i] {
+			segBox[i][s] = segBounds(r.pts[s], r.pts[s+1])
+		}
+		if r.labelled && len(r.pts) >= 2 {
+			shapes[i] = measureLabel(r.edge.Label, k)
+		}
+	}
+	// score is the cost of putting route i's label at at, which lies on its
+	// segment seg, and the number of things it overlaps.
+	score := func(i int, at pointF, seg int) (float64, int, render.Rect) {
+		box := shapes[i].box(at, routes[i].edge.LabelPlacement)
+		cost, n := 0.0, 0
+		for _, o := range obstacles {
+			if a := box.Intersect(o); !a.IsEmpty() {
+				cost += float64(a.W*a.H)*labelNodeWeight + labelNodeHitCost
+				n++
+			}
+		}
+		for j := range routes {
+			if j != i && has[j] {
+				if a := box.Intersect(placed[j]); !a.IsEmpty() {
+					cost += float64(a.W*a.H)*labelAreaWeight + labelHitCost
+					n++
+				}
+			}
+			pts := routes[j].pts
+			for s := 0; s+1 < len(pts); s++ {
+				if j == i && s == seg {
+					continue
+				}
+				if !segBoxTouches(box, segBox[j][s]) {
+					continue
+				}
+				if l := segClipLen(pts[s], pts[s+1], box); l > 0 {
+					cost += l*labelLineWeight + labelHitCost
+					n++
+				}
+			}
+		}
+		return cost, n, box
+	}
+	place := func(i int) {
+		pts := routes[i].pts
+		cum := cumulativeLengths(pts)
+		total := cum[len(cum)-1]
+		mid := total / 2
+		endMargin := 14 * k // conformance:ignore magic-geometry world-unit search margin where arrowheads draw
+		at0, seg0 := pointAtCum(pts, cum, mid)
+		bestCost, bestN, bestBox := score(i, at0, seg0)
+		best := at0
+		if bestCost > 0 {
+			for d := labelStep; d <= mid && bestCost > 0; d += labelStep {
+				for _, t := range [2]float64{mid - d, mid + d} {
+					if t < endMargin || t > total-endMargin {
+						continue
+					}
+					at, seg := pointAtCum(pts, cum, t)
+					c, n, box := score(i, at, seg)
+					if c < bestCost {
+						bestCost, bestN, bestBox, best = c, n, box, at
+						if c == 0 {
+							break
+						}
+					}
+				}
+			}
+		}
+		placed[i], has[i], hits[i] = bestBox, true, bestN
+		spots[routes[i].edge.EdgeID] = labelSpot{At: best, Box: bestBox, Hits: bestN}
+	}
+	for i := range routes {
+		if routes[i].labelled && len(routes[i].pts) >= 2 {
+			place(i)
+		}
+	}
+	for pass := 0; pass < labelRefinePass; pass++ {
+		changed := false
+		for i := range routes {
+			if !has[i] || hits[i] == 0 {
+				continue
+			}
+			before := placed[i]
+			has[i] = false
+			place(i)
+			changed = changed || placed[i] != before
+		}
+		if !changed {
+			break
+		}
+	}
+	// A label's Hits are counted against labels placed before it; recount
+	// against the final layout so Hits is what the picture shows.
+	for i := range routes {
+		if !has[i] {
+			continue
+		}
+		sp := spots[routes[i].edge.EdgeID]
+		_, n, _ := score(i, sp.At, segmentAt(routes[i].pts, sp.At))
+		sp.Hits = n
+		spots[routes[i].edge.EdgeID] = sp
+	}
+	return spots
+}
+
+// cumulativeLengths is the arc length from the start of pts to each vertex.
+func cumulativeLengths(pts []pointF) []float64 {
+	cum := make([]float64, len(pts))
+	for i := 1; i < len(pts); i++ {
+		cum[i] = cum[i-1] + math.Hypot(pts[i].X-pts[i-1].X, pts[i].Y-pts[i-1].Y)
+	}
+	return cum
+}
+
+// pointAtCum is the point at arc length t along pts, and the index of the
+// segment it lies on.
+func pointAtCum(pts []pointF, cum []float64, t float64) (pointF, int) {
+	for i := 1; i < len(pts); i++ {
+		if cum[i] >= t {
+			seg := cum[i] - cum[i-1]
+			if seg == 0 {
+				return pts[i], i - 1
+			}
+			f := (t - cum[i-1]) / seg
+			return pointF{X: pts[i-1].X + (pts[i].X-pts[i-1].X)*f, Y: pts[i-1].Y + (pts[i].Y-pts[i-1].Y)*f}, i - 1
+		}
+	}
+	return pts[len(pts)-1], len(pts) - 2
+}
+
+// segmentAt is the index of the segment of pts nearest to p.
+func segmentAt(pts []pointF, p pointF) int {
+	best, bestD := 0, math.MaxFloat64
+	for i := 0; i+1 < len(pts); i++ {
+		if d := distToSegment(p, pts[i], pts[i+1]); d < bestD {
+			best, bestD = i, d
+		}
+	}
+	return best
+}
+
+// distToSegment is the distance from p to the segment a-b.
+func distToSegment(p, a, b pointF) float64 {
+	dx, dy := b.X-a.X, b.Y-a.Y
+	l2 := dx*dx + dy*dy
+	if l2 == 0 {
+		return math.Hypot(p.X-a.X, p.Y-a.Y)
+	}
+	t := math.Max(0, math.Min(1, ((p.X-a.X)*dx+(p.Y-a.Y)*dy)/l2))
+	return math.Hypot(p.X-(a.X+t*dx), p.Y-(a.Y+t*dy))
+}
+
+// segBounds is the bounding box of the segment a-b, one pixel thick at least.
+func segBounds(a, b pointF) render.Rect {
+	x0, x1 := math.Min(a.X, b.X), math.Max(a.X, b.X)
+	y0, y1 := math.Min(a.Y, b.Y), math.Max(a.Y, b.Y)
+	return render.Rect{X: int(math.Floor(x0)), Y: int(math.Floor(y0)), W: int(math.Ceil(x1)) - int(math.Floor(x0)) + 1, H: int(math.Ceil(y1)) - int(math.Floor(y0)) + 1}
+}
+
+// segBoxTouches is a cheap reject that never rejects too much: whether two
+// boxes overlap or abut, which Intersect alone calls empty for a flat segment
+// lying on a box edge.
+func segBoxTouches(a, b render.Rect) bool {
+	return a.X <= b.Right() && b.X <= a.Right() && a.Y <= b.Bottom() && b.Y <= a.Bottom()
+}
+
+// segClipLen is the length of the part of the segment a-b that lies strictly
+// inside box: a line along the box's edge, or touching it, is 0.
+func segClipLen(a, b pointF, box render.Rect) float64 {
+	x0, y0 := float64(box.X)+0.001, float64(box.Y)+0.001
+	x1, y1 := float64(box.Right())-0.001, float64(box.Bottom())-0.001
+	dx, dy := b.X-a.X, b.Y-a.Y
+	t0, t1 := 0.0, 1.0
+	clip := func(p, q float64) bool {
+		if p == 0 {
+			return q >= 0
+		}
+		r := q / p
+		if p < 0 {
+			if r > t1 {
+				return false
+			}
+			t0 = math.Max(t0, r)
+		} else {
+			if r < t0 {
+				return false
+			}
+			t1 = math.Min(t1, r)
+		}
+		return true
+	}
+	if !clip(-dx, a.X-x0) || !clip(dx, x1-a.X) || !clip(-dy, a.Y-y0) || !clip(dy, y1-a.Y) {
+		return 0
+	}
+	if t1 <= t0 {
+		return 0
+	}
+	return (t1 - t0) * math.Hypot(dx, dy)
 }

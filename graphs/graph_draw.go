@@ -169,6 +169,13 @@ func (g *Graph) drawEdges(s canvas.Surface) {
 	if !dragging {
 		avoidRoutes = g.avoidEdgeRoutes()
 	}
+	// Mid labels are placed together, clear of every other edge and label.
+	// While nodes drag the routes are paused, so each label keeps to the
+	// nodes alone and the placement waits for the drop.
+	g.labelSpots = nil
+	if !dragging && g.anyMidLabel() {
+		g.labelSpots = g.edgeLabelSpots(avoidRoutes)
+	}
 
 	// Two-pass draw: every non-hovered edge first, then the
 	// hovered edge on top. Without this, a hovered edge's halo
@@ -238,6 +245,10 @@ func (g *Graph) drawOneEdge(s canvas.Surface, e *GraphEdge, avoidRoutes map[stri
 	if e.Width > 0 {
 		w = e.Width
 	}
+	// Line width, arrowheads and labels follow the zoom (down to a floor), so
+	// zoomed out they stay in proportion to the nodes instead of crowding them.
+	k := g.edgeScale()
+	drawW := scaledEdgeWidth(w, k)
 	// Early O(1) cull for avoid-routed edges: their world bounding box is
 	// cached, so we can reject an off-viewport edge before transforming any of
 	// its points. Edges without a cached box (straight/fallback) fall through
@@ -291,32 +302,37 @@ func (g *Graph) drawOneEdge(s canvas.Surface, e *GraphEdge, avoidRoutes map[stri
 	if fellBackToLegacy && line == LineSolid && !dragPreview {
 		line = LineDashed
 	}
-	startTip, startDir := shortenEndpoint(pts, 0, markerInset(e.SourceMarker, w))
-	endTip, endDir := shortenEndpoint(pts, len(pts)-1, markerInset(e.TargetMarker, w))
+	startTip, startDir := shortenEndpoint(pts, 0, markerInset(e.SourceMarker, w)*k)
+	endTip, endDir := shortenEndpoint(pts, len(pts)-1, markerInset(e.TargetMarker, w)*k)
 	if highlight {
 		tokens := theme.Active().Tokens
 		haloCol := render.WithOpacity(tokens.Primary, render.HaloOpacity)
-		drawPolylineStyled(s, pts, w+6, LineSolid, haloCol)
+		drawPolylineStyled(s, pts, drawW+scaledEdgeWidth(6, k), LineSolid, haloCol)
 		col = tokens.Primary
 		arrowCol = tokens.Primary
 	}
-	drawPolylineStyled(s, pts, w, line, col)
+	drawPolylineStyled(s, pts, drawW, line, col)
 	if e.SourceMarker != MarkerNone {
-		drawEdgeMarker(s, startTip, startDir, e.SourceMarker, w, arrowCol)
+		drawEdgeMarkerScaled(s, startTip, startDir, e.SourceMarker, w, drawW, k, arrowCol)
 	}
 	if e.TargetMarker != MarkerNone {
-		drawEdgeMarker(s, endTip, endDir, e.TargetMarker, w, arrowCol)
+		drawEdgeMarkerScaled(s, endTip, endDir, e.TargetMarker, w, drawW, k, arrowCol)
 	}
 	edgeLabelCol := e.LabelColor.Or(labelCol)
 	if e.Label != "" && g.edgeLabelsVisible(highlight) {
-		at := edgeLabelAnchor(pts, e.Label, e.LabelPlacement, g.labelObstacles())
-		drawEdgeLabelAt(s, at, e.Label, e.LabelPlacement, edgeLabelCol, g.effFill().Resolve(theme.Active().Tokens))
+		backing := g.effFill().Resolve(theme.Active().Tokens)
+		if sp, ok := g.labelSpots[e.EdgeID]; ok {
+			drawEdgeLabelScaled(s, sp.At, e.Label, e.LabelPlacement, edgeLabelCol, backing, k, sp.Hits > 0)
+		} else {
+			at := edgeLabelAnchorK(pts, e.Label, e.LabelPlacement, g.labelObstacles(), k)
+			drawEdgeLabelScaled(s, at, e.Label, e.LabelPlacement, edgeLabelCol, backing, k, false)
+		}
 	}
 	if e.SourceLabel != "" && g.edgeLabelsVisible(highlight) {
-		drawEdgeEndLabel(s, pts, e.SourceLabel, true, edgeLabelCol)
+		drawEdgeEndLabelScaled(s, pts, e.SourceLabel, true, edgeLabelCol, k)
 	}
 	if e.TargetLabel != "" && g.edgeLabelsVisible(highlight) {
-		drawEdgeEndLabel(s, pts, e.TargetLabel, false, edgeLabelCol)
+		drawEdgeEndLabelScaled(s, pts, e.TargetLabel, false, edgeLabelCol, k)
 	}
 }
 

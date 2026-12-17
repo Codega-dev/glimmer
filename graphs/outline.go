@@ -84,12 +84,37 @@ func snapToOutline(poly [][2]float64, p, inward pointF) pointF {
 		}
 	}
 	if !found {
-		return p
+		return snapToNearVertex(poly, p, dx, dy)
 	}
 	if best < 0 {
 		best = 0
 	}
 	return pointF{X: p.X + dx*best, Y: p.Y + dy*best}
+}
+
+// outlineGrazeTol is how far, in pixels, a ray may pass a polygon's vertex
+// without touching it and still count as grazing it: a shape's outline is drawn
+// half a stroke inside its box, so a port on the box's very top or bottom edge
+// misses a diamond's tip by that much.
+const outlineGrazeTol = 1.5
+
+// snapToNearVertex is snapToOutline's fallback for a ray that meets no side:
+// when a vertex of poly lies within outlineGrazeTol of the ray ahead of p, p
+// moves along the ray to it. Otherwise p is returned unchanged.
+func snapToNearVertex(poly [][2]float64, p pointF, dx, dy float64) pointF {
+	bestDist, bestT, found := math.Inf(1), 0.0, false
+	for _, v := range poly {
+		wx, wy := v[0]-p.X, v[1]-p.Y
+		t := wx*dx + wy*dy
+		dist := math.Abs(wx*dy - wy*dx)
+		if t >= 0 && dist <= outlineGrazeTol && dist < bestDist {
+			bestDist, bestT, found = dist, t, true
+		}
+	}
+	if !found {
+		return p
+	}
+	return pointF{X: p.X + dx*bestT, Y: p.Y + dy*bestT}
 }
 
 // snapRouteToOutlines moves the two endpoints of a routed polyline onto the

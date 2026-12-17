@@ -1,0 +1,244 @@
+package graphs
+
+import (
+	"hash/fnv"
+	"math"
+
+	"github.com/ricochet2200/glimmer/render"
+)
+
+// edgeScaleFloor is the least scale edge labels, markers and line widths are
+// drawn at: below it a label's text would stop being legible. Node text has no
+// floor, but a node is a larger target to read than a thin line and a few
+// glyphs.
+const edgeScaleFloor = 0.6
+
+// edgeScale is the scale edge labels, arrowheads and line widths are drawn at:
+// the zoom, so they shrink with the nodes they join, kept between
+// edgeScaleFloor and 1. Above zoom 1 they stay at screen size, as they always
+// have.
+//
+// **Ensures:** 1 at zoom 1 and above, which draws exactly as before; never
+// below edgeScaleFloor.
+func (g *Graph) edgeScale() float64 {
+	z := g.Zoom
+	if z <= 0 || z >= 1 {
+		return 1
+	}
+	return math.Max(z, edgeScaleFloor)
+}
+
+// scaledEdgeWidth is a line width of w drawn at scale k: w at scale 1, never
+// less than one pixel.
+func scaledEdgeWidth(w int, k float64) int {
+	if k == 1 {
+		return w
+	}
+	return max(1, int(math.Round(float64(w)*k)))
+}
+
+// labelRoutes lists every edge that draws this frame, with its screen-space
+// polyline, and whether its mid label draws. The polylines are copies, safe to
+// keep. hash, when non-nil, is fed everything the placement depends on.
+func (g *Graph) labelRoutes(avoidRoutes map[string][]pointF, copyPts bool, h interface{ Write([]byte) (int, error) }) []routeItem {
+	var out []routeItem
+	var buf [8]byte
+	feed := func(v float64) {
+		u := math.Float64bits(v)
+		for i := range buf {
+			buf[i] = byte(u >> (8 * i))
+		}
+		_, _ = h.Write(buf[:])
+	}
+	for _, e := range g.edges {
+		if e.Hidden {
+			continue
+		}
+		if fromH, toH := g.hiddenEndpoints(e); fromH || toH {
+			continue
+		}
+		fa, fb := g.frames[e.FromID], g.frames[e.ToID]
+		if fa == nil || fb == nil {
+			continue
+		}
+		pts := g.routeScreenPts(e, avoidRoutes)
+		if pts == nil {
+			pts = edgePath(e.Style, fa.Bounds(), fb.Bounds())
+		}
+		if len(pts) < 2 {
+			continue
+		}
+		hovered := g.hoverEdgeID != "" && e.EdgeID == g.hoverEdgeID
+		labelled := e.Label != "" && g.edgeLabelsVisible(hovered)
+		if h != nil {
+			_, _ = h.Write([]byte(e.EdgeID))
+			if labelled {
+				_, _ = h.Write([]byte(e.Label))
+				feed(float64(e.LabelPlacement))
+			}
+			for _, p := range pts {
+				feed(p.X)
+				feed(p.Y)
+			}
+		}
+		if copyPts {
+			pts = append([]pointF(nil), pts...)
+		}
+		out = append(out, routeItem{edge: e, pts: pts, labelled: labelled})
+	}
+	return out
+}
+
+// edgeLabelSpots is where every visible mid label draws this frame, placed
+// together so no label sits on another edge or another label (see
+// placeEdgeLabels). The result is cached until a route, a label, a node box,
+// the zoom or the pan moves.
+func (g *Graph) edgeLabelSpots(avoidRoutes map[string][]pointF) map[string]labelSpot {
+	h := fnv.New64a()
+	obstacles := g.labelObstacles()
+	k := g.edgeScale()
+	var buf [8]byte
+	for _, v := range []float64{k, g.Zoom, g.PanX, g.PanY} {
+		u := math.Float64bits(v)
+		for i := range buf {
+			buf[i] = byte(u >> (8 * i))
+		}
+		_, _ = h.Write(buf[:])
+	}
+	for _, o := range obstacles {
+		for _, v := range []int{o.X, o.Y, o.W, o.H} {
+			_, _ = h.Write([]byte{byte(v), byte(v >> 8), byte(v >> 16), byte(v >> 24)})
+		}
+	}
+	routes := g.labelRoutes(avoidRoutes, false, h)
+	key := h.Sum64()
+	if g.labelSpotCache != nil && g.labelSpotKey == key {
+		return g.labelSpotCache
+	}
+	routes = g.labelRoutes(avoidRoutes, true, nil)
+	g.labelSpotCache = placeEdgeLabels(routes, obstacles, k)
+	g.labelSpotKey = key
+	return g.labelSpotCache
+}
+
+// RouteAudit is how clean the drawn edges and their mid labels are in a
+// graph's current layout and zoom, counted from the same placement Draw uses.
+type RouteAudit struct {
+	// Labels is how many mid labels draw.
+	Labels int
+	// LabelsOnEdges counts labels whose box meets another edge's route.
+	LabelsOnEdges int
+	// LabelsOnLabels counts pairs of labels whose boxes meet.
+	LabelsOnLabels int
+	// LabelsOnNodes counts labels whose box meets a node box or a group header.
+	LabelsOnNodes int
+	// SharedSegments counts pairs of distinct edges that run along the same
+	// stretch of line, which no reader can tell apart.
+	SharedSegments int
+}
+
+// AuditRoutes measures the graph as Draw would paint it at its current size,
+// pan and zoom: lay it out first. It is the oracle the label and route tests
+// share, and a way for a host to check a diagram it built.
+//
+// **Requires:** the graph has been laid out, as before Draw.
+func (g *Graph) AuditRoutes() RouteAudit {
+	avoid := g.avoidEdgeRoutes()
+	routes := g.labelRoutes(avoid, true, nil)
+	spots := g.edgeLabelSpots(avoid)
+	obstacles := g.labelObstacles()
+	var a RouteAudit
+	for i, r := range routes {
+		sp, ok := spots[r.edge.EdgeID]
+		if !r.labelled || !ok {
+			continue
+		}
+		a.Labels++
+		onEdge := false
+		for j, o := range routes {
+			if j != i && routeMeetsBox(o.pts, sp.Box) {
+				onEdge = true
+			}
+		}
+		if onEdge {
+			a.LabelsOnEdges++
+		}
+		for _, o := range obstacles {
+			if !sp.Box.Intersect(o).IsEmpty() {
+				a.LabelsOnNodes++
+				break
+			}
+		}
+		for j := i + 1; j < len(routes); j++ {
+			if o, ok := spots[routes[j].edge.EdgeID]; ok && routes[j].labelled && !sp.Box.Intersect(o.Box).IsEmpty() {
+				a.LabelsOnLabels++
+			}
+		}
+	}
+	for i := range routes {
+		for j := i + 1; j < len(routes); j++ {
+			if stackedOnPurpose(routes[i].edge, routes[j].edge) {
+				continue
+			}
+			if routesShareSegment(routes[i].pts, routes[j].pts) {
+				a.SharedSegments++
+			}
+		}
+	}
+	return a
+}
+
+// routeMeetsBox reports whether any segment of pts runs through box.
+func routeMeetsBox(pts []pointF, box render.Rect) bool {
+	for s := 0; s+1 < len(pts); s++ {
+		if segClipLen(pts[s], pts[s+1], box) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// sharedSegmentTol is how close two parallel segments must lie to count as one
+// line, in pixels: a stroke is wider than this, so the two draw as one.
+const sharedSegmentTol = 1.0
+
+// routesShareSegment reports whether a and b have a stretch of positive
+// length where they run along the same horizontal or vertical line.
+func routesShareSegment(a, b []pointF) bool {
+	for i := 0; i+1 < len(a); i++ {
+		for j := 0; j+1 < len(b); j++ {
+			if segsOverlapOnLine(a[i], a[i+1], b[j], b[j+1]) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// segsOverlapOnLine reports whether two axis-parallel segments lie on one line
+// (within sharedSegmentTol) and overlap by more than sharedSegmentTol.
+func segsOverlapOnLine(p1, p2, p3, p4 pointF) bool {
+	switch {
+	case p1.Y == p2.Y && p3.Y == p4.Y:
+		return math.Abs(p1.Y-p3.Y) <= sharedSegmentTol && overlapLen(p1.X, p2.X, p3.X, p4.X) > sharedSegmentTol
+	case p1.X == p2.X && p3.X == p4.X:
+		return math.Abs(p1.X-p3.X) <= sharedSegmentTol && overlapLen(p1.Y, p2.Y, p3.Y, p4.Y) > sharedSegmentTol
+	}
+	return false
+}
+
+// anyMidLabel reports whether any edge has a mid label to place.
+func (g *Graph) anyMidLabel() bool {
+	for _, e := range g.edges {
+		if e.Label != "" && !e.Hidden {
+			return true
+		}
+	}
+	return false
+}
+
+// stackedOnPurpose reports whether a and b are two ExactDst edges into one
+// node, which share the end of their routes by design.
+func stackedOnPurpose(a, b *GraphEdge) bool {
+	return a.ExactDst && b.ExactDst && a.ToID == b.ToID
+}

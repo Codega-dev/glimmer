@@ -54,10 +54,12 @@ func (g *Graph) avoidEdgeRoutes() map[string][]pointF {
 		g.cachedRouteBounds = bounds
 		g.routesDirty = false
 		clear(g.dirtyNodes)
-		return out
+		g.separateSharedRoutes()
+		return g.cachedRoutes
 	}
 	g.routeAvoidEdgesIncremental()
 	clear(g.dirtyNodes)
+	g.separateSharedRoutes()
 	return g.cachedRoutes
 }
 
