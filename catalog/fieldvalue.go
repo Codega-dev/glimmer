@@ -37,9 +37,10 @@ func SplitChildField(name string) (base, field string, isChild bool) {
 
 // EncodeFieldValue renders v, a value of fs's Go type, in the string form a
 // Conditional stores: bools as true/false, numbers in decimal, colours in
-// their storage form (a token reference or #RRGGBBAA), dimensions as a token
-// name or pixel count, enums by option label, strings as themselves. ok is
-// false for a value the field type cannot carry.
+// their storage form (a token reference or #RRGGBBAA), gradients in theirs
+// (an angle plus stops), dimensions as a token name or pixel count, enums by
+// option label, strings as themselves. ok is false for a value the field type
+// cannot carry.
 func EncodeFieldValue(fs FieldSpec, v any) (string, bool) {
 	switch fs.Type {
 	case FieldBool:
@@ -74,6 +75,12 @@ func EncodeFieldValue(fs FieldSpec, v any) (string, bool) {
 			return string(d.Token), true
 		}
 		return strconv.Itoa(d.Literal), true
+	case FieldGradient:
+		g, ok := v.(theme.GradientValue)
+		if !ok {
+			return "", false
+		}
+		return g.String(), true
 	case FieldEnum:
 		for _, o := range fs.Options {
 			if o.Value == v {
@@ -89,8 +96,8 @@ func EncodeFieldValue(fs FieldSpec, v any) (string, bool) {
 }
 
 // DecodeFieldValue is EncodeFieldValue's inverse: it parses s into a value of
-// fs's Go type, ready for fs.Set. An empty colour decodes to the zero
-// ColorValue ("keep the derived default").
+// fs's Go type, ready for fs.Set. An empty colour or gradient decodes to its
+// zero value ("keep the derived default").
 func DecodeFieldValue(fs FieldSpec, s string) (any, error) {
 	switch fs.Type {
 	case FieldBool:
@@ -117,6 +124,12 @@ func DecodeFieldValue(fs FieldSpec, s string) (any, error) {
 			return theme.DimValue{}, nil
 		}
 		return theme.DimValue{Token: theme.DimToken(t)}, nil
+	case FieldGradient:
+		g, ok := theme.ParseGradientValue(strings.TrimSpace(s))
+		if !ok {
+			return nil, fmt.Errorf("catalog: %q is not a gradient", s)
+		}
+		return g, nil
 	case FieldEnum:
 		for _, o := range fs.Options {
 			if strings.EqualFold(o.Label, strings.TrimSpace(s)) {
