@@ -3,9 +3,11 @@ package inputs
 import (
 	"image"
 	"image/color"
+	"math"
 
 	"github.com/ricochet2200/glimmer/canvas"
 	"github.com/ricochet2200/glimmer/render"
+	"github.com/ricochet2200/glimmer/theme"
 )
 
 // emptyLabelW is the width a label with nothing to show still asks for, so a
@@ -68,6 +70,34 @@ func (l *Label) lineMetrics() (lineH int, measure func(string) int, offsets func
 			func(s string) []int { return render.RichTextPrefixOffsets(s, ea) }
 	}
 	return render.UITextHeight, render.MeasureUITextWidth, render.UITextPrefixOffsets
+}
+
+// wrapLineHeight is the wrapped path's per-line height and the lead its glyphs
+// sit at: lineMetrics' natural height, spaced by the label's text role's
+// LineSpacing when one applies. Spacing applies only without an explicit
+// TextAttr — a label carrying its own face keeps natural spacing — and only
+// when the role asks for more room than natural: Typography, Inherit
+// resolving to Body, with LineSpacing > 1.0 (0 means unset → 1.0, and a value
+// below 1.0 acts as 1.0 so glyphs never clip). lineH is round(natural ×
+// LineSpacing); the lead is (lineH − natural) / 2 in integer division, so the
+// odd pixel falls below the glyphs. lineMetrics itself is unchanged — it keeps
+// returning the natural height, which the single-line path and the ascent
+// scaling still read.
+func (l *Label) wrapLineHeight() (lineH, lead int) {
+	natural, _, _ := l.lineMetrics()
+	if l.TextAttr != nil {
+		return natural, 0
+	}
+	v := l.Typography
+	if v == theme.UITextStyleInherit {
+		v = theme.UITextStyleBody
+	}
+	if ls := theme.Active().Tokens.UITextStyles[v].LineSpacing; ls > 1.0 {
+		lineH = int(math.Round(float64(natural) * ls))
+		lead = (lineH - natural) / 2
+		return lineH, lead
+	}
+	return natural, 0
 }
 
 // wrapRunes splits runes into display lines. The breaking rules live in
