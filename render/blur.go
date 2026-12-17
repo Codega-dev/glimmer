@@ -110,8 +110,8 @@ func srcCacheable(src image.Image) (ok bool) {
 			ok = false
 		}
 	}()
-	_, ok = blurCache[blurKey{src: src}]
-	return ok
+	_ = blurCache[blurKey{src: src}]
+	return true
 }
 
 // copyImage returns a new *image.RGBA of src's pixels over src's bounds.
