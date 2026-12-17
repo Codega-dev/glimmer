@@ -2,6 +2,7 @@ package editors
 
 import (
 	"github.com/ricochet2200/glimmer/canvas"
+	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
 )
@@ -181,4 +182,56 @@ func (e *Editor) scrollByWheelDelta(dy float64) {
 	e.clampScrollOffset()
 	e.dismissHover()
 	e.Repaint()
+}
+
+// ScrollBy applies a scroll delta to the editor's offsetY.
+// Positive dy moves the offset down (reveals later content).
+// Horizontal delta dx is returned as restX (whole delta),
+// vertical delta dy is applied to offsetY with clamping.
+// Scrolling dismisses any hover popup and repaints when the offset moved.
+// ScrollBy(0, 0) returns (0, 0) and changes nothing.
+func (e *Editor) ScrollBy(dx, dy int) (restX, restY int) {
+	if dx == 0 && dy == 0 {
+		return 0, 0
+	}
+	before := e.offsetY
+	if dy != 0 {
+		e.offsetY += dy
+		e.clampScrollOffset()
+	}
+	if e.offsetY != before {
+		e.dismissHover()
+		e.Repaint()
+	}
+	// Horizontal delta is returned whole; vertical reports what the clamp
+	// refused so an enclosing Scroller can take the remainder.
+	return dx, dy - (e.offsetY - before)
+}
+
+// CanScroll reports whether a vertical delta would move the editor's offset.
+// The editor has no horizontal scrolling, so dx-only deltas are false, and at
+// is ignored because it scrolls at any point in its bounds. CanScroll(at, 0, 0)
+// is always false.
+func (e *Editor) CanScroll(_ render.Point, dx, dy int) bool {
+	if dx == 0 && dy == 0 {
+		return false
+	}
+	if dy == 0 {
+		return false
+	}
+	return render.ClampInt(e.offsetY+dy, 0, e.maxScrollOffset()) != e.offsetY
+}
+
+// The editor participates in touch panning and scrollbar thumb dragging.
+var (
+	_ core.Scroller     = (*Editor)(nil)
+	_ core.ScrollbarHit = (*Editor)(nil)
+)
+
+// InScrollbar reports whether a point p (in the widget's own coordinate space)
+// sits over the scrollbar thumb. It converts p to bounds-local coordinates
+// the way the editor's mouse-down handler does.
+func (e *Editor) InScrollbar(p render.Point) bool {
+	local := render.Point{X: p.X - e.Bounds().X, Y: p.Y - e.Bounds().Y}
+	return e.pointInScrollbar(local)
 }

@@ -276,6 +276,44 @@ func (c *Container) ScrollTo(x, y int) {
 	c.relayoutScrolled()
 }
 
+// ScrollBy implements core.Scroller through the Container's ScrollState: it
+// applies what it can of (dx, dy), relayouts only when an offset moved, and
+// returns the unapplied remainder for outward chaining.
+func (c *Container) ScrollBy(dx, dy int) (restX, restY int) {
+	if dx == 0 && dy == 0 {
+		return 0, 0
+	}
+	if !c.scrollsAny() {
+		return dx, dy
+	}
+	beforeX, beforeY := c.scroll.OffsetX, c.scroll.OffsetY
+	restX, restY = c.scroll.ScrollBy(dx, dy)
+	if c.scroll.OffsetX != beforeX || c.scroll.OffsetY != beforeY {
+		c.relayoutScrolled()
+	}
+	return restX, restY
+}
+
+// CanScroll implements core.Scroller. A Container scrolls at any point in its
+// area, so at is ignored; the ScrollState answers by axis and direction.
+func (c *Container) CanScroll(_ render.Point, dx, dy int) bool {
+	if !c.scrollsAny() {
+		return false
+	}
+	return c.scroll.CanScroll(dx, dy)
+}
+
+// InScrollbar implements core.ScrollbarHit: p is in a visible scrollbar gutter
+// of a container that scrolls on at least one axis.
+func (c *Container) InScrollbar(p render.Point) bool {
+	return c.scrollsAny() && c.scroll.InGutter(p)
+}
+
+var (
+	_ core.Scroller     = (*Container)(nil)
+	_ core.ScrollbarHit = (*Container)(nil)
+)
+
 // SetFollowEnd turns follow-end on or off for vertical scrolling (off by
 // default). While on and the view is at the end, content growth keeps the view
 // at the end in the same layout pass; scrolling away from the end (wheel,

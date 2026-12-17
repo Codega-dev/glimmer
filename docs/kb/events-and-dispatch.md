@@ -85,6 +85,58 @@ might be buried under a newer capture.
 
 A double-click is identified by position, time and button, within a 5px radius, never by widget identity, because rows are rebuilt between the two clicks. A click pairs press and release by cursor position, so a relayout between the press and the release does not drop `OnClick`.
 
+## Touch
+
+One finger is the pointer. A touch that appears while no touch is down and no mouse button is held becomes the **primary touch** (the lowest ID when several appear in the same frame), and its position drives the pointer, pressing `MouseButtonLeft` in that frame. While it is down its moves are delivered as a left-button mouse drag; a frame in which its position did not change sends no `OnMouseMove`.
+
+Each frame applies the rules in this order: the primary touch's lift or cancel first, then new touches, then moves. The frame in which the primary touch lifts reports it at its last position and delivers the left-button release there exactly as a mouse release — `OnMouseUp`, then `OnClick` / `OnDoubleClick` by the normal click rules.
+
+A cancelled touch (the source reports `Cancelled` true for that one frame) delivers `OnMouseUp` at the last position so a widget that captured the press ends its drag, but fires no `OnClick` or `OnDoubleClick` and its press is not recorded for double-click pairing. An active drag layer is aborted with `DragLayer.Cancel()` as Escape does instead of dropping, an active resize layer is ended with `Finish()`, and mouse capture is released as after any release. A cancelled touch that is not the primary changes nothing.
+
+Every other touch — a second finger while the primary is down, or a finger still down after the primary lifts — is ignored for its whole life: it moves nothing, presses nothing, and never becomes primary. The next touch to appear after every finger is up is primary again.
+
+Mouse and touch together: while the primary touch is down the mouse position and all mouse buttons are ignored, so no hover, move, press or release comes from the mouse. A mouse button that went down while the touch was down delivers neither its press nor, later, its release. A touch that appears while any mouse button is held is ignored for its whole life. The wheel and keys are unchanged; the wheel is delivered at the current pointer position.
+
+After a lift or cancel the pointer is gone: the dispatcher sends `OnHover` with `Entered=false` to the hovered widget and ignores the mouse position (no hover) until the mouse position differs from its value at touch start. `Dispatcher.PointerPosition()` returns the primary touch while one is down, the last touch position while the mouse position is being ignored, and the mouse once it moves.
+
+`MouseEvent`, `MouseMoveEvent` and `HoverEvent` carry a `Pointer` field (`core.PointerMouse`, the zero value, or `core.PointerTouch`). It is `PointerTouch` while the touch pointer drives the event, else `PointerMouse`. Mouse-only input behaves exactly as it did before touch existed.
+
+### Swipe scrolling
+
+A finger that goes down over or inside a scrolling widget may be a tap or a swipe, so the dispatcher classifies it **per axis** before delivering any press. On touch down it walks from the hit target outward and finds, separately for x and for y, the nearest ancestor (the hit target included) that implements `core.Scroller` and whose `CanScroll(at, 1, 0)` or `CanScroll(at, -1, 0)` (or `(at, 0, ±1)` for y) says it can scroll that axis from the touch point. `at` is the touch-down point in that widget's own coordinate space. A touch that lands in a `core.ScrollbarHit` widget's scrollbar, or that finds no scroller on either axis, gets its left press immediately — the thumb-drag path is unchanged. Otherwise the press is held and each later frame is classified in this order:
+
+1. **Lift** before slop: a tap. The held press is delivered at the touch-down point, then the left release and click at the last position (within slop of the press) in that frame.
+2. **Cancel**: nothing is delivered and the touch ends.
+3. **Slop passed** — `max(|dx|, |dy|)` from the touch-down point exceeds `touchSlopPx()`: the dominant axis is the larger of `|dx|` and `|dy|`, with x winning a tie. If that axis has a scroller, the touch is a pan of that axis's scroller and no press is ever delivered; if not, the held press is delivered.
+4. **`TouchHoldFrames` reached** — 7 frames counted from touch-down as frame 0 (about 120 ms at 60 fps, and deliberately fixed like `TouchSlop`) without passing slop: the held press is delivered at the touch-down point. Resting this long is only an ordinary left press: there is no long-press behaviour, and a rest never opens a menu or sends a right-button press.
+
+A delivered held press is followed in the same frame by an `OnMouseMove` to the current finger position when it differs, and the touch continues as a pointer drag for the rest of its life. Once a press has been delivered the touch never becomes a pan, so a widget that captured the mouse on that press keeps every later move. A pan applies the whole movement since touch-down on its first pan frame, then each frame's finger delta to the chosen scroller so content follows the finger (a finger moving down by d asks `ScrollBy(0, -d)`). A frame in which the finger did not move calls no `ScrollBy`.
+
+When the chosen scroller cannot scroll the other axis at the touch-down point (`CanScroll` false both ways on that axis), the pan is **locked** to its dominant axis and the other component of every frame's movement is dropped. Otherwise each frame's movement goes to the chosen scroller first and any remainder passes outward to the next `core.Scroller` ancestor that can take it, asked through `CanScroll` with the touch-down point mapped into that ancestor's space — the way the wheel bubbles today; an axis the pan is locked against is never passed on. `core.Scroller` takes whole pixels; momentum after a pan is the frame-stepped fling described below, and there is no rubber-band overscroll or scroll snapping.
+
+While a touch is held or panning, the touched widget still gets `OnHover` `Entered` on touch down, but hover does not follow the finger during a pan, and no `OnMouseMove` or drag-layer `OnMouseMove` is sent until the press is delivered. After delivery, moves flow as for a mouse drag. A cancelled touch during a hold delivers nothing; a cancelled touch during a pan ends the pan where it is, with no press, click or momentum; a cancelled touch after its press was delivered follows the cancel rule above. The second-finger and mouse rules still hold: a second finger during a hold or pan is ignored, and the mouse is ignored while the touch is down.
+
+Two values are deliberately fixed hit-slop values (see [Theme & tokens](theme-and-tokens.md) "Deliberate exceptions"), scaled by `render.UIScale()`: `dispatch.TouchSlop = 8` logical px, the Chebyshev distance from touch-down at which a finger has passed slop, and `doubleTapRadius = 24` logical px, the touch double-click pairing radius (the mouse keeps its 5px `doubleClickRadius`; both use the same 300 ms window).
+
+Tests script touches through the input source: `ScriptInput.Touch(id, x, y)` puts finger `id` down or moves it, `Lift(id)` raises it, and `CancelTouch(id)` reports it cancelled for the current frame (the next frame removes it). Touches persist across `NextFrame` until lifted or cancelled. In `testutil.Gesture`, use the `GestureTouch`, `GestureLift` and `GestureCancel` steps with `Step.ID` naming the finger.
+
+### Momentum after a swipe
+
+A pan that lifts while moving keeps scrolling as a **fling**: momentum is frame-stepped, never wall-clock timed, so tests and screenshots stay deterministic. The feel is set by the fixed constant `flingFriction = 0.967`, the velocity multiplier applied at the end of every fling frame. A 30 px/frame fling travels about 900 px, since `30 / (1 − 0.967) ≈ 909`.
+
+On the **lift** of a pan (not on a cancel, which starts no fling), the initial velocity `(vx, vy)` is the average of the pan's recorded frame deltas — the last 5, or all of them when the pan lasted fewer frames — negated into scroll direction as the pan applies them and with the pan's axis lock applied. A finger that rested before lifting records `(0, 0)` deltas, which slow the average; when `max(|vx|, |vy|)` is below 0.5 px/frame no fling starts.
+
+Each `DispatchFrame` after the lift adds the velocity to the carried fraction, applies the whole-pixel part (truncated toward zero) through `ScrollBy` on the pan's scroller with the pan's outward chaining, keeps the remaining fraction as the carry, multiplies the velocity by `flingFriction`, and calls `core.MarkFrameDirty()`. A frame whose whole-pixel part is `(0, 0)` calls no `ScrollBy`.
+
+A fling stops when:
+
+- `max(|vx|, |vy|)` drops below 0.5 px/frame;
+- on a frame with a non-zero whole-pixel delta, the scroller and its ancestors return all of it (an edge; a frame whose whole-pixel part is `(0, 0)` never counts as an edge);
+- a **new touch** appears — the touch is swallowed and delivers no press, tap or click, so stopping a list never activates the row under the finger. Lifted before slop, rested or cancelled, it delivers nothing; moved past slop along an axis with a scroller, it pans as usual;
+- a **mouse button is pressed** — the press is delivered as usual.
+
+The wheel does not stop a fling.
+
 ## Focus and tab order
 
 The dispatcher owns keyboard focus. A left-click moves focus to the nearest

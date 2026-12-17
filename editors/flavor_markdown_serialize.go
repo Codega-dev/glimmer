@@ -2,7 +2,18 @@ package editors
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
+)
+
+// The two autolink forms CommonMark recognizes (CommonMark 6.5 Autolinks):
+// a link whose text equals its absolute URI destination, and a link whose
+// text is an email address and whose destination is mailto: plus that text.
+// Only those can be written as <text> and re-parse as a link; a relative
+// destination like [page](page) would turn into inline raw HTML.
+var (
+	absoluteURIRe   = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]{1,31}:[^\x00-\x20<>]*$`)
+	emailAutolinkRe = regexp.MustCompile("^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$")
 )
 
 // serializeGLFM renders a DocNode tree back to GLFM markdown, the inverse
@@ -112,6 +123,36 @@ func tickRun(s string, min int) string {
 		return strings.Repeat("`", n)
 	}
 	return strings.Repeat("`", min)
+}
+
+// quoteTitle writes a link or image title: always double-quoted, with a
+// backslash before each " that is not already preceded by an odd run of
+// backslashes. goldmark hands titles back with the source's backslash
+// escapes intact, so an already-escaped quote goes back out untouched
+// and a source "Ti \"q\"" round-trips byte for byte. Nothing else in
+// the title changes.
+func quoteTitle(title string) string {
+	var sb strings.Builder
+	sb.Grow(len(title) + 2)
+	sb.WriteByte('"')
+	escapes := 0
+	for i := 0; i < len(title); i++ {
+		c := title[i]
+		switch c {
+		case '\\':
+			escapes++
+		case '"':
+			if escapes%2 == 0 {
+				sb.WriteByte('\\')
+			}
+			escapes = 0
+		default:
+			escapes = 0
+		}
+		sb.WriteByte(c)
+	}
+	sb.WriteByte('"')
+	return sb.String()
 }
 
 // serializeListGLFM renders a ListNode: each item gets a marker and its
@@ -243,6 +284,7 @@ var markDelims = []struct {
 type emphRun struct {
 	marks inlineMarks
 	text  string
+	raw   bool
 }
 
 // emphasisRun reports a text leaf's emphasis marks, and whether the leaf
@@ -250,8 +292,24 @@ type emphRun struct {
 // runs do not: their delimiters bracket exactly one span each, so two
 // adjacent code spans must stay two rather than collapsing into one.
 func emphasisRun(n Node) (inlineMarks, bool) {
-	if _, isEmbed := n.(*EmbedNode); isEmbed {
-		return 0, false
+	if eb, isEmbed := n.(*EmbedNode); isEmbed {
+		if eb.Kind() != "raw" {
+			return 0, false
+		}
+		if url, _ := n.Attr("linkURL").(string); url != "" {
+			return 0, false
+		}
+		var m inlineMarks
+		if v, _ := n.Attr("strike").(bool); v {
+			m |= markStrike
+		}
+		if v, _ := n.Attr("bold").(bool); v {
+			m |= markBold
+		}
+		if v, _ := n.Attr("italic").(bool); v {
+			m |= markItalic
+		}
+		return m, true
 	}
 	if !n.IsLeaf() || n.Text() == "" {
 		return 0, false
@@ -354,6 +412,9 @@ func emitMarkedSpan(runs []emphRun, active inlineMarks, delim string, b *strings
 // at a span edge belongs to the paragraph's line structure, not to the
 // flanking of one delimiter pair.
 func peelLeadingSpace(r *emphRun) string {
+	if r.raw {
+		return ""
+	}
 	t := strings.TrimLeft(r.text, " \t")
 	lead := r.text[:len(r.text)-len(t)]
 	r.text = t
@@ -364,6 +425,9 @@ func peelLeadingSpace(r *emphRun) string {
 // returning what was removed. See peelLeadingSpace for why newlines
 // stay put.
 func peelTrailingSpace(r *emphRun) string {
+	if r.raw {
+		return ""
+	}
 	t := strings.TrimRight(r.text, " \t")
 	trail := r.text[len(t):]
 	r.text = t
@@ -376,7 +440,13 @@ func peelTrailingSpace(r *emphRun) string {
 // emission has one source of truth. Block-level prefixes (heading hashes,
 // list markers) are the caller's responsibility.
 func serializeBlockBody(block Node, b *strings.Builder) {
-	children := block.Children()
+	serializeInlineLeaves(block.Children(), b)
+}
+
+// serializeInlineLeaves writes a sequence of leaf nodes into b: embeds
+// from their attrs, links as whole spans (see writeLinkSpan), code spans
+// and emphasis groups.
+func serializeInlineLeaves(children []Node, b *strings.Builder) {
 	for i := 0; i < len(children); i++ {
 		leaf := children[i]
 		if !leaf.IsLeaf() {
@@ -385,88 +455,221 @@ func serializeBlockBody(block Node, b *strings.Builder) {
 		// Embed nodes: serialize back from Attrs. Done before the empty-text
 		// skip because EmbedNode.Text is U+FFFC, which is non-empty but also
 		// not what we want to emit.
-		if _, isEmbed := leaf.(*EmbedNode); isEmbed {
-			kind, _ := leaf.Attr("kind").(string)
-			switch kind {
-			case "checkbox":
-				checked, _ := leaf.Attr("checked").(bool)
-				if checked {
-					b.WriteString("- [x] ")
-				} else {
-					b.WriteString("- [ ] ")
+		if eb, isEmbed := leaf.(*EmbedNode); isEmbed {
+			kind, _ := eb.Attr("kind").(string)
+			if kind != "raw" {
+				switch kind {
+				case "checkbox":
+					checked, _ := leaf.Attr("checked").(bool)
+					if checked {
+						b.WriteString("- [x] ")
+					} else {
+						b.WriteString("- [ ] ")
+					}
+				case "image":
+					url, _ := leaf.Attr("url").(string)
+					alt, _ := leaf.Attr("alt").(string)
+					title, _ := leaf.Attr("title").(string)
+					b.WriteString("![")
+					b.WriteString(alt)
+					b.WriteString("](")
+					b.WriteString(url)
+					if title != "" {
+						b.WriteByte(' ')
+						b.WriteString(quoteTitle(title))
+					}
+					b.WriteString(")")
+				case "table":
+					grid, _ := leaf.Attr(tableGridAttr).(map[string]any)
+					serializeGFMTable(decodeGrid(grid), b)
+				case "fence":
+					// Read from the attrs, not the renderer, so the fence
+					// round-trips even when no builder is registered in this
+					// process (Renderer nil → placeholder paint).
+					info, _ := leaf.Attr(fenceInfoAttr).(string)
+					body, _ := leaf.Attr(fenceBodyAttr).(string)
+					b.WriteString(fenceFor(body, info))
+				default:
+					// Generic {{kind:id}} sentinel for non-image embeds.
+					// This is round-trip-safe for the GlimmerDocFlavor
+					// grammar; bare MarkdownFlavor passes the sentinel
+					// through unchanged so no data is lost.
+					if kind == "" {
+						continue
+					}
+					id, _ := leaf.Attr("id").(string)
+					b.WriteString("{{")
+					b.WriteString(kind)
+					b.WriteByte(':')
+					b.WriteString(id)
+					b.WriteString("}}")
 				}
-			case "image":
-				url, _ := leaf.Attr("url").(string)
-				alt, _ := leaf.Attr("alt").(string)
-				b.WriteString("![")
-				b.WriteString(alt)
-				b.WriteString("](")
-				b.WriteString(url)
-				b.WriteString(")")
-			case "table":
-				grid, _ := leaf.Attr(tableGridAttr).(map[string]any)
-				serializeGFMTable(decodeGrid(grid), b)
-			case "raw":
-				// Opaque carry-through: the payload has no model, so it
-				// is emitted byte-for-byte. Read from attrs, not the
-				// renderer, so it survives with no builder registered.
-				data, _ := leaf.Attr(rawDataAttr).(string)
-				b.WriteString(data)
-			case "fence":
-				// Read from the attrs, not the renderer, so the fence
-				// round-trips even when no builder is registered in this
-				// process (Renderer nil → placeholder paint).
-				info, _ := leaf.Attr(fenceInfoAttr).(string)
-				body, _ := leaf.Attr(fenceBodyAttr).(string)
-				b.WriteString(fenceFor(body, info))
-			default:
-				// Generic {{kind:id}} sentinel for non-image embeds.
-				// This is round-trip-safe for the GlimmerDocFlavor
-				// grammar; bare MarkdownFlavor passes the sentinel
-				// through unchanged so no data is lost.
-				if kind == "" {
-					continue
-				}
-				id, _ := leaf.Attr("id").(string)
-				b.WriteString("{{")
-				b.WriteString(kind)
-				b.WriteByte(':')
-				b.WriteString(id)
-				b.WriteString("}}")
+				continue
 			}
-			continue
+			// A raw leaf falls through to the shared path below: one
+			// with a linkURL opens a link span there, and an unlinked
+			// one joins the emphasis group as raw text.
 		}
 		text := leaf.Text()
 		if text == "" {
 			continue
 		}
-		// Links and code spans bracket exactly one run each and take
-		// precedence over emphasis; the emphasis marks nest inside, in
-		// markDelims order.
-		if url, ok := leaf.Attr("linkURL").(string); ok && url != "" {
-			b.WriteString("[")
-			b.WriteString(text)
-			b.WriteString("](")
-			b.WriteString(url)
-			b.WriteString(")")
+		// A link is written whole, not per run: one bracketed span per
+		// stretch of leaves sharing destination and title, with the
+		// marks inside the brackets (see writeLinkSpan).
+		if next := writeLinkSpan(children, i, b); next > i {
+			i = next - 1 // the outer loop's i++ advances past the stretch
 			continue
 		}
+		// Code spans bracket exactly one run each and take precedence
+		// over emphasis; the emphasis marks nest inside, in markDelims
+		// order.
 		if v, _ := leaf.Attr("code").(bool); v {
 			b.WriteString(codeSpanFor(text))
 			continue
 		}
 		// Emphasis delimiters bracket a span, not a run, so the whole
 		// adjacent group is gathered and emitted together — see
-		// emitEmphasis.
+		// emitEmphasis. emphasisRun returns false for any leaf with a
+		// linkURL, so a linked leaf never joins an unlinked group.
 		var runs []emphRun
 		for ; i < len(children); i++ {
 			m, ok := emphasisRun(children[i])
 			if !ok {
 				break
 			}
-			runs = append(runs, emphRun{marks: m, text: children[i].Text()})
+			txt := children[i].Text()
+			raw := false
+			if eb, ok := children[i].(*EmbedNode); ok && eb.Kind() == "raw" {
+				raw = true
+				if d, _ := eb.Attr(rawDataAttr).(string); d != "" {
+					txt = d
+				} else {
+					txt = ""
+				}
+			}
+			runs = append(runs, emphRun{marks: m, text: txt, raw: raw})
 		}
 		emitEmphasis(runs, 0, b)
 		i-- // the outer loop's i++ must re-examine the child that stopped us
 	}
+}
+
+// writeLinkSpan writes the link at children[i] as one bracketed span and
+// returns the index just past it, or i when the leaf carries no linkURL.
+//
+// A link is written whole, not per run: the per-run form bracketed each
+// linked leaf alone, so [a **b** c](u) saved as [a ](u)[b](u)[ c](u)
+// (bold lost) and a link holding inline HTML split into one bracket per
+// fragment. The maximal stretch of consecutive text/raw leaves sharing
+// this leaf's destination and title becomes one [ ... ](url "title").
+// The inside goes through the same inline writer over clones of the
+// stretch's leaves with the link attrs removed, so marks, code spans and
+// raw data inside the brackets survive.
+func writeLinkSpan(children []Node, i int, b *strings.Builder) int {
+	if i >= len(children) || !children[i].IsLeaf() {
+		return i
+	}
+	url, _ := children[i].Attr("linkURL").(string)
+	if url == "" {
+		return i
+	}
+	title, _ := children[i].Attr("linkTitle").(string)
+	end := i + 1
+	for end < len(children) {
+		l := children[end]
+		if !l.IsLeaf() {
+			break
+		}
+		if l.Text() == "" {
+			// An empty run carries no content and must not break the
+			// span: a link whose text was edited down to nothing stays
+			// one link rather than splitting per run.
+			end++
+			continue
+		}
+		if !isLinkableLeaf(l) {
+			break
+		}
+		u, _ := l.Attr("linkURL").(string)
+		t, _ := l.Attr("linkTitle").(string)
+		if u != url || t != title {
+			break
+		}
+		end++
+	}
+	if text, ok := angleLinkText(children[i:end], url, title); ok {
+		b.WriteByte('<')
+		b.WriteString(text)
+		b.WriteByte('>')
+		return end
+	}
+	inside := make([]Node, 0, end-i)
+	for _, l := range children[i:end] {
+		cl := l.CloneFresh()
+		if m := cl.Attrs(); m != nil {
+			delete(m, "linkURL")
+			delete(m, "linkTitle")
+		}
+		inside = append(inside, cl)
+	}
+	b.WriteByte('[')
+	serializeInlineLeaves(inside, b)
+	b.WriteString("](")
+	b.WriteString(url)
+	if title != "" {
+		b.WriteByte(' ')
+		b.WriteString(quoteTitle(title))
+	}
+	b.WriteByte(')')
+	return end
+}
+
+// angleLinkText reports whether a link span can be written in angle-bracket
+// autolink form, and the text to put between the brackets. Only a plain,
+// unmarked, untitled link whose text is a CommonMark absolute URI equal to
+// its destination, or an email address whose destination is mailto: plus
+// the text, qualifies: anything else re-parses as raw HTML or loses marks.
+func angleLinkText(span []Node, url, title string) (string, bool) {
+	if title != "" {
+		return "", false
+	}
+	var text string
+	runs := 0
+	for _, l := range span {
+		tr, ok := l.(*TextRunNode)
+		if !ok {
+			return "", false
+		}
+		runs++
+		if runs > 1 {
+			return "", false
+		}
+		for _, attr := range [...]string{"bold", "italic", "strike", "code"} {
+			if v, _ := tr.Attr(attr).(bool); v {
+				return "", false
+			}
+		}
+		text = tr.Text()
+	}
+	if runs != 1 {
+		return "", false
+	}
+	if text == url && absoluteURIRe.MatchString(text) {
+		return text, true
+	}
+	if url == "mailto:"+text && emailAutolinkRe.MatchString(text) {
+		return text, true
+	}
+	return "", false
+}
+
+// isLinkableLeaf reports whether n can sit inside a link span: the
+// parser produces text runs and raw leaves as a link's content.
+func isLinkableLeaf(n Node) bool {
+	if _, ok := n.(*TextRunNode); ok {
+		return true
+	}
+	eb, ok := n.(*EmbedNode)
+	return ok && eb.Kind() == "raw"
 }

@@ -94,9 +94,9 @@ func TestMarkdownTable_MarkedHeaderAndLinkRoundTrip(t *testing.T) {
 	assertStable(t, src)
 }
 
-func TestMarkdownTable_EditedCellDegradesUntouchedCellsKeepMarks(t *testing.T) {
-	// The grid edits plain text: a committed cell serializes as plain,
-	// while cells the user never touched keep their markdown.
+func TestMarkdownTable_EditedCellKeepsUntouchedCellsMarks(t *testing.T) {
+	// An edit replaces the touched cell's source with the edit text;
+	// cells the user never touched keep their markdown bytes.
 	e := NewEditor("e", MarkdownFlavor{})
 	defer e.Close()
 	e.SetEditable(true)
@@ -117,6 +117,32 @@ func TestMarkdownTable_EditedCellDegradesUntouchedCellsKeepMarks(t *testing.T) {
 	want := "| A | B |\n| --- | --- |\n| **keep** | changed |"
 	if got := e.Source(); got != want {
 		t.Errorf("edited table Source():\n got:  %q\n want: %q", got, want)
+	}
+}
+
+func TestMarkdownTable_EditedCellKeepsItsMarks(t *testing.T) {
+	// An edit replaces the cell's source with the edit text — markup the
+	// edit carries is written back as-is.
+	e := NewEditor("e", MarkdownFlavor{})
+	defer e.Close()
+	e.SetEditable(true)
+	doc := MarkdownFlavor{}.Parse("| A | B |\n| --- | --- |\n| 1 | 2 |")
+	e.Doc = doc
+	if l, ok := e.OpLog.(*LocalOpLog); ok {
+		l.SetDoc(doc)
+	}
+	e.Layout(render.Rect{X: 0, Y: 0, W: 600, H: 400})
+	e.Draw(core.NewOffscreenSurface(600, 400))
+
+	eb := doc.Children()[0].Children()[0].(*EmbedNode)
+	r := eb.Renderer.(*tableEmbedRenderer)
+	_ = e.Children() // wires OnCommit + lays out the table
+
+	commitCell(r, 0, 1, "**x** y")
+
+	want := "| A | B |\n| --- | --- |\n| 1 | **x** y |"
+	if got := e.Source(); got != want {
+		t.Errorf("edited cell Source():\n got:  %q\n want: %q", got, want)
 	}
 }
 

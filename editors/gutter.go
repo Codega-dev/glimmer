@@ -82,8 +82,13 @@ func (e *Editor) paintGutter(layer canvas.Surface) {
 		numCol = *es.LineNumber.TextColor
 	}
 
-	// Diagnostic markers indexed by line.
-	severityByLine := e.diagnosticSeverityByLine()
+	// Diagnostic markers indexed by line. A read-only editor paints no
+	// lint marks — the dot is an edit affordance — but Diagnostics stays
+	// computed and readable by code either way.
+	var severityByLine map[int]Severity
+	if e.editable {
+		severityByLine = e.diagnosticSeverityByLine()
+	}
 
 	// Active line index gets a brighter, bold line number so the caret's
 	// row stays visually anchored without painting a background stripe.

@@ -78,10 +78,12 @@ func TestTableEmbed_SnapshotRoundTrip(t *testing.T) {
 	r := embed.Renderer.(*tableEmbedRenderer)
 	g := r.snapshot()
 
-	wantHeaders := []gridCell{{plain: "A"}, {plain: "B"}}
+	// The snapshot carries each cell's source (md) alongside the display
+	// text: newTableEmbed normalised its edit text into sources.
+	wantHeaders := []gridCell{{plain: "A", md: "A"}, {plain: "B", md: "B"}}
 	wantRows := [][]gridCell{
-		{{plain: "1"}, {plain: "2"}},
-		{{plain: "3"}, {plain: "4"}},
+		{{plain: "1", md: "1"}, {plain: "2", md: "2"}},
+		{{plain: "3", md: "3"}, {plain: "4", md: "4"}},
 	}
 	if !reflect.DeepEqual(g.headers, wantHeaders) {
 		t.Errorf("snapshot headers: got %v, want %v", g.headers, wantHeaders)
@@ -111,18 +113,19 @@ func TestDecodeGrid_PadsRaggedRows(t *testing.T) {
 
 func TestDecodeGrid_PreMarksAttrDecodesAsPlain(t *testing.T) {
 	// Attrs written before cell markdown existed carry bare strings and no
-	// "cellMarkdown" section: they decode with md "" (plain), and the
-	// serializer falls back to plain text.
+	// "cellMarkdown" section: normalizeCell turns each cell's plain text
+	// into its source, so md decodes equal to the plain text, and the
+	// serializer writes the source.
 	m := map[string]any{
 		"headers":   []any{"A"},
 		"rows":      []any{[]any{"1"}},
 		"colAligns": []any{0},
 	}
 	g := decodeGrid(m)
-	if len(g.headers) != 1 || g.headers[0].plain != "A" || g.headers[0].md != "" {
+	if len(g.headers) != 1 || g.headers[0].plain != "A" || g.headers[0].md != "A" {
 		t.Fatalf("headers: %+v", g.headers)
 	}
-	if len(g.rows) != 1 || g.rows[0][0].plain != "1" || g.rows[0][0].md != "" {
+	if len(g.rows) != 1 || g.rows[0][0].plain != "1" || g.rows[0][0].md != "1" {
 		t.Fatalf("rows: %+v", g.rows)
 	}
 	var b strings.Builder
@@ -133,9 +136,9 @@ func TestDecodeGrid_PreMarksAttrDecodesAsPlain(t *testing.T) {
 }
 
 func TestTableEmbed_UndoRestoresCellMarks(t *testing.T) {
-	// A cell commit degrades the touched cell to plain; undo must bring
-	// the preserved markdown back (rebuildFromAttrs refreshes the md
-	// cache from the attr).
+	// A cell commit replaces the cell's source with the edit text; undo
+	// swaps the attr back and rebuildFromAttrs restores the parsed
+	// source, so the marks come back.
 	e := NewEditor("e", MarkdownFlavor{})
 	defer e.Close()
 	e.SetEditable(true)

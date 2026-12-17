@@ -40,6 +40,11 @@ type dropdownList struct {
 	rowTip      *ToolTip
 }
 
+// dropdownList is the body's Scroller: the dispatcher's touch pan finds it as
+// the nearest Scroller above the list Tree, which declines (it scrolls no axis
+// of its own). The body sits on the popup layer with no scrolling ancestor.
+var _ core.Scroller = (*dropdownList)(nil)
+
 func newDropdownList(id string) *dropdownList {
 	d := &dropdownList{
 		BaseWidget: core.NewBaseWidget(id),
@@ -138,6 +143,30 @@ func (d *dropdownList) scrollBy(dy int) {
 		d.list.ScrollY = ns
 		d.RepaintSelf()
 	}
+}
+
+// ScrollBy implements core.Scroller: dy moves the body offset through
+// scrollBy — clamped to [0, maxScroll], mirrored into the Tree, repainted —
+// and returns exactly the part it could not apply, for outward chaining.
+// There is no horizontal offset here, so dx always comes back unapplied.
+// ScrollBy(0, 0) returns (0, 0) and changes nothing.
+func (d *dropdownList) ScrollBy(dx, dy int) (restX, restY int) {
+	if dx == 0 && dy == 0 {
+		return 0, 0
+	}
+	before := d.scrollY
+	d.scrollBy(dy)
+	return dx, dy - (d.scrollY - before)
+}
+
+// CanScroll implements core.Scroller. The body scrolls on the vertical axis
+// only, so at is ignored; true only when ScrollBy would move the offset, and
+// CanScroll(at, 0, 0) is false.
+func (d *dropdownList) CanScroll(_ render.Point, dx, dy int) bool {
+	if dy == 0 {
+		return false
+	}
+	return render.ClampInt(d.scrollY+dy, 0, d.maxScroll()) != d.scrollY
 }
 
 // scrollToRow nudges the scroll offset so the visible row at index row is fully

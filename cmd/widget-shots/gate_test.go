@@ -242,6 +242,25 @@ func TestEveryProducerHasACommittedShot(t *testing.T) {
 	}
 }
 
+// TestEveryProducerHasACommittedDarkShot is skipped under -short: every scene
+// must have docs/shots/<name>-dark.png, so a new scene cannot land unshot.
+func TestEveryProducerHasACommittedDarkShot(t *testing.T) {
+	if testing.Short() {
+		t.Skip("needs the committed PNG set")
+	}
+	theme.SetTheme(themes.Light())
+	var missing []string
+	for _, s := range lightScenes() {
+		if _, err := os.Stat(filepath.Join(shotsDir, s.Name+"-dark.png")); err != nil {
+			missing = append(missing, s.Name)
+		}
+	}
+	sort.Strings(missing)
+	if len(missing) > 0 {
+		t.Fatalf("%d scenes have no committed dark shot: %s\nregenerate with `go run ./cmd/widget-shots -dark` from the repository root and commit `docs/shots`", len(missing), strings.Join(firstN(missing, 40), ", "))
+	}
+}
+
 // exactCompare returns "" when actual and golden are pixel-identical, else a
 // one-line reason: a dimension mismatch is its own line.
 func exactCompare(actual, golden *image.RGBA) string {
@@ -345,54 +364,19 @@ func TestCommittedDarkShotsAreCurrent(t *testing.T) {
 }
 
 // TestNoTwoShotsRenderIdentically is skipped under -short: renders all scenes
-// under light, hashes Pix, and fails for any group of two or more scenes with
-// equal hashes unless every pair of the group is in identicalBacklog. A
-// backlog entry whose scenes no longer render identically fails as stale.
+// under light and dark, hashes Pix, and fails for any group of two or more
+// scenes with equal hashes unless every pair of the group is in
+// identicalBacklog. A backlog entry whose scenes render identically under
+// neither theme fails as stale.
 func TestNoTwoShotsRenderIdentically(t *testing.T) {
 	if testing.Short() {
 		t.Skip("renders every scene")
 	}
 	theme.SetTheme(themes.Light())
-	light := themes.Light()
-	byHash := map[string][]string{}
-	for _, s := range lightScenes() {
-		img := renderUnder(light, s)
-		sum := sha256.Sum256(img.Pix)
-		// Hash the canvas size too: two blank canvases of different sizes are
-		// different shots, not identical ones.
-		sum = sha256.Sum256([]byte(hex.EncodeToString(sum[:]) + img.Bounds().String()))
-		byHash[hex.EncodeToString(sum[:])] = append(byHash[hex.EncodeToString(sum[:])], s.Name)
-	}
-	pairKey := func(a, b string) string {
-		if a > b {
-			a, b = b, a
-		}
-		return a + "|" + b
-	}
-	var failures []string
-	for _, group := range byHash {
-		if len(group) < 2 {
-			continue
-		}
-		sort.Strings(group)
-		for i := 0; i < len(group); i++ {
-			for j := i + 1; j < len(group); j++ {
-				if _, ok := identicalBacklog[pairKey(group[i], group[j])]; !ok {
-					failures = append(failures, group[i]+" renders identically to "+group[j])
-				}
-			}
-		}
-	}
-	rendered := map[string]*image.RGBA{}
-	render := func(name string, byName map[string]scenes.Scene) *image.RGBA {
-		if img, ok := rendered[name]; ok {
-			return img
-		}
-		img := renderUnder(light, byName[name])
-		rendered[name] = img
-		return img
-	}
 	byName := sceneMap(lightScenes())
+	type backlogPair struct{ key, a, b string }
+	var pairs []backlogPair
+	var failures []string
 	for key := range identicalBacklog {
 		parts := strings.SplitN(key, "|", 2)
 		if len(parts) != 2 {
@@ -405,8 +389,71 @@ func TestNoTwoShotsRenderIdentically(t *testing.T) {
 			failures = append(failures, "identicalBacklog entry "+key+" names a gone scene: remove it")
 			continue
 		}
-		if !bytes.Equal(render(a.Name, byName).Pix, render(b.Name, byName).Pix) {
-			failures = append(failures, "identicalBacklog entry "+key+" no longer renders identically: remove it")
+		pairs = append(pairs, backlogPair{key, a.Name, b.Name})
+	}
+	stillIdentical := map[string]bool{}
+	for _, tc := range []struct {
+		suffix string
+		th     *theme.Theme
+	}{
+		{"", themes.Light()},
+		{"-dark", themes.Dark()},
+	} {
+		theme.SetTheme(tc.th)
+		byHash := map[string][]string{}
+		for _, s := range lightScenes() {
+			img := renderUnder(tc.th, s)
+			sum := sha256.Sum256(img.Pix)
+			// Hash the canvas size too: two blank canvases of different sizes are
+			// different shots, not identical ones.
+			sum = sha256.Sum256([]byte(hex.EncodeToString(sum[:]) + img.Bounds().String()))
+			byHash[hex.EncodeToString(sum[:])] = append(byHash[hex.EncodeToString(sum[:])], s.Name+tc.suffix)
+		}
+		pairKey := func(a, b string) string {
+			// Backlog keys name the scene without the render suffix, so one entry
+			// covers both themes.
+			a = strings.TrimSuffix(a, tc.suffix)
+			b = strings.TrimSuffix(b, tc.suffix)
+			if a > b {
+				a, b = b, a
+			}
+			return a + "|" + b
+		}
+		for _, group := range byHash {
+			if len(group) < 2 {
+				continue
+			}
+			sort.Strings(group)
+			for i := 0; i < len(group); i++ {
+				for j := i + 1; j < len(group); j++ {
+					if _, ok := identicalBacklog[pairKey(group[i], group[j])]; !ok {
+						failures = append(failures, group[i]+" renders identically to "+group[j])
+					}
+				}
+			}
+		}
+		// An entry is stale only when it is stale under both themes.
+		rendered := map[string]*image.RGBA{}
+		render := func(name string) *image.RGBA {
+			if img, ok := rendered[name]; ok {
+				return img
+			}
+			img := renderUnder(tc.th, byName[name])
+			rendered[name] = img
+			return img
+		}
+		for _, p := range pairs {
+			if stillIdentical[p.key] {
+				continue
+			}
+			if bytes.Equal(render(p.a).Pix, render(p.b).Pix) {
+				stillIdentical[p.key] = true
+			}
+		}
+	}
+	for _, p := range pairs {
+		if !stillIdentical[p.key] {
+			failures = append(failures, "identicalBacklog entry "+p.key+" no longer renders identically: remove it")
 		}
 	}
 	sort.Strings(failures)
@@ -426,42 +473,65 @@ func sceneBackground() color.RGBA {
 }
 
 // TestSubjectsStayOffTheCanvasEdge is skipped under -short: renders all
-// scenes under light and fails for any whose subject touches the canvas edge
-// unless the name is in edgeBacklog. A backlog entry whose scene stays off
-// the edge (or is gone) fails as stale.
+// scenes under light and dark and fails for any whose subject touches the
+// canvas edge unless the name is in edgeBacklog. A backlog entry whose scene
+// stays off the edge under both themes (or is gone) fails as stale.
 func TestSubjectsStayOffTheCanvasEdge(t *testing.T) {
 	if testing.Short() {
 		t.Skip("renders every scene")
 	}
 	theme.SetTheme(themes.Light())
-	light := themes.Light()
 	byName := sceneMap(lightScenes())
-	touched := map[string]string{}
-	for _, s := range lightScenes() {
-		img := renderUnder(light, s)
-		if edges := scenes.TouchedEdges(img, sceneBackground()); edges != "" {
-			touched[s.Name] = edges
-		}
-	}
 	var failures []string
-	names := make([]string, 0, len(touched))
-	for name := range touched {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	for _, name := range names {
-		if _, ok := edgeBacklog[name]; !ok {
-			failures = append(failures, name+" touches the canvas edge ("+touched[name]+")")
-		}
-	}
+	var backlogNames []string
 	for name := range edgeBacklog {
-		s, ok := byName[name]
-		if !ok {
+		if _, ok := byName[name]; !ok {
 			failures = append(failures, "edgeBacklog entry "+name+" names a gone scene: remove it")
 			continue
 		}
-		img := renderUnder(light, s)
-		if edges := scenes.TouchedEdges(img, sceneBackground()); edges == "" {
+		backlogNames = append(backlogNames, name)
+	}
+	touches := map[string]bool{}
+	for _, tc := range []struct {
+		suffix string
+		th     *theme.Theme
+	}{
+		{"", themes.Light()},
+		{"-dark", themes.Dark()},
+	} {
+		theme.SetTheme(tc.th)
+		touched := map[string]string{}
+		for _, s := range lightScenes() {
+			img := renderUnder(tc.th, s)
+			if edges := scenes.TouchedEdges(img, sceneBackground()); edges != "" {
+				touched[s.Name+tc.suffix] = edges
+			}
+		}
+		names := make([]string, 0, len(touched))
+		for name := range touched {
+			names = append(names, name)
+		}
+		sort.Strings(names)
+		for _, name := range names {
+			// edgeBacklog names the scene without the render suffix, so one entry
+			// covers both themes.
+			if _, ok := edgeBacklog[strings.TrimSuffix(name, tc.suffix)]; !ok {
+				failures = append(failures, name+" touches the canvas edge ("+touched[name]+")")
+			}
+		}
+		// An entry is stale only when it is stale under both themes.
+		for _, name := range backlogNames {
+			if touches[name] {
+				continue
+			}
+			img := renderUnder(tc.th, byName[name])
+			if scenes.TouchedEdges(img, sceneBackground()) != "" {
+				touches[name] = true
+			}
+		}
+	}
+	for _, name := range backlogNames {
+		if !touches[name] {
 			failures = append(failures, "edgeBacklog entry "+name+" stays off the edge now: remove it")
 		}
 	}
