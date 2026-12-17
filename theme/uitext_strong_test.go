@@ -8,11 +8,11 @@ import (
 )
 
 // TestStrongRoleAppended pins the Strong role's place in the persisted enum:
-// Display and Headline keep the values glimmer files and saved themes already
-// store, and Strong is the last variant, directly after Headline.
+// Display Small and Headline keep the values glimmer files and saved themes
+// already store, and Strong is the last variant, directly after Headline.
 func TestStrongRoleAppended(t *testing.T) {
-	if got, want := int(theme.UITextStyleDisplay), 9; got != want {
-		t.Errorf("UITextStyleDisplay = %d, want %d (persisted values never change)", got, want)
+	if got, want := int(theme.UITextStyleDisplaySmall), 9; got != want {
+		t.Errorf("UITextStyleDisplaySmall = %d, want %d (persisted values never change)", got, want)
 	}
 	if got, want := int(theme.UITextStyleHeadline), 10; got != want {
 		t.Errorf("UITextStyleHeadline = %d, want %d (persisted values never change)", got, want)
