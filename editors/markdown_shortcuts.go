@@ -1,6 +1,9 @@
 package editors
 
-import "strconv"
+import (
+	"strconv"
+	"strings"
+)
 
 // mdShortcutArm is the state a markdown Space shortcut leaves behind: the
 // caret it parked plus a fingerprint of the document (source text and
@@ -137,6 +140,129 @@ func (e *Editor) applySpaceShortcut() bool {
 	// arm the Backspace revert. Direct assignment, matching
 	// caretToFirstLeaf: the structural ops already ran their invalidation.
 	e.Selection = Range{Anchor: Position{NodeID: leafID}, Focus: Position{NodeID: leafID}}
+	e.armShortcut()
+	return true
+}
+
+// applyEnterShortcut is the Enter half of the markdown block shortcuts.
+// When Enter is pressed at the end of a paragraph whose whole text is a
+// trigger — "```" followed by a backtick-free info string, or "---" — it
+// converts the paragraph instead: a code fence needs its optional language
+// before it is complete, and "---" converted as it is typed would stop
+// anyone typing "----" or "---x". Every other Enter returns false so the
+// default keymap handles it.
+//
+// The gate mirrors applySpaceShortcut's strictness: a false negative is a
+// literal Enter while a false positive would rewrite text the user meant
+// as prose. The triggers and parent rules are documented on
+// MarkdownFlavor.OnTextInput.
+func (e *Editor) applyEnterShortcut() bool {
+	if !e.editable || e.Suggesting || !e.Selection.IsCollapsed() {
+		return false
+	}
+	caret := e.Selection.Focus
+	leaf, ok := FindNode(e.Doc, caret.NodeID).(*TextRunNode)
+	if !ok {
+		return false
+	}
+	if code, _ := leaf.Attr("code").(bool); code {
+		return false
+	}
+	par, _ := FindParent(e.Doc, leaf.NodeID())
+	p, ok := par.(*ParagraphNode)
+	if !ok {
+		return false
+	}
+	leaves := LeavesInOrder(p)
+	if len(leaves) != 1 || leaves[0].NodeID() != leaf.NodeID() {
+		return false
+	}
+	text := []rune(leaf.Text())
+	if caret.Offset != len(text) {
+		return false
+	}
+	if lvl, _ := p.Attr("headerLevel").(int); lvl != 0 {
+		return false
+	}
+	if lt, _ := p.Attr("listType").(string); lt != "" {
+		return false
+	}
+	parent, idx := FindParent(e.Doc, p.NodeID())
+	if parent == nil || !e.isDocOrBlockquote(parent) {
+		return false
+	}
+	whole := string(text)
+	isFence := strings.HasPrefix(whole, "```") && !strings.ContainsRune(whole[3:], '`')
+	isRule := whole == "---"
+	if !isFence && !isRule {
+		return false
+	}
+
+	// The group starts with the literal's OpDeleteRange so undo
+	// re-inserts the trigger last and snapCaretToOpEffect parks the caret
+	// right after it. The structural ops follow inside the same group so a
+	// single undo (or the armed Backspace) restores the paragraph whole.
+	leafID := leaf.NodeID()
+	e.beginUndoGroup()
+	defer e.endUndoGroup()
+	if err := e.applyOp(&OpDeleteRange{
+		Range: Range{
+			Anchor: Position{NodeID: leafID},
+			Focus:  Position{NodeID: leafID, Offset: len(text)},
+		},
+		AuthorID: e.Author,
+		Stamp:    nextLamportTS(),
+	}); err != nil {
+		return true
+	}
+	if err := e.applyOp(&OpRemoveNode{
+		NodeID:   p.NodeID(),
+		AuthorID: e.Author,
+		Stamp:    nextLamportTS(),
+	}); err != nil {
+		return true
+	}
+	if isFence {
+		info := strings.TrimSpace(whole[3:])
+		cb := NewCodeBlockNode("", info)
+		if err := e.applyOp(&OpInsertNode{
+			ParentID: parent.NodeID(),
+			Index:    idx,
+			Inserted: cb,
+			AuthorID: e.Author,
+			Stamp:    nextLamportTS(),
+		}); err != nil {
+			return true
+		}
+		run := LeavesInOrder(cb)[0]
+		at := Position{NodeID: run.NodeID()}
+		e.Selection = Range{Anchor: at, Focus: at}
+	} else {
+		rule := NewThematicBreakNode()
+		para := NewParagraphNode()
+		run := NewTextRunNode("")
+		para.AppendChild(run)
+		if err := e.applyOp(&OpInsertNode{
+			ParentID: parent.NodeID(),
+			Index:    idx,
+			Inserted: rule,
+			AuthorID: e.Author,
+			Stamp:    nextLamportTS(),
+		}); err != nil {
+			return true
+		}
+		if err := e.applyOp(&OpInsertNode{
+			ParentID: parent.NodeID(),
+			Index:    idx + 1,
+			Inserted: para,
+			AuthorID: e.Author,
+			Stamp:    nextLamportTS(),
+		}); err != nil {
+			return true
+		}
+		at := Position{NodeID: run.NodeID()}
+		e.Selection = Range{Anchor: at, Focus: at}
+	}
 	e.armShortcut()
 	return true
 }
@@ -293,7 +419,7 @@ func (e *Editor) quoteWrapBlock(block Node, parent Node, idx int) {
 	_ = e.applyOp(&OpInsertNode{ParentID: q.NodeID(), Index: 0, Inserted: block, AuthorID: e.Author, Stamp: nextLamportTS()})
 }
 
-// armShortcut records that a markdown Space shortcut just fired: the caret
+// armShortcut records that a markdown block shortcut just fired: the caret
 // it parked plus the document's source and mutation generation at that
 // moment. See mdShortcutArm for how the fingerprint disarms.
 func (e *Editor) armShortcut() {
@@ -305,7 +431,7 @@ func (e *Editor) armShortcut() {
 }
 
 // revertArmedShortcut backs the flavor keymap's Backspace binding: while a
-// markdown Space shortcut's arm is valid — document untouched (source and
+// markdown block shortcut's arm is valid — document untouched (source and
 // mutation generation unchanged) and the caret still at the armed
 // position — it undoes the conversion with a single undo (the group starts
 // with the literal's OpDeleteRange, so the typed text and the block

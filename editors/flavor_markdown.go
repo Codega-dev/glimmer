@@ -220,9 +220,10 @@ func (MarkdownFlavor) Commands() []Command {
 // OnTextInput — and deliberately have no chords. The first binding reverts
 // a shortcut that just fired: Backspace while its arm is valid undoes the
 // conversion instead of deleting; its false return lets the default
-// Backspace run for every other case. Strike takes Ctrl+Shift+X:
-// Ctrl+Shift+S is already the host's save-all, so X-for-cross-out avoids
-// the collision.
+// Backspace run for every other case. Enter runs the Enter triggers
+// documented on OnTextInput, falling through to the default Enter when they
+// do not fire. Strike takes Ctrl+Shift+X: Ctrl+Shift+S is already the host's
+// save-all, so X-for-cross-out avoids the collision.
 //
 // Tab / Shift+Tab nest / un-nest a list item (the sub-bullet gesture). They
 // return false when the caret isn't in an indentable list item, so the key
@@ -231,6 +232,7 @@ func (MarkdownFlavor) Commands() []Command {
 func (MarkdownFlavor) Keymap() Keymap {
 	return Keymap{
 		{Key: core.KeyBackspace, Run: (*Editor).revertArmedShortcut},
+		{Key: core.KeyEnter, Run: (*Editor).applyEnterShortcut},
 		{Key: core.KeyB, Mods: core.ModCtrl, Run: func(e *Editor) bool { e.ToggleMark("bold"); return true }},
 		{Key: core.KeyI, Mods: core.ModCtrl, Run: func(e *Editor) bool { e.ToggleMark("italic"); return true }},
 		{Key: core.KeyE, Mods: core.ModCtrl, Run: func(e *Editor) bool { e.ToggleMark("code"); return true }},
@@ -257,9 +259,17 @@ func (MarkdownFlavor) Keymap() Keymap {
 //   - "[ ]", "[x]", or "[X]" then Space: task item ("unchecked" /
 //     "checked"). The first child of a list item without a task attr takes
 //     the attr; otherwise the parent is the document or a blockquote.
+//   - "```" then an info string with no backtick, then Enter (from Keymap):
+//     code block with the trimmed info string as its language; parent is
+//     the document or a blockquote. The paragraph's whole text must be the
+//     trigger and the caret at its end.
+//   - "---" exactly, then Enter (from Keymap): thematic break followed by
+//     a new empty paragraph holding the caret; parent is the document or a
+//     blockquote. Requiring Enter lets "----" and "---x" type literally.
 //
-// Anything else — "#######" included — inserts the Space literally. The
-// conversion machinery lives in markdown_shortcuts.go.
+// Anything else — "#######" included — inserts the Space literally, and a
+// non-matching Enter falls through to the default keymap. The conversion
+// machinery lives in markdown_shortcuts.go.
 func (MarkdownFlavor) OnTextInput(e *Editor, r rune) bool {
 	return r == ' ' && e.applySpaceShortcut()
 }
