@@ -191,36 +191,42 @@ func (e *Editor) scrollByWheelDelta(dy float64) {
 // Scrolling dismisses any hover popup and repaints when the offset moved.
 // ScrollBy(0, 0) returns (0, 0) and changes nothing.
 func (e *Editor) ScrollBy(dx, dy int) (restX, restY int) {
+	if dx == 0 && dy == 0 {
+		return 0, 0
+	}
+	before := e.offsetY
 	if dy != 0 {
-		e.offsetY -= dy
+		e.offsetY += dy
 		e.clampScrollOffset()
+	}
+	if e.offsetY != before {
 		e.dismissHover()
 		e.Repaint()
 	}
-	// Horizontal delta is returned whole, vertical is fully applied
-	restX = dx
-	restY = 0
-	return
+	// Horizontal delta is returned whole; vertical reports what the clamp
+	// refused so an enclosing Scroller can take the remainder.
+	return dx, dy - (e.offsetY - before)
 }
 
-// CanScroll reports whether the editor can scroll by the given delta
-// from the given touch point. CanScroll(at, 0, 0) is always false.
-func (e *Editor) CanScroll(at render.Point, dx, dy int) bool {
-	if dy == 0 && dx == 0 {
+// CanScroll reports whether a vertical delta would move the editor's offset.
+// The editor has no horizontal scrolling, so dx-only deltas are false, and at
+// is ignored because it scrolls at any point in its bounds. CanScroll(at, 0, 0)
+// is always false.
+func (e *Editor) CanScroll(_ render.Point, dx, dy int) bool {
+	if dx == 0 && dy == 0 {
 		return false
 	}
-	// Vertical scrolling is always available when content overflows
-	if dy != 0 {
-		return e.maxScrollOffset() != 0
+	if dy == 0 {
+		return false
 	}
-	// Horizontal scrolling is always "available" (returns whole delta)
-	return true
+	return render.ClampInt(e.offsetY+dy, 0, e.maxScrollOffset()) != e.offsetY
 }
 
-// ScrollbarHit is implemented by widgets that own a scrollbar hit region,
-// so a touch that starts in the scrollbar reaches the widget's thumb-drag
-// path at once instead of being held as a potential pan.
-var _ core.ScrollbarHit = (*Editor)(nil)
+// The editor participates in touch panning and scrollbar thumb dragging.
+var (
+	_ core.Scroller     = (*Editor)(nil)
+	_ core.ScrollbarHit = (*Editor)(nil)
+)
 
 // InScrollbar reports whether a point p (in the widget's own coordinate space)
 // sits over the scrollbar thumb. It converts p to bounds-local coordinates
