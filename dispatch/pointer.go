@@ -58,6 +58,7 @@ type pointerFrame struct {
 	touchRelease    bool
 	touchCancel     bool
 	releasePos      render.ScreenPoint
+	mouseReacquired bool
 	suppressMouse   bool
 	mouseDownMask   core.MouseButtonMask
 	mouseUpMask     core.MouseButtonMask
@@ -187,6 +188,7 @@ func (p *touchPointer) resolveFrame(rawMouse render.ScreenPoint, touches []core.
 	if !pf.touchDriven {
 		if p.mousePosIgnored && rawMouse != p.mouseAtStart {
 			p.mousePosIgnored = false
+			pf.mouseReacquired = true
 		}
 		if p.mousePosIgnored {
 			pf.present = false

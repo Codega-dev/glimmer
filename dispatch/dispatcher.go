@@ -251,7 +251,9 @@ func (d *Dispatcher) DispatchFrame(root core.Widget) {
 
 	if pf.present {
 		d.updateHoverKind(root, cursor, when, core.PointerMouse)
-		d.dispatchMouseMoveKind(root, cursor, when, core.PointerMouse)
+		if !pf.mouseReacquired {
+			d.dispatchMouseMoveKind(root, cursor, when, core.PointerMouse)
+		}
 	}
 	d.dispatchMouseButtons(root, pf, mods, when)
 	d.dispatchWheel(cursor, when)
