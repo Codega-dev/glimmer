@@ -51,7 +51,7 @@ func BlurImage(src image.Image, radius int) *image.RGBA {
 	} else {
 		boxBlurPasses(pre, max(1, radius/blurPasses))
 	}
-	return unpremultiply(pre)
+	return pre
 }
 
 // blurKey identifies one cached blur result: the source image's identity and
@@ -78,18 +78,24 @@ const blurCacheMax = 16
 //
 // A cached src must not be mutated: the cache keys on the image value and
 // hands back the same result for the same key, so a changed picture is a new
-// image value.
+// image value. Mutating a returned *image.RGBA corrupts the cached result.
 func BlurredImage(src image.Image, radius int) *image.RGBA {
-	blurMu.Lock()
-	defer blurMu.Unlock()
-	if !srcCacheable(src) {
+	if !imageComparable(src) {
 		return BlurImage(src, radius)
 	}
 	k := blurKey{src: src, radius: radius}
+	blurMu.Lock()
 	if d, ok := blurCache[k]; ok {
+		blurMu.Unlock()
 		return d
 	}
+	blurMu.Unlock()
 	d := BlurImage(src, radius)
+	blurMu.Lock()
+	defer blurMu.Unlock()
+	if existing, ok := blurCache[k]; ok {
+		return existing
+	}
 	if blurCount >= blurCacheMax {
 		clear(blurCache)
 		blurCount = 0
@@ -99,18 +105,19 @@ func BlurredImage(src image.Image, radius int) *image.RGBA {
 	return d
 }
 
-// srcCacheable reports whether src's dynamic type is comparable, so it can
+// imageComparable reports whether src's dynamic type is comparable, so it can
 // key the cache. Indexing a map with a non-comparable key panics, so the
-// check probes with a lookup and recovers rather than reaching for reflect,
-// which the framework discipline keeps out of glimmer's APIs. Callers must
-// hold blurMu: the probe reads blurCache.
-func srcCacheable(src image.Image) (ok bool) {
+// check probes with a throwaway map and recovers rather than reaching for
+// reflect.
+func imageComparable(src image.Image) (ok bool) {
 	defer func() {
 		if recover() != nil {
 			ok = false
 		}
 	}()
-	_ = blurCache[blurKey{src: src}]
+	m := map[image.Image]bool{}
+	m[src] = true
+	_ = m[src]
 	return true
 }
 
@@ -132,9 +139,10 @@ func copyImage(src image.Image, b image.Rectangle) *image.RGBA {
 	return d
 }
 
-// premultiply returns src as premultiplied 8-bit RGBA over src's bounds, so a
-// blur pass averages transparent pixels as zero instead of as their raw
-// colour.
+// premultiply returns src as 8-bit RGBA over src's bounds. src.At().RGBA() is
+// already premultiplied per Go's color contract, so the bytes are stored as-is;
+// transparent pixels therefore contribute zero and never darken their
+// neighbours.
 func premultiply(src image.Image, b image.Rectangle) *image.RGBA {
 	w, h := b.Dx(), b.Dy()
 	d := &image.RGBA{Rect: b, Pix: make([]byte, 4*w*h), Stride: 4 * w}
@@ -142,33 +150,11 @@ func premultiply(src image.Image, b image.Rectangle) *image.RGBA {
 	for y := b.Min.Y; y < b.Max.Y; y++ {
 		for x := b.Min.X; x < b.Max.X; x++ {
 			r32, g32, b32, a32 := src.At(x, y).RGBA()
-			a8 := int((a32 + 128) / 257)
-			d.Pix[i+0] = byte((int(r32)*a8 + 32767) / 65535)
-			d.Pix[i+1] = byte((int(g32)*a8 + 32767) / 65535)
-			d.Pix[i+2] = byte((int(b32)*a8 + 32767) / 65535)
-			d.Pix[i+3] = byte(a8)
+			d.Pix[i+0] = byte((r32 + 128) / 257)
+			d.Pix[i+1] = byte((g32 + 128) / 257)
+			d.Pix[i+2] = byte((b32 + 128) / 257)
+			d.Pix[i+3] = byte((a32 + 128) / 257)
 			i += 4
-		}
-	}
-	return d
-}
-
-// unpremultiply divides premultiplied channels back by alpha, in place. A
-// fully transparent pixel keeps its zero channels.
-func unpremultiply(d *image.RGBA) *image.RGBA {
-	b := d.Rect
-	for ly := 0; ly < b.Dy(); ly++ {
-		base := ly * d.Stride
-		for lx := 0; lx < b.Dx(); lx++ {
-			i := base + lx*4
-			a := int(d.Pix[i+3])
-			if a == 0 {
-				d.Pix[i+0], d.Pix[i+1], d.Pix[i+2] = 0, 0, 0
-				continue
-			}
-			for c := 0; c < 3; c++ {
-				d.Pix[i+c] = byte((int(d.Pix[i+c])*255 + a/2) / a)
-			}
 		}
 	}
 	return d

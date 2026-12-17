@@ -111,8 +111,12 @@ func TestBlurEdgeCases(t *testing.T) {
 			if a == 0 {
 				continue
 			}
-			if r < 250*257 || g < 250*257 || b < 250*257 {
-				t.Fatalf("pixel (%d,%d) = (%d,%d,%d) at alpha %d: the transparent border darkened it", x, y, r/257, g/257, b/257, a/257)
+			// Premultiplied result: each colour channel tracks its alpha, so
+			// a white centre fades rather than becoming a saturated halo.
+			for _, ch := range []uint32{r, g, b} {
+				if int(ch) > int(a)+2*257 || int(ch) < int(a)-2*257 {
+					t.Fatalf("pixel (%d,%d) = (%d,%d,%d) at alpha %d: the transparent border darkened it", x, y, r/257, g/257, b/257, a/257)
+				}
 			}
 		}
 	}
