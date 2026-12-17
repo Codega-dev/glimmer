@@ -139,11 +139,16 @@ func LeavesInOrder(root Node) []Node {
 
 // NextPosition returns the position one rune to the right of p, walking into
 // the next leaf when at end-of-leaf. Returns p unchanged when already at the
-// end of the document.
+// end of the document. When at the end of a run that precedes a HardBreakNode,
+// the break is skipped and navigation continues to the run after it.
 func NextPosition(doc Node, p Position) Position {
 	leaf := FindNode(doc, p.NodeID)
 	if leaf == nil {
 		return p
+	}
+	// If this leaf is a HardBreakNode at offset 0, skip to the run after it.
+	if isHardBreakLeaf(doc, leaf, p.Offset) {
+		return skipOverHardBreak(doc, p, 1)
 	}
 	if p.Offset < leaf.RuneCount() {
 		return Position{NodeID: p.NodeID, Offset: p.Offset + 1}
@@ -152,13 +157,20 @@ func NextPosition(doc Node, p Position) Position {
 	leaves := LeavesInOrder(doc)
 	for i, l := range leaves {
 		if l.NodeID() == p.NodeID && i+1 < len(leaves) {
+			nextLeaf := leaves[i+1]
+			// If the next leaf is a HardBreakNode, skip past it.
+			if isHardBreakLeaf(doc, nextLeaf, 0) {
+				return skipOverHardBreak(doc, Position{NodeID: nextLeaf.NodeID(), Offset: 0}, 1)
+			}
 			return Position{NodeID: leaves[i+1].NodeID(), Offset: 0}
 		}
 	}
 	return p
 }
 
-// PrevPosition is the inverse of NextPosition.
+// PrevPosition is the inverse of NextPosition. When at the start of a run that
+// follows a HardBreakNode, the break is skipped and navigation continues from
+// the run before it.
 func PrevPosition(doc Node, p Position) Position {
 	if p.Offset > 0 {
 		return Position{NodeID: p.NodeID, Offset: p.Offset - 1}
@@ -168,7 +180,116 @@ func PrevPosition(doc Node, p Position) Position {
 	for i, l := range leaves {
 		if l.NodeID() == p.NodeID && i > 0 {
 			prev := leaves[i-1]
+			// If the previous leaf is a HardBreakNode, skip over it.
+			if isHardBreakLeaf(doc, prev, 0) {
+				return skipOverHardBreak(doc, Position{NodeID: prev.NodeID(), Offset: 0}, -1)
+			}
 			return Position{NodeID: prev.NodeID(), Offset: prev.RuneCount()}
+		}
+	}
+	return p
+}
+
+// normalizePosition maps a Position that names a HardBreakNode to a
+// canonical position in the adjacent run. A break at offset 0 maps to
+// (run before, len), and offset 1 maps to (run after, 0). All other
+// positions are returned unchanged.
+func normalizePosition(doc Node, p Position) Position {
+	// Check if p names a HardBreakNode at offset 0 or 1.
+	if p.Offset == 0 || p.Offset == 1 {
+		// Find the HardBreakNode by traversing the tree.
+		var hardBreak Node
+		walkNodes(doc, func(n Node) bool {
+			if hb, ok := n.(*HardBreakNode); ok {
+				hardBreak = hb
+				return false
+			}
+			return true
+		})
+		if hardBreak != nil {
+			// Find the parent paragraph.
+			parent, _ := FindParent(doc, hardBreak.NodeID())
+			if parent != nil {
+				// Get the run before the break.
+				prevSiblings := []Node{}
+				idx := -1
+				for i, ch := range parent.Children() {
+					if ch.NodeID() == hardBreak.NodeID() {
+						idx = i
+						break
+					}
+					prevSiblings = append(prevSiblings, ch)
+				}
+				if idx > 0 {
+					prev := parent.Children()[idx-1]
+					if prev.RuneCount() > 0 {
+						return Position{NodeID: prev.NodeID(), Offset: prev.RuneCount()}
+					}
+				}
+				// Get the run after the break.
+				if idx+1 < len(parent.Children()) {
+					next := parent.Children()[idx+1]
+					if next.RuneCount() > 0 {
+						return Position{NodeID: next.NodeID(), Offset: 0}
+					}
+				}
+			}
+		}
+	}
+	return p
+}
+
+// isHardBreakLeaf reports whether the given leaf node is a HardBreakNode at
+// the given offset. offset 0 means the position is at the start of the break,
+// offset 1 means at the end (after the break's single rune).
+func isHardBreakLeaf(doc Node, leaf Node, offset int) bool {
+	_, ok := leaf.(*HardBreakNode)
+	if !ok {
+		return false
+	}
+	return offset == 0 || offset == 1
+}
+
+// skipOverHardBreak moves past a HardBreakNode in the given direction.
+// direction > 0: skip forward (to run after the break)
+// direction < 0: skip backward (to run before the break)
+func skipOverHardBreak(doc Node, p Position, direction int) Position {
+	// Find the HardBreakNode's parent paragraph.
+	var parent Node
+	walkNodes(doc, func(n Node) bool {
+		for _, ch := range n.Children() {
+			if isHardBreakLeaf(doc, ch, 0) {
+				parent = n
+				return false
+			}
+		}
+		return true
+	})
+	if parent == nil {
+		return p
+	}
+	// Find the HardBreakNode's index among siblings.
+	hbIdx := -1
+	for i, ch := range parent.Children() {
+		if isHardBreakLeaf(doc, ch, 0) {
+			hbIdx = i
+			break
+		}
+	}
+	if hbIdx < 0 {
+		return p
+	}
+	// Get the run before (if direction < 0) or after (if direction > 0).
+	if direction < 0 && hbIdx > 0 {
+		prev := parent.Children()[hbIdx-1]
+		if prev.RuneCount() > 0 {
+			return Position{NodeID: prev.NodeID(), Offset: prev.RuneCount()}
+		}
+	}
+	if direction > 0 && hbIdx+1 < len(parent.Children()) {
+		next := parent.Children()[hbIdx+1]
+		if next.RuneCount() > 0 {
+			return Position{NodeID: next.NodeID(), Offset: 0}
 		}
 	}
 	return p

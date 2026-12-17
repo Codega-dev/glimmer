@@ -399,6 +399,12 @@ func isCodeRun(leaf Node) bool {
 	return v
 }
 
+// isHardBreak reports whether the leaf is a HardBreakNode.
+func isHardBreak(leaf Node) bool {
+	_, ok := leaf.(*HardBreakNode)
+	return ok
+}
+
 // inlineCodeCapHeightEm is the fraction of the em box occupied by a capital
 // letter — the height of the inline-code chip fill, so the chip wraps the
 // glyph band rather than the full leaded line box.
@@ -430,6 +436,14 @@ func (n *ParagraphNode) paragraphRuneWidths(ctx *RenderCtx) ([]rune, []int) {
 	idx := 0
 	for _, ch := range n.kids {
 		if !ch.IsLeaf() {
+			continue
+		}
+		if isHardBreak(ch) {
+			// HardBreakNode: contribute its '\n' rune with width 0,
+			// and record its position for wrappedLines to split at.
+			leafStarts = append(leafStarts, idx)
+			leafCode = append(leafCode, false)
+			idx++
 			continue
 		}
 		rc := ch.RuneCount()
@@ -558,6 +572,7 @@ func (n *ParagraphNode) paragraphRuneOffsets(ctx *RenderCtx) []int {
 // no flavor is attached.
 func (n *ParagraphNode) wrappedLines(ctx *RenderCtx) []render.WrapLine {
 	runes, widths := n.paragraphRuneWidths(ctx)
+	spans := n.paragraphSpans()
 	wrap := false
 	maxW := 0
 	if ctx != nil {
@@ -577,17 +592,94 @@ func (n *ParagraphNode) wrappedLines(ctx *RenderCtx) []render.WrapLine {
 			Width:     total,
 		}}
 	}
-	return render.WrapTextWidths(runes, widths, maxW)
+	// HardBreakNode-aware wrapping: split the rune stream at every break.
+	// Collect break positions from spans (never search for '\n' in runes).
+	var breakPositions []int
+	for _, sp := range spans {
+		if sp.isHardBreak {
+			breakPositions = append(breakPositions, sp.start)
+		}
+	}
+	// If no breaks, wrap the full rune stream normally.
+	if len(breakPositions) == 0 {
+		return render.WrapTextWidths(runes, widths, maxW)
+	}
+	// Split the rune stream at each break position.
+	// breakPositions are indices into the runes array where a HardBreakNode '\n' rune
+	// sits. We exclude the break rune from both resulting lines:
+	// line i ends at k, line i+1 starts at k+1.
+	var lines []render.WrapLine
+	prevEnd := 0
+	for _, k := range breakPositions {
+		// Line from prevEnd to k (exclusive of the break at k).
+		if k > prevEnd {
+			segRunes := runes[prevEnd:k]
+			segWidths := widths[prevEnd:k]
+			if len(segRunes) > 0 {
+				segLine := render.WrapTextWidths(segRunes, segWidths, maxW)
+				lines = append(lines, render.WrapLine{
+					RuneStart: prevEnd,
+					RuneEnd:   k,
+					Width:     segLine[0].Width,
+				})
+			} else {
+				// Empty segment: line i ends at k (which equals prevEnd),
+				// yielding {RuneStart: k, RuneEnd: k}.
+				lines = append(lines, render.WrapLine{
+					RuneStart: k,
+					RuneEnd:   k,
+					Width:     0,
+				})
+			}
+		} else {
+			// Consecutive breaks: empty line between them.
+			lines = append(lines, render.WrapLine{
+				RuneStart: k,
+				RuneEnd:   k,
+				Width:     0,
+			})
+		}
+		prevEnd = k + 1 // next line starts after the break
+	}
+	// Last segment: from prevEnd to end of runes.
+	if prevEnd < len(runes) {
+		segRunes := runes[prevEnd:]
+		segWidths := widths[prevEnd:]
+		if len(segRunes) > 0 {
+			segLine := render.WrapTextWidths(segRunes, segWidths, maxW)
+			lines = append(lines, render.WrapLine{
+				RuneStart: prevEnd,
+				RuneEnd:   len(runes),
+				Width:     segLine[0].Width,
+			})
+		} else {
+			// Trailing empty line after last break.
+			lines = append(lines, render.WrapLine{
+				RuneStart: len(runes),
+				RuneEnd:   len(runes),
+				Width:     0,
+			})
+		}
+	} else if prevEnd == len(runes) && len(breakPositions) > 0 {
+		// Trailing break gives an empty last line.
+		lines = append(lines, render.WrapLine{
+			RuneStart: len(runes),
+			RuneEnd:   len(runes),
+			Width:     0,
+		})
+	}
+	return lines
 }
 
 // paragraphSpan records one leaf's slice of the paragraph's rune stream
 // plus, for embed leaves, the renderer's measured size.
 type paragraphSpan struct {
-	node       Node
-	start, end int // cumulative rune offsets in the paragraph stream
-	isEmbed    bool
-	embedW     int
-	embedH     int
+	node        Node
+	start, end  int // cumulative rune offsets in the paragraph stream
+	isEmbed     bool
+	isHardBreak bool // true when this span is a HardBreakNode
+	embedW      int
+	embedH      int
 }
 
 // paragraphSpans flattens the paragraph's leaves into a slice with
@@ -598,6 +690,12 @@ func (n *ParagraphNode) paragraphSpans() []paragraphSpan {
 	cum := 0
 	for _, ch := range n.kids {
 		if !ch.IsLeaf() {
+			continue
+		}
+		if isHardBreak(ch) {
+			s := paragraphSpan{node: ch, start: cum, end: cum + 1, isHardBreak: true}
+			spans = append(spans, s)
+			cum += 1
 			continue
 		}
 		rc := ch.RuneCount()
