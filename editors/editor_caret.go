@@ -63,14 +63,30 @@ func (e *Editor) naturalPointForPosition(p Position) render.Point {
 		}
 		wraps := blockLO.Wraps
 		heights, unspaced := e.paragraphLineGeometry(block, blockScale, wraps)
+		lineIdx := -1
+		// An index k followed by a hard break belongs to the line it ends:
+		// that line's RuneEnd is k, while the next line starts at k+1.
 		for i, line := range wraps {
-			if idx >= line.RuneStart && idx <= line.RuneEnd {
-				x := blockLO.Origin.X + offs[idx] - offs[line.RuneStart]
-				if i == 0 {
-					x += bulletW
-				}
-				return render.Point{X: x, Y: blockLO.Origin.Y + lineTextTop(heights, unspaced, i)}
+			if idx == line.RuneEnd {
+				lineIdx = i
+				break
 			}
+		}
+		if lineIdx < 0 {
+			for i, line := range wraps {
+				if idx >= line.RuneStart && idx <= line.RuneEnd {
+					lineIdx = i
+					break
+				}
+			}
+		}
+		if lineIdx >= 0 {
+			line := wraps[lineIdx]
+			x := blockLO.Origin.X + offs[idx] - offs[line.RuneStart]
+			if lineIdx == 0 {
+				x += bulletW
+			}
+			return render.Point{X: x, Y: blockLO.Origin.Y + lineTextTop(heights, unspaced, lineIdx)}
 		}
 		// Past the last wrap line: caret at end of last line.
 		li := len(wraps) - 1
@@ -252,6 +268,8 @@ func blockRuneIndex(block Node, leafID string, leafOffset int) int {
 // positionAtBlockRune is the inverse of blockRuneIndex: it maps a
 // paragraph-stream rune index back to a Position (leaf + intra-leaf
 // offset). A boundary index resolves to the end of the earlier leaf.
+// A HardBreakNode never names a position: index k (the break's slot)
+// resolves to (run before, len), and k+1 to (run after, 0).
 // Clamps past-end indices to the block's last leaf.
 func positionAtBlockRune(block Node, idx int) Position {
 	if idx < 0 {
@@ -263,10 +281,21 @@ func positionAtBlockRune(block Node, idx int) Position {
 		if !ch.IsLeaf() {
 			continue
 		}
+		if isHardBreak(ch) {
+			if idx <= cum && lastLeaf != nil {
+				return Position{NodeID: lastLeaf.NodeID(), Offset: lastLeaf.RuneCount()}
+			}
+			cum++
+			continue
+		}
 		rc := ch.RuneCount()
 		lastLeaf = ch
 		if idx <= cum+rc {
-			return Position{NodeID: ch.NodeID(), Offset: idx - cum}
+			off := idx - cum
+			if off < 0 {
+				off = 0
+			}
+			return Position{NodeID: ch.NodeID(), Offset: off}
 		}
 		cum += rc
 	}
@@ -341,8 +370,13 @@ func blockHasLeafChild(n Node) bool {
 
 // caretFromPoint maps a bounds-local pixel position to a caret Position.
 // Wrap-aware: finds the block by Y, then the wrap line by Y-within-block,
-// then the offset by X-within-line.
+// then the offset by X-within-line. The result is normalized so it never
+// names a HardBreakNode.
 func (e *Editor) caretFromPoint(local render.Point) Position {
+	return normalizePosition(e.Doc, e.caretFromPointUnnormalized(local))
+}
+
+func (e *Editor) caretFromPointUnnormalized(local render.Point) Position {
 	// Translate viewport-local Y back into natural-document Y. Mouse
 	// coords are viewport-relative; layoutCache origins are natural.
 	local.Y += e.offsetY
