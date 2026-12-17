@@ -5,9 +5,12 @@ import (
 	"slices"
 
 	"github.com/ricochet2200/glimmer/canvas"
+	"github.com/ricochet2200/glimmer/clock"
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/inputs"
 	"github.com/ricochet2200/glimmer/render"
+	"github.com/ricochet2200/glimmer/theme"
+	"github.com/ricochet2200/glimmer/timefmt"
 )
 
 // tableGridAttr is the EmbedNode attr key holding a table's durable state —
@@ -89,6 +92,43 @@ func newTableEmbedRenderer() *tableEmbedRenderer {
 	// container (see inputs.TreeEmbedded) rather than the data-pane default.
 	r.table.SetVariant(inputs.TreeEmbedded)
 	r.table.GridEdit = true
+	// CellFor gives every cell the editable Label Tree's default cell would
+	// build for it, without the machinery embed rows never use: no Record
+	// behind CellRawValue, no templates, glyphs, Editors or totals row. The
+	// edit routes straight to the mutator — the one commit path — and the
+	// display refreshes to the formatted form of the committed value.
+	r.table.CellFor = func(node *inputs.TreeNode, col int) core.Widget {
+		raw := cellTextAt(node, col)
+		text := formatCellDisplayText(raw)
+		lbl := inputs.NewLabel(fmt.Sprintf("%s.%s.c%d", r.table.ID(), r.table.RowKeyOf(node), col), text)
+		if text != raw {
+			lbl.SetEditValue(raw)
+		}
+		lbl.Wrap = true
+		on := theme.Active().Tokens.OnSurface
+		if st := r.table.ResolveStyle(&render.Style{TextColor: &on}); st != nil && st.TextColor != nil {
+			c := *st.TextColor
+			lbl.SetStyle(&render.Style{TextColor: &c})
+		}
+		lbl.Editable = true
+		lbl.SubscribeEdited(func(v string) {
+			r.table.Mutator.UpdateCell(node, col, v)
+			if f := formatCellDisplayText(v); f != v {
+				lbl.SetEditValue(v)
+				lbl.SetText(f)
+			} else {
+				lbl.ClearEditValue()
+				lbl.SetText(v)
+			}
+		})
+		return lbl
+	}
+	// Grid paste and clear write edit text straight into the row and
+	// publish DesignerCellEditedEvent; route it through the one commit
+	// path so the source — and the attr — follow the grid.
+	r.table.SubscribeDesignerCellEdited(func(ev inputs.DesignerCellEditedEvent) {
+		r.table.Mutator.UpdateCell(ev.Node, ev.Col, ev.Text)
+	})
 	// Every grid-data change publishes through SubscribeRowsChanged; turn it
 	// into a fresh whole-grid attr snapshot for the host.
 	r.table.SubscribeRowsChanged(func(inputs.RowsChanged) {
@@ -292,9 +332,10 @@ type gridRowMutator struct {
 	r *tableEmbedRenderer
 }
 
-func (m *gridRowMutator) rowIndex(key inputs.RowKey) int {
-	for i := range m.r.src.Items {
-		if m.r.src.Items[i].Key == key {
+// rowIndexOf finds a row's position in the store by key.
+func rowIndexOf(items []inputs.Row, key inputs.RowKey) int {
+	for i := range items {
+		if items[i].Key == key {
 			return i
 		}
 	}
@@ -324,27 +365,26 @@ func (m *gridRowMutator) InsertRow(cells []string, done func(ok bool)) {
 	}
 }
 
-// UpdateCell commits an edit to one cell of an existing row.
+// UpdateCell commits an edit to one cell of an existing row — the one
+// commit path: label commits, grid paste and clear all land here. The
+// source is the durable value; the row store is derived from it.
 func (m *gridRowMutator) UpdateCell(node *inputs.TreeNode, col int, text string) {
 	key := m.r.table.RowKeyOf(node)
-	i := m.rowIndex(key)
-	if i < 0 {
+	src, ok := m.r.sources[key]
+	if !ok {
 		return
 	}
-	item := m.r.src.Items[i]
-	for len(item.Texts) <= col {
-		item.Texts = append(item.Texts, "")
+	current := ""
+	if col >= 0 && col < len(src) {
+		current = src[col]
 	}
-	if col == 0 {
-		// Mirror writeCellText: col 0 lives in Label, with Texts[0]
-		// shadowing it for positional readers.
-		item.Label = text
-		item.Texts[0] = text
-	} else {
-		item.Texts[col] = text
+	if text != cellEditValue(current) {
+		m.r.setCellSource(key, col, encodeCellEdit(text))
+		return
 	}
-	m.r.src.Update(key, item)
-	m.changed()
+	// The source already holds this text. A grid paste wrote the edit text
+	// straight into the row store; refresh it back to display.
+	m.r.refreshRow(key)
 }
 
 // DeleteRow removes an existing row. The embed table is not Deletable, so
@@ -355,6 +395,39 @@ func (m *gridRowMutator) DeleteRow(node *inputs.TreeNode) {
 	m.r.src.Remove(key)
 	delete(m.r.sources, key)
 	m.changed()
+}
+
+// setCellSource writes one cell's source and refreshes the row it belongs
+// to, so the row store (display text) stays derived from the source.
+func (r *tableEmbedRenderer) setCellSource(key inputs.RowKey, col int, src string) {
+	entry := r.sources[key]
+	for len(entry) <= col {
+		entry = append(entry, "")
+	}
+	entry[col] = src
+	r.sources[key] = entry
+	r.refreshRow(key)
+}
+
+// refreshRow rebuilds one row in the store from its sources — fresh Texts,
+// display text only — and publishes it, so the grid shows what the source
+// says and the commit hook snapshots the result.
+func (r *tableEmbedRenderer) refreshRow(key inputs.RowKey) {
+	i := rowIndexOf(r.src.Items, key)
+	if i < 0 {
+		return
+	}
+	src := r.sources[key]
+	item := r.src.Items[i]
+	texts := make([]string, len(src))
+	for j, s := range src {
+		texts[j] = cellDisplayText(s)
+	}
+	item.Texts = texts
+	if len(texts) > 0 {
+		item.Label = texts[0]
+	}
+	r.src.Update(key, item)
 }
 
 // changed is the row-mutator commit point. The slice mutation above is
@@ -372,6 +445,16 @@ func cellTextAt(node *inputs.TreeNode, c int) string {
 		return node.Texts[c]
 	}
 	return ""
+}
+
+// formatCellDisplayText applies the embed table's cell formatting — the
+// time auto-detection Tree's default cells apply to a column with no
+// CellType — so a CellFor cell reads exactly like the grid's own cells.
+func formatCellDisplayText(text string) string {
+	if v, ok := timefmt.Detect(text); ok {
+		return timefmt.Auto(v, clock.Now())
+	}
+	return text
 }
 
 // embedEdgeToGrid maps the editor-side EmbedEdge onto the lists-side
