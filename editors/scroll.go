@@ -2,6 +2,7 @@ package editors
 
 import (
 	"github.com/ricochet2200/glimmer/canvas"
+	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
 )
@@ -181,4 +182,50 @@ func (e *Editor) scrollByWheelDelta(dy float64) {
 	e.clampScrollOffset()
 	e.dismissHover()
 	e.Repaint()
+}
+
+// ScrollBy applies a scroll delta to the editor's offsetY.
+// Positive dy moves the offset down (reveals later content).
+// Horizontal delta dx is returned as restX (whole delta),
+// vertical delta dy is applied to offsetY with clamping.
+// Scrolling dismisses any hover popup and repaints when the offset moved.
+// ScrollBy(0, 0) returns (0, 0) and changes nothing.
+func (e *Editor) ScrollBy(dx, dy int) (restX, restY int) {
+	if dy != 0 {
+		e.offsetY -= dy
+		e.clampScrollOffset()
+		e.dismissHover()
+		e.Repaint()
+	}
+	// Horizontal delta is returned whole, vertical is fully applied
+	restX = dx
+	restY = 0
+	return
+}
+
+// CanScroll reports whether the editor can scroll by the given delta
+// from the given touch point. CanScroll(at, 0, 0) is always false.
+func (e *Editor) CanScroll(at render.Point, dx, dy int) bool {
+	if dy == 0 && dx == 0 {
+		return false
+	}
+	// Vertical scrolling is always available when content overflows
+	if dy != 0 {
+		return e.maxScrollOffset() != 0
+	}
+	// Horizontal scrolling is always "available" (returns whole delta)
+	return true
+}
+
+// ScrollbarHit is implemented by widgets that own a scrollbar hit region,
+// so a touch that starts in the scrollbar reaches the widget's thumb-drag
+// path at once instead of being held as a potential pan.
+var _ core.ScrollbarHit = (*Editor)(nil)
+
+// InScrollbar reports whether a point p (in the widget's own coordinate space)
+// sits over the scrollbar thumb. It converts p to bounds-local coordinates
+// the way the editor's mouse-down handler does.
+func (e *Editor) InScrollbar(p render.Point) bool {
+	local := render.Point{X: p.X - e.Bounds().X, Y: p.Y - e.Bounds().Y}
+	return e.pointInScrollbar(local)
 }
