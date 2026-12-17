@@ -759,6 +759,9 @@ func (e *Editor) movePositionVertical(p Position, dir int) Position {
 		// column offset as best we can.
 		return e.verticalByLeafOrder(p, dir)
 	}
+	if np, moved := e.verticalByVisualLine(p, dir, cur); moved {
+		return np
+	}
 	curY := curLO.Origin.Y
 	// Geometric vertical move: find the nearest leaf whose row sits above
 	// (dir<0) or below (dir>0) the caret's row, then re-resolve the caret
@@ -795,6 +798,80 @@ func (e *Editor) movePositionVertical(p Position, dir int) Position {
 		return p
 	}
 	return np
+}
+
+// verticalByVisualLine steps the caret between the visual lines of the
+// paragraph it sits in, so Up/Down move one painted row at a time inside a
+// wrapped paragraph. The geometric search in movePositionVertical compares
+// leaf origins, but every line of a paragraph shares one origin: from a
+// middle line it jumped to the next block, and a lone wrapped paragraph had
+// no block below to jump to, so Down did not move at all.
+//
+// The target line's rune nearest the caret's current X wins — the same
+// nearest-rune mapping caretFromPoint uses — so each press keeps the caret's
+// column (there is no remembered goal column: every press measures the
+// caret's current X) and, because the keymap routes Shift+Arrow through the
+// same function, a selection extends by visual line too.
+//
+// It reports false when the move would leave the paragraph — Up from the
+// first line, Down from the last — or when the block is not a paragraph or
+// carries no multi-line wrap geometry, so the caller's geometric search
+// stays today's behavior everywhere else.
+func (e *Editor) verticalByVisualLine(p Position, dir int, cur render.Point) (Position, bool) {
+	para, isPara := BlockOf(e.Doc, p.NodeID).(*ParagraphNode)
+	if !isPara {
+		return p, false
+	}
+	blockLO, ok := e.layoutCache[para.NodeID()]
+	if !ok || len(blockLO.Wraps) <= 1 {
+		return p, false
+	}
+	idx := blockRuneIndex(para, p.NodeID, p.Offset)
+	if idx < 0 {
+		return p, false
+	}
+	wraps := blockLO.Wraps
+	lineIdx := -1
+	for i, line := range wraps {
+		if idx >= line.RuneStart && idx <= line.RuneEnd {
+			lineIdx = i
+			// An index that ends line i and starts line i+1 — the shared
+			// boundary of a mid-word soft wrap — belongs to line i+1,
+			// where the caret is painted. A hard break's index ends its
+			// line but starts nothing (the next line begins after it),
+			// so it stays behind.
+			if i+1 < len(wraps) && idx == line.RuneEnd && wraps[i+1].RuneStart == idx {
+				lineIdx = i + 1
+			}
+			break
+		}
+	}
+	target := lineIdx + dir
+	if lineIdx < 0 || target < 0 || target >= len(wraps) {
+		return p, false
+	}
+	offs := blockLO.RuneOffsets
+	if len(offs) == 0 {
+		return p, false
+	}
+	// cur.X is the caret's painted X; offsets space measures X from the
+	// block's text start and is cumulative over the whole paragraph. Peel
+	// off what line 0's painting adds ahead of the text (the bullet
+	// prefix), then rebase on the target line's start so the distance
+	// from the caret's column carries over to the line being moved to.
+	targetX := cur.X - blockLO.Origin.X
+	if lineIdx == 0 {
+		targetX -= e.blockBulletPrefixWidth(para, e.blockRenderScale(para))
+	}
+	tgt := wraps[target]
+	if tgt.RuneStart < len(offs) {
+		targetX += offs[tgt.RuneStart]
+	}
+	np := positionAtBlockRune(para, nearestRuneByOffset(offs, tgt.RuneStart, tgt.RuneEnd, targetX))
+	if np.IsZero() {
+		return p, false
+	}
+	return np, true
 }
 
 // verticalByLeafOrder is the no-layout fallback for movePositionVertical:
