@@ -140,3 +140,71 @@ func TestGridEdit_OffByDefault(t *testing.T) {
 		t.Errorf("plain Tree ArrowDown should select row 0, got %d", tt.firstSelected())
 	}
 }
+
+func newGridTestClipboard(t *testing.T, text string) *fakeClipboard {
+	t.Helper()
+	c := &fakeClipboard{text: text}
+	installClipboard(t, c)
+	return c
+}
+
+func TestGridCopyQuotesMultiLineValue(t *testing.T) {
+	tt := gridEditTree([][2]string{{"a\nb", "1"}})
+	tt.SetCellCursor(0, 0)
+	c := newGridTestClipboard(t, "")
+	tt.handleKey(&core.KeyEvent{Key: core.KeyC, Modifiers: core.ModCtrl})
+	if want := "\"a\nb\""; c.text != want {
+		t.Errorf("copy of multiline cell = %q, want %q", c.text, want)
+	}
+}
+
+func TestGridCopyDoublesQuotes(t *testing.T) {
+	tt := gridEditTree([][2]string{{`say "hi"`, "1"}})
+	tt.SetCellCursor(0, 0)
+	c := newGridTestClipboard(t, "")
+	tt.handleKey(&core.KeyEvent{Key: core.KeyC, Modifiers: core.ModCtrl})
+	if want := `"say ""hi"""`; c.text != want {
+		t.Errorf("copy of quoted cell = %q, want %q", c.text, want)
+	}
+}
+
+func TestGridPasteQuotedFieldFillsOneCell(t *testing.T) {
+	tt := gridEditTree([][2]string{{"", ""}})
+	tt.SetCellCursor(0, 0)
+	newGridTestClipboard(t, "\"a\nb\"\tc")
+	tt.handleKey(&core.KeyEvent{Key: core.KeyV, Modifiers: core.ModCtrl})
+	if got := cellTextFor(tt.visible[0], 0); got != "a\nb" {
+		t.Errorf("cell (0,0) = %q, want %q", got, "a\nb")
+	}
+	if got := cellTextFor(tt.visible[0], 1); got != "c" {
+		t.Errorf("cell (0,1) = %q, want %q", got, "c")
+	}
+}
+
+func TestGridPasteUnquotedNewlineMakesTwoRows(t *testing.T) {
+	tt := gridEditTree([][2]string{{"", ""}, {"", ""}})
+	tt.SetCellCursor(0, 0)
+	newGridTestClipboard(t, "a\nb")
+	tt.handleKey(&core.KeyEvent{Key: core.KeyV, Modifiers: core.ModCtrl})
+	if got := cellTextFor(tt.visible[0], 0); got != "a" {
+		t.Errorf("cell (0,0) = %q, want %q", got, "a")
+	}
+	if got := cellTextFor(tt.visible[1], 0); got != "b" {
+		t.Errorf("cell (1,0) = %q, want %q", got, "b")
+	}
+}
+
+func TestGridPasteQuotedBlock(t *testing.T) {
+	values, block := tsvRoundTripFixture()
+	tt := gridEditTree([][2]string{{"x0", "y0"}, {"x1", "y1"}})
+	tt.SetCellCursor(0, 0)
+	newGridTestClipboard(t, block)
+	tt.handleKey(&core.KeyEvent{Key: core.KeyV, Modifiers: core.ModCtrl})
+	for r := range values {
+		for c := range values[r] {
+			if got := cellTextFor(tt.visible[r], c); got != values[r][c] {
+				t.Errorf("cell (%d,%d) = %q, want %q", r, c, got, values[r][c])
+			}
+		}
+	}
+}

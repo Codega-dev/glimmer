@@ -1,8 +1,6 @@
 package inputs
 
 import (
-	"strings"
-
 	"github.com/ricochet2200/glimmer/clipboard"
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/render"
@@ -258,12 +256,13 @@ func (tt *Tree) gridHandleKey(ev *core.KeyEvent) bool {
 		}
 		if lbl := tt.cursorCell(); lbl != nil {
 			// Spreadsheet copy takes the underlying value: the raw edit
-			// value when one is set, the display text otherwise.
+			// value when one is set, the display text otherwise. Quote it so
+			// a value holding a newline or tab pastes back into one cell.
+			value := lbl.Text
 			if lbl.HasEditValue() {
-				_ = clipboard.SetClipboard(lbl.EditValue())
-			} else {
-				_ = clipboard.SetClipboard(lbl.Text)
+				value = lbl.EditValue()
 			}
+			_ = clipboard.SetClipboard(quoteTSVField(value))
 		}
 		return true
 	case core.KeyV:
@@ -279,8 +278,9 @@ func (tt *Tree) gridHandleKey(ev *core.KeyEvent) bool {
 }
 
 // pasteFromClipboard writes TSV clipboard content into the grid starting at
-// the cursor cell. Rows split on \n (or \r\n), columns on \t. Cells outside
-// the grid bounds are silently skipped.
+// the cursor cell. parseTSV splits rows and columns and honors quoted fields
+// holding newlines or tabs. Cells outside the grid bounds are silently
+// skipped.
 //
 // An unset cursor aborts the whole paste. The per-cell bounds check below skips
 // a negative index rather than cancelling, so pasting from (-1, -1) — the cursor
@@ -294,14 +294,14 @@ func (tt *Tree) pasteFromClipboard(text string) {
 	if tt.cursorRow < 0 || tt.cursorCol < 0 {
 		return
 	}
-	rows := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
+	rows := parseTSV(text)
 	startRow, startCol := tt.cursorRow, tt.cursorCol
 	wrote := false
-	for dr, rowText := range rows {
-		if rowText == "" {
+	for dr, row := range rows {
+		if len(row) == 0 {
 			continue
 		}
-		for dc, cellText := range strings.Split(rowText, "\t") {
+		for dc, cellText := range row {
 			row, col := startRow+dr, startCol+dc
 			if row >= len(tt.visible) || col >= len(tt.columns) {
 				continue

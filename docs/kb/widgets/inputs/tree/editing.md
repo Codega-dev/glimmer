@@ -79,6 +79,15 @@ mutator implements it, `UpdateCell` by index otherwise (see "Writing back" in
 [files and the catalog](../../../glimmer-files-and-catalog.md#data-driven-containers)). Bulk edit skips a refused row and
 leaves it unchanged. Gantt bars keep their own path.
 
+## Grid copy and paste
+
+In `GridEdit` mode Ctrl+C copies the single cursor cell's value (the raw edit
+value when one is set, the display text otherwise). A value holding a newline,
+tab or quote is written quoted with its inner quotes doubled; any other value
+is written as-is. Ctrl+V pastes tab-separated rows and columns starting at the
+cursor cell, reading that quoting so a quoted field lands in one cell, and an
+empty line advances to the next row (the Excel and Google Sheets convention).
+
 ## Precedence
 
 `defaultCellFor` resolves in order: the column's `CellTemplate`, value
