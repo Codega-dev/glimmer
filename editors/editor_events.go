@@ -844,6 +844,8 @@ func (e *Editor) wireEmbedCallbacks(eb *EmbedNode) {
 		r.OnCommit = func(grid map[string]any) {
 			_ = e.SetEmbedAttr(embedID, tableGridAttr, grid)
 		}
+		r.canEdit = e.Editable
+		r.onRemove = func() { e.removeTableEmbed(embedID) }
 		// Install the exit handler unconditionally so the caret can leave
 		// the table however it was entered — a click into a cell focuses
 		// the table widget directly, without going through focusEmbed.
