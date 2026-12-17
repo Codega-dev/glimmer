@@ -3,6 +3,8 @@ package theme
 import (
 	"image/color"
 	"math"
+	"strconv"
+	"strings"
 
 	"github.com/ricochet2200/glimmer/render"
 )
@@ -132,4 +134,87 @@ func stopValueFor(s render.GradientStop) GradientStopValue {
 	opaque := s.Color
 	opaque.A = 255
 	return GradientStopValue{Offset: s.Offset, Color: ColorValueForColor(opaque), Opacity: opacity}
+}
+
+// String renders v in the storage form: the empty string when v has no stops;
+// otherwise "<angle>deg" followed by, per stop, ";<colour> <offset>", with
+// " <opacity>" appended when the stop's Opacity is not 0. Numbers are
+// formatted with strconv.FormatFloat(x, 'g', -1, 64); a [ColorValue] string
+// carries no space or semicolon, so the form is unambiguous. It is the exact
+// inverse of [ParseGradientValue] for values with finite numbers.
+func (v GradientValue) String() string {
+	if len(v.Stops) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString(strconv.FormatFloat(v.Angle, 'g', -1, 64))
+	b.WriteString("deg")
+	for _, s := range v.Stops {
+		b.WriteByte(';')
+		b.WriteString(s.Color.String())
+		b.WriteByte(' ')
+		b.WriteString(strconv.FormatFloat(s.Offset, 'g', -1, 64))
+		if s.Opacity != 0 {
+			b.WriteByte(' ')
+			b.WriteString(strconv.FormatFloat(s.Opacity, 'g', -1, 64))
+		}
+	}
+	return b.String()
+}
+
+// ParseGradientValue decodes the storage form produced by [GradientValue.String].
+// The empty string is the zero value. ok is false for a malformed string, an
+// unknown colour, or a non-finite number.
+func ParseGradientValue(s string) (GradientValue, bool) {
+	if s == "" {
+		return GradientValue{}, true
+	}
+	anglePart, stopsPart, ok := strings.Cut(s, ";")
+	if !ok {
+		return GradientValue{}, false
+	}
+	angleStr, ok := strings.CutSuffix(anglePart, "deg")
+	if !ok {
+		return GradientValue{}, false
+	}
+	angle, ok := parseGradientFloat(angleStr)
+	if !ok {
+		return GradientValue{}, false
+	}
+	v := GradientValue{Angle: angle}
+	for _, stopStr := range strings.Split(stopsPart, ";") {
+		fields := strings.Fields(stopStr)
+		if len(fields) != 2 && len(fields) != 3 {
+			return GradientValue{}, false
+		}
+		c, ok := ParseColorValue(fields[0])
+		if !ok {
+			return GradientValue{}, false
+		}
+		offset, ok := parseGradientFloat(fields[1])
+		if !ok {
+			return GradientValue{}, false
+		}
+		stop := GradientStopValue{Offset: offset, Color: c}
+		if len(fields) == 3 {
+			opacity, ok := parseGradientFloat(fields[2])
+			if !ok {
+				return GradientValue{}, false
+			}
+			stop.Opacity = opacity
+		}
+		v.Stops = append(v.Stops, stop)
+	}
+	return v, true
+}
+
+// parseGradientFloat is ParseFloat plus the finiteness check the storage form
+// promises: ParseFloat accepts "NaN" and "Inf" as valid numbers, and a
+// gradient carrying one of those paints nothing.
+func parseGradientFloat(s string) (float64, bool) {
+	f, err := strconv.ParseFloat(s, 64)
+	if err != nil || math.IsNaN(f) || math.IsInf(f, 0) {
+		return 0, false
+	}
+	return f, true
 }
