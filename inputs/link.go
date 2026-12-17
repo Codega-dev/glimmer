@@ -127,14 +127,19 @@ func (l *Link) fire() {
 	l.openHref()
 }
 
-// openHref routes the href through nav.Open: an app URL (`#/...`) navigates
+// openHref routes the href through nav.Open (see openLinkHref).
+func (l *Link) openHref() {
+	openLinkHref(l.href)
+}
+
+// openLinkHref routes the href through nav.Open: an app URL (`#/...`) navigates
 // in the app via the default router, a web scheme (`https://…`) opens in the
 // browser. Anchors (`#section`) and internal slugs stay with Activated
 // subscribers — the consumer resolves them — so they never reach the browser.
 // Routing errors (no router, no opener) are ignored: the signals above have
 // already fired and a link must never fail a click.
-func (l *Link) openHref() {
-	href := strings.TrimSpace(l.href)
+func openLinkHref(href string) {
+	href = strings.TrimSpace(href)
 	if href == "" {
 		return
 	}

@@ -53,6 +53,9 @@ type Label struct {
 	// draws no icons, BeginEdit does nothing, SplitPrint declines, and an
 	// empty slice leaves every other behaviour unchanged.
 	Runs []LabelRun
+	// linkActivated backs SubscribeLinkActivated: every activation of a link
+	// run publishes the classified target before routing the href.
+	linkActivated core.Publisher[core.LinkTarget]
 	// TextColor overlays the derived text tone; zero follows the theme.
 	TextColor    theme.ColorValue
 	textStyle    *render.Style
