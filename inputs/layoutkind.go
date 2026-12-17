@@ -22,6 +22,7 @@ const (
 	LayoutHorizontal
 	LayoutGrid
 	LayoutWrap
+	LayoutStack
 )
 
 // autoGridMinColumnUnits is the minimum column width, in Space units (220dp),
@@ -50,6 +51,8 @@ func (c *Container) LayoutKind() LayoutKind {
 		return LayoutGrid
 	case *layout.WrapLayout:
 		return LayoutWrap
+	case *layout.StackLayout:
+		return LayoutStack
 	default:
 		return LayoutNone
 	}
@@ -71,6 +74,8 @@ func (c *Container) SetLayoutKind(k LayoutKind) {
 		c.SetLayout(layout.NewAutoGridLayout(tk.Space(autoGridMinColumnUnits), tk.Space(4), tk.Space(4)))
 	case LayoutWrap:
 		c.SetLayout(layout.NewWrapLayout(sp, sp))
+	case LayoutStack:
+		c.SetLayout(layout.NewStackLayout())
 	default:
 		c.SetLayout(nil)
 	}
