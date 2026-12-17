@@ -114,6 +114,36 @@ func tickRun(s string, min int) string {
 	return strings.Repeat("`", min)
 }
 
+// quoteTitle writes a link or image title: always double-quoted, with a
+// backslash before each " that is not already preceded by an odd run of
+// backslashes. goldmark hands titles back with the source's backslash
+// escapes intact, so an already-escaped quote goes back out untouched
+// and a source "Ti \"q\"" round-trips byte for byte. Nothing else in
+// the title changes.
+func quoteTitle(title string) string {
+	var sb strings.Builder
+	sb.Grow(len(title) + 2)
+	sb.WriteByte('"')
+	escapes := 0
+	for i := 0; i < len(title); i++ {
+		c := title[i]
+		switch c {
+		case '\\':
+			escapes++
+		case '"':
+			if escapes%2 == 0 {
+				sb.WriteByte('\\')
+			}
+			escapes = 0
+		default:
+			escapes = 0
+		}
+		sb.WriteByte(c)
+	}
+	sb.WriteByte('"')
+	return sb.String()
+}
+
 // serializeListGLFM renders a ListNode: each item gets a marker and its
 // body hang-indented under that marker, so nested lists and multi-block
 // (loose) items indent correctly. Tight lists pack items on consecutive
@@ -428,10 +458,15 @@ func serializeInlineLeaves(children []Node, b *strings.Builder) {
 				case "image":
 					url, _ := leaf.Attr("url").(string)
 					alt, _ := leaf.Attr("alt").(string)
+					title, _ := leaf.Attr("title").(string)
 					b.WriteString("![")
 					b.WriteString(alt)
 					b.WriteString("](")
 					b.WriteString(url)
+					if title != "" {
+						b.WriteByte(' ')
+						b.WriteString(quoteTitle(title))
+					}
 					b.WriteString(")")
 				case "table":
 					grid, _ := leaf.Attr(tableGridAttr).(map[string]any)
@@ -567,7 +602,7 @@ func writeLinkSpan(children []Node, i int, b *strings.Builder) int {
 	b.WriteString(url)
 	if title != "" {
 		b.WriteByte(' ')
-		b.WriteString(title)
+		b.WriteString(quoteTitle(title))
 	}
 	b.WriteByte(')')
 	return end
