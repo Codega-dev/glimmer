@@ -195,6 +195,31 @@ func (r *Registry) ChordFor(id string) (Chord, bool) {
 	return c, ok
 }
 
+// idForChord returns the action id bound to key with event modifiers mods.
+// An exact chord wins; otherwise a ModPrimary binding matches when mods
+// satisfies it, so a host can bind "the platform's primary key" once.
+func (r *Registry) idForChord(key core.Key, mods core.Modifiers) (string, bool) {
+	if id, ok := r.chordToID[Chord{Key: key, Mods: mods}]; ok {
+		return id, true
+	}
+	primary := Chord{Key: key, Mods: (mods &^ (core.ModCtrl | core.ModMeta)) | core.ModPrimary}
+	if !mods.Matches(primary.Mods) {
+		return "", false
+	}
+	id, ok := r.chordToID[primary]
+	return id, ok
+}
+
+// Bound reports whether key with mods matches any bound chord, whether or not
+// its action would run now. A nil receiver reports false.
+func (r *Registry) Bound(key core.Key, mods core.Modifiers) bool {
+	if r == nil {
+		return false
+	}
+	_, ok := r.idForChord(key, mods)
+	return ok
+}
+
 // HandleKey runs the action bound to ev's chord when it resolves from widget
 // from and needs no arguments. It reports whether it ran anything: false
 // means no chord matched, the action needs a required parameter, or nothing
@@ -203,7 +228,7 @@ func (r *Registry) HandleKey(ev *core.KeyEvent, from core.Widget) bool {
 	if ev == nil {
 		return false
 	}
-	id, ok := r.chordToID[Chord{Key: ev.Key, Mods: ev.Modifiers}]
+	id, ok := r.idForChord(ev.Key, ev.Modifiers)
 	if !ok {
 		return false
 	}
