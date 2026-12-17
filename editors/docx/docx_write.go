@@ -578,7 +578,10 @@ func (w *docxWriter) codeStyleFor(info string) string {
 // docxRun is one serialized run: literal text plus its marks, or a linked,
 // imaged, or line-broken variant.
 type docxRun struct {
-	text       string
+	text string
+	// brk marks a Word line break: a table cell's <br> must reach Word as
+	// a break, never as literal text.
+	brk        bool
 	bold       bool
 	italic     bool
 	strike     bool
@@ -720,6 +723,12 @@ func runsOfMarkdown(md string) []docxRun {
 	for _, block := range doc.Children() {
 		for _, leaf := range editors.LeavesInOrder(block) {
 			if eb, ok := leaf.(*editors.EmbedNode); ok {
+				// A cell's <br> is a Word line break, not text: keep-inline-html
+				// would otherwise carry the tag's literal form into Word.
+				if editors.IsTableCellBreak(leaf) {
+					out = append(out, docxRun{brk: true})
+					continue
+				}
 				if eb.Kind() == "image" {
 					url, _ := eb.Attr("url").(string)
 					alt, _ := eb.Attr("alt").(string)
@@ -869,6 +878,11 @@ func (w *docxWriter) commentsXML(store *editors.CommentStore) string {
 func (w *docxWriter) emitRun(b *strings.Builder, r docxRun) {
 	if r.imageURL != "" {
 		b.WriteString(w.drawingRun(r.imageURL, r.imageAlt, r))
+		return
+	}
+	// A brk run has no text, so it must emit before the empty-text return.
+	if r.brk {
+		b.WriteString(`<w:r><w:br/></w:r>`)
 		return
 	}
 	if r.text == "" {
