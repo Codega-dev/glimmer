@@ -67,28 +67,30 @@ outside `inputs` that paint a role-styled run themselves resolve it through
 
 Painted ems are `12 × FontSize / 16`, rounded to one decimal:
 
-| Role        | Rem    | FontSize | Painted em at scale 1 |
-|-------------|--------|----------|-----------------------|
-| Display     | 2.0    | 36       | 27px                  |
-| Headline    | 1.5    | 27       | ≈20.2px               |
-| Title       | 1.125  | 20       | ≈15px                 |
-| Subtitle    | 1.0    | 18       | ≈13.5px               |
-| Body        | 0.875  | 16       | ≈12px                 |
-| Strong      | 0.875  | 16       | ≈12px                 |
-| Label       | 0.8125 | 15       | ≈11.2px               |
-| Caption     | 0.75   | 14       | ≈10.5px               |
-| Button      | 0.875  | 16       | ≈12px                 |
-| Overline    | 0.75   | 14       | ≈10.5px               |
-| Placeholder | 0.875  | 16       | ≈12px                 |
+| Role          | Rem    | FontSize | Painted em at scale 1 |
+|---------------|--------|----------|-----------------------|
+| Display Small | 2.0    | 36       | 27px                  |
+| Headline      | 1.5    | 27       | ≈20.2px               |
+| Title         | 1.125  | 20       | ≈15px                 |
+| Subtitle      | 1.0    | 18       | ≈13.5px               |
+| Body          | 0.875  | 16       | ≈12px                 |
+| Strong        | 0.875  | 16       | ≈12px                 |
+| Label         | 0.8125 | 15       | ≈11.2px               |
+| Caption       | 0.75   | 14       | ≈10.5px               |
+| Button        | 0.875  | 16       | ≈12px                 |
+| Overline      | 0.75   | 14       | ≈10.5px               |
+| Placeholder   | 0.875  | 16       | ≈12px                 |
 
-Display (weight 500) is for big dashboard numbers — KPI figures and the
+Display Small (weight 500) is for big dashboard numbers — KPI figures and the
 funnel/flow chart counts. Headline (weight 600) is for page titles and
 headline values such as the date-time picker's headline, which steps down
 through Title, Subtitle and Body when the headline does not fit its toolbar.
 Dialog titles use Title. Strong (weight 700) is emphasised text at Body
-size — totals and the strong part of a line. Display and Headline were
+size — totals and the strong part of a line. Display Small and Headline were
 appended after Placeholder, and Strong after Headline, so every older role
-keeps its persisted enum value.
+keeps its persisted enum value. Display Small was renamed from Display on
+2026-12-17: value 9 unchanged, and `UITextStyleDisplay` is kept as a
+deprecated alias for now.
 
 ## What SetUIScale changes
 
