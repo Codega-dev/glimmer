@@ -46,6 +46,12 @@ flattening note below):
 - Several blank lines between blocks become exactly one.
 - Inline HTML is kept byte for byte as opaque source and shown as source in
   the editor, never rendered as HTML.
+- A link is written as one span with its marks, code and inline HTML inside
+  the brackets: emphasis around a whole link moves inside it, and adjacent
+  links to the same destination and title merge into one.
+- Single-quoted and parenthesised titles become double-quoted, and titles
+  are otherwise kept as written. A host may read `width=N` from an image
+  title when it draws the image (glimmer does not).
 
 Some normalizations lose information rather than reshaping it, so producers must not
 rely on them:
