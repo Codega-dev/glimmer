@@ -6,6 +6,7 @@ import (
 
 	"github.com/ricochet2200/glimmer/catalog"
 	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
 )
 
@@ -58,6 +59,39 @@ func propertyValueLabel(id string, row PropertyRow) core.Widget {
 	return label
 }
 
+// propertyGradientCellLook gives a GradientEditor the look of the grid's
+// FieldColor cell: the cell's field size, and the bare variant on every part
+// that has one. The stop rows' offset fields and the angle field are text
+// inputs, so they sit flush in the cell; the buttons and the direction preset
+// group carry no bare variant and keep their own Small sizing.
+//
+// It is idempotent, and the cell re-runs it on every publication: a stop
+// added after mount builds its row with the field default, which would
+// otherwise leave one outlined field among bared ones.
+func propertyGradientCellLook(ed *GradientEditor, size theme.TextInputSize) {
+	ed.angleField.SetVariant(theme.TextInputBare)
+	ed.angleField.SetSize(size)
+	for _, r := range ed.rows {
+		r.offset.SetVariant(theme.TextInputBare)
+		r.offset.SetSize(size)
+	}
+}
+
+// propertyGradientEqual compares two GradientValues by value: GradientValue
+// carries a slice, so == is not enough. GradientStopValue and the ColorValue
+// inside it are comparable structs, so a stop comparison is a plain !=.
+func propertyGradientEqual(a, b theme.GradientValue) bool {
+	if a.Angle != b.Angle || len(a.Stops) != len(b.Stops) {
+		return false
+	}
+	for i := range a.Stops {
+		if a.Stops[i] != b.Stops[i] {
+			return false
+		}
+	}
+	return true
+}
+
 // valueCell is the one place a PropertyGrid maps a field type to an editor.
 // FieldBool shows a checkbox (disabled when the row is read-only).
 // FieldString shows one of three string forms, in order: a masked secret
@@ -68,9 +102,11 @@ func propertyValueLabel(id string, row PropertyRow) core.Widget {
 // show right-aligned text inputs parsed through catalog.DecodeFieldValue —
 // text that does not decode publishes nothing. FieldEnum shows a combo over
 // the options' labels, publishing the picked option's Go value. FieldColor
-// shows a ColorField. FieldIcon shows an autocomplete combo over the
-// theme's resolvable icon names. Every other type, FieldFunc included, shows
-// read-only text.
+// shows a ColorField. FieldGradient shows a GradientEditor, publishing each
+// edit mapped back over the row's value: the stops the edit did not touch
+// keep their token binding and exact Opacity. FieldIcon shows an
+// autocomplete combo over the theme's resolvable icon names. Every other
+// type, FieldFunc included, shows read-only text.
 func (g *PropertyGrid) valueCell(id string, row PropertyRow) core.Widget {
 	publish := func(v any) {
 		g.edited.Publish(PropertyEdited{Key: row.Key, Field: row.Field.Name, Value: v})
@@ -213,6 +249,26 @@ func (g *PropertyGrid) valueCell(id string, row PropertyRow) core.Widget {
 		cv, _ := row.Value.(theme.ColorValue)
 		field.SetColorValue(cv)
 		field.SubscribeColorValueChanged(func(v theme.ColorValue) { publish(v) })
+		return field
+
+	case catalog.FieldGradient:
+		if row.ReadOnly {
+			return propertyValueLabel(id, row)
+		}
+		current, _ := row.Value.(theme.GradientValue)
+		field := NewGradientEditor(id)
+		if !current.IsZero() {
+			field.SetGradient(current.Resolve(theme.Active().Tokens))
+		}
+		propertyGradientCellLook(field, size)
+		field.SubscribeChanged(func(g render.Gradient) {
+			propertyGradientCellLook(field, size)
+			next := theme.GradientValueFor(g, current)
+			if propertyGradientEqual(next, current) {
+				return
+			}
+			publish(next)
+		})
 		return field
 
 	case catalog.FieldIcon:
