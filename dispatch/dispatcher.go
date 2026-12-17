@@ -69,6 +69,7 @@ type Dispatcher struct {
 	downPointer  [3]core.PointerKind
 	lastClicks   [3]clickRecord
 	pointer      touchPointer
+	touchPan     touchPanState
 	// Layer slots wired by mainwindow. Nil until attached — callers that
 	// fire before MainWindow is created get no-op behaviour (same as the
 	// globalDispatcher == nil guard that existed before the split).
@@ -232,13 +233,34 @@ func (d *Dispatcher) DispatchFrame(root core.Widget) {
 	}
 
 	if pf.touchDriven {
-		if d.pointer.primaryDown {
+		touchDown := pf.touchPress
+		classifierFrame := false
+		if pf.touchPress {
+			if d.beginTouchClassifier(root, pf.cursor) {
+				pf.touchPress = false
+				classifierFrame = true
+			}
+		} else if d.touchPan.held || d.touchPan.panning {
+			d.stepTouchClassifier(root, &pf, mods, when)
+			classifierFrame = true
+		}
+		// Hover enters at the touch-down point (the touched widget gets
+		// OnHover Entered), but does not follow the finger while the
+		// classifier is holding or panning.
+		if d.pointer.primaryDown && (!classifierFrame || touchDown) {
 			d.updateHoverKind(root, cursor, when, pf.kind)
 		}
 		if pf.touchMove {
 			d.dispatchMouseMoveKind(root, cursor, when, pf.kind)
 		}
-		d.dispatchMouseButtons(root, pf, mods, when)
+		buttonsPF := pf
+		if classifierFrame {
+			buttonsPF.touchPress = false
+			buttonsPF.touchMove = false
+			buttonsPF.touchRelease = false
+			buttonsPF.touchCancel = false
+		}
+		d.dispatchMouseButtons(root, buttonsPF, mods, when)
 		if pf.touchRelease && !d.pointer.primaryDown {
 			d.clearHover(pf.releasePos, when, core.PointerTouch)
 		}
