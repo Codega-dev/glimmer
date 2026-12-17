@@ -144,7 +144,7 @@ func (e *Editor) AddValidator(v Validator) {
 func (e *Editor) DiagnosticsAt(p Position) []Diagnostic {
 	var out []Diagnostic
 	for _, d := range e.Diagnostics {
-		if rangeContains(d.Range, p, e.Doc) {
+		if d.InBody() && rangeContains(d.Range, p, e.Doc) {
 			out = append(out, d)
 		}
 	}
@@ -208,15 +208,21 @@ func (e *Editor) ShowQuickFixMenu() {
 // previous (dir = -1) diagnostic in document order. No-op if there are no
 // diagnostics.
 func (e *Editor) JumpToDiagnostic(dir int) {
-	if len(e.Diagnostics) == 0 {
+	var body []Diagnostic
+	for _, d := range e.Diagnostics {
+		if d.InBody() {
+			body = append(body, d)
+		}
+	}
+	if len(body) == 0 {
 		return
 	}
 	cur := e.Selection.Focus
 	if dir > 0 {
 		// First diagnostic strictly after cur.
 		var best *Diagnostic
-		for i := range e.Diagnostics {
-			d := &e.Diagnostics[i]
+		for i := range body {
+			d := &body[i]
 			start := d.Range.Start(e.Doc)
 			if comparePositions(start, cur, e.Doc) > 0 {
 				if best == nil || comparePositions(start, best.Range.Start(e.Doc), e.Doc) < 0 {
@@ -231,8 +237,8 @@ func (e *Editor) JumpToDiagnostic(dir int) {
 	}
 	// dir < 0
 	var best *Diagnostic
-	for i := range e.Diagnostics {
-		d := &e.Diagnostics[i]
+	for i := range body {
+		d := &body[i]
 		start := d.Range.Start(e.Doc)
 		if comparePositions(start, cur, e.Doc) < 0 {
 			if best == nil || comparePositions(start, best.Range.Start(e.Doc), e.Doc) > 0 {

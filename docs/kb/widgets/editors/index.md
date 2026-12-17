@@ -54,6 +54,8 @@ redoes, merges between peers and shows up in `Source()` and dirty tracking:
   undo and redo, `Reload` and `SetSource`, so a panel can rebind.
 - Concurrent edits of one key resolve last-writer-wins; different keys both
   survive. See [Undo](../../undo.md#metadata-ops).
+- A host-served `MetaSchema` drives `MetaValidator` and the export policy; see
+  [Metadata schema](metadata.md).
 
 ### Read-only shows no editing affordances
 

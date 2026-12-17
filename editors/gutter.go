@@ -184,6 +184,9 @@ func (e *Editor) diagnosticSeverityByLine() map[int]Severity {
 	}
 	out := map[int]Severity{}
 	for _, d := range e.Diagnostics {
+		if !d.InBody() {
+			continue
+		}
 		idx, ok := blockIdx[d.Range.Anchor.NodeID]
 		if !ok {
 			continue

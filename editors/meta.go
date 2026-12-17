@@ -476,3 +476,54 @@ func quoteYAML(s string) string {
 	b.WriteByte('"')
 	return b.String()
 }
+
+// valueSpan locates the source text of a single-line scalar value of key
+// inside its segment: the byte range in that segment's raw text, without
+// leading spaces or a trailing comment. It fails for lists, maps, block
+// scalars and quoted values.
+func (m *Meta) valueSpan(key string) (int, int, bool) {
+	i := m.find(key)
+	if !m.Valid() || i < 0 {
+		return 0, 0, false
+	}
+	raw := m.segs[i].raw
+	line := strings.TrimRight(raw, "\r\n")
+	if strings.ContainsAny(line, "\n") || len(line) != len(strings.TrimRight(raw, "\r\n")) {
+		return 0, 0, false
+	}
+	colon := -1
+	for _, q := range []string{key, `"` + key + `"`, "'" + key + "'"} {
+		if strings.HasPrefix(line, q+":") {
+			colon = len(q)
+			break
+		}
+	}
+	if colon < 0 {
+		return 0, 0, false
+	}
+	a := colon + 1
+	for a < len(line) && (line[a] == ' ' || line[a] == '\t') {
+		a++
+	}
+	z := len(line)
+	if c := strings.Index(line[a:], " #"); c >= 0 {
+		z = a + c
+	}
+	for z > a && (line[z-1] == ' ' || line[z-1] == '\t') {
+		z--
+	}
+	if a >= z || strings.ContainsRune(`"'|>[{&*!`, rune(line[a])) {
+		return 0, 0, false
+	}
+	return a, z, true
+}
+
+// Lexeme returns the value of key exactly as written in the source, for a
+// single-line bare scalar: "1.10" stays "1.10", where the parsed number is 1.1.
+func (m *Meta) Lexeme(key string) (string, bool) {
+	a, z, ok := m.valueSpan(key)
+	if !ok {
+		return "", false
+	}
+	return m.segs[m.find(key)].raw[a:z], true
+}
