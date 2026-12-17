@@ -226,6 +226,45 @@ func (e *Editor) insertImageBytes(data []byte, ext, alt, title string, blockIdx 
 	return e.insertImageBlockAfter(blockIdx, url, alt, title), nil
 }
 
+// ReplaceImageAddress rewrites every image whose url is exactly old to new
+// and returns how many changed, in one undo group. Hosts call it when image
+// storage saves the bytes under a different name than the address it first
+// answered; it works on read-only editors because the host initiates it.
+func (e *Editor) ReplaceImageAddress(old, new string) int {
+	if old == "" || new == "" || old == new {
+		return 0
+	}
+	var ids []string
+	for _, leaf := range LeavesInOrder(e.Doc) {
+		eb, ok := leaf.(*EmbedNode)
+		if !ok || eb.Kind() != "image" {
+			continue
+		}
+		if url, _ := eb.Attr("url").(string); url == old {
+			ids = append(ids, eb.NodeID())
+		}
+	}
+	if len(ids) == 0 {
+		return 0
+	}
+	e.beginUndoGroup()
+	changed := 0
+	for _, id := range ids {
+		if err := e.applyOp(&OpSetAttr{
+			NodeID:   id,
+			Key:      "url",
+			Value:    new,
+			AuthorID: e.Author,
+			Stamp:    nextLamportTS(),
+		}); err != nil {
+			continue
+		}
+		changed++
+	}
+	e.endUndoGroup()
+	return changed
+}
+
 // InsertImageBlock inserts an image embed (![alt](url)) as its own block
 // immediately after the caret's top-level block, then parks the caret on
 // the image. No-op when the active flavor can't build image embeds or
