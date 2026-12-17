@@ -116,8 +116,13 @@ keys into them.
 Built-in embeds:
 
 - **Tables** (`tableEmbedRenderer`) — a block-level grid backed by an
-  `inputs.Tree` in grid-edit mode, with add-row / add-column affordances. Cell
-  edits go through the OpLog, so they undo/redo with everything else.
+  `inputs.Tree` in grid-edit mode. Rows and columns can be inserted and
+  deleted anywhere, and the whole table can be deleted; each is one undo
+  step. These structure actions open from a right-click on any cell (the
+  header included) or Shift+F10 at the cell cursor, and are not shown in a
+  read-only editor. Alignment moves with its column. Deleting the last row or
+  column removes the table. Cell edits go through the OpLog, so they undo/redo
+  with everything else.
 - **Task checkboxes** (`CheckboxEmbedRenderer`) — an inline M3 checkbox whose
   `checked` state lives in an attr; clicking it toggles via an Op.
 - **Images** — Markdown `![]()` resolves through the flavor's `OnLoadImage`.
