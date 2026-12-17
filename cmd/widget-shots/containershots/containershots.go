@@ -146,14 +146,14 @@ func All() []Shot {
 			},
 		},
 		{
-			Name: "container-edge-fade", W: 240, H: 140,
+			Name: "container-edge-fade", W: 200, H: 120,
 			Desc:   "Stack of a wrapped Label paragraph under an Inert stretched Plain Container whose FillGradient fades Surface from opaque to transparent.",
 			Expect: "The paragraph's trailing edge fades into Surface; the Inert fade layer does not interrupt the text beneath it.",
 			Make: func() core.Widget {
 				root := inputs.NewContainer("c-fade-root")
 				root.SetVariant(theme.ContainerPlain)
 				root.SetLayout(layout.NewStackLayout())
-				root.SetMinSize(216, 104)
+				root.SetMinSize(168, 88)
 				para := inputs.NewLabel("c-fade-para", "A paragraph of body text laid under a stretched fade layer: its trailing edge transitions smoothly into the surface tone while the leading text stays fully legible and the inert overlay leaves it untouched.")
 				para.Wrap = true
 				root.AddChild(para)
