@@ -191,14 +191,14 @@ func TestTree_GridEditRawValueSeam(t *testing.T) {
 	// Cursor-driven edit (the double-click path) starts from the raw string.
 	tt.SetCellCursor(0, 1)
 	tt.beginCursorEdit()
-	lbl := tt.cursorCell()
-	if lbl == nil || !lbl.IsEditing() {
+	lbl, _ := tt.cursorCell().(labelGridCell)
+	if lbl.Label == nil || !lbl.Label.IsEditing() {
 		t.Fatalf("beginCursorEdit did not start editing")
 	}
-	if got := string(lbl.editBuf); got != editableFmtRawTime {
+	if got := string(lbl.Label.editBuf); got != editableFmtRawTime {
 		t.Fatalf("grid editBuf = %q; want raw %q", got, editableFmtRawTime)
 	}
-	lbl.CancelEdit()
+	lbl.Label.CancelEdit()
 
 	// Ctrl+C copies the underlying value, not the display.
 	tt.gridHandleKey(gridKey(core.KeyC, core.ModCtrl))
@@ -224,15 +224,19 @@ func TestTree_GridEditRawValueSeam(t *testing.T) {
 	if got := row.Texts[1]; got != "" {
 		t.Errorf("after Delete: cell = %q; want empty", got)
 	}
-	if lbl := tt.cursorCell(); lbl == nil {
+	cell := tt.cursorCell()
+	if cell == nil {
 		t.Fatalf("cursor cell missing after clear")
-	} else {
-		if lbl.Text != "" {
-			t.Errorf("after Delete: label display = %q; want empty", lbl.Text)
-		}
-		if lbl.HasEditValue() {
-			t.Errorf("after Delete: edit value still %q; want cleared", lbl.EditValue())
-		}
+	}
+	lbl, ok := cell.(labelGridCell)
+	if !ok {
+		t.Fatalf("cursor cell after clear is %T; want a Label cell", cell)
+	}
+	if lbl.Label.Text != "" {
+		t.Errorf("after Delete: label display = %q; want empty", lbl.Label.Text)
+	}
+	if lbl.Label.HasEditValue() {
+		t.Errorf("after Delete: edit value still %q; want cleared", lbl.Label.EditValue())
 	}
 }
 
