@@ -5,6 +5,7 @@
 package chartshots
 
 import (
+	"fmt"
 	"math"
 	"time"
 
@@ -330,6 +331,39 @@ func All() []Shot {
 			},
 			Desc:   "Three bar series over ten monthly timestamps on a time axis.",
 			Expect: "Grouped bars sitting inside the plot, first and last bars not clipped.",
+		},
+		{
+			Name: "chart-ytitle-legend", W: 500, H: 300,
+			Make: func() core.Widget {
+				const n = 7
+				times := make([]time.Time, 12)
+				series := make([][]float64, n)
+				for s := range series {
+					series[s] = make([]float64, 12)
+				}
+				base := time.Date(2026, time.January, 1, 0, 0, 0, 0, time.UTC)
+				for i := 0; i < 12; i++ {
+					times[i] = base.AddDate(0, i, 0)
+					t := float64(i)
+					for s := 0; s < n; s++ {
+						series[s][i] = 20 + float64(s)*8 + 6*math.Sin(t/2+float64(s))
+					}
+				}
+				layers := make([]charts.Layer, n)
+				fields := []data.Field{data.TimeField("time", times)}
+				for s := 0; s < n; s++ {
+					name := fmt.Sprintf("s%d", s)
+					fields = append(fields, data.NumberField(name, series[s]))
+					layers[s] = charts.Layer{Mark: charts.MarkLine, X: "time", Y: name, Label: fmt.Sprintf("Series %d", s+1)}
+				}
+				ch := charts.NewChart("chart-ytitle-legend")
+				ch.Layers = layers
+				ch.YTitle = "Value"
+				ch.SetFrames(data.NewFrame("series", fields...))
+				return ch
+			},
+			Desc:   "Seven line series with a legend and a y-axis title.",
+			Expect: "Legend across the top, y-axis title on its own line, seven coloured lines.",
 		},
 	}
 }
