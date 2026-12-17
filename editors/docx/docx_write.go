@@ -578,7 +578,10 @@ func (w *docxWriter) codeStyleFor(info string) string {
 // docxRun is one serialized run: literal text plus its marks, or a linked,
 // imaged, or line-broken variant.
 type docxRun struct {
-	text       string
+	text string
+	// brk marks a Word line break: a table cell's <br> must reach Word as
+	// a break, never as literal text.
+	brk        bool
 	bold       bool
 	italic     bool
 	strike     bool
