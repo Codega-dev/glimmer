@@ -44,6 +44,8 @@ flattening note below):
 - A soft-wrapped paragraph joins onto one line. An emphasized span may cross the
   wrap; it is rejoined under a single pair of markers.
 - Several blank lines between blocks become exactly one.
+- Inline HTML is kept byte for byte as opaque source and shown as source in
+  the editor, never rendered as HTML.
 
 Some normalizations lose information rather than reshaping it, so producers must not
 rely on them:

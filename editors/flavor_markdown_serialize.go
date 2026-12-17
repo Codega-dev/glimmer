@@ -243,6 +243,7 @@ var markDelims = []struct {
 type emphRun struct {
 	marks inlineMarks
 	text  string
+	raw   bool
 }
 
 // emphasisRun reports a text leaf's emphasis marks, and whether the leaf
@@ -250,8 +251,24 @@ type emphRun struct {
 // runs do not: their delimiters bracket exactly one span each, so two
 // adjacent code spans must stay two rather than collapsing into one.
 func emphasisRun(n Node) (inlineMarks, bool) {
-	if _, isEmbed := n.(*EmbedNode); isEmbed {
-		return 0, false
+	if eb, isEmbed := n.(*EmbedNode); isEmbed {
+		if eb.Kind() != "raw" {
+			return 0, false
+		}
+		if url, _ := n.Attr("linkURL").(string); url != "" {
+			return 0, false
+		}
+		var m inlineMarks
+		if v, _ := n.Attr("strike").(bool); v {
+			m |= markStrike
+		}
+		if v, _ := n.Attr("bold").(bool); v {
+			m |= markBold
+		}
+		if v, _ := n.Attr("italic").(bool); v {
+			m |= markItalic
+		}
+		return m, true
 	}
 	if !n.IsLeaf() || n.Text() == "" {
 		return 0, false
@@ -354,6 +371,9 @@ func emitMarkedSpan(runs []emphRun, active inlineMarks, delim string, b *strings
 // at a span edge belongs to the paragraph's line structure, not to the
 // flanking of one delimiter pair.
 func peelLeadingSpace(r *emphRun) string {
+	if r.raw {
+		return ""
+	}
 	t := strings.TrimLeft(r.text, " \t")
 	lead := r.text[:len(r.text)-len(t)]
 	r.text = t
@@ -364,6 +384,9 @@ func peelLeadingSpace(r *emphRun) string {
 // returning what was removed. See peelLeadingSpace for why newlines
 // stay put.
 func peelTrailingSpace(r *emphRun) string {
+	if r.raw {
+		return ""
+	}
 	t := strings.TrimRight(r.text, " \t")
 	trail := r.text[len(t):]
 	r.text = t
@@ -385,56 +408,63 @@ func serializeBlockBody(block Node, b *strings.Builder) {
 		// Embed nodes: serialize back from Attrs. Done before the empty-text
 		// skip because EmbedNode.Text is U+FFFC, which is non-empty but also
 		// not what we want to emit.
-		if _, isEmbed := leaf.(*EmbedNode); isEmbed {
-			kind, _ := leaf.Attr("kind").(string)
-			switch kind {
-			case "checkbox":
-				checked, _ := leaf.Attr("checked").(bool)
-				if checked {
-					b.WriteString("- [x] ")
-				} else {
-					b.WriteString("- [ ] ")
-				}
-			case "image":
-				url, _ := leaf.Attr("url").(string)
-				alt, _ := leaf.Attr("alt").(string)
-				b.WriteString("![")
-				b.WriteString(alt)
-				b.WriteString("](")
-				b.WriteString(url)
-				b.WriteString(")")
-			case "table":
-				grid, _ := leaf.Attr(tableGridAttr).(map[string]any)
-				serializeGFMTable(decodeGrid(grid), b)
-			case "raw":
-				// Opaque carry-through: the payload has no model, so it
-				// is emitted byte-for-byte. Read from attrs, not the
-				// renderer, so it survives with no builder registered.
-				data, _ := leaf.Attr(rawDataAttr).(string)
-				b.WriteString(data)
-			case "fence":
-				// Read from the attrs, not the renderer, so the fence
-				// round-trips even when no builder is registered in this
-				// process (Renderer nil → placeholder paint).
-				info, _ := leaf.Attr(fenceInfoAttr).(string)
-				body, _ := leaf.Attr(fenceBodyAttr).(string)
-				b.WriteString(fenceFor(body, info))
-			default:
-				// Generic {{kind:id}} sentinel for non-image embeds.
-				// This is round-trip-safe for the GlimmerDocFlavor
-				// grammar; bare MarkdownFlavor passes the sentinel
-				// through unchanged so no data is lost.
-				if kind == "" {
+		if eb, isEmbed := leaf.(*EmbedNode); isEmbed {
+			kind, _ := eb.Attr("kind").(string)
+			if kind == "raw" {
+				if url, _ := eb.Attr("linkURL").(string); url != "" {
+					data, _ := eb.Attr(rawDataAttr).(string)
+					b.WriteString("[")
+					b.WriteString(data)
+					b.WriteString("](")
+					b.WriteString(url)
+					b.WriteString(")")
 					continue
 				}
-				id, _ := leaf.Attr("id").(string)
-				b.WriteString("{{")
-				b.WriteString(kind)
-				b.WriteByte(':')
-				b.WriteString(id)
-				b.WriteString("}}")
+				// Otherwise fall through to the text/emphasis path below.
+			} else {
+				switch kind {
+				case "checkbox":
+					checked, _ := leaf.Attr("checked").(bool)
+					if checked {
+						b.WriteString("- [x] ")
+					} else {
+						b.WriteString("- [ ] ")
+					}
+				case "image":
+					url, _ := leaf.Attr("url").(string)
+					alt, _ := leaf.Attr("alt").(string)
+					b.WriteString("![")
+					b.WriteString(alt)
+					b.WriteString("](")
+					b.WriteString(url)
+					b.WriteString(")")
+				case "table":
+					grid, _ := leaf.Attr(tableGridAttr).(map[string]any)
+					serializeGFMTable(decodeGrid(grid), b)
+				case "fence":
+					// Read from the attrs, not the renderer, so the fence
+					// round-trips even when no builder is registered in this
+					// process (Renderer nil → placeholder paint).
+					info, _ := leaf.Attr(fenceInfoAttr).(string)
+					body, _ := leaf.Attr(fenceBodyAttr).(string)
+					b.WriteString(fenceFor(body, info))
+				default:
+					// Generic {{kind:id}} sentinel for non-image embeds.
+					// This is round-trip-safe for the GlimmerDocFlavor
+					// grammar; bare MarkdownFlavor passes the sentinel
+					// through unchanged so no data is lost.
+					if kind == "" {
+						continue
+					}
+					id, _ := leaf.Attr("id").(string)
+					b.WriteString("{{")
+					b.WriteString(kind)
+					b.WriteByte(':')
+					b.WriteString(id)
+					b.WriteString("}}")
+				}
+				continue
 			}
-			continue
 		}
 		text := leaf.Text()
 		if text == "" {
@@ -464,7 +494,17 @@ func serializeBlockBody(block Node, b *strings.Builder) {
 			if !ok {
 				break
 			}
-			runs = append(runs, emphRun{marks: m, text: children[i].Text()})
+			txt := children[i].Text()
+			raw := false
+			if eb, ok := children[i].(*EmbedNode); ok && eb.Kind() == "raw" {
+				raw = true
+				if d, _ := eb.Attr(rawDataAttr).(string); d != "" {
+					txt = d
+				} else {
+					txt = ""
+				}
+			}
+			runs = append(runs, emphRun{marks: m, text: txt, raw: raw})
 		}
 		emitEmphasis(runs, 0, b)
 		i-- // the outer loop's i++ must re-examine the child that stopped us

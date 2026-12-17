@@ -54,12 +54,14 @@ func (f MarkdownFlavor) mapBlock(n gast.Node, src []byte) Node {
 		para.SetAttr("headerLevel", b.Level)
 		f.mapInlineChildren(para, b, src, markSet{})
 		ensureNonEmptyPara(para)
+		padInlineRawEdges(para)
 		return para
 
 	case *gast.Paragraph:
 		para := NewParagraphNode()
 		f.mapInlineChildren(para, b, src, markSet{})
 		ensureNonEmptyPara(para)
+		padInlineRawEdges(para)
 		return para
 
 	case *gast.TextBlock:
@@ -68,6 +70,7 @@ func (f MarkdownFlavor) mapBlock(n gast.Node, src []byte) Node {
 		para := NewParagraphNode()
 		f.mapInlineChildren(para, b, src, markSet{})
 		ensureNonEmptyPara(para)
+		padInlineRawEdges(para)
 		return para
 
 	case *gast.FencedCodeBlock:
@@ -292,9 +295,27 @@ func (f MarkdownFlavor) mapInline(para *ParagraphNode, n gast.Node, src []byte, 
 		// attr); skip here so it doesn't emit a literal glyph.
 
 	case *gast.RawHTML:
-		// Degradation: surface raw inline HTML as literal text rather than
-		// dropping it.
-		para.AppendChild(runWithMarks(inlineText(n, src), marks))
+		// Keep the raw bytes as an opaque leaf so they survive a save
+		// verbatim; never render them as HTML.
+		var sb strings.Builder
+		for i := 0; i < v.Segments.Len(); i++ {
+			seg := v.Segments.At(i)
+			sb.Write(seg.Value(src))
+		}
+		eb := newRawEmbed("html", sb.String())
+		if marks.bold {
+			eb.SetAttr("bold", true)
+		}
+		if marks.italic {
+			eb.SetAttr("italic", true)
+		}
+		if marks.strike {
+			eb.SetAttr("strike", true)
+		}
+		if marks.linkURL != "" {
+			eb.SetAttr("linkURL", marks.linkURL)
+		}
+		para.AppendChild(eb)
 
 	default:
 		// Unknown inline with children: descend so nested text survives.
@@ -356,6 +377,11 @@ func inlineText(n gast.Node, src []byte) string {
 			out = append(out, v.Segment.Value(src)...)
 		case *gast.String:
 			out = append(out, v.Value...)
+		case *gast.RawHTML:
+			for i := 0; i < v.Segments.Len(); i++ {
+				seg := v.Segments.At(i)
+				out = append(out, seg.Value(src)...)
+			}
 		default:
 			for c := node.FirstChild(); c != nil; c = c.NextSibling() {
 				walk(c)
@@ -414,6 +440,36 @@ func leadingTaskCheckbox(block gast.Node) (checked bool, ok bool) {
 // caret can land in it (an empty heading / paragraph still needs a run).
 func ensureNonEmptyPara(para *ParagraphNode) {
 	if len(para.Children()) == 0 {
+		para.AppendChild(NewTextRunNode(""))
+	}
+}
+
+// padInlineRawEdges adds empty text runs at the ends of a paragraph that
+// holds an inline raw leaf when an end is occupied by a non-text leaf, so
+// the paragraph keeps text positions and is not treated as an atomic block.
+func padInlineRawEdges(para *ParagraphNode) {
+	leaves := LeavesInOrder(para)
+	hasRaw := false
+	for _, l := range leaves {
+		if eb, ok := l.(*EmbedNode); ok && eb.Kind() == "raw" {
+			hasRaw = true
+			break
+		}
+	}
+	if !hasRaw {
+		return
+	}
+	if len(leaves) == 0 {
+		return
+	}
+	if _, ok := leaves[0].(*TextRunNode); !ok {
+		para.InsertChildAt(0, NewTextRunNode(""))
+	}
+	leaves = LeavesInOrder(para)
+	if len(leaves) == 0 {
+		return
+	}
+	if _, ok := leaves[len(leaves)-1].(*TextRunNode); !ok {
 		para.AppendChild(NewTextRunNode(""))
 	}
 }

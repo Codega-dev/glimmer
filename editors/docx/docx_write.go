@@ -675,6 +675,25 @@ func (w *docxWriter) runsOfParagraph(block editors.Node) []docxRun {
 				// Block-level embeds never sit mid-text from the parser;
 				// a hand-built tree gets a placeholder, not a drop.
 				out = append(out, docxRun{text: "[" + eb.Kind() + "]"})
+			case "raw":
+				data, _ := eb.Attr(editors.RawDataAttr).(string)
+				rr := docxRun{text: data}
+				if v, _ := eb.Attr("bold").(bool); v {
+					rr.bold = true
+				}
+				if v, _ := eb.Attr("italic").(bool); v {
+					rr.italic = true
+				}
+				if v, _ := eb.Attr("strike").(bool); v {
+					rr.strike = true
+				}
+				if v, _ := eb.Attr("linkURL").(string); v != "" {
+					rr.link = v
+					rr.underline = true
+				}
+				readSuggest(eb, &rr)
+				rr.comments = w.commentMarks[eb.NodeID()]
+				out = append(out, rr)
 			default:
 				if kind := eb.Kind(); kind != "" {
 					id, _ := eb.Attr("id").(string)
@@ -705,6 +724,26 @@ func runsOfMarkdown(md string) []docxRun {
 					url, _ := eb.Attr("url").(string)
 					alt, _ := eb.Attr("alt").(string)
 					out = append(out, docxRun{imageURL: url, imageAlt: alt})
+					continue
+				}
+				if eb.Kind() == "raw" {
+					data, _ := eb.Attr(editors.RawDataAttr).(string)
+					rr := docxRun{text: data}
+					if v, _ := eb.Attr("bold").(bool); v {
+						rr.bold = true
+					}
+					if v, _ := eb.Attr("italic").(bool); v {
+						rr.italic = true
+					}
+					if v, _ := eb.Attr("strike").(bool); v {
+						rr.strike = true
+					}
+					if v, _ := eb.Attr("linkURL").(string); v != "" {
+						rr.link = v
+						rr.underline = true
+					}
+					out = append(out, rr)
+					continue
 				}
 				continue
 			}
