@@ -67,9 +67,11 @@ outside `inputs` that paint a role-styled run themselves resolve it through
 
 Painted ems are `12 × FontSize / 16`, rounded to one decimal:
 
-| Role          | Rem    | FontSize | Painted em at scale 1 |
-|---------------|--------|----------|-----------------------|
-| Display Small | 2.0    | 36       | 27px                  |
+| Role           | Rem    | FontSize | Painted em at scale 1 |
+|----------------|--------|----------|-----------------------|
+| Display Large  | 4.0    | 72       | 54px                  |
+| Display Medium | 3.125  | 56       | 42px                  |
+| Display Small  | 2.0    | 36       | 27px                  |
 | Headline      | 1.5    | 27       | ≈20.2px               |
 | Title         | 1.125  | 20       | ≈15px                 |
 | Subtitle      | 1.0    | 18       | ≈13.5px               |
@@ -81,6 +83,8 @@ Painted ems are `12 × FontSize / 16`, rounded to one decimal:
 | Overline      | 0.75   | 14       | ≈10.5px               |
 | Placeholder   | 0.875  | 16       | ≈12px                 |
 
+Display Large (weight 300) is a display page's hero heading and Display Medium
+(weight 300) the section headings on a display page, both above Display Small.
 Display Small (weight 500) is for big dashboard numbers — KPI figures and the
 funnel/flow chart counts. Headline (weight 600) is for page titles and
 headline values such as the date-time picker's headline, which steps down
@@ -88,9 +92,11 @@ through Title, Subtitle and Body when the headline does not fit its toolbar.
 Dialog titles use Title. Strong (weight 700) is emphasised text at Body
 size — totals and the strong part of a line. Display Small and Headline were
 appended after Placeholder, and Strong after Headline, so every older role
-keeps its persisted enum value. Display Small was renamed from Display on
-2026-12-17: value 9 unchanged, and `UITextStyleDisplay` is kept as a
-deprecated alias for now.
+keeps its persisted enum value. Display Large and Display Medium were
+appended after Strong as values 12 and 13 (owner decision, 2026-12-17), which
+likewise leaves every older value unchanged. Display Small was renamed from
+Display on 2026-12-17: value 9 unchanged, and `UITextStyleDisplay` is kept as
+a deprecated alias for now.
 
 ## What SetUIScale changes
 

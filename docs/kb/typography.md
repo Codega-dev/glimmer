@@ -12,6 +12,17 @@ default) acts as 1 rem; each style's `Rem` multiplies it, so changing the
 base rescales the whole type scale at once. Strong is emphasised text at
 Body size (Rem 0.875, weight 700): totals, and the strong part of a line.
 
+**Display roles are for display pages.** Display Large (Rem 4.0, weight 300;
+FontSize 72 at the default base, a 54 px em) is a display page's hero
+heading, used once per page. Display Medium (Rem 3.125, weight 300; FontSize
+56, a 42 px em) is for the section headings beneath it. Display Small
+(Rem 2.0, weight 500; FontSize 36, a 27 px em) is for big dashboard numbers —
+KPI figures and funnel/flow counts; choose Display Medium over Display Small
+when the text heads a section, and Display Small over Display Medium for a
+figure that stands alone as data. All three were appended after the original
+roles (Display Large then Display Medium as values 12 and 13), so every older
+role keeps its persisted enum value.
+
 **Line spacing belongs to the role.** `TextStyle.LineSpacing` is the role's
 line height as a multiple of its natural (font-metric) height — 1.0 natural,
 1.5 roomy, 0 unset. A wrapping Label lays its lines at its role's multiple:
