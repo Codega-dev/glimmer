@@ -52,7 +52,7 @@ import (
 	_ "github.com/ricochet2200/glimmer/editors/golang"
 	_ "github.com/ricochet2200/glimmer/editors/lsp"
 	_ "github.com/ricochet2200/glimmer/files"
-	_ "github.com/ricochet2200/glimmer/graphs"
+	"github.com/ricochet2200/glimmer/graphs"
 	"github.com/ricochet2200/glimmer/inputs"
 	_ "github.com/ricochet2200/glimmer/menus"
 	_ "github.com/ricochet2200/glimmer/uml"
@@ -333,6 +333,7 @@ func renderCombo(p *page, c combo, outPath string) (err error) {
 	}
 	seedText(p.widget, w)
 	seedKanban(w)
+	seedFigure(w)
 	if c.field != "" {
 		if !setField(p.widget, w, c.field, c.value) {
 			return fmt.Errorf("set %s=%v failed", c.field, c.value)
@@ -366,6 +367,25 @@ func renderCombo(p *page, c combo, outPath string) (err error) {
 	}
 	defer f.Close()
 	return png.Encode(f, surf.Image())
+}
+
+// seedFigure gives an empty read-only Graph (the Figure variant) a three-node
+// diagram, since a figure measures to its content and would otherwise render
+// blank. The editable variants keep their empty canvas. The seed is part of
+// every combo's config, like seedText.
+func seedFigure(w core.Widget) {
+	g, ok := w.(*graphs.Graph)
+	if !ok || !g.ReadOnly || len(g.Nodes()) > 0 {
+		return
+	}
+	for i, label := range []string{"Start", "Check", "Done"} {
+		c := inputs.NewCard("seed-" + label)
+		c.CardVariant = inputs.CardFilled
+		c.SetHeadline(label)
+		_ = g.AddNode(&graphs.GraphNode{NodeID: label, X: i * 120, Y: (i % 2) * 70, Widget: c})
+	}
+	_ = g.AddEdge(&graphs.GraphEdge{FromID: "Start", ToID: "Check", Style: graphs.EdgeOrthogonal, TargetMarker: graphs.MarkerArrow})
+	_ = g.AddEdge(&graphs.GraphEdge{FromID: "Check", ToID: "Done", Style: graphs.EdgeOrthogonal, TargetMarker: graphs.MarkerArrow})
 }
 
 // seedKanban gives a Kanban with no columns a small board — three lanes and

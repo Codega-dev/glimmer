@@ -16,6 +16,12 @@ func (g *Graph) Draw(s canvas.Surface) {
 	}
 	surface := g.ResolveStyle(g.surfaceChrome())
 	render.DrawBackgroundBorder(s, surface, g.Bounds())
+	if g.ReadOnly {
+		// A figure that overflows its embed (the 0.5 floor) must not bleed
+		// onto the page around it; the editable canvas is left as it was.
+		b := g.Bounds()
+		s = s.SubSurface(image.Rect(b.X, b.Y, b.X+b.W, b.Y+b.H))
+	}
 
 	if g.ShowGrid {
 		g.drawGrid(s)

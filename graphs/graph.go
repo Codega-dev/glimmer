@@ -352,6 +352,27 @@ type Graph struct {
 	// persistence (e.g. the workflow page) never grow session-only
 	// points a reload would silently drop; the UML page opts in.
 	WaypointsEditable bool
+
+	// ReadOnly makes the graph a figure: readers can pan a figure that is
+	// wider than its embed, but cannot select, drag, resize, draw edges,
+	// grab waypoints or zoom with the wheel (the page scrolls instead).
+	// Set it through SetReadOnly so focusability follows; the Figure
+	// variant pins it. Programmatic edits (AddNode, SetNodePosition...)
+	// still work, because a host builds the figure that way.
+	ReadOnly bool
+	// FitWidth sizes the graph to its content instead of the fixed 400x300:
+	// Measure returns the content bounds scaled by min(1, MaxW/contentW),
+	// never below fitMinZoom, and Layout applies that zoom. A figure that
+	// is narrower than its container is never scaled up. Below the floor
+	// the figure keeps fitMinZoom and pans horizontally.
+	FitWidth bool
+	// fitAppliedZoom is the zoom applyFit last set (0 before the first fit),
+	// so a change of fit zoom resets the horizontal pan to the left edge.
+	fitAppliedZoom float64
+	// panButton is the mouse button that started the current pan, so mouse
+	// up releases on the same button (middle always pans; a ReadOnly graph
+	// also pans on left-drag).
+	panButton core.MouseButton
 	// waypointEdgeID / waypointIndex name the handle under drag while
 	// interaction is isDraggingWaypoint; waypointMoved mirrors
 	// dragMoved (a press that never travels publishes nothing).

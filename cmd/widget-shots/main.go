@@ -27,6 +27,7 @@ import (
 	_ "github.com/ricochet2200/glimmer/cmd/widget-shots/emptystateshots"
 	"github.com/ricochet2200/glimmer/cmd/widget-shots/fabshots"
 	"github.com/ricochet2200/glimmer/cmd/widget-shots/fileexplorershots"
+	_ "github.com/ricochet2200/glimmer/cmd/widget-shots/graphshots"
 	"github.com/ricochet2200/glimmer/cmd/widget-shots/layoutshots"
 	_ "github.com/ricochet2200/glimmer/cmd/widget-shots/menushots"
 	"github.com/ricochet2200/glimmer/cmd/widget-shots/notificationlistshots"

@@ -8,6 +8,9 @@ import (
 )
 
 func (g *Graph) Measure(c render.Constraints) render.Size {
+	if g.FitWidth {
+		return g.measureFit(c)
+	}
 	return g.ClampToHints(render.Size{W: 400, H: 300}, c)
 }
 
@@ -18,6 +21,9 @@ func (g *Graph) Measure(c render.Constraints) render.Size {
 // GraphContainerPadding (world units (scaled by zoom).
 func (g *Graph) Layout(r render.Rect) {
 	g.SetBounds(r)
+	if g.FitWidth {
+		g.applyFit(r)
+	}
 	if g.layoutVisited == nil {
 		g.layoutVisited = make(map[string]bool, len(g.nodes))
 	} else {

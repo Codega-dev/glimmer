@@ -61,6 +61,18 @@ func init() {
 				Get: func(w core.Widget) any { return w.(*Graph).WaypointsEditable },
 				Set: func(w core.Widget, v any) { w.(*Graph).WaypointsEditable = v.(bool) },
 			},
+			{
+				Name: "ReadOnly", Label: "Read only", Type: catalog.FieldBool, Default: false,
+				Doc: "A figure: no selection, drag, resize, edge drawing or wheel zoom; the page scrolls over it.",
+				Get: func(w core.Widget) any { return w.(*Graph).ReadOnly },
+				Set: func(w core.Widget, v any) { w.(*Graph).SetReadOnly(v.(bool)) },
+			},
+			{
+				Name: "FitWidth", Label: "Fit width", Type: catalog.FieldBool, Default: false,
+				Doc: "Sizes the graph to its content at the available width: never scaled up, never below 0.5, whole height shown.",
+				Get: func(w core.Widget) any { return w.(*Graph).FitWidth },
+				Set: func(w core.Widget, v any) { g := w.(*Graph); g.FitWidth = v.(bool); g.relayout() },
+			},
 		},
 		Style: []catalog.FieldSpec{
 			{

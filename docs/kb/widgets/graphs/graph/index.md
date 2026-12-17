@@ -12,8 +12,37 @@ DAG node/edge editor canvas.
   canvas with many nodes and edges. The inspector narrows to `Fill`, `ShowGrid`
   and `EdgesVisible`.
 
-Each variant pins `GridSpacing` and `EdgeLabelsOnHover`; `EdgesVisible` is a
+- [`Figure`](../../display/graph/figure.md) — a read-only diagram for display (see
+  [Figure](#figure-read-only-display) below). Pins `ReadOnly`, `FitWidth`,
+  `ShowGrid=false` and `EdgeLabelsOnHover=false`.
+
+Standard and Dense pin `GridSpacing` and `EdgeLabelsOnHover`; `EdgesVisible` is a
 per-instance view toggle.
+
+## Figure (read-only display)
+
+`ReadOnly` turns a graph into a figure. A reader cannot select, drag, resize or
+delete a node, draw an edge, or grab a waypoint, and the canvas is not
+focusable. The wheel is not taken, so the page scrolls over the figure. A
+figure wider than its embed pans by left- or middle-drag (and by touch), and
+only horizontally. Programmatic edits (`AddNode`, `SetNodePosition`, ...) still
+work: the host builds the figure that way. Use `SetReadOnly(bool)` rather than
+writing the field, so focus and any in-flight gesture follow.
+
+`FitWidth` sizes the graph to its content instead of the fixed 400x300:
+
+- `Measure` returns the content bounds (nodes, container chrome, routed edges,
+  edge labels, plus a margin) at `zoom = min(1, MaxW / contentW)`. The figure
+  is never scaled up.
+- The zoom never drops below **0.5**. A figure wider than that keeps 0.5, is
+  as wide as its container, and pans horizontally inside it.
+- There is no height cap: the whole diagram shows at full height. (The
+  200-480 px clamp belongs to the editable embed, not to figures.)
+- `Layout` applies the zoom and the pan: content that fits is centred, and
+  content that overflows starts at its left edge.
+
+The two flags are independent catalog fields; the editable Graph leaves both
+off and behaves as before.
 
 ## Edge widgets
 

@@ -133,10 +133,10 @@ func (f *graphNodeFrame) Draw(s canvas.Surface) {
 	if n != nil && n.Active {
 		f.scaled.parent.drawActiveChrome(s, f.Bounds(), n.Widget)
 	}
-	if f.scaled.parent.hoverNodeID == f.nodeID {
+	if f.scaled.parent.hoverNodeID == f.nodeID && !f.scaled.parent.ReadOnly {
 		f.scaled.parent.drawPortHandles(s, f.Bounds())
 	}
-	if n != nil && n.FixedChrome {
+	if n != nil && n.FixedChrome && !f.scaled.parent.ReadOnly {
 		col := graphPaletteFor(theme.Active().Tokens).PortHandle
 		if col.A == 0 {
 			col = theme.Active().Tokens.OutlineVariant
@@ -152,3 +152,12 @@ func (g *Graph) SetGraphContainerPadding(mult float64) {
 	g.containerPaddingMult = mult
 	g.relayout()
 }
+
+// ScrollsX and ScrollsY report that the frame's inner widget is laid out in
+// its own node-local space (rooted at 0,0, at native size) and composited
+// scaled into the frame, so its Bounds are not in the frame's coordinates and
+// cannot be compared with them. testutil.ClippedContent reads these.
+func (f *graphNodeFrame) ScrollsX() bool { return true }
+
+// ScrollsY is the vertical counterpart of ScrollsX.
+func (f *graphNodeFrame) ScrollsY() bool { return true }

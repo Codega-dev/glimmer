@@ -78,6 +78,11 @@ Interaction is built in: left-drag rubber-bands a selection, dragging a node (or
 a selected subtree) moves it, dragging from a port handle creates an edge,
 middle-drag pans, and the wheel zooms.
 
+For display rather than editing, use the **Figure** variant (`ReadOnly` +
+`FitWidth`): no editing gestures, the wheel scrolls the page, and the diagram
+fits the available width without scaling up (floor 0.5, then horizontal pan).
+See [Graph](graph/index.md#figure-read-only-display).
+
 **Use when:** you're showing entities and the relationships between them — UML,
 flowcharts, dependency graphs, sitemaps, node editors. Subclass or compose it
 when you need a domain-specific graph; the UML package is the worked example.
