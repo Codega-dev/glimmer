@@ -1,11 +1,15 @@
 package editors
 
 import (
+	"image"
+	"image/color"
 	"testing"
 
+	"github.com/ricochet2200/glimmer/canvas"
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/dispatch"
 	"github.com/ricochet2200/glimmer/render"
+	"github.com/ricochet2200/glimmer/theme"
 )
 
 func layoutEditor(e *Editor) {
@@ -315,5 +319,184 @@ func TestFind_ReplaceAcrossLines(t *testing.T) {
 	want := "CDE CDE CDE\nxx CDE"
 	if got != want {
 		t.Fatalf("after replaceAll: got %q want %q", got, want)
+	}
+}
+
+// findPaintTheme installs the light high-contrast test theme and swaps
+// FindMatch for an opaque marker, so pixels painted by paintFindMatches can
+// be counted by exact colour. (An internal test cannot import themes,
+// because themes imports editors.)
+func findPaintTheme(t *testing.T) color.RGBA {
+	t.Helper()
+	hardBreakTestTheme(t)
+	marker := color.RGBA{R: 0, G: 255, B: 0, A: 255}
+	theme.Active().Editor.FindMatch = marker
+	return marker
+}
+
+// findTintInRect counts marker pixels inside r and returns the leftmost x.
+func findTintInRect(img *image.RGBA, x0, x1, y0, y1 int, marker color.RGBA) (count, minX int) {
+	minX = -1
+	b := img.Bounds()
+	if x0 < b.Min.X {
+		x0 = b.Min.X
+	}
+	if x1 > b.Max.X {
+		x1 = b.Max.X
+	}
+	if y0 < b.Min.Y {
+		y0 = b.Min.Y
+	}
+	if y1 > b.Max.Y {
+		y1 = b.Max.Y
+	}
+	for y := y0; y < y1; y++ {
+		for x := x0; x < x1; x++ {
+			if img.RGBAAt(x, y) != marker {
+				continue
+			}
+			count++
+			if minX < 0 || x < minX {
+				minX = x
+			}
+		}
+	}
+	return count, minX
+}
+
+func TestFindHighlightsMatchOnSecondLine(t *testing.T) {
+	marker := findPaintTheme(t)
+	runA := NewTextRunNode("aaa")
+	hb := NewHardBreakNode()
+	runB := NewTextRunNode("bbb")
+	e, p := newHardBreakEditorRect(t, MarkdownFlavor{}, render.Rect{X: 0, Y: 0, W: 400, H: 200}, runA, hb, runB)
+	e.OpenFind()
+	e.findUpdateQuery("bbb")
+	if len(e.find.Matches) != 1 {
+		t.Fatalf("expected 1 match for `bbb`, got %d", len(e.find.Matches))
+	}
+	first := FirstPosition(e.Doc)
+	e.Selection = Range{Anchor: first, Focus: first}
+
+	surf := canvas.NewCPUSurface(400, 200)
+	surf.FillRect(surf.Bounds(), color.RGBA{R: 255, G: 255, B: 255, A: 255})
+	e.paintFindMatches(surf)
+	img := surf.Image()
+
+	lo := e.layoutCache[p.NodeID()]
+	heights := hardBreakHeights(e, p)
+	top := lo.Origin.Y - e.offsetY
+	firstCount, _ := findTintInRect(img, 0, 400, top, top+heights[0], marker)
+	secondCount, _ := findTintInRect(img, 0, 400, top+heights[0], top+heights[0]+heights[1], marker)
+	if firstCount != 0 {
+		t.Errorf("first line row band has %d find-highlight pixels, want 0", firstCount)
+	}
+	if secondCount == 0 {
+		t.Error("second line row band has no find-highlight pixels")
+	}
+}
+
+func TestFindHighlightsMatchAcrossSoftWrap(t *testing.T) {
+	marker := findPaintTheme(t)
+	withDispatcher(t)
+	e := NewEditorFromSource("e",
+		"a range that spans two wrapped lines of proportional text",
+		MarkdownFlavor{})
+	defer e.Close()
+	e.Layout(render.Rect{X: 0, Y: 0, W: 220, H: 200})
+	block := e.Doc.Children()[0]
+	blo, ok := e.layoutCache[block.NodeID()]
+	if !ok {
+		t.Fatal("paragraph was not laid out")
+	}
+	if len(blo.Wraps) < 2 {
+		t.Fatalf("expected the paragraph to soft-wrap into at least 2 lines, got %d", len(blo.Wraps))
+	}
+	leaf := LeavesInOrder(e.Doc)[0]
+	runes := []rune(leaf.Text())
+	line0, line1 := blo.Wraps[0], blo.Wraps[1]
+	start := line0.RuneEnd - 2
+	if start < line0.RuneStart {
+		start = line0.RuneStart
+	}
+	end := line1.RuneStart + 3
+	if end > line1.RuneEnd {
+		end = line1.RuneEnd
+	}
+	if end <= line0.RuneEnd {
+		t.Fatalf("could not build a match crossing the wrap: start=%d end=%d line0=[%d,%d) line1=[%d,%d)",
+			start, end, line0.RuneStart, line0.RuneEnd, line1.RuneStart, line1.RuneEnd)
+	}
+	query := string(runes[start:end])
+	e.OpenFind()
+	e.findUpdateQuery(query)
+	if len(e.find.Matches) == 0 {
+		t.Fatalf("query %q produced no matches", query)
+	}
+	first := FirstPosition(e.Doc)
+	e.Selection = Range{Anchor: first, Focus: first}
+
+	surf := canvas.NewCPUSurface(220, 200)
+	surf.FillRect(surf.Bounds(), color.RGBA{R: 255, G: 255, B: 255, A: 255})
+	e.paintFindMatches(surf)
+	img := surf.Image()
+
+	scale := e.blockRenderScale(block)
+	heights, _ := e.paragraphLineGeometry(block, scale, blo.Wraps)
+	top := blo.Origin.Y - e.offsetY
+	for i := 0; i < 2; i++ {
+		y0 := top
+		for j := 0; j < i; j++ {
+			y0 += heights[j]
+		}
+		c, _ := findTintInRect(img, 0, 220, y0, y0+heights[i], marker)
+		if c == 0 {
+			t.Errorf("wrap line %d row band has no find-highlight pixels", i)
+		}
+	}
+}
+
+func TestFindHighlightAlignsWithGlyphs(t *testing.T) {
+	marker := findPaintTheme(t)
+	withDispatcher(t)
+	e := NewEditorFromSource("e", "alpha beta gamma", MarkdownFlavor{})
+	defer e.Close()
+	e.Layout(render.Rect{X: 0, Y: 0, W: 400, H: 100})
+	e.OpenFind()
+	e.findUpdateQuery("beta")
+	if len(e.find.Matches) != 1 {
+		t.Fatalf("expected 1 match for `beta`, got %d", len(e.find.Matches))
+	}
+	first := FirstPosition(e.Doc)
+	e.Selection = Range{Anchor: first, Focus: first}
+
+	surf := canvas.NewCPUSurface(400, 100)
+	surf.FillRect(surf.Bounds(), color.RGBA{R: 255, G: 255, B: 255, A: 255})
+	e.paintFindMatches(surf)
+	img := surf.Image()
+
+	leaf := LeavesInOrder(e.Doc)[0]
+	block := e.Doc.Children()[0]
+	blo := e.layoutCache[block.NodeID()]
+	wraps := blo.Wraps
+	if len(wraps) == 0 {
+		wraps = []render.WrapLine{{RuneStart: 0, RuneEnd: blockRuneCount(block)}}
+	}
+	line := wraps[0]
+	startIdx := blockRuneIndex(block, leaf.NodeID(), 6)
+	if startIdx < 0 {
+		t.Fatal("beta's start did not map into the paragraph stream")
+	}
+	scale := e.blockRenderScale(block)
+	bulletW := e.blockBulletPrefixWidth(block, scale)
+	wantX := runeXOnLine(blo, bulletW, 0, line, startIdx)
+	heights, _ := e.paragraphLineGeometry(block, scale, wraps)
+	top := blo.Origin.Y - e.offsetY
+	n, minX := findTintInRect(img, 0, 400, top, top+heights[0], marker)
+	if n == 0 {
+		t.Fatal("no find-highlight pixels painted for `beta`")
+	}
+	if minX != wantX {
+		t.Errorf("find band starts at x=%d, want runeXOnLine start x=%d", minX, wantX)
 	}
 }
