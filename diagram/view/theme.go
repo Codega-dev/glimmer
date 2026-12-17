@@ -117,7 +117,9 @@ func isBold(w string) bool {
 
 // nodeStyle resolves the style a node draws with, in Mermaid's order: the
 // document's `default` class, then each of the node's classes in order, then
-// the node's own style. Unknown classes are skipped.
+// the `clickable` class a node with a link carries (Mermaid adds it when it
+// reads the `click`, and the model does not store it), then the node's own
+// style. Unknown classes are skipped.
 func nodeStyle(d *diagram.Doc, n *diagram.Node) diagram.Style {
 	var st diagram.Style
 	if d != nil {
@@ -128,6 +130,11 @@ func nodeStyle(d *diagram.Doc, n *diagram.Node) diagram.Style {
 			if c := d.Classes[name]; c != nil {
 				st = c.Style.Over(st)
 			}
+		}
+	}
+	if n.Link != nil && d != nil {
+		if c := d.Classes["clickable"]; c != nil {
+			st = c.Style.Over(st)
 		}
 	}
 	return n.Style.Over(st)

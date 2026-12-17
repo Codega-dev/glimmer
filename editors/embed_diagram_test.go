@@ -1,0 +1,298 @@
+package editors
+
+import (
+	"image"
+	"image/color"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/ricochet2200/glimmer/canvas"
+	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/dispatch"
+	"github.com/ricochet2200/glimmer/render"
+	"github.com/ricochet2200/glimmer/theme"
+)
+
+// Diagram fence embeds reuse the generic fence machinery (registration,
+// content-width fill, CommitBody wiring, undo rebuild), so these tests pin
+// what the diagram kind adds: both info strings parse, the body is drawn by
+// diagram/view, the body is never rewritten, the height follows the width
+// with no cap, a kind that is not drawn shows its source, and a Word export
+// can still snapshot it.
+
+// diagramTheme installs a theme with opaque ink and surfaces, so a test can
+// see what was drawn; editors cannot import themes (it imports editors).
+func diagramTheme(t *testing.T) {
+	t.Helper()
+	prev := theme.Active()
+	th := &theme.Theme{}
+	black, grey, white := color.RGBA{A: 255}, color.RGBA{R: 120, G: 120, B: 120, A: 255}, color.RGBA{R: 250, G: 250, B: 250, A: 255}
+	th.Tokens.OnSurface, th.Tokens.OnSurfaceVariant, th.Tokens.Outline = black, grey, grey
+	th.Tokens.Surface, th.Tokens.SurfaceDim, th.Tokens.SurfaceHigh = white, white, white
+	th.Tokens.Primary = color.RGBA{B: 200, A: 255}
+	th.Editor.CodeBackground, th.Editor.CodeBorder = white, grey
+	theme.SetTheme(th)
+	t.Cleanup(func() { theme.SetTheme(prev) })
+}
+
+const flowSrc = "flowchart TD\n    A[Start] --> B{Ready?}\n    B -->|yes| C[Go]\n    B -->|no| D[Wait]\n"
+
+func TestDiagramEmbed_BothInfosParseToEmbed(t *testing.T) {
+	for _, info := range []string{"graph", "mermaid"} {
+		src := "```" + info + "\n" + flowSrc + "```"
+		doc := MarkdownFlavor{}.Parse(src)
+		blocks := doc.Children()
+		if len(blocks) != 1 || len(blocks[0].Children()) != 1 {
+			t.Fatalf("%s: blocks %d", info, len(blocks))
+		}
+		eb, ok := blocks[0].Children()[0].(*EmbedNode)
+		if !ok {
+			t.Fatalf("%s: should parse to an EmbedNode, got %T", info, blocks[0].Children()[0])
+		}
+		fer, ok := eb.Renderer.(*fenceEmbedRenderer)
+		if !ok {
+			t.Fatalf("%s: renderer %T", info, eb.Renderer)
+		}
+		de, ok := fer.fe.(*diagramEmbed)
+		if !ok || de.Widget() == nil {
+			t.Fatalf("%s: wrapped renderer %T", info, fer.fe)
+		}
+		if got := (MarkdownFlavor{}).Serialize(doc); got != src {
+			t.Errorf("%s: round-trip: got %q, want %q", info, got, src)
+		}
+	}
+}
+
+// The embed never writes the body: whatever the source looks like, odd or
+// partly unreadable, serialising the document gives it back byte for byte.
+func TestDiagramEmbed_BodyRoundTrip(t *testing.T) {
+	bodies := []string{
+		flowSrc,
+		"flowchart LR\r\n  a --> b\r\n",
+		"%%{init: {'theme': 'dark'}}%%\n flowchart TD\n  a[\"x &amp; y\"] --> b   \n  a --> b %% not mermaid\n  b ??? c\n\n\n",
+		"stateDiagram-v2\n  [*] --> Still\n",
+		"just words\n",
+		"",
+	}
+	for _, body := range bodies {
+		src := "before\n\n```mermaid\n" + strings.TrimSuffix(body, "\n") + "\n```\n\nafter"
+		doc := MarkdownFlavor{}.Parse(src)
+		e := NewEditor("rt", MarkdownFlavor{})
+		e.Doc = doc
+		e.Layout(render.Rect{W: 500, H: 400})
+		e.Draw(core.NewOffscreenSurface(500, 400))
+		_ = e.Children()
+		if got := (MarkdownFlavor{}).Serialize(doc); got != src {
+			t.Errorf("body %q: round-trip got %q", body, got)
+		}
+		e.Close()
+	}
+}
+
+func TestDiagramEmbed_Unsupported(t *testing.T) {
+	diagramTheme(t)
+	body := "stateDiagram-v2\n  [*] --> Still\n  Still --> [*]"
+	e := buildDiagramFenceEmbed("mermaid", body, nil).(*diagramEmbed)
+	if e.Widget() != nil {
+		t.Fatalf("an undrawn kind must have no widget, so a Word export keeps the source alone")
+	}
+	if !strings.Contains(e.note, "stateDiagram-v2 diagrams aren't drawn yet") || !strings.Contains(e.note, "kept as written") {
+		t.Errorf("note %q", e.note)
+	}
+	if e.code == nil || e.code.CodeText() != body {
+		t.Errorf("source not kept: %+v", e.code)
+	}
+	if e.Body() != body {
+		t.Errorf("Body %q", e.Body())
+	}
+	sz := e.Measure()
+	if sz.W <= 0 || sz.H <= e.code.Measure(render.Constraints{}, nil).H {
+		t.Errorf("Measure %+v must hold the note over the source", sz)
+	}
+	surf := canvas.NewCPUSurface(sz.W+20, sz.H+20)
+	e.Paint(surf, render.Point{X: 10, Y: 10})
+	if !inkIn(surf.Image(), image.Rect(10, 10, 10+sz.W, 10+sz.H/3)) {
+		t.Errorf("the note was not painted")
+	}
+	// Text that is no diagram at all, and nothing at all, are shown the same way.
+	for _, b := range []string{"just words", ""} {
+		u := buildDiagramFenceEmbed("graph", b, nil).(*diagramEmbed)
+		if u.Widget() != nil || !strings.Contains(u.note, "isn't drawn yet") {
+			t.Errorf("body %q: widget %v note %q", b, u.Widget(), u.note)
+		}
+	}
+}
+
+// inkIn reports whether any pixel of r differs from the one at its corner.
+func inkIn(img *image.RGBA, r image.Rectangle) bool {
+	bg := img.RGBAAt(r.Min.X, r.Min.Y)
+	for y := r.Min.Y; y < r.Max.Y; y++ {
+		for x := r.Min.X; x < r.Max.X; x++ {
+			if img.RGBAAt(x, y) != bg {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// The height follows the diagram and the width the editor gives it: a tall
+// diagram is not cut to 480, and a wide one is fitted to the width, never
+// scaled up.
+func TestDiagramEmbed_MeasureFollowsWidth(t *testing.T) {
+	var b strings.Builder
+	b.WriteString("flowchart TD\n")
+	prev := "n0"
+	for i := 1; i < 16; i++ {
+		id := "n" + string(rune('a'+i))
+		b.WriteString("  " + prev + " --> " + id + "\n")
+		prev = id
+	}
+	e := buildDiagramFenceEmbed("mermaid", b.String(), nil).(*diagramEmbed)
+	if h := e.measureAt(600).H; h <= 480 {
+		t.Errorf("a 16-step chain is %d high at 600, want more than the old cap of 480", h)
+	}
+	wide := buildDiagramFenceEmbed("mermaid", "flowchart LR\n  a --> b --> c --> d --> e --> f --> g --> h --> i\n", nil).(*diagramEmbed)
+	natural, narrow := wide.measureAt(5000), wide.measureAt(300)
+	if narrow.W > 300 || narrow.W >= natural.W {
+		t.Errorf("at 300 wide: %+v, natural %+v", narrow, natural)
+	}
+	if natural.W >= 5000 {
+		t.Errorf("scaled up to the offered width: %+v", natural)
+	}
+	// Through the wrapper, with the editor's width.
+	fer := &fenceEmbedRenderer{fe: e, host: &fenceHost{}}
+	fer.maxW = 600
+	if sz := fer.Measure(); sz.W != 600 || sz.H != e.measureAt(600).H {
+		t.Errorf("wrapper %+v, embed %+v", sz, e.measureAt(600))
+	}
+}
+
+func TestDiagramEmbed_BodyAttrSwapRebuilds(t *testing.T) {
+	e, embed := editorWithFenceEmbed(t, false, "graph", "A --> B", buildDiagramFenceEmbed)
+	defer e.Close()
+	_ = e.Children()
+	fer := embed.Renderer.(*fenceEmbedRenderer)
+	before := fer.fe.(*diagramEmbed)
+	if err := e.SetEmbedAttr(embed.NodeID(), fenceBodyAttr, "flowchart TD\nA --> B\nB --> C"); err != nil {
+		t.Fatalf("SetEmbedAttr: %v", err)
+	}
+	after := fer.fe.(*diagramEmbed)
+	if after == before || after.Body() != "flowchart TD\nA --> B\nB --> C" || after.Widget() == nil {
+		t.Fatalf("a body swap must rebuild the embed: %p %p %q", before, after, after.Body())
+	}
+	if got := (MarkdownFlavor{}).Serialize(e.Doc); !strings.Contains(got, "```graph") {
+		t.Errorf("serialize after swap: %q", got)
+	}
+}
+
+func TestDiagramEmbed_ExposedInChildren(t *testing.T) {
+	diagramTheme(t)
+	for _, editable := range []bool{false, true} {
+		e, embed := editorWithFenceEmbed(t, editable, "mermaid", flowSrc, buildDiagramFenceEmbed)
+		fer := embed.Renderer.(*fenceEmbedRenderer)
+		want := fer.fe.(*diagramEmbed).Widget()
+		found := false
+		for _, w := range e.Children() {
+			if w == want {
+				found = true
+			}
+		}
+		if !found {
+			t.Fatalf("editable=%v: Children() must expose the diagram widget", editable)
+		}
+		if b := want.Bounds(); b.W <= 80 || b.H <= 40 {
+			t.Errorf("editable=%v: widget bounds %+v", editable, b)
+		}
+		// Laid out, not only sized: it draws something.
+		surf := canvas.NewCPUSurface(600, 400)
+		e.Draw(surf)
+		for _, w := range e.Children() {
+			w.Draw(surf)
+		}
+		if !inkIn(surf.Image(), image.Rect(want.Bounds().X, want.Bounds().Y, want.Bounds().Right(), want.Bounds().Bottom())) {
+			t.Errorf("editable=%v: the diagram drew nothing in %+v", editable, want.Bounds())
+		}
+		e.Close()
+	}
+}
+
+// A click on a linked node in the editor reaches the editor's link path.
+func TestDiagramEmbed_LinkClickReachesEditor(t *testing.T) {
+	diagramTheme(t)
+	src := "```mermaid\nflowchart TD\n  A[Alpha] --> B[Beta]\n  click A \"https://example.com/a\" _blank\n```\n"
+	e := NewEditorFromSource("e", src, MarkdownFlavor{})
+	defer e.Close()
+	e.SetEditable(false)
+	e.Layout(render.Rect{W: 600, H: 400})
+	e.Draw(core.NewOffscreenSurface(600, 400))
+	var got core.LinkTarget
+	n := 0
+	e.SubscribeLinkActivated(func(tg core.LinkTarget) { got = tg; n++ })
+	kids := e.Children()
+	node := widgetEndingIn(kids[len(kids)-1], ".A")
+	if node == nil {
+		t.Fatalf("no node widget under the figure")
+	}
+	// A node widget is laid out in its frame's own space; aim at the frame.
+	b := node.Parent().Bounds()
+	dispatch.NewDispatcher().SimulateClick(e, core.MouseButtonLeft, render.ScreenPoint{X: b.X + b.W/2, Y: b.Y + b.H/2}, 0, time.Now())
+	if n != 1 || got.Href != "https://example.com/a" {
+		t.Errorf("link activations %d, last %+v", n, got)
+	}
+}
+
+// widgetEndingIn finds the first descendant of w, w included, whose ID ends in suffix.
+func widgetEndingIn(w core.Widget, suffix string) core.Widget {
+	if strings.HasSuffix(w.ID(), suffix) {
+		return w
+	}
+	for _, c := range w.Children() {
+		if f := widgetEndingIn(c, suffix); f != nil {
+			return f
+		}
+	}
+	return nil
+}
+
+// A Word export snapshots a fence by laying the embed's widget out at 800 and
+// drawing it on the CPU surface (garnish's docxFenceSnapshot); that recipe
+// still yields a picture of the diagram, and none for an undrawn kind.
+func TestDiagramEmbed_DocxSnapshotRecipe(t *testing.T) {
+	diagramTheme(t)
+	e := buildDiagramFenceEmbed("mermaid", flowSrc, nil).(*diagramEmbed)
+	var ie InteractiveEmbed = e
+	w := ie.Widget()
+	if w == nil {
+		t.Fatal("no widget to snapshot")
+	}
+	sz := w.Measure(render.Constraints{MaxW: 800})
+	if sz.W <= 0 || sz.H <= 0 || sz.W > 800 {
+		t.Fatalf("measured %+v at 800", sz)
+	}
+	w.Layout(render.Rect{W: sz.W, H: sz.H})
+	surf := canvas.NewCPUSurface(sz.W, sz.H)
+	w.Draw(surf)
+	if !inkIn(surf.Image(), image.Rect(0, 0, sz.W, sz.H)) {
+		t.Error("the snapshot of a diagram is blank")
+	}
+	if buildDiagramFenceEmbed("mermaid", "stateDiagram-v2\n  [*] --> a", nil).(*diagramEmbed).Widget() != nil {
+		t.Error("an undrawn kind must give the snapshot nothing, so the export keeps its source")
+	}
+}
+
+func TestDiagramEmbed_DegenerateBodiesStaySafe(t *testing.T) {
+	for _, body := range []string{"", "graph TD\n", "just some prose\nno arrows here\n", "A --> \n--> B\n", "flowchart\n  subgraph s\n  end\n"} {
+		e := buildDiagramFenceEmbed("graph", body, nil).(*diagramEmbed)
+		sz := e.measureAt(400)
+		if sz.W < 0 || sz.H <= 0 {
+			t.Errorf("body %q: Measure %+v", body, sz)
+		}
+		e.Paint(core.NewOffscreenSurface(200, 100), render.Point{})
+		if w := e.Widget(); w != nil {
+			w.Layout(render.Rect{W: max(sz.W, 1), H: sz.H})
+			w.Draw(canvas.NewCPUSurface(max(sz.W, 1), sz.H))
+		}
+	}
+}

@@ -10,11 +10,19 @@ import (
 	"github.com/ricochet2200/glimmer/diagram"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
-	"github.com/ricochet2200/glimmer/themes"
 )
 
+// The editors package imports this one, and themes imports editors, so a test
+// in package view cannot import themes. themes_ext_test.go, an external test
+// file of the same binary, hands the two constructors over through SetThemes
+// before any test runs.
+var lightTheme, darkTheme func() *theme.Theme
+
+// SetThemes is the seam themes_ext_test.go uses; see lightTheme.
+func SetThemes(light, dark func() *theme.Theme) { lightTheme, darkTheme = light, dark }
+
 func TestMain(m *testing.M) {
-	theme.SetTheme(themes.Light())
+	theme.SetTheme(lightTheme())
 	os.Exit(m.Run())
 }
 

@@ -144,6 +144,15 @@ func Detect(src string) (diagram.Kind, string) {
 	return detectText(f.pre)
 }
 
+// Header reports the header word of src as written ("stateDiagram-v2",
+// "timeline", ...) when a Mermaid detector accepts the text as a diagram, drawn
+// by glimmer or not, and false for text no detector accepts. A host uses it to
+// name a diagram it cannot draw.
+func Header(src string) (string, bool) {
+	id, _, kw := detectID(newFrame(src).pre)
+	return kw, id != "" && id != "error" && id != "---"
+}
+
 func detectText(pre string) (diagram.Kind, string) {
 	_, kind, kw := detectID(pre)
 	return kind, kw

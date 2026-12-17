@@ -121,6 +121,12 @@ Built-in embeds:
 - **Task checkboxes** (`CheckboxEmbedRenderer`) — an inline M3 checkbox whose
   `checked` state lives in an attr; clicking it toggles via an Op.
 - **Images** — Markdown `![]()` resolves through the flavor's `OnLoadImage`.
+- **Diagrams** (`diagramEmbed`) — a `mermaid` or `graph` fence, drawn by
+  `diagram/view` as a read-only figure that fits the content width and shows at
+  its full height. A node's click link goes to the editor's link path, so a
+  same-page `#anchor` scrolls to its heading. A kind the view cannot draw yet
+  shows its source under a muted note. The fence body is never rewritten. See
+  [Diagrams](../../diagrams/index.md).
 
 ## Editor services
 

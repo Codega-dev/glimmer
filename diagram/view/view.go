@@ -2,6 +2,7 @@ package view
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/ricochet2200/glimmer/core"
@@ -47,15 +48,51 @@ func Build(d *diagram.Doc, host Host) core.Widget {
 		note.Wrap = true
 		body = note
 	}
-	if d.Title == "" {
+	var parts []core.Widget
+	if d.Title != "" {
+		title := inputs.NewLabel("diagram.title", d.Title)
+		title.Typography = theme.UITextStyleTitle
+		parts = append(parts, title)
+	}
+	parts = append(parts, body)
+	if n := unreadLines(d); n > 0 && builders[d.Kind] != nil {
+		parts = append(parts, unreadNote(n))
+	}
+	if len(parts) == 1 {
 		return body
 	}
-	title := inputs.NewLabel("diagram.title", d.Title)
-	title.Typography = theme.UITextStyleTitle
 	root.SetLayout(layout.NewVerticalLayout(theme.Active().Tokens.Space(theme.GapUnitDefault)))
-	root.AddChild(title)
-	root.AddChild(body)
+	for _, p := range parts {
+		root.AddChild(p)
+	}
 	return root
+}
+
+// Draws reports whether the view has a drawing for kind. A document of any
+// other kind is not drawn: a host shows its source instead.
+func Draws(k diagram.Kind) bool { return builders[k] != nil }
+
+// UnreadNote is the muted line a host shows under a diagram that has n lines
+// the reader could not understand, or "" when n is zero. The lines are kept as
+// written; the note says they are not drawn.
+func UnreadNote(n int) string {
+	switch {
+	case n <= 0:
+		return ""
+	case n == 1:
+		return "1 line of this diagram isn't drawn; it's kept as written."
+	}
+	return strconv.Itoa(n) + " lines of this diagram aren't drawn; they're kept as written."
+}
+
+// unreadNote is the muted one-line note under a diagram that has lines the
+// reader could not understand.
+func unreadNote(n int) core.Widget {
+	l := inputs.NewLabel("diagram.unread", UnreadNote(n))
+	l.Typography = theme.UITextStyleCaption
+	l.TextColor = theme.TokenColor(theme.ColorOnSurfaceVariant)
+	l.Wrap = true
+	return l
 }
 
 // kindNames is how a kind reads in a summary.

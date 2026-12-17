@@ -101,6 +101,34 @@ interactive, live, or bound to data. Do not mint one for text that only needs
 formatting; a heading and a list are readable everywhere, and every new kind is a
 thing each renderer must learn.
 
+## Diagram fences
+
+A fence whose info string is `mermaid`, or `graph` (the native name for the same
+syntax), draws a diagram:
+
+````text
+```mermaid
+flowchart TD
+    A[Start] --> B{Ready?}
+    B -->|yes| C[Go]
+```
+````
+
+The body is Mermaid source, read by `diagram/mermaid` and drawn by `diagram/view`
+(see [Diagrams](diagrams/index.md) and [Flowcharts](diagrams/flowchart.md)). The
+embed only reads the body; it never writes it. The fence guarantee above holds
+for every body, readable or not, byte for byte.
+
+- A **flowchart** is drawn: read-only, fitted to the page width, never scaled
+  up, at its full height. A click on a node with a link follows the link the way
+  a clicked text link is followed.
+- A diagram of **any other kind** (state, class, sequence, timeline, ...) shows
+  its source as a code block, under a muted note: "stateDiagram-v2 diagrams
+  aren't drawn yet. The source is kept as written." A kind graduates from this
+  list when `diagram/view` registers a drawing for it.
+- A flowchart with lines the reader could not take draws the rest, and a muted
+  line under it counts the lines left out.
+
 ## The omni-table block
 
 The one fence kind in use today embeds a live omni query. Open a fence with the info

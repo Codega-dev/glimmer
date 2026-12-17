@@ -3,18 +3,22 @@
 `diagram/view` draws a `diagram.Doc`, read-only. This page covers the shared
 foundation every kind builds on: the node shapes, the rich label, theme
 defaults, links and the layout spacing that leaves room for edge labels. The
-per-kind builders (flowchart first) register from their own files and have their
-own pages.
+per-kind builders register from their own files and have their own pages
+([flowchart](flowchart.md) is the first).
 
 ```go
 func Build(d *diagram.Doc, host Host) core.Widget
 func Summary(d *diagram.Doc) string
+func Draws(k diagram.Kind) bool
+func UnreadNote(n int) string
 type Host interface{ FollowLink(href string) }
 ```
 
 `Build` returns the widget for a document with its `Title` above it in the Title
 role. A kind with no builder yet shows its summary as a note, so `Build` never
-fails. `Summary` reads a document in one string for an assistive surface:
+fails. `Draws` says whether a kind has a drawing, which a host asks before it
+decides to show source instead. A drawn diagram with lines the reader could not
+take gets a muted line under it, `UnreadNote`. `Summary` reads a document in one string for an assistive surface:
 title, accessible title and description, then for example
 `Flowchart, 16 nodes, 21 edges`.
 
@@ -82,7 +86,7 @@ tone reads well on (a mid grey) has the tone taken toward black or white until
 it reaches the text contrast minimum. `fill:transparent` draws no fill.
 
 A node's style resolves in Mermaid's order: the `default` class, each of its
-classes in order, then its own `style`.
+classes in order, the `clickable` class if it has a link, then its own `style`.
 
 ## Links
 

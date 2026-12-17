@@ -13,7 +13,6 @@ import (
 	"github.com/ricochet2200/glimmer/inputs"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
-	"github.com/ricochet2200/glimmer/themes"
 )
 
 func tokens() theme.Tokens { return theme.Active().Tokens }
@@ -29,7 +28,7 @@ func textColour(n *shapeNode) color.RGBA {
 // its text in the readable one of the theme's two text tones, in both themes.
 func TestShapeNode_ContrastOnCustomFill(t *testing.T) {
 	fills := []string{"#000000", "#1b3a5c", "#7a1f1f", "#e05a47", "#808080", "#ffcc00", "#ffe9a8", "#ffffff", "rgba(0,0,0,0.1)", "rgba(255,255,255,0.1)"}
-	for name, th := range map[string]*theme.Theme{"light": themes.Light(), "dark": themes.Dark()} {
+	for name, th := range map[string]*theme.Theme{"light": lightTheme(), "dark": darkTheme()} {
 		t.Run(name, func(t *testing.T) {
 			useTheme(t, th)
 			tk := tokens()
@@ -100,7 +99,7 @@ func TestShapeNode_ThemeVersusExplicit(t *testing.T) {
 		t.Errorf("styled stroke pixel %v, want the raw orange", lss)
 	}
 
-	useTheme(t, themes.Dark())
+	useTheme(t, darkTheme())
 	df, ds, dsf, dss := snap()
 	if df != tokens().SurfaceHigh || df == lf {
 		t.Errorf("dark: unstyled fill %v, want the dark SurfaceHigh %v (light was %v)", df, tokens().SurfaceHigh, lf)

@@ -164,11 +164,37 @@ func (r *fenceEmbedRenderer) Kind() string { return r.fe.Kind() }
 // behaviour, so a fence widget spans the editor rather than opening at a
 // cramped natural width.
 func (r *fenceEmbedRenderer) Measure() render.Size {
-	sz := r.fe.Measure()
+	var sz render.Size
+	if wa, ok := r.fe.(widthAwareFence); ok && r.maxW > 0 {
+		sz = wa.measureAt(r.maxW)
+	} else {
+		sz = r.fe.Measure()
+	}
 	if r.maxW > 0 {
 		sz.W = r.maxW
 	}
 	return sz
+}
+
+// widthAwareFence is the optional extension of a FenceEmbed whose height
+// depends on the width it is given (a diagram's does): the wrapper asks it for
+// its size at the editor's content width instead of calling Measure, which
+// has no width to offer.
+type widthAwareFence interface {
+	measureAt(maxW int) render.Size
+}
+
+// layoutFence is the optional extension of a FenceEmbed whose widget must be
+// laid out at its place, not only given bounds.
+type layoutFence interface {
+	laysOut() bool
+}
+
+// laysOut reports whether the editor must Layout the embed's widget at its
+// place; see layoutFence.
+func (r *fenceEmbedRenderer) laysOut() bool {
+	lf, ok := r.fe.(layoutFence)
+	return ok && lf.laysOut()
 }
 
 func (r *fenceEmbedRenderer) Paint(layer canvas.Surface, origin render.Point) {
