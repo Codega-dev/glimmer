@@ -57,6 +57,9 @@ type MarkdownFlavor struct {
 // through the Flavor interface (and GlimmerDocFlavor inherits it by embedding).
 func (f MarkdownFlavor) strikesCompletedTasks() bool { return f.StrikeCompletedTasks }
 
+// readsFrontMatter backs the frontMatterFlavor seam (inherited by embedding).
+func (f MarkdownFlavor) readsFrontMatter() bool { return f.FrontMatter }
+
 func (MarkdownFlavor) Name() string     { return "markdown" }
 func (MarkdownFlavor) Mode() FlavorMode { return ModeProportional }
 func (MarkdownFlavor) SoftWrap() bool   { return true }

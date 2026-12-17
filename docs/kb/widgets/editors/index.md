@@ -40,6 +40,21 @@ observe edits via `SubscribeChanged(func(string))` and
 `SubscribeDirtyChanged(func(bool))`. `Author` tags every Op for per-author undo;
 override it with a username before mounting if you want named history.
 
+### Front-matter metadata
+
+With `MarkdownFlavor.FrontMatter` on, the document root holds the file's
+metadata block, and the editor edits it through the same OpLog, so it undoes,
+redoes, merges between peers and shows up in `Source()` and dirty tracking:
+
+- `Meta()` returns a copy; `SetMetaValue(key, v)` and `RemoveMetaKey(key)` change
+  one key (`OpSetMeta`); `SetMetaText(text)`, `CreateMeta(entries)` and
+  `RemoveMeta()` change the whole block (`OpSetMetaBlock`). All are no-ops on a
+  read-only editor and report whether the document changed.
+- `SubscribeMetaChanged(func())` fires once per change, including remote ops,
+  undo and redo, `Reload` and `SetSource`, so a panel can rebind.
+- Concurrent edits of one key resolve last-writer-wins; different keys both
+  survive. See [Undo](../../undo.md#metadata-ops).
+
 ### Read-only shows no editing affordances
 
 An editor with `SetEditable(false)` is a display surface (the Discussion comment

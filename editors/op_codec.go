@@ -47,6 +47,11 @@ type opEnvelope struct {
 
 // MarshalOp encodes op. Unknown op types (foreign flavors) fail rather
 // than degrade: silent op loss across peers is never acceptable.
+//
+// The metadata ops ("set-meta", "set-meta-block") were added without a codec
+// version bump. A peer built before them fails to decode one with an error
+// that wraps ErrUnknownOpType, the same as any foreign op, so the transport
+// sees the loss and can resync; the old peer never applies half an edit.
 func MarshalOp(op Op) ([]byte, error) {
 	typ := op.Type()
 	var payload any
@@ -80,6 +85,22 @@ func MarshalOp(op Op) ([]byte, error) {
 		payload = map[string]any{"node": o.NodeID}
 	case *OpSetAttr:
 		payload = map[string]any{"node": o.NodeID, "key": o.Key, "value": encodeAttrValue(o.Value)}
+	case *OpSetMeta:
+		p := map[string]any{"node": o.NodeID, "key": o.Key, "raw": o.Raw, "index": o.Index}
+		if o.Remove {
+			p["remove"] = true
+		}
+		if o.DropEmpty {
+			p["dropEmpty"] = true
+		}
+		payload = p
+	case *OpSetMetaBlock:
+		// A JSON null is "no block"; the empty string is never a block.
+		var block any
+		if o.Block != nil {
+			block = *o.Block
+		}
+		payload = map[string]any{"node": o.NodeID, "block": block}
 	default:
 		return nil, fmt.Errorf("opcodec: unknown op type %T", op)
 	}
@@ -294,8 +315,30 @@ func UnmarshalOp(data []byte, flavor Flavor, resolveEmbed func(kind string, attr
 			AuthorID: env.Author, Stamp: env.HLC,
 			BaseVec: env.Base, EpochVal: env.Epoch,
 		}, nil
+	case "set-meta":
+		idx, err := intOf(payload["index"])
+		if err != nil {
+			return nil, err
+		}
+		return &OpSetMeta{
+			NodeID: strOf(payload["node"]), Key: strOf(payload["key"]),
+			Raw: strOf(payload["raw"]), Index: idx,
+			Remove: boolOf(payload["remove"]), DropEmpty: boolOf(payload["dropEmpty"]),
+			AuthorID: env.Author, Stamp: env.HLC,
+			BaseVec: env.Base, EpochVal: env.Epoch,
+		}, nil
+	case "set-meta-block":
+		op := &OpSetMetaBlock{
+			NodeID:   strOf(payload["node"]),
+			AuthorID: env.Author, Stamp: env.HLC,
+			BaseVec: env.Base, EpochVal: env.Epoch,
+		}
+		if s, ok := payload["block"].(string); ok {
+			op.Block = &s
+		}
+		return op, nil
 	}
-	return nil, fmt.Errorf("opcodec: unknown op type %q", env.Type)
+	return nil, fmt.Errorf("%w %q", ErrUnknownOpType, env.Type)
 }
 
 // encodeNode serializes a node subtree: type tag, stable ID, text, typed

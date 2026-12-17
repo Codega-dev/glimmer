@@ -261,6 +261,11 @@ type Editor struct {
 	// without re-running the baseline diff themselves.
 	dirtyChanged core.Publisher[bool]
 
+	// metaChanged fires when the document's front matter changes: a local
+	// or remote metadata op, an undo or redo of one, or a replaced document
+	// (Reload, SetSource). See SubscribeMetaChanged.
+	metaChanged core.Publisher[struct{}]
+
 	// lastDirty mirrors the most recently broadcast IsDirty value. Used
 	// to suppress duplicate dirtyChanged fires when consecutive mutations
 	// keep the editor dirty (the common case during typing).
@@ -534,6 +539,7 @@ func (e *Editor) SetSource(src string) {
 	// A remembered anchor scroll named the old document.
 	e.pendingAnchor = ""
 	e.invalidateLayout()
+	e.metaChanged.Publish(struct{}{})
 }
 
 // SubscribeChanged registers fn to be called after every successful mutation
@@ -565,10 +571,15 @@ func (e *Editor) drainRemote() bool {
 	queue := e.remoteInbox
 	e.remoteInbox = nil
 	e.remoteMu.Unlock()
+	if len(queue) == 0 {
+		return false
+	}
+	before := metaWatch{on: true, before: e.metaState()}
 	for _, fn := range queue {
 		fn()
 	}
-	return len(queue) > 0
+	e.publishMetaIfChanged(before)
+	return true
 }
 
 // IsDirty reports whether the editor has unsaved changes — i.e. its
@@ -651,6 +662,7 @@ func (e *Editor) Reload(src string) {
 		e.dirtyChanged.Publish(false)
 	}
 	e.invalidateLayout()
+	e.metaChanged.Publish(struct{}{})
 	e.Repaint()
 }
 

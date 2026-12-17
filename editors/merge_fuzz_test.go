@@ -17,6 +17,10 @@ import (
 //	A j LEAF                 join block of leaf with previous sibling
 //	A m LEAF AOFF BOFF MARK VAL  toggle mark
 //	A r LEAF AOFF BOFF TEXT  replace range
+//	A k N VAL                set front-matter key (N mod 3 picks the name)
+//	A x N                    remove front-matter key
+//	A b VAL                  replace the whole front-matter block
+//	A z                      remove the front-matter block
 //
 // Leaf indexes resolve against the live tree (modulo count), offsets clamp
 // into their leaves — deterministic for a given script, so all
@@ -32,6 +36,9 @@ func FuzzMergeConverge(f *testing.F) {
 		"A i 0 1 a\nB i 0 1 b\nA i 0 1 c\nB i 0 1 d\n",
 		"A d 1 1 0 6\nB i 1 0 +\nA s 1 3\nB m 0 0 2 italic 1\n",
 		"0 r 0 0 0 0\n0 d 0 1 0 0\n",
+		"A k 0 x\nB k 0 y\nA k 1 z\n",
+		"A b hi\nB k 1 v\nA x 0\n",
+		"A z\nB k 2 w\nA b q\nB x 1\n",
 	} {
 		f.Add(s)
 	}
@@ -47,7 +54,7 @@ func FuzzMergeConverge(f *testing.F) {
 			// isolation the codec transport gives production).
 			var ops []Op
 			for _, b := range opBytes {
-				op, err := UnmarshalOp(b, MarkdownFlavor{}, MarkdownFlavor{}.EmbedFactory)
+				op, err := UnmarshalOp(b, fmFlavor(), fmFlavor().EmbedFactory)
 				if err != nil {
 					t.Fatalf("unmarshal: %v", err)
 				}
@@ -59,7 +66,17 @@ func FuzzMergeConverge(f *testing.F) {
 			if len(left) != 0 {
 				t.Fatalf("leftovers: %d ops unapplied (seed %d)\nsrc: %q", len(left), k, script)
 			}
-			got := MarkdownFlavor{}.Serialize(log.doc)
+			got := fmFlavor().Serialize(log.doc)
+			// Live Receive, in a delivery order the transport guarantees
+			// (per-author FIFO and causal: an op never precedes one in its
+			// Base), must write the same bytes as the exact replay.
+			rlog := NewMergeOpLog(base.Clone())
+			for _, op := range causalPermute(decodeAllFuzz(t, opBytes), uint64(k+11)) {
+				rlog.Receive(op)
+			}
+			if rg := fmFlavor().Serialize(rlog.doc); rg != got {
+				t.Fatalf("Receive diverged from Converge (seed %d):\n  receive:  %q\n  converge: %q\n  src: %q", k, rg, got, script)
+			}
 			if k == 0 {
 				want = got
 				continue
@@ -76,9 +93,9 @@ func FuzzMergeConverge(f *testing.F) {
 // replicas. Bytes (not op pointers): receivers must never share mutable
 // node objects with the sender or each other.
 func runMergeScript(script string) ([][]byte, Node) {
-	base := MarkdownFlavor{}.Parse("hello brave new world\n\nsecond para here")
+	base := fmFlavor().Parse("---\ntitle: Base\nweight: 1\n---\n\nhello brave new world\n\nsecond para here")
 	work := base.Clone()
-	ed := NewEditor("fz", MarkdownFlavor{})
+	ed := NewEditor("fz", fmFlavor())
 	ed.Doc = work
 	mlog := NewMergeOpLog(work)
 	ed.OpLog = mlog
@@ -169,6 +186,23 @@ func runMergeLine(ed *Editor, line string) {
 		} else {
 			ed.ApplyMark(ed.Selection, f[5], true)
 		}
+	case "k":
+		if len(f) < 4 {
+			return
+		}
+		ed.SetMetaValue([]string{"title", "weight", "extra"}[num(f[2])%3], metaStr(f[3]))
+	case "x":
+		if len(f) < 3 {
+			return
+		}
+		ed.RemoveMetaKey([]string{"title", "weight", "extra"}[num(f[2])%3])
+	case "b":
+		if len(f) < 3 {
+			return
+		}
+		ed.SetMetaText("title: " + f[2] + "\n")
+	case "z":
+		ed.RemoveMeta()
 	case "r":
 		if len(f) < 6 {
 			return
@@ -194,6 +228,61 @@ func permuteOps(ops []Op, seed uint64) []Op {
 	for i := len(out) - 1; i > 0; i-- {
 		j := next(i + 1)
 		out[i], out[j] = out[j], out[i]
+	}
+	return out
+}
+
+// decodeAllFuzz decodes fresh ops from bytes, so each replica owns its objects.
+func decodeAllFuzz(t *testing.T, raws [][]byte) []Op {
+	t.Helper()
+	var ops []Op
+	for _, b := range raws {
+		op, err := UnmarshalOp(b, fmFlavor(), fmFlavor().EmbedFactory)
+		if err != nil {
+			t.Fatalf("unmarshal: %v", err)
+		}
+		ops = append(ops, op)
+	}
+	return ops
+}
+
+// causalPermute shuffles ops into a random delivery order that respects what a
+// FIFO relay with version vectors guarantees: an op is delivered only after
+// every op in its Base (same-author ops up to Base[author], which includes
+// per-author FIFO order). Ops without a Base impose no constraint.
+func causalPermute(ops []Op, seed uint64) []Op {
+	st := seed
+	next := func(n int) int {
+		st ^= st << 13
+		st ^= st >> 7
+		st ^= st << 17
+		return int(st % uint64(n))
+	}
+	remaining := append([]Op(nil), ops...)
+	var out []Op
+	for len(remaining) > 0 {
+		var ready []int
+		for i, op := range remaining {
+			ok := true
+			for j, p := range remaining {
+				if i == j {
+					continue
+				}
+				if b, has := op.Base()[p.Author()]; has && p.LTS() <= b {
+					ok = false
+					break
+				}
+			}
+			if ok {
+				ready = append(ready, i)
+			}
+		}
+		if len(ready) == 0 { // cyclic bases cannot occur; deliver the rest as is
+			return append(out, remaining...)
+		}
+		i := ready[next(len(ready))]
+		out = append(out, remaining[i])
+		remaining = append(remaining[:i], remaining[i+1:]...)
 	}
 	return out
 }

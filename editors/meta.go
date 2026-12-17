@@ -207,18 +207,7 @@ func (m *Meta) Set(key string, v MetaValue) bool {
 		return false
 	}
 	seg := metaSeg{key: key, raw: renderMetaPair(key, v, m.eol), val: cloneMetaValue(v)}
-	if i := m.find(key); i >= 0 {
-		m.segs[i] = seg
-		return true
-	}
-	at := len(m.segs)
-	// Trailing blank runs stay trailing.
-	for at > 0 && m.segs[at-1].key == "" && isBlankRun(m.segs[at-1].raw) {
-		at--
-	}
-	m.segs = append(m.segs, metaSeg{})
-	copy(m.segs[at+1:], m.segs[at:])
-	m.segs[at] = seg
+	m.putSeg(seg, -1)
 	return true
 }
 
