@@ -25,7 +25,12 @@ func installEbitenInput() {
 	installTouchCancelTracking()
 	dispatch.SetInputSource(ebitenInput{})
 	core.CursorSetter = func(s core.CursorShape) { ebiten.SetCursorShape(coreToEbitenCursor(s)) }
-	core.CursorPositioner = func() (int, int) { return ebiten.CursorPosition() }
+	core.CursorPositioner = func() (int, int) {
+		if d := dispatch.ActiveDispatcher(); d != nil {
+			return d.PointerPosition()
+		}
+		return ebiten.CursorPosition()
+	}
 	core.OffscreenSurfaceFactory = func(w, h int) canvas.Surface {
 		return gpu.NewEbitenSurface(gpu.NewRenderTarget(w, h))
 	}

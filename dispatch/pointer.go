@@ -239,6 +239,23 @@ func (p *touchPointer) resolveFrame(rawMouse render.ScreenPoint, touches []core.
 	return pf
 }
 
+// PointerPosition reports the current pointer position in window coordinates:
+// the primary touch while one is down, the last touch position while the mouse
+// position is ignored after a lift or cancel, and the mouse otherwise.
+func (d *Dispatcher) PointerPosition() (int, int) {
+	if d == nil {
+		return input.CursorPosition()
+	}
+	if d.pointer.primaryDown {
+		return d.pointer.lastPos.X, d.pointer.lastPos.Y
+	}
+	mx, my := input.CursorPosition()
+	if d.pointer.mousePosIgnored && mx == d.pointer.mouseAtStart.X && my == d.pointer.mouseAtStart.Y {
+		return d.pointer.lastPos.X, d.pointer.lastPos.Y
+	}
+	return mx, my
+}
+
 // handleTouchCancel ends a primary touch the browser cancelled: releases a
 // captured press without synthesizing a click, aborts an active drag instead
 // of dropping it, finishes an active resize, and never records the press for
