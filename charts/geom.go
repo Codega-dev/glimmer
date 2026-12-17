@@ -227,6 +227,62 @@ func (c *Chart) xDomainFor(ss []series) (float64, float64) {
 		if hi <= lo {
 			hi = lo + 1
 		}
+		// Bars on a time axis: widen the domain by half the end bars' slots so
+		// the first and last bars sit inside the plot instead of being clipped.
+		// Padding only ever widens; a chart without bars keeps the data extent.
+		hasBar := false
+		for _, s := range ss {
+			if s.layer.Mark == MarkBar {
+				hasBar = true
+				break
+			}
+		}
+		if hasBar {
+			bLo, bHi := math.Inf(1), math.Inf(-1)
+			for _, s := range ss {
+				if s.layer.Mark != MarkBar {
+					continue
+				}
+				a, b := finiteRange(s.xs)
+				if math.IsNaN(a) {
+					continue
+				}
+				bLo, bHi = math.Min(bLo, a), math.Max(bHi, b)
+			}
+			if !math.IsNaN(bLo) {
+				pl, pr := 0.0, 0.0
+				single := false
+				for _, s := range ss {
+					if s.layer.Mark != MarkBar {
+						continue
+					}
+					fx := make([]float64, 0, len(s.xs))
+					for _, x := range s.xs {
+						if !math.IsNaN(x) && !math.IsInf(x, 0) {
+							fx = append(fx, x)
+						}
+					}
+					if len(fx) >= 2 {
+						pl = math.Max(pl, math.Abs(fx[1]-fx[0])/2)
+						pr = math.Max(pr, math.Abs(fx[len(fx)-1]-fx[len(fx)-2])/2)
+					} else if len(fx) == 1 {
+						single = true
+					}
+				}
+				if single {
+					slot := c.effectiveBucket()
+					slotMs := float64(slot.Milliseconds())
+					if slotMs <= 0 {
+						slotMs = 86400000
+					}
+					p := math.Max(slotMs/2, (bHi-bLo)/2)
+					pl = math.Max(pl, p)
+					pr = math.Max(pr, p)
+				}
+				lo = math.Min(lo, bLo-pl)
+				hi = math.Max(hi, bHi+pr)
+			}
+		}
 		return lo, hi
 	}
 	return expandDomain(lo, hi, positionPad)
