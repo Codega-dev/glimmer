@@ -2,6 +2,7 @@ package dispatch
 
 import (
 	"sort"
+	"time"
 
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/render"
@@ -218,4 +219,53 @@ func (p *touchPointer) resolveFrame(rawMouse render.ScreenPoint, touches []core.
 	p.prev = nextPrev
 
 	return pf
+}
+
+// handleTouchCancel ends a primary touch the browser cancelled: releases a
+// captured press without synthesizing a click, aborts an active drag instead
+// of dropping it, finishes an active resize, and never records the press for
+// double-click pairing.
+func (d *Dispatcher) handleTouchCancel(root core.Widget, cursor render.ScreenPoint, mods core.Modifiers, when time.Time) {
+	btn := core.MouseButtonLeft
+	downTarget := d.downTargets[btn]
+	d.downTargets[btn] = nil
+	d.downPointer[btn] = core.PointerMouse
+
+	if d.resizeLayer != nil && d.resizeLayer.Active() {
+		d.resizeLayer.Finish()
+	}
+	if d.dragLayer != nil && d.dragLayer.Active() {
+		d.dragLayer.Cancel()
+	}
+
+	upTarget := d.capturedOrHitTest(root, cursor)
+	captureFloor := d.Captured()
+	releaseTarget := downTarget
+	if releaseTarget == nil {
+		releaseTarget = upTarget
+	}
+	if captureFloor != nil && releaseTarget != nil {
+		reachesCapturer := false
+		for w := releaseTarget; w != nil; w = w.Parent() {
+			if w == captureFloor {
+				reachesCapturer = true
+				break
+			}
+		}
+		if !reachesCapturer {
+			releaseTarget = captureFloor
+		}
+	}
+	if releaseTarget != nil {
+		ev := &core.MouseEvent{ID: core.NextEventID(), Pos: render.Point(cursor), ScreenPos: render.Point(cursor), Button: btn, Modifiers: mods, Pointer: core.PointerTouch, When: when}
+		for w := releaseTarget; w != nil; w = w.Parent() {
+			if cb := w.Base().OnMouseUp; cb != nil {
+				ev.Pos = cursorInWidgetSpace(w, cursor)
+				cb(ev)
+			}
+			if ev.Handled || stopBubbleAtCapture(captureFloor, w) {
+				break
+			}
+		}
+	}
 }
