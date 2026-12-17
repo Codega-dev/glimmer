@@ -115,8 +115,20 @@ func (d *Dispatcher) overlayHitTestAfter(cursor render.ScreenPoint, after core.W
 	if e, ok := d.overlayLayer.(ext); ok {
 		return e.HitTestAfter(cursor, after)
 	}
-	if d.overlayLayer != nil {
-		return d.overlayLayer.HitTest(cursor)
-	}
 	return nil
+}
+
+// overlayStopSet snapshots the set of registered HitTestable overlay widgets
+// once, for use as the bubble-stop set during a single dispatch.
+func (d *Dispatcher) overlayStopSet() map[core.Widget]bool {
+	set := map[core.Widget]bool{}
+	type ext interface {
+		HitTestableWidgets() []core.Widget
+	}
+	if e, ok := d.overlayLayer.(ext); ok {
+		for _, w := range e.HitTestableWidgets() {
+			set[w] = true
+		}
+	}
+	return set
 }
