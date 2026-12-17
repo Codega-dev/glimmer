@@ -333,7 +333,7 @@ func All() []Shot {
 			Expect: "Grouped bars sitting inside the plot, first and last bars not clipped.",
 		},
 		{
-			Name: "chart-ytitle-legend", W: 500, H: 300,
+			Name: "chart-ytitle-legend", W: 460, H: 420,
 			Make: func() core.Widget {
 				const n = 7
 				times := make([]time.Time, 12)
