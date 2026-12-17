@@ -127,10 +127,11 @@ func (s *ScriptInput) Lift(id int) { delete(s.touches, id) }
 // CancelTouch marks finger id cancelled as of the current frame; NextFrame then
 // removes it.
 func (s *ScriptInput) CancelTouch(id int) {
-	t, ok := s.touches[id]
-	if !ok {
-		return
+	if s.touches == nil {
+		s.touches = map[int]core.Touch{}
 	}
+	t := s.touches[id]
+	t.ID = id
 	t.Cancelled = true
 	s.touches[id] = t
 }
