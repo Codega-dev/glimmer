@@ -48,6 +48,9 @@ type kanbanRowLayout struct {
 	// Compact, where their bars give way before the chips.
 	Compact bool
 	pieces  []kanbanRowPiece
+	// dropped marks the progress values the row left out: they take no
+	// width, no gap and no place, so the trailing avatars stay at the edge.
+	dropped []bool
 }
 
 func newKanbanRowLayout(spacing int) *kanbanRowLayout {
@@ -65,6 +68,32 @@ func (l *kanbanRowLayout) role(i int) kanbanRowPiece {
 	return l.pieces[i]
 }
 
+// skips reports whether child i takes no room in the row: an ignored child
+// (a tooltip) or a progress value the row left out.
+func (l *kanbanRowLayout) skips(i int) bool {
+	if l.role(i) == kanbanRowIgnored {
+		return true
+	}
+	return i < len(l.dropped) && l.dropped[i]
+}
+
+// contentWidth is the row's width for the given child widths: every child
+// that is not skipped, plus one spacing between neighbours.
+func (l *kanbanRowLayout) contentWidth(widths []int) int {
+	w, count := 0, 0
+	for i := range widths {
+		if l.skips(i) {
+			continue
+		}
+		count++
+		w += widths[i]
+	}
+	if count > 1 {
+		w += l.Spacing * (count - 1)
+	}
+	return w
+}
+
 // plan resolves every child's width for innerW. Natural widths come first;
 // an overflow then gives way in order (spacer, caption, compact progress
 // bars, longest chip, badge, then the last progress values), and spare width
@@ -74,8 +103,8 @@ func (l *kanbanRowLayout) plan(children []core.Widget, innerW, innerH int) (widt
 	n := len(children)
 	widths = make([]int, n)
 	sizes = make([]render.Size, n)
-	nat := make([]int, n)
 	minW := make([]int, n)
+	l.dropped = make([]bool, n)
 	count := 0
 	for i, ch := range children {
 		if l.role(i) == kanbanRowIgnored {
@@ -83,7 +112,7 @@ func (l *kanbanRowLayout) plan(children []core.Widget, innerW, innerH int) (widt
 		}
 		count++
 		sz := ch.Measure(render.Constraints{MaxH: innerH})
-		nat[i], widths[i] = sz.W, sz.W
+		widths[i] = sz.W
 		minW[i] = ch.Base().Hints.Min.W
 		switch l.role(i) {
 		case kanbanRowCaption, kanbanRowSpacer:
@@ -95,17 +124,7 @@ func (l *kanbanRowLayout) plan(children []core.Widget, innerW, innerH int) (widt
 	if count == 0 {
 		return widths, sizes
 	}
-	spacing := 0
-	if count > 1 {
-		spacing = l.Spacing * (count - 1)
-	}
-	total := spacing
-	for i := range children {
-		if l.role(i) != kanbanRowIgnored {
-			total += widths[i]
-		}
-	}
-	overflow := total - innerW
+	overflow := l.contentWidth(widths) - innerW
 	if innerW > 0 && overflow > 0 {
 		overflow = l.shrinkRole(widths, minW, kanbanRowSpacer, overflow, false)
 		overflow = l.shrinkRole(widths, minW, kanbanRowCaption, overflow, false)
@@ -115,7 +134,13 @@ func (l *kanbanRowLayout) plan(children []core.Widget, innerW, innerH int) (widt
 		overflow = l.shrinkLongest(widths, minW, kanbanRowChip, overflow)
 		overflow = l.shrinkRole(widths, minW, kanbanRowBadge, overflow, false)
 		if l.Compact {
-			overflow = l.dropProgress(widths, overflow)
+			l.dropProgress(widths, innerW)
+			// Dropping a progress value frees its width and the gap beside
+			// it; any space that leaves goes to the row's growable piece so
+			// the avatars keep to the trailing edge.
+			if left := l.contentWidth(widths) - innerW; left < 0 {
+				l.grow(widths, -left)
+			}
 		}
 	} else if innerW > 0 && overflow < 0 {
 		l.grow(widths, -overflow)
@@ -175,16 +200,23 @@ func (l *kanbanRowLayout) shrinkLongest(widths, minW []int, role kanbanRowPiece,
 }
 
 // dropProgress leaves the last progress values out, field back to field,
-// while they still do not fit.
-func (l *kanbanRowLayout) dropProgress(widths []int, overflow int) int {
-	for i := len(widths) - 1; i >= 0 && overflow > 0; i-- {
-		if l.role(i) != kanbanRowProgress {
-			continue
+// while the row still does not fit: a dropped value takes no width and no
+// gap, so the remaining children close up.
+func (l *kanbanRowLayout) dropProgress(widths []int, innerW int) {
+	for l.contentWidth(widths) > innerW {
+		i := -1
+		for k := len(widths) - 1; k >= 0; k-- {
+			if l.role(k) == kanbanRowProgress && !l.dropped[k] {
+				i = k
+				break
+			}
 		}
-		overflow -= widths[i]
+		if i < 0 {
+			return
+		}
+		l.dropped[i] = true
 		widths[i] = 0
 	}
-	return overflow
 }
 
 // grow gives spare width to the first stretchable piece: the spacer, else the
@@ -201,7 +233,7 @@ func (l *kanbanRowLayout) grow(widths []int, spare int) {
 	var bars []int
 	total := 0
 	for i := range widths {
-		if l.role(i) == kanbanRowProgress {
+		if l.role(i) == kanbanRowProgress && !l.dropped[i] {
 			bars = append(bars, i)
 			total += widths[i]
 		}
@@ -232,7 +264,7 @@ func (l *kanbanRowLayout) Measure(children []core.Widget, c render.Constraints) 
 	widths, sizes := l.plan(children, innerW, innerH)
 	w, h, count := 0, 0, 0
 	for i := range children {
-		if l.role(i) == kanbanRowIgnored {
+		if l.skips(i) {
 			continue
 		}
 		count++
@@ -284,6 +316,12 @@ func (l *kanbanRowLayout) Arrange(children []core.Widget, area render.Rect) {
 	for i, ch := range children {
 		if l.role(i) == kanbanRowIgnored {
 			ch.Layout(render.Rect{X: inner.X, Y: inner.Y})
+			continue
+		}
+		if l.dropped[i] {
+			// Left out: a zero-width place at the current x, so it paints
+			// nothing and takes no gap.
+			ch.Layout(render.Rect{X: x, Y: inner.Y})
 			continue
 		}
 		offY, spanH := core.ApplyAlignCross(sizes[i].H, inner.H, ch.Base().Hints.Max.H, core.AlignCenter)
