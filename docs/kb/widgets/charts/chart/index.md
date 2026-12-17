@@ -124,3 +124,8 @@ A bar layer on a time x axis widens the axis by half the end bars' slots, so the
 first and last bars sit inside the plot instead of being clipped. A chart without
 bars keeps the data extent; a zoom is shown as asked. A one-sample bar series in a
 chart whose lines extend the axis well past the bars can still clip.
+
+## Y-axis title
+
+When `YTitle` is set, the title gets its own line above the plot, clear of the
+legend band and the top y tick label.
