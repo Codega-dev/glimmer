@@ -108,7 +108,7 @@ A finger that goes down over or inside a scrolling widget may be a tap or a swip
 1. **Lift** before slop: a tap. The held press is delivered at the touch-down point, then the left release and click at the last position (within slop of the press) in that frame.
 2. **Cancel**: nothing is delivered and the touch ends.
 3. **Slop passed** — `max(|dx|, |dy|)` from the touch-down point exceeds `touchSlopPx()`: the dominant axis is the larger of `|dx|` and `|dy|`, with x winning a tie. If that axis has a scroller, the touch is a pan of that axis's scroller and no press is ever delivered; if not, the held press is delivered.
-4. **`TouchHoldFrames` reached** — 7 frames counted from touch-down as frame 0 (about 120 ms at 60 fps, and deliberately fixed like `TouchSlop`) without passing slop: the held press is delivered at the touch-down point. Resting this long is only an ordinary left press: there is no long-press behaviour, and a rest never opens a menu or sends a right-button press.
+4. **`TouchHoldFrames` reached** — 7 frames counted from touch-down as frame 0 (about 120 ms at 60 fps, and deliberately fixed like `TouchSlop`) without passing slop: the held press is delivered at the touch-down point. Resting this long delivers an ordinary left press; resting `LongPressFrames` is a long-press (see [Long-press](#long-press) below).
 
 A delivered held press is followed in the same frame by an `OnMouseMove` to the current finger position when it differs, and the touch continues as a pointer drag for the rest of its life. Once a press has been delivered the touch never becomes a pan, so a widget that captured the mouse on that press keeps every later move. A pan applies the whole movement since touch-down on its first pan frame, then each frame's finger delta to the chosen scroller so content follows the finger (a finger moving down by d asks `ScrollBy(0, -d)`). A frame in which the finger did not move calls no `ScrollBy`.
 
@@ -119,6 +119,18 @@ While a touch is held or panning, the touched widget still gets `OnHover` `Enter
 Two values are deliberately fixed hit-slop values (see [Theme & tokens](theme-and-tokens.md) "Deliberate exceptions"), scaled by `render.UIScale()`: `dispatch.TouchSlop = 8` logical px, the Chebyshev distance from touch-down at which a finger has passed slop, and `doubleTapRadius = 24` logical px, the touch double-click pairing radius (the mouse keeps its 5px `doubleClickRadius`; both use the same 300 ms window).
 
 Tests script touches through the input source: `ScriptInput.Touch(id, x, y)` puts finger `id` down or moves it, `Lift(id)` raises it, and `CancelTouch(id)` reports it cancelled for the current frame (the next frame removes it). Touches persist across `NextFrame` until lifted or cancelled. In `testutil.Gesture`, use the `GestureTouch`, `GestureLift` and `GestureCancel` steps with `Step.ID` naming the finger.
+
+### Long-press
+
+A resting finger opens the context menu after `dispatch.LongPressFrames = 30` frames, counted from the touch-down frame as 0 (500 ms at 60 fps, deliberately fixed and exported like `TouchSlop` and `TouchHoldFrames`). The long-press fires in frame `LongPressFrames` when the primary touch is still down, its press has been delivered (immediately, or at `TouchHoldFrames` inside a scroller), and neither the drag layer nor the resize layer is `Active()`. It fires at most once per touch.
+
+It never fires for that touch if the finger was more than `touchSlopPx()` from its touch-down point in any frame before (even if it came back), if the touch became a pan, was swallowed or inert, was cancelled, or if any other touch went down. Mouse buttons pressed during the touch are already ignored and do not affect it.
+
+Firing records the popup layer's `Depth()` when the layer implements `Depth() int` and `DismissAbove(n int)`, then bubbles `OnContextMenu` upward from the widget hit at the touch-down point exactly as a right-button release does: per-widget `Pos` in that widget's space at the current finger position, `ScreenPos` the finger, `Button = core.MouseButtonRight`, `Pointer = core.PointerTouch`, stopping at `Handled` or at mouse capture. If the bubble ends unhandled, the nearest widget from that target upward that sets `OnLongPress` is called, and no other; `OnLongPress` replaces `OnContextMenu` where there is no menu.
+
+After a long-press, the first frame the finger moves more than `touchSlopPx()` from where it was at the long-press calls the popup layer's `DismissAbove(recorded depth)` once, closing only the popups opened above the recorded depth; finger moves keep flowing as the pointer drag they already are. The lift delivers `OnMouseUp` as today (a drop when a drag is active) but fires no `OnClick` or `OnDoubleClick`, and the press is not recorded for double-click pairing. A cancel after a long-press follows the cancel rule above and leaves any menu open.
+
+Under touch, hover is unavailable (`core.HoverAvailable()` is false). A tooltip anchored to the long-pressed widget is the fallback where there is no context menu: a hover enter does not start its hover count and a focus gain does not show it while hover is unavailable, the dispatcher calls the anchor's `OnLongPress` to show it at the long-press moment, and the hover leave sent on lift hides it as usual.
 
 ### Momentum after a swipe
 

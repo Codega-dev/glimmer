@@ -10,8 +10,8 @@ import (
 // TouchHoldFrames is the number of frames, counted from the touch-down frame
 // as 0, a held touch waits before its press is delivered at the touch-down
 // point. It is deliberately fixed (about 120 ms at 60 fps), exported for the
-// same reason as TouchSlop: a delay shorter than this is a press, not a
-// long-press, and resting never opens a menu or sends a right-button press.
+// same reason as TouchSlop: resting this long delivers an ordinary left press,
+// and resting LongPressFrames is a long-press (see touch_longpress.go).
 const TouchHoldFrames = 7
 
 // scrollerRef pairs a Scroller with the widget that implements it, so the
