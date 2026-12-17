@@ -80,6 +80,12 @@ type tableEmbedRenderer struct {
 	// from these bytes.
 	sources       map[inputs.RowKey][]string
 	headerSources []string
+
+	// canEdit reports whether the hosting editor is editable, so the
+	// structure menu can gate on it; onRemove deletes this table from the
+	// document as one undo step. wireEmbedCallbacks installs both.
+	canEdit  func() bool
+	onRemove func()
 }
 
 // newTableEmbedRenderer builds a renderer wrapping an empty grid-edit table.
