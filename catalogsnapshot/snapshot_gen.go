@@ -36,6 +36,7 @@ var Entries = []Entry{
 	{Name: "DateTimeField", Category: "datetime", Summary: "Keyboard-first segmented date+time input. MUI X DateTimeField.", SourceFile: "datetime/date_time_field.go"},
 	{Name: "DateTimePicker", Category: "datetime", Summary: "Combined date+time field and popup; responsive Desktop/Mobile flavor. MUI X DateTimePicker.", SourceFile: "datetime/date_time_picker.go"},
 	{Name: "DateTimeRangePicker", Category: "datetime", Summary: "Start/end moment pair for spans that cross days. MUI X DateTimeRangePicker.", SourceFile: "datetime/range_pickers.go"},
+	{Name: "DiagnosticsPill", Category: "inputs", Summary: "Problem indicator for an editor: a pill with the error and warning count, a next-problem button and a list of every problem, whole-file and page-setting ones included. Hidden while there is none. Declared on its own; the host binds the editor with Bind.", SourceFile: "editors/diagnostics_pill.go"},
 	{Name: "Diagram", Category: "display", Summary: "UML class diagram canvas.", SourceFile: "uml/diagram.go"},
 	{Name: "Dialog", Category: "dialogs", Summary: "Modal surface with backdrop. Supports MUI maxWidth variants.", SourceFile: "dialogs/dialog.go"},
 	{Name: "DigitalClock", Category: "datetime", Summary: "Single scrollable list of times at a fixed step. MUI X DigitalClock.", SourceFile: "datetime/digital_clock.go"},

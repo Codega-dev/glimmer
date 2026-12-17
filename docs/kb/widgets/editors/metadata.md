@@ -71,6 +71,9 @@ it opens a `MetaPanel` bound to the editor and focuses that field's input
 (`MetaPanel.FocusField(key)`, also callable directly); in the YAML view the
 YAML text takes focus, and in the form a key with no control (YAML only, or
 outside the panel's context) moves nothing. Body diagnostics move the caret.
+A [DiagnosticsPill](../inputs/diagnostics-pill/index.md) does this for a user:
+it lists every finding, metadata and whole-file ones included, and activates the
+one that is picked.
 
 ## Export policy
 

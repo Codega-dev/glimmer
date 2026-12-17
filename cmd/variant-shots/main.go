@@ -47,7 +47,7 @@ import (
 	_ "github.com/ricochet2200/glimmer/datetime"
 	_ "github.com/ricochet2200/glimmer/dialogs"
 	_ "github.com/ricochet2200/glimmer/dock"
-	_ "github.com/ricochet2200/glimmer/editors"
+	"github.com/ricochet2200/glimmer/editors"
 	_ "github.com/ricochet2200/glimmer/editors/docx"
 	_ "github.com/ricochet2200/glimmer/editors/golang"
 	_ "github.com/ricochet2200/glimmer/editors/lsp"
@@ -333,6 +333,7 @@ func renderCombo(p *page, c combo, outPath string) (err error) {
 	}
 	seedText(p.widget, w)
 	seedKanban(w)
+	seedDiagnosticsPill(w)
 	if c.field != "" {
 		if !setField(p.widget, w, c.field, c.value) {
 			return fmt.Errorf("set %s=%v failed", c.field, c.value)
@@ -396,6 +397,21 @@ func seedKanban(w core.Widget) {
 		}},
 		{Key: "4", Column: "doing", Title: "Lane limit", Values: []inputs.KanbanCardValue{{Key: "changed", Text: "3h"}}},
 		{Key: "5", Column: "done", Title: "Split kanban.go"},
+	})
+}
+
+// seedDiagnosticsPill gives a DiagnosticsPill two errors and a warning, since a
+// pill with no problems is hidden and would render blank. It is part of every
+// combo's config, like seedText.
+func seedDiagnosticsPill(w core.Widget) {
+	p, ok := w.(*editors.DiagnosticsPill)
+	if !ok || len(p.Entries()) > 0 {
+		return
+	}
+	p.SetDiagnostics([]editors.Diagnostic{
+		{Severity: editors.SeverityError, Message: "Title is required.", MetaKey: "title"},
+		{Severity: editors.SeverityError, Message: "Link is broken."},
+		{Severity: editors.SeverityWarning, Message: "Image has no description."},
 	})
 }
 

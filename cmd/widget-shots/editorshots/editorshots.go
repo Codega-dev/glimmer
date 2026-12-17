@@ -100,7 +100,7 @@ func All() []Shot {
 		shotMultilineSelection(),
 		shotBlockSpacing(),
 		shotViewOnlyVsEdit(),
-	}, metaPanelShots()...)
+	}, append(metaPanelShots(), diagnosticsPillShots()...)...)
 }
 
 // shotViewOnlyVsEdit contrasts the editor's two chrome variants, both read-only

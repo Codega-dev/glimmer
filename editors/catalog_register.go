@@ -167,6 +167,21 @@ func init() {
 		Summary: "The resting look: a bordered panel with a header row, so it sits above an editor as its own block.",
 	})
 
+	catalog.Register(catalog.Widget{
+		Name:        "DiagnosticsPill",
+		Category:    "inputs",
+		Qualifier:   "editors",
+		Constructor: "NewDiagnosticsPill",
+		Summary:     "Problem indicator for an editor: a pill with the error and warning count, a next-problem button and a list of every problem, whole-file and page-setting ones included. Hidden while there is none. Declared on its own; the host binds the editor with Bind.",
+		New:         func(id string) core.Widget { return NewDiagnosticsPill(id) },
+	})
+
+	catalog.RegisterBuiltinVariant(catalog.Variant{
+		Base:    "DiagnosticsPill",
+		Name:    "Pill",
+		Summary: "The resting look: a rounded count in the Error or Warning container colours with a next-problem icon button beside it, for the end of an editor toolbar.",
+	})
+
 	// Flavor-backed Editor variants: the host-facing interface over
 	// the Flavor implementation pattern. Each pins the document behavior
 	// (FlavorKind) and the chrome (Variant); Editable stays per-instance
