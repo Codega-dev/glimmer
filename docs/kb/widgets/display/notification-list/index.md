@@ -68,9 +68,11 @@ container and on every surface tone (see
 - **`NoticeInverse`** — Snackbar's dark bar, and tone-agnostic: it ignores
   `Severity` entirely and always renders the same inverse-surface tones,
   because a floating confirmation reads as neutral chrome, not as a status
-  colour. It floats at the Material 3 snackbar's elevation, level 3, casting
-  the same drop shadow a menu does; the level is fixed by the surface (no
-  field), and every other surface sits in the page at level 0.
+  colour. In the page it floats at the Material 3 snackbar's elevation,
+  level 3, casting the same drop shadow a menu does; every other surface
+  sits in the page at level 0. In the **Toasts** layout every toast casts
+  that level-3 shadow whatever its `Surface` (no field), and so does the
+  footer.
 - **`NoticeRow`** — flat: no fill, no ring, the icon alone carries the
   status (in `On*Container`) and the title sits in the ambient ink
   (`OnSurface`). What every List row uses.
@@ -103,21 +105,48 @@ variants pin common combinations — see [Variants](#variants) below.
   `Measure` reports zero: Toasts never occupies inline layout space. Only
   items that arrive *after* the list is mounted ever toast — the initial
   load (whatever was already posted, authored, or loaded from the bound
-  source at mount time) never does; later arrivals wait in arrival order
-  in a queue until a slot under `MaxVisible` (default effectively 3) frees.
-  Each shown toast runs its own `AutoHideDuration`-frame countdown from
-  when it appears (0 = never auto-hide); hovering the toast pauses its
-  countdown.
+  source at mount time) never does. Later arrivals stack **newest on top**,
+  older below; several new rows from one bound-source change keep the
+  source's order with the first row on top.
+  - **`MaxVisible`** (0 still means 3) caps how many toasts show. An older
+    toast that does not fit is **folded** when `Persistent` and goes away
+    when timed; a new arrival is never kept waiting. When N > 0 toasts are
+    folded, a footer row reading `+N more` is the last row, below the toasts
+    for all six anchors. Clicking it sets **`Expanded`**: every held toast
+    shows, newest first, and the footer holds `Show less` (folds again) and
+    `Close all` (closes every held toast the way its own close button does,
+    publishing the same signals). `Expanded` returns to false by itself once
+    the held toasts fit in `MaxVisible`, and when a toast closes the newest
+    folded toast takes the free place.
+  - Each toast is at most `Space(140)` wide (and no wider than the screen
+    less the screen margins), wrapping a longer body. When the toasts and
+    footer are taller than the screen less the margins, the toasts scroll by
+    wheel and the footer stays visible. The footer is a Surface-filled row
+    as wide as the toasts, sharing their corner radius and level-3 shadow,
+    with Text buttons.
+  - Each timed toast runs its own `AutoHideDuration`-frame countdown from
+    when it appears (0 = never auto-hide); `Persistent` toasts do not time
+    out at all, and hovering a toast pauses its countdown. While `Open` is
+    false nothing paints, nothing takes a click, and no countdown runs;
+    `Show()` reveals what is held.
+  - The list implements `overlay.HitTestable`: the close button, action
+    button, footer buttons and hover route through the real dispatcher,
+    while the gaps between toasts and the space beside them let clicks fall
+    through to the page. An arrival while another overlay (such as a
+    Dialog) was pushed after the list moves the list to the top of the
+    overlays.
 
 ### Expiry is not dismissal
 
-A toast timing out **never** writes `ReadField` or `DismissedField` — it is
-purely a local, transient presentation state. Only the close button is a
-real dismissal: for an authored item it is detached, for a posted item it
-is removed, and for a bound source row it writes `DismissedField` through
-the source's write seam exactly like the List layout's dismiss column.
-Both paths publish `Dismissed` and the nullary `Closed` signal; a timeout
-publishes neither.
+A toast timing out, or being pushed out by newer arrivals, is purely a
+local, transient presentation state and publishes neither `Dismissed` nor
+the nullary `Closed`. A posted item whose toast times out or is pushed out
+is removed from the list's posted items; a bound row is still never
+written to (`ReadField` / `DismissedField` are untouched). Only closing is
+a real dismissal: for an authored item it is detached, for a posted item
+it is removed, and for a bound source row it writes `DismissedField`
+through the source's write seam exactly like the List layout's dismiss
+column. Both closing paths publish `Dismissed` and `Closed`.
 
 ## Sources and posting
 
@@ -132,10 +161,21 @@ each part's changes):
    `RemoveNotice` — the child-method trio routes together (`InsertChild`
    appends, because `HonorsChildIndex` is false).
 2. **Posted items** — `list.Post(NoticeData{...})` returns a generated key;
-   `list.Remove(key)` detaches one; `list.Clear()` detaches every posted
-   item (authored children and the bound source are untouched). `NoticeData`
+   `list.Put(key, NoticeData{...})` posts under a caller-chosen key,
+   replacing the data when a posted item with that key exists (keys starting
+   with `post-` belong to the list);
+   `list.Remove(key)` detaches one (in Toasts it also takes away a shown or
+   folded toast of any origin);
+   `list.Clear()` detaches every posted item (authored children and the
+   bound source are untouched). `NoticeData`
    is the plain struct of `Notice`'s data fields, so a caller posts a
-   message without building a widget.
+   message without building a widget. `NoticeData.Persistent` keeps a toast
+   from timing out; it has no effect in the List and Stack layouts. In the
+   Toasts layout **every `Put`, `Set`, `Post` and `Show*` call is a new
+   arrival**: the toast shows its content, moves to the top and restarts
+   its timeout, also when that key was shown, folded, timed out or closed
+   before. `SetBody`, `SetTitle` and `SetSeverity` update a toast that is
+   showing in place.
 3. **The bound source** — `SetSource(DataSource)`, read through the same
    `TitleField`/`BodyField`/… mapping the List layout's rows use, so
    authored, posted, and bound items all round-trip through one field
@@ -149,21 +189,27 @@ bound row.
 
 ## Single-banner methods
 
-A lone message — the common case for a Stack used as an inline banner —
-reads like one call, not like posting-then-styling an item by hand:
+A lone message — the common case for a Stack used as an inline banner, or
+a transient confirmation in Toasts — reads like one call, not like
+posting-then-styling an item by hand:
 
-- **`Set(NoticeData)`** replaces every posted item with exactly one.
+- **`Set(NoticeData)`** replaces every posted item with exactly one (in
+  the Toasts layout it is a new arrival under the key `post-single`).
 - **`ShowInfo(msg)` / `ShowSuccess(msg)` / `ShowWarning(msg)` /
   `ShowError(msg)`** are `Set` with that severity and `msg` as the body,
   then `Show()` — the direct replacement for `Alert.ShowError` /
-  `ShowWarning`.
+  `ShowWarning`. In the Toasts layout they show their message every time
+  they are called, by the same replace-on-arrival rule as `Put`.
 - **`SetBody(msg)` / `SetTitle(t)` / `SetSeverity(s)`** edit the single
-  posted item in place, creating it when there is none.
+  posted item in place, creating it when there is none; in the Toasts
+  layout they update a toast that is showing without moving it or
+  restarting its timeout.
 - **`BodyText()`** reads it back.
 - **`Open`, `Show()` / `Hide()`** control the whole list's visibility:
   `Measure` reports zero and nothing paints while closed, exactly like
-  `Alert.Open`. Stack and Toasts also report zero whenever they hold no
-  visible item, even while `Open`.
+  `Alert.Open`. In Toasts `Hide()` also stops paint, input and timeouts,
+  and `Show()` shows what is held. Stack and Toasts also report zero
+  whenever they hold no visible item, even while `Open`.
 
 ## Fields
 

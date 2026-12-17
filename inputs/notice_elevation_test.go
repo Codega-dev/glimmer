@@ -173,6 +173,76 @@ func TestOtherNoticeSurfacesCastNoShadow(t *testing.T) {
 	}
 }
 
+// TestStandardToastCastsLevel3Shadow pins that every toast floats at level 3
+// whatever its Surface: a Standard-surface toast casts the same level-3
+// shadow the Inverse snackbar does.
+func TestStandardToastCastsLevel3Shadow(t *testing.T) {
+	for _, tc := range noticeShadowThemes {
+		t.Run(tc.name, func(t *testing.T) {
+			tok := useNoticeTheme(t, tc.th())
+			nl := inputs.NewNotificationList("toasts-standard")
+			nl.Surface = inputs.NoticeStandard
+			nl.Anchor = inputs.NoticeAnchorBottomCenter
+			nl.SetLayout(inputs.NotificationListLayoutToasts)
+			nl.Post(inputs.NoticeData{Body: "Saved"})
+			host, _ := core.FindByID(nl, nl.ID()+".stack").(*inputs.Container)
+			if host == nil || len(host.Children()) != 1 {
+				t.Fatalf("toast host missing or not holding exactly one toast")
+			}
+			toast, ok := host.Children()[0].(*inputs.Notice)
+			if !ok {
+				t.Fatalf("toast is %T, want *inputs.Notice", host.Children()[0])
+			}
+			if toast.Surface != inputs.NoticeStandard {
+				t.Fatalf("toast surface = %v, want inputs.NoticeStandard", toast.Surface)
+			}
+			s := pageSurface(400, 300, tok.Surface)
+			nl.DrawOverlay(s)
+			r := toast.Bounds()
+			assertLevel3ShadowBelow(t, s.Image(), r, theme.ShapeRadius(toast.Shape(), r.W, r.H), tok.Surface)
+		})
+	}
+}
+
+// TestStackStandardNoticeCastsNoShadow pins that in-page elevation is
+// unchanged: a Standard Notice inside a Stack casts no drop shadow.
+func TestStackStandardNoticeCastsNoShadow(t *testing.T) {
+	for _, tc := range noticeShadowThemes {
+		t.Run(tc.name, func(t *testing.T) {
+			tok := useNoticeTheme(t, tc.th())
+			nl := inputs.NewNotificationList("stack-standard")
+			nl.Surface = inputs.NoticeStandard
+			nl.SetLayout(inputs.NotificationListLayoutStack)
+			nl.Post(inputs.NoticeData{Body: "Saved"})
+			host, _ := core.FindByID(nl, nl.ID()+".stack").(*inputs.Container)
+			if host == nil || len(host.Children()) != 1 {
+				t.Fatalf("stack host missing or not holding exactly one notice")
+			}
+			notice, ok := host.Children()[0].(*inputs.Notice)
+			if !ok {
+				t.Fatalf("stack item is %T, want *inputs.Notice", host.Children()[0])
+			}
+			if notice.Surface != inputs.NoticeStandard {
+				t.Fatalf("notice surface = %v, want inputs.NoticeStandard", notice.Surface)
+			}
+			s, r := drawNoticeOnPage(notice, tok.Surface)
+			img := s.Image()
+			in := image.Rect(r.X, r.Y, r.X+r.W, r.Y+r.H)
+			ib := img.Bounds()
+			for y := ib.Min.Y; y < ib.Max.Y; y++ {
+				for x := ib.Min.X; x < ib.Max.X; x++ {
+					if (image.Point{X: x, Y: y}).In(in) {
+						continue
+					}
+					if c := img.RGBAAt(x, y); c != tok.Surface {
+						t.Fatalf("pixel (%d,%d) outside the Stack notice = %v, want the page %v", x, y, c, tok.Surface)
+					}
+				}
+			}
+		})
+	}
+}
+
 // TestToastShadowNotClipped pins that the overlay's ScreenMarginUnits pad
 // leaves room for the full level-3 shadow under a bottom-centre toast.
 func TestToastShadowNotClipped(t *testing.T) {
