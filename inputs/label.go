@@ -38,13 +38,20 @@ type Label struct {
 	TextAttr *render.TextAttr
 
 	// Runs, when non-empty, is the label's text as a sequence of styled
-	// runs: mixed weights, italics, colours and links in one wrapped
-	// paragraph. The runs are the label's text (Text is ignored for
-	// drawing, measuring, selection and PaintedText); they always take the
-	// wrapped path, never truncate except by wrapping, draw no icons, and
-	// cannot be edited. Colour resolves against the active theme at draw
-	// time, so a token colour follows light and dark. An empty slice leaves
-	// every other behaviour unchanged.
+	// runs: mixed weights, italics, colours and links in one paragraph.
+	// Each run maps to a render.StyledRun in the label's effective face
+	// (the Body role when Inherit / nil): Strong is weight 700, Italic and
+	// Underline come from the run, and color resolves against the active
+	// theme at draw time — a zero Color uses the label's text colour, or
+	// the link colour when Link is set — so a token colour follows light
+	// and dark. Link is passed through as the run's StyledRun.Link. The
+	// runs replace Text for drawing, measuring, selection (hit-test and
+	// copy work in rune offsets of the concatenated run text) and
+	// PaintedText; Text is left as set. A label with runs always takes the
+	// wrapped path, but with neither Wrap nor TruncateWrap set it breaks
+	// only at '\n'; truncation modes other than wrapping do not apply. It
+	// draws no icons, BeginEdit does nothing, SplitPrint declines, and an
+	// empty slice leaves every other behaviour unchanged.
 	Runs []LabelRun
 	// TextColor overlays the derived text tone; zero follows the theme.
 	TextColor    theme.ColorValue
@@ -99,9 +106,9 @@ type Label struct {
 	// width, followed by the usual iconGap, came first; it paints nothing.
 	// Zero for every Label that does not ask for it.
 	iconSlot int
-	Wrap      bool
-	Align     TextAlign
-	Truncate  TruncationMode
+	Wrap     bool
+	Align    TextAlign
+	Truncate TruncationMode
 	// overflow owns the resting ellipsis-and-hover seam: TruncateEllipsis
 	// fits through it, so hovering a dropped label shows the whole text.
 	overflow         overflowTip
@@ -160,8 +167,8 @@ type Label struct {
 	selectAll  bool
 	// gate is the SetEditCheck validation seam (see labelEditGate); nil until
 	// a check or message callback is installed.
-	gate *labelEditGate
-	editedPub  core.Publisher[string]
+	gate      *labelEditGate
+	editedPub core.Publisher[string]
 
 	// editValue is the optional raw value an edit starts from. Empty
 	// hasEditValue=false means "use Text" (today's behaviour). A host

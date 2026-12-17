@@ -38,7 +38,7 @@ func (l *Label) PaintedText() []core.TextRun {
 		}
 		var out []core.TextRun
 		for i, r := range l.Runs {
-			if strings.TrimSpace(r.Text) == "" {
+			if r.Text == "" {
 				continue
 			}
 			attr := l.runAttr(i)

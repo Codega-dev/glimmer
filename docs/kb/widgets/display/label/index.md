@@ -23,10 +23,15 @@ See [text units](../../../text-units.md#text-with-no-style).
 **Key props:** `Text`, `Variant`, `Align`, `Wrap`, `Truncate`, `Editable`,
 `IconName` / `EndIconName`, `IconSize`, `IconGap`, `IconTint`, `IconAbove`.
 
-**Runs:** `Runs []LabelRun` carries mixed styles and colours in one wrapped
-paragraph (code-only: no GLFM markup, no catalog field, no icons, no editing).
-A label with runs always wraps, truncates only by wrapping, ignores `Text`,
-`Editable` and `SplitPrint`, and link runs activate per the label-link-runs
+**Runs:** `Runs []LabelRun` carries mixed styles and colours in one paragraph
+(code-only: no GLFM markup, no catalog field, no icons, no editing). Each run
+has `Text`, `Strong`, `Italic`, `Underline`, an optional `Color` (a zero value
+uses the label's text colour, or the link colour when `Link` is set; a token
+colour resolves against the active theme at draw time) and an optional `Link`.
+A label with runs always wraps, breaking only at newlines unless `Wrap` or
+`TruncateWrap` is set, ignores `Text`, `Editable` and `SplitPrint`, draws no
+icons, and supports selection/copy in rune offsets of the concatenated run
+text. Link runs store their target here and activate per the label-link-runs
 task. An empty slice leaves every other behaviour unchanged.
 Constructor `NewLabel(id, text)`.
 

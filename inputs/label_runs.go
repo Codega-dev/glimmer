@@ -65,13 +65,30 @@ func (l *Label) runColor(i int) color.RGBA {
 	return r.Color.Resolve(theme.Active().Tokens)
 }
 
+// runLayoutMaxW reports the width the runs layout breaks lines at: availW
+// when the label asks for wrapping (Wrap or TruncateWrap), otherwise 0 so
+// the runs break only at '\n'. Truncation modes other than wrapping never
+// narrow the layout.
+func (l *Label) runLayoutMaxW(availW int) int {
+	if !l.Wrap && l.Truncate != TruncateWrap {
+		return 0
+	}
+	return availW
+}
+
+// runsLayout lays the runs out at availW, or unbounded (maxW 0, breaking
+// only at '\n') when the label does not ask to wrap.
+func (l *Label) runsLayout(availW int) []render.RunLine {
+	return render.LayoutStyledRuns(l.runsStyledRuns(), l.runLayoutMaxW(availW))
+}
+
 func (l *Label) runsStyledRuns() []render.StyledRun {
 	out := make([]render.StyledRun, len(l.Runs))
 	for i, r := range l.Runs {
 		out[i] = render.StyledRun{
 			Text:  r.Text,
 			Attr:  l.runAttr(i),
-			Color: color.RGBA{},
+			Color: l.runColor(i),
 			Link:  r.Link,
 		}
 	}
@@ -98,8 +115,7 @@ func (l *Label) caretFromAbsPointRuns(absX, absY int) int {
 		return 0
 	}
 	innerW := l.wrapInnerW(st)
-	styled := l.runsStyledRuns()
-	rls := render.LayoutStyledRuns(styled, innerW)
+	rls := l.runsLayout(innerW)
 	if len(rls) == 0 {
 		return 0
 	}
@@ -139,10 +155,7 @@ func (l *Label) caretFromAbsPointRuns(absX, absY int) int {
 	if localX < 0 {
 		localX = 0
 	}
-	var col int
-	if attr.Proportional || true {
-		col = render.RichTextColumnAt(part, localX, render.EnsureAttrDefaults(attr))
-	}
+	col := render.RichTextColumnAt(part, localX, render.EnsureAttrDefaults(attr))
 	g := offsets[p.Run] + p.RuneStart + col
 	if g < rl.Start {
 		g = rl.Start
@@ -150,7 +163,6 @@ func (l *Label) caretFromAbsPointRuns(absX, absY int) int {
 	if g > rl.End {
 		g = rl.End
 	}
-	_ = image.Point{}
 	return g
 }
 
@@ -158,8 +170,7 @@ func (l *Label) drawWrappedRuns(layer canvas.Surface, st *render.Style) {
 	natural, _, _ := l.lineMetrics()
 	lineH, lead := l.wrapLineHeight()
 	innerW := l.wrapInnerW(st)
-	styled := l.runsStyledRuns()
-	rls := render.LayoutStyledRuns(styled, innerW)
+	rls := l.runsLayout(innerW)
 
 	ascent := render.UITextBaseline
 	if natural > render.UITextHeight {
