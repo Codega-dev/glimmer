@@ -40,6 +40,11 @@ type dropdownList struct {
 	rowTip      *ToolTip
 }
 
+// dropdownList is the body's Scroller: the dispatcher's touch pan finds it as
+// the nearest Scroller above the list Tree, which declines (it scrolls no axis
+// of its own). The body sits on the popup layer with no scrolling ancestor.
+var _ core.Scroller = (*dropdownList)(nil)
+
 func newDropdownList(id string) *dropdownList {
 	d := &dropdownList{
 		BaseWidget: core.NewBaseWidget(id),
