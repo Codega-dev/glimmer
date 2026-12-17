@@ -873,9 +873,15 @@ func (t *TextInput) ScrollBy(dx, dy int) (restX, restY int) {
 		t.clampScrollLine()
 		t.Repaint()
 	}
-	t.scrollAcc = acc - dl*rowH
-	if target < 0 || target > maxScroll {
+	clamped := target < 0 || target > maxScroll
+	if clamped {
+		// The unmovable lines' pixels go to the parent for chaining;
+		// keep no sub-line debt for them in this widget.
+		t.scrollAcc = 0
 		restY = dy - applied*rowH
+	} else {
+		t.scrollAcc = acc - applied*rowH
+		restY = 0
 	}
 	return dx, restY
 }

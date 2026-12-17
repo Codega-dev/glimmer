@@ -54,7 +54,15 @@ func textInputRowHeight() int {
 	return 16
 }
 
-func watchTextInputButton(btn *Button) (downs, ups, clicks int) {
+
+func TestMultilineTextInputSwipeScrolls(t *testing.T) {
+	applyDefaultTheme(t)
+	ti := NewTextInput("ti")
+	ti.Multiline = true
+	ti.MaxRows = 2
+	ti.SetText("a\nb\nc\nd\ne\nf\ng\nh") // 8 lines; maxScroll = 6
+	btn := NewButton("btn", "B")
+	downs, ups, clicks := 0, 0, 0
 	origDown := btn.Base().OnMouseDown
 	btn.Base().OnMouseDown = func(ev *core.MouseEvent) {
 		downs++
@@ -76,17 +84,6 @@ func watchTextInputButton(btn *Button) (downs, ups, clicks int) {
 			origClick(ev)
 		}
 	}
-	return downs, ups, clicks
-}
-
-func TestMultilineTextInputSwipeScrolls(t *testing.T) {
-	applyDefaultTheme(t)
-	ti := NewTextInput("ti")
-	ti.Multiline = true
-	ti.MaxRows = 2
-	ti.SetText("a\nb\nc\nd\ne\nf\ng\nh") // 8 lines; maxScroll = 6
-	btn := NewButton("btn", "B")
-	downs, ups, clicks := watchTextInputButton(btn)
 	root := NewContainer("root")
 	root.AddChild(ti)
 	root.AddChild(btn)
