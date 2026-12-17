@@ -100,6 +100,21 @@ func (l *overlayLayer) HitTest(cursor render.ScreenPoint) core.Widget {
 	return nil
 }
 
+// HitTestableWidgets returns the registered overlays that implement HitTestable,
+// as widgets, in registration order.
+func (l *overlayLayer) HitTestableWidgets() []core.Widget {
+	out := make([]core.Widget, 0)
+	for _, o := range l.overlays {
+		if _, ok := o.(HitTestable); !ok {
+			continue
+		}
+		if w, ok := o.(core.Widget); ok {
+			out = append(out, w)
+		}
+	}
+	return out
+}
+
 // IsRegistered reports whether w is one of the registered overlays.
 func (l *overlayLayer) IsRegistered(w core.Widget) bool {
 	if w == nil {
