@@ -1,0 +1,133 @@
+# Diagrams
+
+The `diagram` package is glimmer's format-neutral model of a diagram and the
+contract a text format implements to read and write it. This page covers the
+model and the codec contract. Codecs live beside the package (`diagram/mermaid`
+is the first) and drawing lives in `diagram/view`; each has its own page when
+it lands.
+
+## Why a model
+
+The model holds meaning, not syntax. A codec maps text to a `Doc` and back; a
+view draws a `Doc`. Nothing in the model names a text format. A fact only one
+format has goes in `Extras` under that format's namespace.
+
+Two promises shape the design:
+
+- **Nothing is dropped.** A statement a codec cannot read is kept as a
+  `RawStatement`; a header it cannot place gives `KindUnsupported` and the whole
+  body is one raw statement.
+- **Untouched text is written back byte for byte.** The codec keeps a `Source`
+  map beside the model, and only statements whose facets changed are re-emitted.
+
+## The document
+
+A `Doc` carries a `Kind` (flowchart, state, class, er, sequence, mindmap, c4,
+block, architecture, pie, xychart, sankey, gantt, or unsupported), an optional
+`Sub` for a kind-level variant, titles, a `Direction`, named `Classes` (with
+`ClassOrder`, since a map has none), `Extras`, `Raw` statements and the
+`Source` map.
+
+Exactly one payload pointer is set, chosen by `Kind`: `GraphData` for the
+node-and-edge kinds, otherwise `Sequence`, `Pie`, `XY`, `Sankey` or `Gantt`.
+`Doc.Validate` reports a mismatch and the other structural faults: duplicate or
+empty ids, an edge to an unknown id, an unknown or cyclic group parent, a
+`ClassOrder` that disagrees with `Classes`, and a source map with a gap.
+`Doc.Clone` deep-copies everything, source map included.
+
+A `GraphData` holds `Nodes`, `Edges` and `Groups` in declaration order. A node has a
+`Shape`, a label, classes, an inline `Style`, an optional `Link`, a manual `Pos`
+(nil means auto layout) and one optional kind payload (`ClassData`,
+`EntityData`, `C4Data`, `ArchData`, `MindData`, `BlockData`). An edge has end
+ids, labels, a `LineKind`, a `Marker` at each end and an architecture `Side`.
+A group nests through `Parent` and has a `GroupRole`.
+
+## Text
+
+A `Text` is a label's raw string plus a `Markdown` flag. `Lines()` is the display
+reading, used only by the view:
+
+- line breaks: `<br>` in any case or spacing, a literal `\n`, a real newline;
+- inline tags: `<b>`/`<strong>`, `<i>`/`<em>`, `<sup>`, `<sub>`, and
+  `<a href>` as a link run; any other tag is dropped and its text kept;
+- entities: HTML (`&amp;`, `&#35;`) and Mermaid codes (`#quot;`, `#35;`);
+- in a markdown string, `**x**`/`__x__` bold and `*x*`/`_x_` italic.
+
+glimmer draws no HTML, so this is the whole of it.
+
+## Styles and colours
+
+A `Style` keeps every declaration as written (`Decls`) and parses the drawn
+properties out of them: `fill`, `stroke`, `stroke-width`, `stroke-dasharray`,
+`color`, `font-weight`, `font-style`. Everything else stays in `Decls` and is
+not drawn; in particular `font-size` cannot be, because glimmer text reads a
+role, never a size. A value that does not parse leaves its field nil.
+`fill:none` and `stroke:none` parse to transparent. `s.Over(base)` layers `s` on
+`base`; a node resolves theme default, then `default` class, then its classes in
+order, then its own style.
+
+Colours parse to `theme.ColorValue{Literal: c}`: CSS names, `#rgb`, `#rgba`,
+`#rrggbb`, `#rrggbbaa`, `rgb()`/`rgba()` and `hsl()`/`hsla()` in comma or space
+syntax, and `transparent`. A diagram's own colours are content, not theme
+tokens, so they are literals, built from data (the CSS names are a table of hex
+strings), which is why the `raw-color` rule never has a constant to flag here.
+Parts of a diagram with no explicit style draw from the glimmer theme, not from
+any theme the source text names.
+
+## Extras
+
+`Extras` is `map[namespace]map[key]string`. `Set` is copy-on-write and returns
+a new `Extras`; `Clone` deep-copies. A nil `Extras` is empty.
+
+## The source map
+
+```go
+type Source struct { Codec, Text string; Stmts []Stmt; Orig *Doc }
+type Stmt   struct { Start, End int; Kind string; Refs []Ref; Group string }
+type Ref    struct { Elem, Part string }
+```
+
+`Stmts` partition `Text` exactly: each span runs from the first byte of a
+line's indentation through its terminator, and `Source.Check` asserts there is
+no gap and no overlap. `Refs` name the model facets a statement declares
+(`Elem` `node:A`, `edge:e3`, `group:sg1`, `class:hot`, `doc`; `Part` `decl`,
+`label`, `shape`, `style`, `classes`, `link`, `pos`). `Orig` is a deep copy of
+the model as parsed, so the writer can compare each facet against it.
+
+## Codecs
+
+```go
+type Codec interface {
+	Name() string
+	Sniff(src string) bool
+	Parse(src string) *Doc
+	Write(d *Doc) string
+	Capabilities() Capabilities
+}
+```
+
+`Parse` never fails. `Write` follows six rules:
+
+1. An untouched document writes back identically: `Write(Parse(s)) == s`.
+2. A statement none of whose refs changed is copied byte for byte.
+3. A statement with a changed ref is re-emitted canonically, keeping its
+   indentation and terminator. A facet declared by several statements is
+   re-emitted in the one that set its final value.
+4. A removed element drops out of every statement that mentioned it; a
+   statement left empty goes with its terminator.
+5. An element with no statement is written canonically at the end of its
+   group's body, or the end of the top level.
+6. A `Doc` with a nil `Source`, or one from another codec, is written
+   canonically.
+
+`Capabilities` says which kinds the codec handles, how it stores positions
+(`PositionsNone`, `PositionsComment`, `PositionsNative`) and whether `Write`
+re-emits edits. A codec registers itself from `init` with `diagram.Register`;
+`Lookup` finds one by name and `All` returns them sorted, as a copy the caller
+may change. A duplicate name panics at start-up.
+
+## See also
+
+- [Testing and conformance](../testing-and-conformance.md): the doc and
+  invariant gate this package passes.
+- [GLFM](../glfm.md): the document format that fence-embeds a diagram.

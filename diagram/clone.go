@@ -1,0 +1,149 @@
+package diagram
+
+// Clone returns a deep copy: writing through it leaves d unchanged. The source
+// map and its Orig snapshot are copied too. A nil Doc clones to nil.
+//
+// Payload structs (ClassData and the rest) are copied by value today; a step
+// that gives one a slice or map field must extend its clone here.
+func (d *Doc) Clone() *Doc {
+	if d == nil {
+		return nil
+	}
+	c := *d
+	if d.Graph != nil {
+		c.Graph = d.Graph.clone()
+	}
+	if d.Sequence != nil {
+		v := *d.Sequence
+		c.Sequence = &v
+	}
+	if d.Pie != nil {
+		v := *d.Pie
+		c.Pie = &v
+	}
+	if d.XY != nil {
+		v := *d.XY
+		c.XY = &v
+	}
+	if d.Sankey != nil {
+		v := *d.Sankey
+		c.Sankey = &v
+	}
+	if d.Gantt != nil {
+		v := *d.Gantt
+		c.Gantt = &v
+	}
+	if d.Classes != nil {
+		c.Classes = make(map[string]*ClassDef, len(d.Classes))
+		for k, cd := range d.Classes {
+			if cd == nil {
+				c.Classes[k] = nil
+				continue
+			}
+			v := ClassDef{Name: cd.Name, Style: cd.Style.clone()}
+			c.Classes[k] = &v
+		}
+	}
+	c.ClassOrder = cloneStrings(d.ClassOrder)
+	c.Extras = d.Extras.Clone()
+	if d.Raw != nil {
+		c.Raw = append([]RawStatement(nil), d.Raw...)
+	}
+	c.Source = d.Source.clone()
+	return &c
+}
+
+func (g *GraphData) clone() *GraphData {
+	c := &GraphData{}
+	if g.Nodes != nil {
+		c.Nodes = make([]*Node, len(g.Nodes))
+		for i, n := range g.Nodes {
+			c.Nodes[i] = n.clone()
+		}
+	}
+	if g.Edges != nil {
+		c.Edges = make([]*Edge, len(g.Edges))
+		for i, e := range g.Edges {
+			c.Edges[i] = e.clone()
+		}
+	}
+	if g.Groups != nil {
+		c.Groups = make([]*Group, len(g.Groups))
+		for i, gr := range g.Groups {
+			c.Groups[i] = gr.clone()
+		}
+	}
+	return c
+}
+
+func (n *Node) clone() *Node {
+	if n == nil {
+		return nil
+	}
+	c := *n
+	c.Classes = cloneStrings(n.Classes)
+	c.Style = n.Style.clone()
+	if n.Link != nil {
+		v := *n.Link
+		c.Link = &v
+	}
+	if n.Pos != nil {
+		v := *n.Pos
+		c.Pos = &v
+	}
+	if n.Class != nil {
+		v := *n.Class
+		c.Class = &v
+	}
+	if n.Entity != nil {
+		v := *n.Entity
+		c.Entity = &v
+	}
+	if n.C4 != nil {
+		v := *n.C4
+		c.C4 = &v
+	}
+	if n.Arch != nil {
+		v := *n.Arch
+		c.Arch = &v
+	}
+	if n.Mind != nil {
+		v := *n.Mind
+		c.Mind = &v
+	}
+	if n.Block != nil {
+		v := *n.Block
+		c.Block = &v
+	}
+	c.Extras = n.Extras.Clone()
+	return &c
+}
+
+func (e *Edge) clone() *Edge {
+	if e == nil {
+		return nil
+	}
+	c := *e
+	c.Classes = cloneStrings(e.Classes)
+	c.Style = e.Style.clone()
+	c.Extras = e.Extras.Clone()
+	return &c
+}
+
+func (g *Group) clone() *Group {
+	if g == nil {
+		return nil
+	}
+	c := *g
+	c.Classes = cloneStrings(g.Classes)
+	c.Style = g.Style.clone()
+	c.Extras = g.Extras.Clone()
+	return &c
+}
+
+func cloneStrings(s []string) []string {
+	if s == nil {
+		return nil
+	}
+	return append([]string{}, s...)
+}
