@@ -116,7 +116,9 @@ func (e *Editor) RemoveMetaKey(key string) bool {
 // block is created when there is none. Text that is not a YAML mapping is
 // kept as raw text (Meta.Valid false) rather than refused. It reports false
 // for a read-only editor, text that would close the block early (a line of
-// just "---" or "+++"), or when nothing changes.
+// just "---" or "+++"), or when nothing changes. Consecutive calls undo in one
+// step, so typing in a YAML view is one entry on the history until some
+// other edit intervenes.
 func (e *Editor) SetMetaText(text string) bool {
 	if !e.metaEditable() {
 		return false
@@ -126,7 +128,7 @@ func (e *Editor) SetMetaText(text string) bool {
 		m = NewMeta()
 	}
 	m.SetText(text)
-	return e.setMetaBlock(m)
+	return e.setMetaBlock(m, true)
 }
 
 // CreateMeta adds a YAML block holding entries, in order, when the document
@@ -142,7 +144,7 @@ func (e *Editor) CreateMeta(entries []MetaPair) bool {
 			return false
 		}
 	}
-	return e.setMetaBlock(m)
+	return e.setMetaBlock(m, false)
 }
 
 // RemoveMeta deletes the whole block, whatever its syntax. It reports false
@@ -157,8 +159,9 @@ func (e *Editor) RemoveMeta() bool {
 }
 
 // setMetaBlock mints OpSetMetaBlock for m's block text, after checking that
-// it reads back as exactly one block so replicas can all apply it.
-func (e *Editor) setMetaBlock(m *Meta) bool {
+// it reads back as exactly one block so replicas can all apply it. typing
+// marks a YAML-view edit that folds into the previous one on the history.
+func (e *Editor) setMetaBlock(m *Meta, typing bool) bool {
 	block := m.Block()
 	if cur := MetaOf(e.Doc); cur != nil && cur.Block() == block {
 		return false
@@ -167,7 +170,7 @@ func (e *Editor) setMetaBlock(m *Meta) bool {
 		return false
 	}
 	return e.applyOp(&OpSetMetaBlock{
-		NodeID: e.metaTarget(), Block: &block,
+		NodeID: e.metaTarget(), Block: &block, typing: typing,
 		AuthorID: e.Author, Stamp: nextLamportTS(),
 	}) == nil
 }

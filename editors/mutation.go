@@ -17,6 +17,9 @@ func opAllowsTypingRunCoalesce(op Op) bool {
 	if m, ok := op.(*OpSetMeta); ok {
 		return !m.Remove
 	}
+	if b, ok := op.(*OpSetMetaBlock); ok {
+		return b.typing
+	}
 	ins, ok := op.(*OpInsertText)
 	if !ok {
 		return false

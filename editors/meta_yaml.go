@@ -16,6 +16,10 @@ type metaParts struct {
 	syntax                MetaSyntax
 }
 
+// metaBOM is the UTF-8 byte-order mark (EF BB BF) a file may start with.
+// Built from a rune, not written as a literal: it is never drawn.
+const metaBOM = string(rune(0xFEFF))
+
 // splitFrontMatter is the shared "has front matter" rule. It must agree with
 // omni's frontmatter.Split byte for byte on every ---  block, so the two
 // never disagree about where front matter ends:
@@ -28,9 +32,9 @@ type metaParts struct {
 // The +++ (TOML) delimiter is glimmer's addition; omni reads --- only.
 // ok is false without a closing delimiter; body is then src minus any BOM.
 func splitFrontMatter(src string) (p metaParts, ok bool) {
-	if strings.HasPrefix(src, "\xef\xbb\xbf") {
-		p.bom = "\xef\xbb\xbf"
-		src = src[3:]
+	if strings.HasPrefix(src, metaBOM) {
+		p.bom = metaBOM
+		src = src[len(metaBOM):]
 	}
 	line := func(off int) (string, int) {
 		nl := strings.IndexByte(src[off:], '\n')
@@ -277,8 +281,10 @@ func scalarValue(n *yaml.Node) MetaValue {
 // cutter does not (a lone CR, NEL, LS or PS), which would put the parser's line
 // numbers out of step with ours. Such a block stays raw.
 func hasForeignLineBreak(s string) bool {
-	if strings.ContainsAny(s, "\u0085\u2028\u2029") {
-		return true
+	for _, r := range s {
+		if r == '\u0085' || r == '\u2028' || r == '\u2029' {
+			return true
+		}
 	}
 	for i := strings.IndexByte(s, '\r'); i >= 0; {
 		if i+1 >= len(s) || s[i+1] != '\n' {

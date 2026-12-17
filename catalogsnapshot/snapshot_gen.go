@@ -64,6 +64,7 @@ var Entries = []Entry{
 	{Name: "Link", Category: "display", Summary: "Inline clickable text with hover underline + keyboard activation. MUI Link.", SourceFile: "inputs/link.go"},
 	{Name: "Menu", Category: "inputs", Summary: "Pop-up context / dropdown menu.", SourceFile: "inputs/menu.go"},
 	{Name: "MenuBar", Category: "inputs", Summary: "Top-level horizontal menu bar.", SourceFile: "inputs/menubar.go"},
+	{Name: "MetaPanel", Category: "inputs", Summary: "Properties panel for a document's front matter: a header with a one-line summary, an Add chip when there is none, and the settings as YAML text (the form comes from the host's schema). Declared on its own; the host binds the editor with Bind and the schema with SetSchema.", SourceFile: "editors/meta_panel.go"},
 	{Name: "MultiSectionDigitalClock", Category: "datetime", Summary: "Hour / minute / meridiem columns scrolled independently. MUI X MultiSectionDigitalClock.", SourceFile: "datetime/multi_section_digital_clock.go"},
 	{Name: "Notice", Category: "", Summary: "One message: icon, title, wrapped body, meta, unread dot, optional action and close. The item behind every NotificationList layout.", SourceFile: "inputs/notice.go"},
 	{Name: "NotificationList", Category: "display", Summary: "Persistent feed of notices with a per-row action button and dismiss: a Tree specialised at construction, reading omni's notification columns by default.", SourceFile: "inputs/notificationlist.go"},

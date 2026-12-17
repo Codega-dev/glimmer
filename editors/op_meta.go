@@ -173,6 +173,11 @@ type OpSetMetaBlock struct {
 	BaseVec map[string]uint64
 	// EpochVal is the document epoch (see Op).
 	EpochVal uint64
+
+	// typing marks an edit typed into a YAML view and run marks the inverse
+	// of one, so EditorHistory may fold a typing run into one undo step.
+	// Neither is encoded: a replica does not need them.
+	typing, run bool
 }
 
 func (o *OpSetMetaBlock) Type() string                { return "set-meta-block" }
@@ -201,12 +206,17 @@ func (o *OpSetMetaBlock) Apply(doc Node) error {
 }
 
 func (o *OpSetMetaBlock) Inverse(doc Node) Op {
+	var inv *OpSetMetaBlock
 	if d, err := metaDocNode(doc, o.NodeID); err == nil {
 		if m := d.Meta(); m != nil {
-			return newSetMetaBlock(o, m.Block())
+			inv = newSetMetaBlock(o, m.Block())
 		}
 	}
-	return newSetMetaBlock(o, "")
+	if inv == nil {
+		inv = newSetMetaBlock(o, "")
+	}
+	inv.run = o.typing
+	return inv
 }
 
 // newSetMetaBlock builds the inverse of src that installs block, where ""
@@ -237,6 +247,15 @@ func isMetaOp(op Op) bool {
 // coalesceMetaRun folds two consecutive undo entries of one key into the
 // older, whose restore state is the one before the whole typing run.
 func coalesceMetaRun(prev, next Op) Op {
+	if a, ok := prev.(*OpSetMetaBlock); ok {
+		b, ok := next.(*OpSetMetaBlock)
+		if !ok || !a.run || !b.run || a.NodeID != b.NodeID {
+			return nil
+		}
+		merged := *a
+		merged.Stamp = b.Stamp
+		return &merged
+	}
 	a, ok := prev.(*OpSetMeta)
 	if !ok || !a.run {
 		return nil
