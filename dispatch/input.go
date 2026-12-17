@@ -1,6 +1,10 @@
 package dispatch
 
-import "github.com/ricochet2200/glimmer/core"
+import (
+	"sort"
+
+	"github.com/ricochet2200/glimmer/core"
+)
 
 // InputSource abstracts the per-frame device reads DispatchFrame makes, so a
 // headless harness can drive the REAL dispatcher — hit-testing, popup layer,
@@ -24,6 +28,7 @@ type InputSource interface {
 	AppendJustReleasedKeys([]core.Key) []core.Key
 	KeyPressDuration(core.Key) int
 	AppendInputChars([]rune) []rune
+	AppendTouches(out []core.Touch) []core.Touch
 }
 
 // input is the process-wide source DispatchFrame reads. Package-level (like
@@ -58,6 +63,7 @@ func (noopInput) KeyPressDuration(core.Key) int                   { return 0 }
 func (noopInput) AppendJustPressedKeys(k []core.Key) []core.Key   { return k }
 func (noopInput) AppendJustReleasedKeys(k []core.Key) []core.Key  { return k }
 func (noopInput) AppendInputChars(c []rune) []rune                { return c }
+func (noopInput) AppendTouches(out []core.Touch) []core.Touch     { return out }
 
 // ScriptInput is a scripted InputSource for headless harnesses. Mutate the
 // cursor/button/key state, run one dispatcher frame, then call NextFrame to
@@ -76,6 +82,7 @@ type ScriptInput struct {
 	WheelX  float64
 	WheelY  float64
 	Chars   []rune
+	touches map[int]core.Touch
 }
 
 // NewScriptInput returns a ScriptInput with no buttons or keys held and the
@@ -87,6 +94,7 @@ func NewScriptInput() *ScriptInput {
 		keys:    map[core.Key]bool{},
 		prevKey: map[core.Key]bool{},
 		keyDur:  map[core.Key]int{},
+		touches: map[int]core.Touch{},
 	}
 }
 
@@ -105,6 +113,29 @@ func (s *ScriptInput) SetWheel(dx, dy float64) { s.WheelX, s.WheelY = dx, dy }
 // Type appends text to the Chars buffer reported for the current frame.
 func (s *ScriptInput) Type(text string) { s.Chars = append(s.Chars, []rune(text)...) }
 
+// Touch puts finger id down at x,y, or moves it there, as of the current frame.
+func (s *ScriptInput) Touch(id, x, y int) {
+	if s.touches == nil {
+		s.touches = map[int]core.Touch{}
+	}
+	s.touches[id] = core.Touch{ID: id, X: x, Y: y}
+}
+
+// Lift raises finger id as of the current frame.
+func (s *ScriptInput) Lift(id int) { delete(s.touches, id) }
+
+// CancelTouch marks finger id cancelled as of the current frame; NextFrame then
+// removes it.
+func (s *ScriptInput) CancelTouch(id int) {
+	if s.touches == nil {
+		s.touches = map[int]core.Touch{}
+	}
+	t := s.touches[id]
+	t.ID = id
+	t.Cancelled = true
+	s.touches[id] = t
+}
+
 // NextFrame commits the current state as the previous frame: button/key
 // edges consumed, wheel and chars cleared, held-key durations advanced.
 func (s *ScriptInput) NextFrame() {
@@ -121,6 +152,11 @@ func (s *ScriptInput) NextFrame() {
 	}
 	s.WheelX, s.WheelY = 0, 0
 	s.Chars = nil
+	for id, t := range s.touches {
+		if t.Cancelled {
+			delete(s.touches, id)
+		}
+	}
 }
 
 func (s *ScriptInput) CursorPosition() (int, int)                   { return s.X, s.Y }
@@ -151,3 +187,14 @@ func (s *ScriptInput) AppendJustReleasedKeys(out []core.Key) []core.Key {
 	return out
 }
 func (s *ScriptInput) AppendInputChars(out []rune) []rune { return append(out, s.Chars...) }
+func (s *ScriptInput) AppendTouches(out []core.Touch) []core.Touch {
+	ids := make([]int, 0, len(s.touches))
+	for id := range s.touches {
+		ids = append(ids, id)
+	}
+	sort.Ints(ids)
+	for _, id := range ids {
+		out = append(out, s.touches[id])
+	}
+	return out
+}

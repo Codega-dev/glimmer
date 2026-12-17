@@ -112,6 +112,70 @@ func (d *Dialog) scrollExtent() int {
 	return d.contentH
 }
 
+// scrollBodyBy applies dy to scrollY using the wheel-event sign convention
+// (positive dy moves the view up) and returns the part of dy it could not
+// apply. It performs the guard, clamp and re-layout shared by OnWheel and
+// ScrollBy; ScrollBy converts to and from the Scroller sign convention.
+func (d *Dialog) scrollBodyBy(dy int) int {
+	if !d.open || !d.Scrollable || d.contentH <= d.bodyRect.H {
+		return dy
+	}
+	before := d.scrollY
+	d.scrollY -= dy
+	maxScroll := d.scrollExtent() - d.bodyRect.H
+	if d.scrollY < 0 {
+		d.scrollY = 0
+	}
+	if d.scrollY > maxScroll {
+		d.scrollY = maxScroll
+	}
+	if body := d.effectiveContent(); body != nil {
+		body.Layout(render.Rect{
+			X: d.bodyRect.X,
+			Y: d.bodyRect.Y + dlgScrollInset() - d.scrollY,
+			W: d.bodyRect.W,
+			H: d.contentH,
+		})
+	}
+	d.Repaint()
+	return dy - (before - d.scrollY)
+}
+
+// ScrollBy implements core.Scroller over the dialog body. The horizontal axis
+// is not scrollable, so its whole delta is returned unapplied. The vertical
+// axis uses the Scroller sign convention (positive dy moves the offset down).
+func (d *Dialog) ScrollBy(dx, dy int) (restX, restY int) {
+	if dx == 0 && dy == 0 {
+		return 0, 0
+	}
+	return dx, -d.scrollBodyBy(-dy)
+}
+
+// ScrollOffset returns the current body scroll offset in pixels (x, y).
+func (d *Dialog) ScrollOffset() (x, y int) { return 0, d.scrollY }
+
+// CanScroll implements core.Scroller. The dialog scrolls vertically only, and
+// only when it is open, Scrollable, and overflowing.
+func (d *Dialog) CanScroll(at render.Point, dx, dy int) bool {
+	_ = at
+	if !d.open || !d.Scrollable || d.contentH <= d.bodyRect.H {
+		return false
+	}
+	if dx == 0 && dy == 0 {
+		return false
+	}
+	maxScroll := d.scrollExtent() - d.bodyRect.H
+	if maxScroll < 0 {
+		maxScroll = 0
+	}
+	if dy != 0 && render.ClampInt(d.scrollY+dy, 0, maxScroll) != d.scrollY {
+		return true
+	}
+	return false
+}
+
+var _ core.Scroller = (*Dialog)(nil)
+
 // dlgActionsHNoTitle is the footer band height when the dialog has no title:
 // action gap above the button plus dlgContentTopPad below it.
 func dlgActionsHNoTitle() int { return dlgActionGap() + dlgBtnH() + dlgContentTopPad() }
@@ -441,24 +505,7 @@ func NewDialog(id string) *Dialog {
 		if !d.open || !d.Scrollable || d.contentH <= d.bodyRect.H {
 			return
 		}
-		d.scrollY -= int(ev.DY * float64(dlgWheelStep()))
-		maxScroll := d.scrollExtent() - d.bodyRect.H
-		if d.scrollY < 0 {
-			d.scrollY = 0
-		}
-		if d.scrollY > maxScroll {
-			d.scrollY = maxScroll
-		}
-		// Re-position the content at the new scroll offset.
-		if body := d.effectiveContent(); body != nil {
-			body.Layout(render.Rect{
-				X: d.bodyRect.X,
-				Y: d.bodyRect.Y + dlgScrollInset() - d.scrollY,
-				W: d.bodyRect.W,
-				H: d.contentH,
-			})
-		}
-		d.Repaint()
+		d.scrollBodyBy(int(ev.DY * float64(dlgWheelStep())))
 		ev.Handled = true
 	}
 	return d
