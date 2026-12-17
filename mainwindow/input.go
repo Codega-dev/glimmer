@@ -1,6 +1,8 @@
 package mainwindow
 
 import (
+	"sort"
+
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 
@@ -20,6 +22,7 @@ import (
 // the dispatcher's InputSource, the cursor-shape setter, and the cursor-position
 // reader. Called once from NewMainWindow. Idempotent.
 func installEbitenInput() {
+	installTouchCancelTracking()
 	dispatch.SetInputSource(ebitenInput{})
 	core.CursorSetter = func(s core.CursorShape) { ebiten.SetCursorShape(coreToEbitenCursor(s)) }
 	core.CursorPositioner = func() (int, int) { return ebiten.CursorPosition() }
@@ -71,6 +74,27 @@ func (ebitenInput) AppendJustReleasedKeys(out []core.Key) []core.Key {
 	return out
 }
 func (ebitenInput) AppendInputChars(out []rune) []rune { return ebiten.AppendInputChars(out) }
+func (ebitenInput) AppendTouches(out []core.Touch) []core.Touch {
+	ids := ebiten.AppendTouchIDs(nil)
+	type touchEntry struct {
+		id   int
+		x, y int
+	}
+	entries := make([]touchEntry, 0, len(ids))
+	active := make(map[int]bool, len(ids))
+	for _, tid := range ids {
+		id := int(tid)
+		x, y := ebiten.TouchPosition(tid)
+		entries = append(entries, touchEntry{id: id, x: x, y: y})
+		active[id] = true
+	}
+	cancelled := cancelledTouchesForFrame(active)
+	sort.Slice(entries, func(i, j int) bool { return entries[i].id < entries[j].id })
+	for _, e := range entries {
+		out = append(out, core.Touch{ID: e.id, X: e.x, Y: e.y, Cancelled: cancelled[e.id]})
+	}
+	return out
+}
 
 func coreToEbitenButton(b core.MouseButton) ebiten.MouseButton {
 	switch b {
