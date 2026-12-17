@@ -53,6 +53,40 @@ type Label struct {
 	// draws no icons, BeginEdit does nothing, SplitPrint declines, and an
 	// empty slice leaves every other behaviour unchanged.
 	Runs []LabelRun
+	// linkActivated backs SubscribeLinkActivated: every activation of a link
+	// run publishes the classified target before routing the href.
+	linkActivated core.Publisher[core.LinkTarget]
+	// linkPressRun is the link run armed by a mouse press, stored as run
+	// index+1 so the zero value means "no press armed".
+	linkPressRun int
+	// focusedLinkRun is the link run stop that currently holds the label's
+	// link focus, or -1 when none is focused.
+	focusedLinkRun int
+	// linkInit records that the zero-value focus/press state was seeded.
+	linkInit bool
+	// linkHasFocus records that the label itself currently holds keyboard
+	// focus (so the focused run draws its outline).
+	linkHasFocus bool
+	// linkRunsActive records whether the last sync saw at least one link run.
+	linkRunsActive bool
+	// linkRunsSeen remembers the Runs slice observed last sync so assigning
+	// a new slice resets the focused run.
+	linkRunsSeen    []LabelRun
+	linkRunsSeenPtr uintptr
+	linkRunsSeenLen int
+	// linkRunsSaved records that link runs changed Focusable / SkipTabStop
+	// and the values to restore when they go away.
+	linkRunsSaved     bool
+	linkRunsPrevFocus bool
+	linkRunsPrevSkip  bool
+	// linkHandlersOwned records that this label installed its own link
+	// handlers (the non-Selectable path) and must remove them when link runs
+	// go away.
+	linkHandlersOwned bool
+	linkPrevMouseDown func(*core.MouseEvent)
+	linkPrevMouseUp   func(*core.MouseEvent)
+	linkPrevKeyDown   func(*core.KeyEvent)
+	linkPrevFocus     func(*core.FocusEvent)
 	// TextColor overlays the derived text tone; zero follows the theme.
 	TextColor    theme.ColorValue
 	textStyle    *render.Style
@@ -457,6 +491,7 @@ func clampPad(px float64) int {
 // per-frame poll owner the way a Tree is for its own DataSource.
 // No subscribers is a no-op.
 func (l *Label) Update() {
+	l.syncLinkRuns()
 	l.updatePub.Publish(struct{}{})
 }
 
