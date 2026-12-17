@@ -62,3 +62,74 @@ func (s GradientStopValue) resolvedColor(tk Tokens) color.RGBA {
 	c.A = uint8(math.Round(float64(c.A) * s.Opacity))
 	return c
 }
+
+// OpacityTransparent is the smallest stored Opacity: it resolves to alpha 0.
+// A stop that was fully transparent stays transparent through an edit
+// round-trip — an Opacity of exactly 0 would mean opaque.
+const OpacityTransparent = 0.001
+
+// GradientValueFor turns an edited render.Gradient back into a GradientValue,
+// keeping what the edit did not touch: every stop whose offset and resolved
+// colour equal those of a not-yet-used stop of prev (prev's stops resolved
+// under the active theme's tokens) is that prev stop, unchanged — its token
+// binding and its exact Opacity survive. Any other stop is mapped fresh: its
+// colour with alpha forced to opaque goes through ColorValueForColor, so it
+// stays token-bound when it equals a token's current value (as colours are
+// recovered today), and its alpha gives the Opacity: 255 is 0 (opaque), 0 is
+// OpacityTransparent, anything else alpha/255. So an unchanged gradient maps
+// back to prev exactly, and a transparent stop never turns opaque.
+//
+// A gradient with no Stops is first read as the two-stop shorthand
+// [Start@0, End@1], with Angle 90 for Direction "horizontal" and 180
+// otherwise.
+func GradientValueFor(g render.Gradient, prev GradientValue) GradientValue {
+	stops := g.Stops
+	angle := g.Angle
+	if len(stops) == 0 {
+		stops = []render.GradientStop{{Offset: 0, Color: g.Start}, {Offset: 1, Color: g.End}}
+		if g.Direction == "horizontal" {
+			angle = 90
+		} else {
+			angle = 180
+		}
+	}
+	tk := Active().Tokens
+	used := make([]bool, len(prev.Stops))
+	out := GradientValue{Angle: angle}
+	for _, s := range stops {
+		matched := false
+		for i := range prev.Stops {
+			if used[i] {
+				continue
+			}
+			if prev.Stops[i].Offset == s.Offset && prev.Stops[i].resolvedColor(tk) == s.Color {
+				used[i] = true
+				out.Stops = append(out.Stops, prev.Stops[i])
+				matched = true
+				break
+			}
+		}
+		if !matched {
+			out.Stops = append(out.Stops, stopValueFor(s))
+		}
+	}
+	return out
+}
+
+// stopValueFor maps one rendered stop back to a stored stop: the alpha gives
+// the Opacity (255 is opaque 0, 0 is OpacityTransparent, anything else
+// alpha/255) and the colour with alpha forced to opaque goes through
+// ColorValueForColor, so a token binding is recovered where a token currently
+// holds that colour.
+func stopValueFor(s render.GradientStop) GradientStopValue {
+	opacity := 0.0
+	switch {
+	case s.Color.A == 0:
+		opacity = OpacityTransparent
+	case s.Color.A != 255:
+		opacity = float64(s.Color.A) / 255
+	}
+	opaque := s.Color
+	opaque.A = 255
+	return GradientStopValue{Offset: s.Offset, Color: ColorValueForColor(opaque), Opacity: opacity}
+}
