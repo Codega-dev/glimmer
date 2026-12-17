@@ -195,16 +195,20 @@ type BaseWidget struct {
 	OnClick       func(*MouseEvent)
 	OnDoubleClick func(*MouseEvent)
 	OnContextMenu func(*MouseEvent)
-	OnMouseMove   func(*MouseMoveEvent)
-	OnHover       func(*HoverEvent)
-	OnWheel       func(*WheelEvent)
-	OnKeyDown     func(*KeyEvent)
-	OnKeyUp       func(*KeyEvent)
-	OnTextInput   func(rune)
-	OnFocus       func(*FocusEvent)
-	OnAppear      func()
-	OnDisappear   func()
-	OnUnmount     func()
+	// OnLongPress is called on the nearest widget, from the long-pressed
+	// target upward, that sets it, only when no OnContextMenu handler marked
+	// the long-press handled; it does not bubble further.
+	OnLongPress func(*MouseEvent)
+	OnMouseMove func(*MouseMoveEvent)
+	OnHover     func(*HoverEvent)
+	OnWheel     func(*WheelEvent)
+	OnKeyDown   func(*KeyEvent)
+	OnKeyUp     func(*KeyEvent)
+	OnTextInput func(rune)
+	OnFocus     func(*FocusEvent)
+	OnAppear    func()
+	OnDisappear func()
+	OnUnmount   func()
 
 	// OnUpdate, when set, runs every frame from Update — the per-frame hook a
 	// widget with no bespoke Update override uses to drain an async source's

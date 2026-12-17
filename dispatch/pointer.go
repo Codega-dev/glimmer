@@ -61,6 +61,7 @@ type pointerFrame struct {
 	touchMove       bool
 	touchRelease    bool
 	touchCancel     bool
+	otherTouchDown  bool
 	releasePos      render.ScreenPoint
 	mouseReacquired bool
 	suppressMouse   bool
@@ -161,10 +162,14 @@ func (p *touchPointer) resolveFrame(rawMouse render.ScreenPoint, touches []core.
 			pf.kind = core.PointerTouch
 			for _, id := range newIDs[1:] {
 				p.ignored[id] = true
+				pf.otherTouchDown = true
 			}
 		} else {
 			for _, id := range newIDs {
 				p.ignored[id] = true
+				if p.primaryDown {
+					pf.otherTouchDown = true
+				}
 			}
 		}
 	}
