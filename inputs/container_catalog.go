@@ -91,6 +91,12 @@ func init() {
 				Get: func(w core.Widget) any { return w.(*Container).effElevation() },
 				Set: func(w core.Widget, v any) { c := w.(*Container); c.Elevation = v.(theme.DimValue); c.Repaint() },
 			},
+			{
+				Name: "Frost", Label: "Frost", Type: catalog.FieldInt, Default: 0,
+				Doc: "Backdrop blur, in grid units, over the image the container sits on (an Image sibling or a BackgroundImage); 0 is off. A translucent Fill tints it, an opaque Fill hides it.",
+				Get: func(w core.Widget) any { return w.(*Container).Frost },
+				Set: func(w core.Widget, v any) { c := w.(*Container); c.Frost = v.(int); c.Repaint() },
+			},
 		},
 	})
 }

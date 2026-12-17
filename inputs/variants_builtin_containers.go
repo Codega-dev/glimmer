@@ -131,7 +131,7 @@ func registerContainerBuiltinVariants() {
 		Name:            "Filled",
 		Summary:         "Surface card; Elevation drives fill tone and shadow (flat at 0).",
 		FieldOverrides:  []catalog.FieldOverride{{Field: "Variant", Value: theme.ContainerFilled}},
-		InspectorFields: []string{"Elevation", "Fill"},
+		InspectorFields: []string{"Elevation", "Fill", "Frost"},
 	})
 	catalog.RegisterBuiltinVariant(catalog.Variant{
 		Base:            "Container",
