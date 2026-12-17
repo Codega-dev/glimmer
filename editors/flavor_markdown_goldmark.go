@@ -166,9 +166,9 @@ func (f MarkdownFlavor) mapList(l *gast.List, src []byte) Node {
 
 // mapTable maps a GFM table into the existing table embed (a paragraph
 // holding one table EmbedNode), reusing newTableEmbed so editing / serialize
-// stay on the one table path. Each cell keeps its markdown source (marks,
-// code spans, links) alongside the plain display text, so unedited cells
-// serialize back byte-for-byte.
+// stay on the one table path. Each cell keeps its exact source bytes
+// alongside its display text, so an unedited cell serializes back
+// byte-for-byte.
 func (f MarkdownFlavor) mapTable(t *east.Table, src []byte) Node {
 	aligns := make([]inputs.ColumnAlign, len(t.Alignments))
 	for i, a := range t.Alignments {
@@ -187,11 +187,7 @@ func (f MarkdownFlavor) mapTable(t *east.Table, src []byte) Node {
 		plain, md := f.rowCells(r, src)
 		cells := make([]gridCell, len(plain))
 		for i := range plain {
-			m := md[i]
-			if m == plain[i] {
-				m = ""
-			}
-			cells[i] = gridCell{plain: plain[i], md: m}
+			cells[i] = gridCell{plain: plain[i], md: md[i]}
 		}
 		if _, ok := r.(*east.TableHeader); ok {
 			headers = cells
@@ -204,18 +200,20 @@ func (f MarkdownFlavor) mapTable(t *east.Table, src []byte) Node {
 	return para
 }
 
-// rowCells collects each cell's plain text and markdown source of a table
-// row. Plain text feeds the grid display; markdown (marks re-emitted
-// through the shared run serializer) feeds the round-trip.
+// rowCells collects each cell's source bytes and display text of a table
+// row. The source is the cell's exact trimmed bytes between the pipes —
+// its durable value, written back byte for byte when untouched; the
+// display text is what the grid shows.
 func (f MarkdownFlavor) rowCells(row gast.Node, src []byte) (plain, md []string) {
 	for c := row.FirstChild(); c != nil; c = c.NextSibling() {
-		if _, ok := c.(*east.TableCell); ok {
-			plain = append(plain, string(c.Text(src))) //nolint:staticcheck // cell text is plain
-			tmp := NewParagraphNode()
-			f.mapInlineChildren(tmp, c, src, markSet{})
-			var b strings.Builder
-			serializeBlockBody(tmp, &b)
-			md = append(md, b.String())
+		if cell, ok := c.(*east.TableCell); ok {
+			var s string
+			if lines := cell.Lines(); lines.Len() > 0 {
+				seg := lines.At(0)
+				s = string(seg.Value(src))
+			}
+			md = append(md, s)
+			plain = append(plain, cellDisplayText(s))
 		}
 	}
 	return plain, md

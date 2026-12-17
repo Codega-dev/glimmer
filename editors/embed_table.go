@@ -423,22 +423,19 @@ func gridEdgeToEmbed(g inputs.GridEdge) EmbedEdge {
 	}
 }
 
-// gridCell is one table cell. plain is the display/edit text shown in the
-// grid; md is the markdown source preserved from parse ("" reads as
-// plain). The grid edits text, not marks, so a cell the user touches
-// degrades to plain — while untouched cells keep their original markdown
-// and **bold** / `code` survive a save.
+// gridCell is one table cell. md is the cell's source — the exact bytes
+// between the pipes and its durable value — and plain is
+// cellDisplayText(md), the display/edit text the grid shows. An edit
+// replaces the source with encodeCellEdit of the edit text, so marks,
+// code spans and links survive a save: an untouched cell is written
+// back byte for byte.
 type gridCell struct {
 	plain string
 	md    string
 }
 
-// markdown returns the cell's serialize form: preserved markdown, or the
-// plain text when the cell was authored or edited as plain.
+// markdown returns the cell's serialize form: its source.
 func (c gridCell) markdown() string {
-	if c.md == "" {
-		return c.plain
-	}
 	return c.md
 }
 
@@ -452,9 +449,10 @@ type gridSnapshot struct {
 
 // encodeGrid builds the plain-data "grid" attr map from a snapshot. Nested
 // slices are []any so the map round-trips through serialization unchanged
-// (a decoded array is []any, never []string). "headers"/"rows" stay plain
-// strings (the pre-marks wire shape); preserved cell markdown rides
-// alongside under "cellMarkdown" so old attrs without it still decode.
+// (a decoded array is []any, never []string). "headers"/"rows" hold display
+// text; "cellMarkdown" holds every cell's source — the durable value — so
+// an attr predating cellMarkdown still decodes (its plain text becomes the
+// source).
 func encodeGrid(g gridSnapshot) map[string]any {
 	headers := make([]any, len(g.headers))
 	mdHeaders := make([]any, len(g.headers))
@@ -492,8 +490,9 @@ func encodeGrid(g gridSnapshot) map[string]any {
 // decodeGrid reads a "grid" attr map into a typed snapshot. Tolerant of
 // missing or ragged fields: every row is padded to the column count so
 // rebuildFromAttrs never has to guard cell indices. Attrs predating cell
-// markdown (bare-string cells, no "cellMarkdown" section) decode with
-// md "" — plain text, today's behavior.
+// markdown (bare-string cells, no "cellMarkdown" section) decode with md
+// ""; normalizeCell turns each such cell's plain text into its source, so
+// every decoded cell carries its source bytes.
 func decodeGrid(m map[string]any) gridSnapshot {
 	var g gridSnapshot
 	plainHeaders := toStringSlice(m["headers"])
@@ -503,7 +502,7 @@ func decodeGrid(m map[string]any) gridSnapshot {
 		if i < len(mdHeaders) {
 			md = mdHeaders[i]
 		}
-		g.headers = append(g.headers, gridCell{plain: h, md: md})
+		g.headers = append(g.headers, normalizeCell(gridCell{plain: h, md: md}))
 	}
 	cols := len(g.headers)
 	plainRows := toAnySlice(m["rows"])
@@ -520,7 +519,7 @@ func decodeGrid(m map[string]any) gridSnapshot {
 			if j < len(mds) {
 				md = mds[j]
 			}
-			row = append(row, gridCell{plain: p, md: md})
+			row = append(row, normalizeCell(gridCell{plain: p, md: md}))
 		}
 		if len(row) > cols {
 			cols = len(row)
@@ -603,13 +602,16 @@ func toAnySlice(v any) []any {
 	return s
 }
 
-// gridEqual reports whether two decoded grids hold the same data. Explicit
-// slice comparison rather than reflect.DeepEqual — glimmer is a TinyGo/wasm
-// candidate and avoids runtime reflect (enforced by the conformance suite).
+// gridEqual reports whether two decoded grids hold the same data: each
+// cell's source (md) — plain is derived from the source, so it never adds
+// a difference. Explicit slice comparison rather than reflect.DeepEqual —
+// glimmer is a TinyGo/wasm candidate and avoids runtime reflect (enforced
+// by the conformance suite).
 func gridEqual(a, b gridSnapshot) bool {
-	return slices.Equal(a.headers, b.headers) &&
-		slices.Equal(a.aligns, b.aligns) &&
-		slices.EqualFunc(a.rows, b.rows, slices.Equal[[]gridCell])
+	eqCell := func(x, y gridCell) bool { return x.md == y.md }
+	eqRow := func(x, y []gridCell) bool { return slices.EqualFunc(x, y, eqCell) }
+	return slices.EqualFunc(a.headers, b.headers, eqCell) &&
+		slices.EqualFunc(a.rows, b.rows, eqRow)
 }
 
 // tableEmbedOf returns the tableEmbedRenderer when block is a paragraph whose
@@ -661,13 +663,13 @@ func (e *Editor) syncEmbedRenderers() {
 // newTableEmbed builds a table-embed leaf: a paragraph-ready EmbedNode whose
 // renderer is a tableEmbedRenderer and whose "grid" attr holds the durable
 // state. headers/rows/aligns may be ragged; decodeGrid normalises them.
-// Cells are plain-authored (md empty); use newTableEmbedCells to preserve
-// parsed markdown per cell.
+// The strings are edit text (pipes and line breaks unescaped); normalizeCell
+// encodes each into the cell's source.
 func newTableEmbed(headers []string, rows [][]string, aligns []inputs.ColumnAlign) *EmbedNode {
 	cells := func(ss []string) []gridCell {
 		out := make([]gridCell, len(ss))
 		for i, s := range ss {
-			out[i] = gridCell{plain: s}
+			out[i] = normalizeCell(gridCell{plain: s})
 		}
 		return out
 	}
@@ -679,8 +681,17 @@ func newTableEmbed(headers []string, rows [][]string, aligns []inputs.ColumnAlig
 }
 
 // newTableEmbedCells builds a table-embed leaf from fully-specified cells,
-// preserving each cell's markdown source for the serializer.
+// normalising each into the codec's canonical pair (md the cell's source,
+// plain its display text) so callers may hand in raw marks or plain text.
 func newTableEmbedCells(headers []gridCell, rows [][]gridCell, aligns []inputs.ColumnAlign) *EmbedNode {
+	for i := range headers {
+		headers[i] = normalizeCell(headers[i])
+	}
+	for _, row := range rows {
+		for i := range row {
+			row[i] = normalizeCell(row[i])
+		}
+	}
 	return newTableEmbedFromSnapshot(gridSnapshot{headers: headers, rows: rows, aligns: aligns})
 }
 
