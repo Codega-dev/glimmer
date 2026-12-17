@@ -3,9 +3,12 @@ package render
 // The forwarders in this file exist to bridge render.Rect to image.Rectangle.
 
 import (
+	"fmt"
 	"image"
 	"image/color"
 	"math"
+	"sort"
+	"strings"
 	"sync"
 
 	"github.com/ricochet2200/glimmer/canvas"
@@ -195,6 +198,8 @@ type gradientKey struct {
 	w, h       int
 	start, end color.RGBA
 	horizontal bool
+	stops      string
+	angle      float64
 }
 
 // gradientLayers caches rasterised gradient layers so a repainted gradient is
@@ -217,15 +222,47 @@ const gradientCacheMax = 64
 // painted directly, strip by strip.
 func drawGradient(dst canvas.Surface, r image.Rectangle, g *Gradient) {
 	w, h := r.Dx(), r.Dy()
-	if w <= 0 || h <= 0 {
+	if w <= 0 || h <= 0 || g == nil {
 		return
 	}
+	if len(g.Stops) == 0 {
+		owner, ok := dst.(canvas.LayerOwner)
+		if !ok {
+			paintGradientStrips(dst, r, g)
+			return
+		}
+		key := gradientKey{w: w, h: h, start: g.Start, end: g.End, horizontal: g.Direction == "horizontal"}
+		gradientMu.Lock()
+		var layer canvas.Surface
+		for _, l := range gradientLayers[key] {
+			if owner.OwnsLayer(l) {
+				layer = l
+				break
+			}
+		}
+		if layer == nil {
+			layer = dst.NewLayer(w, h)
+			paintGradientStrips(layer, image.Rect(0, 0, w, h), g)
+			if gradientLayerCount >= gradientCacheMax {
+				clear(gradientLayers)
+				gradientLayerCount = 0
+			}
+			gradientLayers[key] = append(gradientLayers[key], layer)
+			gradientLayerCount++
+		}
+		gradientMu.Unlock()
+		dst.DrawSurface(layer, r.Min)
+		return
+	}
+	// Multi-stop angled gradient.
 	owner, ok := dst.(canvas.LayerOwner)
 	if !ok {
-		paintGradientStrips(dst, r, g)
+		paintGradientStops(dst, r, g)
 		return
 	}
-	key := gradientKey{w: w, h: h, start: g.Start, end: g.End, horizontal: g.Direction == "horizontal"}
+	angle := normalizeGradientAngle(g.Angle)
+	stops := normalizeGradientStops(g.Stops)
+	key := gradientKey{w: w, h: h, stops: gradientStopsKey(stops), angle: angle}
 	gradientMu.Lock()
 	var layer canvas.Surface
 	for _, l := range gradientLayers[key] {
@@ -236,7 +273,7 @@ func drawGradient(dst canvas.Surface, r image.Rectangle, g *Gradient) {
 	}
 	if layer == nil {
 		layer = dst.NewLayer(w, h)
-		paintGradientStrips(layer, image.Rect(0, 0, w, h), g)
+		paintGradientStops(layer, image.Rect(0, 0, w, h), g)
 		if gradientLayerCount >= gradientCacheMax {
 			clear(gradientLayers)
 			gradientLayerCount = 0
@@ -249,6 +286,13 @@ func drawGradient(dst canvas.Surface, r image.Rectangle, g *Gradient) {
 }
 
 // paintGradientStrips fills r with a linear gradient by painting per-pixel strips.
+func gradientPaintKey(g Gradient) string {
+	if len(g.Stops) == 0 {
+		return fmt.Sprintf("2|%d|%d|%d|%d|%d|%d|%d|%d|%s", g.Start.R, g.Start.G, g.Start.B, g.Start.A, g.End.R, g.End.G, g.End.B, g.End.A, g.Direction)
+	}
+	return fmt.Sprintf("m|%s|%.17g", gradientStopsKey(normalizeGradientStops(g.Stops)), normalizeGradientAngle(g.Angle))
+}
+
 func paintGradientStrips(dst canvas.Surface, r image.Rectangle, g *Gradient) {
 	if g.Direction == "horizontal" {
 		for i := 0; i < r.Dx(); i++ {
@@ -262,6 +306,139 @@ func paintGradientStrips(dst canvas.Surface, r image.Rectangle, g *Gradient) {
 		t := float64(j) / float64(intMax(1, r.Dy()-1))
 		y := r.Min.Y + j
 		dst.FillRect(image.Rect(r.Min.X, y, r.Max.X, y+1), LerpColor(g.Start, g.End, t))
+	}
+}
+
+func normalizeGradientAngle(a float64) float64 {
+	if math.IsNaN(a) || math.IsInf(a, 0) {
+		return 180
+	}
+	a = math.Mod(a, 360)
+	if a < 0 {
+		a += 360
+	}
+	return a
+}
+
+func normalizeGradientStops(stops []GradientStop) []GradientStop {
+	out := make([]GradientStop, len(stops))
+	copy(out, stops)
+	for i := range out {
+		if out[i].Offset < 0 {
+			out[i].Offset = 0
+		}
+		if out[i].Offset > 1 {
+			out[i].Offset = 1
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		return out[i].Offset < out[j].Offset
+	})
+	return out
+}
+
+func gradientStopColor(stops []GradientStop, t float64) color.RGBA {
+	ns := normalizeGradientStops(stops)
+	n := len(ns)
+	if n == 0 {
+		return color.RGBA{}
+	}
+	if n == 1 {
+		return ns[0].Color
+	}
+	if t < 0 {
+		t = 0
+	}
+	if t > 1 {
+		t = 1
+	}
+	// before first stop
+	if t <= ns[0].Offset {
+		if t < ns[0].Offset {
+			return ns[0].Color
+		}
+		// t == first offset: later stop among duplicates at first offset
+		j := 0
+		for j+1 < n && ns[j+1].Offset == ns[0].Offset {
+			j++
+		}
+		return ns[j].Color
+	}
+	// after last stop
+	if t >= ns[n-1].Offset {
+		return ns[n-1].Color
+	}
+	// largest index with offset <= t
+	i := 0
+	for i+1 < n && ns[i+1].Offset <= t {
+		i++
+	}
+	if i >= n-1 {
+		return ns[n-1].Color
+	}
+	o0 := ns[i].Offset
+	o1 := ns[i+1].Offset
+	if o1 <= o0 {
+		return ns[i+1].Color
+	}
+	local := (t - o0) / (o1 - o0)
+	a := ns[i].Color
+	b := ns[i+1].Color
+	return color.RGBA{
+		R: uint8(math.Round(float64(a.R)*(1-local) + float64(b.R)*local)),
+		G: uint8(math.Round(float64(a.G)*(1-local) + float64(b.G)*local)),
+		B: uint8(math.Round(float64(a.B)*(1-local) + float64(b.B)*local)),
+		A: uint8(math.Round(float64(a.A)*(1-local) + float64(b.A)*local)),
+	}
+}
+
+func gradientStopsKey(stops []GradientStop) string {
+	ns := normalizeGradientStops(stops)
+	var b strings.Builder
+	for _, s := range ns {
+		fmt.Fprintf(&b, "%.17g|%d|%d|%d|%d;", s.Offset, s.Color.R, s.Color.G, s.Color.B, s.Color.A)
+	}
+	return b.String()
+}
+
+func paintGradientStops(dst canvas.Surface, r image.Rectangle, g *Gradient) {
+	w, h := r.Dx(), r.Dy()
+	if w <= 0 || h <= 0 || g == nil {
+		return
+	}
+	angle := normalizeGradientAngle(g.Angle)
+	rad := angle * math.Pi / 180
+	sin := math.Sin(rad)
+	cos := math.Cos(rad)
+	L := math.Abs(float64(w)*sin) + math.Abs(float64(h)*cos)
+	if L == 0 {
+		// degenerate; fill first colour
+		col := color.RGBA{}
+		if len(g.Stops) > 0 {
+			col = normalizeGradientStops(g.Stops)[0].Color
+		}
+		dst.FillRect(r, col)
+		return
+	}
+	halfL := L / 2
+	cx := float64(w) / 2
+	cy := float64(h) / 2
+	stops := normalizeGradientStops(g.Stops)
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			px := float64(x) + 0.5
+			py := float64(y) + 0.5
+			q := (px-cx)*sin + (py-cy)*(-cos)
+			t := (q + halfL) / L
+			if t < 0 {
+				t = 0
+			}
+			if t > 1 {
+				t = 1
+			}
+			col := gradientStopColor(stops, t)
+			dst.FillRect(image.Rect(r.Min.X+x, r.Min.Y+y, r.Min.X+x+1, r.Min.Y+y+1), col)
+		}
 	}
 }
 

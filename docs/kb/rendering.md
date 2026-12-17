@@ -71,6 +71,34 @@ hand-drawing glyphs: the render layer already handles faces, weights, scaling, a
 
 Single-line text bugs are fixed at the seam: `canvas.SingleLine` maps newlines to spaces rune for rune in every draw and measure path, and `TextInput.chromeWidth` owns the chrome width. When a symptom recurs across widgets, fix the shared primitive whose contract is broken, with a test at that layer, never per widget.
 
+## Gradients
+
+`render.Gradient` paints a linear gradient. The two-stop shorthand uses
+`Start`, `End` and `Direction` ("vertical" default, "horizontal") and is
+painted strip by strip exactly as before.
+
+Multi-stop angled gradients use `Stops []GradientStop` and `Angle` (degrees,
+CSS convention: 0 = to top, 90 = to right, 180 = to bottom). When `Stops` is
+set, `Start`, `End`, `Direction` and the style's
+`GradientStartToken`/`GradientEndToken` have no effect. Each `GradientStop`
+has an `Offset` in [0, 1] and a `Color`.
+
+Edge cases:
+
+- One stop fills the whole area with that stop's colour.
+- Offsets are clamped to [0, 1], then the stops are stably sorted by offset
+  on a copy; the caller's slice is never changed, so out-of-order stops render
+  as if sorted.
+- Two stops at the same offset make a hard edge: positions before it take the
+  earlier stop's side, positions at or after it the later stop's side.
+- Before the first stop the first colour; after the last stop the last colour.
+- The angle is normalised into [0, 360) with `math.Mod` (a negative result
+  plus 360), so -90 paints as 270 and 450 as 90; NaN or an infinity paints
+  as 180.
+
+The rasterised layer is cached on size, the normalised stops and the
+normalised angle, keyed per backend as other gradient layers are.
+
 ## The surface cache
 
 Painting a widget's background and border every frame would be wasteful, so the render
