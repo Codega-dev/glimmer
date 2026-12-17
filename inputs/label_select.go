@@ -118,13 +118,15 @@ func (l *Label) selectionRange() (int, int) {
 // caretFromAbsPoint converts an absolute screen point into a rune index in
 // selectableText, routing a wrapping label through its display lines (there is
 // no single text row to map X against) and everything else through
-// caretFromAbsX.
+// caretFromAbsX. The wrapping branch divides Y by wrapLineHeight's spaced line
+// height, so a click maps to the band the wrapped draw actually paints.
 func (l *Label) caretFromAbsPoint(absX, absY int) int {
 	if !l.wrapActive() {
 		return l.caretFromAbsX(absX)
 	}
 	st := l.themedStyle()
-	lineH, measure, offsets := l.lineMetrics()
+	_, measure, offsets := l.lineMetrics()
+	lineH, _ := l.wrapLineHeight()
 	if lineH <= 0 {
 		return 0
 	}

@@ -213,9 +213,12 @@ func caretLineCol(starts []int, lines []string, cursor int) (line, col int) {
 // editing it wraps the live buffer (wrapEditLines) and paints the caret /
 // select-all highlight on the correct line; read-only it paints the
 // click-drag selection highlight, which Draw's single-line path never reaches
-// because wrapActive short-circuits to here.
+// because wrapActive short-circuits to here. Lines sit at wrapLineHeight's
+// spaced height; a line's glyphs start lead below its top, so spacing widens
+// the band without dragging the baseline down with it.
 func (l *Label) drawWrapped(layer canvas.Surface, st *render.Style) {
-	lineH, measure, offsets := l.lineMetrics()
+	natural, measure, offsets := l.lineMetrics()
+	lineH, lead := l.wrapLineHeight()
 	innerW := l.wrapInnerW(st)
 	lines, starts := l.wrapLayoutLines(innerW, measure, offsets)
 	col := l.resolvedTextColor(st)
@@ -223,10 +226,11 @@ func (l *Label) drawWrapped(layer canvas.Surface, st *render.Style) {
 	// Baseline within each line, scaled with the font: the draw helpers place
 	// the baseline at y, so a large (scaled) face needs a proportionally
 	// larger ascent or its glyph tops clip above the line box. Reduces to the
-	// UI baseline for unscaled text.
+	// UI baseline for unscaled text. The scale reads the natural height, not
+	// the spaced lineH — the lead already centres the glyphs in the band.
 	ascent := render.UITextBaseline
-	if lineH > render.UITextHeight {
-		ascent = lineH * render.UITextBaseline / render.UITextHeight
+	if natural > render.UITextHeight {
+		ascent = natural * render.UITextBaseline / render.UITextHeight
 	}
 	selA, selB := 0, 0
 	if l.Selectable && !l.editing {
@@ -246,7 +250,7 @@ func (l *Label) drawWrapped(layer canvas.Surface, st *render.Style) {
 		if selA < selB {
 			l.drawWrapSelectionLine(layer, ln, starts[i], x, lineTop, lineH, measure, selA, selB)
 		}
-		y := lineTop + ascent
+		y := lineTop + lead + ascent
 		if attr != nil {
 			render.DrawRichStyledText(layer, ln, x, y, col, render.EnsureAttrDefaults(*attr))
 		} else {
