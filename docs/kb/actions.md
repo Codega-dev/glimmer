@@ -77,11 +77,14 @@ lets a command line end in free text.
 ## Bindings
 
 A `Chord` (`Key core.Key`, `Mods core.Modifiers`) names one shortcut;
-`String()` gives display text such as `Ctrl+Shift+S`. `Bind(c, id)` maps one
-chord to one action id (rebinding replaces), `Unbind(c)` drops it,
-`ChordFor(id)` reads it back, and `HandleKey(ev, from)` runs the bound
-action with no arguments when it resolves from `from` and has no required
-parameter, reporting whether it did.
+`String()` gives display text such as `Ctrl+Shift+S`. A chord may use
+`core.ModPrimary` to mean the platform's primary key — Cmd on a Mac, Ctrl
+elsewhere — while an exact chord wins over a `ModPrimary` match. `Bind(c, id)`
+maps one chord to one action id (rebinding replaces), `Unbind(c)` drops it,
+`ChordFor(id)` reads it back, `Bound(key, mods)` reports whether a chord is
+bound whether or not its action would run now, and `HandleKey(ev, from)` runs
+the bound action with no arguments when it resolves from `from` and has no
+required parameter, reporting whether it did.
 
 ## Threading
 
