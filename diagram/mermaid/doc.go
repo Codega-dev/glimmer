@@ -72,6 +72,15 @@
 // that `}`. Its lexer is a jison rule table (class_lex.go) in the same scanner,
 // and its grammar wants a line break between statements.
 //
+// The sequence diagram's statement kinds are participant, create, destroy,
+// message, note, activate, deactivate, autonumber, links, link, properties,
+// details, title, accTitle, accDescr, subgraph (the header of a fragment or a
+// box), branch (an else, and or option line) and subgraph-end; its lexer is a
+// jison rule table (sequence_lex.go) in the same scanner, a statement ends with
+// a line break or a `;`, and `#` starts a comment. A fragment's key and a box's
+// id are the Group of what they hold; docs/kb/diagrams/sequence.md has the refs
+// and the model.
+//
 // A statement's Group is the subgraph whose body holds it; a subgraph-end
 // line counts as inside its own body. An id that is also a subgraph's is the
 // group: its refs say group:ID.

@@ -1,0 +1,94 @@
+{
+ "ok": true,
+ "type": "sequence",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "actors": [
+  {
+   "id": "Alice",
+   "name": "Alice",
+   "description": "Alice",
+   "wrap": false,
+   "type": "participant",
+   "box": null,
+   "links": {},
+   "properties": {}
+  },
+  {
+   "id": "Bob",
+   "name": "Bob",
+   "description": "Bob",
+   "wrap": false,
+   "type": "participant",
+   "box": null,
+   "links": {},
+   "properties": {}
+  }
+ ],
+ "boxes": [],
+ "messages": [
+  {
+   "type": 3,
+   "from": "Alice",
+   "to": "Bob",
+   "message": "Cross message",
+   "wrap": false,
+   "activate": true,
+   "placement": null,
+   "central": 61
+  },
+  {
+   "type": 59,
+   "from": "Bob",
+   "to": null,
+   "message": "",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 60,
+   "from": "Alice",
+   "to": null,
+   "message": "",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 4,
+   "from": "Alice",
+   "to": "Bob",
+   "message": "Dotted cross message",
+   "wrap": false,
+   "activate": true,
+   "placement": null,
+   "central": 61
+  },
+  {
+   "type": 59,
+   "from": "Bob",
+   "to": null,
+   "message": "",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 60,
+   "from": "Alice",
+   "to": null,
+   "message": "",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  }
+ ],
+ "created": [],
+ "destroyed": []
+}

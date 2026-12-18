@@ -1,0 +1,114 @@
+{
+ "ok": true,
+ "type": "sequence",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "actors": [
+  {
+   "id": "Bob",
+   "name": "Bob",
+   "description": "Bob",
+   "wrap": false,
+   "type": "actor",
+   "box": null,
+   "links": {},
+   "properties": {}
+  },
+  {
+   "id": "Alice",
+   "name": "Alice",
+   "description": "Alice",
+   "wrap": false,
+   "type": "actor",
+   "box": null,
+   "links": {},
+   "properties": {}
+  }
+ ],
+ "boxes": [],
+ "messages": [
+  {
+   "type": 41,
+   "from": "Bob",
+   "to": "Alice",
+   "message": "Hello Alice, how are you?",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 42,
+   "from": "Bob",
+   "to": "Alice",
+   "message": "Hello Alice, how are you?",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 44,
+   "from": "Bob",
+   "to": "Alice",
+   "message": "Hello Alice, how are you?",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 43,
+   "from": "Bob",
+   "to": "Alice",
+   "message": "Hello Alice, how are you?",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 46,
+   "from": "Bob",
+   "to": "Alice",
+   "message": "Hello Alice, how are you?",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 45,
+   "from": "Bob",
+   "to": "Alice",
+   "message": "Hello Alice, how are you?",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 47,
+   "from": "Bob",
+   "to": "Alice",
+   "message": "Hello Alice, how are you?",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 48,
+   "from": "Bob",
+   "to": "Alice",
+   "message": "Hello Alice, how are you?",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  }
+ ],
+ "created": [],
+ "destroyed": []
+}

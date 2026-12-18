@@ -65,7 +65,9 @@ func Parse(src string) *diagram.Doc {
 			cores = []core{*body}
 		}
 	}
-	if f.title != "" {
+	if f.title != "" && d.Title == "" {
+		// A kind with a title statement of its own keeps that title: in
+		// Mermaid the front matter's is set first and the body's replaces it.
 		d.Title = f.title
 	}
 	if f.hasFrontmatter {

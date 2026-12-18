@@ -1,0 +1,23 @@
+{
+ "ok": true,
+ "type": "sequence",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "actors": [
+  {
+   "id": "A",
+   "name": "A",
+   "description": "A",
+   "wrap": false,
+   "type": "participant",
+   "box": null,
+   "links": {},
+   "properties": {}
+  }
+ ],
+ "boxes": [],
+ "messages": [],
+ "created": [],
+ "destroyed": []
+}

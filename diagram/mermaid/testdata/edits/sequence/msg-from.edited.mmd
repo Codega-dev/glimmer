@@ -1,0 +1,16 @@
+sequenceDiagram
+    title Order flow
+    participant C as Customer
+    participant S as Shop
+    actor W as Warehouse
+    C->>S: Place order
+    activate S
+    S-->>C: Confirmation
+    alt in stock
+        S->>W: Pick items
+        W-->>S: Packed
+    else out of stock
+        W-->>C: Sorry
+    end
+    Note over C,S: Thanks
+    deactivate S

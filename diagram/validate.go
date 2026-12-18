@@ -50,6 +50,9 @@ func (d *Doc) Validate() error {
 	if d.Graph != nil {
 		errs = append(errs, d.Graph.validate()...)
 	}
+	if d.Sequence != nil {
+		errs = append(errs, d.Sequence.validate()...)
+	}
 
 	if len(d.ClassOrder) != len(d.Classes) {
 		add("ClassOrder has %d names, Classes has %d", len(d.ClassOrder), len(d.Classes))

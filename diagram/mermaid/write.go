@@ -343,7 +343,7 @@ func (w *writer) indentFor(g string) string {
 	stmts := w.src.Stmts
 	content := func(st diagram.Stmt) bool {
 		switch st.Kind {
-		case kindBlank, kindComment, kindGlimmer, kindFrontmatter, kindDirective, "header", "subgraph-end":
+		case kindBlank, kindComment, kindGlimmer, kindFrontmatter, kindDirective, "header", "subgraph-end", "branch":
 			return false
 		}
 		return true

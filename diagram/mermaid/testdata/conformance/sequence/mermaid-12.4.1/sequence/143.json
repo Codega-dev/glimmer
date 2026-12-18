@@ -1,0 +1,53 @@
+{
+ "ok": true,
+ "type": "sequence",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "actors": [
+  {
+   "id": "lead-actor",
+   "name": "lead-actor",
+   "description": "lead-actor",
+   "wrap": false,
+   "type": "database",
+   "box": null,
+   "links": {},
+   "properties": {}
+  },
+  {
+   "id": "order-svc",
+   "name": "order-svc",
+   "description": "order-svc",
+   "wrap": false,
+   "type": "queue",
+   "box": null,
+   "links": {},
+   "properties": {}
+  },
+  {
+   "id": "kebab-case",
+   "name": "kebab-case",
+   "description": "Kebab-Cased",
+   "wrap": false,
+   "type": "control",
+   "box": null,
+   "links": {},
+   "properties": {}
+  },
+  {
+   "id": "web-ui",
+   "name": "web-ui",
+   "description": "Web UI",
+   "wrap": false,
+   "type": "entity",
+   "box": null,
+   "links": {},
+   "properties": {}
+  }
+ ],
+ "boxes": [],
+ "messages": [],
+ "created": [],
+ "destroyed": []
+}

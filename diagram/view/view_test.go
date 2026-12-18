@@ -27,6 +27,20 @@ func TestSummary(t *testing.T) {
 	if got := Summary(&diagram.Doc{Kind: diagram.KindPie}); got != "Pie chart" {
 		t.Errorf("got %q", got)
 	}
+	// A document with no Graph says what its own payload holds.
+	seq := &diagram.Doc{Kind: diagram.KindSequence, Title: "Login", Sequence: &diagram.Sequence{
+		Participants: []*diagram.Participant{{ID: "A"}, {ID: "B"}, {ID: "C"}},
+		Items: []diagram.SeqItem{
+			&diagram.SeqMessage{From: "A", To: "B"},
+			&diagram.SeqFragment{Kind: diagram.FragLoop, Items: []diagram.SeqItem{&diagram.SeqMessage{From: "B", To: "C"}}},
+		},
+	}}
+	if got, want := Summary(seq), "Login. Sequence diagram, 3 participants, 2 messages"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+	if got := Summary(&diagram.Doc{Kind: diagram.KindSequence, Sequence: &diagram.Sequence{}}); got != "Sequence diagram, 0 participants, 0 messages" {
+		t.Errorf("got %q", got)
+	}
 	if Summary(nil) != "" {
 		t.Errorf("nil doc must summarise to nothing")
 	}
@@ -73,7 +87,15 @@ func TestBuild(t *testing.T) {
 // undrawnSamples is a body for every kind the Mermaid codec reads that the view
 // has no drawing for; a kind that gets a drawing leaves the check, and a kind
 // that gets a reader needs a sample here.
-var undrawnSamples = map[diagram.Kind]string{}
+var undrawnSamples = map[diagram.Kind]string{
+	diagram.KindSequence: "sequenceDiagram\n    participant A\n    participant B\n    A->>B: hello\n",
+}
+
+// undrawnSummary is what the summary of a sample says it holds, for the kinds
+// that are not a graph; the rest hold two nodes and one edge.
+var undrawnSummary = map[diagram.Kind]string{
+	diagram.KindSequence: "2 participants, 1 message",
+}
 
 // TestBuild_ReadButUndrawnKinds: a kind the codec reads and the view does not
 // draw is not drawn: Draws says so, so a host shows the source, and Build gives
@@ -97,7 +119,11 @@ func TestBuild_ReadButUndrawnKinds(t *testing.T) {
 			t.Fatalf("%s sample reads as %s with raw %v", k, d.Kind, d.Raw)
 		}
 		note, ok := Build(d, nil).(*inputs.Label)
-		if !ok || note.Text != Summary(d) || !strings.Contains(note.Text, "2 nodes, 1 edge") {
+		want := "2 nodes, 1 edge"
+		if w, ok := undrawnSummary[k]; ok {
+			want = w
+		}
+		if !ok || note.Text != Summary(d) || !strings.Contains(note.Text, want) {
 			t.Errorf("%s: fallback %+v, want its summary", k, note)
 		}
 	}

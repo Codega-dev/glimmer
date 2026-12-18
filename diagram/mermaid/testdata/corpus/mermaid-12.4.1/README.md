@@ -47,4 +47,12 @@ note, in the text of a `note for`, and straight after `note`). Mermaid 12.4.1 re
 them (the ones straight after `note`, which the spec lists as errors); `TestClassCorpus_Raw` reads each fixture's `ok` and
 requires a raw statement for those and none for the others.
 
+`sequence/` holds 181 distinct inputs in the order of `sequence/index.tsv`: the 38 `mermaid-example`
+fences of `packages/mermaid/src/docs/syntax/sequenceDiagram.md`, and the string arguments of the specs
+under `packages/mermaid/src/diagrams/sequence/` (`sequenceDiagram.spec.js`, 128 inputs, and the
+participant-keyword and band specs, 15). An argument built from other values is kept when every value is
+a `const` string of the enclosing function, and the three cases of `keywordActors.spec.ts` that loop over
+a name are kept once per name. Seven are invalid in Mermaid 12.4.1 (`055`, `078`, `144`, `145`, `146`,
+`157`, `158`); `seqRejects` in `sequence_test.go` lists them. No input is accepted and left raw.
+
 The other kinds add their own folders beside `flowchart/`.

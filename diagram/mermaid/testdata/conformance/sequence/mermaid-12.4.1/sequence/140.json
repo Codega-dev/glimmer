@@ -1,0 +1,114 @@
+{
+ "ok": true,
+ "type": "sequence",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "actors": [
+  {
+   "id": "Alice",
+   "name": "Alice",
+   "description": "Alice",
+   "wrap": false,
+   "type": "database",
+   "box": null,
+   "links": {},
+   "properties": {}
+  },
+  {
+   "id": "Bob",
+   "name": "Bob",
+   "description": "Bob",
+   "wrap": false,
+   "type": "database",
+   "box": null,
+   "links": {},
+   "properties": {}
+  },
+  {
+   "id": "Carl",
+   "name": "Carl",
+   "description": "Carl",
+   "wrap": false,
+   "type": "database",
+   "box": null,
+   "links": {},
+   "properties": {}
+  },
+  {
+   "id": "David",
+   "name": "David",
+   "description": "David",
+   "wrap": false,
+   "type": "database",
+   "box": null,
+   "links": {},
+   "properties": {}
+  },
+  {
+   "id": "Eve",
+   "name": "Eve",
+   "description": "Eve",
+   "wrap": false,
+   "type": "database",
+   "box": null,
+   "links": {},
+   "properties": {}
+  },
+  {
+   "id": "Favela",
+   "name": "Favela",
+   "description": "Favela",
+   "wrap": false,
+   "type": "database",
+   "box": null,
+   "links": {},
+   "properties": {}
+  }
+ ],
+ "boxes": [],
+ "messages": [
+  {
+   "type": 0,
+   "from": "Bob",
+   "to": "Alice",
+   "message": "Hi Alice",
+   "wrap": false,
+   "activate": true,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 17,
+   "from": "Alice",
+   "to": null,
+   "message": "",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 0,
+   "from": "Alice",
+   "to": "Bob",
+   "message": "Hi Bob",
+   "wrap": false,
+   "activate": true,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 17,
+   "from": "Bob",
+   "to": null,
+   "message": "",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  }
+ ],
+ "created": [],
+ "destroyed": []
+}

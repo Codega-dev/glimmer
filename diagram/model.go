@@ -302,10 +302,6 @@ type MindData struct{}
 // of a nested block, and space blocks. Fields arrive with the block step.
 type BlockData struct{}
 
-// Sequence is the sequence-diagram payload: its own model, not a Graph.
-// Fields arrive with the sequence step.
-type Sequence struct{}
-
 // Pie is the pie-chart payload. Fields arrive with the pie step.
 type Pie struct{}
 

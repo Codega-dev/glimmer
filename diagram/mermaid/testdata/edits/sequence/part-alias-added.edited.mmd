@@ -1,0 +1,22 @@
+sequenceDiagram
+    participant A as Alice
+    participant B
+    loop every minute
+        A->>B: ping
+        opt reply wanted
+            B-->>A: pong
+        end
+    end
+    par first
+        A->>B: one
+    and second
+        B->>A: two
+    end
+    critical connect
+        A->>B: open
+    option timeout
+        A->>B: retry
+    end
+    rect rgb(191, 223, 255)
+        A->>B: tinted
+    end

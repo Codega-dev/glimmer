@@ -41,6 +41,10 @@ A `GraphData` holds `Nodes`, `Edges` and `Groups` in declaration order. A node h
 ids, labels, a `LineKind`, a `Marker` at each end and an architecture `Side`.
 A group nests through `Parent` and has a `GroupRole`.
 
+`Sequence` is the first payload that is not a graph: participants, boxes and an ordered body
+of items (messages, notes, activations, autonumbers, create and destroy, and fragments that
+hold their own items); it is deep-copied by `Doc.Clone` and checked by `Doc.Validate`.
+
 The payloads are filled in as each kind arrives. `EntityData` is the first with
 content: an entity's attributes (`EntityAttribute`: type, name, keys, comment), in
 the order the source gives them. The entity relationship cardinalities are
@@ -141,6 +145,9 @@ may change. A duplicate name panics at start-up.
   mapping and the statements left raw.
 - [Entity relationship diagrams in the Mermaid codec](er.md): the ER reader and writer,
   the model mapping, subgraphs and the statements left raw.
+- [Sequence diagrams in the Mermaid codec](sequence.md): the sequence model (participants,
+  boxes, nested fragments, messages with every arrow form), the reader and writer, and what
+  Mermaid's database rejects.
 - [The entity relationship view](er-view.md): how an entity relationship diagram is
   drawn: entities as cards with aligned attribute columns, crow's-foot markers,
   identifying and non-identifying lines, subgraphs and colours.

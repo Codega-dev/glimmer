@@ -108,7 +108,8 @@ var kindNames = map[diagram.Kind]string{
 
 // Summary reads a document in one string for an assistive surface: its title,
 // accessible title and description when it has them, then its kind and, for a
-// graph, how many nodes and edges it holds ("Flowchart, 16 nodes, 21 edges").
+// graph, how many nodes and edges it holds ("Flowchart, 16 nodes, 21 edges"), for
+// a sequence diagram how many participants and messages.
 func Summary(d *diagram.Doc) string {
 	if d == nil {
 		return ""
@@ -124,8 +125,11 @@ func Summary(d *diagram.Doc) string {
 		name = "Diagram"
 	}
 	desc := name
-	if d.Graph != nil {
+	switch {
+	case d.Graph != nil:
 		desc = fmt.Sprintf("%s, %s, %s", name, plural(len(d.Graph.Nodes), "node"), plural(len(d.Graph.Edges), "edge"))
+	case d.Sequence != nil:
+		desc = fmt.Sprintf("%s, %s, %s", name, plural(len(d.Sequence.Participants), "participant"), plural(d.Sequence.MessageCount(), "message"))
 	}
 	parts = append(parts, desc)
 	return strings.Join(parts, ". ")

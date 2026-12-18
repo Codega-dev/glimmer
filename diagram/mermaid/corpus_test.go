@@ -37,7 +37,7 @@ func readFile(t *testing.T, path string) string {
 // ending turned to CRLF and the final newline cut.
 func TestCorpus_SpansCover(t *testing.T) {
 	n := 0
-	for _, dir := range []string{"wiki", "mermaid-12.4.1/flowchart", "mermaid-12.4.1/state", "mermaid-12.4.1/er"} {
+	for _, dir := range []string{"wiki", "mermaid-12.4.1/flowchart", "mermaid-12.4.1/state", "mermaid-12.4.1/er", "mermaid-12.4.1/sequence"} {
 		for _, f := range corpusFiles(t, dir) {
 			src := readFile(t, f)
 			for name, text := range map[string]string{
@@ -235,6 +235,13 @@ func TestWikiCorpus_Census(t *testing.T) {
 			}
 			continue
 		}
+		if want.kind == diagram.KindSequence {
+			// The one sequence diagram: five actors, three loops of notes and a `->` message each.
+			if d.Kind != diagram.KindSequence || len(d.Raw) != 0 || len(d.Sequence.Participants) != 5 || d.Sequence.MessageCount() != 4 {
+				t.Errorf("%s: kind %s raw %d participants %d messages %d", f, d.Kind, len(d.Raw), len(d.Sequence.Participants), d.Sequence.MessageCount())
+			}
+			continue
+		}
 		if want.kind != diagram.KindFlowchart {
 			if d.Kind != diagram.KindUnsupported || len(d.Raw) != 1 {
 				t.Errorf("%s: kind %s raw %d, want one raw body", f, d.Kind, len(d.Raw))
@@ -260,7 +267,7 @@ func TestWikiCorpus_Census(t *testing.T) {
 // panics and its source map never loses a byte, whatever the damage.
 func TestParse_TotalOnMutations(t *testing.T) {
 	var files []string
-	for _, dir := range []string{"wiki", "mermaid-12.4.1/flowchart", "mermaid-12.4.1/state", "mermaid-12.4.1/er"} {
+	for _, dir := range []string{"wiki", "mermaid-12.4.1/flowchart", "mermaid-12.4.1/state", "mermaid-12.4.1/er", "mermaid-12.4.1/sequence"} {
 		files = append(files, corpusFiles(t, dir)...)
 	}
 	r := rand.New(rand.NewSource(1))

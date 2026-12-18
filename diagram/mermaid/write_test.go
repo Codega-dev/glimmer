@@ -350,7 +350,7 @@ func TestRoundTrip_Corpus(t *testing.T) {
 		t.Fatal("mermaid codec is not registered")
 	}
 	n := 0
-	for _, dir := range []string{"wiki", "mermaid-12.4.1/flowchart", "mermaid-12.4.1/state"} {
+	for _, dir := range []string{"wiki", "mermaid-12.4.1/flowchart", "mermaid-12.4.1/state", "mermaid-12.4.1/sequence"} {
 		for _, f := range corpusFiles(t, dir) {
 			src := readFile(t, f)
 			for name, text := range map[string]string{

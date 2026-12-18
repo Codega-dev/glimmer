@@ -1,0 +1,64 @@
+{
+ "ok": true,
+ "type": "sequence",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "actors": [
+  {
+   "id": "Alice",
+   "name": "Alice",
+   "description": "Alice",
+   "wrap": false,
+   "type": "participant",
+   "box": null,
+   "links": {},
+   "properties": {}
+  },
+  {
+   "id": "Bob",
+   "name": "Bob",
+   "description": "Bob",
+   "wrap": false,
+   "type": "participant",
+   "box": null,
+   "links": {},
+   "properties": {}
+  }
+ ],
+ "boxes": [],
+ "messages": [
+  {
+   "type": 5,
+   "from": "Alice",
+   "to": "Bob",
+   "message": "Hello Bob, how are you?",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 2,
+   "from": "Alice",
+   "to": "Bob",
+   "message": "Looks",
+   "wrap": false,
+   "activate": null,
+   "placement": 2,
+   "central": null
+  },
+  {
+   "type": 2,
+   "from": "Bob",
+   "to": "Alice",
+   "message": "Looks back",
+   "wrap": false,
+   "activate": null,
+   "placement": 2,
+   "central": null
+  }
+ ],
+ "created": [],
+ "destroyed": []
+}

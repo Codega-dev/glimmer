@@ -1,0 +1,70 @@
+{
+ "ok": true,
+ "type": "sequence",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "actors": [
+  {
+   "id": "Alice",
+   "name": "Alice",
+   "description": "Alice",
+   "wrap": false,
+   "type": "participant",
+   "box": null,
+   "links": {
+    "Dashboard": "https://dashboard.contoso.com/alice",
+    "Wiki": "https://wiki.contoso.com/alice"
+   },
+   "properties": {}
+  },
+  {
+   "id": "John",
+   "name": "John",
+   "description": "John",
+   "wrap": false,
+   "type": "participant",
+   "box": null,
+   "links": {
+    "Dashboard": "https://dashboard.contoso.com/john",
+    "Wiki": "https://wiki.contoso.com/john"
+   },
+   "properties": {}
+  }
+ ],
+ "boxes": [],
+ "messages": [
+  {
+   "type": 0,
+   "from": "Alice",
+   "to": "John",
+   "message": "Hello John, how are you?",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 1,
+   "from": "John",
+   "to": "Alice",
+   "message": "Great!",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 24,
+   "from": "Alice",
+   "to": "John",
+   "message": "See you later!",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  }
+ ],
+ "created": [],
+ "destroyed": []
+}

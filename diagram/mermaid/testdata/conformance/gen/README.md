@@ -105,6 +105,25 @@ as differences:
   `diagram.ParseStyle` drops it, so the test drops it from Mermaid's side.
 - **Direction.** Mermaid reports `TB` when nothing says; the model leaves it unset.
 
+## Sequence fixtures
+
+`../sequence/<corpus dir>/<file>.json` for the 1 sequence diagram of the wiki corpus and all 181
+files of `mermaid-12.4.1/sequence` (7 rejected by Mermaid: `{"ok": false, ...}`). They hold what
+`SequenceDB` holds after parsing: `actors` (in the order they were made: id, description, type,
+wrap, the index of its box, links, properties), `boxes` (name, fill, wrap, member ids), `messages`
+(the whole list the renderer walks: arrows, notes, activations, fragment boundaries and autonumber
+statements, each with its type number, ends, text, wrap, `activate`, `placement` and
+`centralConnection`), and `created` and `destroyed` (each participant with its index in that list),
+beside the title and the accessibility text. `TestConformance_Sequence` projects the model to the same
+list (a `+` shorthand is a message and an `activate` signal, a central connection one signal per end,
+a fragment a start, its sections and an end) and compares; the only normalisation is the entity and
+quote clean-up of the other kinds, and no file differs.
+
+Mermaid asks the browser whether the first word of a `box` is a colour (`CSS.supports`). jsdom has no
+such function, and the fallback Mermaid then takes compares a colour with its own re-serialisation, which
+rejects `rgb(1,2,3)`. `gen.mjs` gives jsdom's window a `CSS.supports` that asks its style parser, which is
+what a browser does for the colours of the corpus.
+
 `gen.mjs` is deterministic: a rerun leaves every fixture of every kind byte for byte as it was.
 (The state fixtures once held the random id Mermaid gives the last region of a composite inside
 the label of a start node; the label is now renamed like the id, which changed that one field in

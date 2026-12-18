@@ -6,7 +6,7 @@
 //   npm ci && node gen.mjs
 //
 // Writes ../<kind>/<corpus dir>/<file>.json for each file Mermaid detects as
-// that kind (flowchart, state, er, class), and for each file in the kind's own corpus
+// that kind (flowchart, state, sequence, er, class), and for each file in the kind's own corpus
 // directory that Mermaid rejects (the fixture then holds the error). Output is
 // deterministic.
 import { JSDOM } from 'jsdom';
@@ -23,6 +23,20 @@ globalThis.window = dom.window;
 globalThis.document = dom.window.document;
 for (const k of ['navigator', 'DOMParser', 'Element', 'HTMLElement', 'SVGElement', 'Node']) {
   try { globalThis[k] = dom.window[k]; } catch { /* read-only in this runtime */ }
+}
+// A sequence diagram's `box` statement asks the browser whether its first word is
+// a colour (CSS.supports). jsdom has no CSS object, so Mermaid would fall to
+// another test that compares a colour with its own re-serialisation and rejects
+// `rgb(1,2,3)`; the stand-in asks jsdom's style parser, which is what a browser does.
+{
+  const probe = dom.window.document.createElement('div');
+  dom.window.CSS = {
+    supports: (prop, value) => {
+      probe.style.color = '';
+      probe.style.color = value;
+      return prop === 'color' && probe.style.color !== '';
+    },
+  };
 }
 const { default: mermaid } = await import('mermaid');
 mermaid.initialize({ startOnLoad: false });
@@ -42,6 +56,12 @@ const kinds = [
     dirs: [{ dir: 'wiki', all: false }, { dir: 'mermaid-12.4.1/state', all: true }],
     accept: (type) => type === 'stateDiagram',
     project: (d) => projectState(d),
+  },
+  {
+    kind: 'sequence',
+    dirs: [{ dir: 'wiki', all: false }, { dir: 'mermaid-12.4.1/sequence', all: true }],
+    accept: (type) => type === 'sequence',
+    project: (d) => projectSequence(d),
   },
   {
     kind: 'er',
@@ -149,6 +169,47 @@ function projectState(d) {
       note: (e.classes ?? '').includes('note-edge'),
     })),
     classes: [...db.getClasses().values()].map((c) => ({ id: c.id, styles: c.styles ?? [] })),
+  };
+}
+
+// What a sequence diagram's database holds once parsed: the participants in
+// the order they were made, the boxes, and every message of the list the
+// renderer walks (notes, activations, fragment boundaries and autonumber
+// statements are messages with a type), with the index each created and
+// destroyed participant has in it. A participant's box is the box's place in
+// the box list.
+function projectSequence(d) {
+  const db = d.db;
+  const boxes = db.getBoxes();
+  return {
+    ok: true,
+    type: d.type,
+    title: db.getDiagramTitle() ?? '',
+    accTitle: db.getAccTitle() ?? '',
+    accDescr: db.getAccDescription() ?? '',
+    actors: [...db.getActors()].map(([id, a]) => ({
+      id,
+      name: a.name,
+      description: a.description,
+      wrap: a.wrap,
+      type: a.type,
+      box: a.box ? boxes.indexOf(a.box) : null,
+      links: a.links ?? {},
+      properties: a.properties ?? {},
+    })),
+    boxes: boxes.map((b) => ({ name: b.name ?? '', wrap: b.wrap, fill: b.fill, actorKeys: b.actorKeys })),
+    messages: db.getMessages().map((m) => ({
+      type: m.type ?? null,
+      from: m.from ?? null,
+      to: m.to ?? null,
+      message: m.message ?? '',
+      wrap: m.wrap,
+      activate: m.activate ?? null,
+      placement: m.placement ?? null,
+      central: m.centralConnection ?? null,
+    })),
+    created: [...db.getCreatedActors()],
+    destroyed: [...db.getDestroyedActors()],
   };
 }
 
