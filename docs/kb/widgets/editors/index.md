@@ -164,6 +164,20 @@ the host) provides them:
   rich text), and Primary+click on a link. Ctrl caret motion
   (Ctrl+Home/End, Ctrl+Left/Right, with and without Shift) is unchanged.
 
+### macOS keys
+
+On macOS only, the editor binds the platform caret keys: Cmd+Left/Right go to
+the start/end of the visual line, Cmd+Up/Down to the top/bottom of the
+document, Option+Left/Right move by word, Option+Backspace deletes a word
+backward, and Cmd+Backspace deletes to the start of the visual line; adding
+Shift extends the selection. The standard macOS Ctrl text keys are also bound:
+Ctrl+A and Ctrl+E move to the paragraph's start and end, Ctrl+B and Ctrl+F move
+back and forward one character, Ctrl+P and Ctrl+N move up and down one line,
+Ctrl+D deletes forward, Ctrl+H deletes backward, and Ctrl+K deletes to the
+paragraph's end (joining the next block when already at the end). As in macOS,
+Cmd+Left/Right act on the visual line while Ctrl+A/Ctrl+E act on the paragraph;
+these keys are unbound off macOS.
+
 ## Toolbar and gutter
 
 `EditorToolbar` renders the active flavor's `Commands` as a row of flat icon (or
