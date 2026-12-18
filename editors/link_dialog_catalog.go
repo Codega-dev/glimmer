@@ -10,7 +10,9 @@ import (
 // only while shown, so palettes hide it and hosts open it in code with
 // Editor.OpenLinkDialog, which binds it to the editor's selection. It is
 // registered because every exported widget constructor must appear in the
-// catalog (garnish's catalog-drift rule).
+// catalog (garnish's catalog-drift rule). LinkDialog is grouped under inputs
+// by role, like Editor and OpenFileDialog, because the editors package may
+// only use the inputs palette group.
 func init() {
 	fields, features, style := dialogs.DialogCatalogFields(func(w core.Widget) *dialogs.Dialog {
 		return w.(*LinkDialog).Dialog
@@ -25,7 +27,7 @@ func init() {
 	catalog.Register(catalog.Widget{
 		Name:        "LinkDialog",
 		Summary:     "Modal that edits one markdown link: text, target with suggestions, Open and Remove. Opened by Editor.OpenLinkDialog.",
-		Category:    "dialogs",
+		Category:    "inputs",
 		Overlay:     true,
 		Constructor: "NewLinkDialog",
 		Qualifier:   "editors",
