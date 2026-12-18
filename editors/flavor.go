@@ -105,7 +105,9 @@ func (BaseFlavor) SoftWrap() bool                                       { return
 func (BaseFlavor) SupportsFonts() bool                                  { return false }
 
 // KeyBinding is a single (Key, Modifiers) → action mapping. Run returns
-// true to mark the key as handled and stop further dispatch.
+// true to mark the key as handled and stop further dispatch. Mods may hold
+// core.ModPrimary to mean the platform's primary modifier (Cmd on macOS,
+// Ctrl elsewhere).
 type KeyBinding struct {
 	Key  core.Key
 	Mods core.Modifiers
@@ -121,7 +123,7 @@ type Keymap []KeyBinding
 // if a binding's Run callback ran and reported it handled the event.
 func (k Keymap) Match(key core.Key, mods core.Modifiers, e *Editor) bool {
 	for _, b := range k {
-		if b.Key == key && b.Mods == mods {
+		if b.Key == key && mods.Matches(b.Mods) {
 			if b.Run != nil && b.Run(e) {
 				return true
 			}

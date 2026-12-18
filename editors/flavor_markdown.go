@@ -215,11 +215,12 @@ func (MarkdownFlavor) Commands() []Command {
 }
 
 // Keymap binds the inline marks to their conventional shortcuts plus list
-// indent/outdent. Strike takes Ctrl+Shift+X: Ctrl+Shift+S is already
+// indent/outdent. Strike takes Primary+Shift+X: Primary+Shift+S is already
 // the host's save-all, so X-for-cross-out avoids the collision. Block
 // headings and list toggles deliberately have no shortcuts — they're rare
 // enough that the toolbar buttons are sufficient and avoid colliding with
-// the editor's default navigation bindings.
+// the editor's default navigation bindings. Primary is Cmd on a Mac and
+// Ctrl elsewhere.
 //
 // Tab / Shift+Tab nest / un-nest a list item (the sub-bullet gesture). They
 // return false when the caret isn't in an indentable list item, so the key
@@ -227,10 +228,10 @@ func (MarkdownFlavor) Commands() []Command {
 // it in the editor.
 func (MarkdownFlavor) Keymap() Keymap {
 	return Keymap{
-		{Key: core.KeyB, Mods: core.ModCtrl, Run: func(e *Editor) bool { e.ToggleMark("bold"); return true }},
-		{Key: core.KeyI, Mods: core.ModCtrl, Run: func(e *Editor) bool { e.ToggleMark("italic"); return true }},
-		{Key: core.KeyE, Mods: core.ModCtrl, Run: func(e *Editor) bool { e.ToggleMark("code"); return true }},
-		{Key: core.KeyX, Mods: core.ModCtrl | core.ModShift, Run: func(e *Editor) bool { e.ToggleMark("strike"); return true }},
+		{Key: core.KeyB, Mods: core.ModPrimary, Run: func(e *Editor) bool { e.ToggleMark("bold"); return true }},
+		{Key: core.KeyI, Mods: core.ModPrimary, Run: func(e *Editor) bool { e.ToggleMark("italic"); return true }},
+		{Key: core.KeyE, Mods: core.ModPrimary, Run: func(e *Editor) bool { e.ToggleMark("code"); return true }},
+		{Key: core.KeyX, Mods: core.ModPrimary | core.ModShift, Run: func(e *Editor) bool { e.ToggleMark("strike"); return true }},
 		{Key: core.KeyTab, Run: (*Editor).indentListItemAtCaret},
 		{Key: core.KeyTab, Mods: core.ModShift, Run: (*Editor).outdentListItemAtCaret},
 	}
