@@ -10,6 +10,15 @@ import (
 	"github.com/ricochet2200/glimmer/theme"
 )
 
+// prefixCompleter is an optional Flavor extension for flavors whose
+// completion prefix is not an identifier. completionPrefix reports the prefix
+// to replace on accept; ok=false means the caret is not somewhere this flavor
+// completes, so the editor hides the popup rather than falling back to
+// identifier completion.
+type prefixCompleter interface {
+	completionPrefix(root Node, pos Position) (string, bool)
+}
+
 // completionState tracks the live completion popup. Owned by Editor and
 // reset every time the popup hides. Intentionally not a widget — the
 // editor paints it inside its own Draw layer and routes keys to it
@@ -89,10 +98,20 @@ func (e *Editor) refreshCompletion(force bool) {
 		e.hideCompletion()
 		return
 	}
-	prefix := e.completionPrefixAtCaret()
-	if !force && len(prefix) < 2 && !e.completionDotTriggerAtCaret() {
-		e.hideCompletion()
-		return
+	var prefix string
+	if pc, ok := e.Flavor.(prefixCompleter); ok {
+		var inPrefix bool
+		prefix, inPrefix = pc.completionPrefix(e.Doc, e.Selection.Focus)
+		if !inPrefix {
+			e.hideCompletion()
+			return
+		}
+	} else {
+		prefix = e.completionPrefixAtCaret()
+		if !force && len(prefix) < 2 && !e.completionDotTriggerAtCaret() {
+			e.hideCompletion()
+			return
+		}
 	}
 	items := completer.Complete(context.Background(), e.Doc, e.Selection.Focus)
 	if len(items) == 0 {
