@@ -8,6 +8,9 @@
 package layoutshots
 
 import (
+	"image"
+	"image/color"
+
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/inputs"
 	"github.com/ricochet2200/glimmer/layout"
@@ -87,6 +90,9 @@ func All() []Shot {
 		shotBreakpointXs(),
 		shotBreakpointMd(),
 		shotBreakpointXl(),
+
+		// LayoutStack (stack — children overlap in one area, each placed by alignment)
+		shotLayoutStackHero(),
 	}
 }
 
@@ -887,6 +893,55 @@ func itoa(i int) string {
 		buf[n] = '-'
 	}
 	return string(buf[n:])
+}
+
+// ── LayoutStack (stack — children overlap in one area, each placed by alignment) ─────────────────────
+
+func shotLayoutStackHero() Shot {
+	return Shot{
+		Name: "layout-stack-hero", W: 400, H: 300,
+		Desc: "Stack layout with children aligned by StackAlignH/StackAlignV: stretched photo, scrim, centered label, chip at end",
+		Make: func() core.Widget {
+			// Build a simple striped image for the photo stand-in.
+			// 200x200 with vertical black/white stripes.
+			stripes := image.NewRGBA(image.Rect(0, 0, 200, 200))
+			for y := 0; y < 200; y++ {
+				for x := 0; x < 200; x++ {
+					if (x/20+y/20)%2 == 0 {
+						stripes.Set(x, y, color.RGBA{255, 255, 255, 255})
+					} else {
+						stripes.Set(x, y, color.RGBA{0, 0, 0, 255})
+					}
+				}
+			}
+			photo := inputs.NewImage("photo", stripes)
+			photo.Base().SetStackAlignH(core.StackAlignStretch)
+			photo.Base().SetStackAlignV(core.StackAlignStretch)
+
+			scrim := inputs.NewContainer("scrim")
+			scrim.Base().Inert = true
+			scrim.Base().SetStackAlignH(core.StackAlignStretch)
+			scrim.Base().SetStackAlignV(core.StackAlignStretch)
+			scrim.Fill = theme.ColorValue{Literal: theme.Active().Tokens.Scrim}
+
+			label := inputs.NewLabel("title", "Welcome")
+			label.Typography = theme.UITextStyleTitle
+			label.Base().SetStackAlignH(core.StackAlignCenter)
+			label.Base().SetStackAlignV(core.StackAlignCenter)
+
+			chip := inputs.NewChip("action", "Save")
+			chip.Base().SetStackAlignH(core.StackAlignEnd)
+			chip.Base().SetStackAlignV(core.StackAlignEnd)
+
+			c := inputs.NewContainer("stack-hero")
+			c.SetLayout(layout.NewStackLayout())
+			c.AddChild(photo)
+			c.AddChild(scrim)
+			c.AddChild(label)
+			c.AddChild(chip)
+			return c
+		},
+	}
 }
 
 // label is unused in the shot set above but exposed because the helper

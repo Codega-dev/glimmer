@@ -118,11 +118,17 @@ func (f MarkdownFlavor) EmbedFactory(kind string, attrs map[string]any) EmbedRen
 
 // Commands populates the editor toolbar with the formatting affordances
 // markdown supports natively: inline marks (bold, italic, strike, code),
-// block headings (H1–H3), and the two list kinds (bullet, ordered). Each
-// block headings (H1–H3), and the two list kinds (bullet, ordered). Each
-// command toggles the underlying mark/attr — re-applying clears it. The
-// IsActive hook on the inline marks lets the toolbar highlight them
-// when the caret sits inside marked text.
+// block headings (H1–H3), the two list kinds (bullet, ordered), the
+// checkbox task item, the quote / code-block / horizontal-rule block
+// toggles, and image / table inserts. Each command toggles the underlying
+// mark/attr — re-applying clears it. The IsActive hook on the inline marks
+// lets the toolbar highlight them when the caret sits inside marked text.
+//
+// The block group (Quote, Code block, Horizontal rule) undoes itself on a
+// second click: each toggle lifts / removes the construct it created, so a
+// second press returns the caret to where it started. Block types have no
+// key chords — typing markdown (the Space and Enter triggers) is the
+// keyboard path.
 //
 // Inline marks use Material icons (Bold / Italic / Strike / Code) so they read
 // at toolbar density; block-level toggles fall back to short text
@@ -200,7 +206,25 @@ func (MarkdownFlavor) Commands() []Command {
 			Apply:    func(e *Editor) { e.InsertCheckboxBlock() },
 			IsActive: func(e *Editor) bool { return isCheckboxBlockAtCaret(e) },
 		},
+		{
+			Label:    "Quote",
+			Icon:     theme.IconFormatQuote,
+			Apply:    func(e *Editor) { e.ToggleBlockquote() },
+			IsActive: blockquoteActiveAtCaret,
+		},
+		{
+			Label:    "Code block",
+			Icon:     theme.IconDataObject,
+			Apply:    func(e *Editor) { e.ToggleCodeBlock() },
+			IsActive: codeBlockActiveAtCaret,
+		},
 		{Separator: true},
+		{
+			Label:    "Horizontal rule",
+			Icon:     theme.IconHorizontalRule,
+			Apply:    func(e *Editor) { e.ToggleRule() },
+			IsActive: ruleAfterCaretBlock,
+		},
 		{
 			Label: "Image",
 			Icon:  theme.IconImage,
@@ -215,12 +239,16 @@ func (MarkdownFlavor) Commands() []Command {
 }
 
 // Keymap binds the inline marks to their conventional shortcuts plus list
-// indent/outdent. Strike takes Primary+Shift+X: Primary+Shift+S is already
-// the host's save-all, so X-for-cross-out avoids the collision. Block
-// headings and list toggles deliberately have no shortcuts — they're rare
-// enough that the toolbar buttons are sufficient and avoid colliding with
-// the editor's default navigation bindings. Primary is Cmd on a Mac and
-// Ctrl elsewhere.
+// indent/outdent. Block types (headings, lists, quotes, task items) are
+// reached by typing markdown — the Space triggers documented on
+// OnTextInput — and deliberately have no chords. The first binding reverts
+// a shortcut that just fired: Backspace while its arm is valid undoes the
+// conversion instead of deleting; its false return lets the default
+// Backspace run for every other case. Enter runs the Enter triggers
+// documented on OnTextInput, falling through to the default Enter when they
+// do not fire. Strike takes Primary+Shift+X: Primary+Shift+S is already the
+// host's save-all, so X-for-cross-out avoids the collision. Primary is Cmd
+// on a Mac and Ctrl elsewhere.
 //
 // Tab / Shift+Tab nest / un-nest a list item (the sub-bullet gesture). They
 // return false when the caret isn't in an indentable list item, so the key
@@ -228,6 +256,8 @@ func (MarkdownFlavor) Commands() []Command {
 // it in the editor.
 func (MarkdownFlavor) Keymap() Keymap {
 	return Keymap{
+		{Key: core.KeyBackspace, Run: (*Editor).revertArmedShortcut},
+		{Key: core.KeyEnter, Run: (*Editor).applyEnterShortcut},
 		{Key: core.KeyB, Mods: core.ModPrimary, Run: func(e *Editor) bool { e.ToggleMark("bold"); return true }},
 		{Key: core.KeyI, Mods: core.ModPrimary, Run: func(e *Editor) bool { e.ToggleMark("italic"); return true }},
 		{Key: core.KeyE, Mods: core.ModPrimary, Run: func(e *Editor) bool { e.ToggleMark("code"); return true }},
@@ -235,6 +265,38 @@ func (MarkdownFlavor) Keymap() Keymap {
 		{Key: core.KeyTab, Run: (*Editor).indentListItemAtCaret},
 		{Key: core.KeyTab, Mods: core.ModShift, Run: (*Editor).outdentListItemAtCaret},
 	}
+}
+
+// OnTextInput turns the Space key into markdown block shortcuts: a Space
+// completing a block trigger typed at the start of a paragraph's first
+// (non-code) leaf converts the block instead of inserting the literal
+// space. The triggers and the parents they fire under:
+//
+//   - "#" through "######" then Space: heading level 1–6; parent is the
+//     document, a blockquote, or a list item.
+//   - "-" or "*" then Space: bullet list item; parent is the document or
+//     a blockquote.
+//   - one to nine digits then "." then Space: ordered list item; parent is
+//     the document or a blockquote. A new list starts at the typed
+//     number; one joined from directly above keeps that list's start.
+//   - ">" then Space: blockquote (never joining the quote above); parent
+//     is the document or a blockquote.
+//   - "[ ]", "[x]", or "[X]" then Space: task item ("unchecked" /
+//     "checked"). The first child of a list item without a task attr takes
+//     the attr; otherwise the parent is the document or a blockquote.
+//   - "```" then an info string with no backtick, then Enter (from Keymap):
+//     code block with the trimmed info string as its language; parent is
+//     the document or a blockquote. The paragraph's whole text must be the
+//     trigger and the caret at its end.
+//   - "---" exactly, then Enter (from Keymap): thematic break followed by
+//     a new empty paragraph holding the caret; parent is the document or a
+//     blockquote. Requiring Enter lets "----" and "---x" type literally.
+//
+// Anything else — "#######" included — inserts the Space literally, and a
+// non-matching Enter falls through to the default keymap. The conversion
+// machinery lives in markdown_shortcuts.go.
+func (MarkdownFlavor) OnTextInput(e *Editor, r rune) bool {
+	return r == ' ' && e.applySpaceShortcut()
 }
 
 // blockHeaderLevelAtCaret reports the headerLevel attr (1–6) of the block

@@ -1,6 +1,7 @@
 package inputs
 
 import (
+	"image"
 	"image/color"
 
 	"github.com/ricochet2200/glimmer/canvas"
@@ -54,11 +55,36 @@ type Container struct {
 	// overridable field" model — the same one Alert uses (see orDerive). It
 	// replaced the theme.ContainerStyles table: the widget now owns the values it
 	// paints, and a variant restyles by overriding these fields.
-	Fill        theme.ColorValue // surface fill (derives per Variant)
-	TextColor   theme.ColorValue // text tone (derives OnSurface)
-	BorderColor theme.ColorValue // ring colour; paints only when the border width is > 0 (derives Outline)
-	BorderWidth theme.DimValue   // ring width (derives 1 for Outlined, 0 otherwise)
-	Elevation   theme.DimValue   // Material 3 elevation: drives Filled's fill tone AND drop shadow (derives 0)
+	Fill theme.ColorValue // surface fill (derives per Variant)
+	// FillGradient is a token-bound linear gradient fill. With two or more
+	// stops it paints instead of Fill, resolved against the active theme's
+	// tokens on every draw so a token-bound stop follows a theme switch;
+	// border, elevation, Frost and the corner shape still apply. With fewer
+	// than two stops it is ignored and the Container paints exactly as with
+	// it unset. EffectiveFill keeps reporting the solid fill.
+	FillGradient theme.GradientValue
+	TextColor    theme.ColorValue // text tone (derives OnSurface)
+	BorderColor  theme.ColorValue // ring colour; paints only when the border width is > 0 (derives Outline)
+	BorderWidth  theme.DimValue   // ring width (derives 1 for Outlined, 0 otherwise)
+	Elevation    theme.DimValue   // Material 3 elevation: drives Filled's fill tone AND drop shadow (derives 0)
+
+	// Frost is a backdrop blur, in spacing grid units: the blur radius is
+	// theme.Active().Tokens.Space(float64(Frost)); 0 or less is off. When it is
+	// on, Draw finds the image the Container sits over — the nearest earlier
+	// sibling *Image whose DisplayedRect intersects the Container's bounds,
+	// else the nearest ancestor whose resolved style has a BackgroundImage with
+	// a fit other than Tile — and paints the matching region of its blurred
+	// copy (render.BlurredImage, computed once and cached) clipped to the
+	// Container's own shape, before the normal background (Fill, border,
+	// elevation) is painted over it: a translucent Fill gives the tint, an
+	// opaque one hides the frost. Parts of the Container outside the image's
+	// displayed rect get no frost; with no image found, a Tile background, or a
+	// zero displayed rect, it paints exactly as with Frost 0.
+	//
+	// The limit: Frost frosts the photo the Container sits on — an Image
+	// sibling or a style BackgroundImage — not arbitrary widgets painted behind
+	// it. A Label or another Container under a frosted Container stays sharp.
+	Frost int
 
 	// restFill, when set (non-zero), replaces the Filled variant's elevation-0
 	// tone. Card sets it for a Filled card at rest so the card reads two ladder
@@ -87,6 +113,12 @@ type Container struct {
 	// (Card's media band), keeps Draw's child clip at the widget bounds instead
 	// of the scroll viewport, which excludes the padding a bleed spans.
 	clipToBounds bool
+
+	// frostLayer is the retained scratch layer the rounded-corner frost path
+	// rasterises into before stamping it (drawFrost); the square path draws
+	// straight to the surface. Recreated only when the clip size changes,
+	// mirroring Image.clipLayer.
+	frostLayer canvas.Surface
 
 	// authoredMin is Hints.Min as a caller last set it; publishedMin is the
 	// value Measure last wrote there. Keeping both lets each Measure re-derive
@@ -462,6 +494,10 @@ func (c *Container) resolveStyle() *render.Style {
 	if width > 0 {
 		bc := c.BorderColor.Or(tok.Outline)
 		st.BorderColor = &bc
+	}
+	if !c.FillGradient.IsZero() {
+		g := c.FillGradient.Resolve(tok)
+		st.BackgroundGradient = &g
 	}
 	return c.ResolveStyle(st)
 }
@@ -867,8 +903,9 @@ func (c *Container) layoutScrolled(inner render.Rect) {
 	}
 }
 
-// Draw paints the container: the elevation shadow straight onto s, the
-// background and border through the cached self layer, then the children
+// Draw paints the container: the elevation shadow straight onto s, the frost
+// (when Frost > 0) onto s clipped to its shape, the background and border
+// through the cached self layer, then the children
 // clipped to the viewport — or to the widget bounds when clipToBounds is set,
 // for content that bleeds past the viewport (Card's media band) — then the
 // scrollbars, and the resize handle. A style which paints no background and no
@@ -892,6 +929,12 @@ func (c *Container) Draw(s canvas.Surface) {
 		// resolved radius keeps the shadow following the rounded corners. Mirrors
 		// Button.Draw. Filled derives its raised fill tone from the same elevation.
 		render.DrawElevationShadowRounded(s, c.Bounds(), shaped.BorderRadius, shaped.Elevation)
+	}
+	if c.Frost > 0 {
+		// Under the background: the frost is painted onto s first, then the
+		// fill/border layer lands on top, so a translucent Fill tints it and an
+		// opaque one hides it.
+		c.drawFrost(s, shaped.BorderRadius)
 	}
 	if shaped.PaintsBackgroundBorder() {
 		c.DrawCachedSelf(s, func(layer canvas.Surface) {
@@ -918,6 +961,129 @@ func (c *Container) Draw(s canvas.Surface) {
 	if c.Resizable {
 		render.DrawRuntimeResizeHandle(s, c.Bounds(), theme.Active().Tokens.Primary)
 	}
+}
+
+// drawFrost paints the blurred copy of the image the Container sits over,
+// clipped to the Container's own rounded shape, onto s. It runs before the
+// background is painted, so the Fill tints the frost when translucent. The
+// square-clip fast path draws straight to the surface; the rounded path
+// rasterises into the retained frostLayer and stamps it clipped to the shape.
+func (c *Container) drawFrost(s canvas.Surface, shapeRadius int) {
+	radius := theme.Active().Tokens.Space(float64(c.Frost))
+	if radius <= 0 {
+		return
+	}
+	src, dr, ok := c.frostTarget()
+	if !ok {
+		return
+	}
+	blurred := render.BlurredImage(src, radius)
+	cb := c.Bounds()
+	clipR := dr.Intersect(image.Rect(cb.X, cb.Y, cb.Right(), cb.Bottom()))
+	if clipR.Empty() {
+		return
+	}
+	// The Container's radius lands on a corner of the clip only where the clip
+	// reaches that corner of the Container; elsewhere the frost edge is square
+	// (the image's displayed rect cuts it).
+	cbMin := image.Pt(cb.X, cb.Y)
+	cbMax := image.Pt(cb.Right(), cb.Bottom())
+	tl, tr, br, bl := 0, 0, 0, 0
+	if clipR.Min.Eq(cbMin) {
+		tl = shapeRadius
+	}
+	if image.Pt(clipR.Max.X, clipR.Min.Y).Eq(image.Pt(cbMax.X, cbMin.Y)) {
+		tr = shapeRadius
+	}
+	if clipR.Max.Eq(cbMax) {
+		br = shapeRadius
+	}
+	if image.Pt(clipR.Min.X, clipR.Max.Y).Eq(image.Pt(cbMin.X, cbMax.Y)) {
+		bl = shapeRadius
+	}
+	if tl|tr|br|bl == 0 {
+		s.SubSurface(clipR).DrawImageRect(blurred, dr)
+		return
+	}
+	if c.frostLayer == nil || c.frostLayer.Bounds().Dx() != clipR.Dx() || c.frostLayer.Bounds().Dy() != clipR.Dy() {
+		c.frostLayer = s.NewLayer(clipR.Dx(), clipR.Dy())
+	}
+	c.frostLayer.Clear()
+	c.frostLayer.DrawImageRect(blurred, dr.Sub(clipR.Min))
+	var clip canvas.Path
+	clip.RoundedRectCorners(clipR, tl, tr, br, bl)
+	s.DrawSurfaceClipped(c.frostLayer, clipR.Min, &clip)
+}
+
+// frostTarget finds the image the Container sits over and the rectangle it is
+// displayed in, in the same (page) coordinates as the Container's bounds: the
+// nearest earlier sibling *Image whose DisplayedRect intersects the
+// Container's bounds, else the nearest ancestor whose resolved style has a
+// BackgroundImage with a fit other than Tile. ok is false when there is no
+// such image or its displayed rect is empty.
+//
+// Both bounds live in page coordinates — a child of a scrolled ancestor is
+// laid out at the viewport minus the scroll offset — so intersecting them
+// needs no separate scroll compensation.
+func (c *Container) frostTarget() (image.Image, image.Rectangle, bool) {
+	cb := c.Bounds()
+	if cb.W <= 0 || cb.H <= 0 {
+		return nil, image.Rectangle{}, false
+	}
+	cbImg := image.Rect(cb.X, cb.Y, cb.Right(), cb.Bottom())
+	// Nearest earlier sibling Image (earlier = painted below).
+	if p := c.Parent(); p != nil {
+		kids := p.Children()
+		for i, k := range kids {
+			// sameWidget, not pointer equality: an outer widget that embeds
+			// this Container (a Card) registers itself as the child, so the
+			// parent's children hold the outer value, not this one.
+			if !sameWidget(k, core.Widget(c)) {
+				continue
+			}
+			for j := i - 1; j >= 0; j-- {
+				img, ok := kids[j].(*Image)
+				if !ok || !kids[j].Base().IsVisible() {
+					continue
+				}
+				d := img.DisplayedRect()
+				dr := image.Rect(d.X, d.Y, d.Right(), d.Bottom())
+				if !dr.Empty() && dr.Overlaps(cbImg) {
+					return img.Source, dr, true
+				}
+			}
+			break
+		}
+	}
+	// Nearest ancestor with a non-Tile BackgroundImage. The ancestor paints it
+	// in widget-local coordinates (bounds inset by the border width, then
+	// fitted), stamped at the ancestor's bounds; FittedImageRect reproduces the
+	// fit and the translation back to page coordinates.
+	for a := c.Parent(); a != nil; a = a.Parent() {
+		var st *render.Style
+		if ac, ok := a.(*Container); ok {
+			st = ac.resolveStyle()
+		} else {
+			st = a.Style()
+		}
+		if st == nil || st.BackgroundImage == nil || st.BackgroundImageFit == render.BackgroundTile {
+			continue
+		}
+		img := st.BackgroundImage
+		ab := a.Bounds()
+		bw := st.BorderWidth
+		inner := image.Rect(bw, bw, ab.W-bw, ab.H-bw)
+		if inner.Dx() <= 0 || inner.Dy() <= 0 {
+			continue
+		}
+		fit := render.FittedImageRect(img, image.Rect(0, 0, inner.Dx(), inner.Dy()), st.BackgroundImageFit)
+		dr := fit.Add(image.Pt(ab.X+inner.Min.X, ab.Y+inner.Min.Y))
+		if dr.Empty() {
+			continue
+		}
+		return img, dr, true
+	}
+	return nil, image.Rectangle{}, false
 }
 
 // SetContent makes w the container's only child. It is how a host places a

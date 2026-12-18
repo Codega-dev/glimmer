@@ -131,14 +131,14 @@ func registerContainerBuiltinVariants() {
 		Name:            "Filled",
 		Summary:         "Surface card; Elevation drives fill tone and shadow (flat at 0).",
 		FieldOverrides:  []catalog.FieldOverride{{Field: "Variant", Value: theme.ContainerFilled}},
-		InspectorFields: []string{"Elevation", "Fill"},
+		InspectorFields: []string{"Elevation", "Fill", "FillGradient", "Frost"},
 	})
 	catalog.RegisterBuiltinVariant(catalog.Variant{
 		Base:            "Container",
 		Name:            "Outlined",
 		Summary:         "Flat surface with a hairline outline, no elevation.",
 		FieldOverrides:  []catalog.FieldOverride{{Field: "Variant", Value: theme.ContainerOutlined}},
-		InspectorFields: []string{"BorderWidth", "BorderColor", "Fill", "Elevation"},
+		InspectorFields: []string{"BorderWidth", "BorderColor", "Fill", "FillGradient", "Elevation"},
 	})
 	// Plain carries no property panel fields, so it stays an enum-pair variant (the
 	// chrome-free host needs nothing to configure).

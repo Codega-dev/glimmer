@@ -17,7 +17,30 @@ type SizeHints struct {
 	// SpanFull means the whole row; a count above the column count clamps to
 	// it.
 	Span int
+	// StackAlignH and StackAlignV are read by StackLayout to position a child
+	// along the horizontal and vertical axes within the inner area. The zero
+	// value of StackAlign is StackAlignStretch, which gives the child the inner
+	// area's extent capped at Hints.Max on that axis, placed at the start.
+	StackAlignH StackAlign
+	StackAlignV StackAlign
 }
+
+// StackAlign is a per-axis alignment for StackLayout. The zero value is
+// StackAlignStretch, which gives the child the inner area's extent capped at
+// Hints.Max on that axis, placed at the start. StackAlignStart, StackAlignCenter
+// and StackAlignEnd give the child its measured extent, placed at the start,
+// centred (slack rounded down) or at the end respectively.
+type StackAlign int
+
+const (
+	// StackAlignStretch (0, the zero value) gives the child the inner area's
+	// extent on that axis, capped at Hints.Max when it is above zero, placed
+	// at the start.
+	StackAlignStretch StackAlign = iota // 0
+	StackAlignStart                     // 1
+	StackAlignCenter                    // 2
+	StackAlignEnd                       // 3
+)
 
 // SpanFull is the Span that takes a whole row of an auto-fit grid.
 const SpanFull = -1
