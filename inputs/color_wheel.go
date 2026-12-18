@@ -178,7 +178,7 @@ func NewColorWheel(id string) *ColorWheel {
 		}
 	}
 	c.OnKeyDown = func(ev *core.KeyEvent) {
-		ctrl := ev.Modifiers.Has(core.ModCtrl)
+		ctrl := ev.Modifiers.Primary()
 		shift := ev.Modifiers.Has(core.ModShift)
 		switch {
 		case ctrl && ev.Key == core.KeyZ && !shift:

@@ -108,6 +108,12 @@ type Editor struct {
 	undoGroupDepth   int
 	pendingUndoGroup []Op
 
+	// mdShortcutArm is set by a markdown Space shortcut that just converted
+	// the caret's block (heading, list item, quote, task item). While it
+	// still matches the document and caret, Backspace reverts the shortcut
+	// with one undo instead of deleting. See markdown_shortcuts.go.
+	mdShortcutArm *mdShortcutArm
+
 	// Caret blink. Counter increments per Update; visible toggles every
 	// 30 frames (≈ 0.5 s at 60 fps).
 	caretVisible bool
@@ -170,6 +176,11 @@ type Editor struct {
 	// it lives on the editor and is painted / key-routed in-line rather
 	// than being a child widget.
 	find *findState
+
+	// linkDialog is the open link dialog (OpenLinkDialog), or nil. It is a
+	// screen-level modal, not a child, so it survives layout passes of the
+	// editor beneath it; tests read it to drive the fields.
+	linkDialog *LinkDialog
 
 	// offsetY is the editor's vertical scroll offset in pixels. 0 means
 	// the document's first line is at the top of the viewport; larger
@@ -276,7 +287,9 @@ type Editor struct {
 
 	// HoverProvider, when non-nil, supplies hover text on hover-and-rest.
 	// The flavor (typically an LSP-backed one) installs this; the editor calls
-	// it on a debounce while the cursor is parked over a doc position.
+	// it on a debounce while the cursor is parked over a doc position. When
+	// core.HoverAvailable reports false (touch), there is no resting cursor,
+	// so a long-press on the text opens the same popup at once instead.
 	HoverProvider func(ctx context.Context, root Node, pos Position) string
 
 	// hoverState backs the on-screen hover popup. Created when a hovered

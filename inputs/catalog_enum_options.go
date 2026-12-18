@@ -139,7 +139,9 @@ var (
 	}
 	typographyOptions = []catalog.FieldOption{
 		{Value: theme.UITextStyleInherit, Label: "Inherit"},
-		{Value: theme.UITextStyleDisplay, Label: "Display"},
+		{Value: theme.UITextStyleDisplayLarge, Label: "Display Large"},
+		{Value: theme.UITextStyleDisplayMedium, Label: "Display Medium"},
+		{Value: theme.UITextStyleDisplaySmall, Label: "Display Small"},
 		{Value: theme.UITextStyleHeadline, Label: "Headline"},
 		{Value: theme.UITextStyleTitle, Label: "Title"},
 		{Value: theme.UITextStyleSubtitle, Label: "Subtitle"},
@@ -216,6 +218,7 @@ var (
 		{Value: LayoutHorizontal, Label: "Horizontal"},
 		{Value: LayoutGrid, Label: "Grid"},
 		{Value: LayoutWrap, Label: "Wrap"},
+		{Value: LayoutStack, Label: "Stack"},
 	}
 	// overflowOptions are the CSS-style modes Tree and Discussion offer for
 	// their own Overflow fields; they do not resolve OverflowDefault, so it is

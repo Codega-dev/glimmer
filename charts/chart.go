@@ -40,6 +40,10 @@ import (
 // **invariant:** a series keeps its palette slot and its legend toggle across
 // refreshes: both are keyed by the series' identity (frame, column, group),
 // never by its position in a response.
+//
+// On touch a tap shows the read-out at the tapped point until the next tap
+// elsewhere, because a finger cannot hover: the leave the dispatcher sends
+// when it lifts does not clear it. A Sankey band is tapped to select it.
 type Chart struct {
 	*core.BaseWidget
 

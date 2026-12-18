@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/ricochet2200/glimmer/canvas"
+	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
 )
@@ -52,6 +53,11 @@ type hoverPopupState struct {
 // them in one popup. It also means non-LSP validators (the Go analyzer, the
 // trailing-whitespace example) get message-on-hover for free.
 func (e *Editor) maybeFireHover() {
+	// A finger cannot hover: on touch, only a long-press opens the popup
+	// (see OnLongPress in wireMouse).
+	if !core.HoverAvailable() {
+		return
+	}
 	if !e.hoverHasPos || e.hoverState != nil {
 		return
 	}
@@ -71,6 +77,15 @@ func (e *Editor) maybeFireHover() {
 	}
 	// Reset the counter so the popup fires once until the next cursor move.
 	e.hoverIdleFrames = 0
+	e.fireHover()
+}
+
+// fireHover fires the hover request for the current hoverPos immediately:
+// diagnostics are gathered synchronously on the main goroutine, then the
+// provider (when installed) runs on a goroutine before installing the popup.
+// Shared by the resting-cursor path (maybeFireHover) and the touch long-press
+// path (OnLongPress).
+func (e *Editor) fireHover() {
 	pos := e.caretFromPoint(e.hoverPos)
 	if pos.IsZero() {
 		return

@@ -195,16 +195,23 @@ type BaseWidget struct {
 	OnClick       func(*MouseEvent)
 	OnDoubleClick func(*MouseEvent)
 	OnContextMenu func(*MouseEvent)
-	OnMouseMove   func(*MouseMoveEvent)
-	OnHover       func(*HoverEvent)
-	OnWheel       func(*WheelEvent)
-	OnKeyDown     func(*KeyEvent)
-	OnKeyUp       func(*KeyEvent)
-	OnTextInput   func(rune)
-	OnFocus       func(*FocusEvent)
-	OnAppear      func()
-	OnDisappear   func()
-	OnUnmount     func()
+	// OnLongPress is called on the nearest widget, from the long-pressed
+	// target upward, that sets it, only when no OnContextMenu handler marked
+	// the long-press handled; it does not bubble further.
+	OnLongPress func(*MouseEvent)
+	OnMouseMove func(*MouseMoveEvent)
+	OnHover     func(*HoverEvent)
+	OnWheel     func(*WheelEvent)
+	// OnPinch is called while two fingers pinch over the widget; the event
+	// bubbles up the parent chain until handled, like OnWheel.
+	OnPinch     func(*PinchEvent)
+	OnKeyDown   func(*KeyEvent)
+	OnKeyUp     func(*KeyEvent)
+	OnTextInput func(rune)
+	OnFocus     func(*FocusEvent)
+	OnAppear    func()
+	OnDisappear func()
+	OnUnmount   func()
 
 	// OnUpdate, when set, runs every frame from Update — the per-frame hook a
 	// widget with no bespoke Update override uses to drain an async source's
@@ -612,6 +619,24 @@ func (b *BaseWidget) SetGridSpan(n int) { b.Hints.Span = n }
 
 // GridSpan reports the span set with SetGridSpan (0 when unset).
 func (b *BaseWidget) GridSpan() int { return b.Hints.Span }
+
+// SetStackAlignH sets the horizontal alignment for stack layout. The zero
+// value is StackAlignStretch, which gives the child the inner area's extent
+// on the horizontal axis, capped at Hints.Max when it is above zero, placed
+// at the start. Callers should trigger a relayout after calling this.
+func (b *BaseWidget) SetStackAlignH(a StackAlign) { b.Hints.StackAlignH = a }
+
+// StackAlignH reports the horizontal alignment set with SetStackAlignH.
+func (b *BaseWidget) StackAlignH() StackAlign { return b.Hints.StackAlignH }
+
+// SetStackAlignV sets the vertical alignment for stack layout. The zero
+// value is StackAlignStretch, which gives the child the inner area's extent
+// on the vertical axis, capped at Hints.Max when it is above zero, placed
+// at the start. Callers should trigger a relayout after calling this.
+func (b *BaseWidget) SetStackAlignV(a StackAlign) { b.Hints.StackAlignV = a }
+
+// StackAlignV reports the vertical alignment set with SetStackAlignV.
+func (b *BaseWidget) StackAlignV() StackAlign { return b.Hints.StackAlignV }
 
 // SetFixedSize pins the widget to an exact size on each axis by setting both
 // the min and max hint for that axis. A zero value leaves that axis

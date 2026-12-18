@@ -37,6 +37,56 @@ type Label struct {
 	Text     string
 	TextAttr *render.TextAttr
 
+	// Runs, when non-empty, is the label's text as a sequence of styled
+	// runs: mixed weights, italics, colours and links in one paragraph.
+	// Each run maps to a render.StyledRun in the label's effective face
+	// (the Body role when Inherit / nil): Strong is weight 700, Italic and
+	// Underline come from the run, and color resolves against the active
+	// theme at draw time — a zero Color uses the label's text colour, or
+	// the link colour when Link is set — so a token colour follows light
+	// and dark. Link is passed through as the run's StyledRun.Link. The
+	// runs replace Text for drawing, measuring, selection (hit-test and
+	// copy work in rune offsets of the concatenated run text) and
+	// PaintedText; Text is left as set. A label with runs always takes the
+	// wrapped path, but with neither Wrap nor TruncateWrap set it breaks
+	// only at '\n'; truncation modes other than wrapping do not apply. It
+	// draws no icons, BeginEdit does nothing, SplitPrint declines, and an
+	// empty slice leaves every other behaviour unchanged.
+	Runs []LabelRun
+	// linkActivated backs SubscribeLinkActivated: every activation of a link
+	// run publishes the classified target before routing the href.
+	linkActivated core.Publisher[core.LinkTarget]
+	// linkPressRun is the link run armed by a mouse press, stored as run
+	// index+1 so the zero value means "no press armed".
+	linkPressRun int
+	// focusedLinkRun is the link run stop that currently holds the label's
+	// link focus, or -1 when none is focused.
+	focusedLinkRun int
+	// linkInit records that the zero-value focus/press state was seeded.
+	linkInit bool
+	// linkHasFocus records that the label itself currently holds keyboard
+	// focus (so the focused run draws its outline).
+	linkHasFocus bool
+	// linkRunsActive records whether the last sync saw at least one link run.
+	linkRunsActive bool
+	// linkRunsSeen remembers the Runs slice observed last sync so assigning
+	// a new slice resets the focused run.
+	linkRunsSeen      []LabelRun
+	linkRunsSeenFirst *LabelRun
+	linkRunsSeenLen   int
+	// linkRunsSaved records that link runs changed Focusable / SkipTabStop
+	// and the values to restore when they go away.
+	linkRunsSaved     bool
+	linkRunsPrevFocus bool
+	linkRunsPrevSkip  bool
+	// linkHandlersOwned records that this label installed its own link
+	// handlers (the non-Selectable path) and must remove them when link runs
+	// go away.
+	linkHandlersOwned bool
+	linkPrevMouseDown func(*core.MouseEvent)
+	linkPrevMouseUp   func(*core.MouseEvent)
+	linkPrevKeyDown   func(*core.KeyEvent)
+	linkPrevFocus     func(*core.FocusEvent)
 	// TextColor overlays the derived text tone; zero follows the theme.
 	TextColor    theme.ColorValue
 	textStyle    *render.Style
@@ -90,9 +140,9 @@ type Label struct {
 	// width, followed by the usual iconGap, came first; it paints nothing.
 	// Zero for every Label that does not ask for it.
 	iconSlot int
-	Wrap      bool
-	Align     TextAlign
-	Truncate  TruncationMode
+	Wrap     bool
+	Align    TextAlign
+	Truncate TruncationMode
 	// overflow owns the resting ellipsis-and-hover seam: TruncateEllipsis
 	// fits through it, so hovering a dropped label shows the whole text.
 	overflow         overflowTip
@@ -151,8 +201,8 @@ type Label struct {
 	selectAll  bool
 	// gate is the SetEditCheck validation seam (see labelEditGate); nil until
 	// a check or message callback is installed.
-	gate *labelEditGate
-	editedPub  core.Publisher[string]
+	gate      *labelEditGate
+	editedPub core.Publisher[string]
 
 	// editValue is the optional raw value an edit starts from. Empty
 	// hasEditValue=false means "use Text" (today's behaviour). A host
@@ -202,6 +252,9 @@ func UITextAttr(v theme.UITextStyleVariant) *render.TextAttr {
 // the live buffer is returned verbatim — case transforms are skipped so
 // the user sees what they typed, not a per-variant remapping.
 func (l *Label) displayText() string {
+	if len(l.Runs) > 0 {
+		return l.runsText()
+	}
 	if l.editing {
 		return string(l.editBuf)
 	}
@@ -438,6 +491,7 @@ func clampPad(px float64) int {
 // per-frame poll owner the way a Tree is for its own DataSource.
 // No subscribers is a no-op.
 func (l *Label) Update() {
+	l.syncLinkRuns()
 	l.updatePub.Publish(struct{}{})
 }
 

@@ -105,7 +105,9 @@ func (BaseFlavor) SoftWrap() bool                                       { return
 func (BaseFlavor) SupportsFonts() bool                                  { return false }
 
 // KeyBinding is a single (Key, Modifiers) → action mapping. Run returns
-// true to mark the key as handled and stop further dispatch.
+// true to mark the key as handled and stop further dispatch. Mods may hold
+// core.ModPrimary to mean the platform's primary modifier (Cmd on macOS,
+// Ctrl elsewhere).
 type KeyBinding struct {
 	Key  core.Key
 	Mods core.Modifiers
@@ -121,7 +123,7 @@ type Keymap []KeyBinding
 // if a binding's Run callback ran and reported it handled the event.
 func (k Keymap) Match(key core.Key, mods core.Modifiers, e *Editor) bool {
 	for _, b := range k {
-		if b.Key == key && b.Mods == mods {
+		if b.Key == key && mods.Matches(b.Mods) {
 			if b.Run != nil && b.Run(e) {
 				return true
 			}
@@ -147,7 +149,13 @@ func ConcatKeymap(front, back Keymap) Keymap {
 type Command struct {
 	Label string
 	Icon  string
-	Apply func(*Editor)
+	// ShortcutKey and ShortcutMods name the key binding that fires this
+	// command, for tooltip display only. The actual binding lives in the
+	// flavor's Keymap; core.KeyNone means the command has no shortcut.
+	// Display follows core.ChordText (⌘ on Mac, Ctrl elsewhere).
+	ShortcutKey  core.Key
+	ShortcutMods core.Modifiers
+	Apply        func(*Editor)
 	// IsActive marks a toggle command whose state is "on" at the caret
 	// (Bold, H1, …) — the toolbar gives it the Material 3 selected (tonal) fill.
 	IsActive func(*Editor) bool

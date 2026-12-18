@@ -10,6 +10,7 @@ import (
 )
 
 func (l *Label) Draw(s canvas.Surface) {
+	l.syncLinkRuns()
 	// Resolve icon: explicit Icon takes precedence, then IconName via the
 	// theme seam (an unknown name draws the missing-icon glyph in the slot).
 	resolvedIcon := l.Icon
