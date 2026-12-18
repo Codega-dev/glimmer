@@ -395,3 +395,64 @@ func TestGM_InsertedImageHasNoTitle(t *testing.T) {
 		t.Errorf("inserted image: got %q, want ![a](u.png) and no title quotes", got)
 	}
 }
+
+// A link whose text spans a hard break stays one link rather than splitting
+// into two brackets around the break.
+func TestGM_LinkAcrossHardBreakIsOneLink(t *testing.T) {
+	s := "[a\\\nb](u)"
+	assertRoundTrip(t, s, s)
+	assertStable(t, s)
+
+	doc := (MarkdownFlavor{}).parseGoldmark(s)
+	leaves := doc.Children()[0].Children()
+	if len(leaves) != 3 {
+		t.Fatalf("want text run, break, text run; got %d leaves: %v", len(leaves), leafTexts(leaves))
+	}
+	if leaves[0].Text() != "a" || !isHardBreak(leaves[1]) || leaves[2].Text() != "b" {
+		t.Fatalf("unexpected leaves: %v", leafTexts(leaves))
+	}
+	for _, idx := range []int{0, 2} {
+		if u, _ := leaves[idx].Attr("linkURL").(string); u != "u" {
+			t.Errorf("leaf %d linkURL = %q, want u", idx, u)
+		}
+	}
+	if u, _ := leaves[1].Attr("linkURL").(string); u != "" {
+		t.Errorf("break carries linkURL %q", u)
+	}
+}
+
+// A break between two links with different destinations stays outside both
+// spans. Two links sharing destination and title are already one stretch of
+// linked leaves (adjacent same-destination links merge), and the parser
+// produces the same tree as a link written across the break, so the break
+// joins that stretch and the canonical form is one link.
+func TestGM_BreakBetweenTwoLinksStaysOutside(t *testing.T) {
+	s := "[a](u)\\\n[b](v)"
+	assertRoundTrip(t, s, s)
+	assertStable(t, s)
+
+	shared := "[a](u)\\\n[b](u)"
+	assertRoundTrip(t, shared, "[a\\\nb](u)")
+	assertStable(t, shared)
+}
+
+// H3-H6 cannot hold a line break, so a link spanning one writes the break
+// as a space inside the single link span.
+func TestGM_LinkAcrossBreakInDeepHeadingIsOneLink(t *testing.T) {
+	doc := NewDocNode()
+	h := NewParagraphNode()
+	h.SetAttr("headerLevel", 3)
+	a := NewTextRunNode("a")
+	a.SetAttr("linkURL", "u")
+	b := NewTextRunNode("b")
+	b.SetAttr("linkURL", "u")
+	h.AppendChild(a)
+	h.AppendChild(NewHardBreakNode())
+	h.AppendChild(b)
+	doc.AppendChild(h)
+	want := "### [a b](u)"
+	if got := serializeGLFM(doc); got != want {
+		t.Errorf("deep heading link across break: got %q, want %q", got, want)
+	}
+	assertStable(t, want)
+}
