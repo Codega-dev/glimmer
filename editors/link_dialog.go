@@ -50,9 +50,17 @@ func NewLinkDialog(e *Editor, id string) *LinkDialog {
 	return d
 }
 
-// wire connects the controls to the editor. Kept out of Build so the
-// glimmer file stays a pure tree declaration.
+// wire resolves the controls Build declared and connects them to the editor.
+// Kept out of Build so the glimmer file stays a pure tree declaration, and
+// done by id so a rewritten Build can't silently leave a control unwired.
 func (d *LinkDialog) wire() {
+	d.notice = d.child(".notice").(*inputs.Notice)
+	d.text = d.child(".text").(*inputs.TextInput)
+	d.target = d.child(".target").(*inputs.ComboBox)
+	d.remove = d.child(".remove").(*inputs.Button)
+	d.open = d.child(".open").(*inputs.Button)
+	d.cancel = d.child(".cancel").(*inputs.Button)
+	d.apply = d.child(".apply").(*inputs.Button)
 	d.apply.SubscribeClicked(d.applyLink)
 	d.remove.SubscribeClicked(d.removeLink)
 	d.open.SubscribeClicked(d.openLink)
@@ -134,10 +142,18 @@ func (d *LinkDialog) openLink() {
 	d.editor.activateLink(d.oldTarget)
 }
 
-// LinkDialogChild returns the child named by the id suffix (e.g. ".target"),
-// or nil. Tests use it to reach the fields without exporting them.
-func (d *LinkDialog) LinkDialogChild(suffix string) core.Widget {
-	return FindWidget(d.Dialog, d.ID()+suffix)
+// child returns the dialog's descendant with the id suffix (e.g. ".target"),
+// panicking when Build no longer declares it: a missing control is a wiring
+// bug, not a state to handle.
+func (d *LinkDialog) child(suffix string) core.Widget {
+	// AllChildren, not Children: the fields live in the dialog's Content and
+	// its action band, which Children doesn't walk.
+	for _, root := range d.Dialog.AllChildren() {
+		if w := FindWidget(root, d.ID()+suffix); w != nil {
+			return w
+		}
+	}
+	panic("link dialog: Build declares no child " + d.ID() + suffix)
 }
 
 // FindWidget returns the widget whose ID is id in w's subtree, or nil.
