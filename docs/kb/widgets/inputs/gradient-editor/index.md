@@ -2,21 +2,27 @@
 
 Part of `inputs` — package overview: [../index.md](../index.md).
 
-Edits a linear `render.Gradient`: two selectable stops (Start/End), a
-Vertical/Horizontal direction toggle, a live preview, and an inline
-`ColorWheelChooser` for the selected stop. Self-contained (no modal).
+Edits a linear `render.Gradient` as a sorted list of colour stops. Each stop
+is a row: a swatch (clicking it opens the modal `ColorPickerDialog` for that
+stop), an offset field (0–100%), and a remove button. An **Add stop** button
+inserts a midpoint stop between the last two; the remove buttons hide while
+only the two-stop shorthand remains. Beside the Vertical/Horizontal presets
+sits an angle field (0–359°, wrapping), all above a live preview.
 
-**Variants:** none — it is exactly as expressive as `render.Gradient` (linear, two
-stops). MUI has no equivalent; this is glimmer's own.
+It is exactly as expressive as `render.Gradient` (linear, any number of
+stops, any angle) and reads/writes the classic two-stop `Start`/`End` +
+`Direction` shorthand whenever the state is one. MUI has no gradient control;
+this is glimmer's own.
 
-**Use when:** editing a two-stop linear gradient (e.g. a background fill).
+**Use when:** editing a linear gradient (e.g. a background fill).
 
-**Structure:** the toggle, rows, and layout are declared in
-`gradient_editor.glimmer.go` (`Build()`); the custom-drawn preview and the
-per-stop swatches join in `wire()`, with clicks and sync in Go.
+**Structure:** the stop rows container, the add button, the direction presets
+and the angle field are declared in `gradient_editor.glimmer.go` (`Build()`);
+the custom-drawn preview and the per-stop rows join in `wire()`, with clicks,
+sorting and sync in Go.
 
 ## Variants
 
-- [Default](default.md) - start/end swatches with direction and preview.
+- [Default](default.md) - stop rows with add/remove, angle, direction and preview.
 
 ---
