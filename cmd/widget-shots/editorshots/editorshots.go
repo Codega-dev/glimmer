@@ -464,7 +464,7 @@ func shotToolbar() Shot {
 	return Shot{
 		Name: "editor-toolbar", W: 760, H: 560,
 		Desc:   "The current editor toolbar — markdown flavor commands as rendered today (analysis baseline)",
-		Expect: "A row of buttons covering Save / Undo / Redo / Bold / Italic / Code / H1 / H2 / H3 / Bullet list / Numbered list / Checkbox / Image / Table.",
+		Expect: "A row of buttons covering Save / Undo / Redo / Bold / Italic / Underline / Code / Strike / Normal text / Bullet list / Numbered list / Checkbox / Quote / Code block / Horizontal rule / Image / Table.",
 		Make: func() core.Widget {
 			e := editors.NewEditorFromSource("e", "hello", editors.MarkdownFlavor{})
 			e.OnSave = func(string, string) {} // surface the Save button
