@@ -157,6 +157,20 @@ A fling stops when:
 
 The wheel does not stop a fling.
 
+### Hover on touch
+
+`core.HoverAvailable()` answers whether the last pointer used can hover, the way CSS `(hover: hover)` answers it: true until a touch becomes the primary touch, false from that frame until the mouse is reacquired (its position moves away from its touch-start value). Package `dispatch` installs the reporter, and each dispatcher keeps its own state, so a fresh dispatcher starts with hover available; headless, with no dispatcher active, hover is available.
+
+Where hover is unavailable, every hover-only affordance has a touch path:
+
+- **Tooltips** — a hover enter does not start the hover count and a focus gain does not show it; a long-press on the anchor, where it has no context menu, shows the tooltip, and the hover leave sent on lift hides it.
+- **Tree row actions and trash** — a row's action widgets and Deletable trash show on the **selected** row instead of the hovered row; every unselected row keeps them hidden.
+- **TabView close** — every closable tab paints its ×, not only the active or hovered one.
+- **Graph and UML edge labels** — with `EdgeLabelsOnHover`, the labels of every edge touching a selected node draw in place of the hover test.
+- **Chart read-outs** — a tap pins the read-out at the tapped point, and the hover leave sent on lift does not clear it; Sankey bands were already tap-selectable.
+- **BadgeLayer outline** — a tap on a badge pins the target's outline until a later click on the layer's content clears it.
+- **Editor hover text** — a long-press at a position opens the hover popup with the HoverProvider's (and diagnostics') text; a hover leave keeps it, and the next press dismisses it.
+
 ## Focus and tab order
 
 The dispatcher owns keyboard focus. A left-click moves focus to the nearest
