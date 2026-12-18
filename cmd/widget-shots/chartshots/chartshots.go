@@ -369,7 +369,7 @@ func All() []Shot {
 			Expect: "Legend across the top in two rows of entries, the y-axis title \"Value\" on its own line below the last legend row, seven coloured lines.",
 		},
 		{
-			Name: "chart-currency-axis", W: 640, H: 360,
+			Name: "chart-currency-axis", W: 460, H: 420,
 			Make: func() core.Widget {
 				cats := []string{"Q1", "Q2", "Q3", "Q4", "Q5", "Q6"}
 				n := len(cats)
