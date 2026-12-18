@@ -159,6 +159,7 @@ func (t *TextInput) handleKey(ev *core.KeyEvent) {
 		return
 	}
 	ctrl := ev.Modifiers.Has(core.ModCtrl)
+	primary := ev.Modifiers.Primary()
 	shift := ev.Modifiers.Has(core.ModShift)
 	switch {
 	case ev.Key == core.KeyBackspace && ctrl:
@@ -197,7 +198,7 @@ func (t *TextInput) handleKey(ev *core.KeyEvent) {
 	case ev.Key == core.KeyArrowDown && t.Multiline:
 		t.moveCaretAbs(t.caretAboveBelow(+1), shift)
 	case ev.Key == core.KeyEnter:
-		if t.Multiline && !ctrl && !(t.SubmitOnEnter && !shift) {
+		if t.Multiline && !primary && !(t.SubmitOnEnter && !shift) {
 			// Multiline: Enter inserts a newline. Ctrl+Enter still
 			// submits so callers can wire a submit button. With
 			// SubmitOnEnter, plain Enter submits and the newline
@@ -208,7 +209,7 @@ func (t *TextInput) handleKey(ev *core.KeyEvent) {
 			t.submitted.Publish(struct{}{})
 			ev.Handled = true
 		}
-	case ev.Key == core.KeyZ && ctrl && !shift:
+	case ev.Key == core.KeyZ && primary && !shift:
 		// Local undo. If the stack is empty, leave Handled=false so
 		// the event bubbles to the page-level edit.undo command.
 		if t.localHistory.CanUndo() {
@@ -216,33 +217,33 @@ func (t *TextInput) handleKey(ev *core.KeyEvent) {
 			t.localHistory.Undo()
 			ev.Handled = true
 		}
-	case ev.Key == core.KeyZ && ctrl && shift:
+	case ev.Key == core.KeyZ && primary && shift:
 		// Ctrl+Shift+Z is the standard alternate redo binding.
 		if t.localHistory.CanRedo() {
 			t.breakCoalesce()
 			t.localHistory.Redo()
 			ev.Handled = true
 		}
-	case ev.Key == core.KeyY && ctrl:
+	case ev.Key == core.KeyY && primary:
 		if t.localHistory.CanRedo() {
 			t.breakCoalesce()
 			t.localHistory.Redo()
 			ev.Handled = true
 		}
-	case ev.Key == core.KeyA && ctrl:
+	case ev.Key == core.KeyA && primary:
 		t.breakCoalesce()
 		t.SelectAll()
-	case ev.Key == core.KeyC && ctrl:
+	case ev.Key == core.KeyC && primary:
 		if s := t.SelectedText(); s != "" && !t.Masked() {
 			_ = clipboard.SetClipboard(s)
 		}
-	case ev.Key == core.KeyX && ctrl:
+	case ev.Key == core.KeyX && primary:
 		if s := t.SelectedText(); s != "" && !t.Masked() {
 			_ = clipboard.SetClipboard(s)
 			t.breakCoalesce()
 			t.replaceSelection("")
 		}
-	case ev.Key == core.KeyV && ctrl:
+	case ev.Key == core.KeyV && primary:
 		pev := &PasteImageEvent{}
 		t.pasteImagePub.Publish(pev)
 		if pev.Consumed {
@@ -300,7 +301,7 @@ func readOnlyNavKey(ev *core.KeyEvent) bool {
 		core.KeyHome, core.KeyEnd:
 		return true
 	case core.KeyA, core.KeyC:
-		return ev.Modifiers.Has(core.ModCtrl)
+		return ev.Modifiers.Primary()
 	}
 	return false
 }
