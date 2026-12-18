@@ -469,14 +469,14 @@ func shotTableCellEditing() Shot {
 
 func shotToolbar() Shot {
 	return Shot{
-		Name: "editor-toolbar", W: 760, H: 560,
+		Name: "editor-toolbar", W: 800, H: 560,
 		Desc:   "The current editor toolbar — markdown flavor commands as rendered today (analysis baseline)",
 		Expect: "A row of buttons covering Save / Undo / Redo / Bold / Italic / Underline / Code / Strike / Normal text / Bullet list / Numbered list / Checkbox / Quote / Code block / Horizontal rule / Image / Link / Table.",
 		Make: func() core.Widget {
 			e := editors.NewEditorFromSource("e", "hello", editors.MarkdownFlavor{})
 			e.OnSave = func(string, string) {} // surface the Save button
 			t := editors.NewEditorToolbar(e)
-			t.Layout(render.Rect{X: 0, Y: 0, W: 740, H: 28})
+			t.Layout(render.Rect{X: 0, Y: 0, W: 780, H: 28})
 			return t
 		},
 	}
@@ -488,7 +488,7 @@ func shotToolbar() Shot {
 // behind the glyph — while every other command stays flat and transparent.
 func shotToolbarActive() Shot {
 	return Shot{
-		Name: "editor-toolbar-active", W: 760, H: 560,
+		Name: "editor-toolbar-active", W: 800, H: 560,
 		Desc:   "The redesigned editor toolbar with a live selected toggle — the caret sits in a bold run so Bold shows the filled Primary-container pill; the rest stay flat/transparent.",
 		Expect: "Flat, boxless icon buttons on a raised bar. The Bold button is filled with a rounded neutral selected-surface pill with its glyph in OnSurface — the selected state. The block-type control is an inset outlined box on the lighter Surface tone (label reflects the caret's block, e.g. Normal text). Save/Undo/Redo read disabled.",
 		Make: func() core.Widget {
@@ -503,7 +503,7 @@ func shotToolbarActive() Shot {
 				}
 			}
 			t := editors.NewEditorToolbar(e)
-			t.Layout(render.Rect{X: 0, Y: 0, W: 740, H: 28})
+			t.Layout(render.Rect{X: 0, Y: 0, W: 780, H: 28})
 			t.Update() // poll IsActive → Bold flips to the checked pill
 			return t
 		},
