@@ -116,6 +116,9 @@ glimmer's `layout` package ships these:
    on MUI's xs/sm/md/lg/xl scale. The case is chosen by the width the child is
    granted at `Layout`; a `Measure` before the first `Layout` previews it by its
    constraint width and never changes it afterwards.
+- **`StackLayout`** — places every visible, non-nil child in the same inner area
+  (the area minus `Padding()`), each placed by its own `StackAlignH`/`StackAlignV`
+  alignment. See [Stack layout](#stack-layout) below for its rules.
 
 Hints are honoured identically on every axis of every layout, by one rule:
 the stretch weight on the main axis governs both directions. Leftover space goes
@@ -147,6 +150,56 @@ There's a trap worth knowing: a `StretchH`/`StretchV` weight on the *cross* axis
 ignored under `AlignStart`/`Center`/`End`. If you want a child to fill the cross
 axis, the cross alignment must be `AlignStretch`. (This caught the canvas root
 once; it's now a documented package invariant with a regression test.)
+
+## Stack layout
+
+`layout.NewStackLayout()` places every visible, non-nil child in the same inner
+area (the area minus `Padding()`). On each axis, the child's `StackAlignH` /
+`StackAlignV` controls its extent and position within that shared area.
+
+- **Measure** measures each visible child with the inner constraints
+  (`core.DeductPadding`) and returns the per-axis maximum of their sizes plus
+  padding. `MinSize` is the per-axis maximum of the children's `Hints.Min` plus
+  padding.
+- With zero children (or only nil or hidden ones) `Measure` and `MinSize` return
+  the padding alone (Left+Right by Top+Bottom) and `Arrange` places nothing.
+- A hidden child (`SetVisible(false)`) contributes nothing to `Measure` or
+  `MinSize` and gets a zero-size slot at the inner area's origin.
+- On each axis:
+  - `StackAlignStretch` (the zero value) gives the child the inner area's extent,
+    capped at `Hints.Max` on that axis when it is above zero, placed at the start.
+  - `StackAlignStart` gives the child its measured extent, placed at the start.
+  - `StackAlignCenter` gives it its measured extent, positioned at the centre
+    (slack rounded down).
+  - `StackAlignEnd` gives it its measured extent, placed at the end.
+- A child bigger than the area (by measure, `Hints.Min` or `Hints.Max`) is
+  clamped to the area's extent on that axis: **containment wins over
+  `Hints.Min`**.
+- Draw order and hit order are child order: the last child is on top and takes a
+  hit at any point it covers, unless it is `Inert`, in which case the hit goes to
+  what lies below. Hit-testing code is not changed.
+- A stretched upper layer takes every hit in its area, so a decoration layer — a
+  fade, a scrim — is made `Inert` so clicks reach what lies below; only the
+  `Inert` layer is hit-transparent, while its own children stay live.
+- **invariant:** every child's bounds lie inside the area passed to `Arrange`.
+  Overlap is between siblings, never outside the area, so the containment
+  invariant above holds unchanged for a stack.
+
+A typical use case is a hero band: a photo stretched to fill the area, a scrim
+over it made `Inert` so pointer events reach the content below, a centred
+heading, and a widget aligned to an edge.
+
+The **edge-fade** recipe is an `Inert`, stretched Plain Container last in the
+stack, so it paints over the content it fades and lets pointer events fall
+through to that content. Its `FillGradient` runs from the band's token at
+`Opacity` 1 to the same token at `Opacity` `theme.OpacityTransparent` (0.001;
+`Opacity` 0 means opaque), with the gradient's angle pointing its opaque end
+toward the edge to soften so it covers and fades that content (a right-edge
+fade runs to the left, Angle 270). A horizontal gradient bound to `Surface` under a
+paragraph fades the text's trailing edge into the surface; a vertical one over
+a photo fades it into the band.
+
+A Container picks the stack with `LayoutKind` Stack (`SetLayoutKind(LayoutStack)`).
 
 ## The padding model
 
