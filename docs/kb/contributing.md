@@ -224,6 +224,7 @@ are Advisory:
   But when one control of a set can act and its sibling can't (a stepper's + at the maximum while −
   still works), the inactive one stays and dims as a state signal; when none of the set can act (the
   field is read-only or disabled) the set hides. Document the show / hide / dim rule on the constructor.
+- **Nothing is reachable only by hovering.** A control or read-out shown on hover also has a touch path (selection, a tap, or a long-press) when `core.HoverAvailable()` is false, and the widget's doc comment says which.
 - **Collections never own their rows.** Tree/Table/List, Chat, Timeline,
   stamped Containers and Chart expose a `SetSource` seam over
   `data.PagedSource[T]`, ship a synchronous in-memory slice source for tests
