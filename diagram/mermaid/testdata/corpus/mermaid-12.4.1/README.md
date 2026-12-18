@@ -80,4 +80,24 @@ the issue #7528 sample under both headers. The spec builds each text in code (`'
 the text that makes them (`    test1 :id1,2013-01-01,2d`). Mermaid accepts all 79 when it parses,
 and cannot schedule two (`ridiculous years`, `excluding everything`).
 
+`mindmap/` holds 89 distinct inputs in the order of `mindmap/index.tsv`: the 15 `mermaid-example` and `mermaid`
+fences of `packages/mermaid/src/docs/syntax/mindmap.md`; the 31 string inputs of the specs under
+`packages/mermaid/src/diagrams/mindmap/` (`mindmap.spec.ts`, and `mindmapColors.spec.ts`, whose two
+built-in-code texts are written out as the spec builds them); the 37 `.mmd` files of Mermaid's end-to-end
+suites (`e2e/diagrams/mindmap`, `e2e/diagrams/grid` and `e2e/platform/dev-diagrams`: the layered one
+there is the same text twice and is kept once); the diagrams of the two rendering specs
+(`e2e/rendering/mindmap`); the two of the demo page `demos/mindmap.html`; and the two of the examples
+package. A page's `<pre class="mermaid">` text is dedented and trimmed as `mermaid.run` does before it
+parses it. The 20 diagrams of `e2e/platform/mindmap-layouts.html` are left out: the page indents the
+fence of their front matter, which Mermaid rejects as written. Two inputs are invalid in Mermaid 12.4.1
+(`020`, `021`: a second root); `mindRejects` in `mindmap_test.go` lists them with the number of raw
+statements each makes. No input is accepted and left raw but the `:::` and `::icon()` with nothing after them,
+which Mermaid ignores.
+
 The other kinds add their own folders beside `flowchart/`.
+
+`../mindmap-odd/` is not Mermaid's: it holds 63 inputs written for the corners the inputs above leave out
+(tabs and mixed indentation, uneven steps, a second root, the header with a trailing space or a blank line
+after it, comments, decorations before the root and twice over, shapes with the wrong closer, text over several
+lines, entities, a chain and a fan of forty). `gen.mjs` runs Mermaid on them like the rest, 27 are invalid there and
+36 read, and the conformance test holds the reader to what Mermaid says of each.

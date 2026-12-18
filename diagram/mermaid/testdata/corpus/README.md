@@ -24,3 +24,5 @@ the file is, with CRLF line endings, and without its final newline.
   `excludes` and `includes` in every form, many date formats and the date strings Mermaid falls
   back to, and the lines Mermaid rejects. `gantt-schedule/index.tsv` says what each is for. Mermaid
   decides what each means: the conformance fixtures are written from its database.
+- `mindmap-odd/` holds inputs written for the mindmap reader's corners (not Mermaid's); see the README
+  above.

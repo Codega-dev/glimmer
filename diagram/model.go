@@ -90,6 +90,9 @@ type GraphData struct {
 	// an edge by index depend on this order.
 	Edges  []*Edge
 	Groups []*Group
+	// Mind holds the options of a mindmap's configuration; nil for every
+	// other kind, and for a mindmap that sets none.
+	Mind *MindSettings
 }
 
 // Node is one box of a graph-shaped diagram.
@@ -294,9 +297,20 @@ type C4Data struct{}
 // service or a junction. Fields arrive with the architecture step.
 type ArchData struct{}
 
-// MindData is the mindmap payload of a node: depth and icon name. Fields
-// arrive with the mindmap step.
-type MindData struct{}
+// MindData is the mindmap payload of a node. A mindmap node has no key of its
+// own: [Node.ID] is the identity the parser gave it ("m0", "m1", ...), because
+// the id an author writes (`id[text]`) need not be unique. The tree is the
+// graph's edges, from a parent to each child in order; a node's depth is its
+// distance from the root along them, not stored here.
+type MindData struct {
+	// Ident is the id the author wrote before the shape (`root` in
+	// `root((Root))`). A node written with no shape has the text as its id, so
+	// Ident then equals the label's text as written.
+	Ident string
+	// Icon is the name inside `::icon(...)`, as written. It is kept and never
+	// drawn.
+	Icon string
+}
 
 // BlockData is the block-diagram payload of a node: column span, the columns
 // of a nested block, and space blocks. Fields arrive with the block step.

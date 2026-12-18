@@ -1,0 +1,46 @@
+{
+ "ok": true,
+ "type": "mindmap",
+ "root": {
+  "id": "Root",
+  "descr": "Root",
+  "type": 0,
+  "icon": null,
+  "class": null,
+  "level": 0,
+  "children": [
+   {
+    "id": "A",
+    "descr": "A",
+    "type": 2,
+    "icon": null,
+    "class": "urgent large",
+    "level": 4,
+    "children": []
+   },
+   {
+    "id": "B",
+    "descr": "B",
+    "type": 1,
+    "icon": null,
+    "class": null,
+    "level": 4,
+    "children": []
+   },
+   {
+    "id": "C",
+    "descr": "C",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 4,
+    "children": []
+   }
+  ]
+ },
+ "config": {
+  "colorBy": "branch",
+  "padding": 10,
+  "maxNodeWidth": 200
+ }
+}

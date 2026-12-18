@@ -52,7 +52,9 @@ end as written; `Gantt.Schedule` works out the dates. `EntityData` is the first 
 content: an entity's attributes (`EntityAttribute`: type, name, keys, comment), in
 the order the source gives them. The entity relationship cardinalities are
 `Marker`s (`MarkerOne`, `MarkerZeroOrOne`, `MarkerOneOrMore`, `MarkerZeroOrMore`
-and `MarkerMDParent`).
+and `MarkerMDParent`). `MindData` (a mindmap node's id as written and its icon name) and
+`GraphData.Mind` (the mindmap's options) are the mindmap's; the tree itself is the graph's edges,
+which `diagram.MindTree` reads and `Doc.Validate` holds to one root and no cycle.
 
 ## Text
 
@@ -173,6 +175,11 @@ may change. A duplicate name panics at start-up.
 - [The Gantt view](gantt-view.md): how a Gantt chart is drawn: sections as brackets with their tasks
   beneath, the tags told apart by shape, excluded days shaded, markers, the today line, the axis
   settings, tasks that cannot be placed, links, and where it differs from Mermaid.
+- [Mindmaps in the Mermaid codec](mindmap.md): the mindmap model (the tree as edges, the id a node is
+  written with, icons and classes), how a node finds its parent whatever the indentation, what is raw,
+  and how an edit adds, removes and moves a branch.
+- [The mindmap view](mindmap-view.md): how a mindmap is drawn: a two-sided tidy tree read clockwise, branches
+  in palette colours that fade and thin with depth, every shape, wrapped labels, and what is kept and not drawn.
 - [The class view](class-view.md): how a class diagram is drawn: boxes with
   stereotypes, members and generics, every relation end, namespaces as packages,
   notes, lollipops, colours and links.

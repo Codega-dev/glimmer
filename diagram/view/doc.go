@@ -8,8 +8,9 @@
 // diagram and er.go an entity relationship diagram, each as a read-only
 // graphs.Graph, sequence.go a sequence diagram, painted from the geometry
 // of sequence_layout.go, and pie.go, xychart.go and sankey.go a pie, an XY chart and a
-// sankey diagram, each a charts.Chart inside chartfigure.go's figure, and gantt.go a Gantt chart,
-// the read-only Gantt figure of package inputs); this package holds what every kind shares:
+// sankey diagram, each a charts.Chart inside chartfigure.go's figure, gantt.go a Gantt chart,
+// the read-only Gantt figure of package inputs, and mindmap.go a mindmap, painted from the
+// geometry of mindmap_layout.go); this package holds what every kind shares:
 // the shape node, the rich label, the theme defaults, the link behaviour and
 // the layout spacing that leaves room for edge labels.
 //

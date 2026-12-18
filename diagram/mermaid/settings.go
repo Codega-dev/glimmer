@@ -182,6 +182,9 @@ var cfgYAMLNum = regexp.MustCompile(`^[-+]?(0|[1-9][0-9]*)(\.[0-9]*)?([eE][-+]?[
 // cfgYAMLValue reads one value: a quoted string, a flow mapping, a number,
 // a boolean, null, or a plain string (up to a ` #` comment).
 func cfgYAMLValue(v string) any {
+	if v == "" {
+		return nil // `{a: }`: a key with nothing after it
+	}
 	switch {
 	case v[0] == '"':
 		return unquoteDouble(v)

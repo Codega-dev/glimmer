@@ -1,0 +1,75 @@
+{
+ "ok": true,
+ "type": "mindmap",
+ "root": {
+  "id": "root",
+  "descr": "root",
+  "type": 0,
+  "icon": null,
+  "class": null,
+  "level": 0,
+  "children": [
+   {
+    "id": "Photograph",
+    "descr": "Photograph",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": [
+     {
+      "id": "Waterfall",
+      "descr": "Waterfall",
+      "type": 0,
+      "icon": null,
+      "class": null,
+      "level": 4,
+      "children": []
+     },
+     {
+      "id": "Landscape",
+      "descr": "Landscape",
+      "type": 0,
+      "icon": null,
+      "class": null,
+      "level": 4,
+      "children": []
+     }
+    ]
+   },
+   {
+    "id": "Geography",
+    "descr": "Geography",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": [
+     {
+      "id": "Mountains",
+      "descr": "Mountains",
+      "type": 0,
+      "icon": null,
+      "class": null,
+      "level": 4,
+      "children": []
+     },
+     {
+      "id": "Rocks",
+      "descr": "Rocks",
+      "type": 0,
+      "icon": null,
+      "class": null,
+      "level": 4,
+      "children": []
+     }
+    ]
+   }
+  ]
+ },
+ "config": {
+  "colorBy": "branch",
+  "padding": 10,
+  "maxNodeWidth": 200
+ }
+}

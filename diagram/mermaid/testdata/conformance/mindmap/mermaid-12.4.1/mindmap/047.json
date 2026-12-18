@@ -1,0 +1,56 @@
+{
+ "ok": true,
+ "type": "mindmap",
+ "root": {
+  "id": "root",
+  "descr": "Release",
+  "type": 3,
+  "icon": null,
+  "class": null,
+  "level": 0,
+  "children": [
+   {
+    "id": "Plan",
+    "descr": "Plan",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "Build",
+    "descr": "Build",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": [
+     {
+      "id": "Test",
+      "descr": "Test",
+      "type": 0,
+      "icon": null,
+      "class": null,
+      "level": 4,
+      "children": []
+     }
+    ]
+   },
+   {
+    "id": "Deploy",
+    "descr": "Deploy",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   }
+  ]
+ },
+ "config": {
+  "colorBy": "branch",
+  "padding": 10,
+  "maxNodeWidth": 200
+ }
+}

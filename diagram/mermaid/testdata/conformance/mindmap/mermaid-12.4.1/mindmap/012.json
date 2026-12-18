@@ -1,0 +1,37 @@
+{
+ "ok": true,
+ "type": "mindmap",
+ "root": {
+  "id": "Root",
+  "descr": "Root",
+  "type": 0,
+  "icon": null,
+  "class": null,
+  "level": 0,
+  "children": [
+   {
+    "id": "A",
+    "descr": "A",
+    "type": 0,
+    "icon": "fa fa-book",
+    "class": null,
+    "level": 4,
+    "children": []
+   },
+   {
+    "id": "B",
+    "descr": "B",
+    "type": 1,
+    "icon": "mdi mdi-skull-outline",
+    "class": null,
+    "level": 4,
+    "children": []
+   }
+  ]
+ },
+ "config": {
+  "colorBy": "branch",
+  "padding": 10,
+  "maxNodeWidth": 200
+ }
+}

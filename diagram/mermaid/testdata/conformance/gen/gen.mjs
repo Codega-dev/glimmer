@@ -6,9 +6,11 @@
 //   npm ci && node gen.mjs
 //
 // Writes ../<kind>/<corpus dir>/<file>.json for each file Mermaid detects as
-// that kind (flowchart, state, sequence, er, class, pie, xychart, sankey, gantt), and for each file in the kind's own corpus
+// that kind (flowchart, state, sequence, er, class, pie, xychart, sankey, gantt, mindmap), and for each file in the kind's own corpus
 // directory that Mermaid rejects (the fixture then holds the error). Output is
-// deterministic.
+// deterministic. Kind names given as arguments (`node gen.mjs mindmap`) limit the
+// run to those kinds; none means all.
+//
 // A gantt schedule reads the clock and the time zone: a date format with no year
 // takes today's, an unknown id means today, and dayjs works in local time. Both
 // are fixed here so the fixtures are the same on every machine and every day.
@@ -119,6 +121,13 @@ const kinds = [
     accept: (type) => type === 'gantt',
     project: (d) => projectGantt(d),
     config: (c) => ({ displayMode: c.gantt?.displayMode ?? null, topAxis: c.gantt?.topAxis ?? null, numberSectionStyles: c.gantt?.numberSectionStyles ?? null, axisFormat: c.gantt?.axisFormat ?? null, tickInterval: c.gantt?.tickInterval ?? null }),
+  },
+  {
+    kind: 'mindmap',
+    dirs: [{ dir: 'mermaid-12.4.1/mindmap', all: true }, { dir: 'mindmap-odd', all: true }],
+    accept: (type) => type === 'mindmap',
+    project: (d) => projectMindmap(d),
+    config: (c) => ({ colorBy: c.mindmap?.colorBy ?? null, padding: c.mindmap?.padding ?? null, maxNodeWidth: c.mindmap?.maxNodeWidth ?? null }),
   },
 ];
 
@@ -491,6 +500,23 @@ function projectGantt(d) {
   return out;
 }
 
+// What a mindmap's database holds: the tree, each node with the id and the
+// text it was written with, its shape type, its icon and classes, and the
+// level it was given (the indentation less the root's).
+function projectMindmap(d) {
+  const node = (n) => ({
+    id: n.nodeId,
+    descr: n.descr,
+    type: n.type,
+    icon: n.icon ?? null,
+    class: n.class ?? null,
+    level: n.level,
+    children: n.children.map(node),
+  });
+  const root = d.db.getMindmap();
+  return { ok: true, type: d.type, root: root ? node(root) : null };
+}
+
 // The configuration Mermaid applies to a text: its front matter's `config` and
 // its init directives, merged as render() does before it draws. (render() then
 // fails under jsdom, which has no stylesheets; the configuration is set by then.)
@@ -523,8 +549,9 @@ if (process.env.GEN_ONE) {
 }
 
 let written = 0;
+const only = process.argv.slice(2);
 for (const { kind, dirs, accept, project: proj, config, isolate } of kinds) {
-  if (process.env.GEN_ONLY && process.env.GEN_ONLY !== kind) continue;
+  if (only.length && !only.includes(kind)) continue;
   for (const { dir, all } of dirs) {
     const src = path.join(corpus, dir);
     const out = path.join(confRoot, kind, dir);

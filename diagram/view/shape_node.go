@@ -31,6 +31,8 @@ type nodeOpts struct {
 	// that the layout centres on one line share an exact centre and the edge
 	// between them is straight, not a one pixel jog.
 	Even bool
+	// PadScale multiplies the padding inside the node; zero means 1.
+	PadScale float64
 }
 
 // shapeNode draws one node of a diagram: its outline in the resolved style,
@@ -129,6 +131,9 @@ func (s *shapeNode) click(ev *core.MouseEvent) {
 func (s *shapeNode) sizing(c render.Constraints) shapeSizing {
 	tk := theme.Active().Tokens
 	z := shapeSizing{padX: tk.Space(nodePadXMult), padY: tk.Space(nodePadYMult), u: tk.Space(1)}
+	if k := s.opts.PadScale; k > 0 && k != 1 {
+		z.padX, z.padY = int(math.Round(float64(z.padX)*k)), int(math.Round(float64(z.padY)*k))
+	}
 	if defFor(s.shape).noLabel {
 		return z
 	}
@@ -307,6 +312,29 @@ func pathOf(pts [][2]float64, ox, oy float64, closed bool) *canvas.Path {
 func (s *shapeNode) Draw(surf canvas.Surface) {
 	tk := theme.Active().Tokens
 	lk := resolveLook(s.style, tk)
+	s.paintShape(surf, lk)
+	if defFor(s.shape).noLabel {
+		return
+	}
+	b := s.Bounds()
+	s.label.SetTextColor(lk.text)
+	clip := surf.SubSurface(image.Rect(b.X-1, b.Y-1, b.X+b.W+1, b.Y+b.H+1))
+	s.label.Draw(clip)
+	if s.detail != nil {
+		s.detail.SetTextColor(lk.text)
+		s.detail.Draw(clip)
+	}
+	for _, ch := range s.Children() {
+		if ch != core.Widget(s.label) && ch != core.Widget(s.detail) {
+			ch.Draw(surf)
+		}
+	}
+}
+
+// paintShape paints the outline, fill, marks and the rule above the detail in
+// the look lk, with no text: a figure that draws its own text, at a zoom of its
+// own, paints the node with this.
+func (s *shapeNode) paintShape(surf canvas.Surface, lk look) {
 	b := s.Bounds()
 	g := s.geometry(b.W, b.H)
 	ox, oy := float64(b.X), float64(b.Y)
@@ -352,20 +380,5 @@ func (s *shapeNode) Draw(surf canvas.Surface) {
 		d := &canvas.Path{}
 		d.Circle(g.dot[0]+ox, g.dot[1]+oy, g.dot[2])
 		surf.Fill(d, stroke)
-	}
-	if defFor(s.shape).noLabel {
-		return
-	}
-	s.label.SetTextColor(lk.text)
-	clip := surf.SubSurface(image.Rect(b.X-1, b.Y-1, b.X+b.W+1, b.Y+b.H+1))
-	s.label.Draw(clip)
-	if s.detail != nil {
-		s.detail.SetTextColor(lk.text)
-		s.detail.Draw(clip)
-	}
-	for _, ch := range s.Children() {
-		if ch != core.Widget(s.label) && ch != core.Widget(s.detail) {
-			ch.Draw(surf)
-		}
 	}
 }

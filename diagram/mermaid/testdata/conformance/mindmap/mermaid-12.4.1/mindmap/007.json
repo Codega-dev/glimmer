@@ -1,0 +1,18 @@
+{
+ "ok": true,
+ "type": "mindmap",
+ "root": {
+  "id": "id",
+  "descr": "I am a cloud",
+  "type": 4,
+  "icon": null,
+  "class": null,
+  "level": 0,
+  "children": []
+ },
+ "config": {
+  "colorBy": "branch",
+  "padding": 10,
+  "maxNodeWidth": 200
+ }
+}

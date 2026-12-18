@@ -72,9 +72,9 @@ func TestBuild(t *testing.T) {
 		t.Errorf("untitled build is %q, want the body itself", b.ID())
 	}
 
-	// No builder: a note carrying the summary. (A mind map has none yet.)
+	// No builder: a note carrying the summary. (A C4 diagram has none yet.)
 	d := labelledDoc("x")
-	d.Kind = diagram.KindMindmap
+	d.Kind = diagram.KindC4
 	note, ok := Build(d, nil).(*inputs.Label)
 	if !ok || !strings.Contains(note.Text, "4 nodes") {
 		t.Errorf("fallback %+v", note)

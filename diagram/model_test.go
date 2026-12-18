@@ -13,7 +13,7 @@ func sampleDoc() *Doc {
 		Graph: &GraphData{
 			Nodes: []*Node{
 				{ID: "A", Label: Text{Raw: "a"}, Classes: []string{"hot"}, Style: ParseStyle("fill:red,stroke-width:2"),
-					Link: &NodeLink{Href: "#x"}, Pos: &Point{1, 2}, Class: &ClassData{}, Entity: &EntityData{Attributes: []EntityAttribute{{Type: "int", Name: "id", Keys: []string{"PK"}, Comment: "c"}}},
+					Link: &NodeLink{Href: "#x"}, Pos: &Point{1, 2}, Class: &ClassData{}, Mind: &MindData{Ident: "i", Icon: "fa"}, Entity: &EntityData{Attributes: []EntityAttribute{{Type: "int", Name: "id", Keys: []string{"PK"}, Comment: "c"}}},
 					Extras: Extras{"mermaid": {"k": "v"}}},
 				{ID: "B", Group: "g"},
 			},
@@ -48,6 +48,7 @@ func TestDocClone_Deep(t *testing.T) {
 	*c.Graph.Nodes[0].Style.StrokeWidth = 99
 	c.Graph.Nodes[0].Link.Href = "X"
 	c.Graph.Nodes[0].Pos.X = 99
+	c.Graph.Nodes[0].Mind.Icon = "X"
 	c.Graph.Nodes[0].Entity.Attributes[0].Keys[0] = "X"
 	c.Graph.Nodes[0].Entity.Attributes[0].Name = "X"
 	c.Graph.Nodes[0].Extras["mermaid"]["k"] = "X"

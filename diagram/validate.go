@@ -49,6 +49,9 @@ func (d *Doc) Validate() error {
 
 	if d.Graph != nil {
 		errs = append(errs, d.Graph.validate()...)
+		if d.Kind == KindMindmap {
+			errs = append(errs, d.Graph.validateMindmap()...)
+		}
 	}
 	if d.Sequence != nil {
 		errs = append(errs, d.Sequence.validate()...)

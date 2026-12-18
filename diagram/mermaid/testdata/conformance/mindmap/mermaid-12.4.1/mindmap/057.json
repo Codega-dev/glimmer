@@ -1,0 +1,285 @@
+{
+ "ok": true,
+ "type": "mindmap",
+ "root": {
+  "id": "root",
+  "descr": "All Shapes",
+  "type": 3,
+  "icon": null,
+  "class": null,
+  "level": 0,
+  "children": [
+   {
+    "id": "Square Branch",
+    "descr": "Square Branch",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": [
+     {
+      "id": "sq",
+      "descr": "Square Node",
+      "type": 2,
+      "icon": null,
+      "class": null,
+      "level": 4,
+      "children": [
+       {
+        "id": "sq1",
+        "descr": "Nested Square",
+        "type": 2,
+        "icon": null,
+        "class": null,
+        "level": 6,
+        "children": []
+       },
+       {
+        "id": "sq2",
+        "descr": "Another Square",
+        "type": 2,
+        "icon": null,
+        "class": null,
+        "level": 6,
+        "children": []
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Rounded Branch",
+    "descr": "Rounded Branch",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": [
+     {
+      "id": "rd",
+      "descr": "Rounded Node",
+      "type": 1,
+      "icon": null,
+      "class": null,
+      "level": 4,
+      "children": [
+       {
+        "id": "rd1",
+        "descr": "Nested Rounded",
+        "type": 1,
+        "icon": null,
+        "class": null,
+        "level": 6,
+        "children": []
+       },
+       {
+        "id": "rd2",
+        "descr": "Another Rounded",
+        "type": 1,
+        "icon": null,
+        "class": null,
+        "level": 6,
+        "children": []
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Circle Branch",
+    "descr": "Circle Branch",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": [
+     {
+      "id": "ci",
+      "descr": "Circle Node",
+      "type": 3,
+      "icon": null,
+      "class": null,
+      "level": 4,
+      "children": [
+       {
+        "id": "ci1",
+        "descr": "Nested Circle",
+        "type": 3,
+        "icon": null,
+        "class": null,
+        "level": 6,
+        "children": []
+       },
+       {
+        "id": "ci2",
+        "descr": "Another Circle",
+        "type": 3,
+        "icon": null,
+        "class": null,
+        "level": 6,
+        "children": []
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Bang Branch",
+    "descr": "Bang Branch",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": [
+     {
+      "id": "bg",
+      "descr": "Bang Node",
+      "type": 5,
+      "icon": null,
+      "class": null,
+      "level": 4,
+      "children": [
+       {
+        "id": "bg1",
+        "descr": "Nested Bang",
+        "type": 5,
+        "icon": null,
+        "class": null,
+        "level": 6,
+        "children": []
+       },
+       {
+        "id": "bg2",
+        "descr": "Another Bang",
+        "type": 5,
+        "icon": null,
+        "class": null,
+        "level": 6,
+        "children": []
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Cloud Branch",
+    "descr": "Cloud Branch",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": [
+     {
+      "id": "cl",
+      "descr": "Cloud Node",
+      "type": 4,
+      "icon": null,
+      "class": null,
+      "level": 4,
+      "children": [
+       {
+        "id": "cl1",
+        "descr": "Nested Cloud",
+        "type": 4,
+        "icon": null,
+        "class": null,
+        "level": 6,
+        "children": []
+       },
+       {
+        "id": "cl2",
+        "descr": "Another Cloud",
+        "type": 4,
+        "icon": null,
+        "class": null,
+        "level": 6,
+        "children": []
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Hexagon Branch",
+    "descr": "Hexagon Branch",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": [
+     {
+      "id": "hx",
+      "descr": "Hexagon Node",
+      "type": 6,
+      "icon": null,
+      "class": null,
+      "level": 4,
+      "children": [
+       {
+        "id": "hx1",
+        "descr": "Nested Hexagon",
+        "type": 6,
+        "icon": null,
+        "class": null,
+        "level": 6,
+        "children": []
+       },
+       {
+        "id": "hx2",
+        "descr": "Another Hexagon",
+        "type": 6,
+        "icon": null,
+        "class": null,
+        "level": 6,
+        "children": []
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Default Branch",
+    "descr": "Default Branch",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": [
+     {
+      "id": "df Default Node",
+      "descr": "df Default Node",
+      "type": 0,
+      "icon": null,
+      "class": null,
+      "level": 4,
+      "children": [
+       {
+        "id": "df1 Nested Default",
+        "descr": "df1 Nested Default",
+        "type": 0,
+        "icon": null,
+        "class": null,
+        "level": 6,
+        "children": []
+       },
+       {
+        "id": "df2 Another Default",
+        "descr": "df2 Another Default",
+        "type": 0,
+        "icon": null,
+        "class": null,
+        "level": 6,
+        "children": []
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "config": {
+  "colorBy": "branch",
+  "padding": 10,
+  "maxNodeWidth": 200
+ }
+}

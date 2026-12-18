@@ -51,6 +51,10 @@ func (d *Doc) Clone() *Doc {
 
 func (g *GraphData) clone() *GraphData {
 	c := &GraphData{}
+	if g.Mind != nil {
+		v := g.Mind.clone()
+		c.Mind = &v
+	}
 	if g.Nodes != nil {
 		c.Nodes = make([]*Node, len(g.Nodes))
 		for i, n := range g.Nodes {

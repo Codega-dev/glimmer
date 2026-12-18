@@ -93,6 +93,12 @@
 // same scanner, and a task's start and end are kept as written, since the dates are worked out
 // by diagram.Gantt.Schedule. docs/kb/diagrams/gantt.md has the refs and the model.
 //
+// The mindmap's statement kinds are header, node, icon and class. Its lexer is a jison rule
+// table (mindmap_lex.go) in the same scanner, run one token at a time so that, after a
+// statement the grammar rejects, it can start again at the next line; a node's parent is the
+// last node before it with less indentation, as mindmapDb.ts says, and the tree is the
+// graph's edges. docs/kb/diagrams/mindmap.md has the refs and the model.
+//
 // A statement's Group is the subgraph whose body holds it; a subgraph-end
 // line counts as inside its own body. An id that is also a subgraph's is the
 // group: its refs say group:ID.

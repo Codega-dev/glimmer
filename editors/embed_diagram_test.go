@@ -275,6 +275,60 @@ func TestDiagramEmbed_ChartsDrawn(t *testing.T) {
 	}
 }
 
+// A mindmap is drawn as a widget under both fence names: no note, the body
+// never rewritten, the figure takes at most the width it is given and paints on
+// the CPU surface, in a document the fence serialises byte for byte, and the
+// Word export's recipe (800 wide, CPU surface) gives a picture.
+func TestDiagramEmbed_MindmapDrawn(t *testing.T) {
+	diagramTheme(t)
+	body := "mindmap\n  root((Garden))\n    Plants\n      Vegetables\n      ::icon(fa fa-leaf)\n    Tools\n      Spade[Spade]\n    Seasons\n    :::warm\n      Spring"
+	for _, info := range []string{"mermaid", "graph"} {
+		e := buildDiagramFenceEmbed(info, body, nil).(*diagramEmbed)
+		w := e.Widget()
+		if w == nil || e.note != "" || e.code != nil {
+			t.Fatalf("%s: a mindmap must draw as a widget with no note: widget %v note %q", info, w, e.note)
+		}
+		if e.Body() != body {
+			t.Errorf("%s: Body %q", info, e.Body())
+		}
+		for _, maxW := range []int{2000, 500, 240} {
+			sz := e.measureAt(maxW)
+			if sz.W <= 0 || sz.H <= 0 || sz.W > maxW {
+				t.Fatalf("%s: measured %+v at %d", info, sz, maxW)
+			}
+			w.Layout(render.Rect{W: sz.W, H: sz.H})
+			surf := canvas.NewCPUSurface(sz.W, sz.H)
+			w.Draw(surf)
+			if !inkIn(surf.Image(), image.Rect(0, 0, sz.W, sz.H)) {
+				t.Errorf("%s: painted nothing at %d", info, maxW)
+			}
+		}
+	}
+	src := "intro\n\n```mermaid\n" + body + "\n```\n\nend"
+	doc := MarkdownFlavor{}.Parse(src)
+	ed := NewEditor("mindmap", MarkdownFlavor{})
+	ed.Doc = doc
+	ed.Layout(render.Rect{W: 600, H: 600})
+	ed.Draw(core.NewOffscreenSurface(600, 600))
+	_ = ed.Children()
+	if got := (MarkdownFlavor{}).Serialize(doc); got != src {
+		t.Errorf("round-trip got %q", got)
+	}
+	ed.Close()
+	e := buildDiagramFenceEmbed("mermaid", body, nil).(*diagramEmbed)
+	w := e.Widget()
+	sz := w.Measure(render.Constraints{MaxW: 800})
+	w.Layout(render.Rect{W: sz.W, H: sz.H})
+	surf := canvas.NewCPUSurface(sz.W, sz.H)
+	w.Draw(surf)
+	if !inkIn(surf.Image(), image.Rect(0, 0, sz.W, sz.H)) {
+		t.Error("the snapshot of a mindmap is blank")
+	}
+	if !view.Draws(diagram.KindMindmap) {
+		t.Error("view does not draw a mindmap")
+	}
+}
+
 func TestDiagramEmbed_Unsupported(t *testing.T) {
 	diagramTheme(t)
 	body := "journey\n  title A day\n  section Morning\n    Wake up: 3: Me"

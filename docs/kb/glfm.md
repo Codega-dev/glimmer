@@ -115,26 +115,28 @@ flowchart TD
 ````
 
 The body is Mermaid source, read by `diagram/mermaid` and drawn by `diagram/view`
-(see [Diagrams](diagrams/index.md), [Flowcharts](diagrams/flowchart.md), [State diagrams](diagrams/state-view.md), [Entity relationship diagrams](diagrams/er-view.md), [Class diagrams](diagrams/class-view.md), [Sequence diagrams](diagrams/sequence-view.md) and [Pie, XY and sankey charts](diagrams/chart-view.md)). The
+(see [Diagrams](diagrams/index.md), [Flowcharts](diagrams/flowchart.md), [State diagrams](diagrams/state-view.md), [Entity relationship diagrams](diagrams/er-view.md), [Class diagrams](diagrams/class-view.md), [Sequence diagrams](diagrams/sequence-view.md), [Pie, XY and sankey charts](diagrams/chart-view.md), [Gantt charts](diagrams/gantt-view.md) and [Mindmaps](diagrams/mindmap-view.md)). The
 embed only reads the body; it never writes it. The fence guarantee above holds
 for every body, readable or not, byte for byte.
 
 - A **flowchart**, a **state diagram** (see [The state view](diagrams/state-view.md)),
   an **entity relationship diagram** (see [The entity relationship view](diagrams/er-view.md)),
-  a **class diagram** (see [The class view](diagrams/class-view.md))
+  a **class diagram** (see [The class view](diagrams/class-view.md)),
   a **sequence diagram** (see [The sequence view](diagrams/sequence-view.md)),
   a **pie chart**, an **XY chart** or a **sankey diagram** (see
-  [The pie, XY and sankey chart views](diagrams/chart-view.md)) or a **Gantt chart** (see
-  [The Gantt view](diagrams/gantt-view.md))
+  [The pie, XY and sankey chart views](diagrams/chart-view.md)), a **Gantt chart** (see
+  [The Gantt view](diagrams/gantt-view.md)) or a **mindmap** (see
+  [The mindmap view](diagrams/mindmap-view.md))
   is drawn: read-only, fitted to the page width, never scaled up, at its full
   height. A click on a node with a link (a sequence diagram's participant) follows the
   link the way a clicked text link is followed. A chart has no natural width: it takes at
   most 640 (a pie), 700 (an XY chart) or 640 to 960 (a sankey diagram, wider the more columns
-  it has) and the height that goes with the width it has. A sankey diagram answers the
+  it has) and the height that goes with the width it has. A mindmap takes the width its tree needs and,
+  when the room is less, shrinks to fit down to half and pans sideways for the rest. A sankey diagram answers the
   pointer's hover only: a node shows a card with its full name and flow; a click or a scroll
   goes to the page. A Gantt chart takes the whole width it is given; a click on a task with an
   address follows it, a scroll goes to the page.
-- A diagram of **any other kind** (mindmap, timeline, ...) shows its
+- A diagram of **any other kind** (timeline, C4, ...) shows its
   source as a code block, under a muted note: "journey diagrams aren't drawn
   yet. The source is kept as written." A kind graduates from this list when
   `diagram/view` registers a drawing for it.

@@ -201,7 +201,7 @@ an unknown id means today, and dayjs works in local time. `gen.mjs` sets `TZ=UTC
 a `new Date()` of 2030-06-15T09:30:00Z, and `TestConformance_Gantt` schedules at that date.
 `ganttDb` also never empties its table of task ids (`clear()` leaves it), so an id an earlier
 diagram defined answers to `after` in a later one; each Gantt file is therefore read by a fresh
-`node` process, which makes the gantt run take two to three minutes. `GEN_ONLY=gantt node gen.mjs`
+`node` process, which makes the gantt run take two to three minutes. `node gen.mjs gantt`
 writes only that kind. `TestConformance_Gantt` projects the model and its schedule to the same
 shape and compares, and does not count as differences:
 
@@ -217,3 +217,21 @@ No file differs otherwise.
 `units.mjs` writes `../../../../testdata/gantt_dayjs.json` and `gantt_axis_d3.json` (run it with
 `TZ=UTC node units.mjs`): strict dayjs parses and formats, the engine's `Date` parses, dayjs duration
 additions and d3 time formats, which `diagram/gantt_time_test.go` compares one by one.
+
+## Mindmap fixtures
+
+`../mindmap/mermaid-12.4.1/mindmap/` and `../mindmap/mindmap-odd/` hold all 89 and 63 files of the two corpus
+folders (2 and 27 rejected by Mermaid: `{"ok": false, ...}`). They hold the tree the database keeps: for each
+node its authored id, its text, its shape type, its icon, its classes and the level it was given (the indentation
+less the root's), with the children inside it, and the three options of the `mindmap` section of the configuration
+(`colorBy`, `padding`, `maxNodeWidth`), as for the charts. `TestConformance_Mindmap` normalises, and does not count as
+differences:
+
+- **Line breaks in text.** DOMPurify turns every `<br/>` and `<br />` into `<br>`; the model keeps what was written.
+- **Entity codes and quote style.** As for the flowchart: both sides are compared after unescaping.
+- **Options.** A default counts as a match for an option the document did not set.
+- **`:::` and `::icon()` with nothing after them.** Mermaid reads and ignores them; here they are raw statements.
+- **A mindmap with no node.** `mindmap` and a line break is an error to the grammar (a document wants a statement);
+  no line is at fault, so none is raw and it reads as an empty diagram.
+
+`node gen.mjs mindmap` (any kind names) limits a run to those kinds; with none, every kind is regenerated.
