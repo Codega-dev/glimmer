@@ -21,6 +21,7 @@ type routeSep struct {
 
 	pad, head int // a group's padding, and the gap under its heading
 	gx, gy    int // the least gap between boxes side by side, and between rows
+	cross     int // the least gap between two boxes of one layer, for boxes in an order
 	corner    int // from a port to the corner of a box
 	group     int // from a port to the corner of a group
 }
@@ -66,11 +67,12 @@ type routeSpan struct{ lo, hi int }
 // routeBox is a box of a picture: one that stands by itself, or a group, which
 // has a border and a heading round its members.
 //
-// The members of a group are arranged in one of three ways. With rows, the boxes
+// The members of a group are arranged in one of four ways. With rows, the boxes
 // keep their size and the group is as large as they make it. With a grid, they
 // stand in the cells of columns and rows, fill them, and the group fills its own
 // cell in turn (routeGrid). On a lattice, the boxes keep their size and stand on
 // columns and rows of the page, and a group goes round its members (routeLattice).
+// In an order, they keep the layers and places a layout gave them (routeOrder).
 // Every way only the gaps are the router's to choose.
 type routeBox struct {
 	id     string
@@ -106,6 +108,15 @@ type routeBox struct {
 	past   *routeBox
 	pastBy int
 	aside  bool
+
+	// order, on the page alone, makes its boxes stand in the order a layout found
+	// (routeOrder); kids are the members then too, on and mid a box's lines and flow
+	// the axis the layers of a group follow each other on. A bare box is there only to
+	// keep room, or to keep its members together: it is not drawn, and no line minds it.
+	order *routeOrder
+	flow  int
+	bare  bool
+	extra [2][2]int // what a group keeps beyond its padding, before and after its members
 
 	// ports, for a box a grid stretches, is where a line may meet each side of it
 	// at a size; spans holds the answer for the size it has.

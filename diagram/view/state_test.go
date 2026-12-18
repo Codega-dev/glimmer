@@ -599,17 +599,25 @@ func TestStateView_Summary(t *testing.T) {
 }
 
 // TestStateView_BackAndForthLabelsAreClear: states that go back and forth keep
-// the two labels apart, each beside its own line, and the diagram is no taller
-// than one with a single transition plus its own label's room.
+// the two labels apart, each on its own line. States wide enough for both labels side
+// by side stand no further apart than with one transition; narrow ones have the labels
+// one after the other.
 func TestStateView_BackAndForthLabelsAreClear(t *testing.T) {
 	f := stateFigure(t, "stateDiagram-v2\n  A --> B : go\n  B --> A : back\n")
 	if a := f.graph.AuditRoutes(); a.Labels != 2 || a.LabelsOnEdges+a.LabelsOnLabels+a.LabelsOnNodes != 0 {
 		t.Errorf("audit %+v", a)
 	}
-	one := stateFigure(t, "stateDiagram-v2\n  A --> B : go\n")
-	gap := func(f *graphFigure) int { return modelRect(t, f, "B").Y - modelRect(t, f, "A").Bottom() }
-	if gap(f) != gap(one) {
-		t.Errorf("the gap with two labels is %d, with one %d: the pair should share it", gap(f), gap(one))
+	gap := func(src string) int {
+		f := stateFigure(t, "stateDiagram-v2\n"+src)
+		return modelRect(t, f, "B").Y - modelRect(t, f, "A").Bottom()
+	}
+	one, two := gap("  A --> B : go\n"), gap("  A --> B : go\n  B --> A : back\n")
+	if lineH, _ := theme.UITextMetrics(theme.UITextStyleBody); two-one > 2*lineH {
+		t.Errorf("the gap with two labels is %d, with one %d: more than another label takes", two, one)
+	}
+	wide := "  state \"Waiting for an answer\" as A\n  state \"Looking at the answer\" as B\n"
+	if one, two := gap(wide+"  A --> B : go\n"), gap(wide+"  A --> B : go\n  B --> A : back\n"); one != two {
+		t.Errorf("between wide states the gap with two labels is %d, with one %d: the pair should share it", two, one)
 	}
 }
 

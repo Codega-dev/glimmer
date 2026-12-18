@@ -74,12 +74,18 @@ func (g *Graph) dividerSegment(id string) (a, b render.Point, ok bool) {
 		if p := g.nodeIdx[n.ParentID]; p != nil && !p.Frameless {
 			reach = int(math.Round(float64(theme.Active().Tokens.Space(g.containerPaddingMult)) * g.Zoom))
 		}
+		left, right, foot := span.X-reach, span.Right()+reach, span.Bottom()+reach
+		if p, f := g.nodeIdx[n.ParentID], g.frames[n.ParentID]; f != nil && !p.Frameless && p.ChromeW > 0 {
+			// A host that made the frame larger than the members has the line go on to it.
+			b := f.Bounds()
+			left, right, foot = b.X, b.Right(), b.Bottom()
+		}
 		if inRow {
 			x := (prev.Right() + cur.X) / 2
-			return render.Point{X: x, Y: span.Y}, render.Point{X: x, Y: span.Bottom() + reach}, true
+			return render.Point{X: x, Y: span.Y}, render.Point{X: x, Y: foot}, true
 		}
 		y := (prev.Bottom() + cur.Y) / 2
-		return render.Point{X: span.X - reach, Y: y}, render.Point{X: span.Right() + reach, Y: y}, true
+		return render.Point{X: left, Y: y}, render.Point{X: right, Y: y}, true
 	}
 	return a, b, false
 }

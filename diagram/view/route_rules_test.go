@@ -2,6 +2,7 @@ package view
 
 import (
 	"fmt"
+	"math"
 	"os"
 	"strings"
 	"testing"
@@ -61,6 +62,31 @@ type ruleScene struct {
 	members       map[string]bool        // boundaries with members
 	ports         map[string][4][]routeSpan
 	edges         []*graphs.GraphEdge
+	// bars lets a line go straight on from where another ends on the far side of a box
+	// thinner than an arrowhead is wide: the two are in line, not side by side.
+	bars bool
+}
+
+// onThrough reports whether legs a-b and c-d, of the edges e and o, are in line and end on
+// the two sides of one box.
+func (s *ruleScene) onThrough(e, o *graphs.GraphEdge, a, b, c, d render.Point) bool {
+	if !s.bars || (a.X == b.X && a.X != c.X) || (a.Y == b.Y && a.Y != c.Y) {
+		return false
+	}
+	for _, id := range [2]string{e.FromID, e.ToID} {
+		if id != o.FromID && id != o.ToID {
+			continue
+		}
+		axis := 0
+		if a.X == b.X {
+			axis = 1
+		}
+		box, x, y := extent(s.box[id], axis), extent(spanRect(a, b), axis), extent(spanRect(c, d), axis)
+		if (x.hi == box.lo && y.lo == box.hi) || (y.hi == box.lo && x.lo == box.hi) {
+			return true
+		}
+	}
+	return false
 }
 
 // ruleSceneOf reads a finished graph: the boxes it draws, and the distances sep
@@ -254,27 +280,35 @@ func (s *ruleScene) straightWay(e *graphs.GraphEdge) bool {
 	return false
 }
 
-// headsOf are the boxes of e's arrowheads: 11 units back from each tip and 5 to
-// each side, as graphs draws the arrow of a hairline.
+// headReach is how far the markers at the two ends of e reach from their tips along the
+// line, 0 for none, and headHalf how far to each side of it, as graphs draws them.
+func headReach(e *graphs.GraphEdge) (reach, half [2]int) {
+	for i, m := range [2]graphs.EdgeMarker{e.SourceMarker, e.TargetMarker} {
+		r, h := graphs.MarkerExtent(m, e.Width)
+		reach[i], half[i] = int(math.Ceil(r)), int(math.Ceil(h))
+	}
+	return reach, half
+}
+
+// headsOf are the boxes of e's markers.
 func headsOf(e *graphs.GraphEdge) (out []render.Rect) {
 	n := len(e.Route)
-	for _, end := range [2]struct {
-		m    graphs.EdgeMarker
-		a, b render.Point
-	}{{e.SourceMarker, e.Route[0], e.Route[1]}, {e.TargetMarker, e.Route[n-1], e.Route[n-2]}} {
-		if end.m == graphs.MarkerNone {
+	reach, half := headReach(e)
+	for i, end := range [2][2]render.Point{{e.Route[0], e.Route[1]}, {e.Route[n-1], e.Route[n-2]}} {
+		r, h := reach[i], half[i]
+		if r == 0 {
 			continue
 		}
-		p := end.a
+		p, b := end[0], end[1]
 		switch {
-		case end.b.X > p.X:
-			out = append(out, render.Rect{X: p.X, Y: p.Y - 5, W: 11, H: 10})
-		case end.b.X < p.X:
-			out = append(out, render.Rect{X: p.X - 11, Y: p.Y - 5, W: 11, H: 10})
-		case end.b.Y > p.Y:
-			out = append(out, render.Rect{X: p.X - 5, Y: p.Y, W: 10, H: 11})
+		case b.X > p.X:
+			out = append(out, render.Rect{X: p.X, Y: p.Y - h, W: r, H: 2 * h})
+		case b.X < p.X:
+			out = append(out, render.Rect{X: p.X - r, Y: p.Y - h, W: r, H: 2 * h})
+		case b.Y > p.Y:
+			out = append(out, render.Rect{X: p.X - h, Y: p.Y, W: 2 * h, H: r})
 		default:
-			out = append(out, render.Rect{X: p.X - 5, Y: p.Y - 11, W: 10, H: 11})
+			out = append(out, render.Rect{X: p.X - h, Y: p.Y - r, W: 2 * h, H: r})
 		}
 	}
 	return out
@@ -335,8 +369,8 @@ func (s *ruleScene) labelClear(e *graphs.GraphEdge, pts []render.Point, seg int,
 }
 
 // lineShows reports whether the leg a-b shows at least 6 units of line on both
-// sides of box, past an arrowhead at an end that has one.
-func lineShows(a, b render.Point, box render.Rect, heads [2]bool) bool {
+// sides of box, past the marker that reaches so far from each end.
+func lineShows(a, b render.Point, box render.Rect, heads [2]int) bool {
 	axis := 0
 	if a.X == b.X {
 		axis = 1
@@ -345,14 +379,20 @@ func lineShows(a, b render.Point, box render.Rect, heads [2]bool) bool {
 	if u > v {
 		u, v, heads[0], heads[1] = v, u, heads[1], heads[0]
 	}
-	if heads[0] {
-		u += 11
-	}
-	if heads[1] {
-		v -= 11
-	}
 	e := extent(box, axis)
-	return e.lo-u >= 6 && v-e.hi >= 6
+	return e.lo-u-heads[0] >= 6 && v-heads[1]-e.hi >= 6
+}
+
+// headsOn is how far the markers of e reach into leg i of a route of n points.
+func headsOn(e *graphs.GraphEdge, i, n int) (on [2]int) {
+	reach, _ := headReach(e)
+	if i == 0 {
+		on[0] = reach[0]
+	}
+	if i == n-2 {
+		on[1] = reach[1]
+	}
+	return on
 }
 
 // crossings counts the legs of other relations that pts crosses.
@@ -444,7 +484,7 @@ func (s *ruleScene) fewerBends(e *graphs.GraphEdge) []render.Point {
 			b := labelBox(e, mid)
 			w, _ := labelRoomFor(e.Label, 16)
 			b = render.Rect{X: mid.X - w/2 - 4, Y: b.Y - 6, W: w + 8, H: b.H + 12}
-			if s.labelClear(e, pts, i, b) && lineShows(pts[i], pts[i+1], b, [2]bool{i == 0 && e.SourceMarker != graphs.MarkerNone, i == len(pts)-2 && e.TargetMarker != graphs.MarkerNone}) {
+			if s.labelClear(e, pts, i, b) && lineShows(pts[i], pts[i+1], b, headsOn(e, i, len(pts))) {
 				return true
 			}
 		}
@@ -565,7 +605,7 @@ func (s *ruleScene) faults(t *testing.T, name string) ruleFaults {
 						continue
 					}
 					c, d := o.Route[m], o.Route[m+1]
-					if (a.X == b.X) == (c.X == d.X) && touches(a, b, spanRect(c, d), 11) {
+					if (a.X == b.X) == (c.X == d.X) && touches(a, b, spanRect(c, d), 11) && !s.onThrough(e, o, a, b, c, d) {
 						f.close++
 						note("%s->%s and %s->%s run together at %v-%v, %v-%v", e.FromID, e.ToID, o.FromID, o.ToID, a, b, c, d)
 					}
@@ -580,8 +620,7 @@ func (s *ruleScene) faults(t *testing.T, name string) ruleFaults {
 					continue
 				}
 				box := labelBox(e, *e.LabelAt)
-				heads := [2]bool{k == 0 && e.SourceMarker != graphs.MarkerNone, k == len(e.Route)-2 && e.TargetMarker != graphs.MarkerNone}
-				ok = ok || (s.labelClear(e, e.Route, k, box) && lineShows(a, b, box, heads))
+				ok = ok || (s.labelClear(e, e.Route, k, box) && lineShows(a, b, box, headsOn(e, k, len(e.Route))))
 			}
 			if !ok {
 				f.labels++

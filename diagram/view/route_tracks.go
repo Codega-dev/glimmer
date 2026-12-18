@@ -15,6 +15,9 @@ const (
 	// an end of the line, foreignCost of one that has no part in it.
 	homeCost    = 32
 	foreignCost = 48
+	// outCost is the price of crossing the border of a group that holds both ends of
+	// the line, for a page in an order, where a group has room for the lines in it.
+	outCost = 256
 	// offCentre is the price of a port per unit it is off the middle of its
 	// side, as a fraction.
 	offCentre = 16

@@ -90,20 +90,20 @@ so the layout's cycle breaking begins where the flow begins: a state that
 returns to an earlier one is the edge drawn backward, never the way in. Every
 node and every composite header has an even width and height, so nodes the
 layout centres on one line share an exact centre and the edge between them is a
-straight line, not a one pixel jog. Parts of a level that no edge joins (regions,
-mostly) are `Space(4)` apart, not the layout's default.
+straight line, not a one pixel jog. [The line router](routing.md) sets the gaps and draws
+the lines, as it does for [a flowchart](flowchart.md). The graph pads a region, so two regions stand a
+padding apart on either side of their divider, which runs on to the composite's frame however wide
+labels make it.
 
-States that go back and forth run two lines side by side, and each label goes on
-the outer side of its own line (the left line's to its left, the right line's to
-its right; above the upper and below the lower in a left-to-right flow), so the
-two labels share one row and neither covers the other line. Where that side is
-taken, the label keeps the ordinary placement. See "Spacing for edge labels" on
-[the diagram view](view.md).
+States that go back and forth run two lines side by side, each with its label on it: next to each
+other where the states are wide enough, else one after the other along the lines. A line may go
+straight on through a fork or a join, from where another ended on the other side of the bar.
 
 ## Testing
 
 `diagram/view/state_test.go` builds every state diagram of both corpora in both
 themes, checks the nodes are finite and disjoint, and has a test per element
-above. `graphs/frameless_test.go` covers `Frameless`, `Divided` and `Phantom`.
+above. `layered_rules_test.go` holds the lines to the rules of [the line router](routing.md).
+`graphs/frameless_test.go` covers `Frameless`, `Divided` and `Phantom`.
 The scenes are `state-*` in `cmd/widget-shots/diagramshots` (named `state-*`, not
 `diagram-state-*`, for the reason the flowchart scenes are `flowchart-*`).

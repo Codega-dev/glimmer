@@ -23,7 +23,7 @@ reads is on [class diagrams in the Mermaid codec](class.md).
 | relation | an orthogonal line with the decoration of each end, its label on the line |
 | cardinality | beside its end of the line, off the line and clear of the marker |
 | `..` lines | dashed |
-| relation to the same class | a loop out of the right side, its label beside the loop |
+| relation to the same class | a loop out of the right side, its label on the loop |
 | several relations between two classes | separate lines side by side, each with its own ends |
 | `Foo ()-- Bar` | the name Foo, a ball on the line, then Bar |
 | namespace | a package around its classes, its title at the top left, nested as written |
@@ -73,13 +73,11 @@ ball drawn at the end of the line that leaves it, on whichever side that is.
 
 ### Room
 
-The layout is `uml.Diagram.ArrangeCompact`: the gap between layers holds the markers
-at both ends, the cardinalities and the label of the longest line, a lane for each
-line of the busiest class (a class with six lines gets seven lanes, so the router does
-not run one through a box), and room beside a class for its loop and the loop's
-label. Parts no relation joins are a layer apart, not the layout's wide gap. Markers
-are painted over the labels, so a label on a short last stretch cannot hide its
-arrowhead, and a label prefers a spot clear of its own heads.
+The layers are those of the nested layered layout and [the line router](routing.md) does the rest, as for
+[a flowchart](flowchart.md). It knows how far each marker reaches and how wide it is: with triangles, lines stand
+`Space(5)` apart. A gap holds the markers at both ends of a line, the cardinalities beside them and the label between. A
+cardinality keeps its room beside its end of the line, on the side where it meets the least. A class with more
+lines than places is drawn wider.
 
 ## Namespaces
 
@@ -133,10 +131,9 @@ A diagram with many lines to one class, drawn from the anonymised wiki corpus:
 ## Testing
 
 `diagram/view/class_test.go` builds every class diagram of both corpora in both themes
-(finite, disjoint node bounds), audits their labels (none on a label or node, a line
-only where `classLabelFallbacks` says, one diagram), checks no line runs through a
+(finite, disjoint node bounds), audits their labels (none on a label, a line or a node), checks no line runs through a
 namespace title and no two markers draw over each other, and has a test per element
 above. `uml/class_look_test.go` covers what the view needed of the figure: `ClassLook`,
 nested packages, stacked stereotypes, a tooltip with no link, `ArrangeCompact`, loops
-and lanes. `graphs` covers the audit's marker count and markers over labels. The
+and lanes. `layered_rules_test.go` holds the lines to the rules of [the line router](routing.md). `graphs` covers the audit's marker count and markers over labels. The
 scenes are `class-*` in `cmd/widget-shots/diagramshots`.

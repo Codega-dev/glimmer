@@ -23,6 +23,7 @@ type routePart struct {
 	item   *routeBox
 	line   *routeLine
 	ends   [2]*routeBox // the boxes a leg ends at
+	near   bool         // the label is one beside an end of its line
 }
 
 // endsBy reports whether the leg x stops at the box y is of, or outside a
@@ -72,6 +73,7 @@ func (r *router) tighten(axis int) {
 	near := map[int]int{}
 	legs := make([][]axisPos, len(r.lines))
 	labels := make([]axisPos, len(r.lines))
+	ends := r.lineEnds(axis)
 	for i, l := range r.lines {
 		legs[i], labels[i] = r.lineVariables(s, l, axis, near)
 		for k := 0; k+1 < len(l.pts); k++ {
@@ -96,6 +98,9 @@ func (r *router) tighten(axis int) {
 			across := extent(l.box(), 1-axis)
 			parts = append(parts, routePart{kind: partLabel, lo: labels[i].plus(-half), hi: labels[i].plus(half), p: across.lo, q: across.hi, line: l})
 		}
+		if r.page.order != nil {
+			parts = append(parts, r.nearLabels(l, axis, legs[i], ends[i])...)
+		}
 	}
 	for i := range parts {
 		parts[i].a, parts[i].b = s.pos(parts[i].lo), s.pos(parts[i].hi)
@@ -105,10 +110,19 @@ func (r *router) tighten(axis int) {
 		for j := 0; j < i; j++ {
 			y := &parts[j]
 			d := r.sep.between(x.kind, y.kind)
+			if x.near || y.near {
+				d = r.sep.title / 2 // small, and beside what they are of
+			}
 			if x.p-y.q >= d || y.p-x.q >= d {
 				continue
 			}
 			if j < boxes && x.kind == partLeg && x.endsBy(y) {
+				continue
+			}
+			if r.page.order != nil && x.kind == partLeg && y.kind == partLeg && x.a == y.a && x.line != y.line {
+				// One goes on where the other ended, past a bar no thicker than a step.
+				s.add(x.hi, y.lo, 0)
+				s.add(y.hi, x.lo, 0)
 				continue
 			}
 			if x.kind == partLabel && y.kind == partLeg && x.line == y.line && x.lo.v == y.lo.v {
@@ -121,13 +135,17 @@ func (r *router) tighten(axis int) {
 			}
 		}
 	}
-	ends := r.lineEnds(axis)
-	if r.page.grid != nil {
+	switch {
+	case r.page.grid != nil:
 		r.solveGrid(s, axis, near)
-	} else {
+	case r.page.order != nil && !r.fixed:
+		r.centrePorts(s, axis, legs)
+		s.stand(near)
+	default:
 		s.solve(near)
 	}
 	r.move(s, axis, legs, labels, ends)
+	r.frameBare()
 }
 
 // orBox is a, or b when there is none.
@@ -169,6 +187,10 @@ func (r *router) boxVariables(s *axisSolver, axis int) {
 	}
 	if r.page.lattice != nil {
 		r.latticeVariables(s, axis)
+		return
+	}
+	if r.page.order != nil {
+		r.orderVariables(s, axis, func(p orderPair) int { return p.gap }, func(g *routeBox) [2][2]int { return g.extra })
 		return
 	}
 	var fill func(k *routeBox, start axisPos)
@@ -266,6 +288,10 @@ func (r *router) lineVariables(s *axisSolver, l *routeLine, axis int, near map[i
 			if (end == 0 && k != 0) || (end == 1 && k != last) {
 				continue
 			}
+			if !it.group && r.throughMiddle(l, axis, at) {
+				s.add(it.lo[axis].plus(it.mid[axis]), legs[k], 0)
+				s.add(legs[k], it.lo[axis].plus(it.mid[axis]), 0)
+			}
 			if b := orBox(l.beside[end], it); r.page.lattice != nil && !b.group && (k != 0 || end == 0) {
 				s.wish = append(s.wish, axisWish{legs[k].v, b.lo[axis].plus(b.mid[axis])})
 			}
@@ -300,6 +326,15 @@ func (r *router) lineVariables(s *axisSolver, l *routeLine, axis int, near map[i
 			}
 		}
 	}
+	if last == 0 && l.leg(0) == axis && r.page.order != nil {
+		// The markers of a straight line have line between them, as between a box and the
+		// border of the group it is in.
+		ends := r.endsOf(l, axis)
+		if s.pos(ends[0]) > s.pos(ends[1]) {
+			ends[0], ends[1] = ends[1], ends[0]
+		}
+		s.add(ends[0], ends[1], l.reach[0]+l.reach[1]+r.sep.endBend)
+	}
 	if l.seg < 0 {
 		return legs, label
 	}
@@ -312,7 +347,7 @@ func (r *router) lineVariables(s *axisSolver, l *routeLine, axis int, near map[i
 		half = l.h / 2
 	}
 	end := func(k int) (axisPos, int) { // the place of point k, and the line to show beside the label there
-		it, head := l.from, l.head[0]
+		it, d := l.from, l.endRoom(0, axis, r.sep)
 		switch {
 		case k > 0 && k <= last:
 			if k == l.seg {
@@ -320,14 +355,11 @@ func (r *router) lineVariables(s *axisSolver, l *routeLine, axis int, near map[i
 			}
 			return legs[k], r.sep.endBend
 		case k > 0:
-			it, head = l.to, l.head[1]
+			it, d = l.to, l.endRoom(1, axis, r.sep)
 		}
-		pos, d := it.lo[axis], r.sep.endPlain
+		pos := it.lo[axis]
 		if coord(l.pts[k], axis) == extent(it.rect, axis).hi {
 			pos = it.hi[axis]
-		}
-		if head {
-			d = r.sep.endHead
 		}
 		return pos, d
 	}
@@ -339,6 +371,23 @@ func (r *router) lineVariables(s *axisSolver, l *routeLine, axis int, near map[i
 	s.add(a, label.plus(-half), da)
 	s.add(label.plus(half), b, db)
 	return legs, label
+}
+
+// throughMiddle reports whether l is a straight line at v on axis through the middles of
+// two boxes in line, or through that of a box to a group. Then it stays there, and what is
+// in the way of its label makes room for it.
+func (r *router) throughMiddle(l *routeLine, axis, v int) bool {
+	if r.page.order == nil || r.fixed || len(l.pts) != 2 || (l.from.group && l.to.group) {
+		return false
+	}
+	if l.from.group || l.to.group {
+		it := l.from
+		if it.group {
+			it = l.to
+		}
+		return v == extent(it.rect, axis).lo+it.mid[axis]
+	}
+	return l.from.on[axis] == l.to.on[axis] && v == extent(l.from.rect, axis).lo+l.from.mid[axis]
 }
 
 // sideOf is the side of it that p is on, p being on a leg across axis.
@@ -397,14 +446,19 @@ func (it *routeBox) spanFor(side routeSide, v, axis int) routeSpan {
 func (r *router) lineEnds(axis int) [][2]axisPos {
 	ends := make([][2]axisPos, len(r.lines))
 	for i, l := range r.lines {
-		if len(l.pts) < 2 {
-			continue
+		if len(l.pts) >= 2 {
+			ends[i] = r.endsOf(l, axis)
 		}
-		for e, it := range [2]*routeBox{l.from, l.to} {
-			ends[i][e] = it.lo[axis]
-			if coord(l.pts[e*(len(l.pts)-1)], axis) == extent(it.rect, axis).hi {
-				ends[i][e] = it.hi[axis]
-			}
+	}
+	return ends
+}
+
+// endsOf is lineEnds for one line.
+func (r *router) endsOf(l *routeLine, axis int) (ends [2]axisPos) {
+	for e, it := range [2]*routeBox{l.from, l.to} {
+		ends[e] = it.lo[axis]
+		if coord(l.pts[e*(len(l.pts)-1)], axis) == extent(it.rect, axis).hi {
+			ends[e] = it.hi[axis]
 		}
 	}
 	return ends
@@ -455,7 +509,8 @@ func (r *router) move(s *axisSolver, axis int, legs [][]axisPos, labels []axisPo
 type routeAnswer struct {
 	cost int
 	// wrong are the lines, by place, that have no route or share one, have no
-	// place for their label, or are not straight though their boxes face each other.
+	// place for their label, are not straight though their boxes face each other, or step
+	// aside by a few units.
 	wrong []int
 	rects []render.Rect
 	heads []render.Rect
@@ -470,6 +525,7 @@ const (
 	sharedCost  = 10000 // a line on another
 	labelCost   = 8000  // a label with no place of its own
 	crookedCost = 4000  // boxes that face each other and are not joined straight
+	asideCost   = 2000  // a line that steps aside by a few units, in a page in an order
 )
 
 // answer records the placement and routes as they are, moved to start at the
@@ -527,7 +583,10 @@ func (r *router) answer() *routeAnswer {
 				wrong(crookedCost)
 			}
 		}
-		a.cost += (len(l.pts)-2)*bendCost + r.borderPrice(l)
+		if r.page.order != nil && l.stepsAside(r.sep.step*3/2) {
+			wrong(asideCost)
+		}
+		a.cost += (len(l.pts)-2)*bendCost + r.borderPrice(l) + r.awayPrice(l)
 		for k := 0; k+1 < len(l.pts); k++ {
 			a.cost += (abs(l.pts[k+1].X-l.pts[k].X) + abs(l.pts[k+1].Y-l.pts[k].Y)) / 4
 			for _, o := range r.lines[:i] {
@@ -543,6 +602,9 @@ func (r *router) answer() *routeAnswer {
 		a.lines = append(a.lines, c)
 	}
 	a.cost += all.W + all.H
+	if r.page.order != nil {
+		a.cost += 3 * all.W // a page makes a wide picture smaller, and not a tall one
+	}
 	return a
 }
 

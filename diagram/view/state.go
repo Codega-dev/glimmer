@@ -30,11 +30,6 @@ const (
 	noteSuffixLeft = "----notes-left"
 )
 
-// stateComponentSepMult is the gap, in Space multiples, between parts of a
-// level that no edge joins: concurrent regions, mostly. The layout's own is
-// wide, to keep unrelated parts of a flowchart apart; regions belong together.
-const stateComponentSepMult = 4
-
 // stateItem is one graph node of a state diagram before it is added: parents
 // must exist first, so the items are added parent-first.
 type stateItem struct {
@@ -167,13 +162,7 @@ func stateGraph(d *diagram.Doc, host Host) *graphs.Graph {
 		add(it)
 	}
 	for i, e := range data.Edges {
-		ge := graphEdge(d, e, i, tk)
-		if e.From == e.To {
-			// A loop's label sits above it: on it, the label would cover the
-			// loop itself.
-			ge.LabelPlacement = graphs.LabelAbove
-		}
-		_ = g.AddEdge(ge)
+		_ = g.AddEdge(graphEdge(d, e, i, tk))
 	}
 	for _, r := range rooms {
 		from, to := r.id, r.anchor
@@ -182,7 +171,7 @@ func stateGraph(d *diagram.Doc, host Host) *graphs.Graph {
 		}
 		_ = g.AddEdge(&graphs.GraphEdge{EdgeID: r.id + "----link", FromID: from, ToID: to, Style: graphs.EdgeOrthogonal, Hidden: true})
 	}
-	arrangeFigure(g, d, nil, groupDir, tk.Space(stateComponentSepMult))
+	arrangeLayered(g, arrangeDirection(d.Direction), groupDir, nil)
 	return g
 }
 

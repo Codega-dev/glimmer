@@ -1,6 +1,8 @@
 package view
 
 import (
+	"math"
+
 	"github.com/ricochet2200/glimmer/graphs"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
@@ -17,6 +19,15 @@ func graphLines(g *graphs.Graph, byID map[string]*routeBox) (lines []*routeLine,
 			leave: [2]routeSides{graphSides(e.FromSide), graphSides(e.ToSide)}}
 		if l.from == nil || l.to == nil || e.Hidden {
 			continue
+		}
+		for end, m := range [2]graphs.EdgeMarker{e.SourceMarker, e.TargetMarker} {
+			reach, _ := graphs.MarkerExtent(m, e.Width)
+			l.reach[end] = int(math.Ceil(reach))
+		}
+		for end, text := range [2]string{e.SourceLabel, e.TargetLabel} {
+			if text != "" {
+				l.near[end][0], l.near[end][1] = labelRoomFor(text, lineH)
+			}
 		}
 		if e.Label != "" {
 			l.w, l.h = labelRoomFor(e.Label, lineH)

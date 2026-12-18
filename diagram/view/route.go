@@ -12,6 +12,9 @@ type routeLine struct {
 	from, to *routeBox
 	w, h     int           // the room its label takes, 0 without one
 	head     [2]bool       // an arrowhead at its source, at its target
+	reach    [2]int        // how far those reach along the line
+	near     [2][2]int     // the size of the label beside each end, 0 without one
+	nearSide [2]int        // the side of the line it is on
 	leave    [2]routeSides // the sides it may meet its boxes on
 	// beside, for an end at a group, is a box in it: the line meets the border
 	// beside that box, where it would have met the box. nil leaves it any place.
@@ -20,6 +23,7 @@ type routeLine struct {
 	n        int // its place among the lines
 	pts      []render.Point
 	straight bool
+	fanned   bool // drawn as one of a fan
 	onTop    bool // had no way but along another line
 	seg      int  // the leg its label is on, -1 for none
 	label    render.Point
@@ -31,6 +35,19 @@ func (l *routeLine) leg(i int) int {
 		return 0
 	}
 	return 1
+}
+
+// endRoom is how much of the line, along axis there, is between the label and the box at
+// one end.
+func (l *routeLine) endRoom(end, axis int, s routeSep) int {
+	d := s.endPlain
+	if l.head[end] {
+		d = max(s.endHead, l.reach[end]+s.title)
+	}
+	if n := l.near[end][axis]; n > 0 {
+		d = max(d, l.reach[end]+n+s.title)
+	}
+	return d
 }
 
 // box is the room the label takes, where it is.
@@ -53,9 +70,12 @@ type routeInput struct {
 	// any two boxes: a group, a group and a box inside it, a box and itself, and
 	// several lines may join one pair.
 	lines []*routeLine
+	// links are the boxes that belong together in a page in an order: the ends of the
+	// lines, and of those that are not drawn.
+	links [][2]*routeBox
 	// pinned are boxes with a place of their own, the top left corner. With any,
 	// nothing moves and the lines make do with the room there is. A picture with a
-	// grid has none.
+	// grid has none, and of one in an order it is all or none.
 	pinned map[*routeBox]render.Point
 }
 
@@ -95,6 +115,9 @@ type router struct {
 	ports  map[*routeBox][]routePort
 	first  map[int]bool // the lines, by place, that are routed before the rest
 	grids  []*routeGrid // the page's and those of the groups in it, when it has one
+	links  [][2]*routeBox
+	// linesAt are the lines of each box of a page in an order.
+	linesAt map[*routeBox][]*routeLine
 }
 
 // routeDiagram places every box of in and routes every line, leaving the answer
@@ -105,9 +128,13 @@ type router struct {
 // the lines; the same input gives the same answer. A line that could not be
 // routed has no pts.
 func routeDiagram(in routeInput) {
-	r := &router{sep: in.sep, page: in.page, lines: in.lines, fixed: len(in.pinned) > 0}
+	r := &router{sep: in.sep, page: in.page, lines: in.lines, links: in.links, fixed: len(in.pinned) > 0}
 	in.page.group = true
-	in.page.each(func(it *routeBox) { r.items = append(r.items, it) })
+	in.page.each(func(it *routeBox) {
+		if !it.bare {
+			r.items = append(r.items, it)
+		}
+	})
 	for i, l := range r.lines {
 		l.n, l.seg = i, -1
 	}
@@ -116,6 +143,9 @@ func routeDiagram(in routeInput) {
 	}
 	if r.page.lattice != nil {
 		r.startLattice()
+	}
+	if r.page.order != nil {
+		r.startOrder()
 	}
 	r.effort = effortFor(len(r.lines))
 	r.run(in.pinned)
@@ -126,6 +156,10 @@ func routeDiagram(in routeInput) {
 
 // run does the rounds and leaves the best one in the boxes and the lines.
 func (r *router) run(pinned map[*routeBox]render.Point) {
+	if r.fixed && r.page.order != nil {
+		r.round()
+		return
+	}
 	if r.fixed {
 		r.startingGaps(0)
 		placeRows(r.page, 0, 0, r.sep, false)
@@ -228,6 +262,9 @@ func (r *router) run(pinned map[*routeBox]render.Point) {
 
 // settle closes the room between the boxes round the routes as they are now.
 func (r *router) settle() {
+	if r.page.order != nil {
+		r.sideLabels()
+	}
 	r.tighten(0)
 	r.tighten(1)
 	for _, l := range r.lines {
@@ -238,7 +275,7 @@ func (r *router) settle() {
 // placeRoomy puts the boxes at the gaps of this round, so that the first port of
 // a row lies on a track.
 func (r *router) placeRoomy() {
-	if r.page.lattice != nil {
+	if r.page.lattice != nil || r.page.order != nil {
 		return // its gaps were set by placing it
 	}
 	if r.page.grid == nil {
@@ -265,7 +302,7 @@ func (r *router) polish(shift int) bool {
 	for _, l := range r.lines {
 		old := *l
 		clean := len(old.pts) > 0 && !old.onTop && (old.seg >= 0 || old.w == 0)
-		if clean && (l.from == l.to || len(l.pts) == 2) {
+		if clean && (l.from == l.to || len(l.pts) == 2 || l.fanned) {
 			continue
 		}
 		if clean && len(old.pts)-2 <= r.effort.bends {
@@ -308,7 +345,7 @@ func (r *router) straighten(l *routeLine) bool {
 
 // price is the length, the bends and the crossings of l as the grid charges them.
 func (r *router) price(l *routeLine) int {
-	c := (len(l.pts)-2)*bendCost + r.borderPrice(l)
+	c := (len(l.pts)-2)*bendCost + r.borderPrice(l) + r.awayPrice(l)
 	for k := 0; k+1 < len(l.pts); k++ {
 		c += abs(l.pts[k+1].X-l.pts[k].X) + abs(l.pts[k+1].Y-l.pts[k].Y)
 		for _, o := range r.lines {
@@ -375,6 +412,17 @@ func (r *router) startingGaps(room int) {
 		r.placeLattice(gx, gy, min(room, 3*r.sep.step))
 		return
 	}
+	if r.page.order != nil {
+		if w == 0 {
+			gx, gy = gx+room, gy+room // the gaps of a layout hold a line or two
+		}
+		r.layOrder(func(axis int, p orderPair) int { return max(p.gap, [2]int{gx, gy}[axis]) },
+			func(g *routeBox) [2][2]int {
+				beside := max(r.inner, g.extra[0][0])
+				return [2][2]int{{beside, beside}, {r.inner, r.inner}}
+			})
+		return
+	}
 	if r.page.grid != nil {
 		r.startingGridGaps(gx, gy, w, h, pairs)
 		return
@@ -429,7 +477,8 @@ func (r *router) inset(w int) int {
 // largestLabel is the width of the widest label and the height of the tallest.
 func (r *router) largestLabel() (w, h int) {
 	for _, l := range r.lines {
-		w, h = max(w, l.w), max(h, l.h)
+		// With the labels beside its ends, which go before and after it.
+		w, h = max(w, l.w+l.near[0][0]+l.near[1][0]), max(h, l.h+l.near[0][1]+l.near[1][1])
 	}
 	return w, h
 }
@@ -440,6 +489,10 @@ func (r *router) gapsFromAnswer(across, down int) {
 	wide, _ := r.largestLabel()
 	if r.page.lattice != nil {
 		r.openLattice(across, down)
+		return
+	}
+	if r.page.order != nil {
+		r.openOrder(across, down)
 		return
 	}
 	if r.page.grid != nil {
@@ -493,11 +546,14 @@ func (r *router) round() {
 		}
 	}
 	for _, l := range r.lines {
-		l.pts, l.seg, l.straight, l.onTop = nil, -1, false, false
+		l.pts, l.seg, l.straight, l.fanned, l.onTop = nil, -1, false, false, false
 	}
 	if len(r.lines) > 0 {
 		r.buildGrid(0)
 		r.faceToFace()
+		if r.page.order != nil {
+			r.fans()
+		}
 		rest := r.byLength()
 		for pass := 0; pass <= r.effort.reroutes; pass++ {
 			for _, l := range rest {
@@ -525,7 +581,7 @@ func (r *router) byLength() []*routeLine {
 	var rest []*routeLine
 	far := map[*routeLine]int{}
 	for _, l := range r.lines {
-		if l.straight {
+		if l.straight || l.fanned {
 			continue
 		}
 		rest = append(rest, l)
@@ -706,7 +762,7 @@ func (r *router) lay(l *routeLine, last bool) {
 	if l.from == l.to {
 		r.loop(l)
 	} else {
-		r.priceHome(l, homeCost-foreignCost)
+		r.priceHome(l, 1)
 		from, to := r.portsFor(l, 0), r.portsFor(l, 1)
 		window := grown(l.from.rect.Union(l.to.rect), l.w+8*r.sep.box)
 		l.pts, _ = r.grid.route(from, to, l.to.rect, window, false)
@@ -723,7 +779,7 @@ func (r *router) lay(l *routeLine, last bool) {
 		if last {
 			r.middleLabel(l)
 		}
-		r.priceHome(l, foreignCost-homeCost)
+		r.priceHome(l, -1)
 	}
 	r.commit(l)
 }
@@ -731,6 +787,9 @@ func (r *router) lay(l *routeLine, last bool) {
 // portsFor are the ports of the box at one end of l that l may use.
 func (r *router) portsFor(l *routeLine, end int) []routePort {
 	ports := r.ports[[2]*routeBox{l.from, l.to}[end]]
+	if r.page.order != nil {
+		ports = r.portsToward(l, end, ports)
+	}
 	if l.leave[end] == 0 && l.beside[end] == nil {
 		return ports
 	}
@@ -795,10 +854,7 @@ func (r *router) borderPrice(l *routeLine) (c int) {
 		if !it.group {
 			continue
 		}
-		d := foreignCost
-		if l.from.within(it) || l.to.within(it) {
-			d = homeCost
-		}
+		d := r.crossing(l, it)
 		for _, b := range borders(it.rect) {
 			for k := 0; k+1 < len(l.pts); k++ {
 				if legsCross(l.pts[k], l.pts[k+1], b[0], b[1]) {
@@ -810,12 +866,24 @@ func (r *router) borderPrice(l *routeLine) (c int) {
 	return c
 }
 
-// priceHome adds d to the price of crossing every group that holds an end of l.
-func (r *router) priceHome(l *routeLine, d int) {
+// crossing is the price of one border of group it for l.
+func (r *router) crossing(l *routeLine, it *routeBox) int {
+	switch from, to := l.from.within(it), l.to.within(it); {
+	case from && to && r.page.order != nil && l.from != it && l.to != it:
+		return outCost
+	case from || to:
+		return homeCost
+	}
+	return foreignCost
+}
+
+// priceHome sets the price of crossing every group that holds an end of l to what it is
+// for l (way 1), or back (way -1).
+func (r *router) priceHome(l *routeLine, way int) {
 	for _, it := range r.items {
-		if it.group && (l.from.within(it) || l.to.within(it)) {
+		if d := r.crossing(l, it) - foreignCost; it.group && d != 0 {
 			for _, b := range borders(it.rect) {
-				r.grid.priceBorder(b[0], b[1], d)
+				r.grid.priceBorder(b[0], b[1], way*d)
 			}
 		}
 	}

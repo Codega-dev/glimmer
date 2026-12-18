@@ -14,7 +14,7 @@ are on [the diagram view](view.md).
 |---|---|
 | node | a node whose widget is a shape node, sized to its label |
 | group (subgraph) | a node with members, drawn as chrome around them; its title is the node's widget |
-| edge | an orthogonal edge routed by the graph, ending on the outline of its shapes |
+| edge | an orthogonal edge with the route [the line router](routing.md) gave it, ending on the outline of its shapes |
 | `Pos` of a node | the node's position, pinned |
 
 A group is a graph node, so an edge may end on one, and a group in a group nests.
@@ -25,17 +25,28 @@ API yet; a host reads the text and gives it to assistive output.
 
 ## Layout
 
-`AutoArrangeNested` places the nodes. Each subgraph's members are one layered
+`AutoArrangeNested` finds the layers. Each subgraph's members are one layered
 problem in that subgraph's own `direction`, and a subgraph with none takes the
 direction around it; the top level takes the diagram's header direction, top to
-bottom when it names none. Gaps leave room for edge labels (see "Spacing for edge
-labels" on the view page). A node with a saved position, from the
-`%% glimmer: pos` block, is pinned where it says, and the rest arrange around it.
+bottom when it names none. [The line router](routing.md) then keeps the layers and the
+order in them and sets the rest ("In an order" there): each box stands over those it is joined
+to as far as its neighbours let it, a chain is straight, and the gaps hold the lines and
+labels that run through them. `arrangeLayered` (`diagram/view/layered.go`) does both, for a
+state, a class and an entity relationship diagram too.
+
+A plain box with more lines than its sides have places for is drawn wider (taller when the
+flow runs sideways), and a diamond or another shape larger as a whole, so every line
+ends on its box, apart from the next. Lines that leave a box for five others or more are drawn
+as a fan: in the order of the boxes they go to, none across another.
+
+A node with a saved position, from the `%% glimmer: pos` block, is pinned where it says, and the
+rest arrange around it. Then no box moves for a line, and the lines make do with the room there is.
 The same document always arranges the same way.
 
 Two things Mermaid does that the figure does not: it reads a link's length
 (`--->`) as extra distance between ranks, and it draws curved edges. The length
-is kept in the model for writing back; the edges take the graph's own routes.
+is kept in the model for writing back; the edges run level and plumb, as in
+every other kind of diagram.
 
 ## Edges
 
