@@ -5,6 +5,7 @@ import (
 	"image/color"
 
 	"github.com/ricochet2200/glimmer/canvas"
+	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
 )
@@ -77,8 +78,10 @@ func (tv *TabView) Draw(s canvas.Surface) {
 		// Close buttons paint after the label buttons. The active tab always
 		// shows its × — its reserved close slot is never empty — and hovering
 		// either half of a tab shows it there; an inactive tab at rest hides
-		// it because close icons are noisy. A resting badged tab lets the
-		// dirty-dot take the slot instead (badgeShouldPaintAt).
+		// it because close icons are noisy. A pointer that cannot hover (a
+		// finger) gets the × on every closable tab instead (shouldPaintCloseAt).
+		// A resting badged tab lets the dirty-dot take the slot instead
+		// (badgeShouldPaintAt).
 		for i, cb := range tv.closeButtons {
 			if cb == nil {
 				continue
@@ -601,6 +604,11 @@ func (tv *TabView) drawRail(target canvas.Surface) {
 // "vanishing X" bug: the cursor moved off the label as it crossed onto the
 // X, hover flipped to the close button, the predicate dropped, and the X
 // disappeared mid-aim.
+//
+// A pointer that cannot hover (a finger) has no hover state to reveal the ×
+// with, so when core.HoverAvailable() is false every tab with a close button
+// shows it. The badge yields to it exactly as it does on hover
+// (badgeShouldPaintAt), so a tab with both shows the ×.
 func (tv *TabView) shouldPaintCloseAt(i int) bool {
 	if i < 0 || i >= len(tv.closeButtons) {
 		return false
@@ -608,6 +616,9 @@ func (tv *TabView) shouldPaintCloseAt(i int) bool {
 	cb := tv.closeButtons[i]
 	if cb == nil {
 		return false
+	}
+	if !core.HoverAvailable() {
+		return true
 	}
 	if i == tv.group.Active() {
 		return true
