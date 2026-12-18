@@ -56,6 +56,9 @@ const (
 	// GanttRecordProgress is the optional explicit percent override
 	// (numeric 0–100). Absent means derive from StateType.
 	GanttRecordProgress = "progress"
+	// GanttRecordCritical marks a row critical when true ("critical" → bool),
+	// whatever its dependencies say.
+	GanttRecordCritical = "critical"
 )
 
 // Gantt state-type vocabulary, mirroring the ticket workflow categories.
@@ -84,6 +87,8 @@ type GanttTask struct {
 	ResolvedAt *time.Time
 	Blocks     []string
 	Children   []*GanttTask
+	// Critical marks the task critical whatever its dependencies.
+	Critical bool
 }
 
 // GanttProgressOf derives the 0–100 completion for a Record: an explicit
@@ -172,20 +177,20 @@ func GanttLateBy(record map[string]any, now time.Time) (days int, late bool) {
 
 // GanttDurationDays renders the human duration for the grid's Duration
 // column: whole days between start and end ("10 days", "0 days" for a
-// milestone, "" when unscheduled).
+// milestone, "" when unscheduled). A task with a time of day reads in days,
+// hours and minutes instead ("3 hours"); see GanttDurationText.
 func GanttDurationDays(record map[string]any) string {
 	s, e, ok := GanttDatesOf(record)
 	if !ok {
 		return ""
 	}
-	d := int(e.Sub(s).Hours() / 24)
-	if d < 0 {
-		d = 0
-	}
-	if d == 1 {
-		return "1 day"
-	}
-	return fmt.Sprintf("%d days", d)
+	return GanttDurationText(s, e)
+}
+
+// GanttIsCritical reports whether the Record marks its row critical.
+func GanttIsCritical(record map[string]any) bool {
+	c, _ := record[GanttRecordCritical].(bool)
+	return c
 }
 
 // GanttWBSCode renders a positional work-breakdown code from the 0-based
@@ -301,6 +306,9 @@ func GanttRow(task *GanttTask, wbs string, wbsIndex map[string]string) Row {
 	if task.ResolvedAt != nil {
 		record[GanttRecordResolved] = *task.ResolvedAt
 	}
+	if task.Critical {
+		record[GanttRecordCritical] = true
+	}
 	var blockedBy []string
 	record["duration"] = GanttDurationDays(record)
 	record["predecessors"] = GanttPredecessors(blockedBy, wbsIndex)
@@ -329,6 +337,9 @@ func taskRecordOf(task *GanttTask) map[string]any {
 
 func ganttDateCell(v any) string {
 	if t, ok := v.(time.Time); ok {
+		if GanttHasTime(t) {
+			return t.Format("1/2/2006 15:04")
+		}
 		return t.Format("1/2/2006")
 	}
 	return ""

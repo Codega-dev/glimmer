@@ -265,6 +265,12 @@ func (tt *Tree) measure(c render.Constraints) render.Size {
 	// A shown empty state is never narrower than its block, so the height
 	// measured above (the hint wraps by width) is the height it lays out at.
 	w = max(w, emptyW)
+	// A fitted timeline has no natural width of its own (its bars measure
+	// against a scale that is refitted at Layout): the Tree takes the width it
+	// is offered, never less than its columns' floors.
+	if tt.TimelineFit != nil {
+		w = tt.fittedNaturalW(c.MaxW)
+	}
 	// Floor the natural width at what the top band's contents need. The band's
 	// height is already reserved above, but a Tree whose columns are narrower
 	// than its own chrome would hand the band too little room and elide the
@@ -336,7 +342,9 @@ func (tt *Tree) measure(c render.Constraints) render.Size {
 	//
 	// OverflowVisible restores the natural extent, which is the historical
 	// contract every existing caller relies on.
-	if !tt.OverflowX.absorbs() && natural.W > result.W {
+	// A fitted timeline has no sideways overflow to restore: its width is the
+	// one offered, held to the Tree's own hints.
+	if !tt.OverflowX.absorbs() && tt.TimelineFit == nil && natural.W > result.W {
 		result.W = natural.W
 	}
 	if !tt.OverflowY.absorbs() && natural.H > result.H {
@@ -347,6 +355,7 @@ func (tt *Tree) measure(c render.Constraints) render.Size {
 
 func (tt *Tree) Layout(r render.Rect) {
 	tt.SetBounds(r)
+	tt.fitTimeline()
 	// Repaint only when layout flips visible chrome: the fold decision and
 	// scrollbar visibility. An unconditional repaint here re-rasterised the
 	// whole tree at the frame rate; steady-state passes change neither.
@@ -395,6 +404,13 @@ func (tt *Tree) Layout(r render.Rect) {
 				lead := tt.col0LeadOffset(node, checkboxLead, indentCol0) + tt.kindBadgeFull(node)
 				rect.X += lead
 				rect.W -= lead
+			}
+			// The timeline cell is the whole column: a bar sits at its date's
+			// offset from the column's left edge, so the cell may be neither
+			// inset nor shrunk to the bar's own width.
+			if tt.timelineActiveFor(col) {
+				cell.Layout(rect)
+				continue
 			}
 			pad := tt.cellPad()
 			align := ColumnAlignLeft

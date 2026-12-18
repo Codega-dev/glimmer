@@ -162,6 +162,9 @@ func formatEditorNumber(v float64) string {
 // **invariant:** this is the single place that reads Tree.Editable for cell
 // building, so the table-wide flag and the per-column Editors cannot drift.
 func (tt *Tree) cellEditable(col int) bool {
+	if tt.ReadOnly {
+		return false
+	}
 	if len(tt.columns) == 0 {
 		return tt.Editable
 	}

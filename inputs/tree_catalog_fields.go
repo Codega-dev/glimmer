@@ -116,6 +116,20 @@ func treeNewFeatures(tree func(core.Widget) *Tree) []catalog.FieldSpec {
 			Get: func(w core.Widget) any { return tree(w).GanttOverlay },
 			Set: func(w core.Widget, v any) { tt := tree(w); tt.GanttOverlay = v.(*GanttOverlayConfig); tt.Repaint() },
 		},
+		{
+			Name: "TimelineFit", Label: "Timeline fit",
+			Type: catalog.FieldString, Default: (*GanttFit)(nil),
+			Doc: "The date range the timeline spans across its column at whatever width the Tree is granted, so the chart never scrolls sideways (nil leaves the scale as built).",
+			Get: func(w core.Widget) any { return tree(w).TimelineFit },
+			Set: func(w core.Widget, v any) { tt := tree(w); tt.TimelineFit = v.(*GanttFit); tt.Repaint() },
+		},
+		{
+			Name: "ReadOnly", Label: "Read only",
+			Type: catalog.FieldBool, Default: false,
+			Doc: "Make the Tree a figure: no editing, sorting, filtering, selection, resizing, reordering or keyboard cursor, and no control for them. Rows still report a click.",
+			Get: func(w core.Widget) any { return tree(w).ReadOnly },
+			Set: func(w core.Widget, v any) { tree(w).SetReadOnly(v.(bool)) },
+		},
 	}
 }
 

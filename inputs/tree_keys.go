@@ -12,6 +12,9 @@ import (
 // arrows move the selection itself. Arrow right/left (expand/collapse),
 // Enter (activate), Alt+Up/Down (reorder) and Ctrl+C (copy) are shared.
 func (tt *Tree) handleKey(ev *core.KeyEvent) {
+	if tt.ReadOnly {
+		return
+	}
 	// Shift+F10 (the platform "context menu" chord) opens the keyboard-cursor
 	// row's actions menu, in every mode and either ActionsReveal: the keyboard
 	// path to row actions that are hover-revealed, folded, or a trash.
