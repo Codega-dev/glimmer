@@ -91,10 +91,13 @@ func (e *Editor) enterAfterHardBreak() bool {
 	defer func() { e.Suggesting = saved }()
 
 	pos := e.removeInlineLeaf(breakID)
-	// Enter splits where the break was, at the start of the line it ended.
-	// removeInlineLeaf parks the caret after the removed leaf's predecessor
-	// (what Backspace wants) and drops an empty neighbour run, so the caret's
-	// own run may be gone; when it survives, its start is the split point.
+	// Enter splits at the start of the line the break ended, not at the
+	// break's own slot: removeInlineLeaf returns the end of the run before
+	// it (the Backspace caret), and OpSplitNode moves only the tail of the
+	// leaf it splits, so splitting there would leave the rest of the line in
+	// the first block. When the caret's run survived the removal, its start
+	// is the split point; when it was an empty neighbour that got dropped,
+	// the returned position already sits at the end of the line above.
 	if run := FindNode(e.Doc, p.NodeID); run != nil && isTextRun(run) {
 		pos = Position{NodeID: run.NodeID(), Offset: 0}
 	}
