@@ -248,7 +248,7 @@ func (l *Label) BeginEdit() {
 		// (which produces no text-input rune) still inserts. Copy/cut only
 		// act on the select-all state — the minimal editor has no arbitrary
 		// range selection — matching the "double-click to rename" model.
-		if ev.Modifiers.Has(core.ModCtrl) {
+		if ev.Modifiers.Primary() {
 			switch ev.Key {
 			case core.KeyV:
 				l.pasteFromClipboard()

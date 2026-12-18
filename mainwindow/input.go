@@ -23,6 +23,7 @@ import (
 // reader. Called once from NewMainWindow. Idempotent.
 func installEbitenInput() {
 	installTouchCancelTracking()
+	installBrowserKeys()
 	dispatch.SetInputSource(ebitenInput{})
 	core.CursorSetter = func(s core.CursorShape) { ebiten.SetCursorShape(coreToEbitenCursor(s)) }
 	core.CursorPositioner = func() (int, int) {
@@ -52,6 +53,13 @@ func (ebitenInput) IsMouseButtonJustReleased(b core.MouseButton) bool {
 }
 func (ebitenInput) Wheel() (float64, float64) { return ebiten.Wheel() }
 func (ebitenInput) IsKeyPressed(k core.Key) bool {
+	// Letting a shortcut through can move focus off the canvas (the find bar,
+	// the address bar), so the keyup for the modifier may never arrive and
+	// Ebiten's blur handler releases only mouse buttons. In the web build the
+	// browser's own event flags are the truth for the four modifier keys.
+	if held, known := browserModifierHeld(k); known {
+		return held
+	}
 	ek, ok := coreKeyToEbiten[k]
 	return ok && ebiten.IsKeyPressed(ek)
 }

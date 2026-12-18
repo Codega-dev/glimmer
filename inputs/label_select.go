@@ -306,7 +306,7 @@ func (l *Label) wireSelectionHandlers() {
 		}
 	}
 	l.OnKeyDown = func(ev *core.KeyEvent) {
-		if !ev.Modifiers.Has(core.ModCtrl) {
+		if !ev.Modifiers.Primary() {
 			return
 		}
 		switch ev.Key {
