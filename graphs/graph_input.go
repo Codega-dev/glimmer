@@ -382,7 +382,35 @@ func distanceToPolyline(p pointF, route []pointF) float64 {
 	return min
 }
 
+// resetInteraction drops whatever gesture is in progress back to idle and
+// releases the pointer capture the press took. It commits nothing and changes
+// no selection; callers that need the gesture's work done do it before
+// calling this.
+func (g *Graph) resetInteraction() {
+	g.interaction = isIdle
+	g.dragSnapshot = map[string]render.Point{}
+	g.dragPrimary = map[string]bool{}
+	g.dragMoved = false
+	g.edgeFromID = ""
+	g.waypointEdgeID = ""
+	g.waypointIndex = -1
+	g.waypointMoved = false
+	g.resizeNodeID = ""
+	dispatch.ReleaseMouse()
+}
+
 func (g *Graph) handleMouseUp(ev *core.MouseEvent) {
+	// A cancelled release ends the gesture without completing it: a touch the
+	// browser took over, or a press a pinch claimed. Any interaction state the
+	// press started is dropped so the canvas is idle again, but nothing the
+	// gesture would have committed happens — no selection change, no click, no
+	// rubber-band commit, no edge, no published move. A node already moved or
+	// resized by the gesture keeps the position/size it reached, so a pinch
+	// that interrupts a drag leaves the node where the finger left it.
+	if ev.Canceled {
+		g.resetInteraction()
+		return
+	}
 	switch g.interaction {
 	case isPanning:
 		if ev.Button != core.MouseButtonMiddle {
@@ -542,6 +570,48 @@ func (g *Graph) handleWheel(ev *core.WheelEvent) {
 	worldAfter := g.screenToWorldF(cursor)
 	g.PanX += worldBefore.X - worldAfter.X
 	g.PanY += worldBefore.Y - worldAfter.Y
+	g.relayout()
+	ev.Handled = true
+}
+
+// handlePinch applies one frame of a two-finger pinch: scale the viewport about
+// the fingers' midpoint, then follow the midpoint's movement. It mirrors
+// handleWheel's anchor zoom (the world point under ev.Center stays fixed) and
+// ScrollBy's finger pan (the content tracks the fingers), so a pinch over the
+// canvas feels like the same gesture as a wheel zoom plus a drag.
+func (g *Graph) handlePinch(ev *core.PinchEvent) {
+	// A zero scale (the source lost the previous finger distance) means "no
+	// scaling this frame", not "zoom to nothing"; a zero zoom is likewise read
+	// as 1, so the world conversion below never divides by zero.
+	scale := ev.Scale
+	if scale == 0 {
+		scale = 1
+	}
+	zoom := g.Zoom
+	if zoom == 0 {
+		zoom = 1
+	}
+	if scale != 1 {
+		center := pointF{X: float64(ev.Center.X), Y: float64(ev.Center.Y)}
+		worldBefore := g.screenToWorldF(center)
+		newZoom := zoom * scale
+		if newZoom < g.MinZoom {
+			newZoom = g.MinZoom
+		}
+		if newZoom > g.MaxZoom {
+			newZoom = g.MaxZoom
+		}
+		g.Zoom = newZoom
+		worldAfter := g.screenToWorldF(center)
+		g.PanX += worldBefore.X - worldAfter.X
+		g.PanY += worldBefore.Y - worldAfter.Y
+	}
+	// Pan follows the fingers, so the content moves with them: screen x is
+	// (world x − PanX) × Zoom, so a rightward midpoint move subtracts from
+	// PanX. Pan is in whole screen pixels; the zoom converts them to the world
+	// units PanX is stored in.
+	g.PanX -= float64(ev.Pan.X) / zoom
+	g.PanY -= float64(ev.Pan.Y) / zoom
 	g.relayout()
 	ev.Handled = true
 }
