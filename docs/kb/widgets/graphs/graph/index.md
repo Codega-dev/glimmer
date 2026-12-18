@@ -15,6 +15,11 @@ DAG node/edge editor canvas.
 Each variant pins `GridSpacing` and `EdgeLabelsOnHover`; `EdgesVisible` is a
 per-instance view toggle.
 
+With `EdgeLabelsOnHover` on, an edge shows its labels only while it is hovered.
+On a device where hover is unavailable (touch), the labels of every edge
+touching a selected node show instead, so selecting a node reveals its edges'
+labels.
+
 ## Edge widgets
 
 `AddEdgeWidget` anchors a live widget (typically a `ButtonGroup` of outcome

@@ -287,7 +287,9 @@ type Graph struct {
 	// EdgeLabelsOnHover hides the mid/end edge labels until their edge is
 	// hovered. Default false (labels always draw). Dense diagrams read as
 	// pure topology with it on; the hovered edge still paints its halo and
-	// its full label, so no information is lost, only deferred.
+	// its full label, so no information is lost, only deferred. Where hover
+	// is unavailable (touch), the labels of every edge touching a selected
+	// node draw instead.
 	EdgeLabelsOnHover bool
 	// EdgesVisible gates whether committed edges are drawn. Default true (set
 	// in NewGraph). A display toggle in the spirit of ShowGrid — lets a view

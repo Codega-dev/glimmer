@@ -60,13 +60,6 @@ func (tt *Tree) Children() []core.Widget {
 	if tt.emptyStateShown() {
 		out = append(out, tt.emptyStateFor())
 	}
-	if tt.ActionsReveal == ActionsRevealAlways && tt.Deletable && tt.hot != nil && !tt.hot.IsSubheader && !tt.hot.NoDelete && tt.hot != tt.draftNode {
-		if tt.indexOf(tt.hot) >= 0 {
-			if btn := tt.deleteBtnFor(tt.hot); rowWidgetReachableFrom(btn, bodyTop) {
-				out = append(out, btn)
-			}
-		}
-	}
 	if tt.addColBtn != nil && !tt.addColumnRect().IsEmpty() {
 		out = append(out, tt.addColBtn)
 	}
@@ -85,6 +78,18 @@ func (tt *Tree) Children() []core.Widget {
 	}
 	if tt.trailingGroup != nil && !tt.trailingGroupRect().IsEmpty() {
 		out = append(out, tt.trailingGroup)
+	}
+	// The trailing trash slots of the rows that show one (rowShowsTrash: the hot
+	// row, or — when hover is unavailable — a selected row), built on first use
+	// so the dispatcher routes a press into the button instead of the row: a
+	// touch tap on a selected row's trash must not be a dead control.
+	for row := range tt.visible {
+		if !tt.rowShowsTrash(row) {
+			continue
+		}
+		if btn := tt.deleteBtnFor(tt.visible[row]); rowWidgetReachableFrom(btn, bodyTop) {
+			out = append(out, btn)
+		}
 	}
 	tt.childBuf = out
 	// Capped so a caller's append reallocates instead of writing into the
@@ -561,29 +566,27 @@ func (tt *Tree) trailingGroupFor() *ButtonGroup {
 	return g
 }
 
-// layoutDeleteBtn positions the trailing "✕" icon button for the current
-// hot row, centered within the affordance strip so the icon sits on the
-// row's midline. Called from both Layout (initial / structural changes)
-// and OnMouseMove (when hot shifts between rows) — the button is
+// layoutDeleteBtn positions the trailing trash icon buttons of the rows that
+// show one (rowShowsTrash: the hot row, or — when hover is unavailable — a
+// selected row), each centred within its affordance slot so the icon sits on
+// the row's midline. Called from both Layout (initial / structural changes)
+// and OnMouseMove (when hot shifts between rows) — the buttons are
 // per-node, so a hot-row transition needs to position the NEW row's
 // button before the next paint, otherwise it would draw at stale or
-// zero bounds.
+// zero bounds. A selection change without hover repositions the rows the
+// selection revealed the same way (Layout calls it; on touch a tap that
+// selects a row re-layouts before its trash can be tapped).
 //
 // Under ActionsRevealOnHover the trash has no slot of its own (rowDeleteRect is
 // empty) and layoutRowActions places it with the row's other actions.
 func (tt *Tree) layoutDeleteBtn() {
-	if !tt.Deletable || tt.hot == nil || tt.hot.IsSubheader || tt.hot.NoDelete {
-		return
+	for row := range tt.visible {
+		if !tt.rowShowsTrash(row) {
+			continue
+		}
+		n := tt.visible[row]
+		tt.layoutTrash(tt.deleteBtnFor(n), tt.rowDeleteRect(row))
 	}
-	row := tt.indexOf(tt.hot)
-	if row < 0 {
-		return
-	}
-	dr := tt.rowDeleteRect(row)
-	if dr.IsEmpty() {
-		return
-	}
-	tt.layoutTrash(tt.deleteBtnFor(tt.hot), dr)
 }
 
 // layoutTrash centres the trash button btn in its slot dr, clamped to it.

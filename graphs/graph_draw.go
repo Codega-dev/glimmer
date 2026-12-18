@@ -282,14 +282,16 @@ func (g *Graph) drawOneEdge(s canvas.Surface, e *GraphEdge, avoidRoutes map[stri
 	if e.TargetMarker != MarkerNone {
 		drawEdgeMarker(s, endTip, endDir, e.TargetMarker, w, arrowCol)
 	}
-	if e.Label != "" && g.edgeLabelsVisible(highlight) {
-		drawEdgeMidLabel(s, pts, e.Label, labelCol)
-	}
-	if e.SourceLabel != "" && g.edgeLabelsVisible(highlight) {
-		drawEdgeEndLabel(s, pts, e.SourceLabel, true, labelCol)
-	}
-	if e.TargetLabel != "" && g.edgeLabelsVisible(highlight) {
-		drawEdgeEndLabel(s, pts, e.TargetLabel, false, labelCol)
+	if g.edgeLabelsShown(e, highlight) {
+		if e.Label != "" {
+			drawEdgeMidLabel(s, pts, e.Label, labelCol)
+		}
+		if e.SourceLabel != "" {
+			drawEdgeEndLabel(s, pts, e.SourceLabel, true, labelCol)
+		}
+		if e.TargetLabel != "" {
+			drawEdgeEndLabel(s, pts, e.TargetLabel, false, labelCol)
+		}
 	}
 }
 
@@ -298,6 +300,24 @@ func (g *Graph) drawOneEdge(s canvas.Surface, e *GraphEdge, avoidRoutes map[stri
 // is drawOneEdge's hover flag for this edge).
 func (g *Graph) edgeLabelsVisible(highlight bool) bool {
 	return !g.EdgeLabelsOnHover || highlight
+}
+
+// edgeLabelsShown reports whether edge e's text labels draw. When
+// EdgeLabelsOnHover hides them and hover is unavailable (touch), the labels
+// of every edge touching a selected node draw in place of the hover test.
+func (g *Graph) edgeLabelsShown(e *GraphEdge, highlight bool) bool {
+	if g.edgeLabelsVisible(highlight) {
+		return true
+	}
+	if core.HoverAvailable() {
+		return false
+	}
+	for _, id := range g.SelectedIDs() {
+		if id == e.FromID || id == e.ToID {
+			return true
+		}
+	}
+	return false
 }
 
 func (g *Graph) drawEdgePreview(s canvas.Surface) {
