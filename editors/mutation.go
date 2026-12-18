@@ -88,6 +88,28 @@ func (e *Editor) InsertText(p Position, text string) {
 			p = e.Selection.Focus
 		}
 	}
+	// An inline embed or hard break has no text of its own, so a position
+	// naming one is the gap beside it: offset 0 is before the leaf, offset 1
+	// after it. When that side has no text run yet, create an empty one in
+	// the same undo group as the insert so the net effect is still one step.
+	grouped := false
+	defer func() {
+		if grouped {
+			e.endUndoGroup()
+		}
+	}()
+	if leaf := FindNode(e.Doc, p.NodeID); leaf != nil && isAtomicInlineLeaf(leaf) {
+		before := p.Offset <= 0
+		if pos, ok := adjacentTextRunPos(e.Doc, leaf, before); ok {
+			p = pos
+		} else {
+			e.beginUndoGroup()
+			grouped = true
+			if pos, ok := e.insertEmptyTextRunBeside(leaf.NodeID(), before, true); ok {
+				p = pos
+			}
+		}
+	}
 	if marks := e.takeStoredMarks(p); len(marks) > 0 {
 		e.insertTextWithMarks(p, text, marks)
 		return
@@ -119,6 +141,89 @@ func (e *Editor) InsertText(p Position, text string) {
 		Anchor: Position{NodeID: p.NodeID, Offset: p.Offset + len([]rune(text))},
 		Focus:  Position{NodeID: p.NodeID, Offset: p.Offset + len([]rune(text))},
 	}
+}
+
+// adjacentTextRunPos maps the gap before or after an atomic inline leaf to the
+// text-run position on that side. Only a directly adjacent text run counts:
+// another atomic leaf or the block edge means the side has no run to hold text.
+func adjacentTextRunPos(doc Node, leaf Node, before bool) (Position, bool) {
+	parent, idx := FindParent(doc, leaf.NodeID())
+	if parent == nil {
+		return Position{}, false
+	}
+	kids := parent.Children()
+	sib := idx + 1
+	if before {
+		sib = idx - 1
+	}
+	if sib < 0 || sib >= len(kids) {
+		return Position{}, false
+	}
+	run, ok := kids[sib].(*TextRunNode)
+	if !ok {
+		return Position{}, false
+	}
+	if before {
+		return Position{NodeID: run.NodeID(), Offset: run.RuneCount()}, true
+	}
+	return Position{NodeID: run.NodeID(), Offset: 0}, true
+}
+
+// insertEmptyTextRunBeside inserts an empty text run directly before or after
+// leafID. A new run can otherwise start without the marks of the prose it
+// joins, so callers that are inserting text copy the nearest run's attrs. The
+// caller holds the undo group that makes the creation part of the gesture.
+func (e *Editor) insertEmptyTextRunBeside(leafID string, before, copyAttrs bool) (Position, bool) {
+	parent, idx := FindParent(e.Doc, leafID)
+	if parent == nil {
+		return Position{}, false
+	}
+	run := NewTextRunNode("")
+	if copyAttrs {
+		if nearest := nearestTextRunInBlock(parent, idx, before); nearest != nil {
+			for k, v := range nearest.Attrs() {
+				run.SetAttr(k, v)
+			}
+		}
+	}
+	insertIdx := idx
+	if !before {
+		insertIdx = idx + 1
+	}
+	op := &OpInsertNode{
+		ParentID: parent.NodeID(),
+		Index:    insertIdx,
+		Inserted: run,
+		AuthorID: e.Author,
+		Stamp:    nextLamportTS(),
+	}
+	if err := e.applyOp(op); err != nil {
+		return Position{}, false
+	}
+	return Position{NodeID: run.NodeID(), Offset: 0}, true
+}
+
+// nearestTextRunInBlock finds the text run nearest idx in the block, searching
+// the side we are inserting on first so the new run inherits the marks of the
+// prose it touches.
+func nearestTextRunInBlock(parent Node, idx int, preferBefore bool) Node {
+	kids := parent.Children()
+	first, second := -1, 1
+	if !preferBefore {
+		first, second = 1, -1
+	}
+	for _, step := range [2]int{first, second} {
+		for i := idx + step; i >= 0 && i < len(kids); i += step {
+			ch := kids[i]
+			if !ch.IsLeaf() {
+				return nil
+			}
+			if isTextRun(ch) {
+				return ch
+			}
+		}
+	}
+	return nil
 }
 
 // insertTextWithMarks inserts text at p so that the new characters
@@ -297,6 +402,46 @@ func (e *Editor) DeleteRange(r Range) {
 		e.clearDocument()
 		return
 	}
+	// An endpoint naming an inline embed or hard break is the gap beside it:
+	// offset 0 sits before the leaf, offset 1 after it. Replacing the endpoint
+	// with the adjacent text run is also what makes the include/exclude rule
+	// fall out: a start at offset 0 or an end at offset 1 spans the leaf, while
+	// the other offsets put the endpoint past it. Creating a missing run stays
+	// in the same undo group as the delete.
+	grouped := false
+	defer func() {
+		if grouped {
+			e.endUndoGroup()
+		}
+	}()
+	rawStart, rawEnd := r.Start(e.Doc), r.End(e.Doc)
+	normalizeEndpoint := func(p Position) Position {
+		leaf := FindNode(e.Doc, p.NodeID)
+		if leaf == nil || !isAtomicInlineLeaf(leaf) {
+			return p
+		}
+		before := p.Offset <= 0
+		if pos, ok := adjacentTextRunPos(e.Doc, leaf, before); ok {
+			return pos
+		}
+		if !grouped {
+			e.beginUndoGroup()
+			grouped = true
+		}
+		if pos, ok := e.insertEmptyTextRunBeside(leaf.NodeID(), before, false); ok {
+			return pos
+		}
+		return p
+	}
+	start := normalizeEndpoint(rawStart)
+	end := normalizeEndpoint(rawEnd)
+	r = Range{Anchor: start, Focus: end}
+	if r.IsCollapsed() {
+		// The endpoints named the same gap (for example a range that only
+		// excluded the leaf between them); park the caret on the live run.
+		e.Selection = collapsedSelection(start)
+		return
+	}
 	if r.Anchor.NodeID == r.Focus.NodeID {
 		op := &OpDeleteRange{
 			Range:    r,
@@ -402,6 +547,7 @@ func (e *Editor) deleteRangeWithinBlock(start, end Position, block Node) {
 	// Collect interior leaves (between startLeaf and endLeaf, exclusive)
 	// BEFORE mutating, so we reference them by stable NodeID.
 	var interior []string
+	removedHardBreak := false
 	inSel := false
 	for _, leaf := range LeavesInOrder(block) {
 		if leaf.NodeID() == start.NodeID {
@@ -413,6 +559,9 @@ func (e *Editor) deleteRangeWithinBlock(start, end Position, block Node) {
 		}
 		if inSel {
 			interior = append(interior, leaf.NodeID())
+			if isHardBreak(leaf) {
+				removedHardBreak = true
+			}
 		}
 	}
 
@@ -456,7 +605,92 @@ func (e *Editor) deleteRangeWithinBlock(start, end Position, block Node) {
 			return
 		}
 	}
-	e.Selection = Range{Anchor: start, Focus: start}
+	if removedHardBreak {
+		e.tidyBlockAfterHardBreakRemoval(block.NodeID())
+	}
+	e.Selection = collapsedSelection(e.livePosition(start))
+}
+
+// tidyBlockAfterHardBreakRemoval restores the inline-leaf invariants in a
+// block that just lost one or more hard breaks. Removing a break can leave two
+// trimmed runs side by side empty, and dropping one of those empties can strip
+// the run a remaining break relied on, so the empty runs go first and the
+// breaks get missing runs back second. Every change is an op, keeping the
+// cleanup inside the delete's undo group.
+func (e *Editor) tidyBlockAfterHardBreakRemoval(blockID string) {
+	for {
+		block := FindNode(e.Doc, blockID)
+		if block == nil {
+			return
+		}
+		kids := block.Children()
+		// Never remove the block's only leaf: an empty run is its caret host.
+		if len(kids) <= 1 {
+			break
+		}
+		victim := ""
+		for i := 0; i+1 < len(kids); i++ {
+			left, okLeft := kids[i].(*TextRunNode)
+			right, okRight := kids[i+1].(*TextRunNode)
+			if !okLeft || !okRight {
+				continue
+			}
+			leftEmpty := left.RuneCount() == 0
+			rightEmpty := right.RuneCount() == 0
+			switch {
+			case leftEmpty && rightEmpty:
+				victim = right.NodeID()
+			case leftEmpty:
+				victim = left.NodeID()
+			case rightEmpty:
+				victim = right.NodeID()
+			}
+			if victim != "" {
+				break
+			}
+		}
+		if victim == "" {
+			break
+		}
+		op := &OpRemoveNode{NodeID: victim, AuthorID: e.Author, Stamp: nextLamportTS()}
+		if err := e.applyOp(op); err != nil {
+			return
+		}
+	}
+	for {
+		block := FindNode(e.Doc, blockID)
+		if block == nil {
+			return
+		}
+		kids := block.Children()
+		insertAt := -1
+		for i, ch := range kids {
+			if !isHardBreak(ch) {
+				continue
+			}
+			if i == 0 || !isTextRun(kids[i-1]) {
+				insertAt = i
+				break
+			}
+			if i+1 >= len(kids) || !isTextRun(kids[i+1]) {
+				insertAt = i + 1
+				break
+			}
+		}
+		if insertAt < 0 {
+			return
+		}
+		op := &OpInsertNode{
+			ParentID: blockID,
+			Index:    insertAt,
+			Inserted: NewTextRunNode(""),
+			AuthorID: e.Author,
+			Stamp:    nextLamportTS(),
+		}
+		if err := e.applyOp(op); err != nil {
+			return
+		}
+	}
 }
 
 // deleteRangeCrossLeaf handles a selection that spans multiple leaves
