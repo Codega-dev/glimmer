@@ -316,16 +316,117 @@ var defaultEditorKeymap = Keymap{
 }
 
 // insertWithNewlines pastes text that may contain '\n', splitting blocks at
-// each newline. Mirrors how a user would type the text manually.
+// each newline. Mirrors how a user would type the text manually. In the
+// markdown family a markdown hard-break line end ("\" or two or more trailing
+// spaces before a non-empty line) pastes as a HardBreakNode instead of a block
+// split, so copied line breaks round-trip as the break the user sees.
 func insertWithNewlines(e *Editor, text string) {
-	for i, line := range splitOnNewline(text) {
+	lines := splitOnNewline(text)
+	markdown := isMarkdownFamilyFlavor(e.Flavor)
+	for i, line := range lines {
 		if i > 0 {
-			e.SplitNode(e.Selection.Focus)
+			if !markdown || !pasteHardBreakAtNewline(e, lines[i-1], line) {
+				e.SplitNode(e.Selection.Focus)
+			}
 		}
 		if line != "" {
 			e.InsertText(e.Selection.Focus, line)
 		}
 	}
+}
+
+// isMarkdownFamilyFlavor reports whether the flavor's copy/serialize path is
+// MarkdownFlavor's, whose hard breaks are written as "\"+newline and parse
+// back as HardBreakNode. Other flavors keep literal newlines.
+func isMarkdownFamilyFlavor(f Flavor) bool {
+	if f == nil {
+		return false
+	}
+	switch f.Name() {
+	case "markdown", "glimmerdoc", "docx":
+		return true
+	}
+	return false
+}
+
+// pasteHardBreakAtNewline turns the newline between pasted lines prev and next
+// into a hard break when the markdown text calls for one, reporting whether it
+// did. The qualifying marker at the end of prev is removed from the document
+// before the break goes in.
+func pasteHardBreakAtNewline(e *Editor, prev, next string) bool {
+	if next == "" {
+		return false
+	}
+	marker := pasteHardBreakMarker(prev)
+	if marker == "" || pasteHardBreakBlocked(e) {
+		return false
+	}
+	caret := e.Selection.Focus
+	n := len([]rune(marker))
+	if caret.Offset < n {
+		return false
+	}
+	e.DeleteRange(Range{
+		Anchor: Position{NodeID: caret.NodeID, Offset: caret.Offset - n},
+		Focus:  caret,
+	})
+	if !e.insertHardBreak() {
+		// The block refused the break mid-way: restore today's exact split
+		// result by putting the stripped marker back before the newline.
+		e.InsertText(e.Selection.Focus, marker)
+		return false
+	}
+	return true
+}
+
+// pasteHardBreakMarker returns the trailing marker to drop from a line whose
+// newline should become a hard break: the last backslash of an odd trailing
+// backslash run, or the whole trailing run of two or more spaces.
+func pasteHardBreakMarker(line string) string {
+	runes := []rune(line)
+	if len(runes) == 0 {
+		return ""
+	}
+	last := runes[len(runes)-1]
+	if last == ' ' {
+		n := 0
+		for i := len(runes) - 1; i >= 0 && runes[i] == ' '; i-- {
+			n++
+		}
+		if n >= 2 {
+			return string(runes[len(runes)-n:])
+		}
+		return ""
+	}
+	if last == '\\' {
+		n := 0
+		for i := len(runes) - 1; i >= 0 && runes[i] == '\\'; i-- {
+			n++
+		}
+		if n%2 == 1 {
+			return `\`
+		}
+	}
+	return ""
+}
+
+// pasteHardBreakBlocked reports whether the caret's block cannot hold a hard
+// break, so the newline must split as before: a code block holds literal
+// newlines in its run, and H3-H6 are ATX-only (insertHardBreak consumes those
+// keys without inserting anything).
+func pasteHardBreakBlocked(e *Editor) bool {
+	p := normalizePosition(e.Doc, e.Selection.Focus)
+	if parent, _ := FindParent(e.Doc, p.NodeID); parent != nil {
+		if _, ok := parent.(*CodeBlockNode); ok {
+			return true
+		}
+	}
+	if block := BlockOf(e.Doc, p.NodeID); block != nil {
+		if lvl, _ := block.Attr("headerLevel").(int); lvl >= 3 && lvl <= 6 {
+			return true
+		}
+	}
+	return false
 }
 
 func splitOnNewline(s string) []string {
