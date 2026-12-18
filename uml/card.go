@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	"strings"
 
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/inputs"
@@ -46,7 +47,7 @@ type Card struct {
 	Header string
 	// Stereotype, when non-empty, is a small line above Header in the header
 	// strip, such as "<<interface>>". Label is one line, so it is a line of its
-	// own rather than part of Header.
+	// own rather than part of Header. A Flat card stacks one line per "\n".
 	Stereotype string
 	IconName   string // semantic icon name resolved from theme; rendered left of Header when non-empty
 	Tooltip    string // hover-tooltip text attached to the leading icon (or header label when no icon)
@@ -159,7 +160,14 @@ func (c Card) buildFlatHeader() core.Widget {
 		col.AddChild(l)
 	}
 	if c.Stereotype != "" {
-		add("uml_card_"+c.NodeID+"_hdr_text_stereotype", c.Stereotype, 0)
+		// A line each, so a class with several annotations stacks them.
+		for i, line := range strings.Split(c.Stereotype, "\n") {
+			id := "uml_card_" + c.NodeID + "_hdr_text_stereotype"
+			if i > 0 {
+				id += fmt.Sprint(i)
+			}
+			add(id, line, 0)
+		}
 	}
 	if c.HeaderContent != nil {
 		col.AddChild(c.HeaderContent)

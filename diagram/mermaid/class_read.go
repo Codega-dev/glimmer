@@ -43,7 +43,7 @@ func init() { registerReader(diagram.KindClass, readClass) }
 // that is not there yet, is raw too.
 func readClass(f *frame, d *diagram.Doc) []core {
 	d.Graph = &diagram.GraphData{}
-	p := &clParser{f: f, src: f.src, text: f.text}
+	p := newClParser(f)
 	sc := newScanner(string(f.text.b), classRules)
 	sc.eofErr = classEOFErr
 	p.toks = sc.tokens()

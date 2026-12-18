@@ -2,8 +2,8 @@ package mermaid
 
 import "strings"
 
-// tokParser is what the recursive-descent parsers of the line-free kinds (state,
-// entity relationship) share: the token cursor, the offsets that tie a token to
+// tokParser is what the recursive-descent parsers of the token-driven kinds (state,
+// entity relationship, class) share: the token cursor, the offsets that tie a token to
 // the source, the statement spans (cores) built so far, and the recovery that
 // makes a raw statement of one the grammar rejects. A kind embeds it and adds its
 // own statement parsing.
@@ -16,6 +16,11 @@ type tokParser struct {
 	// nl is the kind of the newline token, and why names the kind in a parseFail.
 	nl  int
 	why string
+	// delim, when set, names the tokens whose opening and closing characters
+	// the lexer consumes without a token of their own (a quote, a backtick):
+	// the token's span takes the closer in, and a statement that starts or ends
+	// on one has no stray byte in front of or behind it.
+	delim func(kind int) (closer byte, ok bool)
 }
 
 func newTokParser(f *frame, nl int, why string) tokParser {
@@ -40,13 +45,26 @@ func (p *tokParser) expect(kind int) token {
 	return p.next()
 }
 
-func (p *tokParser) tokStart(t token) int { return p.text.o[t.start] }
+func (p *tokParser) tokStart(t token) int {
+	if p.delim != nil && t.start > 0 {
+		if _, ok := p.delim(t.kind); ok {
+			return p.text.o[t.start-1]
+		}
+	}
+	return p.text.o[t.start]
+}
 
 func (p *tokParser) tokEnd(t token) int {
-	if t.end <= t.start {
+	end := t.end
+	if p.delim != nil {
+		if c, ok := p.delim(t.kind); ok && end < len(p.text.b) && p.text.b[end] == c {
+			end++
+		}
+	}
+	if end <= t.start {
 		return p.text.o[t.start]
 	}
-	return min(p.text.o[t.end-1]+1, len(p.src))
+	return min(p.text.o[end-1]+1, len(p.src))
 }
 
 // lineEndAt is the source offset after the first line break at or after pos.
@@ -68,7 +86,10 @@ func (p *tokParser) stmtEnd(last token) int {
 	end := p.tokEnd(last)
 	next := p.toks[p.i]
 	if next.kind == p.nl {
-		return min(p.text.o[next.start]+1, len(p.src))
+		// A line-break token may begin with spaces; the statement ends at
+		// its first break.
+		k := max(strings.IndexByte(next.text, '\n'), 0)
+		return min(p.text.o[next.start+k]+1, len(p.src))
 	}
 	from, to := last.end, next.start
 	if next.kind == tkEOF {

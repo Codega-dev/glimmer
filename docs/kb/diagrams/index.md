@@ -146,6 +146,9 @@ may change. A duplicate name panics at start-up.
   identifying and non-identifying lines, subgraphs and colours.
 - [Class diagrams in the Mermaid codec](class.md): the class reader and writer, the model
   mapping and the statements left raw.
+- [The class view](class-view.md): how a class diagram is drawn: boxes with
+  stereotypes, members and generics, every relation end, namespaces as packages,
+  notes, lollipops, colours and links.
 - [The state view](state-view.md): how a state diagram is drawn: states, composites,
   regions, notes, bars and choices.
 - [The flowchart view](flowchart.md): how a flowchart becomes a read-only graph

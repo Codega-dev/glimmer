@@ -326,7 +326,8 @@ func (d *Diagram) AddClass(c ClassNode) error {
 	})
 }
 
-// AddPackage registers a UML package node. The widget rendered for a
+// AddPackage registers a UML package node. If p.TenantID is non-empty the
+// named package must already be added, and this one is drawn inside it. The widget rendered for a
 // package is just a label strip — the visible "rectangle around the
 // classes" comes from glimmer's containment chrome, which auto-expands once
 // any class is parented under this package. In a ReadOnly diagram the package
@@ -341,6 +342,7 @@ func (d *Diagram) AddPackage(p Package) error {
 	w, h := d.packageSize()
 	return d.graph.AddNode(&graphs.GraphNode{
 		NodeID:   p.NodeID,
+		ParentID: p.TenantID,
 		W:        w,
 		H:        h,
 		ZBack:    d.ReadOnly,

@@ -79,33 +79,18 @@ type cMember struct {
 	core int
 }
 
+// clParser is the shared token parser with the class lexer's delimiters.
 type clParser struct {
-	f     *frame
-	src   string
-	text  *buf
-	toks  []token
-	i     int
-	cores []core
+	tokParser
+}
+
+func newClParser(f *frame) *clParser {
+	p := &clParser{tokParser: newTokParser(f, ckNL, "class")}
+	p.delim = clDelimited
+	return p
 }
 
 func (p *clParser) fail() { panic(parseFail{"class"}) }
-
-func (p *clParser) peek() token { return p.toks[p.i] }
-
-func (p *clParser) next() token {
-	t := p.toks[p.i]
-	if t.kind != tkEOF {
-		p.i++
-	}
-	return t
-}
-
-func (p *clParser) expect(kind int) token {
-	if p.peek().kind != kind {
-		p.fail()
-	}
-	return p.next()
-}
 
 // clDelimited are the tokens whose opening and closing characters (a quote, a
 // backtick, a tilde) the lexer consumes without a token of their own; the
@@ -121,106 +106,6 @@ func clDelimited(k int) (closer byte, ok bool) {
 		return '~', true
 	}
 	return 0, false
-}
-
-func (p *clParser) tokStart(t token) int {
-	if _, ok := clDelimited(t.kind); ok && t.start > 0 {
-		return p.text.o[t.start-1]
-	}
-	return p.text.o[t.start]
-}
-
-func (p *clParser) tokEnd(t token) int {
-	end := t.end
-	if c, ok := clDelimited(t.kind); ok && end < len(p.text.b) && p.text.b[end] == c {
-		end++
-	}
-	if end <= t.start {
-		return p.text.o[t.start]
-	}
-	return min(p.text.o[end-1]+1, len(p.src))
-}
-
-// lineEndAt is the source offset after the first line break at or after pos.
-func (p *clParser) lineEndAt(pos int) int {
-	pos = min(max(pos, 0), len(p.src))
-	if i := strings.IndexByte(p.src[pos:], '\n'); i >= 0 {
-		return pos + i + 1
-	}
-	if i := strings.IndexByte(p.src[pos:], '\r'); i >= 0 {
-		return pos + i + 1
-	}
-	return len(p.src)
-}
-
-// stmtEnd is where a statement whose last token is last ends: after the first
-// line break between it and the next token, so a comment after it on its line
-// goes with it; at its last token when the next token is on the same line.
-func (p *clParser) stmtEnd(last token) int {
-	end := p.tokEnd(last)
-	next := p.toks[p.i]
-	if next.kind == ckNL {
-		if k := strings.IndexByte(next.text, '\n'); k >= 0 {
-			return min(p.text.o[next.start+k]+1, len(p.src))
-		}
-	}
-	from, to := last.end, next.start
-	if next.kind == tkEOF {
-		to = len(p.text.b)
-	}
-	if from < to {
-		if k := strings.IndexByte(string(p.text.b[from:to]), '\n'); k >= 0 {
-			return min(p.text.o[from+k]+1, len(p.src))
-		}
-	}
-	return end
-}
-
-// try runs f, reporting whether it parsed without a failure.
-func (p *clParser) try(f func()) (ok bool) {
-	defer func() {
-		if r := recover(); r != nil {
-			if _, is := r.(parseFail); !is {
-				panic(r)
-			}
-			ok = false
-		}
-	}()
-	f()
-	return true
-}
-
-// recoverRaw makes a raw statement of everything from token start to the end of
-// the line the parser stopped on, and resumes after it.
-func (p *clParser) recoverRaw(start int) {
-	first := p.toks[start]
-	if first.kind == tkEOF {
-		return
-	}
-	stop := p.toks[min(p.i, len(p.toks)-1)]
-	var end int
-	if stop.kind == tkEOF || p.i <= start {
-		end = p.lineEndAt(max(p.tokStart(first), p.tokEnd(first)-1))
-	} else {
-		end = p.lineEndAt(max(p.tokStart(stop), p.tokEnd(stop)-1))
-	}
-	p.i = start + 1
-	for p.peek().kind != tkEOF && p.tokStart(p.peek()) < end {
-		end = max(end, p.lineEndAt(max(p.tokStart(p.peek()), p.tokEnd(p.peek())-1)))
-		p.next()
-	}
-	p.cores = append(p.cores, core{start: p.tokStart(first), end: end, kind: kindRaw})
-}
-
-func (p *clParser) addCore(c core) int {
-	p.cores = append(p.cores, c)
-	return len(p.cores) - 1
-}
-
-// finish adds the core of a statement that began at token first and ended at
-// last, with the statement's kind.
-func (p *clParser) finish(first, last token, kind string) int {
-	return p.addCore(core{start: p.tokStart(first), end: p.stmtEnd(last), kind: kind})
 }
 
 // document reads statements until the end of the text. Between two statements

@@ -181,32 +181,34 @@ func (g *Graph) drawEdges(s canvas.Surface) {
 		g.endSpots = g.endLabelSpots(avoidRoutes)
 	}
 
-	// Two-pass draw: every non-hovered edge first, then the
-	// hovered edge on top. Without this, a hovered edge's halo
-	// is painted under any sibling edge drawn later, so in dense
+	// Passes: every non-hovered edge's line, then every label, then every
+	// marker, then the hovered edge on top. Were it not last, its halo
+	// would be painted under any sibling edge drawn later: in dense
 	// routing zones the halo only shows in the narrow gaps
 	// BETWEEN the lines that overpaint it — visually that reads
 	// as "several adjacent edges are lit up" rather than one
 	// thick halo. Drawing the hovered edge last keeps the halo
 	// uninterrupted over every neighbour in the same lane.
 	var hoveredEdge *GraphEdge
-	for _, e := range g.edges {
-		if e.Hidden {
-			continue
-		}
-		if g.hoverEdgeID != "" && e.EdgeID == g.hoverEdgeID {
-			hoveredEdge = e
-			continue
-		}
-		if fromH, toH := g.hiddenEndpoints(e); fromH || toH {
-			// A stub for a half-hidden edge, or nothing when both ends
-			// are hidden — there is no visible endpoint to attach to.
-			if !fromH || !toH {
-				g.drawGhostStub(s, e, avoidRoutes, defaultCol, defaultWidth, arrowCol)
+	for _, phase := range [3]edgePhase{phaseLines, phaseLabels, phaseMarkers} {
+		for _, e := range g.edges {
+			if e.Hidden {
+				continue
 			}
-			continue
+			if g.hoverEdgeID != "" && e.EdgeID == g.hoverEdgeID {
+				hoveredEdge = e
+				continue
+			}
+			if fromH, toH := g.hiddenEndpoints(e); fromH || toH {
+				// A stub for a half-hidden edge, or nothing when both ends
+				// are hidden — there is no visible endpoint to attach to.
+				if phase == phaseLines && (!fromH || !toH) {
+					g.drawGhostStub(s, e, avoidRoutes, defaultCol, defaultWidth, arrowCol)
+				}
+				continue
+			}
+			g.drawOneEdge(s, e, avoidRoutes, defaultCol, defaultWidth, arrowCol, labelCol, false, dragging, phase)
 		}
-		g.drawOneEdge(s, e, avoidRoutes, defaultCol, defaultWidth, arrowCol, labelCol, false, dragging)
 	}
 	if hoveredEdge != nil {
 		// A hover that survived its edge's hiding (same-frame hide between
@@ -216,11 +218,24 @@ func (g *Graph) drawEdges(s canvas.Surface) {
 				g.drawGhostStub(s, hoveredEdge, avoidRoutes, defaultCol, defaultWidth, arrowCol)
 			}
 		} else {
-			g.drawOneEdge(s, hoveredEdge, avoidRoutes, defaultCol, defaultWidth, arrowCol, labelCol, true, dragging)
+			g.drawOneEdge(s, hoveredEdge, avoidRoutes, defaultCol, defaultWidth, arrowCol, labelCol, true, dragging, phaseAll)
 		}
 	}
 	g.drawWaypointHandles(s)
 }
+
+// edgePhase says which parts of an edge drawOneEdge paints. The graph paints
+// every edge's lines, then every edge's labels, then every edge's markers, so a
+// later edge's line or label backing never paints over an earlier label's text
+// or an earlier head.
+type edgePhase int
+
+const (
+	phaseLines edgePhase = 1 << iota
+	phaseLabels
+	phaseMarkers
+	phaseAll = phaseLines | phaseLabels | phaseMarkers
+)
 
 // drawOneEdge paints a single edge — polyline, optional hover
 // halo, markers, and any labels. Extracted from drawEdges so the
@@ -232,7 +247,7 @@ func (g *Graph) drawEdges(s canvas.Surface) {
 // deliberately skipped for the frame (node drag in progress), so a
 // legacy polyline keeps its authored line style instead of reading
 // as an unsolved-route dashed fallback.
-func (g *Graph) drawOneEdge(s canvas.Surface, e *GraphEdge, avoidRoutes map[string][]pointF, defaultCol color.RGBA, defaultWidth int, arrowCol, labelCol color.RGBA, highlight, dragPreview bool) {
+func (g *Graph) drawOneEdge(s canvas.Surface, e *GraphEdge, avoidRoutes map[string][]pointF, defaultCol color.RGBA, defaultWidth int, arrowCol, labelCol color.RGBA, highlight, dragPreview bool, phase edgePhase) {
 	if e.Hidden {
 		return
 	}
@@ -309,38 +324,50 @@ func (g *Graph) drawOneEdge(s canvas.Surface, e *GraphEdge, avoidRoutes map[stri
 	if fellBackToLegacy && line == LineSolid && !dragPreview {
 		line = LineDashed
 	}
+	pts = append([]pointF(nil), pts...) // shortened below: never the cached route
 	startTip, startDir := shortenEndpoint(pts, 0, markerInset(e.SourceMarker, w)*k)
 	endTip, endDir := shortenEndpoint(pts, len(pts)-1, markerInset(e.TargetMarker, w)*k)
 	if highlight {
 		tokens := theme.Active().Tokens
-		haloCol := render.WithOpacity(tokens.Primary, render.HaloOpacity)
-		drawPolylineStyled(s, pts, drawW+scaledEdgeWidth(6, k), LineSolid, haloCol)
+		if phase&phaseLines != 0 {
+			haloCol := render.WithOpacity(tokens.Primary, render.HaloOpacity)
+			drawPolylineStyled(s, pts, drawW+scaledEdgeWidth(6, k), LineSolid, haloCol)
+		}
 		col = tokens.Primary
 		arrowCol = tokens.Primary
 	}
-	drawPolylineStyled(s, pts, drawW, line, col)
-	if e.SourceMarker != MarkerNone {
-		drawEdgeMarkerScaled(s, startTip, startDir, e.SourceMarker, w, drawW, k, arrowCol)
+	if phase&phaseLines != 0 {
+		drawPolylineStyled(s, pts, drawW, line, col)
 	}
-	if e.TargetMarker != MarkerNone {
-		drawEdgeMarkerScaled(s, endTip, endDir, e.TargetMarker, w, drawW, k, arrowCol)
-	}
-	edgeLabelCol := e.LabelColor.Or(labelCol)
-	if e.Label != "" && g.edgeLabelsVisible(highlight) {
-		if sp, ok := g.labelSpots[e.EdgeID]; ok {
-			backing := g.backdropAt(render.Point{X: int(sp.At.X), Y: int(sp.At.Y)})
-			drawEdgeLabelScaled(s, sp.At, e.Label, e.LabelPlacement, edgeLabelCol, backing, k, sp.Hits > 0)
-		} else {
-			at := edgeLabelAnchorK(pts, e.Label, e.LabelPlacement, g.labelObstacles(), k)
-			backing := g.backdropAt(render.Point{X: int(at.X), Y: int(at.Y)})
-			drawEdgeLabelScaled(s, at, e.Label, e.LabelPlacement, edgeLabelCol, backing, k, false)
+	if phase&phaseLabels != 0 {
+		edgeLabelCol := e.LabelColor.Or(labelCol)
+		if e.Label != "" && g.edgeLabelsVisible(highlight) {
+			if sp, ok := g.labelSpots[e.EdgeID]; ok {
+				backing := g.backdropAt(render.Point{X: int(sp.At.X), Y: int(sp.At.Y)})
+				drawEdgeLabelScaled(s, sp.At, e.Label, e.LabelPlacement, edgeLabelCol, backing, k, sp.Hits > 0)
+			} else {
+				at := edgeLabelAnchorK(pts, e.Label, e.LabelPlacement, g.labelObstacles(), k)
+				backing := g.backdropAt(render.Point{X: int(at.X), Y: int(at.Y)})
+				drawEdgeLabelScaled(s, at, e.Label, e.LabelPlacement, edgeLabelCol, backing, k, false)
+			}
+		}
+		if e.SourceLabel != "" && g.edgeLabelsVisible(highlight) {
+			g.drawEndLabel(s, e, pts, e.SourceLabel, true, edgeLabelCol, k)
+		}
+		if e.TargetLabel != "" && g.edgeLabelsVisible(highlight) {
+			g.drawEndLabel(s, e, pts, e.TargetLabel, false, edgeLabelCol, k)
 		}
 	}
-	if e.SourceLabel != "" && g.edgeLabelsVisible(highlight) {
-		g.drawEndLabel(s, e, pts, e.SourceLabel, true, edgeLabelCol, k)
-	}
-	if e.TargetLabel != "" && g.edgeLabelsVisible(highlight) {
-		g.drawEndLabel(s, e, pts, e.TargetLabel, false, edgeLabelCol, k)
+	// The markers are painted last, over the labels: a label's backing hides
+	// the line it sits on, and on a short last stretch it would hide the head
+	// that shows which way the edge points.
+	if phase&phaseMarkers != 0 {
+		if e.SourceMarker != MarkerNone {
+			drawEdgeMarkerScaled(s, startTip, startDir, e.SourceMarker, w, drawW, k, arrowCol)
+		}
+		if e.TargetMarker != MarkerNone {
+			drawEdgeMarkerScaled(s, endTip, endDir, e.TargetMarker, w, drawW, k, arrowCol)
+		}
 	}
 }
 

@@ -128,7 +128,8 @@ type RouteAudit struct {
 	Labels int
 	// LabelsOnEdges counts labels whose box meets another edge's route.
 	LabelsOnEdges int
-	// LabelsOnLabels counts pairs of labels whose boxes meet.
+	// LabelsOnLabels counts pairs of labels whose boxes meet or come closer
+	// than the gap labels keep apart.
 	LabelsOnLabels int
 	// LabelsOnNodes counts labels whose box meets a node box or a group header.
 	LabelsOnNodes int
@@ -138,6 +139,10 @@ type RouteAudit struct {
 	// SharedSegments counts pairs of distinct edges that run along the same
 	// stretch of line, which no reader can tell apart.
 	SharedSegments int
+	// MarkersOnMarkers counts pairs of edge ends whose markers draw over each
+	// other: two ends on one side of a node closer together than their
+	// markers are wide.
+	MarkersOnMarkers int
 }
 
 // AuditRoutes measures the graph as Draw would paint it at its current size,
@@ -173,7 +178,7 @@ func (g *Graph) AuditRoutes() RouteAudit {
 			}
 		}
 		for j := i + 1; j < len(routes); j++ {
-			if o, ok := spots[routes[j].edge.EdgeID]; ok && routes[j].labelled && !sp.Box.Intersect(o.Box).IsEmpty() {
+			if o, ok := spots[routes[j].edge.EdgeID]; ok && routes[j].labelled && labelsTooClose(sp.Box, o.Box, g.edgeScale()) {
 				a.LabelsOnLabels++
 			}
 		}
@@ -197,7 +202,35 @@ func (g *Graph) AuditRoutes() RouteAudit {
 			}
 		}
 	}
+	a.MarkersOnMarkers = markersOnMarkers(routes, g.edgeScale())
 	return a
+}
+
+// markersOnMarkers counts pairs of marker boxes, each from a different edge
+// end, that overlap by more than the slack of rounding them to pixels.
+func markersOnMarkers(routes []routeItem, k float64) int {
+	type end struct {
+		box  render.Rect
+		edge *GraphEdge
+	}
+	var ends []end
+	for _, r := range routes {
+		for _, b := range headRects(r, k) {
+			ends = append(ends, end{b, r.edge})
+		}
+	}
+	n := 0
+	for i := range ends {
+		for j := i + 1; j < len(ends); j++ {
+			if stackedOnPurpose(ends[i].edge, ends[j].edge) {
+				continue
+			}
+			if o := ends[i].box.Intersect(ends[j].box); o.W > 1 && o.H > 1 {
+				n++
+			}
+		}
+	}
+	return n
 }
 
 // routeMeetsBox reports whether any segment of pts runs through box.

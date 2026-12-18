@@ -365,7 +365,7 @@ func clReparse(kind, body string) *cNode {
 		text += "}\n"
 	}
 	f := newFrame(text)
-	p := &clParser{f: f, src: f.src, text: f.text}
+	p := newClParser(f)
 	sc := newScanner(string(f.text.b), classRules)
 	sc.eofErr = classEOFErr
 	p.toks = sc.tokens()

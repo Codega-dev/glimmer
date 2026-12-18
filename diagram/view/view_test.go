@@ -58,9 +58,9 @@ func TestBuild(t *testing.T) {
 		t.Errorf("untitled build is %q, want the body itself", b.ID())
 	}
 
-	// No builder: a note carrying the summary. (A class diagram has none yet.)
+	// No builder: a note carrying the summary. (A mind map has none yet.)
 	d := labelledDoc("x")
-	d.Kind = diagram.KindClass
+	d.Kind = diagram.KindMindmap
 	note, ok := Build(d, nil).(*inputs.Label)
 	if !ok || !strings.Contains(note.Text, "4 nodes") {
 		t.Errorf("fallback %+v", note)
@@ -73,9 +73,7 @@ func TestBuild(t *testing.T) {
 // undrawnSamples is a body for every kind the Mermaid codec reads that the view
 // has no drawing for; a kind that gets a drawing leaves the check, and a kind
 // that gets a reader needs a sample here.
-var undrawnSamples = map[diagram.Kind]string{
-	diagram.KindClass: "classDiagram\n  Animal <|-- Dog\n  Animal : +name\n",
-}
+var undrawnSamples = map[diagram.Kind]string{}
 
 // TestBuild_ReadButUndrawnKinds: a kind the codec reads and the view does not
 // draw is not drawn: Draws says so, so a host shows the source, and Build gives

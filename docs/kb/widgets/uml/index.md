@@ -55,10 +55,21 @@ and packages are built at their natural size, so long member names are never cli
 
 A class with an `Href` is a link in a figure: the pointer cursor shows over it, its
 `Tooltip` appears, and a click calls the handler registered with
-`SubscribeLinkFollowed`, with the address as written. An editable diagram ignores
-both fields, because a click there selects. Arrange a figure with
-`Graph().AutoArrangeNested` and read its natural size with `Measure`; the
-[Figure shots](../display/diagram/figure.md) show it.
+`SubscribeLinkFollowed`, with the address as written. A `Tooltip` with no `Href`
+shows the tooltip alone: no pointer, and a click does nothing. An editable diagram
+ignores both fields, because a click there selects. A class's `Look` (fill, outline,
+outline width and ink, as `theme.ColorValue`s) colours it in a figure; the zero
+`Look` draws the theme's. A `Stereotype` with several lines (`"\n"`) stacks them
+above the name in a figure.
+
+Arrange a figure with `Arrange(dir)`, which leaves room between the boxes for the
+markers, cardinalities and labels of every relation, a lane for each line of the
+busiest class, and room beside a class for its loop and the loop's label.
+`ArrangeCompact(dir)` does the same and keeps parts that no relation joins as close
+as the classes within one part, where `Arrange` leaves the layout's wide gap. Read
+a figure's natural size with `Measure`; the
+[Figure shots](../display/diagram/figure.md) show it. The
+[class view](../../diagrams/class-view.md) draws a Mermaid class diagram on it.
 
 **Use when:** rendering or editing class diagrams, ER-style schema diagrams, or
 any boxes-with-typed-relationships view.
@@ -84,7 +95,8 @@ builds the widget tree from them.
 - **`Relation`** — one line with `FromEnd`/`ToEnd` decorations, `Dashed`, a `Label`
   and a cardinality at each end.
 - **`Package`** — a labeled container; membership is derived from class
-  `TenantID`s, so there's one source of truth.
+  `TenantID`s, so there's one source of truth. Its own `TenantID` names the package it
+  sits in (added first), so packages nest.
 
 `FormatField` and `FormatMethod` render a row to its canonical UML string (e.g.
 `+ email: string [required,email]`).

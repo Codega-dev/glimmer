@@ -874,6 +874,10 @@ const (
 	selfLoopMinSpan = 14
 )
 
+// SelfLoopReach is how far a self-loop reaches out of its node, in world
+// units at scale 1, so a layout can leave room beside the node for it.
+const SelfLoopReach = selfLoopOut
+
 // isDirectEdge reports whether e is drawn from a line the graph computes
 // itself instead of one the avoid router solved: EdgeStraight edges (the
 // author's explicit choice of no obstacle avoidance) and self-loops, which no

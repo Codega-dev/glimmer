@@ -4,9 +4,10 @@
 (Mermaid 12.4.1 draws both with the same code, so they read the same). The reader follows
 `classDiagram.jison`, `classDb.ts` and `classTypes.ts`: `class_lex.go` is the jison rule
 table, `class_parse.go` the grammar, `class_read.go` the database walk that builds the
-model, `class_write.go` the writer. Nothing here is drawn; a class diagram shows as its
-source in the editor until the view has a drawing for it (a kind the codec reads and the view
-does not draw is treated exactly like one it cannot read: the source under a muted note).
+model, `class_write.go` the writer. Nothing here draws; [the class view](class-view.md) does.
+The parser is the state and entity relationship parsers' token cursor (`tokparse.go`) with the
+class lexer's delimiters: a quote, a backtick or a tilde that the lexer takes without a token
+of its own is part of the token's span.
 
 ## The model
 

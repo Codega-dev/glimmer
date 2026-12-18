@@ -215,3 +215,33 @@ func TestWideMarkers_RoutingUnchangedWithoutCardinalities(t *testing.T) {
 		t.Errorf("a graph with no markers asks for nudging %.1f", d)
 	}
 }
+
+// TestAuditRoutes_CountsMarkersOnMarkers: the audit reports two ends whose
+// markers overlap, and none for ports the spreading has cleared.
+func TestAuditRoutes_CountsMarkersOnMarkers(t *testing.T) {
+	for _, n := range []int{2, 3, 6} {
+		g := inheritanceGraph(n, MarkerOpenTriangle)
+		if got := g.AuditRoutes().MarkersOnMarkers; got != 0 {
+			t.Errorf("%d inheritance edges into one side: %d marker overlaps, want none", n, got)
+		}
+	}
+}
+
+// TestMarkersOnMarkers_CountsOverlappingBoxes: two triangles whose tips are 4 px
+// apart overlap; 40 px apart they do not; and two ends stacked on purpose
+// (ExactDst into one node) are not counted.
+func TestMarkersOnMarkers_CountsOverlappingBoxes(t *testing.T) {
+	route := func(id string, x float64, exact bool) routeItem {
+		e := &GraphEdge{EdgeID: id, ToID: "p", Width: 1, TargetMarker: MarkerOpenTriangle, ExactDst: exact}
+		return routeItem{edge: e, pts: []pointF{{X: x, Y: 0}, {X: x, Y: 100}}}
+	}
+	if got := markersOnMarkers([]routeItem{route("a", 50, false), route("b", 54, false)}, 1); got != 1 {
+		t.Errorf("tips 4 px apart: %d overlaps, want 1", got)
+	}
+	if got := markersOnMarkers([]routeItem{route("a", 50, false), route("b", 90, false)}, 1); got != 0 {
+		t.Errorf("tips 40 px apart: %d overlaps, want 0", got)
+	}
+	if got := markersOnMarkers([]routeItem{route("a", 50, true), route("b", 54, true)}, 1); got != 0 {
+		t.Errorf("stacked on purpose: %d overlaps, want 0", got)
+	}
+}

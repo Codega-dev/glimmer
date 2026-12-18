@@ -16,7 +16,7 @@ import (
 // the methods live in a collapsed section so they hide by default; a read-only
 // one (a figure, which has nobody to expand it) shows every row, leaves out a
 // compartment with nothing in it, and draws a class that carries an Href as a
-// link, publishing a click through follow.
+// link (a Tooltip alone shows the tooltip), publishing a click through follow.
 func classNodeWidget(c ClassNode, readOnly bool, follow func(string)) core.Widget {
 	fieldRows := make([]core.Widget, len(c.Fields))
 	for i, f := range c.Fields {
@@ -41,10 +41,44 @@ func classNodeWidget(c ClassNode, readOnly bool, follow func(string)) core.Widge
 		}
 	}
 	w := card.Build()
-	if readOnly && c.Href != "" {
+	if readOnly {
+		applyLook(w, c.Look)
+	}
+	if readOnly && (c.Href != "" || c.Tooltip != "") {
 		return newLinkedClass(c, w, follow)
 	}
 	return w
+}
+
+// applyLook lays a class's own colours over the card built for it: the box's
+// fill and outline, and the ink of every label in it. A zero field changes
+// nothing, so an unstyled class is the card as built.
+func applyLook(card core.Widget, l ClassLook) {
+	if box, ok := card.(*inputs.Container); ok {
+		if !l.Fill.IsZero() {
+			box.Fill = l.Fill
+		}
+		if !l.Outline.IsZero() {
+			box.BorderColor = l.Outline
+		}
+		if l.OutlineWidth != nil {
+			box.BorderWidth = *l.OutlineWidth
+		}
+	}
+	if l.Ink.IsZero() {
+		return
+	}
+	ink := l.Ink.Resolve(theme.Active().Tokens)
+	var walk func(core.Widget)
+	walk = func(w core.Widget) {
+		if lbl, ok := w.(*inputs.Label); ok {
+			lbl.SetTextColor(ink)
+		}
+		for _, ch := range w.Children() {
+			walk(ch)
+		}
+	}
+	walk(card)
 }
 
 // memberLabel is one member row: abstract members draw in italics and static

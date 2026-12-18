@@ -179,3 +179,15 @@ func TestClassData_CloneIsDeep(t *testing.T) {
 		t.Error("ShapeInterface")
 	}
 }
+
+// TestDecodeEntities: HTML and Mermaid entities become their characters, and
+// text with neither is returned as given.
+func TestDecodeEntities(t *testing.T) {
+	for in, want := range map[string]string{
+		"a #quot;b#quot;": `a "b"`, "x #35; y": "x # y", "R&amp;D": "R&D", "&#35;": "#", "plain <T> text": "plain <T> text", "#unknown;": "#unknown;", "": "",
+	} {
+		if got := DecodeEntities(in); got != want {
+			t.Errorf("DecodeEntities(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

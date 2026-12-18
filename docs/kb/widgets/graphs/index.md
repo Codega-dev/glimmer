@@ -45,7 +45,8 @@ Notable node fields:
 - **A group's title** is an obstacle: routes go round the header text at the top
   left of a group's chrome, and so do labels, where a route round it exists. The
   chrome around the members stays open canvas an edge may cross.
-  `AuditRoutes` counts a line through a title (`RoutesOnGroupTitles`).
+  `AuditRoutes` counts a line through a title (`RoutesOnGroupTitles`), and two edge
+  ends whose markers draw over each other (`MarkersOnMarkers`).
 - `Selected` / `Active` — selection chrome vs. a distinct edit-focus accent
   border.
 - `ZBack` — paints the node behind its siblings (used for containment
@@ -76,14 +77,21 @@ styling, motivated by diagramming:
   by side have no lane to slide, so a graph with a cardinality marker asks the
   router to fan such lines out by a marker's width; a graph with none routes as
   it always did. A mid label also keeps off the boxes the cardinality markers
-  draw in.
+  draw in. Edges paint in passes (every line, then every label, then every marker),
+  so a later edge's line never paints over an earlier label and the backing of a
+  label on a short last stretch never hides a head. Labels keep a small gap from
+  one another (`AuditRoutes` counts two closer than it in `LabelsOnLabels`), prefer
+  a spot that does not cover a bend of their own route, and, among spots equally
+  clear of other labels, lines and nodes, one clear of their own arrowheads; a
+  clear arrowhead never outweighs clearing another label or line.
 - **`Line`** — `LineSolid`, `LineDashed`, `LineDotted`.
 - **`Label` / `SourceLabel` / `TargetLabel`** — text at the midpoint and near
   each endpoint (typical home for multiplicity strings like `0..*`). `Label`
   may span several lines separated by `\n`.
 - **`LabelPlacement`** — `LabelAbove` (the default) sits the label above the
   midpoint; `LabelOnLine` centres it on the route over a rectangle in the
-  canvas colour, as Mermaid draws flowchart labels.
+  canvas colour, as Mermaid draws flowchart labels. A self-loop leaves the right
+  side of its node `SelfLoopReach` out, and its label goes beside the outer leg.
 - **`LabelColor`** — a `theme.ColorValue` for all three labels; unset keeps the
   theme's edge-label colour. Bind a token, or author a literal.
 

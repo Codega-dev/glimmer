@@ -33,16 +33,18 @@ const (
 // rectangle, so a host that gives a figure its bounds gets frames placed at
 // the zoom that fits.
 //
-// **invariant:** the graph is the only child, and always fills the figure's
-// bounds; the figure holds no state the graph does not.
+// **invariant:** the body (the graph, or the uml diagram around it) is the only
+// child, and always fills the figure's bounds; the figure holds no state the
+// graph does not.
 type graphFigure struct {
 	*core.BaseWidget
 	graph   *graphs.Graph
+	body    core.Widget
 	summary string
 }
 
 func newGraphFigure(id string, g *graphs.Graph, summary string) *graphFigure {
-	f := &graphFigure{BaseWidget: core.NewBaseWidget(id), graph: g, summary: summary}
+	f := &graphFigure{BaseWidget: core.NewBaseWidget(id), graph: g, body: g, summary: summary}
 	f.SetSelf(f)
 	f.AddChild(g)
 	return f
@@ -54,16 +56,16 @@ func (f *graphFigure) TextSummary() string { return f.summary }
 
 // Measure reports the graph's natural size at the offered width: the whole
 // diagram at the zoom that fits, at full height.
-func (f *graphFigure) Measure(c render.Constraints) render.Size { return f.graph.Measure(c) }
+func (f *graphFigure) Measure(c render.Constraints) render.Size { return f.body.Measure(c) }
 
 // Layout gives the whole rectangle to the graph.
 func (f *graphFigure) Layout(r render.Rect) {
 	f.SetBounds(r)
-	f.graph.Layout(r)
+	f.body.Layout(r)
 }
 
 // Draw paints the graph.
-func (f *graphFigure) Draw(s canvas.Surface) { f.graph.Draw(s) }
+func (f *graphFigure) Draw(s canvas.Surface) { f.body.Draw(s) }
 
 // buildFlowchart turns a flowchart document into its figure.
 //

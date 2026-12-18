@@ -1,5 +1,7 @@
 package uml
 
+import "github.com/ricochet2200/glimmer/theme"
+
 // Visibility maps to the leading-symbol convention used in UML class
 // diagrams: + public, - private, # protected, ~ package-private.
 type Visibility int
@@ -84,8 +86,8 @@ type Method struct {
 // Href makes the class a link in a read-only Diagram: the pointer cursor shows
 // over it, Tooltip (when set) appears, and a click is published to
 // SubscribeLinkFollowed with Href as written. The diagram does not interpret
-// the address. An editable Diagram ignores both fields, because a click there
-// selects.
+// the address. A Tooltip with no Href appears too, with no pointer and no click.
+// An editable Diagram ignores both fields, because a click there selects.
 type ClassNode struct {
 	NodeID     string
 	Name       string
@@ -95,6 +97,21 @@ type ClassNode struct {
 	TenantID   string
 	Href       string
 	Tooltip    string
+	// Look overrides the class box's colours in a read-only Diagram; the zero
+	// value draws the theme's. An editable Diagram ignores it.
+	Look ClassLook
+}
+
+// ClassLook colours one class of a read-only Diagram. A zero field leaves the
+// theme's colour in place, so a class with the zero Look draws as it always has.
+// The values are the author's own (a document's style), not tokens the widget
+// derives.
+type ClassLook struct {
+	// Fill is the box's fill, Outline its outline and Ink the text of every row.
+	Fill, Outline, Ink theme.ColorValue
+	// OutlineWidth, when non-nil, is the outline's width in pixels; zero draws
+	// no outline.
+	OutlineWidth *theme.DimValue
 }
 
 // Note is a UML note: a box with a folded corner holding free text. Lines
@@ -148,4 +165,7 @@ type Relation struct {
 type Package struct {
 	NodeID string
 	Name   string
+	// TenantID names the Package this one sits in; empty means top-level. The
+	// named package must already be added.
+	TenantID string
 }

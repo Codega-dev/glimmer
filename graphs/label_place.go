@@ -158,35 +158,62 @@ func (g *Graph) labelObstacles() []render.Rect {
 func cardinalityRects(routes []routeItem, k float64) []render.Rect {
 	var out []render.Rect
 	for _, r := range routes {
-		n := len(r.pts)
-		if n < 2 {
+		out = append(out, markerBoxes(r, k, cardinalityMarker)...)
+	}
+	return out
+}
+
+// labelGapAt is the gap two labels keep apart at scale k, in pixels.
+func labelGapAt(k float64) int { return int(math.Round(labelGapPx * k)) }
+
+// labelsTooClose reports whether two label boxes meet or come closer than the
+// gap labels keep apart at scale k. Placement and the audit share it.
+func labelsTooClose(a, b render.Rect, k float64) bool {
+	return !a.Intersect(inflate(b, labelGapAt(k))).IsEmpty()
+}
+
+// inflate grows r by d on every side.
+func inflate(r render.Rect, d int) render.Rect {
+	return render.Rect{X: r.X - d, Y: r.Y - d, W: r.W + 2*d, H: r.H + 2*d}
+}
+
+// headRects are the boxes the markers at the two ends of one route draw in, of
+// whatever kind.
+func headRects(r routeItem, k float64) []render.Rect {
+	return markerBoxes(r, k, func(EdgeMarker) bool { return true })
+}
+
+// markerBoxes are the boxes the markers at the two ends of r that keep says to
+// count draw in, in screen space at scale k: from the tip back along the line as
+// far as the marker reaches, as wide as it spreads.
+func markerBoxes(r routeItem, k float64, keep func(EdgeMarker) bool) []render.Rect {
+	n := len(r.pts)
+	if n < 2 {
+		return nil
+	}
+	var out []render.Rect
+	for _, end := range [2]struct {
+		kind     EdgeMarker
+		tip, nbr pointF
+	}{
+		{r.edge.SourceMarker, r.pts[0], r.pts[1]},
+		{r.edge.TargetMarker, r.pts[n-1], r.pts[n-2]},
+	} {
+		if end.kind == MarkerNone || !keep(end.kind) {
 			continue
 		}
-		for _, end := range [2]struct {
-			kind     EdgeMarker
-			tip, nbr pointF
-		}{
-			{r.edge.SourceMarker, r.pts[0], r.pts[1]},
-			{r.edge.TargetMarker, r.pts[n-1], r.pts[n-2]},
-		} {
-			if !cardinalityMarker(end.kind) {
-				continue
-			}
-			inset, half := MarkerExtent(end.kind, r.edge.Width)
-			dx, dy := end.nbr.X-end.tip.X, end.nbr.Y-end.tip.Y
-			mag := math.Hypot(dx, dy)
-			if mag == 0 {
-				continue
-			}
-			ux, uy := dx/mag, dy/mag
-			reach := inset * k
-			a := pointF{X: end.tip.X, Y: end.tip.Y}
-			b := pointF{X: end.tip.X + ux*reach, Y: end.tip.Y + uy*reach}
-			w := half * k
-			x0, x1 := math.Min(a.X, b.X)-math.Abs(uy)*w, math.Max(a.X, b.X)+math.Abs(uy)*w
-			y0, y1 := math.Min(a.Y, b.Y)-math.Abs(ux)*w, math.Max(a.Y, b.Y)+math.Abs(ux)*w
-			out = append(out, render.Rect{X: int(math.Floor(x0)), Y: int(math.Floor(y0)), W: int(math.Ceil(x1-x0)), H: int(math.Ceil(y1-y0))})
+		inset, half := MarkerExtent(end.kind, r.edge.Width)
+		dx, dy := end.nbr.X-end.tip.X, end.nbr.Y-end.tip.Y
+		mag := math.Hypot(dx, dy)
+		if mag == 0 {
+			continue
 		}
+		ux, uy := dx/mag, dy/mag
+		reach, w := inset*k, half*k
+		bx, by := end.tip.X+ux*reach, end.tip.Y+uy*reach
+		x0, x1 := math.Min(end.tip.X, bx)-math.Abs(uy)*w, math.Max(end.tip.X, bx)+math.Abs(uy)*w
+		y0, y1 := math.Min(end.tip.Y, by)-math.Abs(ux)*w, math.Max(end.tip.Y, by)+math.Abs(ux)*w
+		out = append(out, render.Rect{X: int(math.Floor(x0)), Y: int(math.Floor(y0)), W: int(math.Ceil(x1 - x0)), H: int(math.Ceil(y1 - y0))})
 	}
 	return out
 }
@@ -236,8 +263,19 @@ const (
 	// outweighs anything else the label could sit on.
 	labelNodeWeight  = 12.0
 	labelNodeHitCost = 1000.0
-	labelStep        = 4.0
-	labelRefinePass  = 2
+	// labelHeadWeight prices a label over its own arrowhead. It is far below
+	// any hit, so a spot clear of its own head only ever breaks a tie between
+	// spots equally clear of other labels, lines and nodes.
+	labelHeadWeight = 0.001
+	// labelGapPx is the clear space two labels keep, in world units at scale 1
+	// (on top of each box's own clearance), so they do not read as one block.
+	labelGapPx = 3 // conformance:ignore custom-spacing world-unit gap between label boxes, not theme spacing
+	// labelBendCost is the soft price of a label covering a bend of its own
+	// route: the line seems to break where the backing hides the corner. It is
+	// below a hit, above a head.
+	labelBendCost   = 60.0
+	labelStep       = 2.0
+	labelRefinePass = 2
 )
 
 // placeEdgeLabels picks, for every labelled route, the spot on its polyline
@@ -260,6 +298,14 @@ func placeEdgeLabels(routes []routeItem, obstacles []render.Rect, k float64) map
 	// A cardinality marker is as much in a label's way as a node is: its feet
 	// reach 20 px or more along the line, past where an arrowhead would end.
 	obstacles = append(obstacles[:len(obstacles):len(obstacles)], cardinalityRects(routes, k)...)
+	// A label over its own arrowhead hides it: on a short last stretch the
+	// head would sit under the label beside it. It costs, so a spot clear of
+	// the head wins, but it is not a hit, since the head is the label's own.
+	gap := labelGapAt(k)
+	ownHead := make([][]render.Rect, len(routes))
+	for i := range routes {
+		ownHead[i] = headRects(routes[i], k)
+	}
 	shapes := make([]labelShape, len(routes))
 	spots := make(map[string]labelSpot)
 	placed := make([]render.Rect, len(routes))
@@ -281,6 +327,19 @@ func placeEdgeLabels(routes []routeItem, obstacles []render.Rect, k float64) map
 	score := func(i int, at pointF, seg int) (float64, int, render.Rect) {
 		box := shapes[i].box(at, routes[i].edge.LabelPlacement)
 		cost, n := 0.0, 0
+		for _, o := range ownHead[i] {
+			if a := box.Intersect(o); !a.IsEmpty() {
+				cost += float64(a.W*a.H) * labelHeadWeight
+			}
+		}
+		// The backing a label paints is wider than its box, so a bend just
+		// outside the box is hidden too.
+		hidden := inflate(box, max(1, int(math.Round((labelBackingPad-labelClearance)*k))))
+		for v := 1; v+1 < len(routes[i].pts); v++ {
+			if p := routes[i].pts[v]; p.X >= float64(hidden.X) && p.X <= float64(hidden.Right()) && p.Y >= float64(hidden.Y) && p.Y <= float64(hidden.Bottom()) {
+				cost += labelBendCost
+			}
+		}
 		for _, o := range obstacles {
 			if a := box.Intersect(o); !a.IsEmpty() {
 				cost += float64(a.W*a.H)*labelNodeWeight + labelNodeHitCost
@@ -289,7 +348,7 @@ func placeEdgeLabels(routes []routeItem, obstacles []render.Rect, k float64) map
 		}
 		for j := range routes {
 			if j != i && has[j] {
-				if a := box.Intersect(placed[j]); !a.IsEmpty() {
+				if a := box.Intersect(inflate(placed[j], gap)); !a.IsEmpty() { // labelsTooClose, with the overlap area
 					cost += float64(a.W*a.H)*labelAreaWeight + labelHitCost
 					n++
 				}

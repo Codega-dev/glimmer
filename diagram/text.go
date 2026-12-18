@@ -209,6 +209,11 @@ func (st *runState) tag(name string, closing bool, attrs string) {
 	// Any other tag is dropped; its text is kept by the caller.
 }
 
+// DecodeEntities resolves the entities a label may hold, HTML (`&amp;`) and
+// Mermaid's (`#quot;`, `#35;`), for text a view draws as written, with no
+// markup reading, such as a class member.
+func DecodeEntities(s string) string { return decodeEntities(s) }
+
 // decodeEntities resolves HTML entities (&amp; &#35;) and then Mermaid codes
 // (#quot; #35;). HTML goes first: `&#35;` contains the Mermaid pattern `#35;`,
 // and the other order would mangle it to `&#`.
