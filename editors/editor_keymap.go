@@ -309,6 +309,25 @@ func (e *Editor) deleteBackTo(target Position) bool {
 	return e.backspaceAtCaret()
 }
 
+// blockBoundary returns the start or end of the block holding p. Unlike
+// lineBoundary, which follows soft wraps, this is the paragraph-level boundary
+// macOS's Ctrl+A/E/K act on.
+func (e *Editor) blockBoundary(p Position, toEnd bool) Position {
+	block := BlockOf(e.Doc, p.NodeID)
+	if block == nil || block == e.Doc {
+		return p
+	}
+	leaves := LeavesInOrder(block)
+	if len(leaves) == 0 {
+		return p
+	}
+	if toEnd {
+		last := leaves[len(leaves)-1]
+		return Position{NodeID: last.NodeID(), Offset: last.RuneCount()}
+	}
+	return Position{NodeID: leaves[0].NodeID(), Offset: 0}
+}
+
 // insertWithNewlines pastes text that may contain '\n', splitting blocks at
 // each newline. Mirrors how a user would type the text manually.
 func insertWithNewlines(e *Editor, text string) {
@@ -426,5 +445,74 @@ var macEditorKeymap = Keymap{
 			return false
 		}
 		return e.deleteBackTo(e.lineBoundary(e.Selection.Focus, false))
+	}},
+	{Key: core.KeyA, Mods: core.ModCtrl, Run: func(e *Editor) bool {
+		if core.CurrentPlatform() != core.PlatformMac {
+			return false
+		}
+		e.moveAndCollapse(e.blockBoundary(e.Selection.Focus, false))
+		return true
+	}},
+	{Key: core.KeyE, Mods: core.ModCtrl, Run: func(e *Editor) bool {
+		if core.CurrentPlatform() != core.PlatformMac {
+			return false
+		}
+		e.moveAndCollapse(e.blockBoundary(e.Selection.Focus, true))
+		return true
+	}},
+	{Key: core.KeyB, Mods: core.ModCtrl, Run: func(e *Editor) bool {
+		if core.CurrentPlatform() != core.PlatformMac {
+			return false
+		}
+		return e.arrowLeft()
+	}},
+	{Key: core.KeyF, Mods: core.ModCtrl, Run: func(e *Editor) bool {
+		if core.CurrentPlatform() != core.PlatformMac {
+			return false
+		}
+		return e.arrowRight()
+	}},
+	{Key: core.KeyP, Mods: core.ModCtrl, Run: func(e *Editor) bool {
+		if core.CurrentPlatform() != core.PlatformMac {
+			return false
+		}
+		return e.arrowUp()
+	}},
+	{Key: core.KeyN, Mods: core.ModCtrl, Run: func(e *Editor) bool {
+		if core.CurrentPlatform() != core.PlatformMac {
+			return false
+		}
+		return e.arrowDown()
+	}},
+	{Key: core.KeyD, Mods: core.ModCtrl, Run: func(e *Editor) bool {
+		if core.CurrentPlatform() != core.PlatformMac {
+			return false
+		}
+		return e.deleteForwardAtCaret()
+	}},
+	{Key: core.KeyH, Mods: core.ModCtrl, Run: func(e *Editor) bool {
+		if core.CurrentPlatform() != core.PlatformMac {
+			return false
+		}
+		return e.backspaceAtCaret()
+	}},
+	{Key: core.KeyK, Mods: core.ModCtrl, Run: func(e *Editor) bool {
+		if core.CurrentPlatform() != core.PlatformMac {
+			return false
+		}
+		if !e.Selection.IsCollapsed() {
+			e.DeleteRange(e.Selection)
+			e.blinkCounter = 0
+			e.Repaint()
+			return true
+		}
+		focus := e.Selection.Focus
+		if end := e.blockBoundary(focus, true); end != focus {
+			e.DeleteRange(Range{Anchor: focus, Focus: end})
+			e.blinkCounter = 0
+			e.Repaint()
+			return true
+		}
+		return e.deleteForwardAtCaret()
 	}},
 }
