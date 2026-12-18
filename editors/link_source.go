@@ -1,6 +1,7 @@
 package editors
 
 import (
+	"context"
 	"regexp"
 	"unicode/utf8"
 )
@@ -60,4 +61,31 @@ func linkQueryMatch(root Node, pos Position) (text, query string, open Position,
 	openOff := utf8.RuneCountInString(prefix[:m[0]])
 	return prefix[m[2]:m[3]], prefix[m[4]:m[5]],
 		Position{NodeID: leaf.NodeID(), Offset: openOff}, true
+}
+
+// Complete satisfies Completer with the host's link suggestions while the
+// caret sits at the end of a typed markdown link destination. The host
+// answers synchronously from memory it already holds, so the 20-item cap is
+// the only limit needed here.
+func (f MarkdownFlavor) Complete(ctx context.Context, root Node, pos Position) []CompletionItem {
+	if f.Links == nil {
+		return nil
+	}
+	query, _, ok := linkQueryAt(root, pos)
+	if !ok {
+		return nil
+	}
+	suggestions := f.Links.SuggestLinks(query, 20)
+	if len(suggestions) == 0 {
+		return nil
+	}
+	items := make([]CompletionItem, 0, len(suggestions))
+	for _, s := range suggestions {
+		items = append(items, CompletionItem{
+			Label:      s.Target,
+			Detail:     s.Title,
+			InsertText: s.Target,
+		})
+	}
+	return items
 }
