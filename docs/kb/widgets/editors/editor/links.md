@@ -91,3 +91,45 @@ target, so the writer emits `[text](target)`. The deletion, insertion and
 returns to the literal `[text](` prefix. Table cells get no suggestions
 because a cell is edited in the grid's own cell editor, which has no
 completion; inline code and text already inside a link get none either.
+
+## Link dialog
+
+`Editor.OpenLinkDialog()` opens the link dialog on the current selection and
+returns true; it returns false and opens nothing when `CanLink(Selection)`
+refuses the range (a table, image or checkbox embed selected, a range across
+blocks, a caret in inline code, a read-only editor) or the editor has no
+laid-out size yet. The dialog is a screen-level modal (`LinkDialog`, built on
+`dialogs.Dialog`), kept on the editor's unexported `linkDialog` field until it
+closes. It always edits exactly the range it was opened for: later caret
+movement in the editor beneath it does not retarget it.
+
+Its fields are `Text` (`TextInput`) and `Link to` (a free-solo `ComboBox`),
+above a hidden `Notice` and beside the buttons `Remove`, `Open`, `Cancel` and
+`Apply`. What it opens with depends on the selection:
+
+- **Caret inside a link** (`LinkSpanAt` finds a span): the fields hold the
+  span's text and target, the title is *Edit link*, and Remove and Open show.
+- **Caret outside any link**: both fields are empty, the title is *Insert
+  link*, Remove and Open hide, and Apply stays disabled until a target is typed
+  (an empty target there would be a no-op insert).
+- **Non-collapsed range**: the text field holds the range's plain text and the
+  target holds the shared `linkURL` when every leaf in the range has the same
+  one, else "". The title is *Edit link* when that target is non-empty, else
+  *Insert link*; Remove and Open show only with a non-empty target.
+
+Apply calls `SetLink(range, text, target)` and closes; in an *Edit link* an
+empty target therefore applies as Remove, because that is `SetLink`'s rule.
+Remove calls `Unlink(range.Focus)` and closes. Open closes the dialog and
+follows the target the link had when the dialog opened, not the field's text.
+Cancel, Escape and a click on the scrim close it with no change.
+
+When the flavor's link source also implements `LinkChecker`, the notice shows
+`CheckLink(target)` on open and after every target change, and hides when it
+returns "". A broken target is a warning only: it never disables Apply, since a
+host may deliberately save a link whose page does not exist yet and flag it
+later.
+
+The target field's suggestions come from the same `LinkSource` the typing
+completion uses: each typed query asks `SuggestLinks(filter, n)` with n the
+dropdown's page size capped at 50, and the adapter's `Changes` publisher never
+fires because the host answers from memory.
