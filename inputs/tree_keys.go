@@ -159,7 +159,7 @@ func (tt *Tree) handleKey(ev *core.KeyEvent) {
 		tt.activate(tt.visible[idx])
 		ev.Handled = true
 	case core.KeyC:
-		if ev.Modifiers.Has(core.ModCtrl) {
+		if ev.Modifiers.Primary() {
 			tt.copySelectionToClipboard()
 			ev.Handled = true
 		}
