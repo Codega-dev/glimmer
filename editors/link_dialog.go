@@ -1,0 +1,206 @@
+package editors
+
+import (
+	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/dialogs"
+	"github.com/ricochet2200/glimmer/inputs"
+)
+
+// LinkDialog edits one markdown link: its text, its target (with page
+// suggestions), and whether it exists at all.
+//
+// **invariant:** it edits exactly the range it was opened for
+// (linkRange), reading the fields' live values only at Apply / Remove /
+// Open time; a target the host's LinkChecker flags never blocks Apply.
+type LinkDialog struct {
+	*dialogs.Dialog
+
+	editor *Editor
+	// linkRange is the editor selection captured when the dialog opened.
+	// A caret inside a link edits that span; the range itself is what
+	// SetLink / Unlink receive, so later caret moves can't retarget it.
+	linkRange Range
+	// oldTarget is the link's destination at open time. Open follows it
+	// rather than the field, which the user may have edited meanwhile.
+	oldTarget string
+	// inserting is true when the range held no link: Apply then inserts and
+	// an empty target is a no-op, so Apply stays disabled until one is typed.
+	inserting bool
+
+	notice *inputs.Notice
+	text   *inputs.TextInput
+	target *inputs.ComboBox
+	remove *inputs.Button
+	open   *inputs.Button
+	cancel *inputs.Button
+	apply  *inputs.Button
+}
+
+// NewLinkDialog builds a link dialog editing e's current selection. Hosts use
+// OpenLinkDialog, which fills the fields from the selection.
+func NewLinkDialog(e *Editor, id string) *LinkDialog {
+	d := &LinkDialog{
+		Dialog:    dialogs.NewDialog(id),
+		editor:    e,
+		linkRange: e.Selection,
+	}
+	d.Build()
+	d.wire()
+	return d
+}
+
+// wire connects the controls to the editor. Kept out of Build so the
+// glimmer file stays a pure tree declaration.
+func (d *LinkDialog) wire() {
+	d.apply.SubscribeClicked(d.applyLink)
+	d.remove.SubscribeClicked(d.removeLink)
+	d.open.SubscribeClicked(d.openLink)
+	d.cancel.SubscribeClicked(d.Close)
+	d.target.SubscribeChanged(func(inputs.ComboChangeEvent) { d.refresh() })
+	d.SubscribeDismissed(d.Close)
+}
+
+// fill seeds the fields for the range the dialog opened on. A caret inside a
+// link edits that span; a caret elsewhere inserts; a selected range edits the
+// leaves' shared target, if they have one.
+func (d *LinkDialog) fill() {
+	e := d.editor
+	d.Title = "Insert link"
+	d.oldTarget = ""
+	if span, ok := e.LinkSpanAt(d.linkRange.Focus); ok && d.linkRange.IsCollapsed() {
+		d.Title = "Edit link"
+		d.oldTarget = span.Target
+		d.text.SetText(span.Text)
+		d.target.SetValue(span.Target)
+		d.inserting = false
+		d.remove.SetEnabled(true)
+		d.open.SetEnabled(true)
+	} else if d.linkRange.IsCollapsed() {
+		d.text.SetText("")
+		d.target.SetValue("")
+		d.inserting = true
+		d.remove.SetEnabled(false)
+		d.open.SetEnabled(false)
+	} else {
+		text, target := selectionLinkFields(e.Doc, d.linkRange)
+		d.Title = "Insert link"
+		if target != "" {
+			d.Title = "Edit link"
+		}
+		d.oldTarget = target
+		d.text.SetText(text)
+		d.target.SetValue(target)
+		d.inserting = target == ""
+		d.remove.SetEnabled(target != "")
+		d.open.SetEnabled(target != "")
+	}
+	d.refresh()
+}
+
+// refresh re-derives Apply's enabled state and the notice from the fields.
+func (d *LinkDialog) refresh() {
+	target := d.target.Value()
+	d.apply.SetEnabled(target != "" || !d.inserting)
+	// A broken target is a warning, never a block: the riki wiki saves
+	// broken links too and only flags them.
+	if checker, ok := flavorLinkSource(d.editor.Flavor).(LinkChecker); ok && target != "" {
+		if msg := checker.CheckLink(target); msg != "" {
+			d.notice.SetSeverity(inputs.NoticeWarning)
+			d.notice.SetBody(msg)
+			d.notice.SetVisible(true)
+			return
+		}
+	}
+	d.notice.SetVisible(false)
+}
+
+// applyLink writes the fields as one link edit over the captured range.
+func (d *LinkDialog) applyLink() {
+	if d.editor.SetLink(d.linkRange, d.text.Text(), d.target.Value()) || d.target.Value() == "" {
+		d.Close()
+	}
+}
+
+// removeLink drops the link keeping its text, then closes.
+func (d *LinkDialog) removeLink() {
+	d.editor.Unlink(d.linkRange.Focus)
+	d.Close()
+}
+
+// openLink follows the destination the link had when the dialog opened, so
+// editing the field first doesn't change where Open goes.
+func (d *LinkDialog) openLink() {
+	d.Close()
+	d.editor.activateLink(d.oldTarget)
+}
+
+// LinkDialogChild returns the child named by the id suffix (e.g. ".target"),
+// or nil. Tests use it to reach the fields without exporting them.
+func (d *LinkDialog) LinkDialogChild(suffix string) core.Widget {
+	return FindWidget(d.Dialog, d.ID()+suffix)
+}
+
+// FindWidget returns the widget whose ID is id in w's subtree, or nil.
+func FindWidget(w core.Widget, id string) core.Widget {
+	if w == nil {
+		return nil
+	}
+	if w.ID() == id {
+		return w
+	}
+	for _, c := range w.Children() {
+		if found := FindWidget(c, id); found != nil {
+			return found
+		}
+	}
+	return nil
+}
+
+// selectionLinkFields returns the plain text and the shared target of the
+// non-collapsed range r, computed with the same helpers SetLink uses so the
+// dialog pre-fills exactly what applying it would produce: the target is the
+// leaves' shared non-empty linkURL ("" when they differ), and the text is the
+// selected runes.
+func selectionLinkFields(doc Node, r Range) (text, target string) {
+	parent, ia := FindParent(doc, r.Anchor.NodeID)
+	_, ib := FindParent(doc, r.Focus.NodeID)
+	if parent == nil || ib < 0 {
+		return "", ""
+	}
+	si, ei := ia, ib
+	so, eo := r.Anchor.Offset, r.Focus.Offset
+	if si > ei || (si == ei && so > eo) {
+		si, ei = ei, si
+		so, eo = eo, so
+	}
+	children := parent.Children()
+	si, so, ei, eo, ok := prepareLinkRange(children, si, so, ei, eo)
+	if !ok {
+		return "", ""
+	}
+	if sharedLinkTitle(children, si, ei) == "" && !sameLinkURL(children, si, ei) {
+		return rangePlainText(children, si, so, ei, eo), ""
+	}
+	url, _ := children[si].Attr("linkURL").(string)
+	return rangePlainText(children, si, so, ei, eo), url
+}
+
+// sameLinkURL reports whether every leaf between si and ei carries the same
+// non-empty linkURL. sharedLinkTitle needs a title too, and a link without one
+// still pre-fills its target.
+func sameLinkURL(children []Node, si, ei int) bool {
+	if si < 0 || ei >= len(children) || si > ei {
+		return false
+	}
+	url, _ := children[si].Attr("linkURL").(string)
+	if url == "" {
+		return false
+	}
+	for j := si + 1; j <= ei; j++ {
+		u, _ := children[j].Attr("linkURL").(string)
+		if u != url {
+			return false
+		}
+	}
+	return true
+}
