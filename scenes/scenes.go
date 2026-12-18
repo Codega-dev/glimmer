@@ -340,6 +340,11 @@ func kanbanBoardScene(w, h, maxW int, compact bool) core.Widget {
 	}
 	kb.SetCards(cards)
 	kb.SetCardCompact(compact)
+	if compact {
+		// A choice, progress included, so the compact picture shows progress
+		// on the body row instead of hiding every field.
+		kb.SetShownCardFields([]string{"changed", "parent", "steps"})
+	}
 	// Select d2 the way a user does: a click on its tile.
 	if tile, ok := core.FindByID(kb, "kb.card.doing.d2").(*inputs.Card); ok {
 		tile.OnMouseUp(&core.MouseEvent{Button: core.MouseButtonLeft})

@@ -327,7 +327,7 @@ func (l *Label) wireSelectionHandlers() {
 		if l.handleLinkKey(ev) {
 			return
 		}
-		if !ev.Modifiers.Has(core.ModCtrl) {
+		if !ev.Modifiers.Primary() {
 			return
 		}
 		switch ev.Key {

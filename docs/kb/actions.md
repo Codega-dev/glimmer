@@ -77,11 +77,25 @@ lets a command line end in free text.
 ## Bindings
 
 A `Chord` (`Key core.Key`, `Mods core.Modifiers`) names one shortcut;
-`String()` gives display text such as `Ctrl+Shift+S`. `Bind(c, id)` maps one
-chord to one action id (rebinding replaces), `Unbind(c)` drops it,
-`ChordFor(id)` reads it back, and `HandleKey(ev, from)` runs the bound
-action with no arguments when it resolves from `from` and has no required
-parameter, reporting whether it did.
+`String()` gives display text such as `Ctrl+Shift+S`. A chord may use
+`core.ModPrimary` to mean the platform's primary key — Cmd on a Mac, Ctrl
+elsewhere — while an exact chord wins over a `ModPrimary` match. `Bind(c, id)`
+maps one chord to one action id (rebinding replaces), `Unbind(c)` drops it,
+`ChordFor(id)` reads it back, `Bound(key, mods)` reports whether a chord is
+bound whether or not its action would run now, and `HandleKey(ev, from)` runs
+the bound action with no arguments when it resolves from `from` and has no
+required parameter, reporting whether it did.
+
+## Display
+
+`Chord.String()` is `core.ChordText(c.Key, c.Mods)`, so a chord reads the way
+the platform's own keyboard reads: on macOS the modifiers are written as
+symbols in ⌃⌥⇧⌘ order with no separators (⇧⌘S), and elsewhere as words joined
+with `+` (`Ctrl+Shift+S`). The text follows `core.CurrentPlatform()`, so menus
+opened with `SetActions` and the command palette's chord hints show the same
+spelling the shortcut actually fires on — glimmer holds no table of its own.
+A `core.ModPrimary` binding is spelled with the platform's primary key, never
+with both spellings side by side.
 
 ## Threading
 

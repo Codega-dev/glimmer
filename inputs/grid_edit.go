@@ -275,7 +275,7 @@ func (tt *Tree) gridHandleKey(ev *core.KeyEvent) bool {
 		}
 		return true
 	case core.KeyC:
-		if !ev.Modifiers.Has(core.ModCtrl) {
+		if !ev.Modifiers.Primary() {
 			return false
 		}
 		if cell := tt.cursorCell(); cell != nil {
@@ -286,7 +286,7 @@ func (tt *Tree) gridHandleKey(ev *core.KeyEvent) bool {
 		}
 		return true
 	case core.KeyV:
-		if !ev.Modifiers.Has(core.ModCtrl) {
+		if !ev.Modifiers.Primary() {
 			return false
 		}
 		if text, err := clipboard.GetClipboard(); err == nil && text != "" {

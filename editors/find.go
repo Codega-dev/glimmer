@@ -328,7 +328,7 @@ func (e *Editor) leafOrder() map[string]int {
 // via SubscribeSubmitted on each TextInput.
 func (e *Editor) handleFindKey(ev *core.KeyEvent) bool {
 	if e.find == nil {
-		if ev.Key == core.KeyF && ev.Modifiers == core.ModCtrl {
+		if ev.Key == core.KeyF && ev.Modifiers.Matches(core.ModPrimary) {
 			e.OpenFind()
 			return true
 		}

@@ -159,8 +159,73 @@ func (t *TextInput) handleKey(ev *core.KeyEvent) {
 		return
 	}
 	ctrl := ev.Modifiers.Has(core.ModCtrl)
+	primary := ev.Modifiers.Primary()
 	shift := ev.Modifiers.Has(core.ModShift)
+	extend := shift
+	mac := core.CurrentPlatform() == core.PlatformMac
 	switch {
+	// macOS caret keys and Ctrl text keys. These must precede the plain
+	// arrow/Backspace/Delete cases, which ignore modifiers other than Ctrl.
+	case mac && ev.Modifiers.Has(core.ModMeta) && ev.Key == core.KeyArrowLeft:
+		t.moveCaret(t.lineStart(t.caretPos), extend)
+	case mac && ev.Modifiers.Has(core.ModMeta) && ev.Key == core.KeyArrowRight:
+		t.moveCaret(t.lineEnd(t.caretPos), extend)
+	case mac && ev.Modifiers.Has(core.ModMeta) && ev.Key == core.KeyArrowUp:
+		t.moveCaret(0, extend)
+	case mac && ev.Modifiers.Has(core.ModMeta) && ev.Key == core.KeyArrowDown:
+		t.moveCaret(len([]rune(t.text)), extend)
+	case mac && ev.Modifiers.Has(core.ModMeta) && ev.Key == core.KeyBackspace:
+		if t.hasSelection() {
+			t.replaceSelection("")
+		} else if ls := t.lineStart(t.caretPos); ls < t.caretPos {
+			t.selAnchor = ls
+			t.replaceSelection("")
+		}
+	case mac && ev.Modifiers.Has(core.ModAlt) && ev.Key == core.KeyArrowLeft:
+		t.moveCaret(t.prevWordBoundary(t.caretPos), extend)
+	case mac && ev.Modifiers.Has(core.ModAlt) && ev.Key == core.KeyArrowRight:
+		t.moveCaret(t.nextWordBoundary(t.caretPos), extend)
+	case mac && ev.Modifiers.Has(core.ModAlt) && ev.Key == core.KeyBackspace:
+		t.deleteWord(-1)
+	case mac && ev.Modifiers == core.ModCtrl && ev.Key == core.KeyA:
+		t.moveCaret(t.paragraphStart(t.caretPos), extend)
+	case mac && ev.Modifiers == core.ModCtrl && ev.Key == core.KeyE:
+		t.moveCaret(t.paragraphEnd(t.caretPos), extend)
+	case mac && ev.Modifiers == core.ModCtrl && ev.Key == core.KeyB:
+		if !extend && t.hasSelection() {
+			a, _ := t.SelectionRange()
+			t.moveCaretAbs(a, false)
+		} else if t.caretPos > 0 {
+			t.moveCaretAbs(t.caretPos-1, extend)
+		}
+	case mac && ev.Modifiers == core.ModCtrl && ev.Key == core.KeyF:
+		runes := []rune(t.text)
+		if !extend && t.hasSelection() {
+			_, b := t.SelectionRange()
+			t.moveCaretAbs(b, false)
+		} else if t.caretPos < len(runes) {
+			t.moveCaretAbs(t.caretPos+1, extend)
+		}
+	case mac && ev.Modifiers == core.ModCtrl && ev.Key == core.KeyP && t.Multiline:
+		t.moveCaretAbs(t.caretAboveBelow(-1), extend)
+	case mac && ev.Modifiers == core.ModCtrl && ev.Key == core.KeyN && t.Multiline:
+		t.moveCaretAbs(t.caretAboveBelow(+1), extend)
+	case mac && ev.Modifiers == core.ModCtrl && ev.Key == core.KeyD:
+		t.deleteOne(+1)
+	case mac && ev.Modifiers == core.ModCtrl && ev.Key == core.KeyH:
+		t.deleteOne(-1)
+	case mac && ev.Modifiers == core.ModCtrl && ev.Key == core.KeyK:
+		if t.hasSelection() {
+			t.replaceSelection("")
+		} else if runes := []rune(t.text); t.caretPos < len(runes) {
+			end := t.paragraphEnd(t.caretPos)
+			if t.caretPos == end {
+				// At a paragraph's end the caret sits on the '\n'.
+				end++
+			}
+			t.selAnchor = end
+			t.replaceSelection("")
+		}
 	case ev.Key == core.KeyBackspace && ctrl:
 		t.deleteWord(-1)
 	case ev.Key == core.KeyBackspace:
@@ -197,7 +262,7 @@ func (t *TextInput) handleKey(ev *core.KeyEvent) {
 	case ev.Key == core.KeyArrowDown && t.Multiline:
 		t.moveCaretAbs(t.caretAboveBelow(+1), shift)
 	case ev.Key == core.KeyEnter:
-		if t.Multiline && !ctrl && !(t.SubmitOnEnter && !shift) {
+		if t.Multiline && !primary && !(t.SubmitOnEnter && !shift) {
 			// Multiline: Enter inserts a newline. Ctrl+Enter still
 			// submits so callers can wire a submit button. With
 			// SubmitOnEnter, plain Enter submits and the newline
@@ -208,7 +273,7 @@ func (t *TextInput) handleKey(ev *core.KeyEvent) {
 			t.submitted.Publish(struct{}{})
 			ev.Handled = true
 		}
-	case ev.Key == core.KeyZ && ctrl && !shift:
+	case ev.Key == core.KeyZ && primary && !shift:
 		// Local undo. If the stack is empty, leave Handled=false so
 		// the event bubbles to the page-level edit.undo command.
 		if t.localHistory.CanUndo() {
@@ -216,33 +281,33 @@ func (t *TextInput) handleKey(ev *core.KeyEvent) {
 			t.localHistory.Undo()
 			ev.Handled = true
 		}
-	case ev.Key == core.KeyZ && ctrl && shift:
+	case ev.Key == core.KeyZ && primary && shift:
 		// Ctrl+Shift+Z is the standard alternate redo binding.
 		if t.localHistory.CanRedo() {
 			t.breakCoalesce()
 			t.localHistory.Redo()
 			ev.Handled = true
 		}
-	case ev.Key == core.KeyY && ctrl:
+	case ev.Key == core.KeyY && primary:
 		if t.localHistory.CanRedo() {
 			t.breakCoalesce()
 			t.localHistory.Redo()
 			ev.Handled = true
 		}
-	case ev.Key == core.KeyA && ctrl:
+	case ev.Key == core.KeyA && primary:
 		t.breakCoalesce()
 		t.SelectAll()
-	case ev.Key == core.KeyC && ctrl:
+	case ev.Key == core.KeyC && primary:
 		if s := t.SelectedText(); s != "" && !t.Masked() {
 			_ = clipboard.SetClipboard(s)
 		}
-	case ev.Key == core.KeyX && ctrl:
+	case ev.Key == core.KeyX && primary:
 		if s := t.SelectedText(); s != "" && !t.Masked() {
 			_ = clipboard.SetClipboard(s)
 			t.breakCoalesce()
 			t.replaceSelection("")
 		}
-	case ev.Key == core.KeyV && ctrl:
+	case ev.Key == core.KeyV && primary:
 		pev := &PasteImageEvent{}
 		t.pasteImagePub.Publish(pev)
 		if pev.Consumed {
@@ -299,8 +364,15 @@ func readOnlyNavKey(ev *core.KeyEvent) bool {
 	case core.KeyArrowLeft, core.KeyArrowRight, core.KeyArrowUp, core.KeyArrowDown,
 		core.KeyHome, core.KeyEnd:
 		return true
-	case core.KeyA, core.KeyC:
-		return ev.Modifiers.Has(core.ModCtrl)
+	case core.KeyA:
+		if ev.Modifiers.Primary() {
+			return true
+		}
+		return core.CurrentPlatform() == core.PlatformMac && ev.Modifiers == core.ModCtrl
+	case core.KeyC:
+		return ev.Modifiers.Primary()
+	case core.KeyE, core.KeyB, core.KeyF, core.KeyP, core.KeyN:
+		return core.CurrentPlatform() == core.PlatformMac && ev.Modifiers == core.ModCtrl
 	}
 	return false
 }
@@ -519,6 +591,24 @@ func (t *TextInput) lineStart(pos int) int {
 	if lines, total, ok := t.wrappedLinesNow(); ok {
 		return lineStartVisual(lines, total, pos)
 	}
+	return t.paragraphStart(pos)
+}
+
+// lineEnd returns the rune index of the last rune on the line that
+// contains pos (the position of the trailing '\n', or len when on the
+// last line). Multiline fields laid out at a known width answer the painted
+// (wrapped) row instead, so End lands past the last visible glyph.
+func (t *TextInput) lineEnd(pos int) int {
+	if lines, total, ok := t.wrappedLinesNow(); ok {
+		return lineEndVisual(lines, total, pos)
+	}
+	return t.paragraphEnd(pos)
+}
+
+// paragraphStart walks back from pos to the previous '\n' (or 0): the start
+// of the \n-separated paragraph Cocoa's Ctrl+A/K commands operate on, even
+// when the paragraph is painted across several wrapped rows.
+func (t *TextInput) paragraphStart(pos int) int {
 	runes := []rune(t.text)
 	if pos > len(runes) {
 		pos = len(runes)
@@ -530,14 +620,9 @@ func (t *TextInput) lineStart(pos int) int {
 	return i
 }
 
-// lineEnd returns the rune index of the last rune on the line that
-// contains pos (the position of the trailing '\n', or len when on the
-// last line). Multiline fields laid out at a known width answer the painted
-// (wrapped) row instead, so End lands past the last visible glyph.
-func (t *TextInput) lineEnd(pos int) int {
-	if lines, total, ok := t.wrappedLinesNow(); ok {
-		return lineEndVisual(lines, total, pos)
-	}
+// paragraphEnd walks forward from pos to the next '\n' (or len): the index
+// of the paragraph's trailing '\n', or the end of the text.
+func (t *TextInput) paragraphEnd(pos int) int {
 	runes := []rune(t.text)
 	if pos < 0 {
 		pos = 0
