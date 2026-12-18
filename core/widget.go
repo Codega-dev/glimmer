@@ -202,6 +202,9 @@ type BaseWidget struct {
 	OnMouseMove func(*MouseMoveEvent)
 	OnHover     func(*HoverEvent)
 	OnWheel     func(*WheelEvent)
+	// OnPinch is called while two fingers pinch over the widget; the event
+	// bubbles up the parent chain until handled, like OnWheel.
+	OnPinch     func(*PinchEvent)
 	OnKeyDown   func(*KeyEvent)
 	OnKeyUp     func(*KeyEvent)
 	OnTextInput func(rune)

@@ -116,8 +116,12 @@ type MouseEvent struct {
 	Button    MouseButton
 	Modifiers Modifiers
 	Pointer   PointerKind // device that drove this event
-	When      time.Time
-	Handled   bool
+	// Canceled is set on an OnMouseUp that ends a press without completing
+	// it (a cancelled touch, or a press a pinch took over); a handler that
+	// sees it undoes any pressed state and does not act.
+	Canceled bool
+	When     time.Time
+	Handled  bool
 }
 
 // MouseMoveEvent describes a cursor movement. Buttons records which mouse
@@ -137,6 +141,21 @@ type WheelEvent struct {
 	ID      EventID
 	Pos     render.Point
 	DX, DY  float64
+	When    time.Time
+	Handled bool
+}
+
+// PinchEvent describes one frame of a two-finger pinch. Center is the
+// fingers' midpoint in the receiving widget's space (set per widget as the
+// event bubbles, as WheelEvent.Pos is). Scale is this frame's finger
+// distance over the previous frame's (1 when the previous distance is 0).
+// Pan is the midpoint's movement since the previous frame in whole pixels.
+type PinchEvent struct {
+	ID      EventID
+	Center  render.Point
+	Scale   float64
+	Pan     render.Point
+	Pointer PointerKind
 	When    time.Time
 	Handled bool
 }

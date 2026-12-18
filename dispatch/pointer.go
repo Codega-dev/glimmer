@@ -329,7 +329,7 @@ func (d *Dispatcher) handleTouchCancel(root core.Widget, cursor render.ScreenPoi
 		}
 	}
 	if releaseTarget != nil {
-		ev := &core.MouseEvent{ID: core.NextEventID(), Pos: render.Point(cursor), ScreenPos: render.Point(cursor), Button: btn, Modifiers: mods, Pointer: core.PointerTouch, When: when}
+		ev := &core.MouseEvent{ID: core.NextEventID(), Pos: render.Point(cursor), ScreenPos: render.Point(cursor), Button: btn, Modifiers: mods, Pointer: core.PointerTouch, Canceled: true, When: when}
 		for w := releaseTarget; w != nil; w = w.Parent() {
 			if cb := w.Base().OnMouseUp; cb != nil {
 				ev.Pos = cursorInWidgetSpace(w, cursor)
