@@ -34,6 +34,8 @@ const (
 // The layer holds no opinion about what a mark means. Callers supply the target,
 // a configured Badge, and what a click does; the layer supplies placement,
 // hit-testing, and a hover outline tying a badge to the widget it refers to.
+// Where hover is unavailable — a touch pointer — a tap on a badge shows that
+// outline and pins it until a later click on the layer's content clears it.
 //
 // **invariant:** the layer's bounds equal its content's bounds — marks paint
 // above the content and never enlarge, move, or resize it.
@@ -62,6 +64,10 @@ type BadgeLayer struct {
 	HitMult float64
 
 	hovered *mark
+	// pinEvent is the pad click that pinned hovered when hover is unavailable.
+	// The layer's own OnClick sees that same event bubble up from the pad, so
+	// matching it tells a pad tap apart from a click on the content.
+	pinEvent *core.MouseEvent
 }
 
 // mark is one annotated widget: what it points at, the indicator, the invisible
@@ -88,6 +94,20 @@ func NewBadgeLayer(id string, content core.Widget) *BadgeLayer {
 	if content != nil {
 		content.SetParent(l)
 	}
+	l.OnClick = func(ev *core.MouseEvent) {
+		if core.HoverAvailable() {
+			return
+		}
+		if l.pinEvent != nil && l.pinEvent == ev {
+			l.pinEvent = nil
+			return
+		}
+		l.pinEvent = nil
+		if l.hovered != nil {
+			l.hovered = nil
+			l.Repaint()
+		}
+	}
 	return l
 }
 
@@ -112,14 +132,23 @@ func (l *BadgeLayer) Mark(target core.Widget, badge *Badge, onClick func()) {
 	badge.SetParent(l)
 	m.pad.SetParent(l)
 
-	m.pad.OnClick = func(*core.MouseEvent) {
+	m.pad.OnClick = func(ev *core.MouseEvent) {
+		if !core.HoverAvailable() {
+			l.hovered = m
+			l.pinEvent = ev
+			l.Repaint()
+		}
 		if m.onClick != nil {
 			m.onClick()
 		}
 	}
 	// Hovering the badge outlines what it refers to — the badge alone can't say
-	// which of several similar widgets it belongs to.
+	// which of several similar widgets it belongs to. A touch pointer cannot
+	// hover: there the tap pins the outline instead and hover events do nothing.
 	m.pad.OnHover = func(ev *core.HoverEvent) {
+		if !core.HoverAvailable() {
+			return
+		}
 		switch {
 		case ev.Entered:
 			l.hovered = m
@@ -141,6 +170,7 @@ func (l *BadgeLayer) Marks() int { return len(l.marks) }
 func (l *BadgeLayer) Clear() {
 	l.marks = nil
 	l.hovered = nil
+	l.pinEvent = nil
 	l.Repaint()
 }
 
