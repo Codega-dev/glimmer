@@ -1,6 +1,7 @@
 package inputs
 
 import (
+	"github.com/ricochet2200/glimmer/catalog"
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/layout"
 	"github.com/ricochet2200/glimmer/theme"
@@ -10,13 +11,15 @@ import (
 // only — every closure and subscription lives in wire() (gradienteditor.go),
 // which resolves these widgets by their fixed ids.
 //
-// The live preview and the two stop swatches join in wire(): the preview is
-// a custom-drawn widget no catalog constructor builds, and the swatches
-// carry per-stop click behaviour. Ids are prefixed with the editor's own id
-// so multiple editors coexist.
+// The live preview and the stop rows join in wire(): the preview is a
+// custom-drawn widget no catalog constructor builds, and each stop row (the
+// stop swatch, an offset field and a remove button) carries per-stop
+// behaviour and follows the stop list, so the rows are built in Go. Ids are
+// prefixed with the editor's own id so multiple editors coexist.
 //
-// Square preview on the left; on the right, the two stop swatches in a row
-// above the direction toggle. The swatches arrive in wire().
+// Square preview on the left; on the right, the stop rows above an
+// "Add stop" button and a row holding the Vertical/Horizontal presets
+// beside the angle field. The rows arrive in wire().
 func (gradientEditor *GradientEditor) Build() {
 	gradientEditor.SetLayout(layout.NewHorizontalLayout(theme.Active().Tokens.Space(4)))
 	gradientEditor.SetLayoutCrossAlign(core.AlignCenter)
@@ -24,10 +27,23 @@ func (gradientEditor *GradientEditor) Build() {
 	right.SetLayout(layout.NewVerticalLayout(theme.Active().Tokens.Space(theme.GapUnitDefault)))
 	right.SetLayoutCrossAlign(core.AlignStart)
 	stops := core.NewBaseWidget(gradientEditor.ID() + "_stops")
-	stops.SetLayout(layout.NewHorizontalLayout(theme.Active().Tokens.Space(theme.GapUnitDefault)))
+	stops.SetLayout(layout.NewVerticalLayout(theme.Active().Tokens.Space(theme.GapUnitTight)))
 	right.AddChild(stops)
+	add := NewButton(gradientEditor.ID()+"_add", "Add stop")
+	catalog.ApplyVariant(add, "Button", "Text")
+	add.SetIconName("add")
+	add.SetSize(theme.ButtonSizeSmall)
+	right.AddChild(add)
+	dirRow := core.NewBaseWidget(gradientEditor.ID() + "_dirrow")
+	dirRow.SetLayout(layout.NewHorizontalLayout(theme.Active().Tokens.Space(theme.GapUnitTight)))
+	dirRow.SetLayoutCrossAlign(core.AlignCenter)
 	dir := NewSegmentedGroup(gradientEditor.ID()+"_dir", "Vertical", "Horizontal")
 	dir.SetSize(theme.ButtonSizeSmall)
-	right.AddChild(dir)
+	dirRow.AddChild(dir)
+	angle := NewNumberInput(gradientEditor.ID() + "_angle")
+	angle.Max = 359
+	angle.SetSize(theme.TextInputSizeSmall)
+	dirRow.AddChild(angle)
+	right.AddChild(dirRow)
 	gradientEditor.AddChild(right)
 }

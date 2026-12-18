@@ -113,12 +113,28 @@ func (s *Style) CloneForWrite() *Style {
 	return &copy
 }
 
+// GradientStop is one colour stop in a multi-stop gradient.
+type GradientStop struct {
+	Offset float64
+	Color  color.RGBA
+}
+
 // Gradient describes a simple linear gradient from Start to End.
 type Gradient struct {
 	Start color.RGBA
 	End   color.RGBA
 	// Direction: "vertical" (default) or "horizontal"
 	Direction string
+	// Stops, when non-empty, makes this a multi-stop angled gradient: Stops
+	// are interpolated along the gradient line at Angle and Start, End,
+	// Direction and the style's GradientStartToken/GradientEndToken have no
+	// effect. When empty the gradient is the two-stop shorthand
+	// [Start@0, End@1] (vertical = 180, horizontal = 90) painted exactly as
+	// before.
+	Stops []GradientStop
+	// Angle is the gradient angle in degrees, CSS convention: 0 = to top,
+	// 90 = to right, 180 = to bottom. Used only when Stops is non-empty.
+	Angle float64
 }
 
 // Fill is a surface paint: a solid Color, a Gradient (when Gradient != nil), or
@@ -182,7 +198,11 @@ type StylePaintKey struct {
 	Background, Border       color.RGBA
 	HasBackground, HasBorder bool
 	HasGradient              bool
-	Gradient                 Gradient
+	// Gradient is a canonical, comparable key for the gradient (empty when
+	// HasGradient is false). Stored as a string because render.Gradient now
+	// carries a slice (Stops) and is therefore not comparable, while
+	// StylePaintKey must stay usable as a map key by chrome caches.
+	Gradient                 string
 	Image                    image.Image
 	Fit                      BackgroundFit
 	BorderWidth              int
@@ -203,7 +223,8 @@ func (s *Style) PaintKey() StylePaintKey {
 		k.Border, k.HasBorder = *s.BorderColor, true
 	}
 	if s.BackgroundGradient != nil {
-		k.Gradient, k.HasGradient = *s.BackgroundGradient, true
+		k.HasGradient = true
+		k.Gradient = gradientPaintKey(*s.BackgroundGradient)
 	}
 	k.TL, k.TR, k.BL, k.BR = s.effectiveCorners()
 	return k
