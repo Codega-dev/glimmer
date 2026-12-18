@@ -10,54 +10,22 @@ import (
 // defaultEditorKeymap is the editor's built-in bindings. Flavors layer
 // their own ahead of this list.
 var defaultEditorKeymap = Keymap{
-	{Key: core.KeyArrowLeft, Run: func(e *Editor) bool {
-		// Arrow with an active selection collapses to the relevant
-		// edge (left → start, right → end) without moving further;
-		// matches Word / Google Docs / browsers. Without this, the
-		// caret would shrink the selection by one rune from focus
-		// rather than collapsing it, which is the behaviour most
-		// users mistake for "left didn't work".
-		if !e.Selection.IsCollapsed() {
-			e.moveAndCollapse(e.Selection.Start(e.Doc))
-			return true
-		}
-		e.moveAndCollapse(PrevPosition(e.Doc, e.Selection.Focus))
-		return true
-	}},
+	{Key: core.KeyArrowLeft, Run: (*Editor).arrowLeft},
 	{Key: core.KeyArrowLeft, Mods: core.ModShift, Run: func(e *Editor) bool {
 		e.extendFocus(PrevPosition(e.Doc, e.Selection.Focus))
 		return true
 	}},
-	{Key: core.KeyArrowRight, Run: func(e *Editor) bool {
-		if !e.Selection.IsCollapsed() {
-			e.moveAndCollapse(e.Selection.End(e.Doc))
-			return true
-		}
-		e.moveAndCollapse(NextPosition(e.Doc, e.Selection.Focus))
-		return true
-	}},
+	{Key: core.KeyArrowRight, Run: (*Editor).arrowRight},
 	{Key: core.KeyArrowRight, Mods: core.ModShift, Run: func(e *Editor) bool {
 		e.extendFocus(NextPosition(e.Doc, e.Selection.Focus))
 		return true
 	}},
-	{Key: core.KeyArrowUp, Run: func(e *Editor) bool {
-		if e.tryEnterEmbedVertical(e.Selection.Focus, -1) {
-			return true
-		}
-		e.moveAndCollapse(e.movePositionVertical(e.Selection.Focus, -1))
-		return true
-	}},
+	{Key: core.KeyArrowUp, Run: (*Editor).arrowUp},
 	{Key: core.KeyArrowUp, Mods: core.ModShift, Run: func(e *Editor) bool {
 		e.extendFocus(e.movePositionVertical(e.Selection.Focus, -1))
 		return true
 	}},
-	{Key: core.KeyArrowDown, Run: func(e *Editor) bool {
-		if e.tryEnterEmbedVertical(e.Selection.Focus, +1) {
-			return true
-		}
-		e.moveAndCollapse(e.movePositionVertical(e.Selection.Focus, +1))
-		return true
-	}},
+	{Key: core.KeyArrowDown, Run: (*Editor).arrowDown},
 	{Key: core.KeyArrowDown, Mods: core.ModShift, Run: func(e *Editor) bool {
 		e.extendFocus(e.movePositionVertical(e.Selection.Focus, +1))
 		return true
@@ -95,70 +63,8 @@ var defaultEditorKeymap = Keymap{
 		e.Repaint()
 		return true
 	}},
-	{Key: core.KeyBackspace, Run: func(e *Editor) bool {
-		if !e.Selection.IsCollapsed() {
-			e.DeleteRange(e.Selection)
-		} else {
-			p := e.Selection.Focus
-			if p.Offset > 0 {
-				e.DeleteRange(Range{
-					Anchor: Position{NodeID: p.NodeID, Offset: p.Offset - 1},
-					Focus:  p,
-				})
-			} else if e.demoteBlockAtCaret(p) {
-				// Heading or list item at offset 0: first Backspace
-				// demotes to a plain paragraph rather than merging with
-				// the previous block. Matches Notion / Google Docs /
-				// Typora — the user almost always wants "make this
-				// not a heading" before "join into the previous block".
-				// A second Backspace falls through to the join path.
-			} else {
-				e.JoinNodes(p.NodeID)
-			}
-		}
-		e.blinkCounter = 0
-		e.Repaint()
-		return true
-	}},
-	{Key: core.KeyDelete, Run: func(e *Editor) bool {
-		if !e.Selection.IsCollapsed() {
-			e.DeleteRange(e.Selection)
-		} else {
-			p := e.Selection.Focus
-			leaf := FindNode(e.Doc, p.NodeID)
-			if leaf != nil && p.Offset < leaf.RuneCount() {
-				e.DeleteRange(Range{
-					Anchor: p,
-					Focus:  Position{NodeID: p.NodeID, Offset: p.Offset + 1},
-				})
-			} else if leaf != nil && p.Offset == leaf.RuneCount() {
-				// Forward Delete at end of leaf: if a next block exists
-				// AND this is the block's last leaf, pull the next block
-				// up into this one. Mirrors Backspace's cross-block
-				// join at the other edge. Without this, Delete at EOL
-				// is a silent no-op — the symmetric counterpart to
-				// Backspace at SOL.
-				if block := BlockOf(e.Doc, p.NodeID); block != nil {
-					blockLeaves := LeavesInOrder(block)
-					isLastLeaf := len(blockLeaves) > 0 &&
-						blockLeaves[len(blockLeaves)-1].NodeID() == p.NodeID
-					if isLastLeaf {
-						parent, blockIdx := FindParent(e.Doc, block.NodeID())
-						if parent != nil && blockIdx >= 0 && blockIdx+1 < len(parent.Children()) {
-							next := parent.Children()[blockIdx+1]
-							nextLeaves := LeavesInOrder(next)
-							if len(nextLeaves) > 0 {
-								e.JoinNodes(nextLeaves[0].NodeID())
-							}
-						}
-					}
-				}
-			}
-		}
-		e.blinkCounter = 0
-		e.Repaint()
-		return true
-	}},
+	{Key: core.KeyBackspace, Run: (*Editor).backspaceAtCaret},
+	{Key: core.KeyDelete, Run: (*Editor).deleteForwardAtCaret},
 	{Key: core.KeyHome, Run: func(e *Editor) bool {
 		e.moveAndCollapse(e.lineBoundary(e.Selection.Focus, false))
 		return true
@@ -276,6 +182,152 @@ var defaultEditorKeymap = Keymap{
 	}},
 }
 
+func (e *Editor) arrowLeft() bool {
+	// Arrow with an active selection collapses to the relevant
+	// edge (left → start, right → end) without moving further;
+	// matches Word / Google Docs / browsers. Without this, the
+	// caret would shrink the selection by one rune from focus
+	// rather than collapsing it, which is the behaviour most
+	// users mistake for "left didn't work".
+	if !e.Selection.IsCollapsed() {
+		e.moveAndCollapse(e.Selection.Start(e.Doc))
+		return true
+	}
+	e.moveAndCollapse(PrevPosition(e.Doc, e.Selection.Focus))
+	return true
+}
+
+func (e *Editor) arrowRight() bool {
+	if !e.Selection.IsCollapsed() {
+		e.moveAndCollapse(e.Selection.End(e.Doc))
+		return true
+	}
+	e.moveAndCollapse(NextPosition(e.Doc, e.Selection.Focus))
+	return true
+}
+
+func (e *Editor) arrowUp() bool {
+	if e.tryEnterEmbedVertical(e.Selection.Focus, -1) {
+		return true
+	}
+	e.moveAndCollapse(e.movePositionVertical(e.Selection.Focus, -1))
+	return true
+}
+
+func (e *Editor) arrowDown() bool {
+	if e.tryEnterEmbedVertical(e.Selection.Focus, +1) {
+		return true
+	}
+	e.moveAndCollapse(e.movePositionVertical(e.Selection.Focus, +1))
+	return true
+}
+
+func (e *Editor) backspaceAtCaret() bool {
+	if !e.Selection.IsCollapsed() {
+		e.DeleteRange(e.Selection)
+	} else {
+		p := e.Selection.Focus
+		if p.Offset > 0 {
+			e.DeleteRange(Range{
+				Anchor: Position{NodeID: p.NodeID, Offset: p.Offset - 1},
+				Focus:  p,
+			})
+		} else if e.demoteBlockAtCaret(p) {
+			// Heading or list item at offset 0: first Backspace
+			// demotes to a plain paragraph rather than merging with
+			// the previous block. Matches Notion / Google Docs /
+			// Typora — the user almost always wants "make this
+			// not a heading" before "join into the previous block".
+			// A second Backspace falls through to the join path.
+		} else {
+			e.JoinNodes(p.NodeID)
+		}
+	}
+	e.blinkCounter = 0
+	e.Repaint()
+	return true
+}
+
+func (e *Editor) deleteForwardAtCaret() bool {
+	if !e.Selection.IsCollapsed() {
+		e.DeleteRange(e.Selection)
+	} else {
+		p := e.Selection.Focus
+		leaf := FindNode(e.Doc, p.NodeID)
+		if leaf != nil && p.Offset < leaf.RuneCount() {
+			e.DeleteRange(Range{
+				Anchor: p,
+				Focus:  Position{NodeID: p.NodeID, Offset: p.Offset + 1},
+			})
+		} else if leaf != nil && p.Offset == leaf.RuneCount() {
+			// Forward Delete at end of leaf: if a next block exists
+			// AND this is the block's last leaf, pull the next block
+			// up into this one. Mirrors Backspace's cross-block
+			// join at the other edge. Without this, Delete at EOL
+			// is a silent no-op — the symmetric counterpart to
+			// Backspace at SOL.
+			if block := BlockOf(e.Doc, p.NodeID); block != nil {
+				blockLeaves := LeavesInOrder(block)
+				isLastLeaf := len(blockLeaves) > 0 &&
+					blockLeaves[len(blockLeaves)-1].NodeID() == p.NodeID
+				if isLastLeaf {
+					parent, blockIdx := FindParent(e.Doc, block.NodeID())
+					if parent != nil && blockIdx >= 0 && blockIdx+1 < len(parent.Children()) {
+						next := parent.Children()[blockIdx+1]
+						nextLeaves := LeavesInOrder(next)
+						if len(nextLeaves) > 0 {
+							e.JoinNodes(nextLeaves[0].NodeID())
+						}
+					}
+				}
+			}
+		}
+	}
+	e.blinkCounter = 0
+	e.Repaint()
+	return true
+}
+
+// deleteBackTo deletes from target to the caret when target is an earlier
+// position in the caret's leaf, and falls back to Backspace's usual behaviour
+// otherwise (cross-block join or heading demotion). An active selection is
+// deleted whole, matching Backspace.
+func (e *Editor) deleteBackTo(target Position) bool {
+	if !e.Selection.IsCollapsed() {
+		e.DeleteRange(e.Selection)
+		e.blinkCounter = 0
+		e.Repaint()
+		return true
+	}
+	p := e.Selection.Focus
+	if target.NodeID == p.NodeID && target.Offset < p.Offset {
+		e.DeleteRange(Range{Anchor: target, Focus: p})
+		e.blinkCounter = 0
+		e.Repaint()
+		return true
+	}
+	return e.backspaceAtCaret()
+}
+
+// blockBoundary returns the start or end of the block holding p. Unlike
+// lineBoundary, which follows soft wraps, this is the paragraph-level boundary
+// macOS's Ctrl+A/E/K act on.
+func (e *Editor) blockBoundary(p Position, toEnd bool) Position {
+	block := BlockOf(e.Doc, p.NodeID)
+	if block == nil || block == e.Doc {
+		return p
+	}
+	leaves := LeavesInOrder(block)
+	if len(leaves) == 0 {
+		return p
+	}
+	if toEnd {
+		last := leaves[len(leaves)-1]
+		return Position{NodeID: last.NodeID(), Offset: last.RuneCount()}
+	}
+	return Position{NodeID: leaves[0].NodeID(), Offset: 0}
+}
+
 // insertWithNewlines pastes text that may contain '\n', splitting blocks at
 // each newline. Mirrors how a user would type the text manually.
 func insertWithNewlines(e *Editor, text string) {
@@ -295,6 +347,172 @@ func splitOnNewline(s string) []string {
 
 // macEditorKeymap holds bindings that are active only on macOS. It is
 // consulted by key dispatch and ClaimsChord solely when
-// core.CurrentPlatform() == core.PlatformMac. It starts empty; the
-// mac-caret task fills it with Mac-only Ctrl chords.
-var macEditorKeymap = Keymap{}
+// core.CurrentPlatform() == core.PlatformMac, so Mac-only chords stay
+// unbound on other platforms.
+var macEditorKeymap = Keymap{
+	{Key: core.KeyArrowLeft, Mods: core.ModMeta, Run: func(e *Editor) bool {
+		if core.CurrentPlatform() != core.PlatformMac {
+			return false
+		}
+		e.moveAndCollapse(e.lineBoundary(e.Selection.Focus, false))
+		return true
+	}},
+	{Key: core.KeyArrowLeft, Mods: core.ModMeta | core.ModShift, Run: func(e *Editor) bool {
+		if core.CurrentPlatform() != core.PlatformMac {
+			return false
+		}
+		e.extendFocus(e.lineBoundary(e.Selection.Focus, false))
+		return true
+	}},
+	{Key: core.KeyArrowRight, Mods: core.ModMeta, Run: func(e *Editor) bool {
+		if core.CurrentPlatform() != core.PlatformMac {
+			return false
+		}
+		e.moveAndCollapse(e.lineBoundary(e.Selection.Focus, true))
+		return true
+	}},
+	{Key: core.KeyArrowRight, Mods: core.ModMeta | core.ModShift, Run: func(e *Editor) bool {
+		if core.CurrentPlatform() != core.PlatformMac {
+			return false
+		}
+		e.extendFocus(e.lineBoundary(e.Selection.Focus, true))
+		return true
+	}},
+	{Key: core.KeyArrowUp, Mods: core.ModMeta, Run: func(e *Editor) bool {
+		if core.CurrentPlatform() != core.PlatformMac {
+			return false
+		}
+		e.moveAndCollapse(FirstPosition(e.Doc))
+		return true
+	}},
+	{Key: core.KeyArrowUp, Mods: core.ModMeta | core.ModShift, Run: func(e *Editor) bool {
+		if core.CurrentPlatform() != core.PlatformMac {
+			return false
+		}
+		e.extendFocus(FirstPosition(e.Doc))
+		return true
+	}},
+	{Key: core.KeyArrowDown, Mods: core.ModMeta, Run: func(e *Editor) bool {
+		if core.CurrentPlatform() != core.PlatformMac {
+			return false
+		}
+		e.moveAndCollapse(LastPosition(e.Doc))
+		return true
+	}},
+	{Key: core.KeyArrowDown, Mods: core.ModMeta | core.ModShift, Run: func(e *Editor) bool {
+		if core.CurrentPlatform() != core.PlatformMac {
+			return false
+		}
+		e.extendFocus(LastPosition(e.Doc))
+		return true
+	}},
+	{Key: core.KeyArrowLeft, Mods: core.ModAlt, Run: func(e *Editor) bool {
+		if core.CurrentPlatform() != core.PlatformMac {
+			return false
+		}
+		e.moveAndCollapse(e.wordBoundary(e.Selection.Focus, false))
+		return true
+	}},
+	{Key: core.KeyArrowLeft, Mods: core.ModAlt | core.ModShift, Run: func(e *Editor) bool {
+		if core.CurrentPlatform() != core.PlatformMac {
+			return false
+		}
+		e.extendFocus(e.wordBoundary(e.Selection.Focus, false))
+		return true
+	}},
+	{Key: core.KeyArrowRight, Mods: core.ModAlt, Run: func(e *Editor) bool {
+		if core.CurrentPlatform() != core.PlatformMac {
+			return false
+		}
+		e.moveAndCollapse(e.wordBoundary(e.Selection.Focus, true))
+		return true
+	}},
+	{Key: core.KeyArrowRight, Mods: core.ModAlt | core.ModShift, Run: func(e *Editor) bool {
+		if core.CurrentPlatform() != core.PlatformMac {
+			return false
+		}
+		e.extendFocus(e.wordBoundary(e.Selection.Focus, true))
+		return true
+	}},
+	{Key: core.KeyBackspace, Mods: core.ModAlt, Run: func(e *Editor) bool {
+		if core.CurrentPlatform() != core.PlatformMac {
+			return false
+		}
+		return e.deleteBackTo(e.wordBoundary(e.Selection.Focus, false))
+	}},
+	{Key: core.KeyBackspace, Mods: core.ModMeta, Run: func(e *Editor) bool {
+		if core.CurrentPlatform() != core.PlatformMac {
+			return false
+		}
+		return e.deleteBackTo(e.lineBoundary(e.Selection.Focus, false))
+	}},
+	{Key: core.KeyA, Mods: core.ModCtrl, Run: func(e *Editor) bool {
+		if core.CurrentPlatform() != core.PlatformMac {
+			return false
+		}
+		e.moveAndCollapse(e.blockBoundary(e.Selection.Focus, false))
+		return true
+	}},
+	{Key: core.KeyE, Mods: core.ModCtrl, Run: func(e *Editor) bool {
+		if core.CurrentPlatform() != core.PlatformMac {
+			return false
+		}
+		e.moveAndCollapse(e.blockBoundary(e.Selection.Focus, true))
+		return true
+	}},
+	{Key: core.KeyB, Mods: core.ModCtrl, Run: func(e *Editor) bool {
+		if core.CurrentPlatform() != core.PlatformMac {
+			return false
+		}
+		return e.arrowLeft()
+	}},
+	{Key: core.KeyF, Mods: core.ModCtrl, Run: func(e *Editor) bool {
+		if core.CurrentPlatform() != core.PlatformMac {
+			return false
+		}
+		return e.arrowRight()
+	}},
+	{Key: core.KeyP, Mods: core.ModCtrl, Run: func(e *Editor) bool {
+		if core.CurrentPlatform() != core.PlatformMac {
+			return false
+		}
+		return e.arrowUp()
+	}},
+	{Key: core.KeyN, Mods: core.ModCtrl, Run: func(e *Editor) bool {
+		if core.CurrentPlatform() != core.PlatformMac {
+			return false
+		}
+		return e.arrowDown()
+	}},
+	{Key: core.KeyD, Mods: core.ModCtrl, Run: func(e *Editor) bool {
+		if core.CurrentPlatform() != core.PlatformMac {
+			return false
+		}
+		return e.deleteForwardAtCaret()
+	}},
+	{Key: core.KeyH, Mods: core.ModCtrl, Run: func(e *Editor) bool {
+		if core.CurrentPlatform() != core.PlatformMac {
+			return false
+		}
+		return e.backspaceAtCaret()
+	}},
+	{Key: core.KeyK, Mods: core.ModCtrl, Run: func(e *Editor) bool {
+		if core.CurrentPlatform() != core.PlatformMac {
+			return false
+		}
+		if !e.Selection.IsCollapsed() {
+			e.DeleteRange(e.Selection)
+			e.blinkCounter = 0
+			e.Repaint()
+			return true
+		}
+		focus := e.Selection.Focus
+		if end := e.blockBoundary(focus, true); end != focus {
+			e.DeleteRange(Range{Anchor: focus, Focus: end})
+			e.blinkCounter = 0
+			e.Repaint()
+			return true
+		}
+		return e.deleteForwardAtCaret()
+	}},
+}
