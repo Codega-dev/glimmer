@@ -575,29 +575,7 @@ func writeLinkSpan(children []Node, i int, b *strings.Builder) int {
 		return i
 	}
 	title, _ := children[i].Attr("linkTitle").(string)
-	end := i + 1
-	for end < len(children) {
-		l := children[end]
-		if !l.IsLeaf() {
-			break
-		}
-		if l.Text() == "" {
-			// An empty run carries no content and must not break the
-			// span: a link whose text was edited down to nothing stays
-			// one link rather than splitting per run.
-			end++
-			continue
-		}
-		if !isLinkableLeaf(l) {
-			break
-		}
-		u, _ := l.Attr("linkURL").(string)
-		t, _ := l.Attr("linkTitle").(string)
-		if u != url || t != title {
-			break
-		}
-		end++
-	}
+	_, end := linkStretch(children, i)
 	if text, ok := angleLinkText(children[i:end], url, title); ok {
 		b.WriteByte('<')
 		b.WriteString(text)
@@ -623,6 +601,61 @@ func writeLinkSpan(children []Node, i int, b *strings.Builder) int {
 	}
 	b.WriteByte(')')
 	return end
+}
+
+// linkStretch returns the half-open index range of the maximal link span
+// containing children[i]: consecutive linkable leaves that share a non-empty
+// linkURL and linkTitle. Empty text runs inside the stretch carry no content
+// and must not split it, so a link edited down to nothing stays one link.
+// Both ends land on a leaf that actually carries the linkURL.
+func linkStretch(children []Node, i int) (start, end int) {
+	if i < 0 || i >= len(children) || !children[i].IsLeaf() {
+		return i, i
+	}
+	url, _ := children[i].Attr("linkURL").(string)
+	title, _ := children[i].Attr("linkTitle").(string)
+	if url == "" {
+		return i, i
+	}
+	start = i
+	for j := i - 1; j >= 0; j-- {
+		l := children[j]
+		if !l.IsLeaf() {
+			break
+		}
+		if tr, ok := l.(*TextRunNode); ok && tr.Text() == "" {
+			continue
+		}
+		if !isLinkableLeaf(l) {
+			break
+		}
+		u, _ := l.Attr("linkURL").(string)
+		t, _ := l.Attr("linkTitle").(string)
+		if u == "" || u != url || t != title {
+			break
+		}
+		start = j
+	}
+	end = i + 1
+	for j := i + 1; j < len(children); j++ {
+		l := children[j]
+		if !l.IsLeaf() {
+			break
+		}
+		if tr, ok := l.(*TextRunNode); ok && tr.Text() == "" {
+			continue
+		}
+		if !isLinkableLeaf(l) {
+			break
+		}
+		u, _ := l.Attr("linkURL").(string)
+		t, _ := l.Attr("linkTitle").(string)
+		if u == "" || u != url || t != title {
+			break
+		}
+		end = j + 1
+	}
+	return start, end
 }
 
 // angleLinkText reports whether a link span can be written in angle-bracket
