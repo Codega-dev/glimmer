@@ -65,114 +65,15 @@ type sNote struct {
 }
 
 type stParser struct {
-	f     *frame
-	src   string
-	text  *buf
-	toks  []token
-	i     int
-	cores []core
-	divs  int
+	tokParser
+	divs int
+}
+
+func newStParser(f *frame) *stParser {
+	return &stParser{tokParser: newTokParser(f, skNL, "state")}
 }
 
 func (p *stParser) fail() { panic(parseFail{"state"}) }
-
-func (p *stParser) peek() token { return p.toks[p.i] }
-
-func (p *stParser) next() token {
-	t := p.toks[p.i]
-	if t.kind != tkEOF {
-		p.i++
-	}
-	return t
-}
-
-func (p *stParser) expect(kind int) token {
-	if p.peek().kind != kind {
-		p.fail()
-	}
-	return p.next()
-}
-
-func (p *stParser) tokStart(t token) int { return p.text.o[t.start] }
-
-func (p *stParser) tokEnd(t token) int {
-	if t.end <= t.start {
-		return p.text.o[t.start]
-	}
-	return min(p.text.o[t.end-1]+1, len(p.src))
-}
-
-// lineEndAt is the source offset after the first line break at or after pos.
-func (p *stParser) lineEndAt(pos int) int {
-	pos = min(max(pos, 0), len(p.src))
-	if i := strings.IndexByte(p.src[pos:], '\n'); i >= 0 {
-		return pos + i + 1
-	}
-	if i := strings.IndexByte(p.src[pos:], '\r'); i >= 0 {
-		return pos + i + 1
-	}
-	return len(p.src)
-}
-
-// stmtEnd is where a statement whose last token is last ends: at the first
-// line break between it and the next token, so a comment after it on its line
-// goes with it; at its last token when the next statement is on the same line.
-func (p *stParser) stmtEnd(last token) int {
-	end := p.tokEnd(last)
-	next := p.toks[p.i]
-	if next.kind == skNL {
-		return min(p.text.o[next.start]+1, len(p.src))
-	}
-	from, to := last.end, next.start
-	if next.kind == tkEOF {
-		to = len(p.text.b)
-	}
-	if from < to {
-		if k := strings.IndexByte(string(p.text.b[from:to]), '\n'); k >= 0 {
-			return min(p.text.o[from+k]+1, len(p.src))
-		}
-	}
-	return end
-}
-
-// try runs f, reporting whether it parsed without a failure.
-func (p *stParser) try(f func()) (ok bool) {
-	defer func() {
-		if r := recover(); r != nil {
-			if _, is := r.(parseFail); !is {
-				panic(r)
-			}
-			ok = false
-		}
-	}()
-	f()
-	return true
-}
-
-// recoverRaw makes a raw statement of everything from token start to the end
-// of the line the parser stopped on (the line of the token it could not take),
-// and resumes after it. A statement that is still open at the end of the text
-// (a composite with no `}`) takes only its first line, so what follows it is
-// read as statements of its own.
-func (p *stParser) recoverRaw(start int) {
-	first := p.toks[start]
-	if first.kind == tkEOF {
-		return
-	}
-	stop := p.toks[min(p.i, len(p.toks)-1)]
-	var end int
-	if stop.kind == tkEOF || p.i <= start {
-		end = p.lineEndAt(max(p.tokStart(first), p.tokEnd(first)-1))
-	} else {
-		end = p.lineEndAt(max(p.tokStart(stop), p.tokEnd(stop)-1))
-	}
-	p.i = start + 1
-	for p.peek().kind != tkEOF && p.tokStart(p.peek()) < end {
-		end = max(end, p.lineEndAt(max(p.tokStart(p.peek()), p.tokEnd(p.peek())-1)))
-		p.next()
-	}
-	p.cores = append(p.cores, core{start: p.tokStart(first), end: end, kind: kindRaw})
-}
 
 // document reads statements until the `}` that closes a composite (inStruct)
 // or the end of the text.
@@ -201,18 +102,6 @@ func (p *stParser) document(inStruct bool) []*sNode {
 			out = append(out, n)
 		}
 	}
-}
-
-// addCore appends a statement's core and returns its index.
-func (p *stParser) addCore(c core) int {
-	p.cores = append(p.cores, c)
-	return len(p.cores) - 1
-}
-
-// finish adds the core of a statement that began at token first and ended at
-// last, with the statement's kind.
-func (p *stParser) finish(first, last token, kind string) int {
-	return p.addCore(core{start: p.tokStart(first), end: p.stmtEnd(last), kind: kind})
 }
 
 func (p *stParser) statement() *sNode {

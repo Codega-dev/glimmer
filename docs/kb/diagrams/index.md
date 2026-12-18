@@ -41,6 +41,12 @@ A `GraphData` holds `Nodes`, `Edges` and `Groups` in declaration order. A node h
 ids, labels, a `LineKind`, a `Marker` at each end and an architecture `Side`.
 A group nests through `Parent` and has a `GroupRole`.
 
+The payloads are filled in as each kind arrives. `EntityData` is the first with
+content: an entity's attributes (`EntityAttribute`: type, name, keys, comment), in
+the order the source gives them. The entity relationship cardinalities are
+`Marker`s (`MarkerOne`, `MarkerZeroOrOne`, `MarkerOneOrMore`, `MarkerZeroOrMore`
+and `MarkerMDParent`).
+
 ## Text
 
 A `Text` is a label's raw string plus a `Markdown` flag. `Lines()` is the display
@@ -133,6 +139,9 @@ may change. A duplicate name panics at start-up.
   layout spacing every kind's drawing builds on.
 - [State diagrams in the Mermaid codec](state.md): the state reader and writer, the model
   mapping and the statements left raw.
+- [Entity relationship diagrams in the Mermaid codec](er.md): the ER reader and writer,
+  the model mapping, subgraphs and the statements left raw. Until the ER view
+  lands, an `erDiagram` fence shows as source.
 - [The state view](state-view.md): how a state diagram is drawn: states, composites,
   regions, notes, bars and choices.
 - [The flowchart view](flowchart.md): how a flowchart becomes a read-only graph

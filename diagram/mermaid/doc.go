@@ -54,6 +54,14 @@
 // model. The state lexer is a jison rule table (state_lex.go) in the same
 // scanner, and its grammar needs no separator, so statements can share a line.
 //
+// The entity relationship diagram's statement kinds are node (an entity with no
+// block), entity (the header of an attribute block), attribute (one per
+// attribute) and subgraph-end (the `}` of a block, and a subgraph's `end`), edge
+// (a relationship), subgraph, direction, accTitle, accDescr, classDef, style and
+// class; docs/kb/diagrams/er.md has the refs and the model. The attributes and
+// the `}` of a block have a Group of their own, whose name starts with a NUL, so
+// a brace on the line of its header does not set the body's indentation.
+//
 // A statement's Group is the subgraph whose body holds it; a subgraph-end
 // line counts as inside its own body. An id that is also a subgraph's is the
 // group: its refs say group:ID.

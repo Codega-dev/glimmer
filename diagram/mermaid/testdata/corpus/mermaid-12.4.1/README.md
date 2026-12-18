@@ -29,4 +29,13 @@ index, note edge and note node specs; 97 inputs). Three are invalid in Mermaid 1
 (`024`, `025`, `075`); `stateRejects` in `state_test.go` lists them. A few more read
 with raw statements the database does nothing with (`stateRaw`).
 
-The other kinds add their own folders (`state/`, `class/`, ...) beside `flowchart/`.
+`er/` holds 162 distinct inputs in the order of `er/index.tsv`: the 25 `mermaid-example` fences
+of `packages/mermaid/src/docs/syntax/entityRelationshipDiagram.md`, and the string arguments of
+the parser specs under `packages/mermaid/src/diagrams/er/` (`parser/erDiagram.spec.js`,
+`parser/subgraph.spec.js` and `erDb-containment-cycle.spec.ts`; 137 inputs). An argument built
+from other values is kept when every value is a `const` string of the enclosing function (the
+spec builds most of its entity and attribute cases that way) and left out otherwise (the loop
+over punctuation characters, say). Four are invalid in Mermaid 12.4.1 (`027`, `028`, `029`,
+`101`); `erRejects` in `er_test.go` lists them. No input is accepted and left raw.
+
+The other kinds add their own folders (`class/`, ...) beside `flowchart/`.

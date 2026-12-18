@@ -40,7 +40,7 @@ func init() { registerReader(diagram.KindState, readState) }
 // `state X` with no body, and a `--` with no region after it.
 func readState(f *frame, d *diagram.Doc) []core {
 	d.Graph = &diagram.GraphData{}
-	p := &stParser{f: f, src: f.src, text: f.text}
+	p := newStParser(f)
 	p.toks = newScanner(string(f.text.b), stateRules).tokens()
 	if p.toks[0].kind != skSD {
 		// Mermaid rejects a text that does not start with the keyword.

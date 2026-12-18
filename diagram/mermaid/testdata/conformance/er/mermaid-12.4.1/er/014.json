@@ -1,0 +1,118 @@
+{
+ "ok": true,
+ "type": "er",
+ "direction": "LR",
+ "accTitle": "",
+ "accDescr": "",
+ "entities": [
+  {
+   "name": "CUSTOMER",
+   "alias": "",
+   "attributes": [
+    {
+     "type": "string",
+     "name": "name",
+     "keys": [],
+     "comment": ""
+    },
+    {
+     "type": "string",
+     "name": "custNumber",
+     "keys": [],
+     "comment": ""
+    },
+    {
+     "type": "string",
+     "name": "sector",
+     "keys": [],
+     "comment": ""
+    }
+   ],
+   "classes": [],
+   "styles": []
+  },
+  {
+   "name": "ORDER",
+   "alias": "",
+   "attributes": [
+    {
+     "type": "int",
+     "name": "orderNumber",
+     "keys": [],
+     "comment": ""
+    },
+    {
+     "type": "string",
+     "name": "deliveryAddress",
+     "keys": [],
+     "comment": ""
+    }
+   ],
+   "classes": [],
+   "styles": []
+  },
+  {
+   "name": "LINE-ITEM",
+   "alias": "",
+   "attributes": [
+    {
+     "type": "string",
+     "name": "productCode",
+     "keys": [],
+     "comment": ""
+    },
+    {
+     "type": "int",
+     "name": "quantity",
+     "keys": [],
+     "comment": ""
+    },
+    {
+     "type": "float",
+     "name": "pricePerUnit",
+     "keys": [],
+     "comment": ""
+    }
+   ],
+   "classes": [],
+   "styles": []
+  }
+ ],
+ "relationships": [
+  {
+   "a": "CUSTOMER",
+   "role": "places",
+   "b": "ORDER",
+   "cardA": "ZERO_OR_MORE",
+   "cardB": "ONLY_ONE",
+   "relType": "IDENTIFYING"
+  },
+  {
+   "a": "ORDER",
+   "role": "contains",
+   "b": "LINE-ITEM",
+   "cardA": "ONE_OR_MORE",
+   "cardB": "ONLY_ONE",
+   "relType": "IDENTIFYING"
+  }
+ ],
+ "subgraphs": [],
+ "nodes": [
+  {
+   "name": "CUSTOMER",
+   "isGroup": false,
+   "parentId": null
+  },
+  {
+   "name": "ORDER",
+   "isGroup": false,
+   "parentId": null
+  },
+  {
+   "name": "LINE-ITEM",
+   "isGroup": false,
+   "parentId": null
+  }
+ ],
+ "classes": []
+}

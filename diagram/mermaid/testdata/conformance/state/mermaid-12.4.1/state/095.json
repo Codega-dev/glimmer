@@ -139,7 +139,7 @@
   },
   {
    "id": "divider-tail:Active_start",
-   "label": "id-t5ur0fpl38-4_start",
+   "label": "divider-tail:Active_start",
    "description": [],
    "shape": "stateStart",
    "isGroup": false,

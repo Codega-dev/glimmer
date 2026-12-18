@@ -1,0 +1,35 @@
+{
+ "ok": true,
+ "type": "er",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "entities": [
+  {
+   "name": "BOOK",
+   "alias": "",
+   "attributes": [
+    {
+     "type": "string",
+     "name": "title",
+     "keys": [
+      "PK"
+     ],
+     "comment": ""
+    }
+   ],
+   "classes": [],
+   "styles": []
+  }
+ ],
+ "relationships": [],
+ "subgraphs": [],
+ "nodes": [
+  {
+   "name": "BOOK",
+   "isGroup": false,
+   "parentId": null
+  }
+ ],
+ "classes": []
+}

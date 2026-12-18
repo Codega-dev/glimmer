@@ -1,6 +1,7 @@
 package mermaid
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/ricochet2200/glimmer/diagram"
@@ -108,7 +109,13 @@ func TestDetect_SniffAndCapabilities(t *testing.T) {
 		}
 	}
 	caps := c.Capabilities()
-	if len(caps.Kinds) == 0 || caps.Kinds[0] != diagram.KindFlowchart || caps.Positions != diagram.PositionsComment {
+	// The kinds are sorted by name, so which comes first changes as readers are added.
+	for _, k := range []diagram.Kind{diagram.KindFlowchart, diagram.KindState, diagram.KindER} {
+		if !slices.Contains(caps.Kinds, k) {
+			t.Errorf("Capabilities lack %s: %+v", k, caps)
+		}
+	}
+	if caps.Positions != diagram.PositionsComment {
 		t.Errorf("Capabilities = %+v", caps)
 	}
 	if got, ok := diagram.Lookup("mermaid"); !ok || got.Name() != "mermaid" {

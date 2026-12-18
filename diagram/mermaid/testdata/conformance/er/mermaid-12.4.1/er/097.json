@@ -1,0 +1,47 @@
+{
+ "ok": true,
+ "type": "er",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "entities": [
+  {
+   "name": "HOUSE",
+   "alias": "",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  },
+  {
+   "name": "ROOM",
+   "alias": "",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  }
+ ],
+ "relationships": [
+  {
+   "a": "HOUSE",
+   "role": "contains",
+   "b": "ROOM",
+   "cardA": "ONE_OR_MORE",
+   "cardB": "ONLY_ONE",
+   "relType": "IDENTIFYING"
+  }
+ ],
+ "subgraphs": [],
+ "nodes": [
+  {
+   "name": "HOUSE",
+   "isGroup": false,
+   "parentId": null
+  },
+  {
+   "name": "ROOM",
+   "isGroup": false,
+   "parentId": null
+  }
+ ],
+ "classes": []
+}

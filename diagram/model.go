@@ -219,6 +219,10 @@ const (
 	MarkerZeroOrOne
 	MarkerOneOrMore
 	MarkerZeroOrMore
+	// MarkerMDParent is the ER cardinality Mermaid calls md_parent, written `u`:
+	// the end of a relationship whose entity is the parent of a multi-dimensional
+	// set. It is last in the list so no earlier value moves.
+	MarkerMDParent
 )
 
 // Side is an architecture port.
@@ -270,9 +274,21 @@ type ClassDef struct {
 // members. Fields arrive with the class-diagram step.
 type ClassData struct{}
 
-// EntityData is the ER payload of a node: its attributes. Fields arrive with
-// the ER step.
-type EntityData struct{}
+// EntityData is the ER payload of a node: its attributes, in the order the
+// source lists them (an entity can have several attribute blocks; they run on).
+// A nil EntityData and an empty one both mean an entity with no attributes.
+type EntityData struct {
+	Attributes []EntityAttribute
+}
+
+// EntityAttribute is one row of an entity: its type and name as written, its
+// key markers (PK, FK, UK, in the case the source used) and its comment, with
+// no quotes. Type keeps a trailing `?` an optional attribute has.
+type EntityAttribute struct {
+	Type, Name string
+	Keys       []string
+	Comment    string
+}
 
 // C4Data is the C4 payload of a node: element type, technology, description,
 // sprite, tags and the external flag. Fields arrive with the C4 step.

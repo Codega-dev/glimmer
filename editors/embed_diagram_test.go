@@ -9,6 +9,9 @@ import (
 
 	"github.com/ricochet2200/glimmer/canvas"
 	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/diagram"
+	"github.com/ricochet2200/glimmer/diagram/mermaid"
+	"github.com/ricochet2200/glimmer/diagram/view"
 	"github.com/ricochet2200/glimmer/dispatch"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
@@ -160,6 +163,56 @@ func TestDiagramEmbed_Unsupported(t *testing.T) {
 		if u.Widget() != nil || !strings.Contains(u.note, "isn't drawn yet") {
 			t.Errorf("body %q: widget %v note %q", b, u.Widget(), u.note)
 		}
+	}
+}
+
+// undrawnBodies is a body for every kind the Mermaid codec reads that the view
+// has no drawing for yet; see TestDiagramEmbed_ReadButUndrawnKindsShowSource.
+var undrawnBodies = map[diagram.Kind]string{
+	diagram.KindER: "erDiagram\n  CUSTOMER ||--o{ ORDER : places\n  CUSTOMER {\n    string name PK\n  }\n",
+}
+
+// A kind the codec reads but the view does not draw is shown as source, with
+// the note, exactly as a kind with no reader is: the embed asks the view whether
+// it draws the kind, not the codec whether it reads it. A kind that gets a
+// drawing leaves this test; a kind that gets a reader needs a body above.
+func TestDiagramEmbed_ReadButUndrawnKindsShowSource(t *testing.T) {
+	diagramTheme(t)
+	c, ok := diagram.Lookup("mermaid")
+	if !ok {
+		t.Fatal("no mermaid codec")
+	}
+	for _, k := range c.Capabilities().Kinds {
+		if view.Draws(k) {
+			continue
+		}
+		body, ok := undrawnBodies[k]
+		if !ok {
+			t.Errorf("kind %s has a reader and no drawing: add a body to undrawnBodies", k)
+			continue
+		}
+		if got := c.Parse(body).Kind; got != k {
+			t.Fatalf("%s body reads as %s", k, got)
+		}
+		kw, _ := mermaid.Header(body)
+		e := buildDiagramFenceEmbed("mermaid", body, nil).(*diagramEmbed)
+		if e.Widget() != nil || e.code == nil || e.code.CodeText() != body {
+			t.Errorf("%s: widget %v code %v; want the source, no widget", k, e.Widget(), e.code)
+		}
+		if !strings.Contains(e.note, kw+" diagrams aren't drawn yet") || !strings.Contains(e.note, "kept as written") {
+			t.Errorf("%s: note %q", k, e.note)
+		}
+		// In an editor the fence shows the source and serialises to the same text.
+		src := "```mermaid\n" + strings.TrimSuffix(body, "\n") + "\n```"
+		doc := MarkdownFlavor{}.Parse(src)
+		ed := NewEditor("undrawn", MarkdownFlavor{})
+		ed.Doc = doc
+		ed.Layout(render.Rect{W: 600, H: 400})
+		ed.Draw(core.NewOffscreenSurface(600, 400))
+		if got := (MarkdownFlavor{}).Serialize(doc); got != src {
+			t.Errorf("%s: round-trip got %q", k, got)
+		}
+		ed.Close()
 	}
 }
 

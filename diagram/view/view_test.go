@@ -6,6 +6,7 @@ import (
 
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/diagram"
+	_ "github.com/ricochet2200/glimmer/diagram/mermaid"
 	"github.com/ricochet2200/glimmer/inputs"
 	"github.com/ricochet2200/glimmer/render"
 )
@@ -66,6 +67,41 @@ func TestBuild(t *testing.T) {
 	}
 	if Build(nil, nil) == nil {
 		t.Errorf("Build(nil) returned nil")
+	}
+}
+
+// undrawnSamples is a body for every kind the Mermaid codec reads that the view
+// has no drawing for; a kind that gets a drawing leaves the check, and a kind
+// that gets a reader needs a sample here.
+var undrawnSamples = map[diagram.Kind]string{
+	diagram.KindER: "erDiagram\n  CUSTOMER ||--o{ ORDER : places\n  CUSTOMER {\n    string name PK\n  }\n",
+}
+
+// TestBuild_ReadButUndrawnKinds: a kind the codec reads and the view does not
+// draw is not drawn: Draws says so, so a host shows the source, and Build gives
+// the summary instead of failing.
+func TestBuild_ReadButUndrawnKinds(t *testing.T) {
+	c, ok := diagram.Lookup("mermaid")
+	if !ok {
+		t.Fatal("no mermaid codec")
+	}
+	for _, k := range c.Capabilities().Kinds {
+		if Draws(k) {
+			continue
+		}
+		body, ok := undrawnSamples[k]
+		if !ok {
+			t.Errorf("kind %s has a reader and no drawing: add a sample body to undrawnSamples", k)
+			continue
+		}
+		d := c.Parse(body)
+		if d.Kind != k || len(d.Raw) != 0 {
+			t.Fatalf("%s sample reads as %s with raw %v", k, d.Kind, d.Raw)
+		}
+		note, ok := Build(d, nil).(*inputs.Label)
+		if !ok || note.Text != Summary(d) || !strings.Contains(note.Text, "2 nodes, 1 edge") {
+			t.Errorf("%s: fallback %+v, want its summary", k, note)
+		}
 	}
 }
 

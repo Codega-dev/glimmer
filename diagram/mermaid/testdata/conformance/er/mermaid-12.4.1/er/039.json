@@ -1,0 +1,33 @@
+{
+ "ok": true,
+ "type": "er",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "entities": [
+  {
+   "name": "BUILDING",
+   "alias": "",
+   "attributes": [
+    {
+     "type": "public.geometry(point,4326)",
+     "name": "location",
+     "keys": [],
+     "comment": ""
+    }
+   ],
+   "classes": [],
+   "styles": []
+  }
+ ],
+ "relationships": [],
+ "subgraphs": [],
+ "nodes": [
+  {
+   "name": "BUILDING",
+   "isGroup": false,
+   "parentId": null
+  }
+ ],
+ "classes": []
+}

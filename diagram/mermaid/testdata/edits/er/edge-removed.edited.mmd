@@ -1,0 +1,13 @@
+erDiagram
+    direction LR
+    ORDER ||--|{ LINE-ITEM : contains
+    CUSTOMER {
+        string name PK
+        string email "contact"
+        int age
+    }
+    ORDER {
+        int id PK
+    }
+    LINE-ITEM
+    c[Cart] {}

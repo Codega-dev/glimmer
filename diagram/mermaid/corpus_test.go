@@ -37,13 +37,15 @@ func readFile(t *testing.T, path string) string {
 // ending turned to CRLF and the final newline cut.
 func TestCorpus_SpansCover(t *testing.T) {
 	n := 0
-	for _, dir := range []string{"wiki", "mermaid-12.4.1/flowchart", "mermaid-12.4.1/state"} {
+	for _, dir := range []string{"wiki", "mermaid-12.4.1/flowchart", "mermaid-12.4.1/state", "mermaid-12.4.1/er"} {
 		for _, f := range corpusFiles(t, dir) {
 			src := readFile(t, f)
 			for name, text := range map[string]string{
-				"as is":        src,
-				"CRLF":         strings.ReplaceAll(src, "\n", "\r\n"),
-				"no final EOL": strings.TrimRight(src, "\r\n"),
+				"as is":         src,
+				"CRLF":          strings.ReplaceAll(src, "\n", "\r\n"),
+				"no final EOL":  strings.TrimRight(src, "\r\n"),
+				"lone CR":       strings.ReplaceAll(src, "\n", "\r"),
+				"leading blank": "\n  \n" + src,
 			} {
 				d := Parse(text)
 				if err := d.Source.Check(); err != nil {
@@ -251,7 +253,7 @@ func TestWikiCorpus_Census(t *testing.T) {
 // panics and its source map never loses a byte, whatever the damage.
 func TestParse_TotalOnMutations(t *testing.T) {
 	var files []string
-	for _, dir := range []string{"wiki", "mermaid-12.4.1/flowchart", "mermaid-12.4.1/state"} {
+	for _, dir := range []string{"wiki", "mermaid-12.4.1/flowchart", "mermaid-12.4.1/state", "mermaid-12.4.1/er"} {
 		files = append(files, corpusFiles(t, dir)...)
 	}
 	r := rand.New(rand.NewSource(1))

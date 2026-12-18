@@ -292,7 +292,7 @@ func stRestructure(kind, body string) *sNode {
 		text += "}\n"
 	}
 	f := newFrame(text)
-	p := &stParser{f: f, src: f.src, text: f.text}
+	p := newStParser(f)
 	p.toks = newScanner(string(f.text.b), stateRules).tokens()
 	if p.toks[0].kind != skSD {
 		return nil

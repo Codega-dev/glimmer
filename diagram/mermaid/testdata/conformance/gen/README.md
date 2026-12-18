@@ -81,3 +81,31 @@ normalises, and does not count as differences:
 - **Duplicate classes.** `A:::c --> B` twice puts `c` on A twice; the model lists it once.
 - **A note's parent.** Mermaid puts a note in an anchor group; the model puts it where the
   statement is.
+
+## ER fixtures
+
+`../er/mermaid-12.4.1/er/<file>.json` for all 162 files of `mermaid-12.4.1/er` (4 rejected by
+Mermaid: `{"ok": false, ...}`; the wiki corpus has no entity relationship diagram). They hold what
+`ErDB` holds after parsing: `entities` (name, alias, attributes, class names without the `default`
+every entity starts with, styles), `relationships` (ends by name, role, the two cardinalities, the
+type), `subgraphs` (as listed, inner first: id, title, member names, direction, classes, styles),
+`nodes` (what `getData()` hands the renderer: name, whether it is a group, the parent), the class
+table, the direction and the accessibility text. `TestConformance_ER` normalises, and does not count
+as differences:
+
+- **Names.** Mermaid gives an entity an id (`entity-NAME-N`); the model's id is the name, and a
+  relationship is compared by the names of its ends.
+- **Label text.** As for the flowchart: entity codes and quote style are compared after unescaping.
+- **Subgraph members.** The model holds each entity's group, not the list of members, so the list
+  (which also holds the words `class`, `style` and `classDef` and the values of `accTitle` statements
+  that sit in a subgraph) is checked through the parent of each name.
+- **Two subgraphs of one id.** Mermaid has two group nodes; the model has one group, with the
+  first one's title and direction, so those two are not compared for such an id.
+- **Style entries with no property.** `classDef a fill,:#f9f` makes Mermaid keep `:#f9f`;
+  `diagram.ParseStyle` drops it, so the test drops it from Mermaid's side.
+- **Direction.** Mermaid reports `TB` when nothing says; the model leaves it unset.
+
+`gen.mjs` is deterministic: a rerun leaves every fixture of every kind byte for byte as it was.
+(The state fixtures once held the random id Mermaid gives the last region of a composite inside
+the label of a start node; the label is now renamed like the id, which changed that one field in
+nine state fixtures.)

@@ -1,0 +1,59 @@
+{
+ "ok": true,
+ "type": "er",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "entities": [
+  {
+   "name": "buzz",
+   "alias": "",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  },
+  {
+   "name": "foo",
+   "alias": "batman",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  },
+  {
+   "name": "bar",
+   "alias": "",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  }
+ ],
+ "relationships": [
+  {
+   "a": "foo",
+   "role": "rel",
+   "b": "bar",
+   "cardA": "ZERO_OR_ONE",
+   "cardB": "ONLY_ONE",
+   "relType": "IDENTIFYING"
+  }
+ ],
+ "subgraphs": [],
+ "nodes": [
+  {
+   "name": "buzz",
+   "isGroup": false,
+   "parentId": null
+  },
+  {
+   "name": "foo",
+   "isGroup": false,
+   "parentId": null
+  },
+  {
+   "name": "bar",
+   "isGroup": false,
+   "parentId": null
+  }
+ ],
+ "classes": []
+}

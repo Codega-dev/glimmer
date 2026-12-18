@@ -1,0 +1,205 @@
+{
+ "ok": true,
+ "type": "er",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "entities": [
+  {
+   "name": "A1",
+   "alias": "",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  },
+  {
+   "name": "A2",
+   "alias": "",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  },
+  {
+   "name": "B1",
+   "alias": "",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  },
+  {
+   "name": "B2",
+   "alias": "",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  },
+  {
+   "name": "C1",
+   "alias": "",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  },
+  {
+   "name": "C2",
+   "alias": "",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  },
+  {
+   "name": "title1",
+   "alias": "",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  },
+  {
+   "name": "title2",
+   "alias": "",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  },
+  {
+   "name": "title3",
+   "alias": "",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  }
+ ],
+ "relationships": [
+  {
+   "a": "A1",
+   "role": "links",
+   "b": "A2",
+   "cardA": "ONLY_ONE",
+   "cardB": "ONLY_ONE",
+   "relType": "IDENTIFYING"
+  },
+  {
+   "a": "B1",
+   "role": "links",
+   "b": "B2",
+   "cardA": "ONLY_ONE",
+   "cardB": "ONLY_ONE",
+   "relType": "IDENTIFYING"
+  },
+  {
+   "a": "C1",
+   "role": "links",
+   "b": "C2",
+   "cardA": "ONLY_ONE",
+   "cardB": "ONLY_ONE",
+   "relType": "IDENTIFYING"
+  },
+  {
+   "a": "title1",
+   "role": "links",
+   "b": "title2",
+   "cardA": "ONLY_ONE",
+   "cardB": "ONLY_ONE",
+   "relType": "IDENTIFYING"
+  },
+  {
+   "a": "title2",
+   "role": "links",
+   "b": "title3",
+   "cardA": "ONLY_ONE",
+   "cardB": "ONLY_ONE",
+   "relType": "IDENTIFYING"
+  },
+  {
+   "a": "title2",
+   "role": "links",
+   "b": "C2",
+   "cardA": "ONLY_ONE",
+   "cardB": "ONLY_ONE",
+   "relType": "IDENTIFYING"
+  }
+ ],
+ "subgraphs": [
+  {
+   "id": "title1",
+   "title": "title1",
+   "nodes": [
+    "A1",
+    "A2"
+   ],
+   "dir": null,
+   "classes": [],
+   "styles": []
+  },
+  {
+   "id": "title2",
+   "title": "title2",
+   "nodes": [
+    "B1",
+    "B2"
+   ],
+   "dir": null,
+   "classes": [],
+   "styles": []
+  },
+  {
+   "id": "title3",
+   "title": "title3",
+   "nodes": [
+    "C1",
+    "C2"
+   ],
+   "dir": null,
+   "classes": [],
+   "styles": []
+  }
+ ],
+ "nodes": [
+  {
+   "name": "title3",
+   "isGroup": true,
+   "parentId": null
+  },
+  {
+   "name": "title2",
+   "isGroup": true,
+   "parentId": null
+  },
+  {
+   "name": "title1",
+   "isGroup": true,
+   "parentId": null
+  },
+  {
+   "name": "A1",
+   "isGroup": false,
+   "parentId": "title1"
+  },
+  {
+   "name": "A2",
+   "isGroup": false,
+   "parentId": "title1"
+  },
+  {
+   "name": "B1",
+   "isGroup": false,
+   "parentId": "title2"
+  },
+  {
+   "name": "B2",
+   "isGroup": false,
+   "parentId": "title2"
+  },
+  {
+   "name": "C1",
+   "isGroup": false,
+   "parentId": "title3"
+  },
+  {
+   "name": "C2",
+   "isGroup": false,
+   "parentId": "title3"
+  }
+ ],
+ "classes": []
+}

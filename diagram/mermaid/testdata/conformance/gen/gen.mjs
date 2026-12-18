@@ -6,7 +6,7 @@
 //   npm ci && node gen.mjs
 //
 // Writes ../<kind>/<corpus dir>/<file>.json for each file Mermaid detects as
-// that kind (flowchart, state), and for each file in the kind's own corpus
+// that kind (flowchart, state, er), and for each file in the kind's own corpus
 // directory that Mermaid rejects (the fixture then holds the error). Output is
 // deterministic.
 import { JSDOM } from 'jsdom';
@@ -42,6 +42,12 @@ const kinds = [
     dirs: [{ dir: 'wiki', all: false }, { dir: 'mermaid-12.4.1/state', all: true }],
     accept: (type) => type === 'stateDiagram',
     project: (d) => projectState(d),
+  },
+  {
+    kind: 'er',
+    dirs: [{ dir: 'mermaid-12.4.1/er', all: true }],
+    accept: (type) => type === 'er',
+    project: (d) => projectER(d),
   },
 ];
 
@@ -113,7 +119,7 @@ function projectState(d) {
     .filter((n) => n.shape !== 'noteGroup')
     .map((n) => ({
       id: fix(n.id),
-      label: typeof n.label === 'string' ? n.label : '',
+      label: typeof n.label === 'string' ? fix(n.label) : '',
       description: Array.isArray(n.description) ? n.description : [],
       shape: n.shape ?? null,
       isGroup: !!n.isGroup,
@@ -135,6 +141,57 @@ function projectState(d) {
       end: fix(e.end),
       label: e.label ?? '',
       note: (e.classes ?? '').includes('note-edge'),
+    })),
+    classes: [...db.getClasses().values()].map((c) => ({ id: c.id, styles: c.styles ?? [] })),
+  };
+}
+
+// What an entity relationship diagram's database holds once parsed. Entities
+// are listed as the database keeps them (name, alias, attributes, class names,
+// styles); a relationship's ends are named, not given Mermaid's generated ids;
+// the subgraphs are as the database lists them (inner first, members as the
+// statements gave them); and `nodes` is what getData() hands the renderer, which
+// is where a node's parent is decided. The class `default` every entity starts
+// with is left out.
+function projectER(d) {
+  const db = d.db;
+  const names = new Map();
+  for (const [name, e] of db.getEntities()) names.set(e.id, name);
+  const nm = (id) => names.get(id) ?? id;
+  const data = db.getData();
+  return {
+    ok: true,
+    type: d.type,
+    direction: db.getDirection() ?? null,
+    accTitle: db.getAccTitle() ?? '',
+    accDescr: db.getAccDescription() ?? '',
+    entities: [...db.getEntities()].map(([name, e]) => ({
+      name,
+      alias: e.alias ?? '',
+      attributes: e.attributes.map((a) => ({ type: a.type, name: a.name, keys: a.keys ?? [], comment: a.comment ?? '' })),
+      classes: (e.cssClasses ?? '').split(' ').filter((c) => c && c !== 'default'),
+      styles: e.cssStyles ?? [],
+    })),
+    relationships: db.getRelationships().map((r) => ({
+      a: nm(r.entityA),
+      role: r.roleA,
+      b: nm(r.entityB),
+      cardA: r.relSpec.cardA,
+      cardB: r.relSpec.cardB,
+      relType: r.relSpec.relType,
+    })),
+    subgraphs: db.getSubGraphs().map((s) => ({
+      id: s.id,
+      title: s.title,
+      nodes: s.nodes,
+      dir: s.dir ?? null,
+      classes: s.classes,
+      styles: s.cssStyles ?? [],
+    })),
+    nodes: data.nodes.map((n) => ({
+      name: n.isGroup ? n.id : n.placementId,
+      isGroup: !!n.isGroup,
+      parentId: n.parentId ?? null,
     })),
     classes: [...db.getClasses().values()].map((c) => ({ id: c.id, styles: c.styles ?? [] })),
   };

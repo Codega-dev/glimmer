@@ -1,0 +1,21 @@
+{
+ "ok": true,
+ "type": "er",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "entities": [],
+ "relationships": [],
+ "subgraphs": [],
+ "nodes": [],
+ "classes": [
+  {
+   "id": "myClass",
+   "styles": [
+    "fill:#f9f",
+    "stroke:red",
+    "color:pink"
+   ]
+  }
+ ]
+}

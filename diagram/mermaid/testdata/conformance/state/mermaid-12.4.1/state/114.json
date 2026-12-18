@@ -67,7 +67,7 @@
   },
   {
    "id": "divider-tail:First_start",
-   "label": "id-vfmgcz2rcl-9_start",
+   "label": "divider-tail:First_start",
    "description": [],
    "shape": "stateStart",
    "isGroup": false,
@@ -151,7 +151,7 @@
   },
   {
    "id": "divider-tail:Second_start",
-   "label": "id-g49kc30owi4-10_start",
+   "label": "divider-tail:Second_start",
    "description": [],
    "shape": "stateStart",
    "isGroup": false,

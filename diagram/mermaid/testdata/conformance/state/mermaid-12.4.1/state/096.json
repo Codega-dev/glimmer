@@ -115,7 +115,7 @@
   },
   {
    "id": "divider-tail:Active_start",
-   "label": "id-yevfa5p1cfe-5_start",
+   "label": "divider-tail:Active_start",
    "description": [],
    "shape": "stateStart",
    "isGroup": false,

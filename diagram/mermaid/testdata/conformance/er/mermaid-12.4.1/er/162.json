@@ -1,0 +1,94 @@
+{
+ "ok": true,
+ "type": "er",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "entities": [
+  {
+   "name": "D",
+   "alias": "",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  },
+  {
+   "name": "E",
+   "alias": "",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  },
+  {
+   "name": "F",
+   "alias": "",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  },
+  {
+   "name": "C",
+   "alias": "",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  }
+ ],
+ "relationships": [
+  {
+   "a": "E",
+   "role": "has",
+   "b": "F",
+   "cardA": "ZERO_OR_MORE",
+   "cardB": "ONLY_ONE",
+   "relType": "IDENTIFYING"
+  }
+ ],
+ "subgraphs": [
+  {
+   "id": "C",
+   "title": "C",
+   "nodes": [
+    "D",
+    "E",
+    "F"
+   ],
+   "dir": null,
+   "classes": [],
+   "styles": []
+  },
+  {
+   "id": "D",
+   "title": "D",
+   "nodes": [
+    "C"
+   ],
+   "dir": null,
+   "classes": [],
+   "styles": []
+  }
+ ],
+ "nodes": [
+  {
+   "name": "D",
+   "isGroup": true,
+   "parentId": null
+  },
+  {
+   "name": "C",
+   "isGroup": true,
+   "parentId": "D"
+  },
+  {
+   "name": "E",
+   "isGroup": false,
+   "parentId": "C"
+  },
+  {
+   "name": "F",
+   "isGroup": false,
+   "parentId": "C"
+  }
+ ],
+ "classes": []
+}
