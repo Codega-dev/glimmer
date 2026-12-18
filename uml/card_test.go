@@ -108,3 +108,24 @@ func TestCard_SubscribeHeaderCommitAndDeleted(t *testing.T) {
 		t.Errorf("deleted = %d", deleted)
 	}
 }
+
+// TestCard_FlatHeaderContentReplacesTheName: a flat card with HeaderContent
+// draws that widget in place of the centred name, under the stereotype when
+// there is one; a card that is not flat ignores it.
+func TestCard_FlatHeaderContentReplacesTheName(t *testing.T) {
+	mine := inputs.NewLabel("mine", "custom")
+	w := Card{NodeID: "n", Header: "plain", Flat: true, HeaderContent: mine, Stereotype: "<<x>>"}.Build()
+	if core.FindByID(w, "mine") == nil {
+		t.Error("the header content is not in the card")
+	}
+	if core.FindByID(w, "uml_card_n_hdr_text") != nil {
+		t.Error("the plain name is drawn beside the header content")
+	}
+	if core.FindByID(w, "uml_card_n_hdr_text_stereotype") == nil {
+		t.Error("the stereotype is gone")
+	}
+	other := Card{NodeID: "m", Header: "plain", HeaderContent: inputs.NewLabel("ignored", "x")}.Build()
+	if core.FindByID(other, "ignored") != nil || core.FindByID(other, "uml_card_m_hdr") == nil {
+		t.Error("a card that is not flat used the header content")
+	}
+}

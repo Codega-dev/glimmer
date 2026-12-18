@@ -132,6 +132,45 @@ func TestDiagramEmbed_StateDrawn(t *testing.T) {
 	ed.Close()
 }
 
+// An entity relationship diagram is drawn too: a widget, no note, the body
+// unchanged, ink on the canvas, and through an editor the document serialises
+// byte for byte.
+func TestDiagramEmbed_ERDrawn(t *testing.T) {
+	diagramTheme(t)
+	body := "erDiagram\n  CUSTOMER ||--o{ ORDER : places\n  CUSTOMER {\n    string name PK\n    string email UK \"unique\"\n  }\n  ORDER {\n    int number\n  }"
+	for _, info := range []string{"mermaid", "graph"} {
+		e := buildDiagramFenceEmbed(info, body, nil).(*diagramEmbed)
+		w := e.Widget()
+		if w == nil || e.note != "" || e.code != nil {
+			t.Fatalf("%s: an ER diagram must draw as a widget with no note: widget %v note %q", info, w, e.note)
+		}
+		if e.Body() != body {
+			t.Errorf("%s: Body %q", info, e.Body())
+		}
+		sz := e.measureAt(600)
+		if sz.W <= 0 || sz.H <= 0 || sz.W > 600 {
+			t.Fatalf("%s: measured %+v at 600", info, sz)
+		}
+		w.Layout(render.Rect{W: sz.W, H: sz.H})
+		surf := canvas.NewCPUSurface(sz.W, sz.H)
+		w.Draw(surf)
+		if !inkIn(surf.Image(), image.Rect(0, 0, sz.W, sz.H)) {
+			t.Errorf("%s: the ER diagram painted nothing", info)
+		}
+	}
+	src := "intro\n\n```mermaid\n" + body + "\n```\n\nend"
+	doc := MarkdownFlavor{}.Parse(src)
+	ed := NewEditor("er", MarkdownFlavor{})
+	ed.Doc = doc
+	ed.Layout(render.Rect{W: 600, H: 500})
+	ed.Draw(core.NewOffscreenSurface(600, 500))
+	_ = ed.Children()
+	if got := (MarkdownFlavor{}).Serialize(doc); got != src {
+		t.Errorf("round-trip got %q", got)
+	}
+	ed.Close()
+}
+
 func TestDiagramEmbed_Unsupported(t *testing.T) {
 	diagramTheme(t)
 	body := "journey\n  title A day\n  section Morning\n    Wake up: 3: Me"
@@ -168,9 +207,7 @@ func TestDiagramEmbed_Unsupported(t *testing.T) {
 
 // undrawnBodies is a body for every kind the Mermaid codec reads that the view
 // has no drawing for yet; see TestDiagramEmbed_ReadButUndrawnKindsShowSource.
-var undrawnBodies = map[diagram.Kind]string{
-	diagram.KindER: "erDiagram\n  CUSTOMER ||--o{ ORDER : places\n  CUSTOMER {\n    string name PK\n  }\n",
-}
+var undrawnBodies = map[diagram.Kind]string{}
 
 // A kind the codec reads but the view does not draw is shown as source, with
 // the note, exactly as a kind with no reader is: the embed asks the view whether

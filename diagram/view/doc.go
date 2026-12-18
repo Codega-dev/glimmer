@@ -4,8 +4,9 @@
 // [Build] returns the widget for a document and [Summary] a one-line reading of
 // it for an assistive surface. A [Host] is what the diagram asks of whatever
 // shows it (today: follow a link). Each diagram kind registers its own builder
-// from its own file's init (flowchart.go draws a flowchart, and state.go a state
-// diagram, as a read-only graphs.Graph); this package holds what every kind shares:
+// from its own file's init (flowchart.go draws a flowchart, state.go a state
+// diagram and er.go an entity relationship diagram, each as a read-only
+// graphs.Graph); this package holds what every kind shares:
 // the shape node, the rich label, the theme defaults, the link behaviour and
 // the layout spacing that leaves room for edge labels.
 //

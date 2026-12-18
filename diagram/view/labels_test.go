@@ -102,3 +102,20 @@ func TestLabels_ClearOfLinesAndLabels(t *testing.T) {
 	}
 	t.Logf("%d labels in %d diagrams; %d diagrams with %d labels on a line or node", labels, len(names), hitFiles, hits)
 }
+
+// TestRoutes_NeverThroughAGroupTitle: across every state and flowchart diagram
+// of the corpora, no line runs through the title text of a group. Before group
+// titles steered the router, seven diagrams had a line through one.
+func TestRoutes_NeverThroughAGroupTitle(t *testing.T) {
+	corpus := graphCorpus(t)
+	var names []string
+	for n := range corpus {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	for _, n := range names {
+		if a := auditOf(t, corpus[n]); a.RoutesOnGroupTitles > 0 {
+			t.Errorf("%s: %d lines through a group title", n, a.RoutesOnGroupTitles)
+		}
+	}
+}

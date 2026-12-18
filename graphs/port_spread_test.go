@@ -36,7 +36,7 @@ func parentPorts(g *Graph) []float64 {
 }
 
 func TestWideMarkers_PortsClearOnOneSide(t *testing.T) {
-	for _, marker := range []EdgeMarker{MarkerOpenTriangle, MarkerFilledDiamond} {
+	for _, marker := range []EdgeMarker{MarkerOpenTriangle, MarkerFilledDiamond, MarkerOneOrMore, MarkerZeroOrMore, MarkerOne, MarkerZeroOrOne} {
 		_, half := MarkerExtent(marker, 0)
 		for _, n := range []int{2, 3, 6} {
 			xs := parentPorts(inheritanceGraph(n, marker))
@@ -124,5 +124,94 @@ func TestEndLabels_DefaultPlacementUnchanged(t *testing.T) {
 	g.Layout(g.Bounds())
 	if g.anyClearEndLabel() || len(g.endLabelSpots(g.avoidEdgeRoutes())) != 0 {
 		t.Error("an edge without EndLabelsClear got a placed end label")
+	}
+}
+
+// crowdedERGraph is n entities packed side by side under one parent, each with
+// a relationship whose cardinality ends on the parent's bottom side. The
+// children are narrow and 8 px apart, so left alone the ports crowd within a
+// few pixels of one another, closer than a marker is wide.
+func crowdedERGraph(n int, marker EdgeMarker) *Graph {
+	g := NewGraph("g")
+	g.SetBounds(render.Rect{W: 1200, H: 600})
+	_ = g.AddNode(graphMakeNode("p", 100, 0, 400, 60))
+	for i := 0; i < n; i++ {
+		id := fmt.Sprintf("c%d", i)
+		_ = g.AddNode(graphMakeNode(id, 200+i*14, 260, 6, 40))
+		_ = g.AddEdge(&GraphEdge{EdgeID: "e" + id, FromID: id, ToID: "p", Style: EdgeOrthogonal, TargetMarker: marker})
+	}
+	g.Layout(g.Bounds())
+	return g
+}
+
+// TestWideMarkers_CardinalitiesClearWhenRelationshipsCrowdASide: with 2, 3 and
+// 6 relationships ending on one side of an entity, no two cardinality markers
+// overlap or touch, whichever cardinality it is.
+func TestWideMarkers_CardinalitiesClearWhenRelationshipsCrowdASide(t *testing.T) {
+	for _, marker := range []EdgeMarker{MarkerOneOrMore, MarkerZeroOrMore, MarkerOne, MarkerZeroOrOne} {
+		_, half := MarkerExtent(marker, 0)
+		for _, n := range []int{2, 3, 6} {
+			xs := parentPorts(crowdedERGraph(n, marker))
+			if len(xs) != n {
+				t.Fatalf("marker %d, %d edges: %d routes", marker, n, len(xs))
+			}
+			for i := 1; i < len(xs); i++ {
+				if gap := xs[i] - xs[i-1]; gap < 2*half+portGap-0.5 {
+					t.Errorf("marker %d, %d edges: ports %d and %d are %.1f apart, markers are %.1f wide", marker, n, i-1, i, gap, 2*half)
+				}
+			}
+		}
+	}
+}
+
+// facingERGraph is n relationships between two entities that face each other
+// squarely, so every line runs straight and none has a lane to slide.
+func facingERGraph(n int, marker EdgeMarker) *Graph {
+	g := NewGraph("g")
+	g.SetBounds(render.Rect{W: 1200, H: 600})
+	_ = g.AddNode(graphMakeNode("p", 100, 0, 400, 60))
+	_ = g.AddNode(graphMakeNode("c", 100, 260, 400, 60))
+	for i := 0; i < n; i++ {
+		_ = g.AddEdge(&GraphEdge{EdgeID: fmt.Sprintf("e%d", i), FromID: "c", ToID: "p", Style: EdgeOrthogonal, SourceMarker: marker, TargetMarker: marker, Width: 1})
+	}
+	g.Layout(g.Bounds())
+	return g
+}
+
+// TestWideMarkers_StraightParallelRelationshipsKeepTheirMarkersApart: several
+// relationships between two entities facing each other run side by side, and
+// their cardinalities clear one another at both ends.
+func TestWideMarkers_StraightParallelRelationshipsKeepTheirMarkersApart(t *testing.T) {
+	for _, marker := range []EdgeMarker{MarkerOneOrMore, MarkerZeroOrMore, MarkerOne, MarkerZeroOrOne} {
+		_, half := MarkerExtent(marker, 1)
+		for _, n := range []int{2, 3, 6} {
+			routes := facingERGraph(n, marker).avoidEdgeRoutes()
+			if len(routes) != n {
+				t.Fatalf("marker %d, %d edges: %d routes", marker, n, len(routes))
+			}
+			for _, end := range []int{0, 1} {
+				var xs []float64
+				for _, pts := range routes {
+					xs = append(xs, pts[end*(len(pts)-1)].X)
+				}
+				sort.Float64s(xs)
+				for i := 1; i < len(xs); i++ {
+					if gap := xs[i] - xs[i-1]; gap < 2*half+portGap-0.5 {
+						t.Errorf("marker %d, %d edges, end %d: ports %d and %d are %.1f apart, need %.1f", marker, n, end, i-1, i, gap, 2*half+portGap)
+					}
+				}
+			}
+		}
+	}
+}
+
+// TestWideMarkers_RoutingUnchangedWithoutCardinalities: a graph with no
+// cardinality marker asks the router for nothing extra.
+func TestWideMarkers_RoutingUnchangedWithoutCardinalities(t *testing.T) {
+	if d := cardinalityNudging(facingERGraph(3, MarkerOpenTriangle).edges); d != 0 {
+		t.Errorf("a graph of triangles asks for nudging %.1f", d)
+	}
+	if d := cardinalityNudging(facingERGraph(3, MarkerNone).edges); d != 0 {
+		t.Errorf("a graph with no markers asks for nudging %.1f", d)
 	}
 }

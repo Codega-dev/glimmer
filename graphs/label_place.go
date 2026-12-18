@@ -152,6 +152,62 @@ func (g *Graph) labelObstacles() []render.Rect {
 	return out
 }
 
+// cardinalityRects are the boxes the entity-relationship markers at the ends
+// of routes draw in, in screen space at label scale k: from each end's tip back
+// along the line as far as the marker reaches, and as wide as it spreads.
+func cardinalityRects(routes []routeItem, k float64) []render.Rect {
+	var out []render.Rect
+	for _, r := range routes {
+		n := len(r.pts)
+		if n < 2 {
+			continue
+		}
+		for _, end := range [2]struct {
+			kind     EdgeMarker
+			tip, nbr pointF
+		}{
+			{r.edge.SourceMarker, r.pts[0], r.pts[1]},
+			{r.edge.TargetMarker, r.pts[n-1], r.pts[n-2]},
+		} {
+			if !cardinalityMarker(end.kind) {
+				continue
+			}
+			inset, half := MarkerExtent(end.kind, r.edge.Width)
+			dx, dy := end.nbr.X-end.tip.X, end.nbr.Y-end.tip.Y
+			mag := math.Hypot(dx, dy)
+			if mag == 0 {
+				continue
+			}
+			ux, uy := dx/mag, dy/mag
+			reach := inset * k
+			a := pointF{X: end.tip.X, Y: end.tip.Y}
+			b := pointF{X: end.tip.X + ux*reach, Y: end.tip.Y + uy*reach}
+			w := half * k
+			x0, x1 := math.Min(a.X, b.X)-math.Abs(uy)*w, math.Max(a.X, b.X)+math.Abs(uy)*w
+			y0, y1 := math.Min(a.Y, b.Y)-math.Abs(ux)*w, math.Max(a.Y, b.Y)+math.Abs(ux)*w
+			out = append(out, render.Rect{X: int(math.Floor(x0)), Y: int(math.Floor(y0)), W: int(math.Ceil(x1-x0)), H: int(math.Ceil(y1-y0))})
+		}
+	}
+	return out
+}
+
+// groupTitleBoxes are the boxes the titles of groups draw in, in screen space.
+func (g *Graph) groupTitleBoxes() []render.Rect {
+	var out []render.Rect
+	for _, n := range g.nodes {
+		if n.Hidden || n.Phantom {
+			continue
+		}
+		f := g.frames[n.NodeID]
+		if f == nil || !f.containmentExpanded || f.headerInset <= 0 || n.Widget == nil || n.Frameless {
+			continue
+		}
+		c := f.contentRect()
+		out = append(out, render.Rect{X: c.X, Y: c.Y, W: int(math.Round(float64(f.scaled.nativeW) * g.Zoom)), H: f.headerH})
+	}
+	return out
+}
+
 // routeItem is one drawn edge as the label placer sees it: its polyline in
 // screen space, and whether its mid label draws.
 type routeItem struct {
@@ -201,6 +257,9 @@ const (
 // route is long enough, so arrowheads stay clear; the result depends only on
 // the arguments, so equal inputs give equal spots.
 func placeEdgeLabels(routes []routeItem, obstacles []render.Rect, k float64) map[string]labelSpot {
+	// A cardinality marker is as much in a label's way as a node is: its feet
+	// reach 20 px or more along the line, past where an arrowhead would end.
+	obstacles = append(obstacles[:len(obstacles):len(obstacles)], cardinalityRects(routes, k)...)
 	shapes := make([]labelShape, len(routes))
 	spots := make(map[string]labelSpot)
 	placed := make([]render.Rect, len(routes))

@@ -61,3 +61,22 @@ func groupChromeStyle(t theme.Tokens, n *GraphNode) *render.Style {
 	}
 	return st
 }
+
+// groupTitleRect is the world rectangle a group's title is drawn in: its
+// header widget, at the top left of the chrome, inside the padding. ok is false
+// for a node that draws no title there: a node with no members, a frameless
+// group, a fixed-chrome one or one with no widget.
+//
+// **Ensures:** the rectangle lies inside endpointRect(n), clear of its border.
+func (g *Graph) groupTitleRect(n *GraphNode) (r render.Rect, ok bool) {
+	if !g.isGroup(n) || n.Frameless || n.Widget == nil || n.Hidden {
+		return render.Rect{}, false
+	}
+	w, h := nodeSize(n)
+	if w <= 0 || h <= 0 {
+		return render.Rect{}, false
+	}
+	chrome := g.endpointRect(n)
+	pad := theme.Active().Tokens.Space(g.containerPaddingMult)
+	return render.Rect{X: chrome.X + pad, Y: chrome.Y + pad, W: w, H: h}, true
+}

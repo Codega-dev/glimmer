@@ -132,6 +132,9 @@ type RouteAudit struct {
 	LabelsOnLabels int
 	// LabelsOnNodes counts labels whose box meets a node box or a group header.
 	LabelsOnNodes int
+	// RoutesOnGroupTitles counts edges whose line runs through the title text
+	// of a group.
+	RoutesOnGroupTitles int
 	// SharedSegments counts pairs of distinct edges that run along the same
 	// stretch of line, which no reader can tell apart.
 	SharedSegments int
@@ -172,6 +175,15 @@ func (g *Graph) AuditRoutes() RouteAudit {
 		for j := i + 1; j < len(routes); j++ {
 			if o, ok := spots[routes[j].edge.EdgeID]; ok && routes[j].labelled && !sp.Box.Intersect(o.Box).IsEmpty() {
 				a.LabelsOnLabels++
+			}
+		}
+	}
+	titles := g.groupTitleBoxes()
+	for _, r := range routes {
+		for _, tb := range titles {
+			if routeMeetsBox(r.pts, tb) {
+				a.RoutesOnGroupTitles++
+				break
 			}
 		}
 	}

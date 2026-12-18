@@ -98,6 +98,11 @@ func (g *Graph) buildLaneBoxes(ids []string) laneBoxes {
 			}
 		}
 	}
+	for _, n := range g.nodes {
+		if r, ok := g.groupTitleRect(n); ok {
+			rects = append(rects, r)
+		}
+	}
 	bx := laneBoxes{rects: rects, sides: sides, shaped: shaped}
 	bx.all = make([][]pointF, len(ids))
 	for i, id := range ids {

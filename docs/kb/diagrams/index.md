@@ -140,8 +140,10 @@ may change. A duplicate name panics at start-up.
 - [State diagrams in the Mermaid codec](state.md): the state reader and writer, the model
   mapping and the statements left raw.
 - [Entity relationship diagrams in the Mermaid codec](er.md): the ER reader and writer,
-  the model mapping, subgraphs and the statements left raw. Until the ER view
-  lands, an `erDiagram` fence shows as source.
+  the model mapping, subgraphs and the statements left raw.
+- [The entity relationship view](er-view.md): how an entity relationship diagram is
+  drawn: entities as cards with aligned attribute columns, crow's-foot markers,
+  identifying and non-identifying lines, subgraphs and colours.
 - [The state view](state-view.md): how a state diagram is drawn: states, composites,
   regions, notes, bars and choices.
 - [The flowchart view](flowchart.md): how a flowchart becomes a read-only graph

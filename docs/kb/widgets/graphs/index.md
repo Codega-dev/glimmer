@@ -42,6 +42,10 @@ Notable node fields:
   concurrency regions). `Phantom` reserves room in the layout and is nothing else:
   it draws nothing and is no obstacle to an edge or a label, and it is left out of
   its group's chrome and of the diagram's bounds.
+- **A group's title** is an obstacle: routes go round the header text at the top
+  left of a group's chrome, and so do labels, where a route round it exists. The
+  chrome around the members stays open canvas an edge may cross.
+  `AuditRoutes` counts a line through a title (`RoutesOnGroupTitles`).
 - `Selected` / `Active` — selection chrome vs. a distinct edit-focus accent
   border.
 - `ZBack` — paints the node behind its siblings (used for containment
@@ -66,6 +70,13 @@ styling, motivated by diagramming:
   `MarkerZeroOrMore`. Each marker asks the router for `markerInset` of
   headroom and draws the stretch of line it cuts away, so a hollow ring never
   leaves a gap.
+  The triangles, diamonds, lollipop and cardinalities are wide, so two edges
+  that end on one side of a node have their ports spread until the markers
+  clear one another (`spreadWideMarkerPorts`). Edges that run straight and side
+  by side have no lane to slide, so a graph with a cardinality marker asks the
+  router to fan such lines out by a marker's width; a graph with none routes as
+  it always did. A mid label also keeps off the boxes the cardinality markers
+  draw in.
 - **`Line`** — `LineSolid`, `LineDashed`, `LineDotted`.
 - **`Label` / `SourceLabel` / `TargetLabel`** — text at the midpoint and near
   each endpoint (typical home for multiplicity strings like `0..*`). `Label`

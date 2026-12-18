@@ -96,6 +96,11 @@ func (g *Graph) routeAvoidEdges(edges []*GraphEdge) (map[string][]pointF, map[st
 	}
 	edges = routed
 	router := avoid.NewRouter(avoid.OrthogonalRouting)
+	if d := cardinalityNudging(edges); d > 0 {
+		pen := router.Penalties()
+		pen.IdealNudgingDistance = math.Max(pen.IdealNudgingDistance, d)
+		router.SetPenalties(pen)
+	}
 	shapeBy := map[string]*avoid.Shape{}
 	anyOutline := false
 
@@ -119,6 +124,18 @@ func (g *Graph) routeAvoidEdges(edges []*GraphEdge) (map[string][]pointF, map[st
 			avoid.Point{X: float64(n.X + nw), Y: float64(n.Y + nh)},
 		)
 		shapeBy[n.NodeID] = router.AddShape(rect)
+	}
+
+	// A group's title is text an edge must not run through, though the chrome
+	// around it is open canvas. It is a shape with no id of its own: no edge
+	// ends on it, so it only steers routes round it.
+	for _, n := range g.nodes {
+		if r, ok := g.groupTitleRect(n); ok {
+			router.AddShape(avoid.NewRect(
+				avoid.Point{X: float64(r.X), Y: float64(r.Y)},
+				avoid.Point{X: float64(r.Right()), Y: float64(r.Bottom())},
+			))
+		}
 	}
 
 	conns := make([]edgeRef, 0, len(edges))

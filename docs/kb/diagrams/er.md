@@ -3,8 +3,7 @@
 `diagram/mermaid/er_*.go` reads and writes `erDiagram`. The reader follows
 `erDiagram.jison` and `erDb.ts` at Mermaid 12.4.1: `er_lex.go` is the jison rule table,
 `er_parse.go` the grammar, `er_read.go` the database walk that builds the model,
-`er_write.go` the writer. Nothing draws it yet: an `erDiagram` fence shows as source,
-under the note every undrawn kind gets (`view.Draws(diagram.KindER)` is false).
+`er_write.go` the writer. [The entity relationship view](er-view.md) draws it.
 
 ## The model
 

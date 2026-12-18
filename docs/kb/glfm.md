@@ -115,11 +115,12 @@ flowchart TD
 ````
 
 The body is Mermaid source, read by `diagram/mermaid` and drawn by `diagram/view`
-(see [Diagrams](diagrams/index.md), [Flowcharts](diagrams/flowchart.md) and [State diagrams](diagrams/state-view.md)). The
+(see [Diagrams](diagrams/index.md), [Flowcharts](diagrams/flowchart.md), [State diagrams](diagrams/state-view.md) and [Entity relationship diagrams](diagrams/er-view.md)). The
 embed only reads the body; it never writes it. The fence guarantee above holds
 for every body, readable or not, byte for byte.
 
-- A **flowchart** or a **state diagram** (see [The state view](diagrams/state-view.md))
+- A **flowchart**, a **state diagram** (see [The state view](diagrams/state-view.md))
+  or an **entity relationship diagram** (see [The entity relationship view](diagrams/er-view.md))
   is drawn: read-only, fitted to the page width, never scaled up, at its full
   height. A click on a node with a link follows the link the way a clicked text
   link is followed.

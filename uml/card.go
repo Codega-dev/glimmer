@@ -75,6 +75,12 @@ type Card struct {
 	// are ignored.
 	Flat bool
 
+	// HeaderContent, on a Flat card, replaces the centred Header text, for a
+	// name that needs more than one plain string (a name with bold or italic
+	// words). Stereotype still draws above it. Ignored by a card that is not
+	// Flat.
+	HeaderContent core.Widget
+
 	// headerCommit and deleted are copied with the Card by value, so
 	// subscribe before calling Build.
 	headerCommit core.Publisher[string]
@@ -155,7 +161,11 @@ func (c Card) buildFlatHeader() core.Widget {
 	if c.Stereotype != "" {
 		add("uml_card_"+c.NodeID+"_hdr_text_stereotype", c.Stereotype, 0)
 	}
-	add("uml_card_"+c.NodeID+"_hdr_text", c.Header, tok.Space(1))
+	if c.HeaderContent != nil {
+		col.AddChild(c.HeaderContent)
+	} else {
+		add("uml_card_"+c.NodeID+"_hdr_text", c.Header, tok.Space(1))
+	}
 	return col
 }
 

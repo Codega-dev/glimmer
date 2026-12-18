@@ -26,14 +26,52 @@ func MarkerExtent(kind EdgeMarker, width int) (inset, half float64) {
 }
 
 // wideMarker reports whether a marker is one that two neighbouring ports must
-// make room for: the triangles, the diamonds and the lollipop ball. A line
-// arrowhead or a bar is narrow enough for the router's own spacing.
+// make room for: the triangles, the diamonds, the lollipop ball and the
+// entity-relationship cardinalities (a crow's foot spreads as wide as a
+// triangle's base, and the bars and ring of the others are as wide as the
+// foot). A line arrowhead is narrow enough for the router's own spacing.
 func wideMarker(kind EdgeMarker) bool {
 	switch kind {
-	case MarkerOpenTriangle, MarkerFilledTriangle, MarkerOpenDiamond, MarkerFilledDiamond, MarkerLollipop:
+	case MarkerOpenTriangle, MarkerFilledTriangle, MarkerOpenDiamond, MarkerFilledDiamond, MarkerLollipop,
+		MarkerOne, MarkerZeroOrOne, MarkerOneOrMore, MarkerZeroOrMore:
 		return true
 	}
 	return false
+}
+
+// cardinalityMarker reports whether a marker is one of the entity-relationship
+// cardinalities.
+func cardinalityMarker(kind EdgeMarker) bool {
+	switch kind {
+	case MarkerOne, MarkerZeroOrOne, MarkerOneOrMore, MarkerZeroOrMore:
+		return true
+	}
+	return false
+}
+
+// cardinalityNudging is the spacing the router must keep between lines that
+// share a port when any of edges ends in a cardinality marker: the widest
+// marker's width and the gap two markers keep, or 0 when none does.
+//
+// Two edges between entities that face each other squarely run straight and
+// side by side, so there is no lane for spreadWideMarkerPorts to slide: the
+// router's own fan-out is the only place their spacing is set, and its default
+// is narrower than two crow's feet. Only graphs with cardinality markers ask
+// for more, so every other graph routes as before.
+func cardinalityNudging(edges []*GraphEdge) float64 {
+	d := 0.0
+	for _, e := range edges {
+		if e.Hidden {
+			continue
+		}
+		for _, m := range [2]EdgeMarker{e.SourceMarker, e.TargetMarker} {
+			if cardinalityMarker(m) {
+				_, half := MarkerExtent(m, e.Width)
+				d = math.Max(d, 2*half+portGap)
+			}
+		}
+	}
+	return d
 }
 
 // portEnd is one end of a routed edge, on one side of one node.
@@ -54,7 +92,8 @@ type portEnd struct {
 // a node when a wide marker would overlap its neighbour's.
 //
 // The router fans ports out by a few pixels, which is enough for arrowheads and
-// not for the 19 px a triangle or the 13 px a diamond takes. For each side of
+// not for the 19 px a triangle, the 13 px a diamond or the 11 px a crow's foot
+// takes. For each side of
 // each node that has two or more ends and at least one wide marker among
 // them, ports whose markers would touch (less than the two half-widths and
 // portGap apart) are spread about their centre, in their present order, until

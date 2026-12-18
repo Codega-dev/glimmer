@@ -3,11 +3,12 @@
 // superscript, links, markdown wrapping) and the theme defaults beside a
 // diagram's own raw style colours. The flowchart scenes (flowchart-*) draw
 // diagrams of the anonymised wiki corpus through view.Build, the state-* scenes
-// draw state diagrams, one element at a time, and flowchart-embed shows the
-// editor's fence embed, drawn and not drawn.
+// draw state diagrams and the er-* scenes entity relationship diagrams, one
+// element at a time, and flowchart-embed shows the editor's fence embed, drawn
+// and not drawn.
 //
-// The flowchart and state scenes are named flowchart-* and state-*, not diagram-*, because the shot
-// registry groups a scene with the catalog widget its name starts with, and the
+// The flowchart, state and ER scenes are named flowchart-*, state-* and er-*,
+// not diagram-*, because the shot registry groups a scene with the catalog widget its name starts with, and the
 // catalog already has a Diagram (uml), whose scenes must share one canvas.
 //
 // **invariant:** every scene builds its widget fresh, from diagram/view's
