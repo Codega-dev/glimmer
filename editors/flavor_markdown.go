@@ -118,11 +118,17 @@ func (f MarkdownFlavor) EmbedFactory(kind string, attrs map[string]any) EmbedRen
 
 // Commands populates the editor toolbar with the formatting affordances
 // markdown supports natively: inline marks (bold, italic, strike, code),
-// block headings (H1–H3), and the two list kinds (bullet, ordered). Each
-// block headings (H1–H3), and the two list kinds (bullet, ordered). Each
-// command toggles the underlying mark/attr — re-applying clears it. The
-// IsActive hook on the inline marks lets the toolbar highlight them
-// when the caret sits inside marked text.
+// block headings (H1–H3), the two list kinds (bullet, ordered), the
+// checkbox task item, the quote / code-block / horizontal-rule block
+// toggles, and image / table inserts. Each command toggles the underlying
+// mark/attr — re-applying clears it. The IsActive hook on the inline marks
+// lets the toolbar highlight them when the caret sits inside marked text.
+//
+// The block group (Quote, Code block, Horizontal rule) undoes itself on a
+// second click: each toggle lifts / removes the construct it created, so a
+// second press returns the caret to where it started. Block types have no
+// key chords — typing markdown (the Space and Enter triggers) is the
+// keyboard path.
 //
 // Inline marks use Material icons (Bold / Italic / Strike / Code) so they read
 // at toolbar density; block-level toggles fall back to short text
@@ -200,7 +206,25 @@ func (MarkdownFlavor) Commands() []Command {
 			Apply:    func(e *Editor) { e.InsertCheckboxBlock() },
 			IsActive: func(e *Editor) bool { return isCheckboxBlockAtCaret(e) },
 		},
+		{
+			Label:    "Quote",
+			Icon:     theme.IconFormatQuote,
+			Apply:    func(e *Editor) { e.ToggleBlockquote() },
+			IsActive: blockquoteActiveAtCaret,
+		},
+		{
+			Label:    "Code block",
+			Icon:     theme.IconDataObject,
+			Apply:    func(e *Editor) { e.ToggleCodeBlock() },
+			IsActive: codeBlockActiveAtCaret,
+		},
 		{Separator: true},
+		{
+			Label:    "Horizontal rule",
+			Icon:     theme.IconHorizontalRule,
+			Apply:    func(e *Editor) { e.ToggleRule() },
+			IsActive: ruleAfterCaretBlock,
+		},
 		{
 			Label: "Image",
 			Icon:  theme.IconImage,
