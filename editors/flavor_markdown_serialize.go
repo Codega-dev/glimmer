@@ -775,7 +775,10 @@ func breakPrecedesRawHTMLBlock(children []Node, i int) bool {
 // linked leaf alone, so [a **b** c](u) saved as [a ](u)[b](u)[ c](u)
 // (bold lost) and a link holding inline HTML split into one bracket per
 // fragment. The maximal stretch of consecutive text/raw leaves sharing
-// this leaf's destination and title becomes one [ ... ](url "title").
+// this leaf's destination and title becomes one [ ... ](url "title"). A
+// hard break joins the stretch when the nearest content leaves on both sides
+// carry the same destination and title, so a link's text stays whole across
+// the break; a break at a link's edge or between differing links stays out.
 // The inside goes through the same inline writer over clones of the
 // stretch's leaves with the link attrs removed, so marks, code spans and
 // raw data inside the brackets survive.
@@ -792,6 +795,18 @@ func writeLinkSpan(children []Node, i int, b *strings.Builder, st *inlineState) 
 	for end < len(children) {
 		l := children[end]
 		if !l.IsLeaf() {
+			break
+		}
+		if isHardBreak(l) {
+			// A break stays inside the span when the nearest content
+			// leaves on both sides belong to it: a link whose text
+			// spans a line break is one link, while a break at a
+			// link's edge or between differing destinations stays out.
+			if linkSpanSideMatches(children, end-1, -1, i, url, title) &&
+				linkSpanSideMatches(children, end+1, 1, end+1, url, title) {
+				end++
+				continue
+			}
 			break
 		}
 		if l.Text() == "" {
@@ -885,6 +900,29 @@ func isLinkableLeaf(n Node) bool {
 	}
 	eb, ok := n.(*EmbedNode)
 	return ok && eb.Kind() == "raw"
+}
+
+// linkSpanSideMatches reports whether the nearest non-empty content leaf
+// from start in direction step (never before lo) is a linkable leaf carrying
+// url and title. Breaks and empty runs are skipped so consecutive breaks or
+// pad runs do not hide the link content beside them.
+func linkSpanSideMatches(children []Node, start, step, lo int, url, title string) bool {
+	for j := start; j >= lo && j < len(children); j += step {
+		ch := children[j]
+		if !ch.IsLeaf() {
+			return false
+		}
+		if isHardBreak(ch) || ch.Text() == "" {
+			continue
+		}
+		if !isLinkableLeaf(ch) {
+			return false
+		}
+		u, _ := ch.Attr("linkURL").(string)
+		t, _ := ch.Attr("linkTitle").(string)
+		return u == url && t == title
+	}
+	return false
 }
 
 // lineStartEscapeIndex reports where a backslash must be inserted in line so
