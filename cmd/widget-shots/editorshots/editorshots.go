@@ -9,6 +9,7 @@ import (
 	"github.com/ricochet2200/glimmer/canvas"
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/dialogs"
+	"github.com/ricochet2200/glimmer/dispatch"
 	"github.com/ricochet2200/glimmer/editors"
 	"github.com/ricochet2200/glimmer/inputs"
 	"github.com/ricochet2200/glimmer/overlay"
@@ -571,6 +572,7 @@ func shotMultilineSelection() Shot {
 type linkDialogScene struct {
 	*core.BaseWidget
 	editor *editors.Editor
+	dialog *dialogs.Dialog
 	w, h   int
 }
 
@@ -586,30 +588,23 @@ func (s *linkDialogScene) Layout(render.Rect) {
 	s.editor.Layout(render.Rect{X: shotInset, Y: shotInset, W: iw, H: ih})
 	// OpenLinkDialog sized the modal from the editor's root bounds; re-show it
 	// at the inset size so it matches the layer Draw blits it from.
-	for _, o := range overlay.Widgets() {
-		if d, ok := o.(*dialogs.Dialog); ok {
-			d.Show(iw, ih)
-		}
-	}
+	s.dialog.Show(iw, ih)
 }
 
 func (s *linkDialogScene) Draw(screen canvas.Surface) {
 	s.editor.Draw(screen)
 	// The modal paints into a layer the size of the inset area, then lands at
 	// the inset like any other subject. The harness has no dispatcher, so the
-	// overlay stack the dialog pushed itself onto is drawn by hand.
+	// dialog is drawn by hand.
 	iw, ih := s.w-2*shotInset, s.h-2*shotInset
 	layer := screen.NewLayer(iw, ih)
-	for _, o := range overlay.Widgets() {
-		if ov, ok := o.(overlay.Overlay); ok {
-			ov.DrawOverlay(layer)
-		}
-	}
+	s.dialog.DrawOverlay(layer)
 	screen.DrawSurface(layer, image.Pt(shotInset, shotInset))
 }
 
 // fakeLinkSource is the shot's host: it offers two pages and flags the
-// document's target as missing, so both the suggestions and the notice show.
+// document's own target (which is not among them) as missing, so both the
+// suggestions and the notice show.
 type fakeLinkSource struct{ targets []editors.LinkSuggestion }
 
 func (f fakeLinkSource) SuggestLinks(query string, limit int) []editors.LinkSuggestion {
@@ -644,10 +639,12 @@ func shotLinkDialog() Shot {
 		Expect: "A centred modal over the editor with Text 'setup guide' and Link to '/guides/setup/', a warning notice reading 'No page at /guides/setup/', and Apply enabled despite it (a broken target never blocks Apply). The editor behind shows 'See the setup guide first.' with the link underlined.",
 		Make: func() core.Widget {
 			src := fakeLinkSource{targets: []editors.LinkSuggestion{
-				{Target: "/guides/setup/", Title: "Setup"},
+				{Target: "/guides/install/", Title: "Install"},
 				{Target: "/guides/deploy/", Title: "Deploy"},
 			}}
 			e := editors.NewEditorFromSource("e", "See the [setup guide](/guides/setup/) first.", editors.MarkdownFlavor{Links: src})
+			// CanLink refuses a read-only editor, so the dialog would never open.
+			e.SetEditable(true)
 			e.Layout(render.Rect{X: shotInset, Y: shotInset, W: w - 2*shotInset, H: h - 2*shotInset})
 			for _, leaf := range editors.LeavesInOrder(e.Doc) {
 				if u, _ := leaf.Attr("linkURL").(string); u != "" {
@@ -656,10 +653,26 @@ func shotLinkDialog() Shot {
 					break
 				}
 			}
-			e.OpenLinkDialog()
+			// The harness has no dispatcher, so PushOverlay would drop the
+			// dialog; give Make a throwaway one with an overlay layer to catch it.
+			d := dispatch.NewDispatcher()
+			d.AttachOverlayLayer(overlay.NewLayer())
+			prev := dispatch.SetActiveDispatcher(d)
+			opened := e.OpenLinkDialog()
+			var modal *dialogs.Dialog
+			for _, o := range overlay.Widgets() {
+				if dlg, ok := o.(*dialogs.Dialog); ok {
+					modal = dlg
+				}
+			}
+			dispatch.SetActiveDispatcher(prev)
+			if !opened || modal == nil {
+				panic("editor-link-dialog: the link dialog did not open on the caret inside the link")
+			}
 			return &linkDialogScene{
 				BaseWidget: core.NewBaseWidget("editor-link-dialog_scene"),
 				editor:     e,
+				dialog:     modal,
 				w:          w, h: h,
 			}
 		},
