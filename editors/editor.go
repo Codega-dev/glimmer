@@ -282,7 +282,9 @@ type Editor struct {
 
 	// HoverProvider, when non-nil, supplies hover text on hover-and-rest.
 	// The flavor (typically an LSP-backed one) installs this; the editor calls
-	// it on a debounce while the cursor is parked over a doc position.
+	// it on a debounce while the cursor is parked over a doc position. When
+	// core.HoverAvailable reports false (touch), there is no resting cursor,
+	// so a long-press on the text opens the same popup at once instead.
 	HoverProvider func(ctx context.Context, root Node, pos Position) string
 
 	// hoverState backs the on-screen hover popup. Created when a hovered
