@@ -34,6 +34,10 @@ type MarkdownFlavor struct {
 	// as a placeholder outline.
 	OnLoadImage func(url string) image.Image
 
+	// Links, when non-nil, supplies page suggestions while the user types a
+	// markdown link's destination; nil means no link suggestions.
+	Links LinkSource
+
 	// StrikeCompletedTasks, when true, renders a checked task-list item's
 	// text struck-through and in the disabled-content tone (the Material 3 "done"
 	// treatment). It is a pure render choice: the document model is never
