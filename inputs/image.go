@@ -482,6 +482,31 @@ func (i *Image) offsetFor(dw, dh, bw, bh float64) (float64, float64) {
 	return ox, oy
 }
 
+// DisplayedRect returns the rectangle Source is painted into after Fit and
+// Align, in the same coordinates as Bounds() — the rect another widget sitting
+// over this Image would frost. It uses the same scaleFor/offsetFor math (and
+// the same rounding) as paintSource. With a nil Source, or while the widget
+// shows a placeholder instead of the source (Loading, loading or in error), it
+// returns the zero Rect.
+func (i *Image) DisplayedRect() render.Rect {
+	if i.Source == nil || i.Loading || i.state == imgLoading || i.state == imgError {
+		return render.Rect{}
+	}
+	b := i.Source.Bounds()
+	sw, sh := b.Dx(), b.Dy()
+	bd := i.Bounds()
+	bw, bh := bd.W, bd.H
+	if sw <= 0 || sh <= 0 || bw <= 0 || bh <= 0 {
+		return render.Rect{}
+	}
+	sx, sy := i.scaleFor(sw, sh, bw, bh)
+	dw, dh := float64(sw)*sx, float64(sh)*sy
+	ox, oy := i.offsetFor(dw, dh, float64(bw), float64(bh))
+	x0, y0 := int(math.Round(ox)), int(math.Round(oy))
+	x1, y1 := int(math.Round(ox+dw)), int(math.Round(oy+dh))
+	return render.Rect{X: bd.X + x0, Y: bd.Y + y0, W: x1 - x0, H: y1 - y0}
+}
+
 // drawLoadingPlaceholder paints a centered CircularProgress sized to fit inside
 // the widget's bounds while it waits for Source. Sized to half the shorter side,
 // capped at MUI's 40dp default.
