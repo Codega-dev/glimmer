@@ -61,11 +61,12 @@ kb                        the board
   row with the card's `Icon` (when it has one) and then the `Title`, then the
   body: a body row (`kb.row.<card>`, centre-aligned) of the `Badge` as a
   small chip in the soft pair of the card's `BadgeTone`, the label chips (which
-  give way), the
+  give way after the caption), the
   field caption (`kb.fields.<card>`, see [Card fields](#card-fields)) or a
-  spacer while it has nothing to say, and the assignee avatars in their own
-  Plain container (`Space(1.5)` apart); under it one bar row per shown value
-  with progress (`kb.bar.<card>.<field>`). A card with no badge has no badge
+  spacer while it has nothing to say, at Compact the progress values, and the
+  assignee avatars in their own Plain container (`Space(1.5)` apart); under it,
+  at Comfortable, one bar row per shown value with progress
+  (`kb.bar.<card>.<field>`). A card with no badge has no badge
   chip, and a card with no badge, labels, assignees or shown text values has
   no body row. The icon draws in the Primary colour; the card's
   `IconLabel` is the icon's hover text and is never printed. A card with no
@@ -82,10 +83,13 @@ kb                        the board
   `avatar.go` answers both), so equal values share a colour. No colour-by
   field, one the vocabulary does not declare, or an empty value: no stripe.
   The stripe is composition only; a theme change re-applies it.
-- **Compact.** At the Compact density (`KanbanCardLayout.Compact`) a tile
-  shows no field caption (the spacer stays in the body row) and no progress
-  rows, and is padded `InsetUnitMd` on every side instead of the card's own
-  padding, so it is visibly shorter. Switching back restores both.
+- **Compact.** At the Compact density (`KanbanCardLayout.Compact`) a tile is
+  padded `InsetUnitMd` on every side instead of the card's own padding, so it
+  is visibly shorter. With no field choice (`KanbanCardLayout.Fields` nil) it
+  also shows no field caption (the spacer stays in the body row) and no
+  progress; a choice, empty included, shows its fields as at Comfortable, with
+  each progress value on the body row instead of in a row under it. Switching
+  back restores the padding and the bar rows.
 - A tile stays the same `*Card` across every change to the card fields, the
   colour-by field and the density.
 
@@ -100,6 +104,16 @@ values, and the board shows the values of the fields that are switched on.
 │ □ Plan 448 — review the lanes        │
 │ (In review)  12m · Ticket board  (R) │   badge, the shown text values, avatars
 │ ▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬           3 of 7 │   one row per shown value with progress
+└──────────────────────────────────────┘
+```
+
+At Compact the same card keeps its caption and moves the progress value onto
+the body row, between the caption and the avatars:
+
+```
+┌──────────────────────────────────────┐
+│ □ Plan 448 — review the lanes        │
+│ (In review) 12m · Tick… ▬▬▬ 3 of 7 (R)│
 └──────────────────────────────────────┘
 ```
 
@@ -121,19 +135,33 @@ values, and the board shows the values of the fields that are switched on.
 - **The caption.** The shown values without progress put their texts, joined
   with " · " in vocabulary order, into one Caption label in
   `OnSurfaceVariant` in the body row, between the label chips and the
-  avatars. It takes the row's spare width and truncates with an ellipsis
-  before it reaches the avatars, so on a narrow lane the badge and the avatars
-  keep their size; the label chips and the caption give way, ellipsizing with
-  the full text on hover, and the avatars stay inside the tile even at the
-  lane's minimum width. A value with empty
-  text adds nothing; with no text to show the spacer stays. The caption's
+  avatars (and, at Compact, the progress values). It takes the row's spare
+  width and truncates with an ellipsis. A value with empty
+  text adds nothing; with no text to show the spacer stays (unless a progress
+  value is on the row). The caption's
   hover text lists every shown value with text as "Label: text", one per
   line, so a terse "12m" is never ambiguous.
-- **Progress.** Each shown value with `HasProgress` adds a row under the body
-  row: a linear `ProgressBar` over an `OutlineVariant` groove taking the spare
-  width, its variant from the value's tone (neutral is the default variant,
-  `Info`, `Success`, `Warning` and `Error` their namesakes), then the value's
-  text as a caption, kept whole. Its text is not repeated in the caption.
+- **Giving way.** When the body row is narrower than its parts, they give way
+  in this order, each step only when the one before it was not enough: (a) the
+  caption shortens, down to nothing; (b) at Compact the progress bars are left
+  out, their texts stay; (c) the label chips shrink, the longest first, so a
+  short label keeps its full text while a longer one still has more to give;
+  (d) the badge shortens with an ellipsis. The avatars and the progress texts
+  never shrink, and every child stays inside the tile at the lane's minimum
+  width. With several progress values chosen, those that still do not fit
+  after (d) are left out from the last field back. A shortened chip, badge or
+  caption ellipsizes with its full text on hover; the caption's (or, with no
+  caption, the row's) hover text names every progress value as "Label: text".
+- **Progress.** At Comfortable each shown value with `HasProgress` adds a row
+  under the body row: a linear `ProgressBar` over an `OutlineVariant` groove
+  taking the spare width, its variant from the value's tone (neutral is the
+  default variant, `Info`, `Success`, `Warning` and `Error` their namesakes),
+  then the value's text as a caption, kept whole. At Compact it joins the body
+  row instead, after the caption and before the avatars, keeping its ids
+  (`kb.bar.<card>.<field>`, `kb.progress.<card>.<field>`), its tone and its
+  text: the bar takes the spare width and is drawn only while it is at least
+  `Space(8)` wide, below which it is left out and the text stays. Its text is
+  not repeated in the caption.
 - **Changes.** A kept tile stays the same `*Card`: a change to a card's
   values, to the vocabulary or to the shown fields rewrites only its body,
   and a shown-fields change makes no source fetch.
