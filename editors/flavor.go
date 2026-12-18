@@ -149,7 +149,13 @@ func ConcatKeymap(front, back Keymap) Keymap {
 type Command struct {
 	Label string
 	Icon  string
-	Apply func(*Editor)
+	// ShortcutKey and ShortcutMods name the key binding that fires this
+	// command, for tooltip display only. The actual binding lives in the
+	// flavor's Keymap; core.KeyNone means the command has no shortcut.
+	// Display follows core.ChordText (⌘ on Mac, Ctrl elsewhere).
+	ShortcutKey  core.Key
+	ShortcutMods core.Modifiers
+	Apply        func(*Editor)
 	// IsActive marks a toggle command whose state is "on" at the caret
 	// (Bold, H1, …) — the toolbar gives it the Material 3 selected (tonal) fill.
 	IsActive func(*Editor) bool
