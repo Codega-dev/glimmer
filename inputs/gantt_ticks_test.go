@@ -268,7 +268,7 @@ func TestGanttTickFormat(t *testing.T) {
 
 func TestGanttWeekCellsStartOnMonday(t *testing.T) {
 	for _, d := range []time.Time{ganttDayAt(2026, 5, 31), ganttDayAt(2026, 6, 1), ganttDayAt(2026, 6, 6), ganttDayAt(1969, 12, 31), ganttDayAt(1600, 3, 1), ganttDayAt(2200, 8, 8)} {
-		got := ganttRungStart(d, ganttRung{GanttUnitWeek, 1})
+		got := ganttRungStart(d, ganttRung{GanttUnitWeek, 1}, time.Monday)
 		if got.Weekday() != time.Monday || got.After(d) || d.Sub(got) >= 7*24*time.Hour {
 			t.Errorf("week cell of %v starts %v (%v)", d.Format("2006-01-02"), got.Format("2006-01-02"), got.Weekday())
 		}

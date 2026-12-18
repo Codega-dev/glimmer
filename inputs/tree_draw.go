@@ -872,6 +872,7 @@ func (tt *Tree) drawBodyChrome(rowsTarget canvas.Surface, ds treeDrawState, firs
 	// The totals band sits directly under the body, above the page band
 	// and the draft band; like them it is pinned while the rows scroll.
 	tt.drawTotalsBand(ds.inner)
+	tt.drawAxisFooter(ds)
 	tt.drawDraftFooter(ds.inner)
 	tt.drawPaginationFooter(ds.inner)
 }

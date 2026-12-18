@@ -48,6 +48,20 @@ type GanttTimescale struct {
 	// its neighbour.
 	TickFormat string
 
+	// TickLabel writes the lower header labels itself, for a format a Go layout
+	// cannot spell (d3's "%b %e", "%U"). It wins over TickFormat, and like it
+	// makes the header pick its cells by the room their labels need. It gets the
+	// start of the cell on the chart's own clock.
+	TickLabel func(t time.Time) string
+
+	// WeekStartsOn is the day a week cell of the header begins on; nil is
+	// Monday.
+	WeekStartsOn *time.Weekday
+
+	// NoHeader leaves the date header blank: for a chart that has no date to
+	// show.
+	NoHeader bool
+
 	// Exclude shades the days it excludes in the timeline. Treat it as
 	// immutable once installed: replace the pointer to change it.
 	Exclude *GanttExclusion

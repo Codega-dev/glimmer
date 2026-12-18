@@ -24,3 +24,10 @@ mark at its time, `HitRect` is never narrower than `Space(3)`, and
 days, markers and a fixed tick interval belong to the timeline: see the Gantt
 section of [Tree](../../inputs/tree/index.md#gantt).
 
+## Looks and rows with no dates
+
+`Look` dresses a task bar or milestone beyond its dates: `GanttLookActive` outlines the bar (a
+milestone is a hollow diamond) and `GanttLookDone` fills it in a quiet grey with a check mark at its
+start (a milestone is a grey diamond). Both differ from the plain bar in shape, not only in colour;
+`Critical` still turns either red. A bar of kind `GanttBarUnplaced` is the cell of a row whose task has
+no dates: a warning mark and "not placed", with the reason as its tooltip, and nothing to grab or drag.

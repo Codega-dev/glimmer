@@ -578,6 +578,11 @@ type Tree struct {
 	// leaves the scale as the caller built it.
 	TimelineFit *GanttFit
 
+	// RowPointer, when set, is asked about the row under the pointer, and the
+	// pointer cursor shows over a row it accepts: for a figure whose rows
+	// follow a link when clicked. Nil leaves the cursor alone.
+	RowPointer func(key RowKey) bool
+
 	// ReadOnly makes the Tree a figure: it cannot be edited, sorted, filtered,
 	// selected, reordered, resized or driven from the keyboard, and it carries
 	// no control that would. Set it through SetReadOnly.

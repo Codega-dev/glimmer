@@ -310,7 +310,10 @@ none draws as it always did.
 - `Tick` fixes the lower header cells (`GanttInterval{Count: 2, Unit:
   GanttUnitDay}`); cells restart at the next larger unit, and weeks start on
   Monday. `TickFormat` is a Go time layout for their labels. A label that does
-  not fit its cell is not drawn, so two never overlap.
+  not fit its cell is not drawn, so two never overlap. `TickLabel` writes the
+  labels itself (for a format a Go layout cannot spell) and wins over
+  `TickFormat`; `WeekStartsOn` sets the day week cells begin on (Monday by
+  default); `NoHeader` leaves the date header blank for a chart with no date.
 - `Exclude` (`GanttExclusion`) shades days: `Weekends` (with `WeekendDays` to
   say which), `Weekdays`, `Dates` and a `Rule func(day time.Time) bool`. Shading
   runs the full height of the timeline, behind the bars.
@@ -322,7 +325,10 @@ the today line and the "now" lateness is judged against; zero reads the clock),
 `CriticalTasks` (rows critical whatever their dependencies, beside the computed
 `Critical` path; a Record with `GanttRecordCritical` is one too), `HideLate`,
 `Labels` (`GanttLabelName`, `GanttLabelTimes`, `GanttLabelNone`) and `Tips`
-(a tooltip with the task's name and dates). Times of day appear in labels,
+(a tooltip with the task's name and dates). `TodayColor`, `TodayWidth` and
+`TodaySolid` dress the today line (the warning tone, one pixel, dashed, by
+default), and `BottomAxis` repeats the date header as a band under the rows of
+a read-only figure. Times of day appear in labels,
 tooltips and the grid only for a task that has one (`GanttTaskHasTime`).
 
 A bar or milestone narrower than a pixel is drawn as a short mark at its time,
@@ -344,6 +350,17 @@ fig := inputs.BuildGanttFigure("fig", tasks, inputs.GanttFigureOptions{
 })
 fig.SubscribeRowClicked(func(ev inputs.RowActivated) { open(string(ev.Key)) })
 ```
+
+A task's `Look` dresses its bar (`GanttLookActive` outlines it, `GanttLookDone`
+fills it in a quiet grey with a check mark; a milestone is hollow or grey), and
+`Unplaced`, the reason a task has no dates, keeps its row with a "not placed"
+mark and the reason as its tooltip. `Cover` lists dates the timeline must reach
+beyond the tasks' own, and `TickLabel`, `WeekStartsOn`, `TodayColor`,
+`TodayWidth`, `TodaySolid` and `BottomAxis` pass through to the scale and the
+overlay. `Tree.RowPointer(key)` shows the pointer cursor over a row it accepts,
+for rows that follow a link when clicked. A parent row is a bracket even when
+its children all fall on one day. The [diagram view](../../../diagrams/gantt-view.md)
+builds on all of it.
 
 It is `ReadOnly` (set with `SetReadOnly`; nothing edits, sorts, filters,
 selects, drags or answers the keyboard, and a press on a row still reports

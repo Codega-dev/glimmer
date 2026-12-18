@@ -35,10 +35,18 @@ import (
 // **invariant:** nothing here reads the clock unless Today is zero and a
 // today line or a lateness mark needs it.
 type GanttOverlayConfig struct {
-	Edges        []GanttEdge
-	Critical     map[RowKey]bool
-	ShowToday    bool
-	Today        time.Time
+	Edges     []GanttEdge
+	Critical  map[RowKey]bool
+	ShowToday bool
+	Today     time.Time
+	// TodayColor, TodayWidth and TodaySolid dress the today line; the zero
+	// values keep it a dashed one-pixel line in the warning tone.
+	TodayColor theme.ColorValue
+	TodayWidth float64
+	TodaySolid bool
+	// BottomAxis repeats the timeline's date header as a band under the rows of
+	// a read-only figure, so a long chart can be read off its foot.
+	BottomAxis   bool
 	ShowBoundary bool
 	ArrowColor   theme.ColorValue
 
@@ -279,7 +287,16 @@ func (tt *Tree) drawGanttOverlay(target canvas.Surface, widths []int) {
 			today = ganttDay(today)
 		}
 		if x := baseX + scale.XFor(today); inView(x) {
-			render.DrawDashedLine(target, float64(x), float64(top), float64(x), float64(bottom), 1, 4, 3, theme.TokenColor(theme.ColorWarning).Resolve(tok))
+			col := cfg.TodayColor.Or(theme.TokenColor(theme.ColorWarning).Resolve(tok))
+			w := cfg.TodayWidth
+			if w <= 0 {
+				w = 1
+			}
+			if cfg.TodaySolid {
+				render.DrawAAPolyline(target, [][2]float64{{float64(x), float64(top)}, {float64(x), float64(bottom)}}, w, col)
+			} else {
+				render.DrawDashedLine(target, float64(x), float64(top), float64(x), float64(bottom), w, 4, 3, col)
+			}
 		}
 	}
 	if cfg.ShowBoundary {

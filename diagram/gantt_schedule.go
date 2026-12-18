@@ -523,3 +523,23 @@ func (s GanttSlot) String() string {
 	}
 	return fmt.Sprintf("%s: %s to %s", s.ID, s.Start.Format("2006-01-02T15:04:05.000"), s.End.Format("2006-01-02T15:04:05.000"))
 }
+
+// DayExcluder returns the function that says whether a calendar day is one the
+// chart skips: the same answer the schedule uses when it stretches a task over
+// `excludes` and gives days back with `includes`, including a date written in
+// the chart's date format. It is nil for a chart that has no `excludes`, which
+// skips nothing whatever `includes` says. Only the date of its argument counts.
+//
+// The function reads no clock; it is safe to call from any goroutine, once the
+// chart is no longer being changed.
+func (g *Gantt) DayExcluder() func(day time.Time) bool {
+	if len(g.Excludes) == 0 {
+		return nil
+	}
+	c := newGanttCompiler(g, time.Time{})
+	return func(day time.Time) bool {
+		y, m, d := day.Date()
+		skip, _ := c.isInvalidDate(time.Date(y, m, d, 0, 0, 0, 0, time.UTC))
+		return skip
+	}
+}

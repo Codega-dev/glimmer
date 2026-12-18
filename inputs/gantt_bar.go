@@ -22,6 +22,9 @@ const (
 	GanttBarMilestone
 	GanttBarSummary
 	GanttBarEmpty
+	// GanttBarUnplaced is a row whose task has no dates: no bar, but a visible
+	// mark, with the reason on hover.
+	GanttBarUnplaced
 )
 
 // GanttBar is the per-row timeline cell: one dated bar, milestone
@@ -65,6 +68,8 @@ type GanttBar struct {
 	Blocked      bool
 	Critical     bool
 	Late         bool
+	// Look dresses a task bar or milestone: see GanttLook.
+	Look GanttLook
 
 	// Style slots: zero means "derive from tokens at draw time".
 	Fill           theme.ColorValue
@@ -240,6 +245,10 @@ func (b *GanttBar) Draw(s canvas.Surface) {
 	}
 	tk := theme.Active().Tokens
 	b.drawExcluded(s, tk, r)
+	if b.Kind == GanttBarUnplaced {
+		b.drawUnplaced(s, tk, r)
+		return
+	}
 	if !b.Scheduled {
 		return
 	}
@@ -329,6 +338,14 @@ func (b *GanttBar) drawTask(s canvas.Surface, tk theme.Tokens, r render.Rect, st
 	if b.Critical {
 		fill = theme.TokenColor(theme.ColorError).Resolve(tk)
 	}
+	if b.Look == GanttLookDone {
+		// Done reads as the whole bar filled in the quiet ink, whatever the
+		// progress says.
+		prog = 100
+		if b.ProgressFill.IsZero() {
+			fill = ganttLookInk(tk, b.Critical)
+		}
+	}
 	if prog > 0 {
 		if pw = bar.W * prog / 100; pw > 0 {
 			frect := render.Rect{X: bar.X, Y: bar.Y, W: pw, H: bar.H}
@@ -338,6 +355,12 @@ func (b *GanttBar) drawTask(s canvas.Surface, tk theme.Tokens, r render.Rect, st
 	if b.Blocked || b.Late {
 		edge := theme.TokenColor(theme.ColorError).Resolve(tk)
 		s.FillRect(image.Rect(bar.X, bar.Y, bar.X+2, bar.Y+bar.H), edge)
+	}
+	switch b.Look {
+	case GanttLookActive:
+		render.DrawRoundedOutline(s, bar, radius, ganttRingWidth, ganttRingInk(tk, b.Critical))
+	case GanttLookDone:
+		drawCheck(s, bar, render.BestInk(fill, tk.OnSurface, tk.Surface))
 	}
 	b.drawLabel(s, tk, r, bar, pw, track, fill)
 }
@@ -391,12 +414,23 @@ func (b *GanttBar) drawMilestone(s canvas.Surface, tk theme.Tokens, r render.Rec
 	if b.Critical && b.MilestoneFill.IsZero() {
 		fill = theme.TokenColor(theme.ColorError).Resolve(tk)
 	}
-	render.DrawAAFilledQuad(s,
-		[2]float64{diamond[0][0], diamond[0][1]},
-		[2]float64{diamond[1][0], diamond[1][1]},
-		[2]float64{diamond[2][0], diamond[2][1]},
-		[2]float64{diamond[3][0], diamond[3][1]},
-		fill)
+	if b.Look == GanttLookDone && b.MilestoneFill.IsZero() {
+		fill = ganttLookInk(tk, b.Critical)
+	}
+	if b.Look == GanttLookActive {
+		// Hollow: the outline of the diamond, inside its footprint.
+		in := float64(h) - ganttRingWidth/2.0
+		render.DrawAAPolyline(s, [][2]float64{
+			{c, y - in}, {c + in, y}, {c, y + in}, {c - in, y}, {c, y - in},
+		}, ganttRingWidth, fill)
+	} else {
+		render.DrawAAFilledQuad(s,
+			[2]float64{diamond[0][0], diamond[0][1]},
+			[2]float64{diamond[1][0], diamond[1][1]},
+			[2]float64{diamond[2][0], diamond[2][1]},
+			[2]float64{diamond[3][0], diamond[3][1]},
+			fill)
+	}
 	if b.LabelText != "" {
 		tx := x + h + tk.Space(1)
 		tw := render.MeasureUITextWidth(b.LabelText)
@@ -690,6 +724,7 @@ func GanttCellFor(tt *Tree, node *TreeNode) core.Widget {
 		bar.LabelText = ganttTimesLabel(start, end)
 		bar.LabelOutside = true
 	}
+	bar.Look = ganttLookOf(rec)
 	bar.Progress = GanttProgressOf(rec)
 	bar.Blocked = len(GanttBlockedByOf(rec)) > 0
 	bar.Critical = cfg.isCritical(tt.ganttKeyOf(node), rec)
@@ -707,13 +742,21 @@ func GanttCellFor(tt *Tree, node *TreeNode) core.Widget {
 		bar.SetTip(GanttTipText(node.Label, start, end))
 	}
 	commit := func(t time.Time) string { return ganttCommitText(t, GanttTaskHasTime(start, end)) }
+	if why := ganttUnplacedOf(rec); why != "" {
+		bar.Kind = GanttBarUnplaced
+		bar.LabelText = ""
+		bar.SetTip("Not placed: " + why)
+		return bar
+	}
 	switch {
 	case !scheduled:
 		bar.Kind = GanttBarEmpty
+	case node.HasUnloadedChildren || len(node.Children) > 0 || node.hasKids:
+		// A parent is a bracket even when its children all fall on one day: a
+		// diamond is a task of no length, not a group of them.
+		bar.Kind = GanttBarSummary
 	case GanttIsMilestone(rec):
 		bar.Kind = GanttBarMilestone
-	case node.HasUnloadedChildren || len(node.Children) > 0 || node.hasKids:
-		bar.Kind = GanttBarSummary
 	default:
 		bar.Kind = GanttBarTask
 	}
@@ -814,6 +857,9 @@ func (tt *Tree) paintTimelineHeader(target canvas.Surface, core render.Rect, hea
 	}
 	sub := target.SubSurface(clip)
 	upper, lower := scale.HeaderTiers(0, colW)
+	if scale.NoHeader {
+		upper, lower = nil, nil
+	}
 	upperH := headerH / 2
 	lowerH := headerH - upperH
 	upperY := core.Y

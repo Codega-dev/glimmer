@@ -24,7 +24,8 @@ const (
 //
 // Cells restart at the boundary of the next larger unit, as a calendar does:
 // every 5 hours is 00:00, 05:00, 10:00, 15:00, 20:00 and then 00:00 again, so
-// the last cell of a day is shorter. Weeks start on Monday.
+// the last cell of a day is shorter. Weeks start on Monday
+// unless the scale's WeekStartsOn says another day.
 type GanttInterval struct {
 	Count int
 	Unit  GanttUnit
@@ -87,7 +88,9 @@ func (u GanttUnit) days() float64 {
 func (r ganttRung) cellPx(ppd float64) float64 { return float64(r.step) * r.unit.days() * ppd }
 
 // adaptive reports whether the header picks its cells by label room.
-func (s *GanttTimescale) adaptive() bool { return s.SubDay || s.TickFormat != "" }
+func (s *GanttTimescale) adaptive() bool {
+	return s.SubDay || s.TickFormat != "" || s.TickLabel != nil
+}
 
 // rung picks the lower header cells: the caller's fixed interval when it is
 // sane, else a rung by zoom. A chart that opted into nothing keeps the rung
@@ -124,6 +127,14 @@ func (s *GanttTimescale) rung(x0, x1 int) ganttRung {
 	return ganttAdaptiveRungs[len(ganttAdaptiveRungs)-1]
 }
 
+// weekStart is the day week cells begin on: WeekStartsOn, else Monday.
+func (s *GanttTimescale) weekStart() time.Weekday {
+	if s.WeekStartsOn != nil {
+		return *s.WeekStartsOn
+	}
+	return time.Monday
+}
+
 // ganttMaxCells caps the cells one header window may need, which is also the
 // loop bound.
 const ganttMaxCells = 600
@@ -136,6 +147,9 @@ func (s *GanttTimescale) labelRoom(r ganttRung) int {
 }
 
 func (s *GanttTimescale) lowerLabel(t time.Time, u GanttUnit) string {
+	if s.TickLabel != nil {
+		return s.TickLabel(t)
+	}
 	if s.TickFormat != "" {
 		return t.Format(s.TickFormat)
 	}
@@ -180,7 +194,7 @@ func (s *GanttTimescale) ganttGroup(t time.Time, r ganttRung) (key, label string
 
 // ganttRungStart floors w (a wall-clock reading, see ganttWall) to the start
 // of its cell: cells restart at the next larger unit's boundary.
-func ganttRungStart(w time.Time, r ganttRung) time.Time {
+func ganttRungStart(w time.Time, r ganttRung, weekStart time.Weekday) time.Time {
 	y, mo, d := w.Date()
 	n := r.step
 	if n < 1 {
@@ -194,10 +208,11 @@ func ganttRungStart(w time.Time, r ganttRung) time.Time {
 	case GanttUnitDay:
 		return time.Date(y, mo, 1+(d-1)/n*n, 0, 0, 0, 0, time.UTC)
 	case GanttUnitWeek:
-		// 1970-01-05 is a Monday, so counting whole weeks from it starts every
-		// week on Monday. (Not Duration arithmetic: it saturates past 292 years.)
+		// 1970-01-01 is a Thursday, so counting whole weeks from the first
+		// weekStart after it starts every week on that day. (Not Duration
+		// arithmetic: it saturates past 292 years.)
 		day := time.Date(y, mo, d, 0, 0, 0, 0, time.UTC)
-		days := int(floorDiv(day.Unix(), 86400)) - 4
+		days := int(floorDiv(day.Unix(), 86400)) - (int(weekStart)-int(time.Thursday)+7)%7
 		span := 7 * n
 		return day.AddDate(0, 0, -(((days % span) + span) % span))
 	case GanttUnitMonth:
@@ -257,7 +272,7 @@ func (s *GanttTimescale) HeaderTiers(x0, x1 int) (upper, lower []GanttTick) {
 		return nil, nil
 	}
 	r := s.rung(x0, x1)
-	cur := ganttRungStart(s.wallFor(x0), r)
+	cur := ganttRungStart(s.wallFor(x0), r, s.weekStart())
 	var lastKey string
 	var ux, uw int
 	ulabel := ""

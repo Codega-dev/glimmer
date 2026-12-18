@@ -309,11 +309,65 @@ func TestDiagramEmbed_Unsupported(t *testing.T) {
 	}
 }
 
+// A Gantt chart is drawn as a widget under both fence names: the body is never
+// rewritten, the figure takes the width it is given and grows with its rows,
+// paints on the CPU surface, a click on a linked task reaches the host, and
+// through an editor the document serialises byte for byte.
+func TestDiagramEmbed_GanttDrawn(t *testing.T) {
+	diagramTheme(t)
+	body := "gantt\n    title Plan\n    dateFormat YYYY-MM-DD\n    todayMarker off\n    section One\n    A :a, 2026-05-04, 3d\n    B :done, after a, 2d\n    click a href \"https://example.invalid/a\"\n"
+	for _, info := range []string{"mermaid", "graph"} {
+		e := buildDiagramFenceEmbed(info, body, nil).(*diagramEmbed)
+		w := e.Widget()
+		if w == nil || e.note != "" || e.code != nil {
+			t.Fatalf("%s: a Gantt chart must draw as a widget with no note: widget %v note %q", info, w, e.note)
+		}
+		if e.Body() != body {
+			t.Errorf("%s: Body %q", info, e.Body())
+		}
+		var heights []int
+		for _, maxW := range []int{900, 500, 240} {
+			sz := e.measureAt(maxW)
+			if sz.W <= 0 || sz.H <= 0 || sz.W > maxW {
+				t.Fatalf("%s: measured %+v at %d", info, sz, maxW)
+			}
+			heights = append(heights, sz.H)
+			w.Layout(render.Rect{W: sz.W, H: sz.H})
+			surf := canvas.NewCPUSurface(sz.W, sz.H)
+			w.Draw(surf)
+			if !inkIn(surf.Image(), image.Rect(0, 0, sz.W, sz.H)) {
+				t.Errorf("%s: painted nothing at %d", info, maxW)
+			}
+		}
+		if heights[2] < heights[0] {
+			t.Errorf("%s: heights %v: a narrow chart is not shorter than a wide one", info, heights)
+		}
+	}
+	src := "intro\n\n```mermaid\n" + body + "\n```\n\nend"
+	doc := MarkdownFlavor{}.Parse(src)
+	ed := NewEditor("gantt", MarkdownFlavor{})
+	ed.Doc = doc
+	ed.Layout(render.Rect{W: 700, H: 600})
+	ed.Draw(core.NewOffscreenSurface(700, 600))
+	_ = ed.Children()
+	if got := (MarkdownFlavor{}).Serialize(doc); got != src {
+		t.Errorf("round-trip got %q", got)
+	}
+	ed.Close()
+	// The Word export's recipe (800 wide, CPU surface) gives a picture.
+	w := buildDiagramFenceEmbed("mermaid", body, nil).(*diagramEmbed).Widget()
+	sz := w.Measure(render.Constraints{MaxW: 800})
+	w.Layout(render.Rect{W: sz.W, H: sz.H})
+	surf := canvas.NewCPUSurface(sz.W, sz.H)
+	w.Draw(surf)
+	if sz.W > 800 || !inkIn(surf.Image(), image.Rect(0, 0, sz.W, sz.H)) {
+		t.Errorf("the export snapshot is %+v", sz)
+	}
+}
+
 // undrawnBodies is a body for every kind the Mermaid codec reads that the view
 // has no drawing for yet; see TestDiagramEmbed_ReadButUndrawnKindsShowSource.
-var undrawnBodies = map[diagram.Kind]string{
-	diagram.KindGantt: "gantt\n    dateFormat YYYY-MM-DD\n    section One\n    A :a, 2014-01-01, 2d\n    B :after a, 3d\n",
-}
+var undrawnBodies = map[diagram.Kind]string{}
 
 // A kind the codec reads but the view does not draw is shown as source, with
 // the note, exactly as a kind with no reader is: the embed asks the view whether

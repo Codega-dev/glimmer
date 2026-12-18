@@ -55,6 +55,9 @@ type GanttFigureOptions struct {
 	// Tick and TickFormat fix the header's cell interval and label layout.
 	Tick       GanttInterval
 	TickFormat string
+	// TickLabel writes the header labels itself and wins over TickFormat; see
+	// GanttTimescale.TickLabel.
+	TickLabel func(t time.Time) string
 
 	// Markers are vertical lines at a date, with an optional label.
 	Markers []GanttMarker
@@ -63,6 +66,21 @@ type GanttFigureOptions struct {
 	// Today is zero.
 	ShowToday bool
 	Today     time.Time
+	// TodayColor, TodayWidth and TodaySolid dress the today line: the warning
+	// tone, one pixel, dashed by default.
+	TodayColor theme.ColorValue
+	TodayWidth float64
+	TodaySolid bool
+
+	// WeekStartsOn is the day week cells begin on; nil is Monday.
+	WeekStartsOn *time.Weekday
+
+	// Cover lists dates the timeline must reach beyond the tasks' own range,
+	// such as a marker's: the range grows to take them in.
+	Cover []time.Time
+
+	// BottomAxis repeats the time axis under the rows.
+	BottomAxis bool
 
 	// CriticalTasks marks rows critical by ID.
 	CriticalTasks map[RowKey]bool
@@ -83,7 +101,11 @@ type GanttFigureOptions struct {
 // exactly as the Gantt variant does. Bars carry no lateness mark: a figure is
 // the same picture whenever it is drawn.
 //
-// The date range is the tasks' own, first start to last finish. Subscribe to
+// A task's Look dresses its bar (active outlined, done filled with a check, both
+// also on a milestone); Unplaced gives a row with no dates its mark and the
+// reason on hover. The date range is the tasks' own, first start to last
+// finish, widened to cover the dates in Cover; with no date at all the header
+// stays blank. Subscribe to
 // SubscribeRowClicked to follow a click on a task; the RowActivated carries the
 // task's ID as its Key.
 //
@@ -116,12 +138,24 @@ func BuildGanttFigure(id string, tasks []*GanttTask, o GanttFigureOptions) *Tree
 	tt.SetSource(src)
 
 	start, end, dated, timed := ganttTaskRange(tasks)
+	for _, c := range o.Cover {
+		if !dated || c.Before(start) {
+			start = c
+		}
+		if !dated || c.After(end) {
+			end = c
+		}
+		dated = true
+		timed = timed || GanttHasTime(c)
+	}
 	scale := NewGanttTimescale(start, 1)
 	scale.SubDay = timed
 	if timed {
 		scale.Origin = start
 	}
-	scale.Tick, scale.TickFormat, scale.Exclude = o.Tick, o.TickFormat, o.Exclude
+	scale.Tick, scale.TickFormat, scale.TickLabel, scale.Exclude = o.Tick, o.TickFormat, o.TickLabel, o.Exclude
+	scale.WeekStartsOn = o.WeekStartsOn
+	scale.NoHeader = !dated
 	tt.SetColumns(append(append([]TreeColumn(nil), tt.Columns()...), TreeColumn{
 		Title: "Timeline", Sizing: ColumnStretch, Flex: 3, MinWidth: tk.Space(ganttFigureTimelineMinUnits),
 	}))
@@ -139,7 +173,9 @@ func BuildGanttFigure(id string, tasks []*GanttTask, o GanttFigureOptions) *Tree
 	}
 	cfg := &GanttOverlayConfig{
 		ShowToday: o.ShowToday, Today: o.Today,
-		Markers: o.Markers, CriticalTasks: o.CriticalTasks,
+		TodayColor: o.TodayColor, TodayWidth: o.TodayWidth, TodaySolid: o.TodaySolid,
+		BottomAxis: o.BottomAxis,
+		Markers:    o.Markers, CriticalTasks: o.CriticalTasks,
 		HideLate: true, Tips: true, Labels: GanttLabelTimes,
 	}
 	if o.Dependencies {

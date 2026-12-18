@@ -4,9 +4,8 @@
 the grammar and `ganttDb.ts` for what a parse means and how a chart is scheduled. The model is
 `diagram/gantt.go`; the scheduling, which Mermaid does when it draws, is a pure function of the
 model in `diagram/gantt_schedule.go`, with the date arithmetic in `diagram/gantt_time.go` and the
-axis labels in `diagram/gantt_axis.go`. Nothing here draws: until a view exists a Gantt chart
-shows in an editor as its source, under a note, as any undrawn kind does, and `view.Summary`
-says what it holds ("Gantt chart, 6 tasks, 2 sections").
+axis labels in `diagram/gantt_axis.go`. The drawing is [the Gantt view](gantt-view.md), and `view.Summary`
+says what a chart holds ("Gantt chart, 6 tasks, 2 sections").
 
 The reader is `gantt_lex.go` (the jison rule table), `gantt_parse.go` (the grammar),
 `gantt_read.go` (the database) and `gantt_write.go`.
@@ -101,6 +100,10 @@ draw the chart around it. Raw is for the statements that have no model, above.
 sch := doc.Gantt.Schedule(today) // today: a time.Time, used for its calendar date only
 sch.Slots[i]                      // in the order of Gantt.Tasks()
 ```
+
+`Gantt.DayExcluder()` gives the function the schedule asks about each day (`excludes` and `includes`,
+`weekend`, dates in the date format), for a view that shades the days; it is nil for a chart with no
+`excludes`.
 
 A `GanttSlot` has `ID`, `Resolved` and `Reason`, `Start`, `End`, `RenderEnd` (with
 `HasRenderEnd`), `ManualEnd`, `UsedToday` and `Warnings`. `Schedule` does what Mermaid's

@@ -170,6 +170,9 @@ may change. A duplicate name panics at start-up.
 - [Gantt charts in the Mermaid codec](gantt.md): the Gantt model (sections, tasks with their start
   and end as written), the schedule that works out the dates exactly as Mermaid does and with no
   clock or time zone, the date and axis formats, and the statements left raw.
+- [The Gantt view](gantt-view.md): how a Gantt chart is drawn: sections as brackets with their tasks
+  beneath, the tags told apart by shape, excluded days shaded, markers, the today line, the axis
+  settings, tasks that cannot be placed, links, and where it differs from Mermaid.
 - [The class view](class-view.md): how a class diagram is drawn: boxes with
   stereotypes, members and generics, every relation end, namespaces as packages,
   notes, lollipops, colours and links.

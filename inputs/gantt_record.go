@@ -59,6 +59,10 @@ const (
 	// GanttRecordCritical marks a row critical when true ("critical" → bool),
 	// whatever its dependencies say.
 	GanttRecordCritical = "critical"
+	// GanttRecordLook is how the bar is dressed ("look" → GanttLook).
+	GanttRecordLook = "look"
+	// GanttRecordUnplaced is why the row has no dates ("unplaced" → string).
+	GanttRecordUnplaced = "unplaced"
 )
 
 // Gantt state-type vocabulary, mirroring the ticket workflow categories.
@@ -89,6 +93,13 @@ type GanttTask struct {
 	Children   []*GanttTask
 	// Critical marks the task critical whatever its dependencies.
 	Critical bool
+	// Look dresses the bar beyond its dates and its state: the zero value is
+	// the plain bar.
+	Look GanttLook
+	// Unplaced, when set, says why the task has no dates in this chart. The row
+	// stays, and its timeline cell carries a visible mark and the reason on hover
+	// instead of a bar; Start and End are ignored.
+	Unplaced string
 }
 
 // GanttProgressOf derives the 0–100 completion for a Record: an explicit
@@ -308,6 +319,14 @@ func GanttRow(task *GanttTask, wbs string, wbsIndex map[string]string) Row {
 	}
 	if task.Critical {
 		record[GanttRecordCritical] = true
+	}
+	if task.Look != GanttLookPlain {
+		record[GanttRecordLook] = task.Look
+	}
+	if task.Unplaced != "" {
+		record[GanttRecordUnplaced] = task.Unplaced
+		delete(record, GanttRecordStart)
+		delete(record, GanttRecordEnd)
 	}
 	var blockedBy []string
 	record["duration"] = GanttDurationDays(record)
