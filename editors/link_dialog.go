@@ -2,6 +2,7 @@ package editors
 
 import (
 	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/data"
 	"github.com/ricochet2200/glimmer/dialogs"
 	"github.com/ricochet2200/glimmer/inputs"
 )
@@ -203,4 +204,67 @@ func sameLinkURL(children []Node, si, ei int) bool {
 		}
 	}
 	return true
+}
+
+// OpenLinkDialog opens the link dialog on the current selection. It returns
+// false and opens nothing when the selection can't hold a link (a table, an
+// image, inline code, a range across blocks, a read-only editor) or the editor
+// has no laid-out size yet to place the modal against.
+func (e *Editor) OpenLinkDialog() bool {
+	if e.linkDialog != nil {
+		e.linkDialog.Close()
+		e.linkDialog = nil
+	}
+	if !e.CanLink(e.Selection) {
+		return false
+	}
+	w, h := e.rootSize()
+	if w == 0 || h == 0 {
+		return false
+	}
+	d := NewLinkDialog(e, "link-dialog")
+	d.fill()
+	if src := flavorLinkSource(e.Flavor); src != nil {
+		d.target.SetQuerySource(&linkSuggestionSource{src: src})
+	}
+	d.Show(w, h)
+	e.linkDialog = d
+	return true
+}
+
+// linkSuggestionSource adapts a LinkSource to the target ComboBox's query
+// seam. The host answers synchronously from memory, so Query calls done at
+// once and offset is ignored: the combo always wants the head of the list.
+//
+// **invariant:** Query calls done exactly once, synchronously, with at most
+// limit items; Changes is a publisher that never fires.
+type linkSuggestionSource struct {
+	src     LinkSource
+	changes core.Publisher[data.Change[string]]
+}
+
+// suggestionLimit caps how many targets one query asks for, so a host that
+// ignores the limit can't flood the dropdown.
+const suggestionLimit = 50
+
+func (s *linkSuggestionSource) Query(filter string, offset, limit int, done func(data.Page[string], error)) {
+	n := limit
+	if n > suggestionLimit {
+		n = suggestionLimit
+	}
+	suggestions := s.src.SuggestLinks(filter, n)
+	items := make([]string, 0, len(suggestions))
+	for _, sug := range suggestions {
+		items = append(items, sug.Target)
+	}
+	if n >= 0 && len(items) > n {
+		items = items[:n]
+	}
+	done(data.Page[string]{Items: items, Total: len(items)}, nil)
+}
+
+func (s *linkSuggestionSource) Changes() *core.Publisher[data.Change[string]] {
+	// The zero Publisher is a working broadcast point that never fires:
+	// the host's memory-backed suggestions have no change feed.
+	return &s.changes
 }
