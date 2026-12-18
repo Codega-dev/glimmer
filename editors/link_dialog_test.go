@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	"github.com/ricochet2200/glimmer/core"
-	"github.com/ricochet2200/glimmer/data"
 	"github.com/ricochet2200/glimmer/inputs"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
@@ -69,7 +68,7 @@ func openLinkDialog(t *testing.T, e *Editor) *LinkDialog {
 // dialogField returns the dialog child widget with the id suffix.
 func dialogField(t *testing.T, d *LinkDialog, suffix string) core.Widget {
 	t.Helper()
-	w := FindWidget(d, d.ID()+suffix)
+	w := findWidget(d, d.ID()+suffix)
 	if w == nil {
 		t.Fatalf("dialog has no child %q", d.ID()+suffix)
 	}
@@ -122,11 +121,11 @@ func TestLinkDialogOpensOnLink(t *testing.T) {
 	if got, want := d.target.Value(), "u"; got != want {
 		t.Errorf("target field = %q, want %q", got, want)
 	}
-	if !d.remove.Enabled {
-		t.Error("Remove is disabled in an existing link")
+	if !d.remove.IsVisible() {
+		t.Error("Remove is hidden in an existing link")
 	}
-	if !d.open.Enabled {
-		t.Error("Open is disabled in an existing link")
+	if !d.open.IsVisible() {
+		t.Error("Open is hidden in an existing link")
 	}
 }
 
@@ -148,13 +147,15 @@ func TestLinkDialogApplyEditsLink(t *testing.T) {
 }
 
 func TestLinkDialogInsertsAtCaret(t *testing.T) {
-	// The caret sits after "see " mid-document: a trailing space at the end of
-	// the source would parse as a soft break and vanish from the leaf.
-	e := newLinkDialogEditor(t, "see here", nil)
+	e := newLinkDialogEditor(t, "see ", nil)
+	// goldmark normalizes a paragraph's trailing space away on parse, so type
+	// it back to put the caret after an actual "see " in the document.
 	leaf := LeavesInOrder(e.Doc)[0]
-	p := Position{NodeID: leaf.NodeID(), Offset: 3}
-	e.Selection = Range{Anchor: p, Focus: p}
+	e.InsertText(Position{NodeID: leaf.NodeID(), Offset: leaf.RuneCount()}, " ")
 	d := openLinkDialog(t, e)
+	if d.remove.IsVisible() || d.open.IsVisible() {
+		t.Error("Remove or Open is visible with the caret outside a link")
+	}
 	if d.apply.Enabled {
 		t.Error("Apply is enabled with an empty target while inserting")
 	}
@@ -164,7 +165,7 @@ func TestLinkDialogInsertsAtCaret(t *testing.T) {
 		t.Fatal("Apply is disabled with a target while inserting")
 	}
 	d.apply.TriggerClick()
-	if got, want := e.Source(), "see[A](/a/) here"; got != want {
+	if got, want := e.Source(), "see [A](/a/)"; got != want {
 		t.Errorf("Source = %q, want %q", got, want)
 	}
 }
@@ -229,30 +230,19 @@ func TestLinkDialogSuggestsFromSource(t *testing.T) {
 	p := Position{NodeID: leaf.NodeID(), Offset: leaf.RuneCount()}
 	e.Selection = Range{Anchor: p, Focus: p}
 	d := openLinkDialog(t, e)
-	src, ok := dialogField(t, d, ".target").(*inputs.ComboBox)
+	target, ok := dialogField(t, d, ".target").(*inputs.ComboBox)
 	if !ok {
 		t.Fatalf("%s.target is not a ComboBox", d.ID())
 	}
-	// The source answers whatever the combo asks; the adapter must forward the
-	// host's targets through Query.
-	sug := &linkSuggestionSource{src: links}
-	var page []string
-	sug.Query("", 0, 10, func(p data.Page[string], err error) {
-		if err != nil {
-			t.Fatalf("Query error: %v", err)
-		}
-		page = p.Items
-	})
-	if len(page) != 2 || page[0] != "/guides/setup/" || page[1] != "/guides/deploy/" {
-		t.Errorf("Query returned %v, want the host's two targets", page)
+	// The dialog's combo must be bound to a query source answering the fake's
+	// targets: binding queries immediately, so the options hold them on open.
+	if opts := target.Options(); len(opts) != 2 || opts[0] != "/guides/setup/" || opts[1] != "/guides/deploy/" {
+		t.Fatalf("target options after open = %v, want the source's two targets", opts)
 	}
-	if src == nil {
-		t.Fatal("target combo is nil")
-	}
-	// A change to the target text re-queries the bound source and replaces the
-	// dropdown's options with the host's targets.
-	src.Trigger().SetText("/guides")
-	if opts := src.Options(); len(opts) != 2 || opts[0] != "/guides/setup/" {
+	// Typing into the trigger re-queries the bound source and keeps the host's
+	// matching targets in the dropdown.
+	target.Trigger().SetText("/guides")
+	if opts := target.Options(); len(opts) != 2 || opts[0] != "/guides/setup/" {
 		t.Errorf("combo options = %v, want the source's targets", opts)
 	}
 }

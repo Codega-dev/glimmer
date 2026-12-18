@@ -37,14 +37,11 @@ type LinkDialog struct {
 	apply  *inputs.Button
 }
 
-// NewLinkDialog builds a link dialog editing e's current selection. Hosts use
-// OpenLinkDialog, which fills the fields from the selection.
-func NewLinkDialog(e *Editor, id string) *LinkDialog {
-	d := &LinkDialog{
-		Dialog:    dialogs.NewDialog(id),
-		editor:    e,
-		linkRange: e.Selection,
-	}
+// NewLinkDialog builds an empty link dialog. Hosts use OpenLinkDialog, which
+// binds it to the editor's selection and fills the fields.
+func NewLinkDialog(id string) *LinkDialog {
+	d := &LinkDialog{Dialog: dialogs.NewDialog(id)}
+	d.Title = "Insert link"
 	d.Build()
 	d.wire()
 	return d
@@ -81,13 +78,17 @@ func (d *LinkDialog) fill() {
 		d.text.SetText(span.Text)
 		d.target.SetValue(span.Target)
 		d.inserting = false
+		d.remove.SetVisible(true)
 		d.remove.SetEnabled(true)
+		d.open.SetVisible(true)
 		d.open.SetEnabled(true)
 	} else if d.linkRange.IsCollapsed() {
 		d.text.SetText("")
 		d.target.SetValue("")
 		d.inserting = true
+		d.remove.SetVisible(false)
 		d.remove.SetEnabled(false)
+		d.open.SetVisible(false)
 		d.open.SetEnabled(false)
 	} else {
 		text, target := selectionLinkFields(e.Doc, d.linkRange)
@@ -99,8 +100,11 @@ func (d *LinkDialog) fill() {
 		d.text.SetText(text)
 		d.target.SetValue(target)
 		d.inserting = target == ""
-		d.remove.SetEnabled(target != "")
-		d.open.SetEnabled(target != "")
+		show := target != ""
+		d.remove.SetVisible(show)
+		d.remove.SetEnabled(show)
+		d.open.SetVisible(show)
+		d.open.SetEnabled(show)
 	}
 	d.refresh()
 }
@@ -109,6 +113,10 @@ func (d *LinkDialog) fill() {
 func (d *LinkDialog) refresh() {
 	target := d.target.Value()
 	d.apply.SetEnabled(target != "" || !d.inserting)
+	if d.editor == nil {
+		d.notice.SetVisible(false)
+		return
+	}
 	// A broken target is a warning, never a block: the riki wiki saves
 	// broken links too and only flags them.
 	if checker, ok := flavorLinkSource(d.editor.Flavor).(LinkChecker); ok && target != "" {
@@ -124,6 +132,10 @@ func (d *LinkDialog) refresh() {
 
 // applyLink writes the fields as one link edit over the captured range.
 func (d *LinkDialog) applyLink() {
+	if d.editor == nil {
+		d.Close()
+		return
+	}
 	if d.editor.SetLink(d.linkRange, d.text.Text(), d.target.Value()) || d.target.Value() == "" {
 		d.Close()
 	}
@@ -131,6 +143,10 @@ func (d *LinkDialog) applyLink() {
 
 // removeLink drops the link keeping its text, then closes.
 func (d *LinkDialog) removeLink() {
+	if d.editor == nil {
+		d.Close()
+		return
+	}
 	d.editor.Unlink(d.linkRange.Focus)
 	d.Close()
 }
@@ -139,7 +155,9 @@ func (d *LinkDialog) removeLink() {
 // editing the field first doesn't change where Open goes.
 func (d *LinkDialog) openLink() {
 	d.Close()
-	d.editor.activateLink(d.oldTarget)
+	if d.editor != nil {
+		d.editor.activateLink(d.oldTarget)
+	}
 }
 
 // child returns the dialog's descendant with the id suffix (e.g. ".target"),
@@ -149,15 +167,15 @@ func (d *LinkDialog) child(suffix string) core.Widget {
 	// AllChildren, not Children: the fields live in the dialog's Content and
 	// its action band, which Children doesn't walk.
 	for _, root := range d.Dialog.AllChildren() {
-		if w := FindWidget(root, d.ID()+suffix); w != nil {
+		if w := findWidget(root, d.ID()+suffix); w != nil {
 			return w
 		}
 	}
 	panic("link dialog: Build declares no child " + d.ID() + suffix)
 }
 
-// FindWidget returns the widget whose ID is id in w's subtree, or nil.
-func FindWidget(w core.Widget, id string) core.Widget {
+// findWidget returns the widget whose ID is id in w's subtree, or nil.
+func findWidget(w core.Widget, id string) core.Widget {
 	if w == nil {
 		return nil
 	}
@@ -165,7 +183,7 @@ func FindWidget(w core.Widget, id string) core.Widget {
 		return w
 	}
 	for _, c := range w.Children() {
-		if found := FindWidget(c, id); found != nil {
+		if found := findWidget(c, id); found != nil {
 			return found
 		}
 	}
@@ -237,7 +255,9 @@ func (e *Editor) OpenLinkDialog() bool {
 	if w == 0 || h == 0 {
 		return false
 	}
-	d := NewLinkDialog(e, "link-dialog")
+	d := NewLinkDialog("link-dialog")
+	d.editor = e
+	d.linkRange = e.Selection
 	d.fill()
 	if src := flavorLinkSource(e.Flavor); src != nil {
 		d.target.SetQuerySource(&linkSuggestionSource{src: src})
