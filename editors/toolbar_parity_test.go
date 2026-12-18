@@ -12,10 +12,11 @@ import (
 // them) with IsActive hooks so the bar highlights the caret's marks.
 //
 // Deliberately absent (no dead controls): Zoom, Print, Spellcheck,
-// Paint-format, text/highlight color wells, link/comment, align + spacing
+// Paint-format, text/highlight color wells, comment, align + spacing
 // menus, indent buttons, clear-formatting, and the Header/Footer/break
 // inserts — none has an editor-model op behind it yet. Adding the button
-// first would render a control that cannot function.
+// first would render a control that cannot function. Link is present:
+// OpenLinkDialog backs it.
 func TestFlavorCommands_MockupParity(t *testing.T) {
 	marks := map[string]Command{}
 	for _, c := range (MarkdownFlavor{}).Commands() {
@@ -36,6 +37,38 @@ func TestFlavorCommands_MockupParity(t *testing.T) {
 	}
 	if got := marks["Underline"].Icon; got != theme.IconFormatUnderlined {
 		t.Errorf("markdown Underline icon = %q, want format_underlined", got)
+	}
+
+	// Link is an insert-group action button, not a toggle: it sits
+	// directly after Image and directly before Table, and IsEnabled
+	// (CanLink) gates it where IsActive would join the marks' rail.
+	cmds := (MarkdownFlavor{}).Commands()
+	idx := -1
+	for i, c := range cmds {
+		if c.Label == "Link" {
+			idx = i
+			break
+		}
+	}
+	if idx < 0 {
+		t.Fatal("markdown toolbar lacks Link")
+	} else {
+		c := cmds[idx]
+		if c.Icon != theme.IconLink {
+			t.Errorf("markdown Link icon = %q, want %q", c.Icon, theme.IconLink)
+		}
+		if c.IsEnabled == nil {
+			t.Error("markdown Link has no IsEnabled hook")
+		}
+		if c.IsActive != nil {
+			t.Error("markdown Link must not set IsActive: an action that joins the toggle rail reads as a mark")
+		}
+		if idx < 1 || cmds[idx-1].Label != "Image" {
+			t.Errorf("markdown Link must sit directly after Image, got %q before it", cmds[idx-1].Label)
+		}
+		if idx+1 >= len(cmds) || cmds[idx+1].Label != "Table" {
+			t.Error("markdown Link must sit directly before Table")
+		}
 	}
 
 	rt := map[string]Command{}

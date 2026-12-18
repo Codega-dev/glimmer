@@ -243,6 +243,15 @@ func (MarkdownFlavor) Commands() []Command {
 			Apply: func(e *Editor) { e.openInsertImageDialog() },
 		},
 		{
+			// An action button, not a toggle: IsActive would join the
+			// marks' toggle rail and read as a mark. Availability is
+			// CanLink on the current selection.
+			Label:     "Link",
+			Icon:      theme.IconLink,
+			Apply:     func(e *Editor) { e.OpenLinkDialog() },
+			IsEnabled: func(e *Editor) bool { return e.CanLink(e.Selection) },
+		},
+		{
 			Label: "Table",
 			Icon:  theme.IconTable,
 			Apply: func(e *Editor) { e.InsertTableBlock() },
@@ -274,6 +283,11 @@ func (MarkdownFlavor) Keymap() Keymap {
 		{Key: core.KeyI, Mods: core.ModPrimary, Run: func(e *Editor) bool { e.ToggleMark("italic"); return true }},
 		{Key: core.KeyE, Mods: core.ModPrimary, Run: func(e *Editor) bool { e.ToggleMark("code"); return true }},
 		{Key: core.KeyX, Mods: core.ModPrimary | core.ModShift, Run: func(e *Editor) bool { e.ToggleMark("strike"); return true }},
+		// Ctrl+K always opens (or refuses) the link dialog and is always
+		// consumed, so K never types into the document. Cmd+K follows with
+		// the Mac-keys Epic (not yet filed), which lands a Ctrl-or-Cmd
+		// modifier; this binding stays Ctrl-only until then.
+		{Key: core.KeyK, Mods: core.ModCtrl, Run: func(e *Editor) bool { e.OpenLinkDialog(); return true }},
 		{Key: core.KeyTab, Run: (*Editor).indentListItemAtCaret},
 		{Key: core.KeyTab, Mods: core.ModShift, Run: (*Editor).outdentListItemAtCaret},
 	}
