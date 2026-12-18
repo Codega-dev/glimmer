@@ -489,6 +489,25 @@ func (e *Editor) wireMouse() {
 
 	e.OnMouseDown = e.handleEditorMouseDown
 
+	// OnHover is explicit so the touch popup's survival is not an accident
+	// of a nil callback: the dispatcher reports a touch lift as a hover
+	// leave, and the popup opened by a long-press must stay until the next
+	// press (mouse hover is driven by OnMouseMove, so nothing changes there).
+	e.OnHover = func(ev *core.HoverEvent) {}
+
+	// A finger cannot hover, so when hover is unavailable a long-press opens
+	// the hover popup at the pressed point at once, in the same bounds-local
+	// space noteHoverCursor uses. With hover available, resting opens it.
+	e.OnLongPress = func(ev *core.MouseEvent) {
+		if core.HoverAvailable() {
+			return
+		}
+		local := render.Point{X: ev.Pos.X - e.Bounds().X, Y: ev.Pos.Y - e.Bounds().Y}
+		e.hoverPos = local
+		e.hoverHasPos = true
+		e.fireHover()
+	}
+
 	e.OnMouseUp = func(ev *core.MouseEvent) {
 		if ev.Button != core.MouseButtonLeft {
 			return
@@ -560,6 +579,12 @@ func (e *Editor) wireMouse() {
 func (e *Editor) handleEditorMouseDown(ev *core.MouseEvent) {
 	if ev.Button != core.MouseButtonLeft {
 		return
+	}
+	// With hover unavailable (touch), a long-press opens the hover popup and
+	// it stays until the next press: dismiss it here. With hover available
+	// the resting-hover behavior is unchanged.
+	if !core.HoverAvailable() {
+		e.dismissHover()
 	}
 	// Translate from absolute to bounds-local coordinates.
 	local := render.Point{X: ev.Pos.X - e.Bounds().X, Y: ev.Pos.Y - e.Bounds().Y}

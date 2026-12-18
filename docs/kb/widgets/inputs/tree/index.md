@@ -228,7 +228,16 @@ button would. Specified in
 Feature) decides where a row's actions show: on every row, or only on the row
 under the pointer, the keyboard-cursor row, a row with a focused action and
 the row whose actions menu is open. `Shift+F10` opens the cursor row's actions
-menu in either mode. Choose Always where there is no hover (touch). Specified
+menu in either mode. Choose Always where there is no hover (touch).
+
+Touch rule: a finger cannot hover, so when `core.HoverAvailable()` reports no
+hover the `OnHover` mode reveals the selected rows' floating action groups on
+those rows too, and the `Deletable` trash of a selected row shows in its own
+reserved slot (`ActionsRevealAlways`) instead of only the hovered row's.
+Showing every row's actions on touch is deliberately not the answer: it costs
+table width. The tap that selects the row lays its trash out and hit-tests it,
+so the control is never dead; a tap on the trailing slot of an unselected row
+only selects that row. Specified
 in [row-actions.md](row-actions.md#revealing-row-actions).
 
 ## Selection
