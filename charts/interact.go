@@ -49,6 +49,12 @@ func (c *Chart) installInteraction() {
 		if ev.Entered {
 			return
 		}
+		// A finger cannot hover: under touch the leave arrives when the finger
+		// lifts, so the read-out a tap pinned stays until the next tap
+		// elsewhere instead of vanishing at once.
+		if !core.HoverAvailable() {
+			return
+		}
 		dirty := c.clearCrosshair()
 		if c.setArcHot(-1) {
 			dirty = true
@@ -91,6 +97,13 @@ func (c *Chart) installInteraction() {
 		}
 		c.dragging = false
 		dispatch.ReleaseMouse()
+		// A cancelled release ends the gesture without completing it: no
+		// zoom from whatever the fingers happened to sweep, and no sample
+		// click from a press the touch never finished.
+		if ev.Canceled {
+			c.RepaintSelf()
+			return
+		}
 		from, to := c.dragFromPx, c.dragToPx
 		if math.Abs(to-from) < minZoomDragPx {
 			p := c.local(ev.Pos)
@@ -103,6 +116,31 @@ func (c *Chart) installInteraction() {
 	c.OnClick = func(ev *core.MouseEvent) {
 		p := c.local(ev.Pos)
 		g := c.geometry()
+		// Under touch there is no hover to maintain the read-out or the hot
+		// states, so a tap applies the same updates the mouse-move path does
+		// at the tapped point. A tap where the crosshair finds nothing clears
+		// it, as moving there would.
+		if !core.HoverAvailable() {
+			dirty := false
+			if c.arcOnly() {
+				if c.updateArcHot(p.X, p.Y) {
+					dirty = true
+				}
+			} else {
+				if c.updateCrosshair(p.X, p.Y) {
+					dirty = true
+				}
+				if c.updateLegendHot(p.X, p.Y) {
+					dirty = true
+				}
+				if c.updateSankeyHot(p.X, p.Y) {
+					dirty = true
+				}
+			}
+			if dirty {
+				c.RepaintSelf()
+			}
+		}
 		if c.flowClickAt(g, p.X, p.Y) {
 			return
 		}
@@ -138,6 +176,25 @@ func (c *Chart) installInteraction() {
 			return
 		}
 		c.wheelZoom(float64(p.X), ev.DY, g)
+		ev.Handled = true
+	}
+	c.OnPinch = func(ev *core.PinchEvent) {
+		// A pinch is the touch counterpart of the wheel: the same zoom about
+		// the fingers' midpoint. Pan is ignored — a chart has no pan gesture.
+		if !c.ZoomX || c.arcOnly() || ev.Scale <= 0 || ev.Scale == 1 {
+			return
+		}
+		if c.emptyStateShown() {
+			return
+		}
+		p := c.local(ev.Center)
+		g := c.geometry()
+		if !rectValid(g.plot) || !localIn(g.plot, p) {
+			return
+		}
+		// wheelZoom scales the range by wheelZoomStep^-dy, so express the
+		// finger scale in wheel notches: the range shrinks by 1/Scale.
+		c.wheelZoom(float64(p.X), math.Log(ev.Scale)/math.Log(wheelZoomStep), g)
 		ev.Handled = true
 	}
 }

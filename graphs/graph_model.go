@@ -58,6 +58,7 @@ func NewGraph(id string) *Graph {
 	g.OnMouseUp = g.handleMouseUp
 	g.OnDoubleClick = g.handleGraphDoubleClick
 	g.OnWheel = g.handleWheel
+	g.OnPinch = g.handlePinch
 	g.OnKeyDown = g.handleKeyDown
 	g.AddUnmountCancel(theme.SubscribeThemeChange(g.Repaint))
 	return g

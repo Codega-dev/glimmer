@@ -48,6 +48,10 @@ const (
 //     the row's own wash with a fade to its left (the Gmail / Linear / Notion
 //     pattern). A column with TreeColumn.ActionsAnchor gives the group its
 //     place instead: the actions replace that column's cell on the shown row.
+//     When hover is unavailable — a finger cannot hover (core.HoverAvailable) —
+//     the selected rows' actions float on them too, since no row can ever be
+//     the hovered row on a touch screen; every row's actions still do not show,
+//     because that would cost table width.
 //
 // Shift+F10 opens the keyboard-cursor row's actions menu in either mode, so
 // the actions stay reachable by keyboard.
@@ -85,11 +89,12 @@ func (tt *Tree) actionColumnFloats(col int) bool {
 
 // rowActionsShown reports whether node's row actions are shown. Under
 // ActionsRevealAlways they always are: the action cells are ordinary cells (the
-// Deletable trash keeps its own hovered-row rule). Under ActionsRevealOnHover
-// the group shows on the hovered row, the row holding the visible keyboard
-// cursor, a row one of whose actions holds keyboard focus, and the row whose
-// actions menu is open. Subheader, separator, draft and skeleton
-// (source placeholder) rows never show it.
+// Deletable trash keeps its own per-row rule, rowShowsTrash). Under
+// ActionsRevealOnHover the group shows on the hovered row, the row holding the
+// visible keyboard cursor, a row one of whose actions holds keyboard focus, the
+// row whose actions menu is open, and — when hover is unavailable — every
+// selected row, since a finger cannot hover. Subheader, separator, draft and
+// skeleton (source placeholder) rows never show it.
 //
 // **invariant:** the row draw and Tree.Children both read this predicate, so a
 // row action is drawn exactly when the dispatcher can route hover, clicks and
@@ -115,6 +120,10 @@ func (tt *Tree) rowActionsShownWith(node *TreeNode, focused core.Widget) bool {
 	case node == tt.keyCursor && tt.cursorRingVisible():
 		return true
 	case tt.actionsMenuOpenFor(node):
+		return true
+	case !core.HoverAvailable() && tt.IsSelected(node):
+		// A finger cannot hover, so no row is ever the hovered row: the
+		// selected rows' actions show on them.
 		return true
 	}
 	return focused != nil && tt.rowOwnsAction(node, focused)
