@@ -34,6 +34,10 @@ type MarkdownFlavor struct {
 	// as a placeholder outline.
 	OnLoadImage func(url string) image.Image
 
+	// Links, when non-nil, supplies page suggestions while the user types a
+	// markdown link's destination; nil means no link suggestions.
+	Links LinkSource
+
 	// StrikeCompletedTasks, when true, renders a checked task-list item's
 	// text struck-through and in the disabled-content tone (the Material 3 "done"
 	// treatment). It is a pure render choice: the document model is never
@@ -118,11 +122,17 @@ func (f MarkdownFlavor) EmbedFactory(kind string, attrs map[string]any) EmbedRen
 
 // Commands populates the editor toolbar with the formatting affordances
 // markdown supports natively: inline marks (bold, italic, strike, code),
-// block headings (H1–H3), and the two list kinds (bullet, ordered). Each
-// block headings (H1–H3), and the two list kinds (bullet, ordered). Each
-// command toggles the underlying mark/attr — re-applying clears it. The
-// IsActive hook on the inline marks lets the toolbar highlight them
-// when the caret sits inside marked text.
+// block headings (H1–H3), the two list kinds (bullet, ordered), the
+// checkbox task item, the quote / code-block / horizontal-rule block
+// toggles, and image / table inserts. Each command toggles the underlying
+// mark/attr — re-applying clears it. The IsActive hook on the inline marks
+// lets the toolbar highlight them when the caret sits inside marked text.
+//
+// The block group (Quote, Code block, Horizontal rule) undoes itself on a
+// second click: each toggle lifts / removes the construct it created, so a
+// second press returns the caret to where it started. Block types have no
+// key chords — typing markdown (the Space and Enter triggers) is the
+// keyboard path.
 //
 // Inline marks use Material icons (Bold / Italic / Strike / Code) so they read
 // at toolbar density; block-level toggles fall back to short text
@@ -131,16 +141,20 @@ func (f MarkdownFlavor) EmbedFactory(kind string, attrs map[string]any) EmbedRen
 func (MarkdownFlavor) Commands() []Command {
 	return []Command{
 		{
-			Label:    "Bold",
-			Icon:     theme.IconFormatBold,
-			Apply:    func(e *Editor) { e.ToggleMark("bold") },
-			IsActive: func(e *Editor) bool { return markActiveAtCaret(e, "bold") },
+			Label:        "Bold",
+			Icon:         theme.IconFormatBold,
+			ShortcutKey:  core.KeyB,
+			ShortcutMods: core.ModPrimary,
+			Apply:        func(e *Editor) { e.ToggleMark("bold") },
+			IsActive:     func(e *Editor) bool { return markActiveAtCaret(e, "bold") },
 		},
 		{
-			Label:    "Italic",
-			Icon:     theme.IconFormatItalic,
-			Apply:    func(e *Editor) { e.ToggleMark("italic") },
-			IsActive: func(e *Editor) bool { return markActiveAtCaret(e, "italic") },
+			Label:        "Italic",
+			Icon:         theme.IconFormatItalic,
+			ShortcutKey:  core.KeyI,
+			ShortcutMods: core.ModPrimary,
+			Apply:        func(e *Editor) { e.ToggleMark("italic") },
+			IsActive:     func(e *Editor) bool { return markActiveAtCaret(e, "italic") },
 		},
 		{
 			Label:    "Underline",
@@ -149,16 +163,20 @@ func (MarkdownFlavor) Commands() []Command {
 			IsActive: func(e *Editor) bool { return markActiveAtCaret(e, "underline") },
 		},
 		{
-			Label:    "Code",
-			Icon:     theme.IconCode,
-			Apply:    func(e *Editor) { e.ToggleMark("code") },
-			IsActive: func(e *Editor) bool { return markActiveAtCaret(e, "code") },
+			Label:        "Code",
+			Icon:         theme.IconCode,
+			ShortcutKey:  core.KeyE,
+			ShortcutMods: core.ModPrimary,
+			Apply:        func(e *Editor) { e.ToggleMark("code") },
+			IsActive:     func(e *Editor) bool { return markActiveAtCaret(e, "code") },
 		},
 		{
-			Label:    "Strike",
-			Icon:     theme.IconStrikethroughS,
-			Apply:    func(e *Editor) { e.ToggleMark("strike") },
-			IsActive: func(e *Editor) bool { return markActiveAtCaret(e, "strike") },
+			Label:        "Strike",
+			Icon:         theme.IconStrikethroughS,
+			ShortcutKey:  core.KeyX,
+			ShortcutMods: core.ModPrimary | core.ModShift,
+			Apply:        func(e *Editor) { e.ToggleMark("strike") },
+			IsActive:     func(e *Editor) bool { return markActiveAtCaret(e, "strike") },
 		},
 		{Separator: true},
 		{
@@ -200,11 +218,38 @@ func (MarkdownFlavor) Commands() []Command {
 			Apply:    func(e *Editor) { e.InsertCheckboxBlock() },
 			IsActive: func(e *Editor) bool { return isCheckboxBlockAtCaret(e) },
 		},
+		{
+			Label:    "Quote",
+			Icon:     theme.IconFormatQuote,
+			Apply:    func(e *Editor) { e.ToggleBlockquote() },
+			IsActive: blockquoteActiveAtCaret,
+		},
+		{
+			Label:    "Code block",
+			Icon:     theme.IconDataObject,
+			Apply:    func(e *Editor) { e.ToggleCodeBlock() },
+			IsActive: codeBlockActiveAtCaret,
+		},
 		{Separator: true},
+		{
+			Label:    "Horizontal rule",
+			Icon:     theme.IconHorizontalRule,
+			Apply:    func(e *Editor) { e.ToggleRule() },
+			IsActive: ruleAfterCaretBlock,
+		},
 		{
 			Label: "Image",
 			Icon:  theme.IconImage,
 			Apply: func(e *Editor) { e.openInsertImageDialog() },
+		},
+		{
+			// An action button, not a toggle: IsActive would join the
+			// marks' toggle rail and read as a mark. Availability is
+			// CanLink on the current selection.
+			Label:     "Link",
+			Icon:      theme.IconLink,
+			Apply:     func(e *Editor) { e.OpenLinkDialog() },
+			IsEnabled: func(e *Editor) bool { return e.CanLink(e.Selection) },
 		},
 		{
 			Label: "Table",
@@ -215,11 +260,16 @@ func (MarkdownFlavor) Commands() []Command {
 }
 
 // Keymap binds the inline marks to their conventional shortcuts plus list
-// indent/outdent. Strike takes Ctrl+Shift+X: Ctrl+Shift+S is already
-// the host's save-all, so X-for-cross-out avoids the collision. Block
-// headings and list toggles deliberately have no shortcuts — they're rare
-// enough that the toolbar buttons are sufficient and avoid colliding with
-// the editor's default navigation bindings.
+// indent/outdent. Block types (headings, lists, quotes, task items) are
+// reached by typing markdown — the Space triggers documented on
+// OnTextInput — and deliberately have no chords. The first binding reverts
+// a shortcut that just fired: Backspace while its arm is valid undoes the
+// conversion instead of deleting; its false return lets the default
+// Backspace run for every other case. Enter runs the Enter triggers
+// documented on OnTextInput, falling through to the default Enter when they
+// do not fire. Strike takes Primary+Shift+X: Primary+Shift+S is already the
+// host's save-all, so X-for-cross-out avoids the collision. Primary is Cmd
+// on a Mac and Ctrl elsewhere.
 //
 // Tab / Shift+Tab nest / un-nest a list item (the sub-bullet gesture). They
 // return false when the caret isn't in an indentable list item, so the key
@@ -227,13 +277,52 @@ func (MarkdownFlavor) Commands() []Command {
 // it in the editor.
 func (MarkdownFlavor) Keymap() Keymap {
 	return Keymap{
-		{Key: core.KeyB, Mods: core.ModCtrl, Run: func(e *Editor) bool { e.ToggleMark("bold"); return true }},
-		{Key: core.KeyI, Mods: core.ModCtrl, Run: func(e *Editor) bool { e.ToggleMark("italic"); return true }},
-		{Key: core.KeyE, Mods: core.ModCtrl, Run: func(e *Editor) bool { e.ToggleMark("code"); return true }},
-		{Key: core.KeyX, Mods: core.ModCtrl | core.ModShift, Run: func(e *Editor) bool { e.ToggleMark("strike"); return true }},
+		{Key: core.KeyBackspace, Run: (*Editor).revertArmedShortcut},
+		{Key: core.KeyEnter, Run: (*Editor).applyEnterShortcut},
+		{Key: core.KeyB, Mods: core.ModPrimary, Run: func(e *Editor) bool { e.ToggleMark("bold"); return true }},
+		{Key: core.KeyI, Mods: core.ModPrimary, Run: func(e *Editor) bool { e.ToggleMark("italic"); return true }},
+		{Key: core.KeyE, Mods: core.ModPrimary, Run: func(e *Editor) bool { e.ToggleMark("code"); return true }},
+		{Key: core.KeyX, Mods: core.ModPrimary | core.ModShift, Run: func(e *Editor) bool { e.ToggleMark("strike"); return true }},
+		// Ctrl+K always opens (or refuses) the link dialog and is always
+		// consumed, so K never types into the document. Cmd+K follows with
+		// the Mac-keys Epic (not yet filed), which lands a Ctrl-or-Cmd
+		// modifier; this binding stays Ctrl-only until then.
+		{Key: core.KeyK, Mods: core.ModCtrl, Run: func(e *Editor) bool { e.OpenLinkDialog(); return true }},
 		{Key: core.KeyTab, Run: (*Editor).indentListItemAtCaret},
 		{Key: core.KeyTab, Mods: core.ModShift, Run: (*Editor).outdentListItemAtCaret},
 	}
+}
+
+// OnTextInput turns the Space key into markdown block shortcuts: a Space
+// completing a block trigger typed at the start of a paragraph's first
+// (non-code) leaf converts the block instead of inserting the literal
+// space. The triggers and the parents they fire under:
+//
+//   - "#" through "######" then Space: heading level 1–6; parent is the
+//     document, a blockquote, or a list item.
+//   - "-" or "*" then Space: bullet list item; parent is the document or
+//     a blockquote.
+//   - one to nine digits then "." then Space: ordered list item; parent is
+//     the document or a blockquote. A new list starts at the typed
+//     number; one joined from directly above keeps that list's start.
+//   - ">" then Space: blockquote (never joining the quote above); parent
+//     is the document or a blockquote.
+//   - "[ ]", "[x]", or "[X]" then Space: task item ("unchecked" /
+//     "checked"). The first child of a list item without a task attr takes
+//     the attr; otherwise the parent is the document or a blockquote.
+//   - "```" then an info string with no backtick, then Enter (from Keymap):
+//     code block with the trimmed info string as its language; parent is
+//     the document or a blockquote. The paragraph's whole text must be the
+//     trigger and the caret at its end.
+//   - "---" exactly, then Enter (from Keymap): thematic break followed by
+//     a new empty paragraph holding the caret; parent is the document or a
+//     blockquote. Requiring Enter lets "----" and "---x" type literally.
+//
+// Anything else — "#######" included — inserts the Space literally, and a
+// non-matching Enter falls through to the default keymap. The conversion
+// machinery lives in markdown_shortcuts.go.
+func (MarkdownFlavor) OnTextInput(e *Editor, r rune) bool {
+	return r == ' ' && e.applySpaceShortcut()
 }
 
 // blockHeaderLevelAtCaret reports the headerLevel attr (1–6) of the block

@@ -74,8 +74,13 @@ Flavors that ship with glimmer:
 - **`MarkdownFlavor`** — CommonMark + GitHub-Flavored Markdown, parsed via
   goldmark and mapped into the node tree: headings, paragraphs, nested lists,
   fenced code, blockquotes, thematic breaks, tables, task lists, strikethrough,
-  links, and images. Serialization is the inverse. A `Commands` toolbar exposes
-  bold/italic/code, H1–H3, and the two list kinds. `OnLoadImage` is the host's
+  links, and images. Serialization is the inverse. A `Commands` toolbar offers
+  the marks, the heading menu, the two list kinds, Checkbox, Quote, Code block,
+  Horizontal rule, Image and Table; the three block toggles undo themselves on
+  a second click. Typing `#`–`######`, `- `, `* `, `1. `, `> ` or `[ ] ` at
+  the start of a paragraph, or ```` ``` ```` (with an optional language) or
+  `---` followed by Enter, converts the block, and one undo or Backspace
+  returns the literal characters. `OnLoadImage` is the host's
   hook for resolving image URLs — glimmer never reads the filesystem or network
   itself.
 - **`GlimmerDocFlavor`** — Markdown plus a widget-embed sentinel `{{kind:id}}`.
@@ -116,8 +121,13 @@ keys into them.
 Built-in embeds:
 
 - **Tables** (`tableEmbedRenderer`) — a block-level grid backed by an
-  `inputs.Tree` in grid-edit mode, with add-row / add-column affordances. Cell
-  edits go through the OpLog, so they undo/redo with everything else.
+  `inputs.Tree` in grid-edit mode. Rows and columns can be inserted and
+  deleted anywhere, and the whole table can be deleted; each is one undo
+  step. These structure actions open from a right-click on any cell (the
+  header included) or Shift+F10 at the cell cursor, and are not shown in a
+  read-only editor. Alignment moves with its column. Deleting the last row or
+  column removes the table. Cell edits go through the OpLog, so they undo/redo
+  with everything else.
 - **Task checkboxes** (`CheckboxEmbedRenderer`) — an inline M3 checkbox whose
   `checked` state lives in an attr; clicking it toggles via an Op.
 - **Images** — Markdown `![]()` resolves through the flavor's `OnLoadImage`.
@@ -145,8 +155,28 @@ the host) provides them:
 - **Go to definition** — `LocalDefiner` flavors jump within the document
   (GoFlavor's offline AST resolution); flavors exposing LSP `Definition` hand
   cross-file targets to `OnGoToDefinition` so the host opens the file.
-- **Find / replace** — an in-editor Ctrl+F bar built from real `inputs.TextInput`
-  widgets, so it inherits caret motion, selection, and clipboard for free.
+- **Find / replace** — an in-editor find bar (Primary+F: Cmd+F on a Mac,
+  Ctrl+F elsewhere) built from real `inputs.TextInput` widgets, so it inherits
+  caret motion, selection, and clipboard for free. Command chords use the
+  platform primary key — Cmd on macOS, Ctrl elsewhere: find, quick fix
+  (Primary+. ), undo, redo (Primary+Y and Primary+Shift+Z), the inline
+  marks (Primary+B/I/E and Primary+Shift+X in Markdown; Primary+B/I/U in
+  rich text), and Primary+click on a link. Ctrl caret motion
+  (Ctrl+Home/End, Ctrl+Left/Right, with and without Shift) is unchanged.
+
+### macOS keys
+
+On macOS only, the editor binds the platform caret keys: Cmd+Left/Right go to
+the start/end of the visual line, Cmd+Up/Down to the top/bottom of the
+document, Option+Left/Right move by word, Option+Backspace deletes a word
+backward, and Cmd+Backspace deletes to the start of the visual line; adding
+Shift extends the selection. The standard macOS Ctrl text keys are also bound:
+Ctrl+A and Ctrl+E move to the paragraph's start and end, Ctrl+B and Ctrl+F move
+back and forward one character, Ctrl+P and Ctrl+N move up and down one line,
+Ctrl+D deletes forward, Ctrl+H deletes backward, and Ctrl+K deletes to the
+paragraph's end (joining the next block when already at the end). As in macOS,
+Cmd+Left/Right act on the visual line while Ctrl+A/Ctrl+E act on the paragraph;
+these keys are unbound off macOS.
 
 ## Toolbar and gutter
 

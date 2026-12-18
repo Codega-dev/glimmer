@@ -281,6 +281,9 @@ func TestKanbanCardSettingsReflectStoredLayout(t *testing.T) {
 	if want := map[int]bool{1: true, 2: true}; !reflect.DeepEqual(c.fields.Selected, want) {
 		t.Fatalf("Fields checked = %v, want parent and created %v", c.fields.Selected, want)
 	}
+	if tileCaption(kb, "a") == nil {
+		t.Fatal("a stored field choice does not show at Compact")
+	}
 	if c.colorBy.Value() != "parent" {
 		t.Fatalf("Colour by = %q, want parent", c.colorBy.Value())
 	}

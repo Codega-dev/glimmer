@@ -46,6 +46,7 @@ func (l *Label) SetSelectable(b bool) {
 		if !l.editing {
 			l.wireSelectionHandlers()
 		}
+		l.syncLinkRuns()
 		return
 	}
 	// Disabling selection: clear state and handlers.
@@ -62,6 +63,7 @@ func (l *Label) SetSelectable(b bool) {
 	} else {
 		l.unwireSelectionHandlers()
 	}
+	l.syncLinkRuns()
 	l.Repaint()
 }
 
@@ -70,6 +72,9 @@ func (l *Label) SetSelectable(b bool) {
 // line the non-wrapping path paints. Both are what the user actually sees, so
 // a copy never yields text that was never on screen.
 func (l *Label) selectableText() string {
+	if len(l.Runs) > 0 {
+		return l.runsText()
+	}
 	if l.wrapActive() {
 		return l.displayText()
 	}
@@ -118,13 +123,18 @@ func (l *Label) selectionRange() (int, int) {
 // caretFromAbsPoint converts an absolute screen point into a rune index in
 // selectableText, routing a wrapping label through its display lines (there is
 // no single text row to map X against) and everything else through
-// caretFromAbsX.
+// caretFromAbsX. The wrapping branch divides Y by wrapLineHeight's spaced line
+// height, so a click maps to the band the wrapped draw actually paints.
 func (l *Label) caretFromAbsPoint(absX, absY int) int {
+	if len(l.Runs) > 0 {
+		return l.caretFromAbsPointRuns(absX, absY)
+	}
 	if !l.wrapActive() {
 		return l.caretFromAbsX(absX)
 	}
 	st := l.themedStyle()
-	lineH, measure, offsets := l.lineMetrics()
+	_, measure, offsets := l.lineMetrics()
+	lineH, _ := l.wrapLineHeight()
 	if lineH <= 0 {
 		return 0
 	}
@@ -267,7 +277,12 @@ func (l *Label) drawSelectionHighlight(layer canvas.Surface, st *render.Style, v
 // overwrites OnKeyDown and OnFocus for the duration of the edit; exitEdit
 // restores them via a second call to this method.
 func (l *Label) wireSelectionHandlers() {
+	// Selection handlers now own these slots; any earlier non-Selectable
+	// link-only wrappers are superseded.
+	l.linkHandlersOwned = false
 	l.OnMouseDown = func(ev *core.MouseEvent) {
+		l.syncLinkRuns()
+		l.handleLinkMouseDown(ev)
 		// Ignore right-click, middle-click, and clicks during edit mode.
 		if ev.Button != core.MouseButtonLeft || l.editing {
 			return
@@ -301,12 +316,18 @@ func (l *Label) wireSelectionHandlers() {
 		l.Repaint()
 	}
 	l.OnMouseUp = func(ev *core.MouseEvent) {
+		l.syncLinkRuns()
 		if ev.Button == core.MouseButtonLeft {
 			l.selDragging = false
 		}
+		l.handleLinkMouseUp(ev)
 	}
 	l.OnKeyDown = func(ev *core.KeyEvent) {
-		if !ev.Modifiers.Has(core.ModCtrl) {
+		l.syncLinkRuns()
+		if l.handleLinkKey(ev) {
+			return
+		}
+		if !ev.Modifiers.Primary() {
 			return
 		}
 		switch ev.Key {
@@ -323,6 +344,8 @@ func (l *Label) wireSelectionHandlers() {
 		}
 	}
 	l.OnFocus = func(ev *core.FocusEvent) {
+		l.syncLinkRuns()
+		l.handleLinkFocus(ev)
 		if !ev.Gained {
 			// Clear selection on blur so stale highlights don't persist
 			// when the user tabs away or clicks somewhere else.

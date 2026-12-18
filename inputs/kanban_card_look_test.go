@@ -276,10 +276,14 @@ func TestKanbanTileCompact(t *testing.T) {
 		t.Fatalf("padding after compact = %+v, want the card's own %+v", got, comfy)
 	}
 
-	// The tile stays the same *Card across every card setting.
+	// The tile stays the same *Card across every card setting, and a choice
+	// shows its field at Compact.
 	kb.SetCardColorBy("parent")
-	kb.SetShownCardFields([]string{"created"})
+	kb.SetShownCardFields([]string{"parent"})
 	kb.SetCardCompact(true)
+	if c := tileCaption(kb, "a"); c == nil || c.Text != "Ticket board" {
+		t.Fatalf("compact with a choice caption = %v, want Ticket board", c)
+	}
 	kb.SetCardColorBy("")
 	if kb.tileByKey["a"] != a {
 		t.Fatal("a card setting rebuilt the tile")
@@ -287,9 +291,11 @@ func TestKanbanTileCompact(t *testing.T) {
 }
 
 // TestKanbanCompactTilesAreShorter lays the same board out comfortable and
-// compact: every tile with a caption or bar row comes out shorter.
+// compact: a tile comes out shorter even with a chosen progress field, whose
+// bar moves onto the body row.
 func TestKanbanCompactTilesAreShorter(t *testing.T) {
 	kb := lookBoard()
+	kb.SetShownCardFields([]string{"changed", "parent", "steps"})
 	layoutBoard(kb, 600, 900)
 	before := kb.tileByKey["a"].Bounds().H
 	kb.SetCardCompact(true)

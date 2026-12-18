@@ -122,22 +122,28 @@ func (RichTextFlavor) SupportsFonts() bool { return true }
 func (RichTextFlavor) Commands() []Command {
 	return []Command{
 		{
-			Label:    "Bold",
-			Icon:     theme.IconFormatBold,
-			Apply:    func(e *Editor) { e.ToggleMark("bold") },
-			IsActive: func(e *Editor) bool { return markActiveAtCaret(e, "bold") },
+			Label:        "Bold",
+			Icon:         theme.IconFormatBold,
+			ShortcutKey:  core.KeyB,
+			ShortcutMods: core.ModPrimary,
+			Apply:        func(e *Editor) { e.ToggleMark("bold") },
+			IsActive:     func(e *Editor) bool { return markActiveAtCaret(e, "bold") },
 		},
 		{
-			Label:    "Italic",
-			Icon:     theme.IconFormatItalic,
-			Apply:    func(e *Editor) { e.ToggleMark("italic") },
-			IsActive: func(e *Editor) bool { return markActiveAtCaret(e, "italic") },
+			Label:        "Italic",
+			Icon:         theme.IconFormatItalic,
+			ShortcutKey:  core.KeyI,
+			ShortcutMods: core.ModPrimary,
+			Apply:        func(e *Editor) { e.ToggleMark("italic") },
+			IsActive:     func(e *Editor) bool { return markActiveAtCaret(e, "italic") },
 		},
 		{
-			Label:    "Underline",
-			Icon:     theme.IconFormatUnderlined,
-			Apply:    func(e *Editor) { e.ToggleMark("underline") },
-			IsActive: func(e *Editor) bool { return markActiveAtCaret(e, "underline") },
+			Label:        "Underline",
+			Icon:         theme.IconFormatUnderlined,
+			ShortcutKey:  core.KeyU,
+			ShortcutMods: core.ModPrimary,
+			Apply:        func(e *Editor) { e.ToggleMark("underline") },
+			IsActive:     func(e *Editor) bool { return markActiveAtCaret(e, "underline") },
 		},
 		{Label: "H1", Apply: func(e *Editor) { e.ToggleHeader(1) }},
 		{Label: "H2", Apply: func(e *Editor) { e.ToggleHeader(2) }},
@@ -148,9 +154,9 @@ func (RichTextFlavor) Commands() []Command {
 
 func (f RichTextFlavor) Keymap() Keymap {
 	return Keymap{
-		{Key: core.KeyB, Mods: core.ModCtrl, Run: func(e *Editor) bool { e.ToggleMark("bold"); return true }},
-		{Key: core.KeyI, Mods: core.ModCtrl, Run: func(e *Editor) bool { e.ToggleMark("italic"); return true }},
-		{Key: core.KeyU, Mods: core.ModCtrl, Run: func(e *Editor) bool { e.ToggleMark("underline"); return true }},
+		{Key: core.KeyB, Mods: core.ModPrimary, Run: func(e *Editor) bool { e.ToggleMark("bold"); return true }},
+		{Key: core.KeyI, Mods: core.ModPrimary, Run: func(e *Editor) bool { e.ToggleMark("italic"); return true }},
+		{Key: core.KeyU, Mods: core.ModPrimary, Run: func(e *Editor) bool { e.ToggleMark("underline"); return true }},
 	}
 }
 

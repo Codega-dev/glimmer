@@ -12,6 +12,29 @@ default) acts as 1 rem; each style's `Rem` multiplies it, so changing the
 base rescales the whole type scale at once. Strong is emphasised text at
 Body size (Rem 0.875, weight 700): totals, and the strong part of a line.
 
+**Display roles are for display pages.** Display Large (Rem 4.0, weight 300;
+FontSize 72 at the default base, a 54 px em) is a display page's hero
+heading, used once per page. Display Medium (Rem 3.125, weight 300; FontSize
+56, a 42 px em) is for the section headings beneath it. Display Small
+(Rem 2.0, weight 500; FontSize 36, a 27 px em) is for big dashboard numbers —
+KPI figures and funnel/flow counts; choose Display Medium over Display Small
+when the text heads a section, and Display Small over Display Medium for a
+figure that stands alone as data. All three were appended after the original
+roles (Display Large then Display Medium as values 12 and 13), so every older
+role keeps its persisted enum value.
+
+**Line spacing belongs to the role.** `TextStyle.LineSpacing` is the role's
+line height as a multiple of its natural (font-metric) height — 1.0 natural,
+1.5 roomy, 0 unset. A wrapping Label lays its lines at its role's multiple:
+each line's height becomes `round(natural × LineSpacing)`, the extra room
+splitting half above the glyphs and the odd pixel below. `Inherit` reads the
+Body role; a value below 1.0 acts as 1.0 so glyphs never clip; a label
+carrying an explicit `TextAttr` keeps natural spacing; a single-line label is
+unchanged. The editor multiplies its paragraph lines by the same kind of
+multiple. A Label reads `LineSpacing`, never `LineHeight` — the wrapped
+height comes from the font metrics times the multiple, not from the role's
+`LineHeight` token.
+
 **Code has one look.** The `Code` role (`EditorTextStyles[EditorTextStyleCode]`)
 defines how code appears, for inline `code` spans and fenced code blocks alike:
 the editor reads its family, custom family, weight and colour (a zero colour

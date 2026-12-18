@@ -74,7 +74,9 @@ const (
 // adds an icon button (theme.IconClose) at the right edge of each tab;
 // clicking it publishes to SubscribeTabClose (or RemoveTab when unset). The close
 // button is a proper widget child so it carries Material 3 state-layer hover
-// behaviour and the tab label never overlaps it.
+// behaviour and the tab label never overlaps it. A pointer that cannot hover
+// (a finger) shows the × on every closable tab, since hover is what reveals
+// it otherwise; a visible badge yields the slot to the × there, as on hover.
 //
 // **invariant:** group.Len() == stack.PageCount() at all times —
 // AddTab appends one button to group and one page to stack atomically.

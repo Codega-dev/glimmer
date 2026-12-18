@@ -117,6 +117,29 @@ func (l *popupLayer) dismiss(p Popup) {
 	}
 }
 
+// Depth reports how many popups are currently registered on the layer.
+func (l *popupLayer) Depth() int {
+	return len(l.popups)
+}
+
+// DismissAbove dismisses every popup at index n or above (index 0 is the
+// outermost popup), newest first, through dismiss so each popup's OnDismiss
+// runs exactly once. n <= 0 dismisses the whole stack; n >= Depth does
+// nothing. Like DismissMissed it walks a snapshot, so callbacks that show or
+// dismiss popups themselves don't disturb the walk.
+func (l *popupLayer) DismissAbove(n int) {
+	if n <= 0 {
+		n = 0
+	}
+	if n >= len(l.popups) {
+		return
+	}
+	snapshot := append([]Popup(nil), l.popups...)
+	for i := len(snapshot) - 1; i >= n; i-- {
+		l.dismiss(snapshot[i])
+	}
+}
+
 // ShowPopup registers p on the active popup layer. The popup is
 // hit-tested before the main tree and painted after it.
 func ShowPopup(p Popup) {

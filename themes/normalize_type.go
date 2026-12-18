@@ -33,7 +33,9 @@ func normalizeTypeTokens(t theme.Tokens) theme.Tokens {
 		}
 	}
 	// MUI v2 / Material Design 2 inspired: pragmatic, flat hierarchy
-	setUIType(theme.UITextStyleDisplay, theme.TextStyle{Rem: 2.0, Weight: 500})                    // FontSize 36 (27px em), medium weight — big dashboard numbers
+	setUIType(theme.UITextStyleDisplayLarge, theme.TextStyle{Rem: 4.0, Weight: 300})               // FontSize 72 (54px em), light weight — display page hero heading
+	setUIType(theme.UITextStyleDisplayMedium, theme.TextStyle{Rem: 3.125, Weight: 300})            // FontSize 56 (42px em), light weight — display page section headings
+	setUIType(theme.UITextStyleDisplaySmall, theme.TextStyle{Rem: 2.0, Weight: 500})               // FontSize 36 (27px em), medium weight — big dashboard numbers
 	setUIType(theme.UITextStyleHeadline, theme.TextStyle{Rem: 1.5, Weight: 600})                   // FontSize 27 (≈20.25px em), bold — page titles, picker headline
 	setUIType(theme.UITextStyleTitle, theme.TextStyle{Rem: 1.125, Weight: 600})                    // FontSize 20 (≈15px em), bold
 	setUIType(theme.UITextStyleSubtitle, theme.TextStyle{Rem: 1.0})                                // FontSize 18 (≈13.5px em)
