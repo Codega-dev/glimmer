@@ -187,6 +187,8 @@ type Chart struct {
 	// drops the rest to 12%.
 	sankeyHotSeries int
 	sankeyHot       int
+	// sankeyHotNode is the hovered node of a general flow in that series, or -1.
+	sankeyHotNode int
 	// flowSelLink/flowSelPillar pin the highlight: a click sticks the
 	// hovered band or pillar and publishes FlowSelected/StageSelected so
 	// a designed page can wire it to a filtered table. -1 clears.
@@ -277,6 +279,7 @@ func NewChart(id string) *Chart {
 		crosshairCat:    -1,
 		sankeyHotSeries: -1,
 		sankeyHot:       -1,
+		sankeyHotNode:   -1,
 		flowSelLink:     -1,
 		flowSelPillar:   -1,
 	}
@@ -391,7 +394,7 @@ func (c *Chart) rebuild() {
 	c.resolved = resolveFrames(c.frames, bindArcX(c.frames, c.Layers), c.hiddenKeys)
 	// Fresh data may move every ribbon; a hovered index from the old
 	// layout would brighten a stranger until the cursor next moves.
-	c.sankeyHotSeries, c.sankeyHot = -1, -1
+	c.sankeyHotSeries, c.sankeyHot, c.sankeyHotNode = -1, -1, -1
 	if c.Colors != nil {
 		names := make([]string, 0, len(c.resolved))
 		for i := range c.resolved {
@@ -743,14 +746,17 @@ func (c *Chart) paintSeries(p painter, dotP painter, g geom, st chartPalette) {
 		// and projection with the rule above rather than inside the
 		// generic path.
 		if s.layer.Mark == MarkSankey {
-			hot := -1
+			hot, node := -1, -1
 			if c.sankeyHotSeries == i {
-				hot = c.sankeyHot
+				hot, node = c.sankeyHot, c.sankeyHotNode
 			}
 			if c.flowSelLink >= 0 {
 				hot = c.flowSelLink
 			}
-			c.paintSankeyAt(p, g, s, col, hot)
+			if c.flowSelPillar >= 0 && node < 0 {
+				node = c.flowSelPillar
+			}
+			c.paintSankeyAtNode(p, g, s, col, hot, node)
 			continue
 		}
 

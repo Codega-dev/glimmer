@@ -535,13 +535,14 @@ func (c *Chart) paintArcReadout(p painter, g geom, st chartPalette, tok theme.To
 	c.paintReadoutAt(p, g, []readoutRow{row}, "", ax, st, tok)
 }
 
-// TextSummary is the text a host gives assistive output or a caption: for an
-// arc chart "Visits: total 1,289. Direct 420 (33%), Search 315 (24%)."; "" for
+// TextSummary is the text a host gives assistive output or a caption: for a
+// general flow every node and every link by full name (see generalFlowSummary);
+// for an arc chart "Visits: total 1,289. Direct 420 (33%), Search 315 (24%)."; "" for
 // every other mark. glimmer has no accessibility API yet, so the chart only
 // produces the text.
 func (c *Chart) TextSummary() string {
 	if !c.arcOnly() {
-		return ""
+		return c.generalFlowSummary()
 	}
 	secs, total := c.arcSectors()
 	if len(secs) == 0 {

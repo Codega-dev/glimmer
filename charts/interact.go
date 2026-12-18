@@ -58,7 +58,7 @@ func (c *Chart) installInteraction() {
 			dirty = true
 		}
 		if c.sankeyHotSeries != -1 {
-			c.sankeyHotSeries, c.sankeyHot = -1, -1
+			c.sankeyHotSeries, c.sankeyHot, c.sankeyHotNode = -1, -1, -1
 			dirty = true
 		}
 		if dirty {
@@ -215,7 +215,7 @@ func bandSlotAt(g geom, px float64) int {
 // resolve topmost-first so a crossing reads as the nearer flow. The hit
 // rides centerlines, which is what makes a 1.5px trace hoverable.
 func (c *Chart) updateSankeyHot(px, py int) bool {
-	series, link := -1, -1
+	series, link, node := -1, -1, -1
 	g := c.geometry()
 	if rectValid(g.plot) && localIn(g.plot, render.Point{X: px, Y: py}) {
 		for i := range c.resolved {
@@ -227,15 +227,24 @@ func (c *Chart) updateSankeyHot(px, py int) bool {
 			if !ok {
 				continue
 			}
-			overNode := false
-			for _, r := range placed.nodes {
-				if px >= r.X && px < r.X+r.W && py >= r.Y && py < r.Y+r.H {
-					overNode = true
+			if s.sankey.general {
+				// A general flow's nodes answer the pointer too: the node
+				// lights its ribbons. Thin nodes have a grown target.
+				if n := sankeyGenNodeAt(placed, px, py); n >= 0 {
+					series, node = i, n
 					break
 				}
-			}
-			if overNode {
-				break
+			} else {
+				overNode := false
+				for _, r := range placed.nodes {
+					if px >= r.X && px < r.X+r.W && py >= r.Y && py < r.Y+r.H {
+						overNode = true
+						break
+					}
+				}
+				if overNode {
+					break
+				}
 			}
 			for li := len(placed.links) - 1; li >= 0; li-- {
 				pl := placed.links[li]
@@ -247,10 +256,10 @@ func (c *Chart) updateSankeyHot(px, py int) bool {
 			break
 		}
 	}
-	if series == c.sankeyHotSeries && link == c.sankeyHot {
+	if series == c.sankeyHotSeries && link == c.sankeyHot && node == c.sankeyHotNode {
 		return false
 	}
-	c.sankeyHotSeries, c.sankeyHot = series, link
+	c.sankeyHotSeries, c.sankeyHot, c.sankeyHotNode = series, link, node
 	return true
 }
 
@@ -270,6 +279,12 @@ func (c *Chart) flowClickAt(g geom, px, py int) bool {
 		placed, ok := sankeyPlacedFor(s, g)
 		if !ok {
 			return false
+		}
+		if s.sankey.general {
+			if ni := sankeyGenNodeAt(placed, px, py); ni >= 0 {
+				c.SelectStage(ni)
+				return true
+			}
 		}
 		for ni, r := range placed.nodes {
 			if px >= r.X && px < r.X+r.W && py >= r.Y && py < r.Y+r.H {
@@ -691,6 +706,7 @@ func (c *Chart) paintOverlay(p painter, g geom, tok theme.Tokens, st chartPalett
 	if c.dragging {
 		c.paintSelection(p, g, st, tok)
 	}
+	c.paintFlowReadout(p, g, st, tok)
 	if c.crosshairOn {
 		c.paintCrosshair(p, g, st, tok)
 	}

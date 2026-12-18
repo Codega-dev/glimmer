@@ -32,6 +32,9 @@ type sankeyPlaced struct {
 	links []sankeyPlacedLink
 	colW  float64
 	geom  sankeyGeom
+	// gen is set for a general flow: the exact extents, ribbon anchors and
+	// captions the funnel's placement has no use for.
+	gen *sankeyGenPlaced
 }
 
 // sankeyLayoutPlot reserves the legend's own row at the plot bottom: the
