@@ -10,7 +10,7 @@ import (
 func init() {
 	catalog.Register(catalog.Widget{
 		Name:        "GradientEditor",
-		Summary:     "Linear gradient editor: Start/End swatches + direction toggle + preview.",
+		Summary:     "Linear gradient editor: colour-stop rows (swatch, offset, remove) with add/remove, an angle field and direction presets, over a live preview.",
 		Category:    "inputs",
 		Constructor: "NewGradientEditor",
 		Qualifier:   "inputs",
@@ -19,7 +19,7 @@ func init() {
 		Fields: []catalog.FieldSpec{
 			{
 				Name: "Gradient", Label: "Gradient", Type: catalog.FieldString, Default: gradientEditorDefault(),
-				Doc: "The edited two-stop linear gradient.",
+				Doc: "The edited linear gradient — its stop list and angle, or the two-stop Start/End shorthand when the state is one.",
 				Get: func(w core.Widget) any { return w.(*GradientEditor).Gradient() },
 				Set: func(w core.Widget, v any) { w.(*GradientEditor).SetGradient(v.(render.Gradient)) },
 			},
@@ -28,7 +28,7 @@ func init() {
 	catalog.RegisterBuiltinVariant(catalog.Variant{
 		Base:            "GradientEditor",
 		Name:            "Default",
-		Summary:         "Start and end swatches with a direction toggle and preview; the widget has no look to vary.",
+		Summary:         "Stop rows with add/remove, angle and direction controls, and a live preview; the widget has no look to vary.",
 		InspectorFields: []string{},
 	})
 }
