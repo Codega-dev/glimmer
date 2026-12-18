@@ -96,3 +96,15 @@ func (MarkdownFlavor) completionPrefix(root Node, pos Position) (string, bool) {
 	query, _, ok := linkQueryAt(root, pos)
 	return query, ok
 }
+
+// finishCompletion turns the just-inserted literal `[text](target` into a
+// linked run so the writer emits `[text](target)`, inside completionAccept's
+// undo group so one undo restores the typed prefix.
+func (MarkdownFlavor) finishCompletion(e *Editor) {
+	caret := e.Selection.Focus
+	text, target, open, ok := linkQueryMatch(e.Doc, caret)
+	if !ok {
+		return
+	}
+	e.SetLink(Range{Anchor: open, Focus: caret}, text, target)
+}
