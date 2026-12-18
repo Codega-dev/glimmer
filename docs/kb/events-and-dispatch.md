@@ -91,9 +91,9 @@ One finger is the pointer. A touch that appears while no touch is down and no mo
 
 Each frame applies the rules in this order: the primary touch's lift or cancel first, then new touches, then moves. The frame in which the primary touch lifts reports it at its last position and delivers the left-button release there exactly as a mouse release — `OnMouseUp`, then `OnClick` / `OnDoubleClick` by the normal click rules.
 
-A cancelled touch (the source reports `Cancelled` true for that one frame) delivers `OnMouseUp` at the last position so a widget that captured the press ends its drag, but fires no `OnClick` or `OnDoubleClick` and its press is not recorded for double-click pairing. An active drag layer is aborted with `DragLayer.Cancel()` as Escape does instead of dropping, an active resize layer is ended with `Finish()`, and mouse capture is released as after any release. A cancelled touch that is not the primary changes nothing.
+A cancelled touch (the source reports `Cancelled` true for that one frame) delivers `OnMouseUp` at the last position so a widget that captured the press ends its drag, but fires no `OnClick` or `OnDoubleClick` and its press is not recorded for double-click pairing. That `OnMouseUp`, like the one a pinch sends when it takes over a delivered press, has `MouseEvent.Canceled` set: a handler that sees `Canceled` undoes any pressed state and does not act. An active drag layer is aborted with `DragLayer.Cancel()` as Escape does instead of dropping, an active resize layer is ended with `Finish()`, and mouse capture is released as after any release. A cancelled touch that is not the primary changes nothing.
 
-Every other touch — a second finger while the primary is down, or a finger still down after the primary lifts — is ignored for its whole life: it moves nothing, presses nothing, and never becomes primary. The next touch to appear after every finger is up is primary again.
+Every other touch — a second finger while the primary is down, or a finger still down after the primary lifts — is ignored for its whole life unless it starts a pinch: it moves nothing, presses nothing, and never becomes primary. The next touch to appear after every finger is up is primary again.
 
 Mouse and touch together: while the primary touch is down the mouse position and all mouse buttons are ignored, so no hover, move, press or release comes from the mouse. A mouse button that went down while the touch was down delivers neither its press nor, later, its release. A touch that appears while any mouse button is held is ignored for its whole life. The wheel and keys are unchanged; the wheel is delivered at the current pointer position.
 
@@ -108,7 +108,7 @@ A finger that goes down over or inside a scrolling widget may be a tap or a swip
 1. **Lift** before slop: a tap. The held press is delivered at the touch-down point, then the left release and click at the last position (within slop of the press) in that frame.
 2. **Cancel**: nothing is delivered and the touch ends.
 3. **Slop passed** — `max(|dx|, |dy|)` from the touch-down point exceeds `touchSlopPx()`: the dominant axis is the larger of `|dx|` and `|dy|`, with x winning a tie. If that axis has a scroller, the touch is a pan of that axis's scroller and no press is ever delivered; if not, the held press is delivered.
-4. **`TouchHoldFrames` reached** — 7 frames counted from touch-down as frame 0 (about 120 ms at 60 fps, and deliberately fixed like `TouchSlop`) without passing slop: the held press is delivered at the touch-down point. Resting this long is only an ordinary left press: there is no long-press behaviour, and a rest never opens a menu or sends a right-button press.
+4. **`TouchHoldFrames` reached** — 7 frames counted from touch-down as frame 0 (about 120 ms at 60 fps, and deliberately fixed like `TouchSlop`) without passing slop: the held press is delivered at the touch-down point. Resting this long delivers an ordinary left press; resting `LongPressFrames` is a long-press (see [Long-press](#long-press) below).
 
 A delivered held press is followed in the same frame by an `OnMouseMove` to the current finger position when it differs, and the touch continues as a pointer drag for the rest of its life. Once a press has been delivered the touch never becomes a pan, so a widget that captured the mouse on that press keeps every later move. A pan applies the whole movement since touch-down on its first pan frame, then each frame's finger delta to the chosen scroller so content follows the finger (a finger moving down by d asks `ScrollBy(0, -d)`). A frame in which the finger did not move calls no `ScrollBy`.
 
@@ -119,6 +119,26 @@ While a touch is held or panning, the touched widget still gets `OnHover` `Enter
 Two values are deliberately fixed hit-slop values (see [Theme & tokens](theme-and-tokens.md) "Deliberate exceptions"), scaled by `render.UIScale()`: `dispatch.TouchSlop = 8` logical px, the Chebyshev distance from touch-down at which a finger has passed slop, and `doubleTapRadius = 24` logical px, the touch double-click pairing radius (the mouse keeps its 5px `doubleClickRadius`; both use the same 300 ms window).
 
 Tests script touches through the input source: `ScriptInput.Touch(id, x, y)` puts finger `id` down or moves it, `Lift(id)` raises it, and `CancelTouch(id)` reports it cancelled for the current frame (the next frame removes it). Touches persist across `NextFrame` until lifted or cancelled. In `testutil.Gesture`, use the `GestureTouch`, `GestureLift` and `GestureCancel` steps with `Step.ID` naming the finger.
+
+### Long-press
+
+A resting finger opens the context menu after `dispatch.LongPressFrames = 30` frames, counted from the touch-down frame as 0 (500 ms at 60 fps, deliberately fixed and exported like `TouchSlop` and `TouchHoldFrames`). The long-press fires in frame `LongPressFrames` when the primary touch is still down, its press has been delivered (immediately, or at `TouchHoldFrames` inside a scroller), and neither the drag layer nor the resize layer is `Active()`. It fires at most once per touch.
+
+It never fires for that touch if the finger was more than `touchSlopPx()` from its touch-down point in any frame before (even if it came back), if the touch became a pan, was swallowed or inert, was cancelled, or if any other touch went down. Mouse buttons pressed during the touch are already ignored and do not affect it.
+
+Firing records the popup layer's `Depth()` when the layer implements `Depth() int` and `DismissAbove(n int)`, then bubbles `OnContextMenu` upward from the widget hit at the touch-down point exactly as a right-button release does: per-widget `Pos` in that widget's space at the current finger position, `ScreenPos` the finger, `Button = core.MouseButtonRight`, `Pointer = core.PointerTouch`, stopping at `Handled` or at mouse capture. If the bubble ends unhandled, the nearest widget from that target upward that sets `OnLongPress` is called, and no other; `OnLongPress` replaces `OnContextMenu` where there is no menu.
+
+After a long-press, the first frame the finger moves more than `touchSlopPx()` from where it was at the long-press calls the popup layer's `DismissAbove(recorded depth)` once, closing only the popups opened above the recorded depth; finger moves keep flowing as the pointer drag they already are. The lift delivers `OnMouseUp` as today (a drop when a drag is active) but fires no `OnClick` or `OnDoubleClick`, and the press is not recorded for double-click pairing. A cancel after a long-press follows the cancel rule above and leaves any menu open.
+
+Under touch, hover is unavailable (`core.HoverAvailable()` is false). A tooltip anchored to the long-pressed widget is the fallback where there is no context menu: a hover enter does not start its hover count and a focus gain does not show it while hover is unavailable, the dispatcher calls the anchor's `OnLongPress` to show it at the long-press moment, and the hover leave sent on lift hides it as usual.
+
+### Pinch
+
+A single other finger going down while the primary touch is down starts a **pinch** only where a widget handles it. In the frame the second finger goes down the dispatcher takes the hit target under the two fingers' midpoint (honoring capture and popups, as any hit test does) and walks up to the nearest widget whose `OnPinch` is set. If there is none, or a long-press already fired for this touch, or the drag layer or resize layer is `Active()`, the second finger is ignored exactly as above. Otherwise the pinch starts on that widget: a held, swallowed or inert primary never delivers its press, a panning primary ends its pan where it is with no fling, a delivered press is ended through the cancel path (one `OnMouseUp` with `Canceled`, no click, an active drag aborted), and any pending long-press is cancelled.
+
+While the pinch runs, each frame in which either finger moved delivers one `PinchEvent` (`Pointer = core.PointerTouch`) to the pinch widget, bubbling up its ancestors until `Handled` or the capture floor. `Center` is the fingers' midpoint in the receiving widget's space (set per widget as the event bubbles, like `WheelEvent.Pos`), `Scale` is this frame's finger distance over the previous frame's (1 when the previous distance is 0), and `Pan` is the midpoint's movement since the previous frame in whole pixels. A frame in which neither finger moved sends nothing. Neither finger produces an `OnMouseMove`, hover change or `ScrollBy`. A third finger is ignored.
+
+Lifting or cancelling either finger ends the pinch: nothing more is delivered for either finger, their lifts included, until every finger is up, and the next touch after that becomes primary as today. The mouse stays ignored while any finger is down, as today.
 
 ### Momentum after a swipe
 
@@ -137,6 +157,20 @@ A fling stops when:
 
 The wheel does not stop a fling.
 
+### Hover on touch
+
+`core.HoverAvailable()` answers whether the last pointer used can hover, the way CSS `(hover: hover)` answers it: true until a touch becomes the primary touch, false from that frame until the mouse is reacquired (its position moves away from its touch-start value). Package `dispatch` installs the reporter, and each dispatcher keeps its own state, so a fresh dispatcher starts with hover available; headless, with no dispatcher active, hover is available.
+
+Where hover is unavailable, every hover-only affordance has a touch path:
+
+- **Tooltips** — a hover enter does not start the hover count and a focus gain does not show it; a long-press on the anchor, where it has no context menu, shows the tooltip, and the hover leave sent on lift hides it.
+- **Tree row actions and trash** — a row's action widgets and Deletable trash show on the **selected** row instead of the hovered row; every unselected row keeps them hidden.
+- **TabView close** — every closable tab paints its ×, not only the active or hovered one.
+- **Graph and UML edge labels** — with `EdgeLabelsOnHover`, the labels of every edge touching a selected node draw in place of the hover test.
+- **Chart read-outs** — a tap pins the read-out at the tapped point, and the hover leave sent on lift does not clear it; Sankey bands were already tap-selectable.
+- **BadgeLayer outline** — a tap on a badge pins the target's outline until a later click on the layer's content clears it.
+- **Editor hover text** — a long-press at a position opens the hover popup with the HoverProvider's (and diagnostics') text; a hover leave keeps it, and the next press dismisses it.
+
 ## Focus and tab order
 
 The dispatcher owns keyboard focus. A left-click moves focus to the nearest
@@ -148,6 +182,62 @@ input, by contrast, goes only to the focused widget.
 Tab moves focus to the next `Focusable` widget in tree order, and Shift+Tab to the
 previous, both wrapping around — unless a widget consumes the Tab itself (a
 multi-line editor that wants Tab for indentation).
+
+## The primary modifier
+
+The platform's primary key is Cmd on macOS and Ctrl everywhere else, decided by
+`core.CurrentPlatform()`. On a Mac, Ctrl is left to macOS's own text keys. A
+binding names this key with `core.ModPrimary`, which is a binding-only bit:
+the dispatcher never sets it on an event, and an event is compared with a
+binding through `core.Modifiers.Matches`, never `Has(core.ModPrimary)`. Tests
+pin the platform with `core.SetPlatformForTest`; packages whose tests drive
+Ctrl chords pin `core.PlatformOther` in a `TestMain`.
+
+Cmd+Q, Cmd+W, Cmd+H, Cmd+M, Cmd+T and Cmd+N belong to macOS or the browser
+(quit, close window or tab, hide, minimise, new tab, new window), and
+Cmd+Space and Cmd+Tab belong to macOS. None of them reaches the page or the
+app, and no glimmer binding uses them.
+
+## Keyboard in the browser
+
+The browser's Ebiten keydown handler appends the event's `key` as a typed rune
+whenever it is one printable character, with no modifier check, so Ctrl+Z or
+Cmd+Z also delivers `z` through `AppendInputChars` after the key-down. The
+dispatcher therefore drops every rune of a frame whose modifiers hold
+`ModMeta`, or hold `ModCtrl` without `ModAlt`, before any reach
+`OnTextInput`; an Editor or TextInput would otherwise undo and then type `z`.
+AltGr on Windows (Ctrl+Alt) and Option on a Mac (Alt) type real characters and
+still deliver their runes, as do Shift and unmodified keys; on the desktop GLFW
+sends no character for a Cmd chord and a control character for a Ctrl chord,
+which every `OnTextInput` handler drops.
+
+macOS browsers send no keyup for a key released while Cmd is held, and Ebiten
+clears a key only on its keyup, so the key stays reported down and for the keys
+in `repeatableKeys` the repeat loop keeps sending `Repeat` key-downs after the
+user let go. The dispatcher records the non-modifier keys that go down in a
+frame whose modifiers hold `ModMeta`. On the first frame whose modifiers lack
+`ModMeta`, each recorded key that `IsKeyPressed` still reports down gets one
+`OnKeyUp`, bubbled from the key-start widget with that frame's modifiers, and
+moves to a released set that skips the repeat loop and suppresses the
+`OnKeyUp` at the source's eventual release, until the source reports the key
+released or just pressed again.
+
+The web build also lets a fixed list of browser shortcuts through: reload
+(Primary+R, Primary+Shift+R, F5), the address bar (Primary+L), zoom in
+(Primary+=, Primary+Shift+= and numpad +), zoom out (Primary+- and numpad -),
+zoom reset (Primary+0 and numpad 0), print (Primary+P), and the browser's find
+(Primary+F, Primary+G, Primary+Shift+G), where Primary is Cmd on a Mac and Ctrl
+elsewhere. Ebiten calls `preventDefault` on every key its canvas sees, so
+without this none of them would reach the browser while glimmer has focus. A
+listed chord passes only when nothing claims it: no widget on the focused
+widget's parent chain declares it through `core.ChordClaimer`, and no host
+action is bound to it. A chord holding Alt never passes, since AltGr arrives as
+Ctrl+Alt. Some chords never reach a page at all: Cmd+W, Cmd+T, Cmd+N and Cmd+Q
+on macOS, and Ctrl+W, Ctrl+T and Ctrl+N in Chrome, are taken by the browser or
+the OS first. Every other key, text input, Tab and the arrows included, stays
+with glimmer. Because a passed-through shortcut can move focus off the canvas
+and the keyup may never come, in the web build the four modifier keys are read
+from the browser's own event flags rather than Ebiten's key state.
 
 ## Action shortcuts
 

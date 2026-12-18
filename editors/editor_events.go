@@ -66,7 +66,7 @@ func (e *Editor) linkAtPoint(local render.Point) (string, bool) {
 // always in a read-only view, and while editing only when Ctrl/Cmd is held
 // (the modifier that follows the link rather than placing the caret).
 func (e *Editor) updateLinkCursor(local render.Point) {
-	follow := !e.editable || e.heldMods.Has(core.ModCtrl)
+	follow := !e.editable || e.heldMods.Primary()
 	if _, ok := e.linkAtPoint(local); ok && follow {
 		core.SetCursorShape(core.CursorShapePointer)
 		return
@@ -489,6 +489,25 @@ func (e *Editor) wireMouse() {
 
 	e.OnMouseDown = e.handleEditorMouseDown
 
+	// OnHover is explicit so the touch popup's survival is not an accident
+	// of a nil callback: the dispatcher reports a touch lift as a hover
+	// leave, and the popup opened by a long-press must stay until the next
+	// press (mouse hover is driven by OnMouseMove, so nothing changes there).
+	e.OnHover = func(ev *core.HoverEvent) {}
+
+	// A finger cannot hover, so when hover is unavailable a long-press opens
+	// the hover popup at the pressed point at once, in the same bounds-local
+	// space noteHoverCursor uses. With hover available, resting opens it.
+	e.OnLongPress = func(ev *core.MouseEvent) {
+		if core.HoverAvailable() {
+			return
+		}
+		local := render.Point{X: ev.Pos.X - e.Bounds().X, Y: ev.Pos.Y - e.Bounds().Y}
+		e.hoverPos = local
+		e.hoverHasPos = true
+		e.fireHover()
+	}
+
 	e.OnMouseUp = func(ev *core.MouseEvent) {
 		if ev.Button != core.MouseButtonLeft {
 			return
@@ -561,6 +580,12 @@ func (e *Editor) handleEditorMouseDown(ev *core.MouseEvent) {
 	if ev.Button != core.MouseButtonLeft {
 		return
 	}
+	// With hover unavailable (touch), a long-press opens the hover popup and
+	// it stays until the next press: dismiss it here. With hover available
+	// the resting-hover behavior is unchanged.
+	if !core.HoverAvailable() {
+		e.dismissHover()
+	}
 	// Translate from absolute to bounds-local coordinates.
 	local := render.Point{X: ev.Pos.X - e.Bounds().X, Y: ev.Pos.Y - e.Bounds().Y}
 	// Find bar overlays the top-right corner; clicks on it (buttons or
@@ -591,7 +616,7 @@ func (e *Editor) handleEditorMouseDown(ev *core.MouseEvent) {
 	// Ctrl+click on a symbol jumps to its declaration (same gesture as
 	// VS Code et al.). Falls through to a normal click when the flavor
 	// can't resolve the symbol.
-	if ev.Modifiers.Has(core.ModCtrl) {
+	if ev.Modifiers.Primary() {
 		if pos := e.caretFromPoint(local); !pos.IsZero() && e.gotoDefinitionAt(pos) {
 			ev.Handled = true
 			return
@@ -601,7 +626,7 @@ func (e *Editor) handleEditorMouseDown(ev *core.MouseEvent) {
 	// click navigates; while editing a click places the caret and only
 	// Ctrl/Cmd+click follows (so link text is still editable). Anchors
 	// scroll within the doc; everything else is published for the host.
-	if href, ok := e.linkAtPoint(local); ok && (!e.editable || ev.Modifiers.Has(core.ModCtrl)) {
+	if href, ok := e.linkAtPoint(local); ok && (!e.editable || ev.Modifiers.Primary()) {
 		e.activateLink(href)
 		ev.Handled = true
 		return
@@ -681,6 +706,11 @@ func (e *Editor) handleEditorMouseDown(ev *core.MouseEvent) {
 
 // applyKeymap dispatches an OnKeyDown event to flavor + default keymaps.
 func (e *Editor) applyKeymap(ev *core.KeyEvent) bool {
+	if core.CurrentPlatform() == core.PlatformMac {
+		if macEditorKeymap.Match(ev.Key, ev.Modifiers, e) {
+			return true
+		}
+	}
 	if e.Flavor != nil {
 		if e.Flavor.Keymap().Match(ev.Key, ev.Modifiers, e) {
 			return true

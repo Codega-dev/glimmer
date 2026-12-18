@@ -249,7 +249,7 @@ func NewSlider(id string) *Slider {
 		if !s.Enabled {
 			return
 		}
-		ctrl := ev.Modifiers.Has(core.ModCtrl)
+		ctrl := ev.Modifiers.Primary()
 		shift := ev.Modifiers.Has(core.ModShift)
 		// Local undo / redo before any value-mutating key: bubble
 		// when the local stack is empty so the page-level command

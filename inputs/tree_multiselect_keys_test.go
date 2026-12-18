@@ -99,6 +99,12 @@ func TestMultiKeys_ShiftWithoutAnchorFallsBack(t *testing.T) {
 func TestMultiKeys_PrimaryMovesCursorAlone(t *testing.T) {
 	gridTheme(t)
 	for _, mods := range []core.Modifiers{core.ModCtrl, core.ModMeta} {
+		restore := core.SetPlatformForTest(core.PlatformOther)
+		if mods == core.ModMeta {
+			restore()
+			restore = core.SetPlatformForTest(core.PlatformMac)
+		}
+		defer restore()
 		tt, rows := multiKindTree(t) // fresh cursor per modifier
 		tt.selectNode(rows["a"], 0)
 		ev := keyEv(core.KeyArrowDown, mods)
@@ -315,6 +321,12 @@ func TestMultiKeys_ClickSetsCursor(t *testing.T) {
 func TestMultiKeys_PrimaryASelectsAllStatic(t *testing.T) {
 	gridTheme(t)
 	for _, mods := range []core.Modifiers{core.ModCtrl, core.ModMeta} {
+		restore := core.SetPlatformForTest(core.PlatformOther)
+		if mods == core.ModMeta {
+			restore()
+			restore = core.SetPlatformForTest(core.PlatformMac)
+		}
+		defer restore()
 		tt, _ := multiKindTree(t)
 		ev := keyEv(core.KeyA, mods)
 		tt.OnKeyDown(ev)

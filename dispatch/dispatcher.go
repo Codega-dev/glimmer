@@ -43,12 +43,25 @@ var repeatableKeys = []core.Key{
 	core.KeyEnter, core.KeyTab,
 }
 
+// isModifierKey reports whether k is a modifier key itself; those never take
+// part in the Meta-held tracking, only the keys pressed alongside them do.
+func isModifierKey(k core.Key) bool {
+	switch k {
+	case core.KeyShift, core.KeyShiftLeft, core.KeyShiftRight, core.KeyControl, core.KeyAlt, core.KeyMeta:
+		return true
+	}
+	return false
+}
+
 // Dispatcher routes input events from Ebiten polling APIs to widgets.
 // It owns focus, hover, mouse-capture, and double-click bookkeeping.
 //
 // **invariant:** downTargets[btn] is non-nil only while the corresponding
 // mouse button is held; captured is non-nil only while a widget has
 // explicitly requested mouse capture via CaptureMouse.
+//
+// **invariant:** a key released on Meta's behalf gets no repeat and no
+// second OnKeyUp until the source reports it pressed again.
 type Dispatcher struct {
 	focused core.Widget
 	// captureStack is the LIFO stack of widgets that have requested mouse
@@ -70,7 +83,18 @@ type Dispatcher struct {
 	lastClicks   [3]clickRecord
 	pointer      touchPointer
 	touchPan     touchPanState
-	fling        flingState
+	longPress    longPressState
+	// longPressSuppressClick is set when a long-press fires and cleared by the
+	// next primary touchPress: the lift delivers OnMouseUp but no click or
+	// double-click and records no click for double-click pairing.
+	longPressSuppressClick bool
+	fling                  flingState
+	// metaHeldKeys holds non-modifier keys that went down while Meta was held;
+	// metaReleasedKeys holds keys already released on Meta's behalf. Browsers
+	// send no keyup for a key released while Cmd is held, so without this a
+	// key stays down in the repeat loop and never gets its release.
+	metaHeldKeys     map[core.Key]bool
+	metaReleasedKeys map[core.Key]bool
 	// Layer slots wired by mainwindow. Nil until attached — callers that
 	// fire before MainWindow is created get no-op behaviour (same as the
 	// globalDispatcher == nil guard that existed before the split).
@@ -251,6 +275,24 @@ func (d *Dispatcher) DispatchFrame(root core.Widget) {
 		d.stepFling()
 	}
 
+	if pf.secondTouchDown {
+		d.tryStartPinch(root, &pf, mods, when)
+	}
+	if pf.pinchActive || pf.pinchSuppressed {
+		if pf.pinchEvent {
+			d.dispatchPinch(&pf, when)
+		}
+		if pf.pinchAllUp {
+			d.clearHover(pf.cursor, when, core.PointerTouch)
+			core.MarkFrameDirty()
+		}
+		d.dispatchWheel(cursor, when)
+		d.dispatchKeyboard(root, mods, when)
+		d.lastCursor = cursor
+		d.cursorValid = true
+		return
+	}
+
 	if pf.touchDriven {
 		touchDown := pf.touchPress
 		classifierFrame := false
@@ -268,6 +310,7 @@ func (d *Dispatcher) DispatchFrame(root core.Widget) {
 			d.stepTouchClassifier(root, &pf, mods, when)
 			classifierFrame = true
 		}
+		d.stepLongPress(root, &pf, touchDown, mods, when)
 		// Hover enters at the touch-down point (the touched widget gets
 		// OnHover Entered), but does not follow the finger while the
 		// classifier is holding or panning.
@@ -449,6 +492,9 @@ func (d *Dispatcher) handleMouseDown(root core.Widget, btn core.MouseButton, cur
 }
 
 func (d *Dispatcher) handleMouseDownKind(root core.Widget, btn core.MouseButton, cursor render.ScreenPoint, mods core.Modifiers, when time.Time, pointer core.PointerKind) {
+	if pointer == core.PointerTouch && btn == core.MouseButtonLeft {
+		d.longPress.pressDelivered = true
+	}
 	// Click-outside-dismiss: any open popups that don't contain the
 	// cursor get closed before the rest of the dispatch sees the click.
 	// We deliberately do NOT consume the click — it still routes to its
@@ -560,6 +606,13 @@ func (d *Dispatcher) handleMouseUpKind(root core.Widget, btn core.MouseButton, c
 				break
 			}
 		}
+	}
+
+	// A long-press consumed the gesture: its lift delivered OnMouseUp above
+	// (and a drop when a drag was active) but synthesizes no click or
+	// double-click and records nothing for double-click pairing.
+	if btn == core.MouseButtonLeft && pointer == core.PointerTouch && d.longPressSuppressClick {
+		return
 	}
 
 	// Pair press + release into a click, and deliver it to the widget the user
@@ -809,19 +862,51 @@ func (d *Dispatcher) dispatchKeyboard(root core.Widget, mods core.Modifiers, whe
 	// focused-only since untargeted text input has no meaning.
 	keyUp := func(b *core.BaseWidget) func(*core.KeyEvent) { return b.OnKeyUp }
 
+	// Browsers send no keyup for a key released while Cmd is held, and Ebiten
+	// clears a key only on its keyup, so the key stays reported pressed. On
+	// the first frame without Meta, release every recorded key that is still
+	// down with one synthetic OnKeyUp bubbled from the key-start widget, and
+	// remember it so the repeat loop stops and its later real release is
+	// swallowed.
+	if mods&core.ModMeta == 0 && len(d.metaHeldKeys) > 0 {
+		if d.metaReleasedKeys == nil {
+			d.metaReleasedKeys = make(map[core.Key]bool)
+		}
+		for k := range d.metaHeldKeys {
+			if !input.IsKeyPressed(k) {
+				continue
+			}
+			d.bubbleKey(d.keyStart(root), &core.KeyEvent{ID: core.NextEventID(), Key: k, Modifiers: mods, When: when}, keyUp)
+			d.metaReleasedKeys[k] = true
+		}
+		d.metaHeldKeys = nil
+	}
+
 	pressed := input.AppendJustPressedKeys(nil)
 	if len(pressed) > 0 {
 		core.MarkFrameDirty()
 	}
 	for _, k := range pressed {
+		delete(d.metaReleasedKeys, k)
+		if mods&core.ModMeta != 0 && !isModifierKey(k) {
+			if d.metaHeldKeys == nil {
+				d.metaHeldKeys = make(map[core.Key]bool)
+			}
+			d.metaHeldKeys[k] = true
+		}
 		ev := &core.KeyEvent{ID: core.NextEventID(), Key: k, Modifiers: mods, When: when}
 		d.handleKeyDown(root, ev)
 	}
 	// Synthesize repeat events for held editing/navigation keys. Ebiten
 	// already repeats character input via AppendInputChars, but it does
 	// not auto-repeat the keys in `repeatableKeys` — so a user holding
-	// Backspace would see a single delete without this loop.
+	// Backspace would see a single delete without this loop. A key released
+	// on Meta's behalf is skipped: the browser may still report it down long
+	// after the user let go.
 	for _, k := range repeatableKeys {
+		if d.metaReleasedKeys[k] {
+			continue
+		}
 		dur := input.KeyPressDuration(k)
 		if dur <= keyRepeatInitialFrames {
 			continue
@@ -837,9 +922,22 @@ func (d *Dispatcher) dispatchKeyboard(root core.Widget, mods core.Modifiers, whe
 		core.MarkFrameDirty()
 	}
 	for _, k := range released {
+		delete(d.metaHeldKeys, k)
+		if d.metaReleasedKeys[k] {
+			delete(d.metaReleasedKeys, k)
+			continue
+		}
 		d.bubbleKey(d.keyStart(root), &core.KeyEvent{ID: core.NextEventID(), Key: k, Modifiers: mods, When: when}, keyUp)
 	}
 	chars := input.AppendInputChars(nil)
+	// Browsers append a printable event.key as a typed rune with no modifier
+	// check, so Ctrl+Z and Cmd+Z would type "z" after the shortcut ran; the
+	// desktop sends nothing for Cmd and a control character for Ctrl that
+	// OnTextInput handlers drop. AltGr (Ctrl+Alt) and Option (Alt) type real
+	// characters, so only Meta, or Ctrl without Alt, drops the frame's runes.
+	if mods&core.ModMeta != 0 || (mods&core.ModCtrl != 0 && mods&core.ModAlt == 0) {
+		chars = nil
+	}
 	if len(chars) > 0 {
 		core.MarkFrameDirty()
 	}

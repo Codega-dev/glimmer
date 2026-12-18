@@ -149,8 +149,15 @@ func (t *ToolTip) AttachTo(anchor core.Widget) {
 			prevHover(ev)
 		}
 		if ev.Entered {
-			t.hoverFrame = 0
-			t.leaveFrame = 0 // cancel any pending dismiss
+			// Touch hovers and focuses whatever it presses, but cannot hover:
+			// a hover enter must not start the hover count while hover is
+			// unavailable. The long-press callback below is the touch path.
+			if core.HoverAvailable() {
+				t.hoverFrame = 0
+				t.leaveFrame = 0 // cancel any pending dismiss
+			} else {
+				t.hoverFrame = -1
+			}
 		} else {
 			t.hoverFrame = -1
 			// Rich tooltips manage their own dismissal in updateRich (which
@@ -170,12 +177,22 @@ func (t *ToolTip) AttachTo(anchor core.Widget) {
 			return
 		}
 		if ev.Gained {
-			t.setVisible(true)
-			t.leaveFrame = 0
+			if core.HoverAvailable() {
+				t.setVisible(true)
+				t.leaveFrame = 0
+			}
 		} else if t.Variant != ToolTipRich {
 			t.scheduleHide()
 		}
 		// Rich: updateRich dismisses once the cursor leaves and focus is lost.
+	}
+	prevLongPress := bw.OnLongPress
+	bw.OnLongPress = func(ev *core.MouseEvent) {
+		if prevLongPress != nil {
+			prevLongPress(ev)
+		}
+		t.setVisible(true)
+		t.leaveFrame = 0
 	}
 }
 
