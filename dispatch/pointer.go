@@ -47,6 +47,7 @@ type touchPointer struct {
 	mousePosIgnored bool
 	hoverLost       bool
 	ignoredBtns     [3]bool
+	pinch           pinchState
 }
 
 // pointerFrame is one frame's resolved pointer state, the bridge between the
@@ -68,6 +69,17 @@ type pointerFrame struct {
 	mouseDownMask   core.MouseButtonMask
 	mouseUpMask     core.MouseButtonMask
 	droppedReleases core.MouseButtonMask
+
+	secondTouchDown bool
+	secondTouchID   int
+	secondTouchPos  render.ScreenPoint
+	pinchActive     bool
+	pinchSuppressed bool
+	pinchEvent      bool
+	pinchCenter     render.ScreenPoint
+	pinchScale      float64
+	pinchPan        render.Point
+	pinchAllUp      bool
 }
 
 // resolveFrame advances the touch-pointer state for one frame and returns the
@@ -80,6 +92,7 @@ func (p *touchPointer) resolveFrame(rawMouse render.ScreenPoint, touches []core.
 	if p.ignored == nil {
 		p.ignored = map[int]bool{}
 	}
+	wasSuppressing := p.pinch.suppressing
 
 	cur := make(map[int]core.Touch, len(touches))
 	ids := make([]int, 0, len(touches))
@@ -145,7 +158,7 @@ func (p *touchPointer) resolveFrame(rawMouse render.ScreenPoint, touches []core.
 	}
 	mouseHeld := rawDown[0] || rawDown[1] || rawDown[2]
 	if len(newIDs) > 0 {
-		if !existingDown && !p.primaryDown && !mouseHeld {
+		if !existingDown && !p.primaryDown && !mouseHeld && !p.pinch.active && !wasSuppressing {
 			pid := newIDs[0]
 			t := cur[pid]
 			p.primaryID = pid
@@ -171,6 +184,15 @@ func (p *touchPointer) resolveFrame(rawMouse render.ScreenPoint, touches []core.
 					pf.otherTouchDown = true
 				}
 			}
+			// Exactly one other touch went down while the primary is down:
+			// a candidate second finger for a pinch.
+			if p.primaryDown && len(newIDs) == 1 && !p.pinch.active && !wasSuppressing {
+				id := newIDs[0]
+				t := cur[id]
+				pf.secondTouchDown = true
+				pf.secondTouchID = id
+				pf.secondTouchPos = render.ScreenPoint{X: t.X, Y: t.Y}
+			}
 		}
 	}
 
@@ -193,9 +215,11 @@ func (p *touchPointer) resolveFrame(rawMouse render.ScreenPoint, touches []core.
 
 	// After a lift or cancel the pointer is gone until the mouse moves away
 	// from where it sat when the touch began.
-	if pf.touchRelease && !p.primaryDown {
+	primaryReleased := pf.touchRelease
+	if primaryReleased && !p.primaryDown {
 		p.mousePosIgnored = true
 	}
+	p.resolvePinch(cur, &pf)
 
 	// 4. Resolve mouse-driven or pointer-gone frames.
 	if !pf.touchDriven {

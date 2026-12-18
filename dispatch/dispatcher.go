@@ -256,6 +256,24 @@ func (d *Dispatcher) DispatchFrame(root core.Widget) {
 		d.stepFling()
 	}
 
+	if pf.secondTouchDown {
+		d.tryStartPinch(root, &pf, mods, when)
+	}
+	if pf.pinchActive || pf.pinchSuppressed {
+		if pf.pinchEvent {
+			d.dispatchPinch(&pf, when)
+		}
+		if pf.pinchAllUp {
+			d.clearHover(pf.cursor, when, core.PointerTouch)
+			core.MarkFrameDirty()
+		}
+		d.dispatchWheel(cursor, when)
+		d.dispatchKeyboard(root, mods, when)
+		d.lastCursor = cursor
+		d.cursorValid = true
+		return
+	}
+
 	if pf.touchDriven {
 		touchDown := pf.touchPress
 		classifierFrame := false
