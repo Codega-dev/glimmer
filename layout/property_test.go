@@ -283,3 +283,43 @@ func TestHorizontalLayout_MeasuredHeightCoversGrantedWidths(t *testing.T) {
 		})
 	}
 }
+
+// TestStackLayout_NaturalSizeRoundTrip: Measure then Arrange at that size must
+// keep every overlapping child inside the area and give no negative
+// dimensions, for every alignment combination.
+func TestStackLayout_NaturalSizeRoundTrip(t *testing.T) {
+	aligns := []core.StackAlign{
+		core.StackAlignStretch,
+		core.StackAlignStart,
+		core.StackAlignCenter,
+		core.StackAlignEnd,
+	}
+
+	for seed := 0; seed < seedCount; seed++ {
+		r := rand.New(rand.NewSource(int64(seed)))
+		children := randChildren(r)
+		for _, ch := range children {
+			ch.Base().SetStackAlignH(aligns[r.Intn(len(aligns))])
+			ch.Base().SetStackAlignV(aligns[r.Intn(len(aligns))])
+		}
+
+		sl := NewStackLayout()
+		natural := sl.Measure(children, render.Constraints{MaxW: 1000, MaxH: 1000})
+		area := render.Rect{X: 10, Y: 10, W: natural.W, H: natural.H}
+
+		sl.Arrange(children, area)
+
+		t.Run(fmt.Sprintf("seed%d", seed), func(t *testing.T) {
+			assertNonNegativeDimensions(t, children)
+			for _, ch := range children {
+				b := ch.Bounds()
+				if b.IsEmpty() {
+					continue
+				}
+				if b.X < area.X || b.Y < area.Y || b.Right() > area.Right() || b.Bottom() > area.Bottom() {
+					t.Errorf("child %q bounds %+v outside stack area %+v", ch.ID(), b, area)
+				}
+			}
+		})
+	}
+}
