@@ -71,9 +71,9 @@ type Label struct {
 	linkRunsActive bool
 	// linkRunsSeen remembers the Runs slice observed last sync so assigning
 	// a new slice resets the focused run.
-	linkRunsSeen    []LabelRun
-	linkRunsSeenPtr uintptr
-	linkRunsSeenLen int
+	linkRunsSeen      []LabelRun
+	linkRunsSeenFirst *LabelRun
+	linkRunsSeenLen   int
 	// linkRunsSaved records that link runs changed Focusable / SkipTabStop
 	// and the values to restore when they go away.
 	linkRunsSaved     bool

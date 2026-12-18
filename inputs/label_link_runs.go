@@ -1,8 +1,6 @@
 package inputs
 
 import (
-	"reflect"
-
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/render"
 )
@@ -54,15 +52,15 @@ func (l *Label) prevLinkRun(from int) int {
 	return -1
 }
 
-func labelRunsDataPtr(runs []LabelRun) uintptr {
+func labelRunsDataPtr(runs []LabelRun) *LabelRun {
 	if len(runs) == 0 {
-		return 0
+		return nil
 	}
-	return reflect.ValueOf(runs).Pointer()
+	return &runs[0]
 }
 
 func (l *Label) linkRunsSliceChanged() bool {
-	if labelRunsDataPtr(l.Runs) != l.linkRunsSeenPtr ||
+	if labelRunsDataPtr(l.Runs) != l.linkRunsSeenFirst ||
 		len(l.Runs) != l.linkRunsSeenLen || len(l.Runs) != len(l.linkRunsSeen) {
 		return true
 	}
@@ -75,7 +73,7 @@ func (l *Label) linkRunsSliceChanged() bool {
 }
 
 func (l *Label) recordLinkRuns() {
-	l.linkRunsSeenPtr = labelRunsDataPtr(l.Runs)
+	l.linkRunsSeenFirst = labelRunsDataPtr(l.Runs)
 	l.linkRunsSeenLen = len(l.Runs)
 	l.linkRunsSeen = append(l.linkRunsSeen[:0], l.Runs...)
 }
