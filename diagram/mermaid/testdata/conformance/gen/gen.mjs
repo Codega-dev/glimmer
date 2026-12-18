@@ -6,7 +6,7 @@
 //   npm ci && node gen.mjs
 //
 // Writes ../<kind>/<corpus dir>/<file>.json for each file Mermaid detects as
-// that kind (flowchart, state, sequence, er, class), and for each file in the kind's own corpus
+// that kind (flowchart, state, sequence, er, class, pie, xychart, sankey), and for each file in the kind's own corpus
 // directory that Mermaid rejects (the fixture then holds the error). Output is
 // deterministic.
 import { JSDOM } from 'jsdom';
@@ -74,6 +74,27 @@ const kinds = [
     dirs: [{ dir: 'wiki', all: false }, { dir: 'mermaid-12.4.1/class', all: true }],
     accept: (type) => type === 'classDiagram',
     project: (d) => projectClass(d),
+  },
+  {
+    kind: 'pie',
+    dirs: [{ dir: 'mermaid-12.4.1/pie', all: true }],
+    accept: (type) => type === 'pie',
+    project: (d) => projectPie(d),
+    config: (c) => ({ textPosition: c.pie?.textPosition ?? null, donutHole: c.pie?.donutHole ?? null, legendPosition: c.pie?.legendPosition ?? null, highlightSlice: c.pie?.highlightSlice ?? null }),
+  },
+  {
+    kind: 'xychart',
+    dirs: [{ dir: 'mermaid-12.4.1/xychart', all: true }],
+    accept: (type) => type === 'xychart',
+    project: (d) => projectXY(d),
+    config: (c) => ({ showDataLabel: c.xyChart?.showDataLabel ?? null, showDataLabelOutsideBar: c.xyChart?.showDataLabelOutsideBar ?? null, showLegend: c.xyChart?.showLegend ?? null, showTitle: c.xyChart?.showTitle ?? null }),
+  },
+  {
+    kind: 'sankey',
+    dirs: [{ dir: 'mermaid-12.4.1/sankey', all: true }],
+    accept: (type) => type === 'sankey',
+    project: (d) => projectSankey(d),
+    config: (c) => ({ showValues: c.sankey?.showValues ?? null, linkColor: c.sankey?.linkColor ?? null, nodeAlignment: c.sankey?.nodeAlignment ?? null, prefix: c.sankey?.prefix ?? null, suffix: c.sankey?.suffix ?? null, labelStyle: c.sankey?.labelStyle ?? null, nodeColors: c.sankey?.nodeColors ?? null }),
   },
 ];
 
@@ -342,8 +363,75 @@ function projectClass(d) {
   };
 }
 
+// What a pie chart's database holds: the slices in order with their values, the
+// flag and the texts. A negative value makes the database throw, so the file is
+// recorded as rejected.
+function projectPie(d) {
+  const db = d.db;
+  return {
+    ok: true,
+    type: d.type,
+    title: db.getDiagramTitle() ?? '',
+    showData: db.getShowData(),
+    accTitle: db.getAccTitle() ?? '',
+    accDescr: db.getAccDescription() ?? '',
+    sections: [...db.getSections()].map(([label, value]) => ({ label, value })),
+  };
+}
+
+// What an XY chart's database holds: the data it is going to draw, with the
+// ranges and categories it derived. An infinite bound (no data) is null.
+function projectXY(d) {
+  const db = d.db;
+  const data = db.getXYChartData();
+  const axis = (a) => (a.type === 'band'
+    ? { type: 'band', title: a.title, categories: a.categories }
+    : { type: 'linear', title: a.title, min: Number.isFinite(a.min) ? a.min : null, max: Number.isFinite(a.max) ? a.max : null });
+  return {
+    ok: true,
+    type: d.type,
+    title: db.getDiagramTitle() ?? '',
+    accTitle: db.getAccTitle() ?? '',
+    accDescr: db.getAccDescription() ?? '',
+    orientation: db.getChartConfig().chartOrientation,
+    xAxis: axis(data.xAxis),
+    yAxis: axis(data.yAxis),
+    plots: data.plots.map((p) => ({
+      type: p.type,
+      title: p.title,
+      data: p.data.map(([x, y]) => [x, y ?? null]),
+      pointLabels: p.pointLabels ?? null,
+    })),
+  };
+}
+
+// What a sankey diagram's database holds: the nodes in the order they were
+// met and the links in row order. A value that is not a number (parseFloat of
+// text with no number in it) is null.
+function projectSankey(d) {
+  const db = d.db;
+  const g = db.getGraph();
+  return {
+    ok: true,
+    type: d.type,
+    accTitle: db.getAccTitle() ?? '',
+    accDescr: db.getAccDescription() ?? '',
+    nodes: g.nodes.map((n) => n.id),
+    links: g.links.map((l) => ({ source: l.source, target: l.target, value: Number.isFinite(l.value) ? l.value : null })),
+  };
+}
+
+// The configuration Mermaid applies to a text: its front matter's `config` and
+// its init directives, merged as render() does before it draws. (render() then
+// fails under jsdom, which has no stylesheets; the configuration is set by then.)
+async function configOf(text) {
+  mermaid.mermaidAPI.reset();
+  try { await mermaid.mermaidAPI.render('cfg', text); } catch { /* expected */ }
+  return JSON.parse(JSON.stringify(mermaid.mermaidAPI.getConfig()));
+}
+
 let written = 0;
-for (const { kind, dirs, accept, project: proj } of kinds) {
+for (const { kind, dirs, accept, project: proj, config } of kinds) {
   for (const { dir, all } of dirs) {
     const src = path.join(corpus, dir);
     const out = path.join(confRoot, kind, dir);
@@ -352,9 +440,13 @@ for (const { kind, dirs, accept, project: proj } of kinds) {
       const text = fs.readFileSync(path.join(src, f), 'utf8');
       let r;
       try {
+        // A kind with options is parsed under the configuration its own text
+        // sets, since a database reads its defaults when it is cleared.
+        const cfg = config ? await configOf(text) : null;
         const d = await mermaid.mermaidAPI.getDiagramFromText(text);
         if (!accept(d.type)) continue;
         r = proj(d);
+        if (config) r.config = config(cfg);
       } catch (e) {
         if (!all) continue;
         r = { ok: false, error: String(e.message).split('\n')[0] };

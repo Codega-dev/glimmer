@@ -109,7 +109,8 @@ var kindNames = map[diagram.Kind]string{
 // Summary reads a document in one string for an assistive surface: its title,
 // accessible title and description when it has them, then its kind and, for a
 // graph, how many nodes and edges it holds ("Flowchart, 16 nodes, 21 edges"), for
-// a sequence diagram how many participants and messages.
+// a sequence diagram how many participants and messages, for a chart what it
+// plots.
 func Summary(d *diagram.Doc) string {
 	if d == nil {
 		return ""
@@ -130,9 +131,24 @@ func Summary(d *diagram.Doc) string {
 		desc = fmt.Sprintf("%s, %s, %s", name, plural(len(d.Graph.Nodes), "node"), plural(len(d.Graph.Edges), "edge"))
 	case d.Sequence != nil:
 		desc = fmt.Sprintf("%s, %s, %s", name, plural(len(d.Sequence.Participants), "participant"), plural(d.Sequence.MessageCount(), "message"))
+	case d.Pie != nil:
+		desc = fmt.Sprintf("%s, %s", name, plural(len(d.Pie.Slices), "slice"))
+	case d.XY != nil:
+		desc = fmt.Sprintf("%s, %d series, %s", name, len(d.XY.Series), plural(longestSeries(d.XY), "point"))
+	case d.Sankey != nil:
+		desc = fmt.Sprintf("%s, %s, %s", name, plural(len(d.Sankey.Nodes()), "node"), plural(len(d.Sankey.Links), "link"))
 	}
 	parts = append(parts, desc)
 	return strings.Join(parts, ". ")
+}
+
+// longestSeries is the number of values of the longest series of a chart.
+func longestSeries(x *diagram.XYChart) int {
+	n := 0
+	for _, s := range x.Series {
+		n = max(n, len(s.Points))
+	}
+	return n
 }
 
 func plural(n int, noun string) string {

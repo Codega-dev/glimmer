@@ -55,4 +55,21 @@ a `const` string of the enclosing function, and the three cases of `keywordActor
 a name are kept once per name. Seven are invalid in Mermaid 12.4.1 (`055`, `078`, `144`, `145`, `146`,
 `157`, `158`); `seqRejects` in `sequence_test.go` lists them. No input is accepted and left raw.
 
+`pie/` holds 15 distinct inputs in the order of `pie/index.tsv`: the 2 `mermaid-example` fences of
+`packages/mermaid/src/docs/syntax/pie.md` and the string arguments of `parser.parse` in
+`packages/mermaid/src/diagrams/pie/pie.spec.ts` (13 inputs). Two are invalid in Mermaid 12.4.1 (`012`,
+`014`: a negative value); `pieRejects` in `pie_test.go` lists them.
+
+`xychart/` holds 70 distinct inputs in the order of `xychart/index.tsv`: the 8 `mermaid-example` fences of
+`packages/mermaid/src/docs/syntax/xyChart.md` and the `str` inputs of
+`packages/mermaid/src/diagrams/xychart/parser/xychart.jison.spec.ts` (62 inputs, each a `str` the spec
+parses). Nineteen are invalid in Mermaid 12.4.1 (the spec lists them as errors); `xyRejects` in `xychart_test.go`
+lists each with its reason.
+
+`sankey/` holds 14 distinct inputs in the order of `sankey/index.tsv`: the 8 `mermaid-example` fences of
+`packages/mermaid/src/docs/syntax/sankey.md` and the 6 texts `packages/mermaid/src/diagrams/sankey/parser/sankey.spec.ts`
+parses: `energy.csv` (from the same folder) under `sankey-beta` and `sankey`, the two `__proto__` cases, and
+the issue #7528 sample under both headers. The spec builds each text in code (`'sankey-beta\n\n ' + data`,
+`` `${syntax}${diagram}` ``); they are written out here as they would be built. Mermaid accepts all 14.
+
 The other kinds add their own folders beside `flowchart/`.

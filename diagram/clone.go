@@ -18,16 +18,13 @@ func (d *Doc) Clone() *Doc {
 		c.Sequence = d.Sequence.clone()
 	}
 	if d.Pie != nil {
-		v := *d.Pie
-		c.Pie = &v
+		c.Pie = d.Pie.clone()
 	}
 	if d.XY != nil {
-		v := *d.XY
-		c.XY = &v
+		c.XY = d.XY.clone()
 	}
 	if d.Sankey != nil {
-		v := *d.Sankey
-		c.Sankey = &v
+		c.Sankey = d.Sankey.clone()
 	}
 	if d.Gantt != nil {
 		v := *d.Gantt

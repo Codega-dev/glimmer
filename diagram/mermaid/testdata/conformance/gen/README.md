@@ -155,3 +155,32 @@ told apart. `TestConformance_Class` normalises, and does not count as difference
 - **Style declarations.** A `classDef` entry with no property name (`pill :#f9f`) is dropped
   by the model, which keeps `prop:value` pairs.
 - **Accessibility text.** A line break in `accDescr` takes the white space after it.
+
+## Pie, XY chart and sankey fixtures
+
+`../pie/mermaid-12.4.1/pie/`, `../xychart/mermaid-12.4.1/xychart/` and
+`../sankey/mermaid-12.4.1/sankey/` hold all 15, 70 and 14 files of the corpus (2, 19 and 0 rejected
+by Mermaid: `{"ok": false, ...}`; the reader keeps a raw statement for each). The pie fixture holds
+the title, the flag, the accessibility texts and the slices in order; the XY chart's holds what
+`getXYChartData()` returns (both axes with the ranges and categories the database derived, every plot
+with its `[x, y]` data and its point labels) and the orientation as the database holds it; the
+sankey's holds the nodes in the order they were met and the links, a value that `parseFloat` could
+not read as `null`.
+
+Each also holds `config`, the options Mermaid's configuration gives the renderer for that text, which
+the other kinds do not need. The script calls `render()` first for these kinds (it fails under jsdom,
+which has no stylesheets, but only after it has merged the front matter's `config:` and the init
+directives into the configuration) and parses under that configuration, since a database reads its
+defaults when it is cleared. `TestConformance_Pie`, `_XYChart` and `_Sankey` compare the model's
+settings with it, a default counting as a match for an option the document did not set, and do not
+count as differences:
+
+- **The title in front matter.** The database gets it from `render()` only; a document with one is
+  compared on everything but its title.
+- **Label text and entity codes.** As for the flowchart: both sides are compared after unescaping.
+- **Sankey rows with no number.** The database keeps a link whose value is `NaN`; the model holds no
+  such link, the row is a raw statement, and the node list is compared without the names only that
+  row used.
+- **Empty `accDescr { }` in an XY chart.** Accepted and ignored by Mermaid, a raw statement here.
+- **A second slice with a label the pie already has.** Ignored by Mermaid, raw here (no file of the
+  corpus has one; `TestPieRead_RawStatements` does).

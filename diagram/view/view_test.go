@@ -87,12 +87,19 @@ func TestBuild(t *testing.T) {
 // undrawnSamples is a body for every kind the Mermaid codec reads that the view
 // has no drawing for; a kind that gets a drawing leaves the check, and a kind
 // that gets a reader needs a sample here.
-var undrawnSamples = map[diagram.Kind]string{}
+var undrawnSamples = map[diagram.Kind]string{
+	diagram.KindPie:     "pie\n    \"Dogs\" : 386\n    \"Cats\" : 85\n",
+	diagram.KindXYChart: "xychart\n    x-axis [jan, feb]\n    bar [1, 2]\n    line [2, 3]\n",
+	diagram.KindSankey:  "sankey\nA,B,1\n",
+}
 
 // undrawnSummary is what the summary of a sample says it holds, for the kinds
-// that are not a graph; the rest hold two nodes and one edge. A kind with no
-// graph payload that is undrawn needs its line here.
-var undrawnSummary = map[diagram.Kind]string{}
+// that are not a graph; the rest hold two nodes and one edge.
+var undrawnSummary = map[diagram.Kind]string{
+	diagram.KindPie:     "2 slices",
+	diagram.KindXYChart: "2 series, 2 points",
+	diagram.KindSankey:  "2 nodes, 1 link",
+}
 
 // TestBuild_ReadButUndrawnKinds: a kind the codec reads and the view does not
 // draw is not drawn: Draws says so, so a host shows the source, and Build gives

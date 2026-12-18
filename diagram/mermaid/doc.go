@@ -81,6 +81,12 @@
 // id are the Group of what they hold; docs/kb/diagrams/sequence.md has the refs
 // and the model.
 //
+// The chart kinds are line-based and have no groups. The pie diagram's statement kinds are
+// header, title, accTitle, accDescr and slice; the XY chart's are header, title, accTitle,
+// accDescr, xaxis, yaxis and series; the sankey diagram's are header and link. A `;` with no
+// statement before it is a comment. docs/kb/diagrams/charts.md has the refs and the models.
+// The XY chart's lexer is a jison rule table (xychart_lex.go) in the same scanner.
+//
 // A statement's Group is the subgraph whose body holds it; a subgraph-end
 // line counts as inside its own body. An id that is also a subgraph's is the
 // group: its refs say group:ID.

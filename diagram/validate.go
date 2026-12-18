@@ -53,6 +53,15 @@ func (d *Doc) Validate() error {
 	if d.Sequence != nil {
 		errs = append(errs, d.Sequence.validate()...)
 	}
+	if d.Pie != nil {
+		errs = append(errs, d.Pie.validate()...)
+	}
+	if d.XY != nil {
+		errs = append(errs, d.XY.validate()...)
+	}
+	if d.Sankey != nil {
+		errs = append(errs, d.Sankey.validate()...)
+	}
 
 	if len(d.ClassOrder) != len(d.Classes) {
 		add("ClassOrder has %d names, Classes has %d", len(d.ClassOrder), len(d.Classes))

@@ -1,0 +1,45 @@
+{
+ "ok": true,
+ "type": "xychart",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "This is a description",
+ "orientation": "vertical",
+ "xAxis": {
+  "type": "band",
+  "title": "",
+  "categories": [
+   "Q1",
+   "Q2"
+  ]
+ },
+ "yAxis": {
+  "type": "linear",
+  "title": "",
+  "min": 1,
+  "max": 2
+ },
+ "plots": [
+  {
+   "type": "line",
+   "title": "",
+   "data": [
+    [
+     "Q1",
+     1
+    ],
+    [
+     "Q2",
+     2
+    ]
+   ],
+   "pointLabels": null
+  }
+ ],
+ "config": {
+  "showDataLabel": false,
+  "showDataLabelOutsideBar": false,
+  "showLegend": true,
+  "showTitle": true
+ }
+}

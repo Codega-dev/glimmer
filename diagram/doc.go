@@ -18,6 +18,9 @@
 // **invariant:** Doc.Clone shares no mutable memory with its receiver.
 // **invariant:** a colour parsed from content is held as a theme.ColorValue
 // literal built from data; this package declares no constant colour.
+// **invariant:** the chart payloads (Pie, XYChart, Sankey) hold what a text wrote, a number
+// beside the text it was written as; what a renderer derives (an XY chart's missing ranges and
+// x values) comes from XYChart.Resolve and is never stored in the written fields.
 // **invariant:** the codec registry hands out copies; writing through what
 // All returns never changes the registry.
 package diagram

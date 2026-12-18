@@ -1,0 +1,24 @@
+{
+ "ok": true,
+ "type": "pie",
+ "title": "",
+ "showData": true,
+ "accTitle": "",
+ "accDescr": "",
+ "sections": [
+  {
+   "label": "ash",
+   "value": 60
+  },
+  {
+   "label": "bat",
+   "value": 40
+  }
+ ],
+ "config": {
+  "textPosition": 0.75,
+  "donutHole": 0,
+  "legendPosition": "right",
+  "highlightSlice": ""
+ }
+}

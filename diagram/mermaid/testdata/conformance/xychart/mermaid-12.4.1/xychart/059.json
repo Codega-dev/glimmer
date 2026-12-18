@@ -1,0 +1,108 @@
+{
+ "ok": true,
+ "type": "xychart",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "orientation": "vertical",
+ "xAxis": {
+  "type": "linear",
+  "title": "xAxisName",
+  "min": 1,
+  "max": 3
+ },
+ "yAxis": {
+  "type": "linear",
+  "title": "yAxisName",
+  "min": 11,
+  "max": 99
+ },
+ "plots": [
+  {
+   "type": "bar",
+   "title": "barTitle1",
+   "data": [
+    [
+     "1",
+     23
+    ],
+    [
+     "2",
+     45
+    ],
+    [
+     "3",
+     56.6
+    ]
+   ],
+   "pointLabels": null
+  },
+  {
+   "type": "line",
+   "title": "lineTitle1",
+   "data": [
+    [
+     "1",
+     11
+    ],
+    [
+     "1.6666666666666665",
+     45.5
+    ],
+    [
+     "2.333333333333333",
+     67
+    ],
+    [
+     "3",
+     23
+    ]
+   ],
+   "pointLabels": null
+  },
+  {
+   "type": "bar",
+   "title": "barTitle2",
+   "data": [
+    [
+     "1",
+     13
+    ],
+    [
+     "2",
+     42
+    ],
+    [
+     "3",
+     56.89
+    ]
+   ],
+   "pointLabels": null
+  },
+  {
+   "type": "line",
+   "title": "lineTitle2",
+   "data": [
+    [
+     "1",
+     45
+    ],
+    [
+     "2",
+     99
+    ],
+    [
+     "3",
+     12
+    ]
+   ],
+   "pointLabels": null
+  }
+ ],
+ "config": {
+  "showDataLabel": false,
+  "showDataLabelOutsideBar": false,
+  "showLegend": true,
+  "showTitle": true
+ }
+}

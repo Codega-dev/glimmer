@@ -45,7 +45,9 @@ A group nests through `Parent` and has a `GroupRole`.
 of items (messages, notes, activations, autonumbers, create and destroy, and fragments that
 hold their own items); it is deep-copied by `Doc.Clone` and checked by `Doc.Validate`.
 
-The payloads are filled in as each kind arrives. `EntityData` is the first with
+The payloads are filled in as each kind arrives. The chart payloads (`Pie`, `XYChart`,
+`Sankey`) hold what the text wrote, with the number text beside each value and derived
+ranges worked out by `XYChart.Resolve`. `EntityData` is the first with
 content: an entity's attributes (`EntityAttribute`: type, name, keys, comment), in
 the order the source gives them. The entity relationship cardinalities are
 `Marker`s (`MarkerOne`, `MarkerZeroOrOne`, `MarkerOneOrMore`, `MarkerZeroOrMore`
@@ -157,6 +159,9 @@ may change. A duplicate name panics at start-up.
   identifying and non-identifying lines, subgraphs and colours.
 - [Class diagrams in the Mermaid codec](class.md): the class reader and writer, the model
   mapping and the statements left raw.
+- [Pie, XY and sankey charts in the Mermaid codec](charts.md): the three chart readers and
+  writers, what each model holds, the options read from front matter and directives, and the
+  statements left raw.
 - [The class view](class-view.md): how a class diagram is drawn: boxes with
   stereotypes, members and generics, every relation end, namespaces as packages,
   notes, lollipops, colours and links.

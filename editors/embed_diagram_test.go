@@ -249,7 +249,11 @@ func TestDiagramEmbed_Unsupported(t *testing.T) {
 
 // undrawnBodies is a body for every kind the Mermaid codec reads that the view
 // has no drawing for yet; see TestDiagramEmbed_ReadButUndrawnKindsShowSource.
-var undrawnBodies = map[diagram.Kind]string{}
+var undrawnBodies = map[diagram.Kind]string{
+	diagram.KindPie:     "pie\n    \"Dogs\" : 386\n    \"Cats\" : 85\n",
+	diagram.KindXYChart: "xychart\n    x-axis [jan, feb]\n    bar [1, 2]\n    line [2, 3]\n",
+	diagram.KindSankey:  "sankey\nA,B,1\n",
+}
 
 // A kind the codec reads but the view does not draw is shown as source, with
 // the note, exactly as a kind with no reader is: the embed asks the view whether

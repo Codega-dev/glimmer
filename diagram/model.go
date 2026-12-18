@@ -302,14 +302,5 @@ type MindData struct{}
 // of a nested block, and space blocks. Fields arrive with the block step.
 type BlockData struct{}
 
-// Pie is the pie-chart payload. Fields arrive with the pie step.
-type Pie struct{}
-
-// XYChart is the xychart payload. Fields arrive with the xychart step.
-type XYChart struct{}
-
-// Sankey is the sankey payload. Fields arrive with the sankey step.
-type Sankey struct{}
-
 // Gantt is the gantt payload. Fields arrive with the gantt step.
 type Gantt struct{}
