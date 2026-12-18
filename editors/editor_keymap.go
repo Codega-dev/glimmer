@@ -307,6 +307,91 @@ func splitOnNewline(s string) []string {
 
 // macEditorKeymap holds bindings that are active only on macOS. It is
 // consulted by key dispatch and ClaimsChord solely when
-// core.CurrentPlatform() == core.PlatformMac. It starts empty; the
-// mac-caret task fills it with Mac-only Ctrl chords.
-var macEditorKeymap = Keymap{}
+// core.CurrentPlatform() == core.PlatformMac, so Mac-only chords stay
+// unbound on other platforms.
+var macEditorKeymap = Keymap{
+	{Key: core.KeyArrowLeft, Mods: core.ModMeta, Run: func(e *Editor) bool {
+		if core.CurrentPlatform() != core.PlatformMac {
+			return false
+		}
+		e.moveAndCollapse(e.lineBoundary(e.Selection.Focus, false))
+		return true
+	}},
+	{Key: core.KeyArrowLeft, Mods: core.ModMeta | core.ModShift, Run: func(e *Editor) bool {
+		if core.CurrentPlatform() != core.PlatformMac {
+			return false
+		}
+		e.extendFocus(e.lineBoundary(e.Selection.Focus, false))
+		return true
+	}},
+	{Key: core.KeyArrowRight, Mods: core.ModMeta, Run: func(e *Editor) bool {
+		if core.CurrentPlatform() != core.PlatformMac {
+			return false
+		}
+		e.moveAndCollapse(e.lineBoundary(e.Selection.Focus, true))
+		return true
+	}},
+	{Key: core.KeyArrowRight, Mods: core.ModMeta | core.ModShift, Run: func(e *Editor) bool {
+		if core.CurrentPlatform() != core.PlatformMac {
+			return false
+		}
+		e.extendFocus(e.lineBoundary(e.Selection.Focus, true))
+		return true
+	}},
+	{Key: core.KeyArrowUp, Mods: core.ModMeta, Run: func(e *Editor) bool {
+		if core.CurrentPlatform() != core.PlatformMac {
+			return false
+		}
+		e.moveAndCollapse(FirstPosition(e.Doc))
+		return true
+	}},
+	{Key: core.KeyArrowUp, Mods: core.ModMeta | core.ModShift, Run: func(e *Editor) bool {
+		if core.CurrentPlatform() != core.PlatformMac {
+			return false
+		}
+		e.extendFocus(FirstPosition(e.Doc))
+		return true
+	}},
+	{Key: core.KeyArrowDown, Mods: core.ModMeta, Run: func(e *Editor) bool {
+		if core.CurrentPlatform() != core.PlatformMac {
+			return false
+		}
+		e.moveAndCollapse(LastPosition(e.Doc))
+		return true
+	}},
+	{Key: core.KeyArrowDown, Mods: core.ModMeta | core.ModShift, Run: func(e *Editor) bool {
+		if core.CurrentPlatform() != core.PlatformMac {
+			return false
+		}
+		e.extendFocus(LastPosition(e.Doc))
+		return true
+	}},
+	{Key: core.KeyArrowLeft, Mods: core.ModAlt, Run: func(e *Editor) bool {
+		if core.CurrentPlatform() != core.PlatformMac {
+			return false
+		}
+		e.moveAndCollapse(e.wordBoundary(e.Selection.Focus, false))
+		return true
+	}},
+	{Key: core.KeyArrowLeft, Mods: core.ModAlt | core.ModShift, Run: func(e *Editor) bool {
+		if core.CurrentPlatform() != core.PlatformMac {
+			return false
+		}
+		e.extendFocus(e.wordBoundary(e.Selection.Focus, false))
+		return true
+	}},
+	{Key: core.KeyArrowRight, Mods: core.ModAlt, Run: func(e *Editor) bool {
+		if core.CurrentPlatform() != core.PlatformMac {
+			return false
+		}
+		e.moveAndCollapse(e.wordBoundary(e.Selection.Focus, true))
+		return true
+	}},
+	{Key: core.KeyArrowRight, Mods: core.ModAlt | core.ModShift, Run: func(e *Editor) bool {
+		if core.CurrentPlatform() != core.PlatformMac {
+			return false
+		}
+		e.extendFocus(e.wordBoundary(e.Selection.Focus, true))
+		return true
+	}},
+}
