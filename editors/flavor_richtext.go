@@ -148,9 +148,9 @@ func (RichTextFlavor) Commands() []Command {
 
 func (f RichTextFlavor) Keymap() Keymap {
 	return Keymap{
-		{Key: core.KeyB, Mods: core.ModCtrl, Run: func(e *Editor) bool { e.ToggleMark("bold"); return true }},
-		{Key: core.KeyI, Mods: core.ModCtrl, Run: func(e *Editor) bool { e.ToggleMark("italic"); return true }},
-		{Key: core.KeyU, Mods: core.ModCtrl, Run: func(e *Editor) bool { e.ToggleMark("underline"); return true }},
+		{Key: core.KeyB, Mods: core.ModPrimary, Run: func(e *Editor) bool { e.ToggleMark("bold"); return true }},
+		{Key: core.KeyI, Mods: core.ModPrimary, Run: func(e *Editor) bool { e.ToggleMark("italic"); return true }},
+		{Key: core.KeyU, Mods: core.ModPrimary, Run: func(e *Editor) bool { e.ToggleMark("underline"); return true }},
 	}
 }
 
