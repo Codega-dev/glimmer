@@ -89,3 +89,10 @@ func (f MarkdownFlavor) Complete(ctx context.Context, root Node, pos Position) [
 	}
 	return items
 }
+
+// completionPrefix satisfies prefixCompleter with the link destination typed
+// so far; an empty destination right after `](` is a valid trigger.
+func (MarkdownFlavor) completionPrefix(root Node, pos Position) (string, bool) {
+	query, _, ok := linkQueryAt(root, pos)
+	return query, ok
+}
