@@ -86,6 +86,17 @@ bound whether or not its action would run now, and `HandleKey(ev, from)` runs
 the bound action with no arguments when it resolves from `from` and has no
 required parameter, reporting whether it did.
 
+## Display
+
+`Chord.String()` is `core.ChordText(c.Key, c.Mods)`, so a chord reads the way
+the platform's own keyboard reads: on macOS the modifiers are written as
+symbols in ⌃⌥⇧⌘ order with no separators (⇧⌘S), and elsewhere as words joined
+with `+` (`Ctrl+Shift+S`). The text follows `core.CurrentPlatform()`, so menus
+opened with `SetActions` and the command palette's chord hints show the same
+spelling the shortcut actually fires on — glimmer holds no table of its own.
+A `core.ModPrimary` binding is spelled with the platform's primary key, never
+with both spellings side by side.
+
 ## Threading
 
 The registry is used on the UI goroutine only. `Run` is called there and
