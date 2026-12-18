@@ -511,3 +511,217 @@ func TestKanbanTileLabelChipsKeepNaturalWidth(t *testing.T) {
 		}
 	}
 }
+
+// TestKanbanCompactShowsChosenFields pins step 1: at Compact a field choice
+// shows its text in the caption and its progress on the body row, while no
+// choice shows neither.
+func TestKanbanCompactShowsChosenFields(t *testing.T) {
+	kb := fieldsBoard()
+	kb.SetCardCompact(true)
+	a := kb.tileByKey["a"]
+	if tileCaption(kb, "a") != nil {
+		t.Fatal("compact with no choice shows the caption")
+	}
+	if core.FindByID(a, "kb.bar.a.steps") != nil {
+		t.Fatal("compact with no choice shows progress")
+	}
+
+	kb.SetShownCardFields([]string{"changed", "steps"})
+	if cap := tileCaption(kb, "a"); cap == nil || cap.Text != "12m" {
+		t.Fatalf("caption = %v, want the chosen text value 12m", cap)
+	}
+	row, ok := core.FindByID(a, "kb.row.a").(*Container)
+	if !ok {
+		t.Fatal("no body row kb.row.a")
+	}
+	bar := core.FindByID(a, "kb.bar.a.steps")
+	if bar == nil {
+		t.Fatal("compact with a choice shows no progress")
+	}
+	found := false
+	for _, ch := range row.Children() {
+		if ch == bar {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("kb.bar.a.steps is not a child of kb.row.a")
+	}
+}
+
+// TestKanbanCompactChoiceRewritesKeptTile pins the Step 1 rewrite rule:
+// choosing exactly the vocabulary's default fields changes what a Compact
+// tile draws even though its projected values are unchanged, and the tile
+// stays the same *Card.
+func TestKanbanCompactChoiceRewritesKeptTile(t *testing.T) {
+	kb := fieldsBoard()
+	kb.SetCardCompact(true)
+	a := kb.tileByKey["a"]
+	if tileCaption(kb, "a") != nil {
+		t.Fatal("compact with no choice shows the caption")
+	}
+	kb.SetShownCardFields([]string{"changed", "parent", "steps"})
+	if kb.tileByKey["a"] != a {
+		t.Fatal("choosing fields rebuilt the tile")
+	}
+	if cap := tileCaption(kb, "a"); cap == nil || cap.Text != "12m · Ticket board" {
+		t.Fatalf("caption after choosing the default fields = %v", cap)
+	}
+	if core.FindByID(a, "kb.bar.a.steps") == nil {
+		t.Fatal("progress did not appear under the choice")
+	}
+	kb.showLayout(KanbanLayout{Lanes: kb.columns, Card: KanbanCardLayout{Compact: true}})
+	if kb.tileByKey["a"] != a {
+		t.Fatal("dropping the choice rebuilt the tile")
+	}
+	if tileCaption(kb, "a") != nil || core.FindByID(a, "kb.bar.a.steps") != nil {
+		t.Fatal("dropping the choice left its fields showing")
+	}
+}
+
+// TestKanbanCompactProgressAddsNoRow pins step 2's row count: a shown
+// progress value is a child of the body row at Compact (one body child) and a
+// row under it at Comfortable (two).
+func TestKanbanCompactProgressAddsNoRow(t *testing.T) {
+	kb := fieldsBoard()
+	kb.SetShownCardFields([]string{"steps"})
+	a := kb.tileByKey["a"]
+	if got := len(a.Body().Children()); got != 2 {
+		t.Fatalf("comfortable body children = %d, want the body row and the bar row", got)
+	}
+	kb.SetCardCompact(true)
+	if kb.tileByKey["a"] != a {
+		t.Fatal("compact rebuilt the tile")
+	}
+	kids := a.Body().Children()
+	if len(kids) != 1 {
+		t.Fatalf("compact body children = %d, want one body row", len(kids))
+	}
+	row, ok := kids[0].(*Container)
+	if !ok || row.Base().ID() != "kb.row.a" {
+		t.Fatalf("compact body child = %v, want kb.row.a", kids[0])
+	}
+	if core.FindByID(row, "kb.bar.a.steps") == nil {
+		t.Fatal("progress is not on the body row")
+	}
+}
+
+// TestKanbanTileShortLabelOutlastsCaption pins step 3's order: the caption
+// gives way before a short label chip.
+func TestKanbanTileShortLabelOutlastsCaption(t *testing.T) {
+	kb := boardWithLanes(6)
+	kb.SetCardFields(fieldVocabulary())
+	longCaption := strings.Repeat("long caption ", 10)
+	kb.SetCards([]KanbanCard{{Key: "a", Column: "c0", Title: "A", Badge: "Open",
+		Labels: []string{"ui"}, Assignees: []string{"Ada Lovelace"},
+		Values: []KanbanCardValue{{Key: "changed", Text: longCaption}}}})
+	layoutBoard(kb, 600, 400)
+	s := canvas.NewCPUSurface(600, 400)
+	kb.Draw(s)
+	if got, want := kb.laneByKey["c0"].Bounds().W, theme.Active().Tokens.Space(kanbanLaneMinWidthUnits); got != want {
+		t.Fatalf("lane width = %d, want the minimum %d", got, want)
+	}
+	chip, ok := core.FindByID(kb, "kb.chip.a.0").(*Chip)
+	if !ok {
+		t.Fatal("no label chip kb.chip.a.0")
+	}
+	if chip.Label.overflow.droppedNow() {
+		t.Fatalf("short label chip %q was shortened", chip.Label.Text)
+	}
+	caption := tileCaption(kb, "a")
+	if caption == nil {
+		t.Fatal("no caption")
+	}
+	if !caption.overflow.droppedNow() {
+		t.Fatalf("caption %q was not shortened", caption.Text)
+	}
+}
+
+// TestKanbanCompactProgressDropsBarFirst pins step 3 (b) and the never-shrink
+// rule at Compact: at the lane minimum the bar is left out while the badge,
+// the progress text and both avatars stay whole and inside the tile; a wide
+// lane draws the bar.
+func TestKanbanCompactProgressDropsBarFirst(t *testing.T) {
+	kb := boardWithLanes(6)
+	kb.SetCardFields(fieldVocabulary())
+	kb.SetShownCardFields([]string{"steps"})
+	kb.SetCardCompact(true)
+	kb.SetCards([]KanbanCard{{Key: "a", Column: "c0", Title: "A", Badge: "Needs review",
+		Assignees: []string{"Ada Lovelace", "Grace Hopper"},
+		Values:    []KanbanCardValue{{Key: "steps", Text: "3 of 7", Progress: 3.0 / 7, HasProgress: true}}}})
+	layoutBoard(kb, 600, 400)
+	s := canvas.NewCPUSurface(600, 400)
+	kb.Draw(s)
+
+	if got, want := kb.laneByKey["c0"].Bounds().W, theme.Active().Tokens.Space(kanbanLaneMinWidthUnits); got != want {
+		t.Fatalf("lane width = %d, want the minimum %d", got, want)
+	}
+	tile := kb.tileByKey["a"]
+	badge, ok := core.FindByID(kb, "kb.badge.a").(*Chip)
+	if !ok {
+		t.Fatal("no badge chip kb.badge.a")
+	}
+	if natural := badge.Measure(render.Constraints{}).W; badge.Bounds().W < natural {
+		t.Errorf("badge width %d < natural %d", badge.Bounds().W, natural)
+	}
+	txt, ok := core.FindByID(kb, "kb.progresstext.a.steps").(*Label)
+	if !ok || txt.Text != "3 of 7" {
+		t.Fatalf("progress text = %v, want 3 of 7", txt)
+	}
+	if natural := txt.Measure(render.Constraints{}).W; txt.Bounds().W < natural {
+		t.Errorf("progress text width %d < natural %d", txt.Bounds().W, natural)
+	}
+	bar := core.FindByID(kb, "kb.progress.a.steps")
+	if bar == nil {
+		t.Fatal("no progress bar kb.progress.a.steps")
+	}
+	if w := bar.Base().Bounds().W; w >= theme.Active().Tokens.Space(8) {
+		t.Errorf("bar width = %d at the lane minimum, want it left out", w)
+	}
+	tb := tile.Bounds()
+	for _, id := range []string{"kb.av.a.0", "kb.av.a.1"} {
+		av := core.FindByID(kb, id)
+		if av == nil {
+			t.Fatalf("%s not found", id)
+		}
+		if b := av.Base().Bounds(); b.X < tb.X || b.Right() > tb.Right() || b.Y < tb.Y || b.Bottom() > tb.Bottom() {
+			t.Errorf("%s %v outside tile %v", id, b, tb)
+		}
+	}
+
+	layoutBoard(kb, 2000, 400)
+	s = canvas.NewCPUSurface(2000, 400)
+	kb.Draw(s)
+	bar = core.FindByID(kb, "kb.progress.a.steps")
+	if bar == nil {
+		t.Fatal("no progress bar in the wide lane")
+	}
+	if w := bar.Base().Bounds().W; w < theme.Active().Tokens.Space(8) {
+		t.Errorf("bar width = %d in a wide lane, want it drawn", w)
+	}
+}
+
+// TestKanbanTileLongestLabelGivesWayFirst pins step 3 (c): with a short and a
+// very long label, the long one shortens while the short one keeps its text.
+func TestKanbanTileLongestLabelGivesWayFirst(t *testing.T) {
+	kb := boardWithLanes(6)
+	short, long := "ui", strings.Repeat("verbose ", 8)
+	kb.SetCards([]KanbanCard{{Key: "a", Column: "c0", Title: "A", Labels: []string{short, long}}})
+	layoutBoard(kb, 600, 400)
+	s := canvas.NewCPUSurface(600, 400)
+	kb.Draw(s)
+	sc, ok := core.FindByID(kb, "kb.chip.a.0").(*Chip)
+	if !ok {
+		t.Fatal("no short chip kb.chip.a.0")
+	}
+	lc, ok := core.FindByID(kb, "kb.chip.a.1").(*Chip)
+	if !ok {
+		t.Fatal("no long chip kb.chip.a.1")
+	}
+	if sc.Label.overflow.droppedNow() {
+		t.Fatalf("short label %q was shortened", sc.Label.Text)
+	}
+	if !lc.Label.overflow.droppedNow() {
+		t.Fatalf("long label %q was not shortened", lc.Label.Text)
+	}
+}

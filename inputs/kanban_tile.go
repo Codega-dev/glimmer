@@ -103,23 +103,28 @@ func (kb *Kanban) fillTile(tile *Card, prev, card KanbanCard) {
 }
 
 // kanbanTileLook is what the card settings decide for one tile: the values
-// it shows, its stripe colour (striped false for none) and the density.
+// it shows, its stripe colour (striped false for none), the density and
+// whether the person has made a field choice (a compact tile draws its
+// fields only while they have).
 type kanbanTileLook struct {
 	vals    []kanbanShownValue
 	stripe  theme.ColorValue
 	striped bool
 	compact bool
+	chosen  bool
 }
 
 // tileLook answers card's look under the board's current card settings.
 func (kb *Kanban) tileLook(card KanbanCard) kanbanTileLook {
 	fill, ok := kb.stripeFill(card)
-	return kanbanTileLook{vals: kb.shownValues(card), stripe: fill, striped: ok, compact: kb.cardCompact}
+	return kanbanTileLook{vals: kb.shownValues(card), stripe: fill, striped: ok, compact: kb.cardCompact, chosen: kb.cardChoice != nil}
 }
 
-// equal reports whether two looks render the same tile.
+// equal reports whether two looks render the same tile. A change from no
+// field choice to a choice (or back) counts even when the projected values
+// are equal, because a compact tile draws its fields only under a choice.
 func (a kanbanTileLook) equal(b kanbanTileLook) bool {
-	return slices.Equal(a.vals, b.vals) && a.stripe == b.stripe && a.striped == b.striped && a.compact == b.compact
+	return slices.Equal(a.vals, b.vals) && a.stripe == b.stripe && a.striped == b.striped && a.compact == b.compact && a.chosen == b.chosen
 }
 
 // stripeFill answers the fill of card's colour stripe, false when it has
@@ -241,28 +246,32 @@ func (kb *Kanban) cardFieldShown(f KanbanCardField) bool {
 	return slices.Contains(kb.cardChoice, f.Key)
 }
 
-// fillBody rebuilds tile's body: a vertical stack of the body row and one
-// bar row per shown value with progress. The body row holds the badge chip,
-// the label chips (which give way), the caption — the shown values without
-// progress, their texts joined with " · " in vocabulary order, a Caption
-// label in OnSurfaceVariant that takes the spare width, truncates with an
-// ellipsis and whose hover text lists every shown value as "Label: text",
-// one per line — or a spacer while there is no such text, then the avatars.
-// It is left out when it would hold nothing. A bar row is a linear
-// ProgressBar in the value's tone (kanbanToneProgress) taking the spare
-// width, then the value's text as a caption. A compact board shows neither
-// the caption (the spacer stays) nor the bar rows.
+// fillBody rebuilds tile's body: a vertical stack of the body row and, at
+// Comfortable, one bar row per shown value with progress. The body row holds
+// the badge chip, the label chips (which give way), the caption — the shown
+// values without progress, their texts joined with " · " in vocabulary
+// order, a Caption label in OnSurfaceVariant that truncates with an ellipsis
+// and whose hover text lists every shown value as "Label: text", one per
+// line — or a spacer while there is no such text, then at Compact the
+// progress values (each a bar row on the row itself), then the avatars. It
+// is left out when it would hold nothing. A bar row is a linear ProgressBar
+// in the value's tone (kanbanToneProgress) taking the spare width, then the
+// value's text as a caption. While the board is compact and the person has
+// made no field choice it shows neither the caption (the spacer stays) nor
+// progress; a choice, empty included, shows its fields as at Comfortable,
+// with progress on the body row instead of under it.
 func (kb *Kanban) fillBody(tile *Card, card KanbanCard) {
 	body := tile.Body()
 	for _, ch := range slices.Clone(body.Children()) {
 		body.RemoveChild(ch)
 	}
 	vals := kb.shownValues(card)
-	if kb.cardCompact {
+	if kb.cardCompact && kb.cardChoice == nil {
 		vals = nil
 	}
 	var texts []string
 	var tips []string
+	progress := 0
 	for _, sv := range vals {
 		if sv.Value.Text != "" {
 			tips = append(tips, sv.Label+": "+sv.Value.Text)
@@ -270,12 +279,19 @@ func (kb *Kanban) fillBody(tile *Card, card KanbanCard) {
 		if !sv.Value.HasProgress && sv.Value.Text != "" {
 			texts = append(texts, sv.Value.Text)
 		}
+		if sv.Value.HasProgress {
+			progress++
+		}
 	}
-	needRow := card.Badge != "" || len(card.Labels)+len(card.Assignees)+len(texts) > 0
+	needRow := card.Badge != "" || len(card.Labels)+len(card.Assignees)+len(texts) > 0 ||
+		(kb.cardCompact && progress > 0)
 	tok := theme.Active().Tokens
 	body.SetLayout(layout.NewVerticalLayout(tok.Space(theme.GapUnitTight)))
 	if needRow {
-		body.AddChild(kb.bodyRow(card, texts, tips))
+		body.AddChild(kb.bodyRow(card, texts, tips, vals))
+	}
+	if kb.cardCompact {
+		return
 	}
 	for _, sv := range vals {
 		if sv.Value.HasProgress {
@@ -285,18 +301,23 @@ func (kb *Kanban) fillBody(tile *Card, card KanbanCard) {
 }
 
 // bodyRow builds a tile's body row (kb.row.<card>): badge, label chips, the
-// field caption or a spacer, avatars, cross-aligned to the centre. The label
-// chips give way (shrink-to-fit, stretch 1) so the badge and avatars keep
-// their size and the caption keeps its ellipsis behaviour.
-func (kb *Kanban) bodyRow(card KanbanCard, texts, tips []string) *Container {
+// field caption or a spacer, at Compact the progress values, avatars, cross-
+// aligned to the centre. Its kanbanRowLayout makes the parts give way in
+// order when the row is narrow: the caption first, then the compact progress
+// bars (their texts stay), then the longest label chip, then the badge; the
+// avatars and the progress texts never shrink. A progress value takes the
+// place of the spacer, so the avatars stay at the row's trailing edge.
+func (kb *Kanban) bodyRow(card KanbanCard, texts, tips []string, vals []kanbanShownValue) *Container {
 	tok := theme.Active().Tokens
 	row := NewContainer(kb.ID() + ".row." + string(card.Key))
 	row.SetVariant(theme.ContainerPlain)
-	row.SetLayout(layout.NewHorizontalLayout(tok.Space(theme.GapUnitTight)))
-	row.SetLayoutCrossAlign(core.AlignCenter)
+	rl := newKanbanRowLayout(tok.Space(theme.GapUnitTight))
+	rl.Compact = kb.cardCompact
+	row.SetLayout(rl)
 	row.SetStretch(1, 0)
 	if card.Badge != "" {
 		row.AddChild(kb.badgeChip(card))
+		rl.add(kanbanRowBadge)
 	}
 	for i, lb := range card.Labels {
 		chip := NewChip(kb.ID()+".chip."+string(card.Key)+"."+strconv.Itoa(i), lb)
@@ -304,7 +325,9 @@ func (kb *Kanban) bodyRow(card KanbanCard, texts, tips []string) *Container {
 		chip.shrinkToFit = true
 		chip.SetStretch(1, 0)
 		row.AddChild(chip)
+		rl.add(kanbanRowChip)
 	}
+	progress := 0
 	if len(texts) > 0 {
 		caption := NewLabel(kb.ID()+".fields."+string(card.Key), strings.Join(texts, " · "))
 		caption.Typography = theme.UITextStyleCaption
@@ -314,8 +337,20 @@ func (kb *Kanban) bodyRow(card KanbanCard, texts, tips []string) *Container {
 		caption.SetStretch(1, 0)
 		caption.overflow.declare(caption, strings.Join(tips, "\n"))
 		row.AddChild(caption)
-	} else {
+		rl.add(kanbanRowCaption)
+	}
+	if kb.cardCompact {
+		for _, sv := range vals {
+			if sv.Value.HasProgress {
+				row.AddChild(kb.barRow(card, sv.Value))
+				rl.add(kanbanRowProgress)
+				progress++
+			}
+		}
+	}
+	if len(texts) == 0 && progress == 0 {
 		row.AddChild(NewSpacer(kb.ID() + ".spacer." + string(card.Key)))
+		rl.add(kanbanRowSpacer)
 	}
 	if len(card.Assignees) == 1 {
 		// A lone avatar needs no inter-avatar gap, so it stays a direct
@@ -324,22 +359,28 @@ func (kb *Kanban) bodyRow(card KanbanCard, texts, tips []string) *Container {
 		av.Size = tok.Space(kanbanAvatarUnits)
 		av.SetMinSize(av.Size, av.Size)
 		row.AddChild(av)
-		return row
+		rl.add(kanbanRowFixed)
+	} else if len(card.Assignees) > 1 {
+		avatars := NewContainer(kb.ID() + ".avatars." + string(card.Key))
+		avatars.SetVariant(theme.ContainerPlain)
+		avatars.SetLayout(layout.NewHorizontalLayout(tok.Space(1.5)))
+		avatars.SetLayoutCrossAlign(core.AlignCenter)
+		for i, who := range card.Assignees {
+			av := NewAvatar(kb.ID()+".av."+string(card.Key)+"."+strconv.Itoa(i), kanbanInitials(who))
+			av.Size = tok.Space(kanbanAvatarUnits)
+			av.SetMinSize(av.Size, av.Size)
+			avatars.AddChild(av)
+		}
+		row.AddChild(avatars)
+		rl.add(kanbanRowFixed)
 	}
-	if len(card.Assignees) == 0 {
-		return row
+	if kb.cardCompact && len(texts) == 0 && progress > 0 && len(tips) > 0 {
+		// No caption hosts the values' hover text, so the row does: it names
+		// every progress value, including any the row had to leave out.
+		tip := AttachToolTip(row, strings.Join(tips, "\n"))
+		row.AddChild(tip)
+		rl.add(kanbanRowIgnored)
 	}
-	avatars := NewContainer(kb.ID() + ".avatars." + string(card.Key))
-	avatars.SetVariant(theme.ContainerPlain)
-	avatars.SetLayout(layout.NewHorizontalLayout(tok.Space(1.5)))
-	avatars.SetLayoutCrossAlign(core.AlignCenter)
-	for i, who := range card.Assignees {
-		av := NewAvatar(kb.ID()+".av."+string(card.Key)+"."+strconv.Itoa(i), kanbanInitials(who))
-		av.Size = tok.Space(kanbanAvatarUnits)
-		av.SetMinSize(av.Size, av.Size)
-		avatars.AddChild(av)
-	}
-	row.AddChild(avatars)
 	return row
 }
 
@@ -363,7 +404,15 @@ func (kb *Kanban) barRow(card KanbanCard, v KanbanCardValue) *Container {
 	bar.TrackColor = theme.TokenColor(theme.ColorOutlineVariant)
 	bar.SetValue(v.Progress)
 	bar.SetStretch(1, 0)
-	row.AddChild(bar)
+	if kb.cardCompact {
+		// On the body row the bar is the first thing to give way, and a bar
+		// narrower than Space(8) reads as a stray dot: it drops out while
+		// the text stays.
+		bar.SetMinSize(0, 0)
+		row.AddChild(kanbanProgressBar{ProgressBar: bar})
+	} else {
+		row.AddChild(bar)
+	}
 	if v.Text != "" {
 		lbl := NewLabel(kb.ID()+".progresstext."+id, v.Text)
 		lbl.Typography = theme.UITextStyleCaption
@@ -395,9 +444,14 @@ func kanbanToneProgress(tone Tone) ProgressVariant {
 }
 
 // badgeChip builds a card's badge: a small chip in the soft pair of the
-// card's BadgeTone (a status chip), the first child of the body row.
+// card's BadgeTone (a status chip), the first child of the body row. It
+// shrinks to fit like a label chip, so the body row can take width from it
+// last, after the caption, the progress bars and the labels, and it
+// ellipsises with its full text on hover.
 func (kb *Kanban) badgeChip(card KanbanCard) *Chip {
-	return NewStatusChip(kb.ID()+".badge."+string(card.Key), card.Badge, "", card.BadgeTone)
+	chip := NewStatusChip(kb.ID()+".badge."+string(card.Key), card.Badge, "", card.BadgeTone)
+	chip.shrinkToFit = true
+	return chip
 }
 
 // tileHead builds a tile's head row for the media slot: the card's icon in
