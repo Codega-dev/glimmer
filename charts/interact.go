@@ -97,6 +97,13 @@ func (c *Chart) installInteraction() {
 		}
 		c.dragging = false
 		dispatch.ReleaseMouse()
+		// A cancelled release ends the gesture without completing it: no
+		// zoom from whatever the fingers happened to sweep, and no sample
+		// click from a press the touch never finished.
+		if ev.Canceled {
+			c.RepaintSelf()
+			return
+		}
 		from, to := c.dragFromPx, c.dragToPx
 		if math.Abs(to-from) < minZoomDragPx {
 			p := c.local(ev.Pos)
@@ -169,6 +176,25 @@ func (c *Chart) installInteraction() {
 			return
 		}
 		c.wheelZoom(float64(p.X), ev.DY, g)
+		ev.Handled = true
+	}
+	c.OnPinch = func(ev *core.PinchEvent) {
+		// A pinch is the touch counterpart of the wheel: the same zoom about
+		// the fingers' midpoint. Pan is ignored — a chart has no pan gesture.
+		if !c.ZoomX || c.arcOnly() || ev.Scale <= 0 || ev.Scale == 1 {
+			return
+		}
+		if c.emptyStateShown() {
+			return
+		}
+		p := c.local(ev.Center)
+		g := c.geometry()
+		if !rectValid(g.plot) || !localIn(g.plot, p) {
+			return
+		}
+		// wheelZoom scales the range by wheelZoomStep^-dy, so express the
+		// finger scale in wheel notches: the range shrinks by 1/Scale.
+		c.wheelZoom(float64(p.X), math.Log(ev.Scale)/math.Log(wheelZoomStep), g)
 		ev.Handled = true
 	}
 }
