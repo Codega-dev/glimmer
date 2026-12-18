@@ -1,6 +1,6 @@
 # GradientEditor — Default
 
-Start and end swatches with a direction toggle and preview; the widget has no look to vary.
+Stop rows with add/remove, angle and direction controls, and a live preview; the widget has no look to vary.
 
 Widget overview: [index.md](index.md).
 
@@ -12,5 +12,5 @@ Widget overview: [index.md](index.md).
 
 **Config:** Default variant defaults.
 
-**Expect:** Start and end swatches with a direction toggle and preview; the widget has no look to vary.
+**Expect:** Stop rows with add/remove, angle and direction controls, and a live preview; the widget has no look to vary.
 

@@ -55,7 +55,7 @@ var Entries = []Entry{
 	{Name: "FontPicker", Category: "inputs", Summary: "Font-family selector with live typeface previews. Self-contained over the three bundled families; SetQuerySource swaps in a catalog-backed QuerySource for full Google-Fonts search.", SourceFile: "inputs/fontpicker.go"},
 	{Name: "GanttBar", Category: "display", Summary: "Timeline cell: a dated bar, milestone diamond, or summary bracket positioned against a shared timescale.", SourceFile: "inputs/gantt_bar.go"},
 	{Name: "GoEditor", Category: "inputs", Summary: "Editor preconfigured with the Go flavor — analyzers, indent, and formatting.", SourceFile: ""},
-	{Name: "GradientEditor", Category: "inputs", Summary: "Linear gradient editor: Start/End swatches + direction toggle + preview.", SourceFile: "inputs/gradienteditor.go"},
+	{Name: "GradientEditor", Category: "inputs", Summary: "Linear gradient editor: colour-stop rows (swatch, offset, remove) with add/remove, an angle field and direction presets, over a live preview.", SourceFile: "inputs/gradienteditor.go"},
 	{Name: "Graph", Category: "display", Summary: "DAG node/edge editor canvas.", SourceFile: "graphs/graph.go"},
 	{Name: "IconDropdown", Category: "inputs", Summary: "Space-conserving selector: one icon button showing the active option, opening a menu of all options (toolbar section collapse, alignment pickers).", SourceFile: "inputs/icondropdown.go"},
 	{Name: "Image", Category: "display", Summary: "Static or path-loaded image with object-fit scaling.", SourceFile: "inputs/image.go"},

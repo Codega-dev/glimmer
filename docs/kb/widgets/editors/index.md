@@ -74,8 +74,13 @@ Flavors that ship with glimmer:
 - **`MarkdownFlavor`** — CommonMark + GitHub-Flavored Markdown, parsed via
   goldmark and mapped into the node tree: headings, paragraphs, nested lists,
   fenced code, blockquotes, thematic breaks, tables, task lists, strikethrough,
-  links, and images. Serialization is the inverse. A `Commands` toolbar exposes
-  bold/italic/code, H1–H3, and the two list kinds. `OnLoadImage` is the host's
+  links, and images. Serialization is the inverse. A `Commands` toolbar offers
+  the marks, the heading menu, the two list kinds, Checkbox, Quote, Code block,
+  Horizontal rule, Image and Table; the three block toggles undo themselves on
+  a second click. Typing `#`–`######`, `- `, `* `, `1. `, `> ` or `[ ] ` at
+  the start of a paragraph, or ```` ``` ```` (with an optional language) or
+  `---` followed by Enter, converts the block, and one undo or Backspace
+  returns the literal characters. `OnLoadImage` is the host's
   hook for resolving image URLs — glimmer never reads the filesystem or network
   itself.
 - **`GlimmerDocFlavor`** — Markdown plus a widget-embed sentinel `{{kind:id}}`.
@@ -116,8 +121,13 @@ keys into them.
 Built-in embeds:
 
 - **Tables** (`tableEmbedRenderer`) — a block-level grid backed by an
-  `inputs.Tree` in grid-edit mode, with add-row / add-column affordances. Cell
-  edits go through the OpLog, so they undo/redo with everything else.
+  `inputs.Tree` in grid-edit mode. Rows and columns can be inserted and
+  deleted anywhere, and the whole table can be deleted; each is one undo
+  step. These structure actions open from a right-click on any cell (the
+  header included) or Shift+F10 at the cell cursor, and are not shown in a
+  read-only editor. Alignment moves with its column. Deleting the last row or
+  column removes the table. Cell edits go through the OpLog, so they undo/redo
+  with everything else.
 - **Task checkboxes** (`CheckboxEmbedRenderer`) — an inline M3 checkbox whose
   `checked` state lives in an attr; clicking it toggles via an Op.
 - **Images** — Markdown `![]()` resolves through the flavor's `OnLoadImage`.

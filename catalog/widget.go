@@ -484,8 +484,9 @@ const (
 	FieldColor // value is a theme.ColorValue (a token ref or a literal), not a bare color.RGBA
 	FieldEnum
 	FieldFunc
-	FieldDim  // value is a theme.DimValue (a dimension token ref or a literal int)
-	FieldIcon // value is a semantic icon name resolved through theme.IconProvider
+	FieldDim      // value is a theme.DimValue (a dimension token ref or a literal int)
+	FieldIcon     // value is a semantic icon name resolved through theme.IconProvider
+	FieldGradient // value is a theme.GradientValue
 )
 
 // FieldOption is one selectable choice of a FieldEnum field: the Go-typed
