@@ -294,3 +294,19 @@ func TestEditableGraph_Unchanged(t *testing.T) {
 	}
 	g.OnMouseUp(&core.MouseEvent{Button: core.MouseButtonLeft, Pos: render.Point{X: 450, Y: 450}})
 }
+
+func TestReadOnly_NoNodeContextMenu(t *testing.T) {
+	for _, ro := range []bool{false, true} {
+		g := NewGraph("g")
+		g.SetReadOnly(ro)
+		g.SetBounds(render.Rect{W: 400, H: 400})
+		_ = g.AddNode(graphMakeNode("a", 50, 50, 60, 40))
+		g.Layout(g.Bounds())
+		menus := 0
+		g.SubscribeNodeContextMenu(func(NodeContextMenuEvent) { menus++ })
+		nodeFrameForTest(g, "a").OnContextMenu(&core.MouseEvent{Button: core.MouseButtonRight, Pos: render.Point{X: 80, Y: 70}})
+		if want := map[bool]int{false: 1, true: 0}[ro]; menus != want {
+			t.Errorf("ReadOnly=%v: %d context-menu events, want %d", ro, menus, want)
+		}
+	}
+}

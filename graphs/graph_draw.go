@@ -176,6 +176,10 @@ func (g *Graph) drawEdges(s canvas.Surface) {
 	if !dragging && g.anyMidLabel() {
 		g.labelSpots = g.edgeLabelSpots(avoidRoutes)
 	}
+	g.endSpots = nil
+	if !dragging && g.anyClearEndLabel() {
+		g.endSpots = g.endLabelSpots(avoidRoutes)
+	}
 
 	// Two-pass draw: every non-hovered edge first, then the
 	// hovered edge on top. Without this, a hovered edge's halo
@@ -333,10 +337,10 @@ func (g *Graph) drawOneEdge(s canvas.Surface, e *GraphEdge, avoidRoutes map[stri
 		}
 	}
 	if e.SourceLabel != "" && g.edgeLabelsVisible(highlight) {
-		drawEdgeEndLabelScaled(s, pts, e.SourceLabel, true, edgeLabelCol, k)
+		g.drawEndLabel(s, e, pts, e.SourceLabel, true, edgeLabelCol, k)
 	}
 	if e.TargetLabel != "" && g.edgeLabelsVisible(highlight) {
-		drawEdgeEndLabelScaled(s, pts, e.TargetLabel, false, edgeLabelCol, k)
+		g.drawEndLabel(s, e, pts, e.TargetLabel, false, edgeLabelCol, k)
 	}
 }
 
@@ -463,4 +467,16 @@ func (g *Graph) drawActiveChrome(s canvas.Surface, b render.Rect, w core.Widget)
 	off := thick + 2
 	ring := render.Rect{X: b.X - off, Y: b.Y - off, W: b.W + 2*off, H: b.H + 2*off}
 	render.DrawRoundedOutline(s, ring, ringRadius(w, b, off), thick, col)
+}
+
+// drawEndLabel draws one end label: where endLabelSpots put it for an edge that
+// asks for a clear one, else at the original fixed step from the end.
+func (g *Graph) drawEndLabel(s canvas.Surface, e *GraphEdge, pts []pointF, text string, atStart bool, c color.RGBA, k float64) {
+	if e.EndLabelsClear {
+		if sp, ok := g.endSpots[endKey(e.EdgeID, atStart)]; ok {
+			render.DrawUITextZoomed(s, text, sp.X, sp.Y, c, k)
+			return
+		}
+	}
+	drawEdgeEndLabelScaled(s, pts, text, atStart, c, k)
 }

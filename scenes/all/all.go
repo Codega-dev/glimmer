@@ -32,4 +32,5 @@ import (
 	_ "github.com/ricochet2200/glimmer/cmd/widget-shots/timelineshots"
 	_ "github.com/ricochet2200/glimmer/cmd/widget-shots/tooltipshots"
 	_ "github.com/ricochet2200/glimmer/cmd/widget-shots/treeshots"
+	_ "github.com/ricochet2200/glimmer/cmd/widget-shots/umlshots"
 )

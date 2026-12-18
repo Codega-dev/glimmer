@@ -191,7 +191,12 @@ type GraphEdge struct {
 	// LabelColor overrides the label text colour; the zero value keeps the
 	// theme's edge-label colour. It colours Label, SourceLabel and TargetLabel.
 	LabelColor theme.ColorValue
-	UserData   any
+	// EndLabelsClear draws SourceLabel and TargetLabel beside their own end of
+	// the line, clear of it, of the marker, of every node, of other edges and
+	// of other labels, on whichever side has room. The zero value keeps the
+	// original placement, a fixed step in from the end.
+	EndLabelsClear bool
+	UserData       any
 	// FromAnchor / ToAnchor name an interior attachment point on
 	// the corresponding node's widget. When set, the router asks
 	// the widget (via RowAnchorer) for the screen Y of that
@@ -489,6 +494,12 @@ type Graph struct {
 	labelSpotCache map[string]labelSpot
 	labelSpotKey   uint64
 	labelSpots     map[string]labelSpot
+	// endSpotCache is where every clear end label drew last, valid while
+	// endSpotKey matches (see endLabelSpots); endSpots is the set the frame in
+	// progress draws from.
+	endSpotCache map[string]endSpot
+	endSpotKey   uint64
+	endSpots     map[string]endSpot
 	// cachedRouteBounds is the world-space bounding box of each cached route,
 	// keyed by EdgeID and rebuilt with cachedRoutes. updateEdgeHover uses it to
 	// skip the per-segment distance test for edges nowhere near the cursor —

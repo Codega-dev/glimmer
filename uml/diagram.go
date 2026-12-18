@@ -22,6 +22,15 @@ import (
 // Clicking a FAB-menu action places a new node at the graph's visible
 // centre; the node can then be dragged to its final position.
 //
+// ReadOnly turns the diagram into a figure, the Figure variant: it sizes to its
+// content at the width it is given (never scaled up, never below half size),
+// pans by drag, and cannot be edited. There is no FAB, nothing to drop onto,
+// no selection, drag, resize, edge drawing, waypoints or keyboard editing, and
+// the wheel is left to the page. Every class shows its methods, since nobody
+// can expand them, and a class with an Href follows it on a click (see
+// SubscribeLinkFollowed). Set it through SetReadOnly, or by applying the
+// variant, so the classes are rebuilt for the mode.
+//
 // ShowGrid mirrors the inner Graph's ShowGrid field. Exposed as a top-level
 // field (rather than reached via Graph()) so the host's goread parser, which
 // only handles plain v.Field = expr LHS, can round-trip diagrams that turn
@@ -29,14 +38,18 @@ import (
 // pass.
 //
 // **invariant:** graph and fab are non-nil after construction and
-// are children of this widget; classes and packages are keyed by the
-// same NodeID used in the inner Graph.
+// graph is a child of this widget; fab is a child iff the diagram is not
+// ReadOnly. Classes, packages and notes are keyed by the same NodeID used in
+// the inner Graph.
+// **invariant:** a ReadOnly diagram accepts no drop and shows no control that
+// edits it, whatever kinds were registered.
 // **invariant:** panel is nil or a child of this widget holding the
 // host's floating control surface.
 type Diagram struct {
 	*core.BaseWidget
 
 	ShowGrid bool
+	ReadOnly bool
 
 	graph *graphs.Graph
 	fab   *inputs.FAB
@@ -50,6 +63,10 @@ type Diagram struct {
 	// in place without needing to reassign the map entry.
 	classes  map[string]*ClassNode
 	packages map[string]*Package
+	notes    map[string]*Note
+
+	// linkFollowed publishes the Href of a clicked class.
+	linkFollowed core.Publisher[string]
 
 	// kinds maps mime → registered NodeKind so OnDrop can dispatch by type.
 	kinds map[string]NodeKind
@@ -73,6 +90,7 @@ func NewDiagram(id string) *Diagram {
 		BaseWidget: core.NewBaseWidget(id),
 		classes:    map[string]*ClassNode{},
 		packages:   map[string]*Package{},
+		notes:      map[string]*Note{},
 		kinds:      map[string]NodeKind{},
 	}
 	// Register the outer Diagram as the BaseWidget's self so AddChild
@@ -98,7 +116,13 @@ func NewDiagram(id string) *Diagram {
 
 // Measure returns a 400×300 natural size so parent VerticalLayouts allocate
 // meaningful space for the diagram even before content is added.
+//
+// A ReadOnly diagram measures to its content instead (the Graph's FitWidth
+// size), so a figure is as tall as its drawing.
 func (d *Diagram) Measure(c render.Constraints) render.Size {
+	if d.ReadOnly {
+		return d.ClampToHints(d.graph.Measure(c), c)
+	}
 	return d.ClampToHints(render.Size{W: 400, H: 300}, c)
 }
 
@@ -110,13 +134,15 @@ func (d *Diagram) Layout(r render.Rect) {
 	d.SetBounds(r)
 	d.graph.Layout(r)
 
-	sz := d.fab.Measure(render.Constraints{MaxW: r.W, MaxH: r.H}).W
-	d.fab.Layout(render.Rect{
-		X: r.X + r.W - sz - fabMargin,
-		Y: r.Y + r.H - sz - fabMargin,
-		W: sz,
-		H: sz,
-	})
+	if !d.ReadOnly {
+		sz := d.fab.Measure(render.Constraints{MaxW: r.W, MaxH: r.H}).W
+		d.fab.Layout(render.Rect{
+			X: r.X + r.W - sz - fabMargin,
+			Y: r.Y + r.H - sz - fabMargin,
+			W: sz,
+			H: sz,
+		})
+	}
 
 	if d.panel != nil {
 		ps := d.panel.Measure(render.Constraints{MaxW: r.W, MaxH: r.H})
@@ -146,6 +172,89 @@ func (d *Diagram) SetPanel(w core.Widget) {
 
 // Panel returns the floating control surface, or nil when none is set.
 func (d *Diagram) Panel() core.Widget { return d.panel }
+
+// SetReadOnly switches the diagram between an editable canvas and a figure.
+// On, it pins the Graph read-only and fit-to-width, takes the FAB out of the
+// tree (a control that cannot act is not drawn), and rebuilds every class and
+// package at its natural size with its methods expanded. Off puts the FAB back
+// above the graph, under the panel, and restores the editable look. It
+// changes nothing else the caller set, such as ShowGrid.
+func (d *Diagram) SetReadOnly(on bool) {
+	if on == d.ReadOnly {
+		return
+	}
+	d.ReadOnly = on
+	d.graph.SetReadOnly(on)
+	d.graph.FitWidth = on
+	if on {
+		d.RemoveChild(d.fab)
+	} else {
+		panel := d.panel
+		if panel != nil {
+			d.RemoveChild(panel)
+		}
+		d.AddChild(d.fab)
+		if panel != nil {
+			d.AddChild(panel)
+		}
+	}
+	for id, c := range d.classes {
+		d.resizeClass(id, *c)
+	}
+	for id, p := range d.packages {
+		if n := d.graph.Node(id); n != nil {
+			n.W, n.H = d.packageSize()
+			n.ZBack = d.ReadOnly
+			d.graph.SetNodeWidget(id, d.packageWidget(*p))
+			d.graph.InvalidateNodeSize(id)
+		}
+	}
+	d.Repaint()
+}
+
+// SubscribeLinkFollowed registers fn for clicks on a class that has an Href
+// in a ReadOnly diagram. fn receives the address as written.
+func (d *Diagram) SubscribeLinkFollowed(fn func(href string)) func() {
+	return d.linkFollowed.Subscribe(fn)
+}
+
+// resizeClass rebuilds the class's widget and size for the current mode.
+func (d *Diagram) resizeClass(id string, c ClassNode) {
+	n := d.graph.Node(id)
+	if n == nil {
+		return
+	}
+	n.W, n.H = d.classSize(c)
+	d.graph.SetNodeWidget(id, classNodeWidget(c, d.ReadOnly, d.linkFollowed.Publish))
+	d.graph.InvalidateNodeSize(id)
+}
+
+// classSize is a class's declared size: the estimate for an editable canvas,
+// and zero (the widget's measured size) for a figure, whose members have no
+// fixed width.
+func (d *Diagram) classSize(c ClassNode) (int, int) {
+	if d.ReadOnly {
+		return 0, 0
+	}
+	return defaultClassSize(c)
+}
+
+// packageWidget is the header of a package in the current mode.
+func (d *Diagram) packageWidget(p Package) core.Widget {
+	if d.ReadOnly {
+		return figurePackageWidget(p)
+	}
+	return PackageWidget(p)
+}
+
+// packageSize is a package header's declared size, zero (measured) in a
+// figure.
+func (d *Diagram) packageSize() (int, int) {
+	if d.ReadOnly {
+		return 0, 0
+	}
+	return 140, 24
+}
 
 // Graph returns the embedded Graph widget for direct edge / pan / zoom /
 // subscription access. Callers that previously used the embedded Graph
@@ -206,13 +315,13 @@ func (d *Diagram) AddClass(c ClassNode) error {
 	}
 	stored := c
 	d.classes[c.NodeID] = &stored
-	w, h := defaultClassSize(c)
+	w, h := d.classSize(c)
 	return d.graph.AddNode(&graphs.GraphNode{
 		NodeID:   c.NodeID,
 		ParentID: c.TenantID,
 		W:        w,
 		H:        h,
-		Widget:   classNodeWidget(c),
+		Widget:   classNodeWidget(c, d.ReadOnly, d.linkFollowed.Publish),
 		UserData: &stored,
 	})
 }
@@ -220,18 +329,22 @@ func (d *Diagram) AddClass(c ClassNode) error {
 // AddPackage registers a UML package node. The widget rendered for a
 // package is just a label strip — the visible "rectangle around the
 // classes" comes from glimmer's containment chrome, which auto-expands once
-// any class is parented under this package.
+// any class is parented under this package. In a ReadOnly diagram the package
+// is a background frame (ZBack), so the lines between its classes draw over its
+// chrome, not under it; an editable one keeps its stacking order.
 func (d *Diagram) AddPackage(p Package) error {
 	if p.NodeID == "" {
 		return errors.New("uml: Package.NodeID required")
 	}
 	stored := p
 	d.packages[p.NodeID] = &stored
+	w, h := d.packageSize()
 	return d.graph.AddNode(&graphs.GraphNode{
 		NodeID:   p.NodeID,
-		W:        140,
-		H:        24,
-		Widget:   PackageWidget(p),
+		W:        w,
+		H:        h,
+		ZBack:    d.ReadOnly,
+		Widget:   d.packageWidget(p),
 		UserData: &stored,
 	})
 }
@@ -343,8 +456,12 @@ func (d *Diagram) AddDependency(fromID, toID, label string) error {
 // --- DropTarget -------------------------------------------------------------
 
 // AcceptedTypes returns every Mime registered via RegisterNodeKind so the
-// dispatcher only routes drag events for known kinds.
+// dispatcher only routes drag events for known kinds. A ReadOnly diagram
+// accepts none.
 func (d *Diagram) AcceptedTypes() []string {
+	if d.ReadOnly {
+		return nil
+	}
 	out := make([]string, 0, len(d.kinds))
 	for m := range d.kinds {
 		out = append(out, m)
@@ -358,7 +475,7 @@ func (d *Diagram) OnDragEnter(_ *core.DragEvent) {}
 // OnDragOver accepts the drag only when the cursor is within the diagram
 // and the payload type is a registered kind.
 func (d *Diagram) OnDragOver(ev *core.DragEvent) {
-	if !d.graph.Bounds().ContainsPoint(ev.Pos) {
+	if d.ReadOnly || !d.graph.Bounds().ContainsPoint(ev.Pos) {
 		ev.Accept = false
 		return
 	}
@@ -376,6 +493,9 @@ func (d *Diagram) OnDragLeave(_ *core.DragEvent) {}
 // invokes the registered Factory, pre-assigns ParentID if the drop point
 // falls inside an existing tenant chrome, and registers the new node.
 func (d *Diagram) OnDrop(ev *core.DropEvent) bool {
+	if d.ReadOnly {
+		return false
+	}
 	k, ok := d.kinds[ev.PayloadType]
 	if !ok {
 		return false

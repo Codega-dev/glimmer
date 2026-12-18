@@ -22,6 +22,14 @@ Widget overview: [index.md](index.md).
 
 **Expect:** As the base shot, with the ShowGrid setting disabled.
 
+## read-only-true
+
+![read-only-true](standard.assets/read-only-true.png)
+
+**Config:** Standard variant with ReadOnly = true.
+
+**Expect:** A figure: fits the width it is given, shows every method, and has no add button, drop target, selection, drag or wheel zoom; the page scrolls over it.
+
 ## edge-labels-on-hover-true
 
 ![edge-labels-on-hover-true](standard.assets/edge-labels-on-hover-true.png)

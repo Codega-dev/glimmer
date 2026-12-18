@@ -80,6 +80,11 @@ func newGraphNodeFrame(g *Graph, n *GraphNode) *graphNodeFrame {
 		f.scaled.parent.handleNodeMouseDown(f.nodeID, ev)
 	}
 	f.OnContextMenu = func(ev *core.MouseEvent) {
+		// A figure has no node actions to offer, and a host's menu would be
+		// an edit affordance on it.
+		if f.scaled.parent.ReadOnly {
+			return
+		}
 		f.scaled.parent.nodeContextMenu.Publish(NodeContextMenuEvent{NodeID: f.nodeID, Event: ev})
 	}
 	f.OnDoubleClick = func(ev *core.MouseEvent) {

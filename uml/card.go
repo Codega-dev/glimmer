@@ -3,6 +3,7 @@ package uml
 import (
 	"fmt"
 	"image"
+	"image/color"
 
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/inputs"
@@ -41,11 +42,15 @@ type Section struct {
 // editable header iff SubscribeHeaderCommit has a subscriber; subscriptions
 // made after Build (or on another copy of the Card) never reach the built tree.
 type Card struct {
-	NodeID   string
-	Header   string
-	IconName string // semantic icon name resolved from theme; rendered left of Header when non-empty
-	Tooltip  string // hover-tooltip text attached to the leading icon (or header label when no icon)
-	Accent   CardAccent
+	NodeID string
+	Header string
+	// Stereotype, when non-empty, is a small line above Header in the header
+	// strip, such as "<<interface>>". Label is one line, so it is a line of its
+	// own rather than part of Header.
+	Stereotype string
+	IconName   string // semantic icon name resolved from theme; rendered left of Header when non-empty
+	Tooltip    string // hover-tooltip text attached to the leading icon (or header label when no icon)
+	Accent     CardAccent
 
 	// Badge, when non-empty, renders as a small Chip pill in the header
 	// row immediately after the title — useful to flag a card as
@@ -61,6 +66,14 @@ type Card struct {
 	Deletable bool
 
 	Sections []Section
+
+	// Flat draws the card as a node of a diagram instead of a panel: the fill
+	// and hairline outline a flowchart or state node has, no header strip, and
+	// the stereotype and name centred over the sections, which keep their rows
+	// left-aligned. The padding is the same on every side. A flat card has no
+	// header controls: Badge, IconName, Deletable and SubscribeHeaderCommit
+	// are ignored.
+	Flat bool
 
 	// headerCommit and deleted are copied with the Card by value, so
 	// subscribe before calling Build.
@@ -92,8 +105,15 @@ func (c Card) Build() core.Widget {
 	// shrinks to its content's measured width — ColumnContent columns on the
 	// inner Tree drive the natural width to fit the actual cells.
 	box.SetMinSize(140, 0)
-
-	box.AddChild(c.buildHeader())
+	if c.Flat {
+		tok := theme.Active().Tokens
+		box.Fill = theme.ColorValueForColor(tok.SurfaceHigh)
+		box.BorderColor = theme.ColorValueForColor(tok.Outline)
+		box.BorderWidth = theme.DimValue{Literal: 1}
+		box.AddChild(c.buildFlatHeader())
+	} else {
+		box.AddChild(c.buildHeader())
+	}
 
 	for i, sec := range c.Sections {
 		box.AddChild(inputs.NewSeparator(fmt.Sprintf("uml_card_%s_sep%d", c.NodeID, i)))
@@ -121,6 +141,24 @@ func (c Card) Build() core.Widget {
 	return box
 }
 
+// buildFlatHeader is the centred stereotype and name of a Flat card.
+func (c Card) buildFlatHeader() core.Widget {
+	tok := theme.Active().Tokens
+	col := core.NewBaseWidget("uml_card_" + c.NodeID + "_hdr")
+	col.SetLayout(layout.NewVerticalLayout(0))
+	add := func(id, text string, gap int) {
+		l := inputs.NewLabel(id, text)
+		l.Align = inputs.TextAlignCenter
+		l.SetPaddingBottom(float64(gap))
+		col.AddChild(l)
+	}
+	if c.Stereotype != "" {
+		add("uml_card_"+c.NodeID+"_hdr_text_stereotype", c.Stereotype, 0)
+	}
+	add("uml_card_"+c.NodeID+"_hdr_text", c.Header, tok.Space(1))
+	return col
+}
+
 func (c Card) buildHeader() core.Widget {
 	tok := theme.Active().Tokens
 	bg := tok.Surface
@@ -145,7 +183,7 @@ func (c Card) buildHeader() core.Widget {
 	// legacy single-Label header so existing tests that look up
 	// "uml_card_<id>_hdr" still work. An unknown IconName takes the icon
 	// header path below (it shows the missing-icon placeholder).
-	if c.IconName == "" && !c.headerCommit.HasSubscribers() && !c.Deletable && c.Badge == "" {
+	if c.IconName == "" && !c.headerCommit.HasSubscribers() && !c.Deletable && c.Badge == "" && c.Stereotype == "" {
 		lbl := inputs.NewLabel("uml_card_"+c.NodeID+"_hdr", c.Header)
 		lbl.SetStyle(&render.Style{
 			BackgroundColor: &bg,
@@ -172,6 +210,9 @@ func (c Card) buildHeader() core.Widget {
 		lbl := inputs.NewLabel(textID, c.Header)
 		lbl.SetStyle(&render.Style{TextColor: &fg})
 		textWidget = lbl
+	}
+	if c.Stereotype != "" {
+		textWidget = c.stack(textID, textWidget, fg)
 	}
 	// Stretch the text element so the trailing delete button (when present)
 	// is pushed to the right edge of the header band.
@@ -213,6 +254,18 @@ func (c Card) buildHeader() core.Widget {
 	}
 
 	return row
+}
+
+// stack puts the stereotype line above the header text, as one element of the
+// header row.
+func (c Card) stack(textID string, text core.Widget, fg color.RGBA) core.Widget {
+	st := inputs.NewLabel(textID+"_stereotype", c.Stereotype)
+	st.SetStyle(&render.Style{TextColor: &fg})
+	col := core.NewBaseWidget(textID + "_stack")
+	col.SetLayout(layout.NewVerticalLayout(0))
+	col.AddChild(st)
+	col.AddChild(text)
+	return col
 }
 
 // attachCardTooltip wires a tooltip on anchor and adds the tooltip widget

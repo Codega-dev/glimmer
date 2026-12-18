@@ -27,11 +27,38 @@ Register content and relationships:
   open triangle), `AddComposition` (filled diamond + multiplicity),
   `AddAggregation` (open diamond + multiplicity), and `AddDependency` (dashed +
   arrow).
+- **`AddRelation(Relation)`** — the general form of the edge constructors: either
+  end takes any decoration (`EndArrow`, `EndInheritance`, `EndComposition`,
+  `EndAggregation`, `EndLollipop`), the line can be dashed, and the middle and
+  each end can carry a label or a cardinality (`"1"`, `"0..*"`). `EndArrow` is the
+  open arrowhead; `AddAssociation`'s filled arrow is unchanged. A lollipop marks
+  the class at its end as a provided interface.
+- **`AddNote(Note)`** and **`AddNoteLink(noteID, targetID)`** — a folded-corner
+  note (lines split on `\n`) and the dashed, undecorated line that ties it to a
+  class.
 - **`RegisterNodeKind(NodeKind)`** — adds a FAB-menu action (and a drag-and-drop
   target) so consumers can spawn their own node types onto the canvas. Clicking
   the menu action drops a fresh node at the visible center.
 
 `ShowGrid` mirrors the inner graph's grid toggle.
+
+### Read-only figure
+
+`SetReadOnly(true)`, or the **Figure** variant, turns the diagram into a drawing
+for a page. It sizes to its content at the width it is given (never scaled up,
+never below half size, so the whole diagram shows at full height), pans by drag
+when it is wider than its slot, and leaves the wheel to the page. There is no add
+button, no drop target, no selection, drag, resize, edge drawing, waypoints,
+context menu or keyboard editing. Every class shows its methods (nobody can expand
+them), a class with no fields or no methods leaves that compartment out, and classes
+and packages are built at their natural size, so long member names are never clipped.
+
+A class with an `Href` is a link in a figure: the pointer cursor shows over it, its
+`Tooltip` appears, and a click calls the handler registered with
+`SubscribeLinkFollowed`, with the address as written. An editable diagram ignores
+both fields, because a click there selects. Arrange a figure with
+`Graph().AutoArrangeNested` and read its natural size with `Measure`; the
+[Figure shots](../display/diagram/figure.md) show it.
 
 **Use when:** rendering or editing class diagrams, ER-style schema diagrams, or
 any boxes-with-typed-relationships view.
@@ -41,13 +68,21 @@ any boxes-with-typed-relationships view.
 These model the diagram's source of truth; they are **not** widgets — `Diagram`
 builds the widget tree from them.
 
-- **`ClassNode`** — one box: `Name`, optional `Stereotype` (e.g. `<<interface>>`),
-  `Fields`, `Methods`, and `TenantID` (the owning package, empty = top-level).
+- **`ClassNode`** — one box: `Name`, optional `Stereotype` (e.g. `<<interface>>`, a
+  line above the name), `Fields`, `Methods`, and `TenantID` (the owning package,
+  empty = top-level); `Href` and `Tooltip` make it a link in a figure.
 - **`Field`** — a row: `Visibility` (+ public, − private, # protected, ~ package),
   `Name`, `Type`, a verbatim `Validators` string, plus schema attributes
   (`Nullable`, `Unique`, `Filter`, `Sort`, `Hidden`, `Default`, `Reference`) that
   the table-card editor surfaces and downstream consumers map onto their schema.
 - **`Method`** — `Visibility`, `Name`, `Params` (reusing `Field`), `ReturnType`.
+  `Text`, when set, is the signature exactly as written, shown after the
+  visibility mark in place of the other three.
+- **`Classifier`** (on `Field` and `Method`) — `ClassifierAbstract` draws the row in
+  italics and `ClassifierStatic` underlined. `VisNone` draws no visibility mark.
+- **`Note`** — free text in a folded-corner box, floating or tied to a class.
+- **`Relation`** — one line with `FromEnd`/`ToEnd` decorations, `Dashed`, a `Label`
+  and a cardinality at each end.
 - **`Package`** — a labeled container; membership is derived from class
   `TenantID`s, so there's one source of truth.
 
@@ -57,7 +92,7 @@ builds the widget tree from them.
 ## Card
 
 `Card` is the canonical card chrome a class renders as: a colored header strip
-(`CardDefault` or `CardPrimary` accent) followed by ordered `Section`s separated
+(`CardDefault` or `CardPrimary` accent; an optional `Stereotype` line sits above the title) followed by ordered `Section`s separated
 by rules. It's domain-agnostic — `Section.Rows` are caller-built widgets — so it
 serves both the read-only class rendering and editable table/document/file cards
 in consumers. The header optionally carries an icon, tooltip, badge chip,

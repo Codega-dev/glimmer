@@ -63,8 +63,28 @@ func (g *Graph) separateSharedRoutes() {
 	if len(ids) < 2 {
 		return
 	}
-	var rects []render.Rect
-	var sides []render.Rect
+	bx := g.buildLaneBoxes(ids)
+	for pass := 0; pass < routeSeparatePasses; pass++ {
+		changed := false
+		for a := 0; a < len(ids); a++ {
+			for b := a + 1; b < len(ids); b++ {
+				if separatePair(g.cachedRoutes[ids[a]], g.cachedRoutes[ids[b]], bx) {
+					g.cachedRouteBounds[ids[b]] = pointsBounds(g.cachedRoutes[ids[b]])
+					g.cachedRouteBounds[ids[a]] = pointsBounds(g.cachedRoutes[ids[a]])
+					changed = true
+				}
+			}
+		}
+		if !changed {
+			return
+		}
+	}
+}
+
+// buildLaneBoxes is the node boxes, port sides and routes a lane move checks
+// against, for the routes named by ids.
+func (g *Graph) buildLaneBoxes(ids []string) laneBoxes {
+	var rects, sides []render.Rect
 	var shaped []bool
 	for _, n := range g.nodes {
 		if g.frames[n.NodeID] == nil {
@@ -83,21 +103,7 @@ func (g *Graph) separateSharedRoutes() {
 	for i, id := range ids {
 		bx.all[i] = g.cachedRoutes[id]
 	}
-	for pass := 0; pass < routeSeparatePasses; pass++ {
-		changed := false
-		for a := 0; a < len(ids); a++ {
-			for b := a + 1; b < len(ids); b++ {
-				if separatePair(g.cachedRoutes[ids[a]], g.cachedRoutes[ids[b]], bx) {
-					g.cachedRouteBounds[ids[b]] = pointsBounds(g.cachedRoutes[ids[b]])
-					g.cachedRouteBounds[ids[a]] = pointsBounds(g.cachedRoutes[ids[a]])
-					changed = true
-				}
-			}
-		}
-		if !changed {
-			return
-		}
-	}
+	return bx
 }
 
 // separatePair moves one lane of a or b where they merge, reporting whether it
