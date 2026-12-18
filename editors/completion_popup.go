@@ -19,6 +19,13 @@ type prefixCompleter interface {
 	completionPrefix(root Node, pos Position) (string, bool)
 }
 
+// completionFinisher is an optional Flavor extension that runs right after a
+// completion item's text is inserted, inside the same undo group, so a flavor
+// can turn the completed literal into its final form as one undoable gesture.
+type completionFinisher interface {
+	finishCompletion(e *Editor)
+}
+
 // completionState tracks the live completion popup. Owned by Editor and
 // reset every time the popup hides. Intentionally not a widget — the
 // editor paints it inside its own Draw layer and routes keys to it
@@ -237,6 +244,7 @@ func (e *Editor) completionAccept() {
 		insert = item.Label
 	}
 	caret := e.Selection.Focus
+	e.beginUndoGroup()
 	if e.completion.PrefixLen > 0 {
 		startOff := caret.Offset - e.completion.PrefixLen
 		if startOff < 0 {
@@ -248,6 +256,10 @@ func (e *Editor) completionAccept() {
 		})
 	}
 	e.InsertText(e.Selection.Focus, insert)
+	if fin, ok := e.Flavor.(completionFinisher); ok {
+		fin.finishCompletion(e)
+	}
+	e.endUndoGroup()
 	e.hideCompletion()
 }
 
