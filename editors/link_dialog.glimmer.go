@@ -11,21 +11,18 @@ import (
 // rewrites this method in place — anything else in the file (the struct
 // definition, helpers, comments, imports you've added) is preserved.
 func (d *LinkDialog) Build() {
-	_body := inputs.NewContainer(d.ID() + ".body")
-	catalog.ApplyVariant(_body, "Container", "Plain")
-	_body.SetLayout(layout.NewVerticalLayout(theme.Active().Tokens.Space(theme.GapUnitDefault)))
+	d.SetLayout(layout.NewVerticalLayout(theme.Active().Tokens.Space(theme.GapUnitDefault)))
 	_notice := inputs.NewNotice(d.ID()+".notice", "")
 	_notice.SetSeverity(inputs.NoticeWarning)
 	_notice.SetVisible(false)
-	_body.AddChild(_notice)
+	d.AddChild(_notice)
 	_text := inputs.NewTextInput(d.ID() + ".text")
 	_text.SetLabel("Text")
-	_body.AddChild(_text)
+	d.AddChild(_text)
 	_target := inputs.NewComboBox(d.ID()+".target", []string{})
 	_target.SetComboVariant(inputs.ComboFreeSolo)
 	_target.SetLabel("Link to")
-	_body.AddChild(_target)
-	d.SetContent(_body)
+	d.AddChild(_target)
 
 	// The action row is dialog chrome: Remove and Open act on the old link,
 	// Cancel and Apply on the fields. The spacer leads so the destructive and
