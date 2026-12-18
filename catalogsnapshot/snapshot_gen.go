@@ -62,6 +62,7 @@ var Entries = []Entry{
 	{Name: "Kanban", Category: "inputs", Summary: "Drag-and-drop board: lanes of selectable card tiles, moves persisted through a move source.", SourceFile: "inputs/kanban.go"},
 	{Name: "Label", Category: "display", Summary: "Text rendering with selectable UI text-style variants.", SourceFile: "inputs/label.go"},
 	{Name: "Link", Category: "display", Summary: "Inline clickable text with hover underline + keyboard activation. MUI Link.", SourceFile: "inputs/link.go"},
+	{Name: "LinkDialog", Category: "dialogs", Summary: "Modal that edits one markdown link: text, target with suggestions, Open and Remove. Opened by Editor.OpenLinkDialog.", SourceFile: "editors/link_dialog.go"},
 	{Name: "Menu", Category: "inputs", Summary: "Pop-up context / dropdown menu.", SourceFile: "inputs/menu.go"},
 	{Name: "MenuBar", Category: "inputs", Summary: "Top-level horizontal menu bar.", SourceFile: "inputs/menubar.go"},
 	{Name: "MultiSectionDigitalClock", Category: "datetime", Summary: "Hour / minute / meridiem columns scrolled independently. MUI X MultiSectionDigitalClock.", SourceFile: "datetime/multi_section_digital_clock.go"},
