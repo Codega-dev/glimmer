@@ -62,6 +62,16 @@
 // the `}` of a block have a Group of their own, whose name starts with a NUL, so
 // a brace on the line of its header does not set the body's indentation.
 //
+// The class diagram's statement kinds are class, subgraph and subgraph-end (a
+// namespace's header and `}`, and the header and `}` of a class with a body),
+// member (a line of a body, or `Class : text`), annotation, edge (a relation),
+// note, style, cssClass, classDef, click (`click`, `link` and `callback`),
+// direction, accTitle and accDescr; docs/kb/diagrams/class.md has the refs and
+// the model. A member line, and the `}` that ends its body, have as Group a
+// pseudo group named for the class, so a member added to a class goes before
+// that `}`. Its lexer is a jison rule table (class_lex.go) in the same scanner,
+// and its grammar wants a line break between statements.
+//
 // A statement's Group is the subgraph whose body holds it; a subgraph-end
 // line counts as inside its own body. An id that is also a subgraph's is the
 // group: its refs say group:ID.

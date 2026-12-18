@@ -1,0 +1,74 @@
+{
+ "ok": true,
+ "type": "classDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "classes": [
+  {
+   "id": "BankAccount",
+   "generic": "",
+   "label": "BankAccount",
+   "text": "BankAccount",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [
+    {
+     "type": "attribute",
+     "id": "String owner",
+     "visibility": "+",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "+String owner",
+     "css": ""
+    },
+    {
+     "type": "attribute",
+     "id": "Bigdecimal balance",
+     "visibility": "+",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "+Bigdecimal balance",
+     "css": ""
+    }
+   ],
+   "methods": [
+    {
+     "type": "method",
+     "id": "deposit",
+     "visibility": "+",
+     "parameters": "amount",
+     "returnType": "",
+     "classifier": "",
+     "display": "+deposit(amount)",
+     "css": ""
+    },
+    {
+     "type": "method",
+     "id": "withdrawal",
+     "visibility": "+",
+     "parameters": "amount",
+     "returnType": "",
+     "classifier": "",
+     "display": "+withdrawal(amount)",
+     "css": ""
+    }
+   ],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  }
+ ],
+ "relations": [],
+ "notes": [],
+ "interfaces": [],
+ "namespaces": [],
+ "classDefs": []
+}

@@ -176,7 +176,11 @@ func sTrimTail(n int, kind int, pop bool) func(*scanner, *string) int {
 
 // jsTrim is String.prototype.trim: JavaScript whitespace, not Go's.
 func jsTrim(s string) string {
-	return s[spaceRunEnd(s, 0):spaceRunStart(s, len(s))]
+	from, to := spaceRunEnd(s, 0), spaceRunStart(s, len(s))
+	if from >= to {
+		return ""
+	}
+	return s[from:to]
 }
 
 // sID reads an id token that may carry an inline comment, popping the state

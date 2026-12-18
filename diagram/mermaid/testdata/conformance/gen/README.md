@@ -109,3 +109,30 @@ as differences:
 (The state fixtures once held the random id Mermaid gives the last region of a composite inside
 the label of a start node; the label is now renamed like the id, which changed that one field in
 nine state fixtures.)
+
+## Class fixtures
+
+`../class/<corpus dir>/<file>.json` for the 1 class diagram of the wiki corpus and all 427
+files of `mermaid-12.4.1/class` (50 rejected by Mermaid: `{"ok": false, ...}`). They hold
+what the class database keeps: `classes` (id, generic, label, css classes, annotations,
+attributes and methods with their parsed parts and display text, namespace, link, link
+target, callback flag, tooltip, and the styles of the class's own `style` statements), `relations`,
+`notes`, `interfaces` (the lollipop ends), `namespaces` and the `classDefs`. A class's `styles` in the
+database also hold the classDef lines that came after the class had the name; the script
+records the `style` statements separately, by wrapping `setCssStyle` once, so the two can be
+told apart. `TestConformance_Class` normalises, and does not count as differences:
+
+- **Markup.** Mermaid sanitises the text of a member, a label and a note (`<b>` stays,
+  `<script>` goes, `List<int>` loses `<int>`); the model keeps the text as written. The corpus
+  has no such text, and the test compares after unescaping HTML.
+- **Link URLs.** A bare host gets a trailing slash, a line break goes, and an address
+  Mermaid does not trust becomes `about:blank`; the model keeps the address as written.
+- **`clickable` and `default`.** Mermaid adds both to a class's css classes; the model keeps
+  only the names the diagram gave, and `Node.Link != nil` says clickable.
+- **A class in two namespaces.** Mermaid lists it in each and the class's `parent` is the
+  last; the model has the one parent.
+- **Link target.** Mermaid says `_blank` when none was given; the model leaves it empty.
+- **Cardinality `none`.** Mermaid's word for no cardinality is no text in the model.
+- **Style declarations.** A `classDef` entry with no property name (`pill :#f9f`) is dropped
+  by the model, which keeps `prop:value` pairs.
+- **Accessibility text.** A line break in `accDescr` takes the white space after it.

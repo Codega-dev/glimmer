@@ -110,7 +110,7 @@ func TestDetect_SniffAndCapabilities(t *testing.T) {
 	}
 	caps := c.Capabilities()
 	// The kinds are sorted by name, so which comes first changes as readers are added.
-	for _, k := range []diagram.Kind{diagram.KindFlowchart, diagram.KindState, diagram.KindER} {
+	for _, k := range []diagram.Kind{diagram.KindFlowchart, diagram.KindState, diagram.KindER, diagram.KindClass} {
 		if !slices.Contains(caps.Kinds, k) {
 			t.Errorf("Capabilities lack %s: %+v", k, caps)
 		}

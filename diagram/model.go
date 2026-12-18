@@ -270,10 +270,6 @@ type ClassDef struct {
 	Style Style
 }
 
-// ClassData is the class-diagram payload of a node: annotations, generics and
-// members. Fields arrive with the class-diagram step.
-type ClassData struct{}
-
 // EntityData is the ER payload of a node: its attributes, in the order the
 // source lists them (an entity can have several attribute blocks; they run on).
 // A nil EntityData and an empty one both mean an entity with no attributes.

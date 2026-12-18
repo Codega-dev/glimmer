@@ -1,0 +1,56 @@
+{
+ "ok": true,
+ "type": "classDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "classes": [
+  {
+   "id": "Shape",
+   "generic": "",
+   "label": "Shape",
+   "text": "Shape",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [
+    "interface"
+   ],
+   "members": [
+    {
+     "type": "attribute",
+     "id": "noOfVertices",
+     "visibility": "",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "noOfVertices",
+     "css": ""
+    }
+   ],
+   "methods": [
+    {
+     "type": "method",
+     "id": "draw",
+     "visibility": "",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "draw()",
+     "css": ""
+    }
+   ],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  }
+ ],
+ "relations": [],
+ "notes": [],
+ "interfaces": [],
+ "namespaces": [],
+ "classDefs": []
+}

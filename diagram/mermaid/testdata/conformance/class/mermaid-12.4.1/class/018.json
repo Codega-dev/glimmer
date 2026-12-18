@@ -1,0 +1,83 @@
+{
+ "ok": true,
+ "type": "classDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "classes": [
+  {
+   "id": "Triangle",
+   "generic": "",
+   "label": "Triangle",
+   "text": "Triangle",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": "BaseShapes",
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  },
+  {
+   "id": "Rectangle",
+   "generic": "",
+   "label": "Rectangle",
+   "text": "Rectangle",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [
+    {
+     "type": "attribute",
+     "id": "double width",
+     "visibility": "",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "double width",
+     "css": ""
+    },
+    {
+     "type": "attribute",
+     "id": "double height",
+     "visibility": "",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "double height",
+     "css": ""
+    }
+   ],
+   "methods": [],
+   "parent": "BaseShapes",
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  }
+ ],
+ "relations": [],
+ "notes": [],
+ "interfaces": [],
+ "namespaces": [
+  {
+   "id": "BaseShapes",
+   "label": "BaseShapes",
+   "parent": null,
+   "explicit": true,
+   "classes": [
+    "Triangle",
+    "Rectangle"
+   ],
+   "notes": []
+  }
+ ],
+ "classDefs": []
+}

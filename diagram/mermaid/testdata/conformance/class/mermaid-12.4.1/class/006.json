@@ -1,0 +1,61 @@
+{
+ "ok": true,
+ "type": "classDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "classes": [
+  {
+   "id": "Animal",
+   "generic": "",
+   "label": "Animal with a label",
+   "text": "Animal with a label",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  },
+  {
+   "id": "Car",
+   "generic": "",
+   "label": "Car with *! symbols",
+   "text": "Car with *! symbols",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  }
+ ],
+ "relations": [
+  {
+   "id1": "Animal",
+   "id2": "Car",
+   "title1": "none",
+   "title2": "none",
+   "title": null,
+   "type1": "none",
+   "type2": 3,
+   "line": 0
+  }
+ ],
+ "notes": [],
+ "interfaces": [],
+ "namespaces": [],
+ "classDefs": []
+}

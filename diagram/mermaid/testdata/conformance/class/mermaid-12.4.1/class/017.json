@@ -1,0 +1,119 @@
+{
+ "ok": true,
+ "type": "classDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "classes": [
+  {
+   "id": "Class01",
+   "generic": "",
+   "label": "Class01",
+   "text": "Class01",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [
+    {
+     "type": "attribute",
+     "id": "int amount",
+     "visibility": "",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "int amount",
+     "css": ""
+    }
+   ],
+   "methods": [
+    {
+     "type": "method",
+     "id": "draw",
+     "visibility": "",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "draw()",
+     "css": ""
+    }
+   ],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  },
+  {
+   "id": "Class02",
+   "generic": "",
+   "label": "Class02",
+   "text": "Class02",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  }
+ ],
+ "relations": [
+  {
+   "id1": "Class01",
+   "id2": "interface0",
+   "title1": "none",
+   "title2": "none",
+   "title": null,
+   "type1": "none",
+   "type2": 4,
+   "line": 0
+  },
+  {
+   "id1": "Class02",
+   "id2": "interface1",
+   "title1": "none",
+   "title2": "none",
+   "title": null,
+   "type1": "none",
+   "type2": 4,
+   "line": 0
+  },
+  {
+   "id1": "interface2",
+   "id2": "Class01",
+   "title1": "none",
+   "title2": "none",
+   "title": null,
+   "type1": 4,
+   "type2": "none",
+   "line": 0
+  }
+ ],
+ "notes": [],
+ "interfaces": [
+  {
+   "id": "interface0",
+   "label": "bar",
+   "classId": "Class01"
+  },
+  {
+   "id": "interface1",
+   "label": "bar",
+   "classId": "Class02"
+  },
+  {
+   "id": "interface2",
+   "label": "foo",
+   "classId": "Class01"
+  }
+ ],
+ "namespaces": [],
+ "classDefs": []
+}

@@ -1,0 +1,40 @@
+{
+ "ok": true,
+ "type": "classDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "classes": [
+  {
+   "id": "Animal",
+   "generic": "",
+   "label": "Animal",
+   "text": "Animal",
+   "cssClasses": [
+    "default",
+    "someclass"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  }
+ ],
+ "relations": [],
+ "notes": [],
+ "interfaces": [],
+ "namespaces": [],
+ "classDefs": [
+  {
+   "id": "someclass",
+   "styles": [
+    "fill:#f96"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,60 @@
+{
+ "ok": true,
+ "type": "classDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "classes": [
+  {
+   "id": "Something",
+   "generic": "",
+   "label": "Something",
+   "text": "Something",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [
+    {
+     "type": "attribute",
+     "id": "int id",
+     "visibility": "",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "int id",
+     "css": ""
+    },
+    {
+     "type": "attribute",
+     "id": "string name",
+     "visibility": "",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "string name",
+     "css": ""
+    }
+   ],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  }
+ ],
+ "relations": [],
+ "notes": [
+  {
+   "id": "note0",
+   "class": "Something",
+   "text": "function(arg1, arg2)",
+   "parent": null
+  }
+ ],
+ "interfaces": [],
+ "namespaces": [],
+ "classDefs": []
+}

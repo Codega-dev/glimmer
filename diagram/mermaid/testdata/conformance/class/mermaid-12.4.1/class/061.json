@@ -1,0 +1,51 @@
+{
+ "ok": true,
+ "type": "classDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "classes": [
+  {
+   "id": "Foo",
+   "generic": "",
+   "label": "Foo",
+   "text": "Foo",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": "A.B",
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  }
+ ],
+ "relations": [],
+ "notes": [],
+ "interfaces": [],
+ "namespaces": [
+  {
+   "id": "A",
+   "label": "A",
+   "parent": null,
+   "explicit": false,
+   "classes": [],
+   "notes": []
+  },
+  {
+   "id": "A.B",
+   "label": "B",
+   "parent": "A",
+   "explicit": true,
+   "classes": [
+    "Foo"
+   ],
+   "notes": []
+  }
+ ],
+ "classDefs": []
+}

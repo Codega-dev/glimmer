@@ -61,6 +61,9 @@ type scanner struct {
 	// firstGraph mirrors the db's flag: only the first header keyword
 	// starts the direction state.
 	firstGraph bool
+	// eofErr, when not zero, limits the end-of-input error to these start
+	// conditions; a grammar whose <<EOF>> rule is plain in the others uses it.
+	eofErr uint64
 }
 
 func newScanner(text string, rules []scanRule) *scanner {
@@ -86,7 +89,7 @@ func (sc *scanner) tokens() []token {
 		if sc.pos >= len(sc.text) {
 			// Input that ends inside a string, bracket or block is an error
 			// to the grammar: the statement holding it cannot be read.
-			if len(sc.stack) > 1 {
+			if sc.eofErr != 0 && sc.eofErr&(1<<uint(sc.state())) != 0 || sc.eofErr == 0 && len(sc.stack) > 1 {
 				out = append(out, token{kind: tkError, start: len(sc.text), end: len(sc.text)})
 			}
 			out = append(out, token{kind: tkEOF, start: len(sc.text), end: len(sc.text)})

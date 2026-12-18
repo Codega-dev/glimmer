@@ -192,7 +192,7 @@ func TestWikiCorpus_Anonymised(t *testing.T) {
 func twoDigits(n int) string { return string(rune('0'+n/10)) + string(rune('0'+n%10)) }
 
 // What each wiki diagram holds, counted by Mermaid 12.4.1 itself on these
-// files (nodes exclude a subgraph's own id). The three that are not
+// files (nodes exclude a subgraph's own id). The ones that are not
 // flowcharts are read as unsupported until their kinds land.
 var wikiCensus = []struct {
 	nodes, edges, groups int
@@ -221,6 +221,13 @@ func TestWikiCorpus_Census(t *testing.T) {
 			t.Errorf("%s: detected %s, want %s", f, detected, want.kind)
 		}
 		d := mustParse(t, src)
+		if want.kind == diagram.KindClass {
+			// The one class diagram: 6 classes and 9 relations, all read.
+			if d.Kind != diagram.KindClass || len(d.Raw) != 0 || len(d.Graph.Nodes) != 6 || len(d.Graph.Edges) != 9 {
+				t.Errorf("%s: kind %s raw %d nodes %d edges %d", f, d.Kind, len(d.Raw), len(d.Graph.Nodes), len(d.Graph.Edges))
+			}
+			continue
+		}
 		if want.kind == diagram.KindState {
 			// The one state diagram: 2 composites, 12 nodes with the start, 15 transitions.
 			if d.Kind != diagram.KindState || len(d.Raw) != 0 || len(d.Graph.Groups) != 2 || len(d.Graph.Nodes) != 11 || len(d.Graph.Edges) != 15 {

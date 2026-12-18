@@ -3,9 +3,9 @@ package diagram
 // Clone returns a deep copy: writing through it leaves d unchanged. The source
 // map and its Orig snapshot are copied too. A nil Doc clones to nil.
 //
-// Payload structs (ClassData and the rest) are copied by value, except EntityData,
-// whose attributes are copied one by one; a step that gives another a slice or map
-// field must extend its clone here.
+// Payload structs are copied by value, except ClassData and EntityData, whose
+// slices are copied too; a payload that gains a slice or map field must extend
+// its clone here.
 func (d *Doc) Clone() *Doc {
 	if d == nil {
 		return nil
@@ -93,7 +93,7 @@ func (n *Node) clone() *Node {
 		c.Pos = &v
 	}
 	if n.Class != nil {
-		v := *n.Class
+		v := n.Class.clone()
 		c.Class = &v
 	}
 	if n.Entity != nil {

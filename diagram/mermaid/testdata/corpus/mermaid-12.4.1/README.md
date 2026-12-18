@@ -38,4 +38,13 @@ spec builds most of its entity and attribute cases that way) and left out otherw
 over punctuation characters, say). Four are invalid in Mermaid 12.4.1 (`027`, `028`, `029`,
 `101`); `erRejects` in `er_test.go` lists them. No input is accepted and left raw.
 
-The other kinds add their own folders (`class/`, ...) beside `flowchart/`.
+`class/` holds 427 distinct inputs in the order of `class/index.tsv`: the 38 `mermaid-example` and
+`mermaid` fences of `packages/mermaid/src/docs/syntax/classDiagram.md` and the string
+arguments of the class specs under `packages/mermaid/src/diagrams/class/` (`classDiagram.spec.ts`,
+`classDiagram-styles.spec.js`, `classDb-containment-cycle.spec.ts`, `parser/class.spec.js`;
+389 inputs, 150 of them the keyword cases: each of 50 tokens of the grammar in the text of a
+note, in the text of a `note for`, and straight after `note`). Mermaid 12.4.1 rejects 50 of
+them (the ones straight after `note`, which the spec lists as errors); `TestClassCorpus_Raw` reads each fixture's `ok` and
+requires a raw statement for those and none for the others.
+
+The other kinds add their own folders beside `flowchart/`.

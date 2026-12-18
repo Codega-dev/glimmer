@@ -6,7 +6,7 @@
 //   npm ci && node gen.mjs
 //
 // Writes ../<kind>/<corpus dir>/<file>.json for each file Mermaid detects as
-// that kind (flowchart, state, er), and for each file in the kind's own corpus
+// that kind (flowchart, state, er, class), and for each file in the kind's own corpus
 // directory that Mermaid rejects (the fixture then holds the error). Output is
 // deterministic.
 import { JSDOM } from 'jsdom';
@@ -48,6 +48,12 @@ const kinds = [
     dirs: [{ dir: 'mermaid-12.4.1/er', all: true }],
     accept: (type) => type === 'er',
     project: (d) => projectER(d),
+  },
+  {
+    kind: 'class',
+    dirs: [{ dir: 'wiki', all: false }, { dir: 'mermaid-12.4.1/class', all: true }],
+    accept: (type) => type === 'classDiagram',
+    project: (d) => projectClass(d),
   },
 ];
 
@@ -194,6 +200,84 @@ function projectER(d) {
       parentId: n.parentId ?? null,
     })),
     classes: [...db.getClasses().values()].map((c) => ({ id: c.id, styles: c.styles ?? [] })),
+  };
+}
+
+// What a class diagram's database holds once parsed. A class's `styles` mixes
+// its own `style` statements with the classDef lines that came after it, so the
+// own statements are recorded separately: setCssStyle is wrapped once, here, on
+// the database class every class diagram uses.
+{
+  const probe = await mermaid.mermaidAPI.getDiagramFromText('classDiagram\nclass A');
+  const proto = Object.getPrototypeOf(probe.db);
+  const orig = proto.setCssStyle;
+  proto.setCssStyle = function (id, styles) {
+    this.__own ??= new Map();
+    if (styles && this.classes.has(id)) this.__own.set(id, [...(this.__own.get(id) ?? []), ...styles.flatMap((x) => x.split(','))]);
+    return orig.call(this, id, styles);
+  };
+}
+
+const member = (m) => {
+  const det = m.getDisplayDetails();
+  return {
+    type: m.memberType,
+    id: m.id,
+    visibility: m.visibility,
+    parameters: m.parameters ?? '',
+    returnType: m.returnType ?? '',
+    classifier: m.classifier,
+    display: det.displayText,
+    css: det.cssStyle,
+  };
+};
+
+function projectClass(d) {
+  const db = d.db;
+  const own = db.__own ?? new Map();
+  return {
+    ok: true,
+    type: d.type,
+    direction: db.getDirection() ?? null,
+    accTitle: db.getAccTitle() ?? '',
+    accDescr: db.getAccDescription() ?? '',
+    classes: [...db.getClasses().values()].map((c) => ({
+      id: c.id,
+      generic: c.type ?? '',
+      label: c.label,
+      text: c.text,
+      cssClasses: c.cssClasses.split(/\s+/).filter((x) => x),
+      annotations: c.annotations,
+      members: c.members.map(member),
+      methods: c.methods.map(member),
+      parent: c.parent ?? null,
+      link: c.link ?? null,
+      linkTarget: c.linkTarget ?? null,
+      haveCallback: !!c.haveCallback,
+      tooltip: c.tooltip ?? null,
+      ownStyles: own.get(c.id) ?? [],
+    })),
+    relations: db.getRelations().map((r) => ({
+      id1: r.id1,
+      id2: r.id2,
+      title1: r.relationTitle1,
+      title2: r.relationTitle2,
+      title: r.title ?? null,
+      type1: r.relation.type1,
+      type2: r.relation.type2,
+      line: r.relation.lineType,
+    })),
+    notes: [...db.getNotes().values()].map((n) => ({ id: n.id, class: n.class ?? null, text: n.text, parent: n.parent ?? null })),
+    interfaces: db.interfaces.map((i) => ({ id: i.id, label: i.label, classId: i.classId })),
+    namespaces: [...db.getNamespaces().values()].map((n) => ({
+      id: n.id,
+      label: n.label,
+      parent: n.parent ?? null,
+      explicit: n.explicit,
+      classes: [...n.classes.keys()],
+      notes: [...n.notes.keys()],
+    })),
+    classDefs: [...db.styleClasses.entries()].map(([id, c]) => ({ id, styles: c.styles })),
   };
 }
 

@@ -1,0 +1,263 @@
+{
+ "ok": true,
+ "type": "classDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "classes": [
+  {
+   "id": "Foo1",
+   "generic": "",
+   "label": "Foo1",
+   "text": "Foo1",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [
+    {
+     "type": "attribute",
+     "id": "You can use",
+     "visibility": "",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "You can use",
+     "css": ""
+    },
+    {
+     "type": "attribute",
+     "id": "several lines",
+     "visibility": "",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "several lines",
+     "css": ""
+    },
+    {
+     "type": "attribute",
+     "id": "..",
+     "visibility": "",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "..",
+     "css": ""
+    },
+    {
+     "type": "attribute",
+     "id": "as you want",
+     "visibility": "",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "as you want",
+     "css": ""
+    },
+    {
+     "type": "attribute",
+     "id": "and group",
+     "visibility": "",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "and group",
+     "css": ""
+    },
+    {
+     "type": "attribute",
+     "id": "==",
+     "visibility": "",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "==",
+     "css": ""
+    },
+    {
+     "type": "attribute",
+     "id": "things together.",
+     "visibility": "",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "things together.",
+     "css": ""
+    },
+    {
+     "type": "attribute",
+     "id": "__",
+     "visibility": "",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "__",
+     "css": ""
+    },
+    {
+     "type": "attribute",
+     "id": "You can have as many groups",
+     "visibility": "",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "You can have as many groups",
+     "css": ""
+    },
+    {
+     "type": "attribute",
+     "id": "as you want",
+     "visibility": "",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "as you want",
+     "css": ""
+    },
+    {
+     "type": "attribute",
+     "id": "-",
+     "visibility": "-",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "--",
+     "css": ""
+    },
+    {
+     "type": "attribute",
+     "id": "End of class",
+     "visibility": "",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "End of class",
+     "css": ""
+    }
+   ],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  },
+  {
+   "id": "User",
+   "generic": "",
+   "label": "User",
+   "text": "User",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [
+    {
+     "type": "attribute",
+     "id": ".. Simple Getter ..",
+     "visibility": "",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": ".. Simple Getter ..",
+     "css": ""
+    },
+    {
+     "type": "attribute",
+     "id": ".. Some setter ..",
+     "visibility": "",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": ".. Some setter ..",
+     "css": ""
+    },
+    {
+     "type": "attribute",
+     "id": "__ private data __",
+     "visibility": "",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "__ private data __",
+     "css": ""
+    },
+    {
+     "type": "attribute",
+     "id": "int age",
+     "visibility": "",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "int age",
+     "css": ""
+    },
+    {
+     "type": "attribute",
+     "id": "- encrypted --",
+     "visibility": "-",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "-- encrypted --",
+     "css": ""
+    },
+    {
+     "type": "attribute",
+     "id": "String password",
+     "visibility": "",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "String password",
+     "css": ""
+    }
+   ],
+   "methods": [
+    {
+     "type": "method",
+     "id": " getName",
+     "visibility": "+",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "+ getName()",
+     "css": ""
+    },
+    {
+     "type": "method",
+     "id": " getAddress",
+     "visibility": "+",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "+ getAddress()",
+     "css": ""
+    },
+    {
+     "type": "method",
+     "id": " setName",
+     "visibility": "+",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "+ setName()",
+     "css": ""
+    }
+   ],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  }
+ ],
+ "relations": [],
+ "notes": [],
+ "interfaces": [],
+ "namespaces": [],
+ "classDefs": []
+}

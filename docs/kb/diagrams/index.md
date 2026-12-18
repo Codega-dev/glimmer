@@ -144,6 +144,8 @@ may change. A duplicate name panics at start-up.
 - [The entity relationship view](er-view.md): how an entity relationship diagram is
   drawn: entities as cards with aligned attribute columns, crow's-foot markers,
   identifying and non-identifying lines, subgraphs and colours.
+- [Class diagrams in the Mermaid codec](class.md): the class reader and writer, the model
+  mapping and the statements left raw.
 - [The state view](state-view.md): how a state diagram is drawn: states, composites,
   regions, notes, bars and choices.
 - [The flowchart view](flowchart.md): how a flowchart becomes a read-only graph

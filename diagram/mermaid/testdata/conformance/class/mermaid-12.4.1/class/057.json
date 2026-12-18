@@ -1,0 +1,121 @@
+{
+ "ok": true,
+ "type": "classDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "classes": [
+  {
+   "id": "User",
+   "generic": "",
+   "label": "User",
+   "text": "User",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [
+    {
+     "type": "method",
+     "id": "login",
+     "visibility": "+",
+     "parameters": "username: String, password: String",
+     "returnType": "",
+     "classifier": "",
+     "display": "+login(username: String, password: String)",
+     "css": ""
+    },
+    {
+     "type": "method",
+     "id": "logout",
+     "visibility": "+",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "+logout()",
+     "css": ""
+    }
+   ],
+   "parent": "Company.Project",
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  },
+  {
+   "id": "Admin",
+   "generic": "",
+   "label": "Admin",
+   "text": "Admin",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [
+    {
+     "type": "method",
+     "id": "addUser",
+     "visibility": "+",
+     "parameters": "user: User",
+     "returnType": "",
+     "classifier": "",
+     "display": "+addUser(user: User)",
+     "css": ""
+    },
+    {
+     "type": "method",
+     "id": "removeUser",
+     "visibility": "+",
+     "parameters": "user: User",
+     "returnType": "",
+     "classifier": "",
+     "display": "+removeUser(user: User)",
+     "css": ""
+    }
+   ],
+   "parent": "Company.Project.Module",
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  }
+ ],
+ "relations": [],
+ "notes": [],
+ "interfaces": [],
+ "namespaces": [
+  {
+   "id": "Company",
+   "label": "Company",
+   "parent": null,
+   "explicit": false,
+   "classes": [],
+   "notes": []
+  },
+  {
+   "id": "Company.Project",
+   "label": "Project",
+   "parent": "Company",
+   "explicit": true,
+   "classes": [
+    "User"
+   ],
+   "notes": []
+  },
+  {
+   "id": "Company.Project.Module",
+   "label": "Module",
+   "parent": "Company.Project",
+   "explicit": true,
+   "classes": [
+    "Admin"
+   ],
+   "notes": []
+  }
+ ],
+ "classDefs": []
+}
