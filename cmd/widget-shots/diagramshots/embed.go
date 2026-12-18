@@ -27,8 +27,17 @@ func embedDoc() string {
 	return "A fence with the info string `mermaid` draws the diagram, fitted to the page.\n\n" +
 		"```mermaid\nflowchart LR\n    draft[Draft] --> review{Review}\n    review -->|approved| publish([Publish])\n    review -->|changes| draft\n```\n\n" +
 		"A kind that is not drawn yet shows its source, with a note:\n\n" +
-		"```mermaid\n" + srcState + "\n```\n"
+		"```mermaid\n" + srcUndrawn + "\n```\n"
 }
+
+// srcUndrawn is a diagram of a kind the view does not draw yet, to show the
+// note and the source the embed falls back to.
+const srcUndrawn = `journey
+    title A working day
+    section Morning
+      Make tea: 5: Me
+      Read the news: 3: Me
+`
 
 func init() {
 	scenes.Register("flowchart-embed", 760, 880, func() core.Widget {

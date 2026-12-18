@@ -238,15 +238,21 @@ func (a *nestedArranger) sizeGroup(id string) {
 	n := g.nodeIdx[id]
 	hw, hh := nodeSize(n)
 	offs, content := a.layoutLevel(id, g.childrenOf[id])
+	// A frameless group has no header row to clear: its members start where
+	// its header point is.
+	headRow, gap := hh, a.pad
+	if n.Frameless {
+		hw, headRow, gap = 0, 0, 0
+	}
 	inner := max(hw, content.W)
-	chrome := render.Size{W: inner + 2*a.pad, H: a.pad + hh + a.pad}
+	chrome := render.Size{W: inner + 2*a.pad, H: a.pad + headRow + a.pad}
 	rel := make(map[string]render.Point, len(offs))
 	if len(offs) > 0 {
-		chrome.H += a.pad + content.H
+		chrome.H += gap + content.H
 		for m, p := range offs {
 			rel[m] = render.Point{
 				X: a.pad + (inner-content.W)/2 + p.X,
-				Y: a.pad + hh + a.pad + p.Y,
+				Y: a.pad + headRow + gap + p.Y,
 			}
 		}
 	}

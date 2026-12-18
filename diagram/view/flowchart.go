@@ -23,8 +23,9 @@ const (
 	edgeWidthThick  = 3
 )
 
-// flowFigure is the widget of a flowchart: a read-only Figure graph, with the
-// document's accessible summary beside it.
+// graphFigure is the widget of a graph-shaped diagram (a flowchart, a state
+// diagram): a read-only Figure graph, with the document's accessible summary
+// beside it.
 //
 // It exists for two reasons. TextSummary is the text a host gives assistive
 // output (glimmer has no accessibility API yet, so the figure only produces
@@ -34,14 +35,14 @@ const (
 //
 // **invariant:** the graph is the only child, and always fills the figure's
 // bounds; the figure holds no state the graph does not.
-type flowFigure struct {
+type graphFigure struct {
 	*core.BaseWidget
 	graph   *graphs.Graph
 	summary string
 }
 
-func newFlowFigure(g *graphs.Graph, summary string) *flowFigure {
-	f := &flowFigure{BaseWidget: core.NewBaseWidget("diagram.flowchart"), graph: g, summary: summary}
+func newGraphFigure(id string, g *graphs.Graph, summary string) *graphFigure {
+	f := &graphFigure{BaseWidget: core.NewBaseWidget(id), graph: g, summary: summary}
 	f.SetSelf(f)
 	f.AddChild(g)
 	return f
@@ -49,20 +50,20 @@ func newFlowFigure(g *graphs.Graph, summary string) *flowFigure {
 
 // TextSummary is the figure's accessible text: title, accessible title and
 // description, then "Flowchart, 16 nodes, 21 edges".
-func (f *flowFigure) TextSummary() string { return f.summary }
+func (f *graphFigure) TextSummary() string { return f.summary }
 
 // Measure reports the graph's natural size at the offered width: the whole
 // diagram at the zoom that fits, at full height.
-func (f *flowFigure) Measure(c render.Constraints) render.Size { return f.graph.Measure(c) }
+func (f *graphFigure) Measure(c render.Constraints) render.Size { return f.graph.Measure(c) }
 
 // Layout gives the whole rectangle to the graph.
-func (f *flowFigure) Layout(r render.Rect) {
+func (f *graphFigure) Layout(r render.Rect) {
 	f.SetBounds(r)
 	f.graph.Layout(r)
 }
 
 // Draw paints the graph.
-func (f *flowFigure) Draw(s canvas.Surface) { f.graph.Draw(s) }
+func (f *graphFigure) Draw(s canvas.Surface) { f.graph.Draw(s) }
 
 // buildFlowchart turns a flowchart document into its figure.
 //
@@ -71,18 +72,25 @@ func (f *flowFigure) Draw(s canvas.Surface) { f.graph.Draw(s) }
 // group is a node with members), and one edge per model edge, a hidden one
 // included; the arrangement is the same on every call for the same document.
 func buildFlowchart(d *diagram.Doc, host Host) core.Widget {
-	return newFlowFigure(flowchartGraph(d, host), Summary(d))
+	return newGraphFigure("diagram.flowchart", flowchartGraph(d, host), Summary(d))
 }
 
-// flowchartGraph is the Figure graph of d, arranged.
-func flowchartGraph(d *diagram.Doc, host Host) *graphs.Graph {
-	gid := "flowchart"
+// newFigureGraph is an empty read-only Figure graph named gid, the base every
+// graph-shaped diagram builds on.
+func newFigureGraph(gid string) *graphs.Graph {
 	g := graphs.NewGraph(gid)
 	if err := catalog.ApplyVariant(g, "Graph", "Figure"); err != nil {
 		// The variant is registered by the graphs package's own init; its
 		// absence is a build error, not a document one.
 		panic(err)
 	}
+	return g
+}
+
+// flowchartGraph is the Figure graph of d, arranged.
+func flowchartGraph(d *diagram.Doc, host Host) *graphs.Graph {
+	gid := "flowchart"
+	g := newFigureGraph(gid)
 	tk := theme.Active().Tokens
 	data := d.Graph
 	if data == nil {
@@ -91,7 +99,7 @@ func flowchartGraph(d *diagram.Doc, host Host) *graphs.Graph {
 	pinned := map[string]bool{}
 	groupDir := map[string]graphs.ArrangeDirection{}
 	for _, gr := range data.Groups {
-		addGroup(g, d, gr, gid)
+		addGroup(g, d, gr, gid, gr.Parent)
 		if gr.Direction != diagram.DirUnset {
 			groupDir[gr.ID] = arrangeDirection(gr.Direction)
 		}
@@ -108,25 +116,48 @@ func flowchartGraph(d *diagram.Doc, host Host) *graphs.Graph {
 	for i, e := range data.Edges {
 		_ = g.AddEdge(graphEdge(d, e, i, tk))
 	}
-	if len(g.Nodes()) > 0 {
-		dir := arrangeDirection(d.Direction)
-		base := arrangeSpacing(d, dir)
-		base.Pinned = pinned
-		g.AutoArrangeNested(graphs.NestedArrange{Base: base, Direction: dir, GroupDirection: groupDir})
-	}
+	arrangeFigure(g, d, pinned, groupDir, 0)
 	return g
 }
 
-// addGroup registers a group as a graph node: its title is the node's widget,
-// and its style becomes the chrome's overrides.
-func addGroup(g *graphs.Graph, d *diagram.Doc, gr *diagram.Group, gid string) {
+// arrangeFigure lays g out as the document asks: the header direction at the
+// top level, groupDir inside the groups that name one, the spacing that leaves
+// room for edge labels, and the nodes in pinned where they are. A positive
+// componentSep replaces the layout's gap between parts of a level that no edge
+// joins.
+func arrangeFigure(g *graphs.Graph, d *diagram.Doc, pinned map[string]bool, groupDir map[string]graphs.ArrangeDirection, componentSep int) {
+	if len(g.Nodes()) == 0 {
+		return
+	}
+	dir := arrangeDirection(d.Direction)
+	base := arrangeSpacing(d, dir)
+	base.Pinned = pinned
+	if componentSep > 0 {
+		base.ComponentSep = componentSep
+	}
+	g.AutoArrangeNested(graphs.NestedArrange{Base: base, Direction: dir, GroupDirection: groupDir})
+}
+
+// addGroup registers a group as a graph node under parent.
+func addGroup(g *graphs.Graph, d *diagram.Doc, gr *diagram.Group, gid, parent string) {
+	_ = g.AddNode(groupNode(d, gr, gid, parent))
+}
+
+// groupNode is the graph node of a group under parent: its title is the node's
+// widget, and its style becomes the chrome's overrides.
+func groupNode(d *diagram.Doc, gr *diagram.Group, gid, parent string) *graphs.GraphNode {
 	st := groupStyle(d, gr)
 	title := newRichLabel(gid+".group."+gr.ID, gr.Label, isBold(st.FontWeight), false)
 	title.Inert = true
-	if st.Color != nil {
-		title.SetTextColor(st.Color.Resolve(theme.Active().Tokens))
+	// Text colour as a node's: the style's, else the more readable ink over a
+	// fill the document set (the theme's ink may not read on it).
+	switch tk := theme.Active().Tokens; {
+	case st.Color != nil:
+		title.SetTextColor(st.Color.Resolve(tk))
+	case st.Fill != nil:
+		title.SetTextColor(inkOn(st.Fill.Resolve(tk), tk))
 	}
-	gn := &graphs.GraphNode{NodeID: gr.ID, Widget: title, ParentID: gr.Parent, ZBack: true}
+	gn := &graphs.GraphNode{NodeID: gr.ID, Widget: title, ParentID: parent, ZBack: true}
 	if st.Fill != nil {
 		gn.ChromeFill = *st.Fill
 	}
@@ -134,7 +165,7 @@ func addGroup(g *graphs.Graph, d *diagram.Doc, gr *diagram.Group, gid string) {
 		gn.ChromeStroke = *st.Stroke
 	}
 	gn.ChromeDash = st.Dash != nil
-	_ = g.AddNode(gn)
+	return gn
 }
 
 // groupStyle resolves a subgraph's style as a node's is: the `default` class,

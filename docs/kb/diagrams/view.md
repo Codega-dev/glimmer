@@ -48,6 +48,11 @@ shape name the view cannot draw stays readable. A state's start, end, fork and
 choice have a fixed size and draw no text. A fork turns upright for a
 left-to-right diagram.
 
+A node may also carry a **detail**: text drawn under a rule across the box, below
+the label (a state's second and later descriptions); the box grows to hold both.
+A diagram that needs nodes centred exactly on one line asks for **even** sizes,
+and every node is then an even number of pixels wide and high.
+
 `shapeNode` implements `graphs.Outliner`, so an edge ends on the diamond's edge
 and not on the empty corner of its box. A click or hover counts only inside the
 outline.
@@ -112,6 +117,18 @@ there is no room. So the view sizes the gap instead of adding label avoidance to
   right) plus the margins, whichever is more;
 - `NodeSep` is the default or half the widest label, so labels on neighbouring
   edges in one layer do not meet.
+
+When labelled edges join the same two nodes (a state that goes back and forth),
+their lines run side by side and `graphs` puts each label on the outer side of
+its own line, so the pair shares one row; `NodeSep` is then the widest label. A
+bundle of three or more has two outer lines, and each line between them takes a
+stretch of the flow of its own.
+
+A label drawn inside a group is backed with what shows under it: the group's
+fill, and the chrome of each group around it. An unstyled edge, arrowhead or
+label inside a group with a fill the document set changes to a readable tone when
+the theme's colour would not read on that fill; a colour the document set is
+never changed, and an edge that leaves the group keeps the theme's colour.
 
 A diagram with no edge labels gets the defaults. `graphs` keeps labels 14 px
 off each end of an edge; the view's margin is `Space(4)`, which stays above it

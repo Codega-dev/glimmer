@@ -98,6 +98,9 @@ func edgeLabelAnchor(pts []pointF, label string, placement EdgeLabelPlacement, o
 
 // edgeLabelAnchorK is edgeLabelAnchor for a label drawn at scale k.
 func edgeLabelAnchorK(pts []pointF, label string, placement EdgeLabelPlacement, obstacles []render.Rect, k float64) pointF {
+	if at, ok := sideLoopAnchor(pts, label, k); ok {
+		return at
+	}
 	total := polylineLength(pts)
 	mid, _ := pointAtArcLength(pts, total/2)
 	clear := func(at pointF) bool {
@@ -132,7 +135,7 @@ func edgeLabelAnchorK(pts []pointF, label string, placement EdgeLabelPlacement, 
 func (g *Graph) labelObstacles() []render.Rect {
 	out := make([]render.Rect, 0, len(g.nodes))
 	for _, n := range g.nodes {
-		if n.Hidden {
+		if n.Hidden || n.Phantom {
 			continue
 		}
 		f := g.frames[n.NodeID]
@@ -213,6 +216,7 @@ func placeEdgeLabels(routes []routeItem, obstacles []render.Rect, k float64) map
 			shapes[i] = measureLabel(r.edge.Label, k)
 		}
 	}
+	outer := outerSpots(routes, shapes)
 	// score is the cost of putting route i's label at at, which lies on its
 	// segment seg, and the number of things it overlaps.
 	score := func(i int, at pointF, seg int) (float64, int, render.Rect) {
@@ -253,6 +257,23 @@ func placeEdgeLabels(routes []routeItem, obstacles []render.Rect, k float64) map
 		total := cum[len(cum)-1]
 		mid := total / 2
 		endMargin := 14 * k // conformance:ignore magic-geometry world-unit search margin where arrowheads draw
+		if o, ok := outer[i]; ok {
+			// Side by side with another edge between the same two nodes: the
+			// label goes on the far side of its own line from the other.
+			if c, n, box := score(i, o.at, o.seg); c == 0 {
+				placed[i], has[i], hits[i] = box, true, n
+				spots[routes[i].edge.EdgeID] = labelSpot{At: o.at, Box: box}
+				return
+			}
+		}
+		if at, ok := sideLoopAnchor(pts, routes[i].edge.Label, k); ok {
+			// A loop's label goes beside its outer leg when that spot is clear.
+			if c, n, box := score(i, at, 1); c == 0 {
+				placed[i], has[i], hits[i] = box, true, n
+				spots[routes[i].edge.EdgeID] = labelSpot{At: at, Box: box}
+				return
+			}
+		}
 		at0, seg0 := pointAtCum(pts, cum, mid)
 		bestCost, bestN, bestBox := score(i, at0, seg0)
 		best := at0
@@ -403,4 +424,137 @@ func segClipLen(a, b pointF, box render.Rect) float64 {
 		return 0
 	}
 	return (t1 - t0) * math.Hypot(dx, dy)
+}
+
+// sideLoopAnchor is where the label of a loop that leaves one side of a node
+// and comes back to it (a self-transition) sits: beside the loop's outer leg,
+// clear of it. The midpoint of such a route is on the leg itself, where the
+// text would hide the line it names.
+//
+// A route is a side loop when it has four points, its two ends share an x, and
+// its two middle points share another; the label goes on the side the loop
+// reaches toward.
+func sideLoopAnchor(pts []pointF, label string, k float64) (pointF, bool) {
+	if len(pts) != 4 || pts[0].X != pts[3].X || pts[1].X != pts[2].X || pts[1].X == pts[0].X {
+		return pointF{}, false
+	}
+	m := measureLabel(label, k)
+	gap := float64(m.w)/2 + 4
+	if pts[1].X < pts[0].X {
+		gap = -gap
+	}
+	return pointF{X: pts[1].X + gap, Y: (pts[1].Y + pts[2].Y) / 2}, true
+}
+
+// outerSpot is a label's place on the outer side of its own line.
+type outerSpot struct {
+	at  pointF
+	seg int
+}
+
+// longestSegment is the index of the longest axis-aligned segment of pts and
+// whether it is vertical; -1 when there is none.
+func longestSegment(pts []pointF) (seg int, vertical bool) {
+	seg, best := -1, 0.0
+	for s := 0; s+1 < len(pts); s++ {
+		dx, dy := math.Abs(pts[s+1].X-pts[s].X), math.Abs(pts[s+1].Y-pts[s].Y)
+		if (dx != 0 && dy != 0) || dx+dy <= best {
+			continue
+		}
+		seg, best, vertical = s, dx+dy, dx == 0
+	}
+	return seg, vertical
+}
+
+// outerSpots finds, for each labelled route that runs side by side with
+// another route joining the same two nodes, the spot for its label on the
+// outer side of its own line: to the left of the left one of two vertical
+// lines and to the right of the right one, above the upper of two horizontal
+// lines and below the lower. The label is level with where the two lines
+// overlap, so each reads as belonging to the line it touches and neither
+// covers the other. Routes with no such partner, or whose longest legs are
+// not parallel, get no entry and keep the ordinary placement.
+func outerSpots(routes []routeItem, shapes []labelShape) map[int]outerSpot {
+	out := map[int]outerSpot{}
+	for i, r := range routes {
+		if !r.labelled || len(r.pts) < 2 || r.edge.LabelPlacement != LabelOnLine || r.edge.FromID == r.edge.ToID {
+			continue
+		}
+		si, vert := longestSegment(r.pts)
+		if si < 0 {
+			continue
+		}
+		// The line is outermost when every parallel partner lies to the same
+		// side of it; a line between two others has no outer side.
+		partners, before, after := 0, 0, 0
+		lo, hi := math.Inf(-1), math.Inf(1)
+		a0, a1 := r.pts[si], r.pts[si+1]
+		for j, o := range routes {
+			if j == i || len(o.pts) < 2 || !sameNodePair(r.edge, o.edge) {
+				continue
+			}
+			sj, vj := longestSegment(o.pts)
+			if sj < 0 || vj != vert {
+				continue
+			}
+			b0, b1 := o.pts[sj], o.pts[sj+1]
+			var from, to, bAt, aAt float64
+			if vert {
+				from, to = math.Max(math.Min(a0.Y, a1.Y), math.Min(b0.Y, b1.Y)), math.Min(math.Max(a0.Y, a1.Y), math.Max(b0.Y, b1.Y))
+				bAt, aAt = b0.X, a0.X
+			} else {
+				from, to = math.Max(math.Min(a0.X, a1.X), math.Min(b0.X, b1.X)), math.Min(math.Max(a0.X, a1.X), math.Max(b0.X, b1.X))
+				bAt, aAt = b0.Y, a0.Y
+			}
+			if to <= from || bAt == aAt {
+				continue
+			}
+			partners++
+			if bAt > aAt {
+				before++ // the partner is on the far side: this line is the lesser
+			} else {
+				after++
+			}
+			lo, hi = math.Max(lo, from), math.Min(hi, to)
+		}
+		if partners == 0 || (before > 0 && after > 0) || hi <= lo {
+			continue
+		}
+		m := shapes[i]
+		if vert {
+			gap := float64(m.w)/2 + labelClearance + 3
+			x := a0.X - gap
+			if after > 0 {
+				x = a0.X + gap
+			}
+			out[i] = outerSpot{pointF{X: x, Y: (lo + hi) / 2}, si}
+		} else {
+			gap := float64(m.f.lh*m.lines)/2 + labelClearance + 3
+			y := a0.Y - gap
+			if after > 0 {
+				y = a0.Y + gap
+			}
+			out[i] = outerSpot{pointF{X: (lo + hi) / 2, Y: y}, si}
+		}
+	}
+	return out
+}
+
+// sameNodePair reports whether a and b join the same two nodes, in either
+// direction.
+func sameNodePair(a, b *GraphEdge) bool {
+	return (a.FromID == b.FromID && a.ToID == b.ToID) || (a.FromID == b.ToID && a.ToID == b.FromID)
+}
+
+// hasParallel reports whether another drawn edge joins the same two nodes as e.
+func (g *Graph) hasParallel(e *GraphEdge) bool {
+	if e.FromID == e.ToID {
+		return false
+	}
+	for _, o := range g.edges {
+		if o != e && !o.Hidden && sameNodePair(e, o) {
+			return true
+		}
+	}
+	return false
 }

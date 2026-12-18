@@ -57,9 +57,9 @@ func TestBuild(t *testing.T) {
 		t.Errorf("untitled build is %q, want the body itself", b.ID())
 	}
 
-	// No builder: a note carrying the summary. (A state diagram has none yet.)
+	// No builder: a note carrying the summary. (A class diagram has none yet.)
 	d := labelledDoc("x")
-	d.Kind = diagram.KindState
+	d.Kind = diagram.KindClass
 	note, ok := Build(d, nil).(*inputs.Label)
 	if !ok || !strings.Contains(note.Text, "4 nodes") {
 		t.Errorf("fallback %+v", note)

@@ -56,7 +56,8 @@ the theme (decision 2b).
 - A node's style is the `default` class, its classes, the `clickable` class if
   it has a link (Mermaid adds it for a `click`), then its own `style`.
 - A subgraph's `fill`, `stroke` and `stroke-dasharray` colour its chrome; `color`
-  its title.
+  its title, and a fill with no `color` draws the title in the more readable of
+  the theme's two inks.
 - An edge's stroke is the default `linkStyle`, the classes of the edge, then its
   own `linkStyle`: `stroke` colours the line, `stroke-width` sets its width,
   `stroke-dasharray` dashes it and `color` colours its label.

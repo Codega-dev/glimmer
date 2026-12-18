@@ -24,6 +24,13 @@ type nodeOpts struct {
 	// Vertical turns a fork/join bar upright, for a diagram that flows left
 	// to right.
 	Vertical bool
+	// Detail is text drawn below the label, under a rule across the node (a
+	// state's further descriptions). Empty draws the label alone.
+	Detail string
+	// Even rounds the node's width and height up to even numbers, so nodes
+	// that the layout centres on one line share an exact centre and the edge
+	// between them is straight, not a one pixel jog.
+	Even bool
 }
 
 // shapeNode draws one node of a diagram: its outline in the resolved style,
@@ -43,9 +50,11 @@ type shapeNode struct {
 	shape diagram.Shape
 	style diagram.Style
 	label *richLabel
-	link  *diagram.NodeLink
-	host  Host
-	opts  nodeOpts
+	// detail is the text under the rule, nil when the node has none.
+	detail *richLabel
+	link   *diagram.NodeLink
+	host   Host
+	opts   nodeOpts
 
 	hovered bool
 	cursor  core.CursorShape
@@ -67,6 +76,11 @@ func newShapeNode(id string, n *diagram.Node, st diagram.Style, host Host, opts 
 	s.label = newRichLabel(id+".label", n.Label, lk.bold, lk.italic)
 	s.label.Inert = true
 	s.AddChild(s.label)
+	if opts.Detail != "" {
+		s.detail = newRichLabel(id+".detail", diagram.Text{Raw: opts.Detail}, lk.bold, lk.italic)
+		s.detail.Inert = true
+		s.AddChild(s.detail)
+	}
 	if n.Tooltip != "" {
 		s.AddChild(inputs.AttachToolTip(s, n.Tooltip))
 	}
@@ -128,7 +142,36 @@ func (s *shapeNode) sizing(c render.Constraints) shapeSizing {
 		sz = render.Size{H: bodyH}
 	}
 	z.tw, z.th = sz.W, sz.H
+	if s.detail != nil {
+		d := s.detail.Measure(room)
+		z.tw, z.th = max(sz.W, d.W), sz.H+2*z.u+ruleW+d.H
+	}
 	return z
+}
+
+// ruleW is the thickness of the rule between a label and its detail.
+const ruleW = 1
+
+// stack is where the label and the detail sit inside a node whose content
+// block is centred at (cx, cy), in node-local space and clamped to maxW by
+// maxH when there is no detail: each as a rectangle, and the y of the rule
+// between them (zero when there is no detail).
+func (s *shapeNode) stack(cx, cy float64, z shapeSizing, maxW, maxH int) (title, detail render.Rect, rule float64) {
+	ls := s.label.Measure(render.Constraints{})
+	if s.label.IsEmpty() {
+		bodyH, _ := theme.UITextMetrics(theme.UITextStyleBody)
+		ls = render.Size{H: bodyH}
+	}
+	if s.detail == nil {
+		lw, lh := min(z.tw, maxW), min(z.th, maxH)
+		return render.Rect{X: int(math.Round(cx)) - lw/2, Y: int(math.Round(cy)) - lh/2, W: lw, H: lh}, render.Rect{}, 0
+	}
+	ds := s.detail.Measure(render.Constraints{})
+	top := cy - float64(z.th)/2
+	title = render.Rect{X: int(math.Round(cx)) - ls.W/2, Y: int(math.Round(top)), W: ls.W, H: ls.H}
+	rule = top + float64(ls.H+z.u)
+	detail = render.Rect{X: int(math.Round(cx)) - ds.W/2, Y: int(math.Round(rule)) + ruleW + z.u, W: ds.W, H: ds.H}
+	return title, detail, rule
 }
 
 // Measure reports the node's natural size: the label plus the shape's own
@@ -140,7 +183,11 @@ func (s *shapeNode) Measure(c render.Constraints) render.Size {
 		w, h = h, w
 	}
 	pad := s.strokePad()
-	return s.ClampToHints(render.Size{W: w + pad, H: h + pad}, c)
+	w, h = w+pad, h+pad
+	if s.opts.Even {
+		w, h = w+w%2, h+h%2
+	}
+	return s.ClampToHints(render.Size{W: w, H: h}, c)
 }
 
 // strokePad is the room the outline's own width takes, so a thick border is
@@ -191,14 +238,19 @@ func (s *shapeNode) Layout(r render.Rect) {
 	s.SetBounds(r)
 	g := s.geometry(r.W, r.H)
 	z := s.sizing(render.Constraints{})
-	lw, lh := min(z.tw, r.W), min(z.th, r.H)
-	s.label.Layout(render.Rect{
-		X: r.X + int(math.Round(g.label[0])) - lw/2,
-		Y: r.Y + int(math.Round(g.label[1])) - lh/2,
-		W: lw, H: lh,
-	})
+	title, detail, _ := s.stack(g.label[0], g.label[1], z, r.W, r.H)
+	title.W, title.H = min(title.W, r.W), min(title.H, r.H)
+	title.X += r.X
+	title.Y += r.Y
+	s.label.Layout(title)
+	if s.detail != nil {
+		detail.W, detail.H = min(detail.W, r.W), min(detail.H, r.H)
+		detail.X += r.X
+		detail.Y += r.Y
+		s.detail.Layout(detail)
+	}
 	for _, ch := range s.Children() {
-		if ch != core.Widget(s.label) {
+		if ch != core.Widget(s.label) && ch != core.Widget(s.detail) {
 			ch.Layout(render.Rect{})
 		}
 	}
@@ -291,6 +343,11 @@ func (s *shapeNode) Draw(surf canvas.Surface) {
 	for _, m := range g.marks {
 		pen(pathOf(m, ox, oy, false))
 	}
+	if s.detail != nil && lk.strokeW > 0 && stroke.A > 0 {
+		_, _, y := s.stack(g.label[0], g.label[1], s.sizing(render.Constraints{}), b.W, b.H)
+		inset := float64(s.strokePad()) / 2
+		surf.Stroke(pathOf([][2]float64{{inset, math.Floor(y) + 0.5}, {float64(b.W) - inset, math.Floor(y) + 0.5}}, ox, oy, false), lk.strokeW, stroke)
+	}
 	if g.dot[2] > 0 {
 		d := &canvas.Path{}
 		d.Circle(g.dot[0]+ox, g.dot[1]+oy, g.dot[2])
@@ -302,8 +359,12 @@ func (s *shapeNode) Draw(surf canvas.Surface) {
 	s.label.SetTextColor(lk.text)
 	clip := surf.SubSurface(image.Rect(b.X-1, b.Y-1, b.X+b.W+1, b.Y+b.H+1))
 	s.label.Draw(clip)
+	if s.detail != nil {
+		s.detail.SetTextColor(lk.text)
+		s.detail.Draw(clip)
+	}
 	for _, ch := range s.Children() {
-		if ch != core.Widget(s.label) {
+		if ch != core.Widget(s.label) && ch != core.Widget(s.detail) {
 			ch.Draw(surf)
 		}
 	}

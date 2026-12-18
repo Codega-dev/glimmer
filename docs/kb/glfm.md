@@ -115,19 +115,20 @@ flowchart TD
 ````
 
 The body is Mermaid source, read by `diagram/mermaid` and drawn by `diagram/view`
-(see [Diagrams](diagrams/index.md) and [Flowcharts](diagrams/flowchart.md)). The
+(see [Diagrams](diagrams/index.md), [Flowcharts](diagrams/flowchart.md) and [State diagrams](diagrams/state-view.md)). The
 embed only reads the body; it never writes it. The fence guarantee above holds
 for every body, readable or not, byte for byte.
 
-- A **flowchart** is drawn: read-only, fitted to the page width, never scaled
-  up, at its full height. A click on a node with a link follows the link the way
-  a clicked text link is followed.
-- A diagram of **any other kind** (state, class, sequence, timeline, ...) shows
-  its source as a code block, under a muted note: "stateDiagram-v2 diagrams
-  aren't drawn yet. The source is kept as written." A kind graduates from this
-  list when `diagram/view` registers a drawing for it.
-- A flowchart with lines the reader could not take draws the rest, and a muted
-  line under it counts the lines left out.
+- A **flowchart** or a **state diagram** (see [The state view](diagrams/state-view.md))
+  is drawn: read-only, fitted to the page width, never scaled up, at its full
+  height. A click on a node with a link follows the link the way a clicked text
+  link is followed.
+- A diagram of **any other kind** (class, sequence, timeline, ...) shows its
+  source as a code block, under a muted note: "journey diagrams aren't drawn
+  yet. The source is kept as written." A kind graduates from this list when
+  `diagram/view` registers a drawing for it.
+- A drawn diagram with lines the reader could not take draws the rest, and a
+  muted line under it counts the lines left out.
 
 ## The omni-table block
 

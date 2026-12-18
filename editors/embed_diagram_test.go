@@ -90,14 +90,53 @@ func TestDiagramEmbed_BodyRoundTrip(t *testing.T) {
 	}
 }
 
+// A state diagram is drawn through the same path as a flowchart: the fence
+// gives a widget, never writes the body, and the picture has ink in it.
+func TestDiagramEmbed_StateDrawn(t *testing.T) {
+	diagramTheme(t)
+	body := "stateDiagram-v2\n  [*] --> Still\n  Still --> Moving : push\n  Moving --> Still : stop\n  state Moving {\n    [*] --> Slow\n  }\n  note right of Still : at rest"
+	for _, info := range []string{"mermaid", "graph"} {
+		e := buildDiagramFenceEmbed(info, body, nil).(*diagramEmbed)
+		w := e.Widget()
+		if w == nil || e.note != "" || e.code != nil {
+			t.Fatalf("%s: a state diagram must draw as a widget with no note: widget %v note %q", info, w, e.note)
+		}
+		if e.Body() != body {
+			t.Errorf("%s: Body %q", info, e.Body())
+		}
+		sz := e.measureAt(600)
+		if sz.W <= 0 || sz.H <= 0 || sz.W > 600 {
+			t.Fatalf("%s: measured %+v at 600", info, sz)
+		}
+		w.Layout(render.Rect{W: sz.W, H: sz.H})
+		surf := canvas.NewCPUSurface(sz.W, sz.H)
+		w.Draw(surf)
+		if !inkIn(surf.Image(), image.Rect(0, 0, sz.W, sz.H)) {
+			t.Errorf("%s: the state diagram painted nothing", info)
+		}
+	}
+	// Through an editor: the document still serialises byte for byte.
+	src := "intro\n\n```mermaid\n" + body + "\n```\n\nend"
+	doc := MarkdownFlavor{}.Parse(src)
+	ed := NewEditor("state", MarkdownFlavor{})
+	ed.Doc = doc
+	ed.Layout(render.Rect{W: 600, H: 500})
+	ed.Draw(core.NewOffscreenSurface(600, 500))
+	_ = ed.Children()
+	if got := (MarkdownFlavor{}).Serialize(doc); got != src {
+		t.Errorf("round-trip got %q", got)
+	}
+	ed.Close()
+}
+
 func TestDiagramEmbed_Unsupported(t *testing.T) {
 	diagramTheme(t)
-	body := "stateDiagram-v2\n  [*] --> Still\n  Still --> [*]"
+	body := "journey\n  title A day\n  section Morning\n    Wake up: 3: Me"
 	e := buildDiagramFenceEmbed("mermaid", body, nil).(*diagramEmbed)
 	if e.Widget() != nil {
 		t.Fatalf("an undrawn kind must have no widget, so a Word export keeps the source alone")
 	}
-	if !strings.Contains(e.note, "stateDiagram-v2 diagrams aren't drawn yet") || !strings.Contains(e.note, "kept as written") {
+	if !strings.Contains(e.note, "journey diagrams aren't drawn yet") || !strings.Contains(e.note, "kept as written") {
 		t.Errorf("note %q", e.note)
 	}
 	if e.code == nil || e.code.CodeText() != body {
@@ -277,7 +316,7 @@ func TestDiagramEmbed_DocxSnapshotRecipe(t *testing.T) {
 	if !inkIn(surf.Image(), image.Rect(0, 0, sz.W, sz.H)) {
 		t.Error("the snapshot of a diagram is blank")
 	}
-	if buildDiagramFenceEmbed("mermaid", "stateDiagram-v2\n  [*] --> a", nil).(*diagramEmbed).Widget() != nil {
+	if buildDiagramFenceEmbed("mermaid", "journey\n  title A day", nil).(*diagramEmbed).Widget() != nil {
 		t.Error("an undrawn kind must give the snapshot nothing, so the export keeps its source")
 	}
 }

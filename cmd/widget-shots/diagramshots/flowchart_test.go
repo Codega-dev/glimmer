@@ -40,7 +40,7 @@ func TestFlowchartShots_DrawWhatTheyShow(t *testing.T) {
 			t.Errorf("%s: %d raw statements", s.Name, len(d.Raw))
 		}
 	}
-	if d := mermaid.Parse(srcState); view.Draws(d.Kind) {
-		t.Errorf("the embed shot's state diagram is drawn (kind %v), so it no longer shows the note", d.Kind)
+	if d := mermaid.Parse(srcUndrawn); view.Draws(d.Kind) {
+		t.Errorf("the embed shot's second diagram is drawn (kind %v), so it no longer shows the note", d.Kind)
 	}
 }

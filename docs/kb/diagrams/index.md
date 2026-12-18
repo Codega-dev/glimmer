@@ -133,6 +133,8 @@ may change. A duplicate name panics at start-up.
   layout spacing every kind's drawing builds on.
 - [State diagrams in the Mermaid codec](state.md): the state reader and writer, the model
   mapping and the statements left raw.
+- [The state view](state-view.md): how a state diagram is drawn: states, composites,
+  regions, notes, bars and choices.
 - [The flowchart view](flowchart.md): how a flowchart becomes a read-only graph
   figure, and what the editor's `mermaid` fence shows.
 - [Testing and conformance](../testing-and-conformance.md): the doc and

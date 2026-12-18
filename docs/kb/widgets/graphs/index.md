@@ -35,6 +35,13 @@ Notable node fields:
 - `ChromeFill` / `ChromeStroke` (`theme.ColorValue`) and `ChromeDash` — override
   the colours of a group's chrome, and draw its outline dashed (a subgraph's
   `style`). Unset keeps the theme's translucent surface and hairline.
+- `Frameless` — a group that only keeps its members together: no chrome, its
+  header is a single point, and `AutoArrangeNested` reserves no header row for
+  it (it still pads its members). `Divided` draws a dashed divider between a node
+  and the previous `Divided` sibling, across the gap between them (a diagram's
+  concurrency regions). `Phantom` reserves room in the layout and is nothing else:
+  it draws nothing and is no obstacle to an edge or a label, and it is left out of
+  its group's chrome and of the diagram's bounds.
 - `Selected` / `Active` — selection chrome vs. a distinct edit-focus accent
   border.
 - `ZBack` — paints the node behind its siblings (used for containment

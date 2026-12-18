@@ -298,6 +298,9 @@ func (g *Graph) drawOneEdge(s canvas.Surface, e *GraphEdge, avoidRoutes map[stri
 	if !polylineScreenBounds(pts, w+8).Overlaps(g.Bounds()) {
 		return
 	}
+	if !highlight {
+		col, arrowCol, labelCol = g.inkInGroup(e, pts, col, arrowCol, labelCol)
+	}
 	line := e.Line
 	if fellBackToLegacy && line == LineSolid && !dragPreview {
 		line = LineDashed
@@ -320,11 +323,12 @@ func (g *Graph) drawOneEdge(s canvas.Surface, e *GraphEdge, avoidRoutes map[stri
 	}
 	edgeLabelCol := e.LabelColor.Or(labelCol)
 	if e.Label != "" && g.edgeLabelsVisible(highlight) {
-		backing := g.effFill().Resolve(theme.Active().Tokens)
 		if sp, ok := g.labelSpots[e.EdgeID]; ok {
+			backing := g.backdropAt(render.Point{X: int(sp.At.X), Y: int(sp.At.Y)})
 			drawEdgeLabelScaled(s, sp.At, e.Label, e.LabelPlacement, edgeLabelCol, backing, k, sp.Hits > 0)
 		} else {
 			at := edgeLabelAnchorK(pts, e.Label, e.LabelPlacement, g.labelObstacles(), k)
+			backing := g.backdropAt(render.Point{X: int(at.X), Y: int(at.Y)})
 			drawEdgeLabelScaled(s, at, e.Label, e.LabelPlacement, edgeLabelCol, backing, k, false)
 		}
 	}

@@ -25,10 +25,18 @@ func (g *Graph) endpointRect(n *GraphNode) render.Rect {
 	if !g.isGroup(n) {
 		return r
 	}
+	seen := false
 	for _, cid := range g.childrenOf[n.NodeID] {
-		if c := g.nodeIdx[cid]; c != nil {
-			r = r.Union(g.endpointRect(c))
+		c := g.nodeIdx[cid]
+		if c == nil || c.Phantom {
+			continue
 		}
+		if n.Frameless && !seen {
+			// A frameless group's header is a point, not part of its extent.
+			r, seen = g.endpointRect(c), true
+			continue
+		}
+		r = r.Union(g.endpointRect(c))
 	}
 	pad := theme.Active().Tokens.Space(g.containerPaddingMult)
 	return render.Rect{X: r.X - pad, Y: r.Y - pad, W: r.W + 2*pad, H: r.H + 2*pad}

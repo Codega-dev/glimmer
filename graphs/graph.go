@@ -123,6 +123,23 @@ type GraphNode struct {
 	ChromeStroke theme.ColorValue
 	// ChromeDash draws the container outline dashed.
 	ChromeDash bool
+	// Frameless makes a group that only keeps its members together in the
+	// layout: it draws no chrome, its header is a single point at the top-left
+	// of its members, and AutoArrangeNested reserves no header row or gap for
+	// it (it still pads its members, so neighbours keep apart). A frameless
+	// node with no members is a point. A diagram uses it to pair a state with
+	// its note, and for a concurrency region.
+	Frameless bool
+	// Phantom reserves room in the layout and is nothing else: it draws
+	// nothing, is no obstacle to an edge or a label, and does not count toward
+	// its group's chrome or the diagram's bounds. A diagram uses it to hold
+	// the free side of a state that has a note on the other, so the state
+	// stays centred on its edges.
+	Phantom bool
+	// Divided draws a dashed divider between this node and the previous
+	// Divided sibling that shares its parent, across the gap that separates
+	// them, spanning the siblings. It is the line between concurrency regions.
+	Divided bool
 	// RenderScale enlarges the offscreen buffer the frame composites from.
 	// Default 0/1 = no supersampling (innerCache sized to node W×H). Values
 	// > 1 lay out the inner widget at (W*RenderScale, H*RenderScale) and

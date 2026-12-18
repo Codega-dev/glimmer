@@ -101,7 +101,7 @@ func (g *Graph) routeAvoidEdges(edges []*GraphEdge) (map[string][]pointF, map[st
 		if hasOutliner(n) {
 			anyOutline = true
 		}
-		if n.ZBack {
+		if n.ZBack || n.Phantom {
 			continue
 		}
 		// Skip nodes that haven't been laid out yet (no frame).

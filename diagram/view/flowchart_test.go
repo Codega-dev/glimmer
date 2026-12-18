@@ -37,11 +37,19 @@ func wikiCorpus(t *testing.T) map[string]string {
 }
 
 // figureOf builds d and returns the figure that Build made for it.
-func figureOf(t *testing.T, d *diagram.Doc, h Host) *flowFigure {
+func figureOf(t *testing.T, d *diagram.Doc, h Host) *graphFigure {
 	t.Helper()
-	f, ok := Build(d, h).(*flowFigure)
+	w := Build(d, h)
+	if w.ID() == "diagram" {
+		for _, k := range w.Children() { // under a title, or beside a note about unread lines
+			if _, ok := k.(*graphFigure); ok {
+				w = k
+			}
+		}
+	}
+	f, ok := w.(*graphFigure)
 	if !ok {
-		t.Fatalf("Build gave %T, want the flowchart figure", Build(d, h))
+		t.Fatalf("Build gave %T, want the figure", w)
 	}
 	return f
 }

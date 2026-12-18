@@ -90,10 +90,17 @@ func (g *Graph) layoutNode(id string, visited map[string]bool) {
 		f.headerH = screenH
 		f.headerInset = 0
 	} else if kids := g.childrenOf[id]; len(kids) > 0 {
-		// Union with every descendant's already-laid-out frame.
+		// Union with every descendant's already-laid-out frame. A frameless
+		// group's header is a point with no meaning of its own, so its chrome
+		// is its members alone.
+		seen := false
 		for _, did := range g.allDescendants(id) {
 			df := g.frames[did]
-			if df == nil {
+			if df == nil || g.nodeIdx[did].Phantom {
+				continue
+			}
+			if n.Frameless && !seen {
+				bounds, seen = df.Bounds(), true
 				continue
 			}
 			bounds = bounds.Union(df.Bounds())

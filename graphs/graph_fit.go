@@ -54,7 +54,7 @@ func (g *Graph) contentBounds() (render.Rect, bool) {
 		r = r.Union(b)
 	}
 	for _, n := range g.nodes {
-		if n.Hidden {
+		if n.Hidden || n.Phantom {
 			continue
 		}
 		// A group counts as its drawn chrome, which pads each nesting level.
@@ -75,8 +75,16 @@ func (g *Graph) contentBounds() (render.Rect, bool) {
 			}
 			if e.Label != "" {
 				at, _ := pointAtArcLength(route, polylineLength(route)/2)
+				if loop, ok := sideLoopAnchor(route, e.Label, 1); ok {
+					at = loop // a loop's label sits beside it, outside the route
+				}
 				tw := render.MeasureUITextWidth(e.Label)
-				add(render.Rect{X: int(at.X) - tw/2, Y: int(at.Y) - 14, W: tw, H: 18})
+				r := render.Rect{X: int(at.X) - tw/2, Y: int(at.Y) - 14, W: tw, H: 18}
+				if g.hasParallel(e) {
+					// Its label may sit on the outer side of its line.
+					r = render.Rect{X: r.X - tw, Y: r.Y - 18, W: r.W + 2*tw, H: r.H + 36}
+				}
+				add(r)
 			}
 		}
 	}

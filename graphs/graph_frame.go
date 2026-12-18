@@ -135,9 +135,10 @@ func (f *graphNodeFrame) Draw(s canvas.Surface) {
 	// When expanded for containment, paint the chrome rect first so it sits
 	// behind both the header widget and any descendant frames (which the
 	// Graph draws after this in z-order).
-	if f.containmentExpanded {
+	if node := f.scaled.parent.nodeIdx[f.nodeID]; node != nil && node.Frameless {
+		f.scaled.parent.drawDivider(s, f.nodeID)
+	} else if f.containmentExpanded {
 		tk := theme.Active().Tokens
-		node := f.scaled.parent.nodeIdx[f.nodeID]
 		chrome := groupChromeStyle(tk, node)
 		if node != nil && node.ChromeDash && chrome.BorderColor != nil {
 			col := *chrome.BorderColor

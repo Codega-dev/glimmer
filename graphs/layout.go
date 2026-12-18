@@ -8,6 +8,9 @@ import (
 // widget's measured size when the node didn't declare one. Used by both
 // auto-layout and the renderer.
 func nodeSize(n *GraphNode) (int, int) {
+	if n.Frameless {
+		return 1, 1
+	}
 	w, h := n.W, n.H
 	if (w <= 0 || h <= 0) && n.Widget != nil {
 		sz := n.Widget.Measure(render.Constraints{MaxW: 1024, MaxH: 1024})
