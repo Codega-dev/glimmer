@@ -32,6 +32,8 @@ Notable node fields:
   sync.
 - `FixedChrome` — pins a container's boundary to its declared size (a
   user-resizable tenant) rather than auto-expanding to enclose children.
+- `Container` — a group with or without members: an empty one draws its chrome
+  around its header, where a node with no members is its widget alone.
 - `ChromeFill` / `ChromeStroke` (`theme.ColorValue`) and `ChromeDash` — override
   the colours of a group's chrome, and draw its outline dashed (a subgraph's
   `style`). Unset keeps the theme's translucent surface and hairline.
@@ -88,10 +90,16 @@ styling, motivated by diagramming:
 - **`Label` / `SourceLabel` / `TargetLabel`** — text at the midpoint and near
   each endpoint (typical home for multiplicity strings like `0..*`). `Label`
   may span several lines separated by `\n`.
+- **`Color`** — the line and the markers at its ends; unset keeps the theme's
+  edge and arrowhead tones.
 - **`LabelPlacement`** — `LabelAbove` (the default) sits the label above the
   midpoint; `LabelOnLine` centres it on the route over a rectangle in the
   canvas colour, as Mermaid draws flowchart labels. A self-loop leaves the right
   side of its node `SelfLoopReach` out, and its label goes beside the outer leg.
+- **Edges that join the same two nodes** run side by side. Two that cross on the
+  way have their ports swapped (`uncrossPartners`), and three or more straight
+  ones with on-line labels move apart until a label between two lines fits
+  (`spreadLabelledBundles`), where the nodes are wide enough.
 - **`LabelColor`** — a `theme.ColorValue` for all three labels; unset keeps the
   theme's edge-label colour. Bind a token, or author a literal.
 

@@ -33,7 +33,7 @@ type ArcOptions struct {
 	Outline bool
 	// NameRepeats writes a sector's name before its percent on the sector when its
 	// colour repeats an earlier one's (past two cycles of the palette, the second
-	// cycle being the theme's soft tones), where the name fits.
+	// cycle being deeper shades of the first), where the name fits.
 	NameRepeats bool
 	// HideTotal leaves the donut's hole empty, with no total or caption in it.
 	HideTotal bool

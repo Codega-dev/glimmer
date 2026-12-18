@@ -70,7 +70,8 @@ written.
 What lies on one of those fills takes the ink that reads on it, by the rule a flowchart node
 uses for a custom fill (`inkOn`): texts, lines, lifelines and frame borders. Fills stack, so
 the ground at a point is the page with each fill over it in paint order, a translucent one
-judged as it shows. A line that crosses the edge of a fill changes colour there. Participant
+judged as it shows. A line or a text that crosses the edge of a fill changes colour there, since
+no one ink may read on both sides. Participant
 heads, notes and tabs keep their own look whatever is under them.
 
 ![Boxes and rect fills, with the ink that reads on each](../../shots/sequence-boxes.png)

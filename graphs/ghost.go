@@ -148,10 +148,7 @@ func (g *Graph) drawGhostStub(s canvas.Surface, e *GraphEdge, avoidRoutes map[st
 	if !fromH && !toH {
 		return
 	}
-	col := defaultCol
-	if e.Color != nil {
-		col = *e.Color
-	}
+	col, arrowCol := edgeInks(e, defaultCol, arrowCol)
 	w := defaultWidth
 	if e.Width > 0 {
 		w = e.Width

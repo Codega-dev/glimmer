@@ -14,7 +14,8 @@ unchanged.
 The rows are in the order of the text. A **section** is a row with a bracket over the dates of its
 tasks, and its tasks stand under it, indented. Tasks written before the first `section` have no
 heading and stand at the top. A section with no task, or none with dates, is its heading and no
-bracket. A section of one day draws a short bracket, not a diamond.
+bracket. A section that is all one instant, such as one holding a single milestone, draws a bracket
+as wide as a diamond, not a diamond.
 
 The task names are in a column at the left, wrapped when the room is narrow, and the bars in the
 column beside it. A bar carries no name, only its times when the task has a time of day.
@@ -30,9 +31,9 @@ ends where Mermaid draws it to when excluded days stretched the task.
 | none | a pale bar in the accent |
 | `active` | the same bar with a 2 px outline in the accent |
 | `done` | the whole bar filled in a quiet grey, with a check mark at its start (left out of a bar too short to hold it) |
-| `crit` | the error tone: a pale red bar, a red outline when active, a solid red fill when done |
+| `crit` | the error tone: a pale red bar (a deep red one on a dark page), a red outline when active, a solid fill in the error tone when done |
 | `milestone` | a diamond at the middle of its span: solid, a hollow outline when active, grey when done, red when critical |
-| `vert` | a line down the whole chart at the task's start with its name on a chip at the top, and no row |
+| `vert` | a line down the whole chart at the task's start with its name on a chip beside it, in the first row where the chip covers no bar or bracket, and no row |
 
 `active` wins over `done` when a task has both, as in Mermaid. The looks differ in shape (an outline,
 a fill and a check, a diamond), not only in colour, so a print in one ink still tells them apart. A
@@ -109,7 +110,7 @@ shortens the timeline; the chart never scrolls sideways.
 - A header of two tiers (month, day) replaces Mermaid's single row of dates when no `axisFormat` is
   written; `axisFormat` replaces the lower tier only.
 - Colours are the theme's. A done task is grey and an active one outlined, as in Mermaid, but a `crit`
-  task is pale red rather than solid red, and the looks differ in shape too.
+  task is pale red rather than solid red on a light page, and the looks differ in shape too.
 - `after` draws no arrow, as in Mermaid. Today's line is the warning tone, dashed, unless
   `todayMarker` styles it.
 - A task of no length, or a milestone, is a diamond; a milestone sits at the middle of its span.

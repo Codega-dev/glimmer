@@ -177,10 +177,15 @@ func bundledSource(fam Family, italic bool) *gtSource {
 
 type cpuFaceKey struct {
 	fam    Family
-	sizeQ  int // quarter-pixels, so 0.25px steps cache distinctly
+	sizePx float64
 	weight int
 	italic bool
 }
+
+// faceCacheMax bounds the face cache. The key holds the exact size, and a zoom
+// can ask for a new one every frame; like a face's advance memo the cache is
+// cleared wholesale when it fills, since a face rebuilt is the same face.
+const faceCacheMax = 512
 
 var faceCache = struct {
 	mu sync.Mutex
@@ -188,6 +193,9 @@ var faceCache = struct {
 }{m: map[cpuFaceKey]*goTextFace{}}
 
 // cpuFaceFor returns a cached CPU face for (family, size, weight, italic).
+//
+// **Ensures:** the face has exactly the size asked for, so what it measures and
+// draws never depends on which sizes were asked for before.
 func cpuFaceFor(fam Family, sizePx float64, weight int, italic bool) *goTextFace {
 	if sizePx <= 0 {
 		sizePx = 14
@@ -195,13 +203,16 @@ func cpuFaceFor(fam Family, sizePx float64, weight int, italic bool) *goTextFace
 	if weight <= 0 {
 		weight = 400
 	}
-	key := cpuFaceKey{fam: fam, sizeQ: int(sizePx*4 + 0.5), weight: weight, italic: italic}
+	key := cpuFaceKey{fam: fam, sizePx: sizePx, weight: weight, italic: italic}
 	faceCache.mu.Lock()
 	defer faceCache.mu.Unlock()
 	if f, ok := faceCache.m[key]; ok {
 		return f
 	}
 	f := newGoTextFace(bundledSource(fam, italic), sizePx, weight, italic)
+	if len(faceCache.m) >= faceCacheMax {
+		clear(faceCache.m)
+	}
 	faceCache.m[key] = f
 	return f
 }

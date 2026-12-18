@@ -232,6 +232,7 @@ func (tt *Tree) drawGanttOverlay(target canvas.Surface, widths []int) {
 	}
 	arrowCol := cfg.ArrowColor.Or(tok.OnSurfaceVariant)
 	critCol := theme.TokenColor(theme.ColorError).Resolve(tok)
+	ink := tt.ganttInkOf(baseX, widths[col])
 	for _, edge := range cfg.Edges {
 		from, ok1 := barX[edge.From]
 		to, ok2 := barX[edge.To]
@@ -244,20 +245,17 @@ func (tt *Tree) drawGanttOverlay(target canvas.Surface, widths []int) {
 		y1 := bodyTop + tt.rowYOf(ti) + tt.rowHOf(ti)/2
 		x0 := from[1]
 		x1 := to[0]
-		midx := (x0 + x1) / 2
-		if midx < x0+4 {
-			midx = x0 + 4
-		}
 		col := arrowCol
 		if cfg.isCritical(edge.From, tt.visible[fi].Record) && cfg.isCritical(edge.To, tt.visible[ti].Record) {
 			col = critCol
 		}
-		render.DrawAAPolyline(target, [][2]float64{
-			{float64(x0), float64(y0)},
-			{float64(midx), float64(y0)},
-			{float64(midx), float64(y1)},
-			{float64(x1), float64(y1)},
-		}, 1.5, col)
+		path := ink.arrow(fi, render.Point{X: x0, Y: y0}, render.Point{X: x1, Y: y1})
+		line := make([][2]float64, len(path))
+		for i, p := range path {
+			line[i] = [2]float64{float64(p.X), float64(p.Y)}
+		}
+		ink.paths = append(ink.paths, path)
+		render.DrawAAPolyline(target, line, 1.5, col)
 		head := 5.0
 		render.DrawAAFilledTriangle(target,
 			[2]float64{float64(x1), float64(y1)},
@@ -326,7 +324,7 @@ func (tt *Tree) drawGanttOverlay(target canvas.Surface, widths []int) {
 			}
 		}
 	}
-	tt.drawGanttMarkers(target, cfg, baseX, top, bottom, inView)
+	tt.drawGanttMarkers(target, cfg, ink, baseX, top, bottom, inView)
 }
 
 // ganttNow is the date the today line and lateness read: the caller's, else
@@ -339,10 +337,11 @@ func ganttNow(cfg *GanttOverlayConfig) time.Time {
 }
 
 // drawGanttMarkers paints the vertical marker lines and their labels. A label
-// sits to the right of its line on a plain chip at the top of the body, or to
-// the left when the right side would leave the Tree, so it stays readable over
-// bars and bands.
-func (tt *Tree) drawGanttMarkers(target canvas.Surface, cfg *GanttOverlayConfig, baseX, top, bottom int, inView func(int) bool) {
+// sits on a plain chip beside its line, in the first row from the top where it
+// covers no bar, bracket, label, arrow or other chip: to the right of the line,
+// or to the left when the right side is taken or would leave the Tree. With no
+// such row it sits where it covers least.
+func (tt *Tree) drawGanttMarkers(target canvas.Surface, cfg *GanttOverlayConfig, ink *ganttInk, baseX, top, bottom int, inView func(int) bool) {
 	scale := tt.TimelineScale
 	tok := theme.Active().Tokens
 	bounds := tt.Bounds()
@@ -362,10 +361,9 @@ func (tt *Tree) drawGanttMarkers(target canvas.Surface, cfg *GanttOverlayConfig,
 		}
 		pad := tok.Space(1)
 		tw := render.MeasureUITextWidthSmall(m.Label)
-		chip := render.Rect{X: x + pad/2, Y: top + pad/2, W: tw + 2*pad, H: render.UITextHeightSmall + pad}
-		if chip.X+chip.W > bounds.X+bounds.W {
-			chip.X = x - pad/2 - chip.W
-		}
+		size := render.Size{W: tw + 2*pad, H: render.UITextHeightSmall + pad}
+		chip := ink.chip(x, top, pad/2, size, bounds)
+		ink.chips = append(ink.chips, chip)
 		render.DrawRoundedFilled(target, chip, theme.ShapeRadius(render.Soft, chip.W, chip.H), col)
 		render.DrawUITextSmall(target, m.Label, chip.X+pad, chip.Y+(chip.H-render.UITextHeightSmall)/2+render.UITextBaselineSmall, render.BestInk(col, tok.OnSurface, tok.Surface))
 	}

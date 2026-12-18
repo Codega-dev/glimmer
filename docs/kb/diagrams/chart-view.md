@@ -28,7 +28,7 @@ would shrink to a coin; a legend at the top, bottom or centre stays where it is.
 
 | Text | Drawn |
 |---|---|
-| slices | sectors clockwise from the top, in the order of the text, each in the colour of its place in the text from the categorical palette (slices 11 to 20 take the theme's soft tone of the same slots; beyond 20 the colours repeat, and each repeating slice carries its name as well as its percent where the name fits the slice) |
+| slices | sectors clockwise from the top, in the order of the text, each in the colour of its place in the text from the categorical palette (slices 11 to 20 take a deeper shade of the same slots; beyond 20 the colours repeat, and each repeating slice carries its name as well as its percent where the name fits the slice) |
 | the percent | on each slice, at `textPosition` of the radius (default 0.75), rounded one slice at a time as Mermaid rounds them (three equal slices read 33%, 33%, 33%) |
 | a slice under 1% | not drawn, as Mermaid does not draw it; its legend row stays and the other slices share the turn |
 | a zero slice | no sector, a legend row; with every value zero the outline and the legend are drawn |
@@ -131,7 +131,7 @@ names shorten and the lowest-priority ones are left out.
   shorter earlier series is hidden by a longer later one. A chart should not hide its own data.
 - Lines are drawn over bars whatever the statement order, ringed in the panel colour. Mermaid
   paints in statement order, so a line before a bar can vanish behind it.
-- A pie with more than ten slices uses soft tones for the second cycle, so two slices never
+- A pie with more than ten slices uses deeper shades for the second cycle, so two slices never
   share a colour until the twentieth; Mermaid repeats its twelve colours.
 - A y range the text did not write is fitted by the chart, with round bounds and bars from
   zero. Mermaid takes the extremes of the data, which draws its smallest bar with no height.

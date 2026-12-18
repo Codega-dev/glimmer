@@ -564,15 +564,34 @@ func (c *Chart) arcLayoutFor(g geom) arcLayout {
 }
 
 // arcFill is the colour of palette slot slot: the Strong tone for the first
-// cycle of the palette and the theme's Soft tone for the second, so that the
-// eleventh part is not the first again. A third cycle repeats the first; a chart
-// with that many parts asks for ArcOptions.NameRepeats.
+// cycle of the palette and a deeper shade of it (arcDeep) for the second, so
+// that the eleventh part is not the first again. A third cycle repeats the
+// first; a chart with that many parts asks for ArcOptions.NameRepeats.
 func arcFill(slot int) color.RGBA {
 	tone := theme.Active().CategoricalTone(slot)
 	if slot >= theme.CategoricalCount && slot < 2*theme.CategoricalCount {
-		return tone.Soft
+		return arcDeep(tone.Strong, theme.Active().Tokens.Surface)
 	}
 	return tone.Strong
+}
+
+// arcDeepShade is how far the second cycle's tones lie toward black.
+const arcDeepShade = 0.35
+
+// arcDeep is the second cycle's shade of a Strong tone: the same hue taken
+// toward black, less far on a dark page, where the shade must still hold a
+// mark's contrast. The palette's Soft tones are fills for text, too close to the
+// page and to one another to tell ten sectors or legend dots apart.
+//
+// **Ensures:** the shade holds render.MarkContrastMin against page whenever
+// strong does.
+func arcDeep(strong, page color.RGBA) color.RGBA {
+	for t := arcDeepShade; t > 0; t -= 0.01 {
+		if c := render.Darken(strong, t); render.ContrastRatio(c, page) >= render.MarkContrastMin {
+			return c
+		}
+	}
+	return strong
 }
 
 // arcPolar returns the point at angle a and radius r from (cx, cy).

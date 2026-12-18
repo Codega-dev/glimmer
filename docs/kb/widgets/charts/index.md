@@ -154,8 +154,8 @@ percent on its own (`RoundEach`) instead of making them sum to 100, pull one sec
 (`HideTotal`). The legend can show the value and the percent, the value, or only the names
 (`Legend`), sit right, left, above, below or over the middle of the ring (`Side`), and with
 `KeepParts` list every part in the order given, zeros and left-out sectors included, with the
-colour of its position among all the parts. A part past the tenth takes the theme's soft tone
-of its slot, and with `NameRepeats` a part past the twentieth, whose colour repeats the first
+colour of its position among all the parts. A part past the tenth takes a deeper shade
+of its slot's tone, still a mark's 3:1 against the page, and with `NameRepeats` a part past the twentieth, whose colour repeats the first
 cycle's, is named on its sector where the name fits. A legend wider than its room is cut with an
 ellipsis. `Chart.HeightForWidth(w)` is the height at which an arc chart shows its whole ring
 and legend at width `w`.

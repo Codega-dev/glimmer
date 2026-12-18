@@ -108,6 +108,11 @@ type GraphNode struct {
 	// The node is always treated as a tenant (even when empty) so fresh drops
 	// inside the rect acquire it as a parent.
 	FixedChrome bool
+	// Container makes the node a group with or without members: an empty one
+	// draws its chrome around its header, where a node with no members is
+	// otherwise its widget alone. A diagram sets it on a scope the text may
+	// leave empty.
+	Container bool
 	// ZBack flags this node as a "background-class" frame (a containment
 	// scope, e.g. a tenant boundary). ZBack nodes paint in a separate
 	// pass before everything else, so they always sit visually behind
@@ -118,7 +123,8 @@ type GraphNode struct {
 	// ChromeFill and ChromeStroke override the colours of this node's
 	// container chrome (a subgraph's `style` in a diagram). Zero keeps the
 	// theme's translucent surface and hairline outline. They apply when the
-	// node draws as a group, that is, when it has members or is FixedChrome.
+	// node draws as a group, that is, when it has members, is a Container or is
+	// FixedChrome.
 	ChromeFill   theme.ColorValue
 	ChromeStroke theme.ColorValue
 	// ChromeDash draws the container outline dashed.
@@ -176,7 +182,7 @@ type GraphNode struct {
 }
 
 // GraphEdge connects two nodes by ID. Color and Width override the theme
-// defaults when non-zero. UserData mirrors GraphNode.UserData.
+// defaults when non-zero; Color is the line's and its markers'. UserData mirrors GraphNode.UserData.
 //
 // SourceMarker / TargetMarker decorate the endpoints (default MarkerNone).
 // Line picks solid / dashed / dotted. Label renders near the polyline

@@ -5,11 +5,11 @@ import (
 	"github.com/ricochet2200/glimmer/theme"
 )
 
-// isGroup reports whether n draws as a group: a node with members whose
-// chrome auto-expands around them. A FixedChrome node keeps its declared box
+// isGroup reports whether n draws as a group: a node with members, or a
+// Container, whose chrome auto-expands around them. A FixedChrome node keeps its declared box
 // and is routed as an ordinary node.
 func (g *Graph) isGroup(n *GraphNode) bool {
-	return n != nil && !n.FixedChrome && len(g.childrenOf[n.NodeID]) > 0
+	return n != nil && !n.FixedChrome && (n.Container || len(g.childrenOf[n.NodeID]) > 0)
 }
 
 // endpointRect is the world rectangle an edge attaches to for n: the chrome
@@ -65,7 +65,7 @@ func groupChromeStyle(t theme.Tokens, n *GraphNode) *render.Style {
 
 // groupTitleRect is the world rectangle a group's title is drawn in: its
 // header widget, at the top left of the chrome, inside the padding. ok is false
-// for a node that draws no title there: a node with no members, a frameless
+// for a node that draws no title there: a node that is no group, a frameless
 // group, a fixed-chrome one or one with no widget.
 //
 // **Ensures:** the rectangle lies inside endpointRect(n), clear of its border.

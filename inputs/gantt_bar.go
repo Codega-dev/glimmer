@@ -298,15 +298,20 @@ func (b *GanttBar) drawExcluded(s canvas.Surface, tk theme.Tokens, r render.Rect
 
 // span places the bar's [start, end) in x, as a rect-less pair of ends from
 // the cell's left edge. A span narrower than a pixel is widened to a short mark
-// centred on its time, so it does not vanish or flicker as the zoom moves.
+// centred on its time, so it does not vanish or flicker as the zoom moves. A
+// summary bracket is never narrower than a milestone's diamond: the bracket of a
+// group that is all one instant spans the diamonds below it, where a mark of a
+// pixel or two would say nothing.
 func (b *GanttBar) span(r render.Rect, start, end time.Time) (x0, x1 int) {
 	f0, f1 := b.Scale.XFloat(start), b.Scale.XFloat(end)
-	if f1-f0 >= 1 {
-		return r.X + int(f0), r.X + int(f1)
+	mark := max(theme.Active().Tokens.Space(ganttMinMarkUnits), 2)
+	least := 1.0
+	if b.Kind == GanttBarSummary {
+		mark = b.barHeight()
+		least = float64(mark)
 	}
-	mark := theme.Active().Tokens.Space(ganttMinMarkUnits)
-	if mark < 2 {
-		mark = 2
+	if f1-f0 >= least {
+		return r.X + int(f0), r.X + int(f1)
 	}
 	x0 = r.X + int((f0+f1)/2) - mark/2
 	return x0, x0 + mark
@@ -330,7 +335,7 @@ func (b *GanttBar) drawTask(s canvas.Surface, tk theme.Tokens, r render.Rect, st
 	track := b.Fill.Or(tk.SurfaceHighest)
 	if b.Critical && b.Fill.IsZero() {
 		// A critical task shows it before any of it is done.
-		track = tk.ErrorContainer
+		track = ganttCriticalTrack(tk)
 	}
 	render.DrawRoundedFilled(s, bar, radius, track)
 	pw := 0
@@ -338,19 +343,12 @@ func (b *GanttBar) drawTask(s canvas.Surface, tk theme.Tokens, r render.Rect, st
 	if b.Critical {
 		fill = theme.TokenColor(theme.ColorError).Resolve(tk)
 	}
-	if b.Look == GanttLookDone {
-		// Done reads as the whole bar filled in the quiet ink, whatever the
-		// progress says.
-		prog = 100
-		if b.ProgressFill.IsZero() {
-			fill = ganttLookInk(tk, b.Critical)
-		}
+	if b.Look == GanttLookDone && b.ProgressFill.IsZero() {
+		fill = ganttLookInk(tk, b.Critical)
 	}
-	if prog > 0 {
-		if pw = bar.W * prog / 100; pw > 0 {
-			frect := render.Rect{X: bar.X, Y: bar.Y, W: pw, H: bar.H}
-			render.DrawRoundedFilled(s, frect, radius, fill)
-		}
+	if pw = b.progressWidth(bar, prog); pw > 0 {
+		frect := render.Rect{X: bar.X, Y: bar.Y, W: pw, H: bar.H}
+		render.DrawRoundedFilled(s, frect, radius, fill)
 	}
 	if b.Blocked || b.Late {
 		edge := theme.TokenColor(theme.ColorError).Resolve(tk)
@@ -365,48 +363,114 @@ func (b *GanttBar) drawTask(s canvas.Surface, tk theme.Tokens, r render.Rect, st
 	b.drawLabel(s, tk, r, bar, pw, track, fill)
 }
 
-// drawLabel writes the label on the bar when all of it lies over one fill, in
-// the ink that reads on that fill, and beside the bar when it would straddle the
-// progress edge or does not fit. pw is the progress fill's width.
-func (b *GanttBar) drawLabel(s canvas.Surface, tk theme.Tokens, cell, bar render.Rect, pw int, track, progress color.RGBA) {
+// progressWidth is how much of bar the progress fill covers. Done reads as the
+// whole bar filled, whatever the progress says.
+func (b *GanttBar) progressWidth(bar render.Rect, prog int) int {
+	if b.Look == GanttLookDone {
+		prog = 100
+	}
+	return bar.W * max(prog, 0) / 100
+}
+
+// ganttLabelSpot is where a bar's label goes: on the track, on the progress
+// fill, beside the bar, or nowhere.
+type ganttLabelSpot int
+
+const (
+	ganttLabelNowhere ganttLabelSpot = iota
+	ganttLabelOnTrack
+	ganttLabelOnProgress
+	ganttLabelBeside
+)
+
+// labelSpot places the label: on the bar when all of it lies over one fill, and
+// beside the bar when it would straddle the progress edge or does not fit. pw is
+// the progress fill's width; box is the text's.
+func (b *GanttBar) labelSpot(cell, bar render.Rect, pw int) (box render.Rect, spot ganttLabelSpot) {
 	if b.LabelText == "" {
-		return
+		return render.Rect{}, ganttLabelNowhere
 	}
-	tw := render.MeasureUITextWidth(b.LabelText)
-	// y is the baseline, so the text box is centred, then dropped to it.
-	ty := bar.Y + (bar.H-render.UITextHeight)/2 + render.UITextBaseline
-	outside := b.TextColor.Or(tk.OnSurface)
-	if !b.LabelOutside && tw+6 <= bar.W {
-		tx := bar.X + (bar.W-tw)/2
+	gap := theme.Active().Tokens.Space(1)
+	box = render.Rect{Y: bar.Y + (bar.H-render.UITextHeight)/2, W: render.MeasureUITextWidth(b.LabelText), H: render.UITextHeight}
+	if !b.LabelOutside && box.W+6 <= bar.W {
+		box.X = bar.X + (bar.W-box.W)/2
 		switch {
-		case pw == 0:
-			render.DrawUIText(s, b.LabelText, tx, ty, b.TextColor.Or(render.BestInk(track, tk.OnSurface, tk.OnPrimary)))
-			return
-		case tx+tw <= bar.X+pw:
-			render.DrawUIText(s, b.LabelText, tx, ty, b.TextColor.Or(render.BestInk(progress, tk.OnSurface, tk.OnPrimary)))
-			return
-		case tx >= bar.X+pw:
-			render.DrawUIText(s, b.LabelText, tx, ty, b.TextColor.Or(render.BestInk(track, tk.OnSurface, tk.OnPrimary)))
-			return
+		case pw == 0 || box.X >= bar.X+pw:
+			return box, ganttLabelOnTrack
+		case box.Right() <= bar.X+pw:
+			return box, ganttLabelOnProgress
 		}
 	}
-	tx := bar.X + bar.W + tk.Space(1)
-	if tx+tw > cell.X+cell.W {
+	box.X = bar.Right() + gap
+	if box.Right() > cell.Right() {
 		// No room after the bar: read before it instead.
-		tx = bar.X - tk.Space(1) - tw
-		if !b.LabelOutside || tx < cell.X {
-			return
+		box.X = bar.X - gap - box.W
+		if !b.LabelOutside || box.X < cell.X {
+			return render.Rect{}, ganttLabelNowhere
 		}
 	}
-	render.DrawUIText(s, b.LabelText, tx, ty, outside)
+	return box, ganttLabelBeside
+}
+
+// drawLabel writes the label where labelSpot puts it, in the ink that reads on
+// what is under it.
+func (b *GanttBar) drawLabel(s canvas.Surface, tk theme.Tokens, cell, bar render.Rect, pw int, track, progress color.RGBA) {
+	box, spot := b.labelSpot(cell, bar, pw)
+	ink := tk.OnSurface
+	switch spot {
+	case ganttLabelNowhere:
+		return
+	case ganttLabelOnTrack:
+		ink = render.BestInk(track, tk.OnSurface, tk.OnPrimary)
+	case ganttLabelOnProgress:
+		ink = render.BestInk(progress, tk.OnSurface, tk.OnPrimary)
+	}
+	render.DrawUIText(s, b.LabelText, box.X, box.Y+render.UITextBaseline, b.TextColor.Or(ink))
+}
+
+// inkIn is what the bar draws in cell, for chrome that must keep off it: the box
+// of its shape and the box of a label beside it. Either is empty when the bar
+// draws none.
+func (b *GanttBar) inkIn(cell render.Rect) (shape, label render.Rect) {
+	if b.Scale == nil || !b.Scheduled || b.Kind == GanttBarEmpty || b.Kind == GanttBarUnplaced {
+		return render.Rect{}, render.Rect{}
+	}
+	barH := b.barHeight()
+	cy := cell.Y + cell.H/2
+	if b.Kind == GanttBarMilestone {
+		h := milestoneHalf(barH)
+		x := cell.X + b.Scale.XFor(b.Start)
+		return render.Rect{X: x - h, Y: cy - h, W: 2 * h, H: 2 * h}.Intersect(cell), b.milestoneLabel(cell, x, cy, h)
+	}
+	x0, x1 := b.span(cell, b.Start, b.End)
+	shape = render.Rect{X: x0, Y: cy - barH/2, W: x1 - x0, H: barH}.Intersect(cell)
+	if b.Kind == GanttBarTask && !shape.IsEmpty() {
+		if box, spot := b.labelSpot(cell, shape, b.progressWidth(shape, b.Progress)); spot == ganttLabelBeside {
+			label = box
+		}
+	}
+	return shape, label
+}
+
+// milestoneHalf is half the width of a milestone's diamond on a bar barH thick.
+func milestoneHalf(barH int) int { return max(barH/2, 5) }
+
+// milestoneLabel is the box of a milestone's label, to the right of its diamond
+// at (x, cy) reaching h each way; empty when there is none or no room for it.
+func (b *GanttBar) milestoneLabel(cell render.Rect, x, cy, h int) render.Rect {
+	if b.LabelText == "" {
+		return render.Rect{}
+	}
+	box := render.Rect{X: x + h + theme.Active().Tokens.Space(1), Y: cy - render.UITextHeight/2, W: render.MeasureUITextWidth(b.LabelText), H: render.UITextHeight}
+	if box.W <= 0 || box.Right() > cell.Right() {
+		return render.Rect{}
+	}
+	return box
 }
 
 func (b *GanttBar) drawMilestone(s canvas.Surface, tk theme.Tokens, r render.Rect, cy, barH int) {
 	x := r.X + b.Scale.XFor(b.Start)
-	h := barH / 2
-	if h < 5 {
-		h = 5
-	}
+	h := milestoneHalf(barH)
 	c := float64(x)
 	y := float64(cy)
 	diamond := [][2]float64{{c, y - float64(h)}, {c + float64(h), y}, {c, y + float64(h)}, {c - float64(h), y}}
@@ -431,12 +495,8 @@ func (b *GanttBar) drawMilestone(s canvas.Surface, tk theme.Tokens, r render.Rec
 			[2]float64{diamond[3][0], diamond[3][1]},
 			fill)
 	}
-	if b.LabelText != "" {
-		tx := x + h + tk.Space(1)
-		tw := render.MeasureUITextWidth(b.LabelText)
-		if tw > 0 && tx+tw <= r.X+r.W {
-			render.DrawUIText(s, b.LabelText, tx, cy-render.UITextHeight/2+render.UITextBaseline, b.TextColor.Or(tk.OnSurface))
-		}
+	if box := b.milestoneLabel(r, x, cy, h); !box.IsEmpty() {
+		render.DrawUIText(s, b.LabelText, box.X, box.Y+render.UITextBaseline, b.TextColor.Or(tk.OnSurface))
 	}
 }
 

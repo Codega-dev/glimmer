@@ -72,8 +72,10 @@ markers: triangles, diamonds, the lollipop, and the cardinalities), and for line
 that run straight and side by side, which have no lane to slide, a graph with a
 cardinality marker asks the router for a spacing of one marker plus a gap. A mid
 label keeps off the boxes the markers draw in, so a role sits on the stretch of
-line between them. Where three lines join one pair of entities, the middle line's
-label has no clear stretch and sits on its neighbours' lines.
+line between them. Where three or more lines join one pair of entities, `graphs`
+moves them apart until the label of a line between two others fits between them
+(`spreadLabelledBundles`); only where the narrower entity has no room for that do
+the lines stay close and the label sit on its neighbours.
 
 ![One entity with a line to itself, two relationships between one pair, and an empty role](../../shots/er-self-parallel.png)
 

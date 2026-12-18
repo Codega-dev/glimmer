@@ -442,6 +442,37 @@ func TestClassView_Namespaces(t *testing.T) {
 	}
 }
 
+// TestView_EmptyGroupsAreBoxes: a namespace, a subgraph or a composite with
+// nothing in it is a box around its title, not a bare title, in every kind that
+// draws its groups this way. (The class grammar has no empty namespace; one is
+// left empty when a later namespace takes its classes.)
+func TestView_EmptyGroupsAreBoxes(t *testing.T) {
+	page := render.Opaque(theme.Active().Tokens.SurfaceDim)
+	for _, c := range []struct{ id, src string }{
+		{"Empty", "classDiagram\nnamespace Empty { class A }\nnamespace Other { class A }\n"},
+		{"Empty", "flowchart TB\nsubgraph Empty\nend\nA --> B\n"},
+		{"Empty", "erDiagram\nsubgraph Empty\nend\nA ||--|| B : x\n"},
+		{"B", "stateDiagram-v2\nstate A {\n state B {\n  A\n }\n}\n"},
+	} {
+		d := mermaid.Parse(c.src)
+		f := figureOf(t, d, nil)
+		n := f.graph.Node(c.id)
+		if n == nil {
+			t.Fatalf("%v: no group %q", d.Kind, c.id)
+		}
+		f.Layout(render.Rect{W: 600, H: 600})
+		img := paint(f.Draw, 600, 600)
+		title := n.Widget.Measure(render.Constraints{})
+		// On each side of the title, inside the frame's padding, the box's
+		// fill covers the page.
+		for _, at := range []render.Point{{X: n.X - 6, Y: n.Y + title.H/2}, {X: n.X + title.W + 6, Y: n.Y + title.H/2}, {X: n.X + title.W/2, Y: n.Y + title.H + 6}} {
+			if p := f.graph.WorldToScreen(at); pixel(img, p.X, p.Y) == page {
+				t.Errorf("%v: the page shows at %v beside the empty group's title %v", d.Kind, p, title)
+			}
+		}
+	}
+}
+
 // TestClassView_Notes: a free note and one attached to a class draw as notes,
 // the attached one tied to its class by a dashed line with no decoration.
 func TestClassView_Notes(t *testing.T) {

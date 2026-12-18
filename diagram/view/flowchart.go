@@ -146,7 +146,8 @@ func addGroup(g *graphs.Graph, d *diagram.Doc, gr *diagram.Group, gid, parent st
 }
 
 // groupNode is the graph node of a group under parent: its title is the node's
-// widget, and its style becomes the chrome's overrides.
+// widget, and its style becomes the chrome's overrides. A group with no members
+// is a box around its title, as Mermaid draws it.
 func groupNode(d *diagram.Doc, gr *diagram.Group, gid, parent string) *graphs.GraphNode {
 	st := groupStyle(d, gr)
 	title := newRichLabel(gid+".group."+gr.ID, gr.Label, isBold(st.FontWeight), false)
@@ -159,7 +160,7 @@ func groupNode(d *diagram.Doc, gr *diagram.Group, gid, parent string) *graphs.Gr
 	case st.Fill != nil:
 		title.SetTextColor(inkOn(st.Fill.Resolve(tk), tk))
 	}
-	gn := &graphs.GraphNode{NodeID: gr.ID, Widget: title, ParentID: parent, ZBack: true}
+	gn := &graphs.GraphNode{NodeID: gr.ID, Widget: title, ParentID: parent, ZBack: true, Container: true}
 	if st.Fill != nil {
 		gn.ChromeFill = *st.Fill
 	}

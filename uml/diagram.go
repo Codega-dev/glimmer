@@ -204,7 +204,7 @@ func (d *Diagram) SetReadOnly(on bool) {
 	for id, p := range d.packages {
 		if n := d.graph.Node(id); n != nil {
 			n.W, n.H = d.packageSize()
-			n.ZBack = d.ReadOnly
+			n.ZBack, n.Container = d.ReadOnly, d.ReadOnly
 			d.graph.SetNodeWidget(id, d.packageWidget(*p))
 			d.graph.InvalidateNodeSize(id)
 		}
@@ -346,8 +346,11 @@ func (d *Diagram) AddPackage(p Package) error {
 		W:        w,
 		H:        h,
 		ZBack:    d.ReadOnly,
-		Widget:   d.packageWidget(p),
-		UserData: &stored,
+		// A figure's package has only the graph's frame for a box, so it needs
+		// one while it is empty too; an editable one draws its own strip.
+		Container: d.ReadOnly,
+		Widget:    d.packageWidget(p),
+		UserData:  &stored,
 	})
 }
 

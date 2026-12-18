@@ -59,7 +59,7 @@ the theme (decision 2b).
   its title, and a fill with no `color` draws the title in the more readable of
   the theme's two inks.
 - An edge's stroke is the default `linkStyle`, the classes of the edge, then its
-  own `linkStyle`: `stroke` colours the line, `stroke-width` sets its width,
+  own `linkStyle`: `stroke` colours the line and its heads, `stroke-width` sets its width,
   `stroke-dasharray` dashes it and `color` colours its label.
 
 ![Subgraphs, click links and the classDef that colours linked nodes](../../shots/flowchart-links.png)

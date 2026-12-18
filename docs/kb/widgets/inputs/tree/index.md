@@ -318,10 +318,13 @@ none draws as it always did.
   say which), `Weekdays`, `Dates` and a `Rule func(day time.Time) bool`. Shading
   runs the full height of the timeline, behind the bars.
 
-**The overlay.** `GanttOverlayConfig` draws what crosses rows. Beside the
+**The overlay.** `GanttOverlayConfig` draws what crosses rows. A dependency arrow
+whose plain elbow would run through a label beside a bar leaves from the bottom of
+its bar instead. Beside the
 dependency `Edges`, `ShowToday` and `ShowBoundary` it has `Today` (the date of
 the today line and the "now" lateness is judged against; zero reads the clock),
-`Markers` (a vertical line with an optional label, `GanttMarker`),
+`Markers` (a vertical line with an optional label, `GanttMarker`, on a chip in the
+first row where it covers nothing),
 `CriticalTasks` (rows critical whatever their dependencies, beside the computed
 `Critical` path; a Record with `GanttRecordCritical` is one too), `HideLate`,
 `Labels` (`GanttLabelName`, `GanttLabelTimes`, `GanttLabelNone`) and `Tips`

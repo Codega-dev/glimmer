@@ -55,13 +55,17 @@ func (g *Graph) avoidEdgeRoutes() map[string][]pointF {
 		g.routesDirty = false
 		clear(g.dirtyNodes)
 		g.separateSharedRoutes()
+		g.uncrossPartners()
 		g.spreadWideMarkerPorts()
+		g.spreadLabelledBundles()
 		return g.cachedRoutes
 	}
 	g.routeAvoidEdgesIncremental()
 	clear(g.dirtyNodes)
 	g.separateSharedRoutes()
+	g.uncrossPartners()
 	g.spreadWideMarkerPorts()
+	g.spreadLabelledBundles()
 	return g.cachedRoutes
 }
 

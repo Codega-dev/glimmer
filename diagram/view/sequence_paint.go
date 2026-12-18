@@ -180,8 +180,7 @@ func (p *seqPainter) boxes() {
 			}
 		}
 		p.outline(b.Rect, p.ink(b.Rect.X+1, b.Rect.Y+1, p.tk.OutlineVariant), false)
-		cx, cy := b.Title.Rect.X+b.Title.Rect.W/2, b.Title.Rect.Y+b.Title.Rect.H/2
-		p.text(b.Title, p.ink(cx, cy, p.tk.OnSurface))
+		p.groundText(b.Title, p.tk.OnSurface)
 	}
 }
 
@@ -220,6 +219,15 @@ type seqTextOp struct {
 	rich seqText // a text in the Body role, wrapped as the layout measured it
 	tag  seqTag  // or a short word in the Label role
 	col  color.RGBA
+	// pieces, when there are any, are the parts of the text over grounds that
+	// ask for different inks: the text is drawn once in each, clipped to it.
+	pieces []seqInkPiece
+}
+
+// seqInkPiece is a part of the diagram and the ink of a text inside it.
+type seqInkPiece struct {
+	rect render.Rect
+	col  color.RGBA
 }
 
 // text sets t aside to draw in colour c. A text with nothing to draw has an
@@ -228,6 +236,74 @@ func (p *seqPainter) text(t seqText, c color.RGBA) {
 	if t.Rect.W > 0 && t.Rect.H > 0 {
 		p.texts = append(p.texts, seqTextOp{rich: t, col: c})
 	}
+}
+
+// groundText sets t aside to draw on whatever lies under it: in def, or the ink
+// a document fill asks for. A text that crosses from one fill to another
+// changes ink where the fill changes, as a line does (see stretch), since one
+// ink for all of it would be lost on one of the two.
+func (p *seqPainter) groundText(t seqText, def color.RGBA) {
+	if pieces := p.inkPieces(t.Rect, def); len(pieces) > 1 && t.Rect.H > 0 {
+		p.texts = append(p.texts, seqTextOp{rich: t, col: def, pieces: pieces})
+		return
+	}
+	p.text(t, p.ink(t.Rect.X+t.Rect.W/2, t.Rect.Y+t.Rect.H/2, def))
+}
+
+// inkPieces cuts r where the ground under it changes and gives each piece its
+// ink; one piece when a single ink serves all of r. The outer pieces reach the
+// diagram's edges, so no part of a letter that leans out of r is cut off.
+func (p *seqPainter) inkPieces(r render.Rect, def color.RGBA) []seqInkPiece {
+	if r.W <= 0 || r.H <= 0 {
+		return nil
+	}
+	var xs, ys []int
+	for _, g := range p.back {
+		if !g.rect.Overlaps(r) {
+			continue
+		}
+		xs = append(xs, g.rect.X, g.rect.X+g.rect.W)
+		ys = append(ys, g.rect.Y, g.rect.Y+g.rect.H)
+	}
+	xs, ys = between(xs, r.X, r.X+r.W), between(ys, r.Y, r.Y+r.H)
+	var out []seqInkPiece
+	same := true
+	for j := 0; j+1 < len(ys); j++ {
+		for i := 0; i+1 < len(xs); i++ {
+			c := render.Rect{X: xs[i], Y: ys[j], W: xs[i+1] - xs[i], H: ys[j+1] - ys[j]}
+			ink := p.ink(c.X+c.W/2, c.Y+c.H/2, def)
+			same = same && (len(out) == 0 || ink == out[0].col)
+			if i == 0 {
+				c.X, c.W = 0, c.X+c.W
+			}
+			if i+2 == len(xs) {
+				c.W = p.l.Size.W - c.X
+			}
+			if j == 0 {
+				c.Y, c.H = 0, c.Y+c.H
+			}
+			if j+2 == len(ys) {
+				c.H = p.l.Size.H - c.Y
+			}
+			out = append(out, seqInkPiece{c, ink})
+		}
+	}
+	if same {
+		return out[:1]
+	}
+	return out
+}
+
+// between is lo, the values of vs inside (lo, hi) in order and once each, and hi.
+func between(vs []int, lo, hi int) []int {
+	sort.Ints(vs)
+	out := []int{lo}
+	for _, v := range vs {
+		if v > out[len(out)-1] && v < hi {
+			out = append(out, v)
+		}
+	}
+	return append(out, hi)
 }
 
 // tag sets a short word aside to draw centred in the TextRect it was given, in
@@ -252,21 +328,33 @@ func (p *seqPainter) drawTexts(s canvas.Surface, z float64) {
 			drawWord(s, op.tag.Text, attr, op.tag.TextRect, op.col, z)
 			continue
 		}
-		t := op.rich
-		l := newRichLabel("seq", t.Text, false, false)
-		l.wrapW = t.WrapW
-		l.Layout(t.Rect) // the arrangement at the diagram's own size
-		for _, ch := range l.Children() {
-			w, ok := ch.(*inputs.Label)
-			if !ok || w.TextAttr == nil {
-				continue
-			}
-			col := op.col
-			if w.TextAttr.Underline { // a link run keeps the link tone
-				col = p.tk.Primary
-			}
-			drawWord(s, w.Text, *w.TextAttr, w.Bounds(), col, z)
+		l := newRichLabel("seq", op.rich.Text, false, false)
+		l.wrapW = op.rich.WrapW
+		l.Layout(op.rich.Rect) // the arrangement at the diagram's own size
+		if len(op.pieces) == 0 {
+			p.drawRich(s, l, op.col, z)
+			continue
 		}
+		for _, pc := range op.pieces {
+			at := func(v int) int { return int(math.Round(float64(v) * z)) }
+			clip := image.Rect(at(pc.rect.X), at(pc.rect.Y), at(pc.rect.X+pc.rect.W), at(pc.rect.Y+pc.rect.H))
+			p.drawRich(s.SubSurface(clip), l, pc.col, z)
+		}
+	}
+}
+
+// drawRich draws the words of an arranged text in col at zoom z.
+func (p *seqPainter) drawRich(s canvas.Surface, l *richLabel, col color.RGBA, z float64) {
+	for _, ch := range l.Children() {
+		w, ok := ch.(*inputs.Label)
+		if !ok || w.TextAttr == nil {
+			continue
+		}
+		c := col
+		if w.TextAttr.Underline { // a link run keeps the link tone
+			c = p.tk.Primary
+		}
+		drawWord(s, w.Text, *w.TextAttr, w.Bounds(), c, z)
 	}
 }
 
@@ -315,15 +403,14 @@ func (p *seqPainter) head(part *diagram.Participant, h seqHead) {
 	if part == nil {
 		return
 	}
-	cx, cy := h.Label.Rect.X+h.Label.Rect.W/2, h.Label.Rect.Y+h.Label.Rect.H/2
+	p.symbol(part.Kind, h)
 	// The label lies in the symbol of some kinds and under it on the page
 	// (or a box fill) for the rest.
-	ink := p.lk.text
-	if !labelInside(part.Kind) {
-		ink = p.ink(cx, cy, p.tk.OnSurface)
+	if labelInside(part.Kind) {
+		p.text(h.Label, p.lk.text)
+	} else {
+		p.groundText(h.Label, p.tk.OnSurface)
 	}
-	p.symbol(part.Kind, h)
-	p.text(h.Label, ink)
 }
 
 // cross is the X that ends a destroyed participant's lifeline.
@@ -378,10 +465,10 @@ func (p *seqPainter) frame(f *seqFrame) {
 		render.DrawAAStrokePolygon(p.s, poly, seqLineW, border)
 		p.tag(f.Tab, p.lk.text)
 	}
-	p.text(f.Label, p.ink(f.Label.Rect.X+f.Label.Rect.W/2, f.Label.Rect.Y+f.Label.Rect.H/2, p.tk.OnSurface))
+	p.groundText(f.Label, p.tk.OnSurface)
 	for _, d := range f.Dividers {
 		p.stretch(f.Rect.X, f.Rect.X+f.Rect.W, d.Y, false, seqLineW, true, p.tk.Outline)
-		p.text(d.Label, p.ink(d.Label.Rect.X+d.Label.Rect.W/2, d.Label.Rect.Y+d.Label.Rect.H/2, p.tk.OnSurface))
+		p.groundText(d.Label, p.tk.OnSurface)
 	}
 }
 
@@ -445,7 +532,7 @@ func (p *seqPainter) message(a *seqArrow) {
 				float64(e.end.Circle.W)/2-seqLineW/2, seqLineW, c)
 		}
 	}
-	p.text(a.Text, p.ink(a.Text.Rect.X+a.Text.Rect.W/2, a.Text.Rect.Y+a.Text.Rect.H/2, p.tk.OnSurface))
+	p.groundText(a.Text, p.tk.OnSurface)
 	if a.Badge.Text != "" {
 		r := a.Badge.Rect
 		pill := &canvas.Path{}

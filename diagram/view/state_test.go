@@ -612,3 +612,23 @@ func TestStateView_BackAndForthLabelsAreClear(t *testing.T) {
 		t.Errorf("the gap with two labels is %d, with one %d: the pair should share it", gap(f), gap(one))
 	}
 }
+
+// TestStateView_GoAndReturnLabelsApart: two transitions between a composite and
+// the state below it do not cross, and each label is clear of both lines, of the
+// other label and of the arrowheads.
+func TestStateView_GoAndReturnLabelsApart(t *testing.T) {
+	a := auditOf(t, `stateDiagram-v2
+    [*] --> Active
+    state Active {
+        [*] --> Idle
+        Idle --> Working : start
+        Working --> Idle : done
+    }
+    Active --> Paused : pause
+    Paused --> Active : resume
+    Active --> [*] : quit
+`)
+	if a.Labels != 5 || a.LabelsOnEdges+a.LabelsOnLabels+a.LabelsOnNodes+a.LabelsOnOwnEnds+a.RoutesOverlapping > 0 {
+		t.Errorf("labels not clear: %+v", a)
+	}
+}

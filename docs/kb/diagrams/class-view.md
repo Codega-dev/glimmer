@@ -86,7 +86,8 @@ arrowhead, and a label prefers a spot clear of its own heads.
 A namespace is a package, added after the namespace that holds it whatever order the
 reader lists them in. Its title is its label, the name as the text gave it where the
 id had to change (`namespace A { class A }` has the id `A-namespace`). A class or a
-note joins the package of its namespace.
+note joins the package of its namespace. A namespace with nothing in it is a box
+around its title, as an empty subgraph or composite is.
 
 ![Namespaces, one inside another, a namespace named like a class, and relations across them](../../shots/class-namespaces.png)
 

@@ -1,6 +1,7 @@
 package charts
 
 import (
+	"image/color"
 	"math"
 	"strings"
 	"testing"
@@ -361,8 +362,8 @@ func TestHeightForWidth(t *testing.T) {
 	})
 }
 
-// The second cycle of the palette is the theme's soft tones, so the eleventh part
-// is told from the first; a third cycle repeats, and NameRepeats then writes the
+// The second cycle of the palette is deeper shades of the first, so the eleventh
+// part is told from the first; a third cycle repeats, and NameRepeats then writes the
 // name on the sector where it fits.
 func TestArcFillCyclesAndNameRepeats(t *testing.T) {
 	eachArcTheme(t, func(t *testing.T) {
@@ -374,8 +375,14 @@ func TestArcFillCyclesAndNameRepeats(t *testing.T) {
 			if arcFill(n+i) == arcFill(i) {
 				t.Errorf("slot %d repeats slot %d", n+i, i)
 			}
-			if arcFill(n+i) != theme.Active().CategoricalTone(i).Soft {
-				t.Errorf("slot %d is not the soft tone", n+i)
+			page := theme.Active().Tokens.Surface
+			if r := render.ContrastRatio(arcFill(n+i), page); r < render.MarkContrastMin {
+				t.Errorf("slot %d is %.2f against the page, want a mark's %.1f", n+i, r, render.MarkContrastMin)
+			}
+			for j := 0; j < n+i; j++ {
+				if d := channelGap(arcFill(n+i), arcFill(j)); d < 24 {
+					t.Errorf("slots %d and %d are %d apart, too close to tell apart", n+i, j, d)
+				}
 			}
 			if arcFill(2*n+i) != arcFill(i) {
 				t.Errorf("a third cycle should repeat the first at %d", i)
@@ -404,4 +411,10 @@ func TestArcFillCyclesAndNameRepeats(t *testing.T) {
 			}
 		}
 	})
+}
+
+// channelGap is how far two colours lie apart, summed over the channels.
+func channelGap(a, b color.RGBA) int {
+	d := func(x, y uint8) int { return max(int(x), int(y)) - min(int(x), int(y)) }
+	return d(a.R, b.R) + d(a.G, b.G) + d(a.B, b.B)
 }

@@ -256,10 +256,7 @@ func (g *Graph) drawOneEdge(s canvas.Surface, e *GraphEdge, avoidRoutes map[stri
 	if fa == nil || fb == nil {
 		return
 	}
-	col := defaultCol
-	if e.Color != nil {
-		col = *e.Color
-	}
+	col, arrowCol := edgeInks(e, defaultCol, arrowCol)
 	w := defaultWidth
 	if e.Width > 0 {
 		w = e.Width
@@ -369,6 +366,16 @@ func (g *Graph) drawOneEdge(s canvas.Surface, e *GraphEdge, avoidRoutes map[stri
 			drawEdgeMarkerScaled(s, endTip, endDir, e.TargetMarker, w, drawW, k, arrowCol)
 		}
 	}
+}
+
+// edgeInks is the colour of e's line and of its markers: the palette's, or the
+// edge's own for both, since a head in another colour than its line reads as
+// belonging to another edge.
+func edgeInks(e *GraphEdge, line, arrow color.RGBA) (color.RGBA, color.RGBA) {
+	if e.Color != nil {
+		return *e.Color, *e.Color
+	}
+	return line, arrow
 }
 
 // edgeLabelsVisible reports whether an edge's text labels draw: always,

@@ -89,7 +89,7 @@ func (g *Graph) layoutNode(id string, visited map[string]bool) {
 		f.containmentExpanded = true
 		f.headerH = screenH
 		f.headerInset = 0
-	} else if kids := g.childrenOf[id]; len(kids) > 0 {
+	} else if g.isGroup(n) {
 		// Union with every descendant's already-laid-out frame. A frameless
 		// group's header is a point with no meaning of its own, so its chrome
 		// is its members alone.

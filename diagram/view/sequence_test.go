@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/ricochet2200/glimmer/canvas"
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/diagram"
 	"github.com/ricochet2200/glimmer/diagram/mermaid"
@@ -532,6 +533,63 @@ func TestSeqView_FillsAndInk(t *testing.T) {
 		}
 		if got := p.ink(0, 0, tk.OnSurface); got != tk.OnSurface {
 			t.Errorf("ink on the page %v, want the theme's %v", got, tk.OnSurface)
+		}
+	}
+}
+
+// TestSeqView_TextAcrossTwoFills: a text that lies over two fills no one ink
+// reads on changes ink where the fill changes, at the diagram's size and zoomed;
+// one that lies over a single ground is drawn in one piece.
+func TestSeqView_TextAcrossTwoFills(t *testing.T) {
+	src := "box rgb(0, 255, 255) One\nparticipant A\nend\nbox rgb(64, 32, 80) Two\nparticipant B\nend\n" +
+		"rect rgba(255, 180, 60, 0.3)\nA->>B: Request across the gap\nend\nB->>B: inside\n"
+	for _, th := range []*theme.Theme{lightTheme(), darkTheme()} {
+		useTheme(t, th)
+		s := seqPicture(t, src)
+		p := newSeqPainter(s.l, s.f.seq, s.tk)
+		across, inside := s.l.Messages[0].Text, s.l.Messages[1].Text
+		pieces := p.inkPieces(across.Rect, s.tk.OnSurface)
+		if len(pieces) < 2 {
+			t.Fatalf("%d pieces for a text over two fills", len(pieces))
+		}
+		inks := map[color.RGBA]bool{}
+		for _, pc := range pieces {
+			inks[pc.col] = true
+			in := pc.rect.Intersect(across.Rect)
+			ground, _ := p.ground(in.X+in.W/2, in.Y+in.H/2)
+			if r := render.ContrastRatio(ground, pc.col); r < render.TextContrastMin {
+				t.Errorf("ink %v on %v at %v has contrast %.1f", pc.col, ground, in, r)
+			}
+			for _, z := range []int{1, 2} {
+				layer := canvas.NewCPUSurface(s.l.Size.W*z, s.l.Size.H*z)
+				p.texts = nil
+				p.groundText(across, s.tk.OnSurface)
+				p.drawTexts(layer, float64(z))
+				own := 0
+				for y := in.Y * z; y < in.Bottom()*z; y++ {
+					for x := in.X * z; x < in.Right()*z; x++ {
+						c := layer.Image().RGBAAt(x, y)
+						if c.A < 100 {
+							continue // the ground, or the faint edge of a letter
+						}
+						full := func(v uint8) uint8 { return uint8(min(255, int(v)*255/int(c.A))) }
+						if absDiff(full(c.R), pc.col.R)+absDiff(full(c.G), pc.col.G)+absDiff(full(c.B), pc.col.B) <= 12 {
+							own++
+						} else {
+							t.Fatalf("zoom %d: %v at (%d,%d) in the piece of %v", z, c, x, y, pc.col)
+						}
+					}
+				}
+				if own == 0 && in.W > 12 {
+					t.Errorf("zoom %d: no letter in %v in the piece %v", z, pc.col, in)
+				}
+			}
+		}
+		if len(inks) < 2 {
+			t.Errorf("one ink %v for both fills", inks)
+		}
+		if n := len(p.inkPieces(inside.Rect, s.tk.OnSurface)); n != 1 {
+			t.Errorf("%d pieces for a text over one fill", n)
 		}
 	}
 }

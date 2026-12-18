@@ -17,7 +17,7 @@ The reader is [C4 diagrams in the Mermaid codec](c4.md).
   type (a deployment node's technology) in brackets and the description.
 - **Relations** are routed lines with the label, the technology in brackets and the description, an arrow at
   the end the kind names (`BiRel` both, `Rel_Back` the source), numbered in a dynamic diagram by their place, as Mermaid does.
-  `UpdateRelStyle` colours the line and the text.
+  `UpdateRelStyle` colours the line, its head and the text.
 - A click on an element with `$link` calls `Host.FollowLink`. A boundary's `$link` and a relation's are kept and do nothing:
   Mermaid 12.4.1 follows none of the three (its own tests say the `link` attribute is not rendered), and a click on a boundary
   or a line would also fight the figure's pan. The title, accessibility text and `Summary` are as for the other kinds.

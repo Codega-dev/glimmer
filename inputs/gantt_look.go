@@ -59,6 +59,18 @@ func ganttRingInk(tk theme.Tokens, critical bool) color.RGBA {
 	return tk.Primary
 }
 
+// ganttCriticalTrack is the fill of a critical bar not yet done. On a light page
+// it is the error container, a pale red. A dark page's container is nearly the
+// page's own grey, so there the track is the error hue itself, deepened until
+// the text ink reads on it: as strong as the accent track beside it, and still
+// far from the pale red a done or outlined critical bar draws in.
+func ganttCriticalTrack(tk theme.Tokens) color.RGBA {
+	if !theme.IsDarkGround(tk) {
+		return tk.ErrorContainer
+	}
+	return render.EnsureContrast(theme.TokenColor(theme.ColorError).Resolve(tk), tk.OnSurface, render.TextContrastMin)
+}
+
 // drawCheck strokes a check mark inside bar, at its start, in ink. It draws
 // nothing when the bar is too short to hold the mark beside a label.
 func drawCheck(s canvas.Surface, bar render.Rect, ink color.RGBA) {
