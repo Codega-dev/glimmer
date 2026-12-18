@@ -232,6 +232,11 @@ func (MarkdownFlavor) Commands() []Command {
 // Shift+Enter is bound — Ctrl+Enter, Alt+Enter and Ctrl+Shift+Enter stay
 // unbound. GlimmerDocFlavor, DocxFlavor and the read-only chat message body
 // (quietMarkdown) embed MarkdownFlavor and inherit this binding.
+//
+// Enter at the start of the line after a hard break drops the break and
+// splits the paragraph instead: the writer who hits Shift+Enter then Enter
+// wants a new paragraph, not a break with a trailing remainder. Everywhere
+// else Enter declines here and runs the editor's default binding.
 func (MarkdownFlavor) Keymap() Keymap {
 	return Keymap{
 		{Key: core.KeyB, Mods: core.ModCtrl, Run: func(e *Editor) bool { e.ToggleMark("bold"); return true }},
@@ -239,6 +244,7 @@ func (MarkdownFlavor) Keymap() Keymap {
 		{Key: core.KeyE, Mods: core.ModCtrl, Run: func(e *Editor) bool { e.ToggleMark("code"); return true }},
 		{Key: core.KeyX, Mods: core.ModCtrl | core.ModShift, Run: func(e *Editor) bool { e.ToggleMark("strike"); return true }},
 		{Key: core.KeyEnter, Mods: core.ModShift, Run: (*Editor).insertHardBreak},
+		{Key: core.KeyEnter, Run: (*Editor).enterAfterHardBreak},
 		{Key: core.KeyTab, Run: (*Editor).indentListItemAtCaret},
 		{Key: core.KeyTab, Mods: core.ModShift, Run: (*Editor).outdentListItemAtCaret},
 	}

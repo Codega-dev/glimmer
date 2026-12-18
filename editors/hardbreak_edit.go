@@ -1,5 +1,7 @@
 package editors
 
+import "github.com/ricochet2200/glimmer/core"
+
 // insertHardBreak handles Shift+Enter: it ends the current visual line
 // without starting a new block by inserting a HardBreakNode at the caret.
 // It reports whether the key was handled; false lets the key reach the host.
@@ -55,6 +57,52 @@ func (e *Editor) insertHardBreak() bool {
 	default:
 		return false
 	}
+}
+
+// enterAfterHardBreak handles Enter at the start of the line a hard break
+// just ended: after Shift+Enter the writer who presses Enter means a new
+// paragraph, so the break is dropped and the paragraph splits instead of
+// leaving a break with a trailing remainder behind. It declines (false, no
+// op) unless the editor is editable, the selection is collapsed, and the
+// caret sits at offset 0 of a text run directly after a hard break, so Enter
+// keeps its default binding everywhere else.
+func (e *Editor) enterAfterHardBreak() bool {
+	if !e.editable || !e.Selection.IsCollapsed() {
+		return false
+	}
+	p := normalizePosition(e.Doc, e.Selection.Focus)
+	leaf := FindNode(e.Doc, p.NodeID)
+	if leaf == nil || !isTextRun(leaf) || p.Offset != 0 {
+		return false
+	}
+	parent, idx := FindParent(e.Doc, leaf.NodeID())
+	if parent == nil || idx == 0 || !isHardBreak(parent.Children()[idx-1]) {
+		return false
+	}
+	breakID := parent.Children()[idx-1].NodeID()
+
+	e.beginUndoGroup()
+	defer e.endUndoGroup()
+	// Suggesting mode applies directly, as Shift+Enter does: dropping a break
+	// and splitting a block are structure, not text, so there is nothing to
+	// mark up as an insertion or deletion.
+	saved := e.Suggesting
+	e.Suggesting = false
+	defer func() { e.Suggesting = saved }()
+
+	pos := e.removeInlineLeaf(breakID)
+	// Enter splits where the break was, at the start of the line it ended.
+	// removeInlineLeaf parks the caret after the removed leaf's predecessor
+	// (what Backspace wants) and drops an empty neighbour run, so the caret's
+	// own run may be gone; when it survives, its start is the split point.
+	if run := FindNode(e.Doc, p.NodeID); run != nil && isTextRun(run) {
+		pos = Position{NodeID: run.NodeID(), Offset: 0}
+	}
+	if !pos.IsZero() {
+		e.Selection = Range{Anchor: pos, Focus: pos}
+	}
+	defaultEditorKeymap.Match(core.KeyEnter, 0, e)
+	return true
 }
 
 // splitRunAtHardBreak splits leaf's text at offset, keeping the head half's
