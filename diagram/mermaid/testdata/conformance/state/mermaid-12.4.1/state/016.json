@@ -1,0 +1,78 @@
+{
+ "ok": true,
+ "type": "stateDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "nodes": [
+  {
+   "id": "State1",
+   "label": "The state with a note",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": null,
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "State1----note-0",
+   "label": "Important information! You can write\n            notes.",
+   "description": [],
+   "shape": "note",
+   "isGroup": false,
+   "parentId": "State1----parent",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": "right of"
+  },
+  {
+   "id": "State2",
+   "label": "State2",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": null,
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "State2----note-2",
+   "label": "This is the note to the left.",
+   "description": [],
+   "shape": "note",
+   "isGroup": false,
+   "parentId": "State2----parent",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": "left of"
+  }
+ ],
+ "edges": [
+  {
+   "start": "State1",
+   "end": "State1----note-0",
+   "label": "",
+   "note": true
+  },
+  {
+   "start": "State1",
+   "end": "State2",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "State2----note-2",
+   "end": "State2",
+   "label": "",
+   "note": true
+  }
+ ],
+ "classes": []
+}

@@ -37,7 +37,7 @@ func readFile(t *testing.T, path string) string {
 // ending turned to CRLF and the final newline cut.
 func TestCorpus_SpansCover(t *testing.T) {
 	n := 0
-	for _, dir := range []string{"wiki", "mermaid-12.4.1/flowchart"} {
+	for _, dir := range []string{"wiki", "mermaid-12.4.1/flowchart", "mermaid-12.4.1/state"} {
 		for _, f := range corpusFiles(t, dir) {
 			src := readFile(t, f)
 			for name, text := range map[string]string{
@@ -66,7 +66,7 @@ func TestCorpus_SpansCover(t *testing.T) {
 			n++
 		}
 	}
-	if n < 380 {
+	if n < 500 {
 		t.Errorf("only %d corpus files", n)
 	}
 }
@@ -219,6 +219,13 @@ func TestWikiCorpus_Census(t *testing.T) {
 			t.Errorf("%s: detected %s, want %s", f, detected, want.kind)
 		}
 		d := mustParse(t, src)
+		if want.kind == diagram.KindState {
+			// The one state diagram: 2 composites, 12 nodes with the start, 15 transitions.
+			if d.Kind != diagram.KindState || len(d.Raw) != 0 || len(d.Graph.Groups) != 2 || len(d.Graph.Nodes) != 11 || len(d.Graph.Edges) != 15 {
+				t.Errorf("%s: kind %s raw %d groups %d nodes %d edges %d", f, d.Kind, len(d.Raw), len(d.Graph.Groups), len(d.Graph.Nodes), len(d.Graph.Edges))
+			}
+			continue
+		}
 		if want.kind != diagram.KindFlowchart {
 			if d.Kind != diagram.KindUnsupported || len(d.Raw) != 1 {
 				t.Errorf("%s: kind %s raw %d, want one raw body", f, d.Kind, len(d.Raw))
@@ -244,7 +251,7 @@ func TestWikiCorpus_Census(t *testing.T) {
 // panics and its source map never loses a byte, whatever the damage.
 func TestParse_TotalOnMutations(t *testing.T) {
 	var files []string
-	for _, dir := range []string{"wiki", "mermaid-12.4.1/flowchart"} {
+	for _, dir := range []string{"wiki", "mermaid-12.4.1/flowchart", "mermaid-12.4.1/state"} {
 		files = append(files, corpusFiles(t, dir)...)
 	}
 	r := rand.New(rand.NewSource(1))

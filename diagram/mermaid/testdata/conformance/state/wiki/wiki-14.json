@@ -1,0 +1,258 @@
+{
+ "ok": true,
+ "type": "stateDiagram",
+ "direction": "LR",
+ "accTitle": "",
+ "accDescr": "",
+ "nodes": [
+  {
+   "id": "root_start",
+   "label": "root_start",
+   "description": [],
+   "shape": "stateStart",
+   "isGroup": false,
+   "parentId": null,
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Bome",
+   "label": "Bome",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": "Kopobu",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Kopobu",
+   "label": "Wo Ludu Lahezad",
+   "description": [],
+   "shape": "roundedWithTitle",
+   "isGroup": true,
+   "parentId": null,
+   "dir": "TB",
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Bidu_kopobu",
+   "label": "Bidu (wo ludu)",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": "Kopobu",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "HU_Wusedu",
+   "label": "HU Wusedu",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": "Kopobu",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Bakare",
+   "label": "Bakare",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": "Kopobu",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Vifemod",
+   "label": "Vifemod",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": "Kopobu",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Zupurere",
+   "label": "Zupurere",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": "Kopobu",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Ouhuleji",
+   "label": "Ouhuleji",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": null,
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Bidu_ludu",
+   "label": "Bidu (ludu)",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": "Ludu",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Ludu",
+   "label": "Ludu Lahezad",
+   "description": [],
+   "shape": "roundedWithTitle",
+   "isGroup": true,
+   "parentId": null,
+   "dir": "TB",
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Nazudiru",
+   "label": "Nazudiru",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": "Ludu",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Fese",
+   "label": "Fese",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": "Ludu",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  }
+ ],
+ "edges": [
+  {
+   "start": "root_start",
+   "end": "Bome",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "Bome",
+   "end": "Bidu_kopobu",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "Bidu_kopobu",
+   "end": "HU_Wusedu",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "HU_Wusedu",
+   "end": "Bakare",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "Bidu_kopobu",
+   "end": "Vifemod",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "Vifemod",
+   "end": "Bidu_kopobu",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "Vifemod",
+   "end": "Zupurere",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "Vifemod",
+   "end": "Ouhuleji",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "Ouhuleji",
+   "end": "Bidu_ludu",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "Bidu_ludu",
+   "end": "Nazudiru",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "Nazudiru",
+   "end": "Bidu_ludu",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "Bidu_ludu",
+   "end": "Fese",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "Fese",
+   "end": "Bidu_ludu",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "Fese",
+   "end": "Nazudiru",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "Bidu_ludu",
+   "end": "Vifemod",
+   "label": "",
+   "note": false
+  }
+ ],
+ "classes": []
+}

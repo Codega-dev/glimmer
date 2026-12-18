@@ -21,4 +21,12 @@ the line is commented out upstream); `mermaidRejects` in `corpus_test.go` lists 
 with its reason, and the reader makes exactly one raw statement of each. Every
 other file reads with no raw statement.
 
+`state/` holds 119 distinct inputs in the order of `state/index.tsv`: the 22
+`mermaid-example` and `mermaid` fences of `packages/mermaid/src/docs/syntax/stateDiagram.md`
+and the string arguments of the state specs under `packages/mermaid/src/diagrams/state/`
+(`state-parser`, `state-style`, `stateDiagram`, `stateDiagram-v2`, the nesting, colour
+index, note edge and note node specs; 97 inputs). Three are invalid in Mermaid 12.4.1
+(`024`, `025`, `075`); `stateRejects` in `state_test.go` lists them. A few more read
+with raw statements the database does nothing with (`stateRaw`).
+
 The other kinds add their own folders (`state/`, `class/`, ...) beside `flowchart/`.

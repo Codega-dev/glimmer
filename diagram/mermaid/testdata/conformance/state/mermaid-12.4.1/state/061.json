@@ -1,0 +1,84 @@
+{
+ "ok": true,
+ "type": "stateDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "nodes": [
+  {
+   "id": "Configuring",
+   "label": "Configuring",
+   "description": [],
+   "shape": "roundedWithTitle",
+   "isGroup": true,
+   "parentId": null,
+   "dir": "TB",
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Configuring_start",
+   "label": "Configuring_start",
+   "description": [],
+   "shape": "stateStart",
+   "isGroup": false,
+   "parentId": "Configuring",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "NewValueSelection",
+   "label": "NewValueSelection",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": "Configuring",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "NewValuePreview",
+   "label": "NewValuePreview",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": "Configuring",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  }
+ ],
+ "edges": [
+  {
+   "start": "Configuring_start",
+   "end": "NewValueSelection",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "NewValueSelection",
+   "end": "NewValuePreview",
+   "label": "EvNewValue",
+   "note": false
+  },
+  {
+   "start": "NewValuePreview",
+   "end": "NewValueSelection",
+   "label": "EvNewValueRejected",
+   "note": false
+  },
+  {
+   "start": "NewValuePreview",
+   "end": "NewValueSelection",
+   "label": "EvNewValueSaved1",
+   "note": false
+  }
+ ],
+ "classes": []
+}

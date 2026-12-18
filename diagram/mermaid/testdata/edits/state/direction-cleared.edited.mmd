@@ -1,0 +1,6 @@
+stateDiagram-v2
+    [*] --> Idle
+    Idle : Waiting
+    Idle --> Busy : start
+    Busy --> Idle : done
+    Busy --> [*]

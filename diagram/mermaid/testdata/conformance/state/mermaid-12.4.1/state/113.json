@@ -1,0 +1,118 @@
+{
+ "ok": true,
+ "type": "stateDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "nodes": [
+  {
+   "id": "Active",
+   "label": "Active",
+   "description": [],
+   "shape": "roundedWithTitle",
+   "isGroup": true,
+   "parentId": null,
+   "dir": "TB",
+   "classes": [
+    "pinned"
+   ],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "divider-id-1",
+   "label": "",
+   "description": [],
+   "shape": "divider",
+   "isGroup": true,
+   "parentId": "Active",
+   "dir": "TB",
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "divider-id-1_start",
+   "label": "divider-id-1_start",
+   "description": [],
+   "shape": "stateStart",
+   "isGroup": false,
+   "parentId": "divider-id-1",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "A",
+   "label": "A",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": "divider-id-1",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "divider-tail:Active",
+   "label": "",
+   "description": [],
+   "shape": "divider",
+   "isGroup": true,
+   "parentId": "Active",
+   "dir": "TB",
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "divider-tail:Active_start",
+   "label": "id-2vn7gtvikg9-8_start",
+   "description": [],
+   "shape": "stateStart",
+   "isGroup": false,
+   "parentId": "divider-tail:Active",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "B",
+   "label": "B",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": "divider-tail:Active",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  }
+ ],
+ "edges": [
+  {
+   "start": "divider-id-1_start",
+   "end": "A",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "divider-tail:Active_start",
+   "end": "B",
+   "label": "",
+   "note": false
+  }
+ ],
+ "classes": [
+  {
+   "id": "pinned",
+   "styles": [
+    "fill:#111827",
+    "stroke:#F59E0B"
+   ]
+  }
+ ]
+}

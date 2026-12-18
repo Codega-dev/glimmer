@@ -1,0 +1,54 @@
+{
+ "ok": true,
+ "type": "stateDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "nodes": [
+  {
+   "id": "Test",
+   "label": "Test",
+   "description": [],
+   "shape": "roundedWithTitle",
+   "isGroup": true,
+   "parentId": null,
+   "dir": "TB",
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Test_start",
+   "label": "Test_start",
+   "description": [],
+   "shape": "stateStart",
+   "isGroup": false,
+   "parentId": "Test",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Thing",
+   "label": "Thing",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": "Test",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  }
+ ],
+ "edges": [
+  {
+   "start": "Test_start",
+   "end": "Thing",
+   "label": "",
+   "note": false
+  }
+ ],
+ "classes": []
+}

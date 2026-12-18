@@ -1,0 +1,96 @@
+{
+ "ok": true,
+ "type": "stateDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "nodes": [
+  {
+   "id": "namedState1",
+   "label": "Small State 1",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": null,
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "bigState1",
+   "label": "Big State 1",
+   "description": [],
+   "shape": "roundedWithTitle",
+   "isGroup": true,
+   "parentId": null,
+   "dir": "TB",
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "bigState1InternalState",
+   "label": "bigState1InternalState",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": "bigState1",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "namedState2",
+   "label": "Small State 2",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": null,
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "bigState2",
+   "label": "bigState2",
+   "description": [],
+   "shape": "roundedWithTitle",
+   "isGroup": true,
+   "parentId": null,
+   "dir": "TB",
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "bigState2InternalState",
+   "label": "bigState2InternalState",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": "bigState2",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  }
+ ],
+ "edges": [
+  {
+   "start": "namedState1",
+   "end": "bigState1",
+   "label": "should point to \\nBig State 1 container",
+   "note": false
+  },
+  {
+   "start": "namedState2",
+   "end": "bigState2",
+   "label": "should point to \\nbigState2 container",
+   "note": false
+  }
+ ],
+ "classes": []
+}

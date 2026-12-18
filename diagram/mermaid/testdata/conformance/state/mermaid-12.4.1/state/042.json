@@ -1,0 +1,25 @@
+{
+ "ok": true,
+ "type": "stateDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "nodes": [],
+ "edges": [],
+ "classes": [
+  {
+   "id": "__proto__",
+   "styles": [
+    "background:#bbb",
+    "border:1.5px solid red"
+   ]
+  },
+  {
+   "id": "constructor",
+   "styles": [
+    "background:#bbb",
+    "border:1.5px solid red"
+   ]
+  }
+ ]
+}

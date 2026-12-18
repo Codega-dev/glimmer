@@ -47,6 +47,13 @@
 //	direction     direction XX in a subgraph   group:ID/direction
 //	accTitle, accDescr                         doc/accTitle, accDescr
 //
+// The state diagram's statement kinds are node (a state, with its descriptions),
+// edge (a transition), note, subgraph and subgraph-end (a composite's header
+// and `}`, and the `--` that ends a region), direction, accTitle, accDescr,
+// classDef, style and class; docs/kb/diagrams/state.md has the refs and the
+// model. The state lexer is a jison rule table (state_lex.go) in the same
+// scanner, and its grammar needs no separator, so statements can share a line.
+//
 // A statement's Group is the subgraph whose body holds it; a subgraph-end
 // line counts as inside its own body. An id that is also a subgraph's is the
 // group: its refs say group:ID.

@@ -5,9 +5,10 @@
 //
 //   npm ci && node gen.mjs
 //
-// Writes ../flowchart/<corpus dir>/<file>.json for each file Mermaid detects as
-// a flowchart, and for each file in a flowchart corpus directory that Mermaid
-// rejects (the fixture then holds the error). Output is deterministic.
+// Writes ../<kind>/<corpus dir>/<file>.json for each file Mermaid detects as
+// that kind (flowchart, state), and for each file in the kind's own corpus
+// directory that Mermaid rejects (the fixture then holds the error). Output is
+// deterministic.
 import { JSDOM } from 'jsdom';
 import fs from 'fs';
 import path from 'path';
@@ -15,7 +16,7 @@ import { fileURLToPath } from 'url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const corpus = path.join(here, '..', '..', 'corpus');
-const outRoot = path.join(here, '..', 'flowchart');
+const confRoot = path.join(here, '..');
 
 const dom = new JSDOM('<!DOCTYPE html><body></body>', { pretendToBeVisual: true });
 globalThis.window = dom.window;
@@ -26,11 +27,22 @@ for (const k of ['navigator', 'DOMParser', 'Element', 'HTMLElement', 'SVGElement
 const { default: mermaid } = await import('mermaid');
 mermaid.initialize({ startOnLoad: false });
 
-// Corpus directories that hold flowcharts, and whether every file in them is
-// meant to be one (so a rejection is recorded rather than skipped).
-const dirs = [
-  { dir: 'wiki', all: false },
-  { dir: 'mermaid-12.4.1/flowchart', all: true },
+// Per kind: the corpus directories that hold it, whether every file in a
+// directory is meant to be one (so a rejection is recorded rather than
+// skipped), the Mermaid diagram type it is, and its projection.
+const kinds = [
+  {
+    kind: 'flowchart',
+    dirs: [{ dir: 'wiki', all: false }, { dir: 'mermaid-12.4.1/flowchart', all: true }],
+    accept: (type) => type.startsWith('flowchart'),
+    project: (d) => project(d),
+  },
+  {
+    kind: 'state',
+    dirs: [{ dir: 'wiki', all: false }, { dir: 'mermaid-12.4.1/state', all: true }],
+    accept: (type) => type === 'stateDiagram',
+    project: (d) => projectState(d),
+  },
 ];
 
 function project(d) {
@@ -80,25 +92,75 @@ const vertex = (db) => (v) => ({
   tooltip: db.getTooltip(v.id) ?? null,
 });
 
-let written = 0;
-for (const { dir, all } of dirs) {
-  const src = path.join(corpus, dir);
-  const out = path.join(outRoot, dir);
-  fs.rmSync(out, { recursive: true, force: true });
-  for (const f of fs.readdirSync(src).filter((f) => f.endsWith('.mmd')).sort()) {
-    const text = fs.readFileSync(path.join(src, f), 'utf8');
-    let r;
-    try {
-      const d = await mermaid.mermaidAPI.getDiagramFromText(text);
-      if (!d.type.startsWith('flowchart')) continue;
-      r = project(d);
-    } catch (e) {
-      if (!all) continue;
-      r = { ok: false, error: String(e.message).split('\n')[0] };
+// What a state diagram's database holds once parsed: the nodes and edges the
+// renderer is given (db.getData()), with what a render would invent left out.
+// Mermaid names the last region of a composite with a random id; it is renamed
+// after its composite so the output is the same on every run. The CSS classes
+// Mermaid adds itself (statediagram-*) are dropped.
+const randomID = /\bid-[a-z0-9]+-\d+/g;
+function projectState(d) {
+  const db = d.db;
+  const data = db.getData();
+  const rename = new Map();
+  for (const n of data.nodes) {
+    if (n.shape === 'divider' && n.isGroup && /^id-[a-z0-9]+-\d+$/.test(n.id)) {
+      rename.set(n.id, `divider-tail:${n.parentId ?? 'root'}`);
     }
-    fs.mkdirSync(out, { recursive: true });
-    fs.writeFileSync(path.join(out, f.replace(/\.mmd$/, '.json')), JSON.stringify(r, null, 1) + '\n');
-    written++;
+  }
+  const fix = (s) => (s == null ? s : s.replace(randomID, (m) => rename.get(m) ?? m));
+  const nodes = data.nodes
+    // A note's anchor group is drawing machinery; the note and its edge say it.
+    .filter((n) => n.shape !== 'noteGroup')
+    .map((n) => ({
+      id: fix(n.id),
+      label: typeof n.label === 'string' ? n.label : '',
+      description: Array.isArray(n.description) ? n.description : [],
+      shape: n.shape ?? null,
+      isGroup: !!n.isGroup,
+      parentId: fix(n.parentId ?? null),
+      dir: n.isGroup ? (n.dir ?? null) : null,
+      classes: (n.cssClasses ?? '').split(/\s+/).filter((c) => c && !c.startsWith('statediagram-')),
+      styles: n.cssStyles ?? [],
+      position: n.position ?? null,
+    }));
+  return {
+    ok: true,
+    type: d.type,
+    direction: data.direction ?? null,
+    accTitle: db.getAccTitle() ?? '',
+    accDescr: db.getAccDescription() ?? '',
+    nodes,
+    edges: data.edges.map((e) => ({
+      start: fix(e.start),
+      end: fix(e.end),
+      label: e.label ?? '',
+      note: (e.classes ?? '').includes('note-edge'),
+    })),
+    classes: [...db.getClasses().values()].map((c) => ({ id: c.id, styles: c.styles ?? [] })),
+  };
+}
+
+let written = 0;
+for (const { kind, dirs, accept, project: proj } of kinds) {
+  for (const { dir, all } of dirs) {
+    const src = path.join(corpus, dir);
+    const out = path.join(confRoot, kind, dir);
+    fs.rmSync(out, { recursive: true, force: true });
+    for (const f of fs.readdirSync(src).filter((f) => f.endsWith('.mmd')).sort()) {
+      const text = fs.readFileSync(path.join(src, f), 'utf8');
+      let r;
+      try {
+        const d = await mermaid.mermaidAPI.getDiagramFromText(text);
+        if (!accept(d.type)) continue;
+        r = proj(d);
+      } catch (e) {
+        if (!all) continue;
+        r = { ok: false, error: String(e.message).split('\n')[0] };
+      }
+      fs.mkdirSync(out, { recursive: true });
+      fs.writeFileSync(path.join(out, f.replace(/\.mmd$/, '.json')), JSON.stringify(r, null, 1) + '\n');
+      written++;
+    }
   }
 }
 console.log(`wrote ${written} fixtures`);

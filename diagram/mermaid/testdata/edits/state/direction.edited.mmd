@@ -1,0 +1,7 @@
+stateDiagram-v2
+    direction TB
+    [*] --> Idle
+    Idle : Waiting
+    Idle --> Busy : start
+    Busy --> Idle : done
+    Busy --> [*]

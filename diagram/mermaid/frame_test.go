@@ -130,9 +130,9 @@ func TestParse_Unsupported(t *testing.T) {
 	if len(d.Raw) != 1 || d.Raw[0].Text != "timeline\n    title History\n    2002 : LinkedIn\n" || d.Raw[0].Line != 2 {
 		t.Errorf("raw = %+v", d.Raw)
 	}
-	// A kind Mermaid draws and glimmer does later: no reader yet, so the same.
-	d = mustParse(t, "stateDiagram-v2\n  [*] --> A\n")
-	if d.Kind != diagram.KindUnsupported || len(d.Raw) != 1 || d.Extras["mermaid"]["keyword"] != "stateDiagram-v2" {
+	// A kind Mermaid draws and glimmer does not: the same.
+	d = mustParse(t, "quadrantChart\n  title X\n")
+	if d.Kind != diagram.KindUnsupported || len(d.Raw) != 1 || d.Extras["mermaid"]["keyword"] != "quadrantChart" {
 		t.Errorf("state: kind %s raw %v", d.Kind, d.Raw)
 	}
 	for _, src := range []string{"", "\n", "   \n\t\n", "%% only a comment\n", "---\ntitle: T\n---\n", "%%{init: {}}%%"} {

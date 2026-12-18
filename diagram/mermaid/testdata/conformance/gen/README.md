@@ -60,3 +60,24 @@ The test normalises these; none is a difference in what the parser reads.
 - **Shapes.** A bracket form's type is compared against a table in the test; an
   `@{ shape: name }` name goes through glimmer's own table, a name it does not draw
   keeps its name in Extras `shape`.
+
+## State fixtures
+
+`../state/<corpus dir>/<file>.json` for the 1 state diagram of the wiki corpus and all
+119 files of `mermaid-12.4.1/state` (3 rejected by Mermaid: `{"ok": false, ...}`).
+They hold `db.getData()` as the renderer gets it: `nodes` (id, label, description
+list, shape, isGroup, parentId, dir, classes, styles, note side), `edges` (ends,
+label, whether it is a note edge), the class table, the direction and the accessibility
+text. The random id Mermaid gives the last region of a composite is renamed
+`divider-tail:<composite>`, a note's anchor group (`noteGroup`) is left out, and the
+classes Mermaid adds itself (`statediagram-*`) are dropped. `TestConformance_State`
+normalises, and does not count as differences:
+
+- **Start and end labels.** Mermaid labels them with their ids; the model leaves them empty.
+- **`<br/>` forms.** DOMPurify turns every one into `<br>`; the model keeps what was written.
+- **Direction.** Mermaid reports `TB` when nothing says; the model leaves it unset.
+- **Regions.** A last region has the id `divider-tail:X`; a `--` with nothing after it
+  draws as a state of its own in Mermaid and is a raw statement here.
+- **Duplicate classes.** `A:::c --> B` twice puts `c` on A twice; the model lists it once.
+- **A note's parent.** Mermaid puts a note in an anchor group; the model puts it where the
+  statement is.

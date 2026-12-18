@@ -1,0 +1,240 @@
+{
+ "ok": true,
+ "type": "stateDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "nodes": [
+  {
+   "id": "root_start",
+   "label": "root_start",
+   "description": [],
+   "shape": "stateStart",
+   "isGroup": false,
+   "parentId": null,
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Active",
+   "label": "Active",
+   "description": [],
+   "shape": "roundedWithTitle",
+   "isGroup": true,
+   "parentId": null,
+   "dir": "TB",
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "divider-id-1",
+   "label": "",
+   "description": [],
+   "shape": "divider",
+   "isGroup": true,
+   "parentId": "Active",
+   "dir": "TB",
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "divider-id-1_start",
+   "label": "divider-id-1_start",
+   "description": [],
+   "shape": "stateStart",
+   "isGroup": false,
+   "parentId": "divider-id-1",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "NumLockOff",
+   "label": "NumLockOff",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": "divider-id-1",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "NumLockOn",
+   "label": "NumLockOn",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": "divider-id-1",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "divider-id-2",
+   "label": "",
+   "description": [],
+   "shape": "divider",
+   "isGroup": true,
+   "parentId": "Active",
+   "dir": "TB",
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "divider-id-2_start",
+   "label": "divider-id-2_start",
+   "description": [],
+   "shape": "stateStart",
+   "isGroup": false,
+   "parentId": "divider-id-2",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "CapsLockOff",
+   "label": "CapsLockOff",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": "divider-id-2",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "CapsLockOn",
+   "label": "CapsLockOn",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": "divider-id-2",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "divider-tail:Active",
+   "label": "",
+   "description": [],
+   "shape": "divider",
+   "isGroup": true,
+   "parentId": "Active",
+   "dir": "TB",
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "divider-tail:Active_start",
+   "label": "id-t5ur0fpl38-4_start",
+   "description": [],
+   "shape": "stateStart",
+   "isGroup": false,
+   "parentId": "divider-tail:Active",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "ScrollLockOff",
+   "label": "ScrollLockOff",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": "divider-tail:Active",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "ScrollLockOn",
+   "label": "ScrollLockOn",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": "divider-tail:Active",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  }
+ ],
+ "edges": [
+  {
+   "start": "root_start",
+   "end": "Active",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "divider-id-1_start",
+   "end": "NumLockOff",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "NumLockOff",
+   "end": "NumLockOn",
+   "label": "EvNumLockPressed",
+   "note": false
+  },
+  {
+   "start": "NumLockOn",
+   "end": "NumLockOff",
+   "label": "EvNumLockPressed",
+   "note": false
+  },
+  {
+   "start": "divider-id-2_start",
+   "end": "CapsLockOff",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "CapsLockOff",
+   "end": "CapsLockOn",
+   "label": "EvCapsLockPressed",
+   "note": false
+  },
+  {
+   "start": "CapsLockOn",
+   "end": "CapsLockOff",
+   "label": "EvCapsLockPressed",
+   "note": false
+  },
+  {
+   "start": "divider-tail:Active_start",
+   "end": "ScrollLockOff",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "ScrollLockOff",
+   "end": "ScrollLockOn",
+   "label": "EvCapsLockPressed",
+   "note": false
+  },
+  {
+   "start": "ScrollLockOn",
+   "end": "ScrollLockOff",
+   "label": "EvCapsLockPressed",
+   "note": false
+  }
+ ],
+ "classes": []
+}

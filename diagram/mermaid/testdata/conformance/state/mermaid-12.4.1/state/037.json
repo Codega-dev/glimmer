@@ -1,0 +1,60 @@
+{
+ "ok": true,
+ "type": "stateDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "nodes": [
+  {
+   "id": "State1",
+   "label": "State1",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": null,
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "State1----note-0",
+   "label": "this sentence contains end note as part of the note text",
+   "description": [],
+   "shape": "note",
+   "isGroup": false,
+   "parentId": "State1----parent",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": "right of"
+  },
+  {
+   "id": "State2",
+   "label": "State2",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": null,
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  }
+ ],
+ "edges": [
+  {
+   "start": "State1",
+   "end": "State1----note-0",
+   "label": "",
+   "note": true
+  },
+  {
+   "start": "State1",
+   "end": "State2",
+   "label": "",
+   "note": false
+  }
+ ],
+ "classes": []
+}

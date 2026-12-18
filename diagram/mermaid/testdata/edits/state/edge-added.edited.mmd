@@ -1,0 +1,8 @@
+stateDiagram-v2
+    direction LR
+    [*] --> Idle
+    Idle : Waiting
+    Idle --> Busy : start
+    Busy --> Idle : done
+    Busy --> [*]
+    Busy --> Busy : retry
