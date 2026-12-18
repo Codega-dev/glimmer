@@ -25,6 +25,7 @@ func (g *Graph) endpointRect(n *GraphNode) render.Rect {
 	if !g.isGroup(n) {
 		return r
 	}
+	r.X, r.W = r.X-n.HeaderX, r.W+n.HeaderX
 	seen := false
 	for _, cid := range g.childrenOf[n.NodeID] {
 		c := g.nodeIdx[cid]
@@ -78,5 +79,5 @@ func (g *Graph) groupTitleRect(n *GraphNode) (r render.Rect, ok bool) {
 	}
 	chrome := g.endpointRect(n)
 	pad := theme.Active().Tokens.Space(g.containerPaddingMult)
-	return render.Rect{X: chrome.X + pad, Y: chrome.Y + pad, W: w, H: h}, true
+	return render.Rect{X: chrome.X + pad + n.HeaderX, Y: chrome.Y + pad, W: w, H: h}, true
 }

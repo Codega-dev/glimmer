@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/ricochet2200/glimmer/diagram"
 	"github.com/ricochet2200/glimmer/graphs"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
@@ -32,10 +33,13 @@ type ruleFaults struct {
 	// bent is relations that another route joins with fewer bends, no more
 	// crossings and room for the label.
 	bent int
+	// sides is ends that are not on the side of their box the edge names, or, for an
+	// end at a group in place of a node, not beside that node.
+	sides int
 }
 
 func (c ruleFaults) String() string {
-	return fmt.Sprintf("unrouted %d crooked %d close %d labels %d through %d bent %d", c.unrouted, c.crooked, c.close, c.labels, c.through, c.bent)
+	return fmt.Sprintf("unrouted %d crooked %d close %d labels %d through %d bent %d sides %d", c.unrouted, c.crooked, c.close, c.labels, c.through, c.bent, c.sides)
 }
 
 func (c *ruleFaults) add(o ruleFaults) {
@@ -45,6 +49,7 @@ func (c *ruleFaults) add(o ruleFaults) {
 	c.labels += o.labels
 	c.through += o.through
 	c.bent += o.bent
+	c.sides += o.sides
 }
 
 // ruleScene is a finished figure as the rules see it.
@@ -76,7 +81,7 @@ func ruleSceneOf(g *graphs.Graph, sep routeSep) *ruleScene {
 		r := render.Rect{X: n.X, Y: n.Y, W: sz.W, H: sz.H}
 		if s.members[n.NodeID] {
 			s.titles = append(s.titles, r)
-			r = render.Rect{X: r.X - sep.pad, Y: r.Y - sep.pad, W: n.ChromeW, H: n.ChromeH}
+			r = render.Rect{X: r.X - sep.pad - n.HeaderX, Y: r.Y - sep.pad, W: n.ChromeW, H: n.ChromeH}
 			b := borders(r)
 			s.borders = append(s.borders, b[:]...)
 			s.box[n.NodeID] = r
@@ -87,13 +92,66 @@ func ruleSceneOf(g *graphs.Graph, sep routeSep) *ruleScene {
 		}
 		s.cards = append(s.cards, r)
 		s.box[n.NodeID] = r
-		var poly [][2]float64
-		if o, ok := n.Widget.(graphs.Outliner); ok {
-			poly = o.Outline(render.Rect{W: r.W, H: r.H})
-		}
-		s.ports[n.NodeID] = outlinePorts(poly, r.W, r.H, sep)
+		s.ports[n.NodeID] = portsOfWidget(n.Widget, sep)(r.W, r.H)
 	}
 	return s
+}
+
+// besideOf is the node beside which an end of e has to meet its group, "" for an
+// end that may meet its box anywhere.
+func besideOf(e *graphs.GraphEdge, end int) string {
+	if m, ok := e.UserData.(*diagram.Edge); ok {
+		if id := [2]string{m.From, m.To}[end]; id != [2]string{e.FromID, e.ToID}[end] {
+			return id
+		}
+	}
+	return ""
+}
+
+// endPorts is where the line of e may meet the box at one of its ends: on the side
+// the edge names, if it does, and beside its node when the box is its group.
+func (s *ruleScene) endPorts(e *graphs.GraphEdge, end int) (out [4][]routeSpan) {
+	id := [2]string{e.FromID, e.ToID}[end]
+	out = s.ports[id]
+	if n := besideOf(e, end); n != "" {
+		for side, spans := range s.ports[n] {
+			d := extent(s.box[n], 1-side/2).lo - extent(s.box[id], 1-side/2).lo
+			out[side] = nil
+			for _, sp := range spans {
+				out[side] = append(out[side], routeSpan{sp.lo + d, sp.hi + d})
+			}
+		}
+	}
+	for side := range out {
+		if !graphSides([2]graphs.EdgeSide{e.FromSide, e.ToSide}[end]).has(routeSide(side)) {
+			out[side] = nil
+		}
+	}
+	return out
+}
+
+// onItsSide reports whether an end of e is where endPorts has it.
+func (s *ruleScene) onItsSide(e *graphs.GraphEdge, end int) bool {
+	n := len(e.Route) - 1
+	p, q := e.Route[end*n], e.Route[end*(n-2)+1]
+	b := s.box[[2]string{e.FromID, e.ToID}[end]]
+	level := p.Y == q.Y
+	for side, spans := range s.endPorts(e, end) {
+		axis := side / 2
+		edge := extent(b, axis).lo
+		if side%2 == 1 {
+			edge = extent(b, axis).hi
+		}
+		if level != (axis == 0) || coord(p, axis) != edge || (coord(q, axis)-edge)*(2*(side%2)-1) < 0 && len(e.Route) > 2 {
+			continue
+		}
+		for _, sp := range spans {
+			if at := coord(p, 1-axis) - extent(b, 1-axis).lo; at >= sp.lo && at <= sp.hi {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func (s *ruleScene) holds(outer, inner string) bool {
@@ -149,13 +207,15 @@ func within(in, out render.Rect) bool {
 	return in.X >= out.X && in.Y >= out.Y && in.Right() <= out.Right() && in.Bottom() <= out.Bottom()
 }
 
-// straightWay finds a straight line between two boxes that face each other with
+// straightWay finds a straight line for e between two boxes that face each other with
 // at least two routing steps of overlap.
-func (s *ruleScene) straightWay(from, to string) bool {
+func (s *ruleScene) straightWay(e *graphs.GraphEdge) bool {
+	from, to := e.FromID, e.ToID
 	if from == to || s.holds(from, to) || s.holds(to, from) {
 		return false
 	}
 	a, b := s.box[from], s.box[to]
+	ports := map[string][4][]routeSpan{from: s.endPorts(e, 0), to: s.endPorts(e, 1)}
 	for axis := range 2 {
 		lo, hi, sides := a, b, [2]routeSide{sideRight, sideLeft}
 		first, second := from, to
@@ -182,7 +242,7 @@ func (s *ruleScene) straightWay(from, to string) bool {
 				}
 				return false
 			}
-			if !on(s.ports[first][sides[0]], sl.lo) || !on(s.ports[second][sides[1]], sh.lo) {
+			if !on(ports[first][sides[0]], sl.lo) || !on(ports[second][sides[1]], sh.lo) {
 				continue
 			}
 			p := withCoord(withCoord(render.Point{}, axis, el.hi), 1-axis, c)
@@ -395,9 +455,9 @@ func (s *ruleScene) fewerBends(e *graphs.GraphEdge) []render.Point {
 		level bool
 		out   int
 	}
-	ports := func(id string) (out []port) {
-		r := s.box[id]
-		for side, spans := range s.ports[id] {
+	ports := func(end int) (out []port) {
+		r := s.box[[2]string{e.FromID, e.ToID}[end]]
+		for side, spans := range s.endPorts(e, end) {
 			for _, sp := range spans {
 				for t := sp.lo; t <= sp.hi; t += 8 {
 					switch routeSide(side) {
@@ -416,8 +476,8 @@ func (s *ruleScene) fewerBends(e *graphs.GraphEdge) []render.Point {
 		return out
 	}
 	sign := func(v int) int { return min(max(v, -1), 1) }
-	for _, a := range ports(e.FromID) {
-		for _, b := range ports(e.ToID) {
+	for _, a := range ports(0) {
+		for _, b := range ports(1) {
 			if a.level != b.level {
 				c := render.Point{X: b.p.X, Y: a.p.Y}
 				outA, outB := sign(c.X-a.p.X), sign(c.Y-b.p.Y)
@@ -472,7 +532,11 @@ func (s *ruleScene) faults(t *testing.T, name string) ruleFaults {
 			continue
 		}
 		pair := [2]string{e.FromID, e.ToID}
-		if !straight[pair] && s.straightWay(e.FromID, e.ToID) {
+		if !s.onItsSide(e, 0) || !s.onItsSide(e, 1) {
+			f.sides++
+			note("%s->%s is not on the sides it names: %v", e.FromID, e.ToID, e.Route)
+		}
+		if !straight[pair] && s.straightWay(e) {
 			f.crooked++
 			note("%s->%s is not straight: %v", e.FromID, e.ToID, e.Route)
 		}

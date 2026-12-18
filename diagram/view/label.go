@@ -68,11 +68,18 @@ const wrapMult = 50
 // newRichLabel builds the label of t; bold and italic apply to every run,
 // which is how a style's font-weight and font-style reach the text.
 func newRichLabel(id string, t diagram.Text, bold, italic bool) *richLabel {
-	l := &richLabel{BaseWidget: core.NewBaseWidget(id), lines: t.Lines()}
-	l.SetSelf(l)
+	wrapW := 0
 	if t.Markdown {
-		l.wrapW = theme.Active().Tokens.Space(wrapMult)
+		wrapW = theme.Active().Tokens.Space(wrapMult)
 	}
+	return newRichLines(id, t.Lines(), wrapW, bold, italic)
+}
+
+// newRichLines is newRichLabel for lines of runs already read, wrapped at wrapW
+// (0 never wraps).
+func newRichLines(id string, lines [][]diagram.Run, wrapW int, bold, italic bool) *richLabel {
+	l := &richLabel{BaseWidget: core.NewBaseWidget(id), lines: lines, wrapW: wrapW}
+	l.SetSelf(l)
 	l.build(bold, italic)
 	return l
 }

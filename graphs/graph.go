@@ -145,6 +145,11 @@ type GraphNode struct {
 	// runs edges through a group beside its members makes room with them. Zero
 	// (the default) is the members' extent alone.
 	ChromeW, ChromeH int
+	// HeaderX is how far a group's header stands to the right of the group's left
+	// padding, in world units: a host whose edge comes down beside the left border
+	// leaves it room. The node's X is the header's. Zero (the default) is a header
+	// at the padding.
+	HeaderX int
 	// RenderScale enlarges the offscreen buffer the frame composites from.
 	// Default 0/1 = no supersampling (innerCache sized to node W×H). Values
 	// > 1 lay out the inner widget at (W*RenderScale, H*RenderScale) and

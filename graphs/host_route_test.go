@@ -3,6 +3,7 @@ package graphs
 import (
 	"testing"
 
+	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/render"
 )
 
@@ -94,6 +95,42 @@ func TestChromeSize_LeastExtentOfAGroup(t *testing.T) {
 	}
 	if wideDrawn.W != drawn.W+50 || wideDrawn.H != drawn.H+30 {
 		t.Errorf("drawn %v, want %v with 50 and 30 more", wideDrawn, drawn)
+	}
+}
+
+// TestHeaderX_MovesTheHeaderAlone: a header further from the left leaves the chrome
+// where it was, as wide as the header needs, and is drawn and steered round where
+// the node's X says.
+func TestHeaderX_MovesTheHeaderAlone(t *testing.T) {
+	group := func(by int) (g *Graph, chrome, title, drawn, header render.Rect) {
+		g = NewGraph("g")
+		grp := graphMakeNode("grp", by, 0, 60, 20)
+		grp.HeaderX = by
+		grp.Widget = core.NewBaseWidget("title")
+		in := graphMakeNode("in", 0, 40, 100, 50)
+		in.ParentID = "grp"
+		for _, n := range []*GraphNode{grp, in} {
+			if err := g.AddNode(n); err != nil {
+				t.Fatal(err)
+			}
+		}
+		smokeTest(t, "Graph", g)
+		title, ok := g.groupTitleRect(g.Node("grp"))
+		if !ok {
+			t.Fatal("the group has no title")
+		}
+		return g, g.endpointRect(g.Node("grp")), title, g.frames["grp"].Bounds(), g.frames["grp"].contentRect()
+	}
+	_, chrome, title, drawn, header := group(0)
+	_, c, at, d, h := group(30)
+	if c != chrome || d != drawn {
+		t.Errorf("a header 30 further in changes the chrome: %v and %v, were %v and %v", c, d, chrome, drawn)
+	}
+	if at.X != title.X+30 || h.X != header.X+30 || at.Y != title.Y || h.Y != header.Y {
+		t.Errorf("the header is at %v and drawn at %v, was at %v and %v", at, h, title, header)
+	}
+	if _, c, at, _, _ := group(90); c.X != chrome.X || c.W != chrome.W+50 || at.Right() > c.Right() {
+		t.Errorf("a header past its members at %v in %v", at, c)
 	}
 }
 

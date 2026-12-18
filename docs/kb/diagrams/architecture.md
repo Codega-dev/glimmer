@@ -3,8 +3,8 @@
 `diagram/mermaid/architecture_*.go` reads and writes `architecture-beta`. The reader follows `architecture.langium` (with the `common` and `arch`
 grammars it imports), its value converters and `architectureDb.ts` at Mermaid 12.4.1: `architecture_lex.go` is the token set in the order Langium
 gives it to Chevrotain, `architecture_parse.go` the grammar, `architecture_read.go` the database walk that builds the model, `architecture_write.go`
-the writer. `diagram.ArchSpatial` (in `diagram/architecture.go`) is the placement the database derives from the edges. The kind is read, not drawn
-yet: the editor shows its source under the usual note.
+the writer. `diagram.ArchSpatial` (in `diagram/architecture.go`) is the placement the database derives from the edges. How the kind is drawn is on
+[the architecture view](architecture-view.md).
 
 ## The model
 
@@ -142,7 +142,8 @@ and the front matter kept):
    sides on different axes (a bend) record nothing.
 3. Take the first node not yet placed, put it at cell (0, 0), and walk breadth-first: for each link not yet visited, the neighbour goes one cell away, by the
    first side of the pair: `L` -1 in x, `R` +1 in x, `T` +1 in y, `B` -1 in y, and, when the second side is on the other axis, one more cell along that
-   one (`RT` is (+1, +1), `LB` is (-1, -1), `TL` is (+1, +1), `BR` is (+1, -1)). A node can be queued twice and takes the cell of the last route to it; two nodes can
+   one (`RT` is (+1, +1), `LB` is (-1, -1), `TL` is (+1, +1), `BR` is (-1, -1)). When the first side is `L` or `R` the step along y goes the way the second side
+   looks, not the way the line has to come from: `RT` puts the neighbour above, where its top side looks away from the node. A node can be queued twice and takes the cell of the last route to it; two nodes can
    share a cell. Each walk is one map, and the next unplaced node starts another.
 
 `ArchPlacement` holds the adjacency (`Adj`), the maps (`Maps`: cells in insertion order) and the group alignments (`Groups`). The fixtures hold the same three
@@ -150,7 +151,7 @@ structures from Mermaid's own database for all 229 files of the corpora that Mer
 
 ## What Mermaid's renderer does with it
 
-For whoever draws the kind. Source: `architectureRenderer.ts`, `svgDraw.ts`, `architectureStyles.ts`, `architectureIcons.ts` and the theme files, at 12.4.1, with
+What [the view](architecture-view.md) does in its place is on its own page. Source: `architectureRenderer.ts`, `svgDraw.ts`, `architectureStyles.ts`, `architectureIcons.ts` and the theme files, at 12.4.1, with
 `cytoscape-fcose` 2.2.0. Sizes are in Mermaid's pixels; the options are those of `ArchSettings` and the defaults are the constants.
 
 **The layout is a force layout, not a grid.** Mermaid puts the nodes in cytoscape as compound nodes (a group is the parent of what is in it) and runs fcose with
@@ -210,9 +211,8 @@ for `BL` and `LB`, (-1,-1) for `BR` and `RB`, (-1,1) for the others), wrapped to
 **Titles.** The diagram's own title is not drawn (the renderer says so: "Add title support for architecture diagrams"); `accTitle` and `accDescr` go to the page's accessibility
 text. The view box is fitted to the drawing with `padding` (40) round it.
 
-**What a drawing of the model has to decide itself:** nothing in the database fixes pixel positions, only the maps, the group alignments and the sizes above; a layout that
-places each map on its grid with a cell of icon size plus the 120 gap, keeps unconnected maps apart and draws a group as the box of what it holds plus the padding is the
-same diagram with fcose's springs replaced by the grid.
+**What a drawing of the model has to decide itself:** nothing in the database fixes pixel positions, only the maps, the group alignments and the sizes above. The view replaces
+the springs by columns and rows.
 
 ## Settings
 

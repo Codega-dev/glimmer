@@ -1,7 +1,7 @@
 # The line router
 
-`routeDiagram` (`diagram/view/route.go`) places the boxes of a diagram and draws the lines between them. [C4 diagrams](c4-view.md) and
-[block diagrams](block-view.md) use it. The graph's general router works between boxes that stand still, where a label with no room has
+`routeDiagram` (`diagram/view/route.go`) places the boxes of a diagram and draws the lines between them. [C4 diagrams](c4-view.md),
+[block diagrams](block-view.md) and [architecture diagrams](architecture-view.md) use it. The graph's general router works between boxes that stand still, where a label with no room has
 nowhere to go. Here the text fixes the order of the boxes but not the gaps between them, so the routes are found first, where there is plenty of
 room, and the gaps are sized from them afterwards.
 
@@ -11,11 +11,13 @@ room, and the gaps are sized from them afterwards.
 
 - **Boxes** (`routeBox`), a tree under the page: a size, or a heading and members, and where a line may meet each side (`outlinePorts` reads that off
   the shape a box draws).
-- **How the members of a group stand**, one of two ways. In **rows** (`routeRow`), the boxes keep their size and the group is as large as they make it; the
+- **How the members of a group stand**, one of three ways. In **rows** (`routeRow`), the boxes keep their size and the group is as large as they make it; the
   members of lined rows share their columns. On a **grid** (`routeGrid`), they fill the cells of columns and rows, or keep a size of their own in the
-  middle of one. A page and the groups in it use the same way.
+  middle of one. On a **lattice** (`routeLattice`), the boxes keep their size and stand on columns and rows of the whole page, and a group goes round what is
+  in it. A page and the groups in it use the same way.
 - **Lines** (`routeLine`): the two boxes, the room the label takes, an arrowhead at either end, and the **sides** each end may use (`leave`; none named means
-  any). An end may be a group: the line then meets its border. A line may join a group and a box inside it, or a box and itself, and several may join one
+  any). An end may be a group: the line then meets its border. It may be held **beside** a box in the group (`beside`): it then meets the
+  border level with the box, where it would have met it. A line may join a group and a box inside it, or a box and itself, and several may join one
   pair.
 - **Distances** (`routeSep`): `routeSeps` holds what every kind keeps, and the kind adds its padding and its least gaps.
 - **Pinned** boxes, which keep their place. Then no gap is fitted.
@@ -52,6 +54,22 @@ If none works (two boxes joined by a straight line can slide apart when the colu
 routed in, where everything fits. So whatever the lines need, only gaps change, each for the whole column or row boundary. The gap under a group's
 heading is a row boundary too. The padding of a group is fixed.
 
+### A lattice
+
+A box on a lattice names its column and its row (`on`) and the point of itself that lies on both lines (`mid`), so boxes of any size on one row are joined by a level line.
+The kind gives the cells, and sees to it that no two boxes share one and that no stranger stands between the members of a group. Then every column and row is one variable of
+the solver, which all the boxes on it are tied to, and so nothing in line ever leaves it. Two siblings that share a row keep the least gap across, all others down the page; `least` is the
+least distance between two neighbouring lines.
+
+A group has a variable for each border. Its far one follows its members, as it does in rows. Nothing but the start of the axis holds its near one, since the members stand on
+lines they share with boxes outside, so the solver closes it up to what is in the group at the end (`hug`).
+
+Two more things are decided here. A line that meets a box runs through its `mid` when there is room, rather than through the middle of the room it has (`wish`). And a group whose
+heading would lie in the way of a line that comes down to a box under it names the box (`past`): the picture is drawn with the heading at the border and with the heading past the
+line, and the cheaper one is kept (`tryAside`; with more than 80 lines the heading stays).
+
+A box no larger than the pitch of two lines (a junction) has one place for a line on each side. A line that ends there closes no track past its end, so the side across from it stays free.
+
 ## What every route keeps
 
 - 16 px between lines side by side, at a shared box as well, which is more than an arrowhead is wide; 24 px to a box, 12 px to a border beside it, 8 px to a
@@ -67,7 +85,7 @@ apart has some ends nearer than that.
 
 `route_rules_test.go` checks a finished picture against the rules, from the boxes, routes and label places the graph holds and nothing the router remembers: facing
 boxes are joined straight, no two legs run nearer than an arrowhead's width, every label is clear on its own line, no line runs through a box, a heading or
-along a border, and no other route would have fewer bends. `c4_rules_test.go` and `block_rules_test.go` run it over their corpora and 200 random diagrams each, and
-each kind's page has the counts. `route_test.go` tests the router alone, with no diagram: every pair of named sides, ends on groups, loops, and several lines on one side.
-`BenchmarkC4View_Place` and `BenchmarkBlockView_Place` time it: 2 to 6 ms for 10 lines, 15 to 20 ms for 30, 0.13 s for 200 between mostly neighbouring
-boxes and about 0.45 s for 200 between any two of 80.
+along a border, and no other route would have fewer bends. An edge that names its sides is held to them, and the other routes it is compared with leave by the same sides. `c4_rules_test.go`,
+`block_rules_test.go` and `arch_rules_test.go` run it over their corpora and 200 random diagrams each, and each kind's page has the counts. `route_test.go` tests the router alone, with no diagram: every pair of named sides on a grid and on a lattice, ends on groups and beside a box in one, loops, boxes as small as a junction, headings that make way, and several lines on one side.
+`BenchmarkC4View_Place`, `BenchmarkBlockView_Place` and `BenchmarkArchitectureView_Place` time it: 2 to 6 ms for 10 lines, 15 to 20 ms for 30, 0.13 s for 200 between mostly neighbouring
+boxes and about 0.45 s for 200 between any two of 80 (0.7 s on a lattice, whose page is larger).

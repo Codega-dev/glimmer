@@ -66,10 +66,12 @@ type routeSpan struct{ lo, hi int }
 // routeBox is a box of a picture: one that stands by itself, or a group, which
 // has a border and a heading round its members.
 //
-// The members of a group are arranged in one of two ways. With rows, the boxes
+// The members of a group are arranged in one of three ways. With rows, the boxes
 // keep their size and the group is as large as they make it. With a grid, they
 // stand in the cells of columns and rows, fill them, and the group fills its own
-// cell in turn (routeGrid). Either way only the gaps are the router's to choose.
+// cell in turn (routeGrid). On a lattice, the boxes keep their size and stand on
+// columns and rows of the page, and a group goes round its members (routeLattice).
+// Every way only the gaps are the router's to choose.
 type routeBox struct {
 	id     string
 	parent *routeBox // nil for the page, which is a group with no border of its own
@@ -88,6 +90,22 @@ type routeBox struct {
 
 	// grid holds the members instead, when they stand on one.
 	grid *routeGrid
+
+	// lattice, on the page alone, makes its boxes stand on columns and rows that
+	// groups do not break (routeLattice). kids are then the members of the page and
+	// of each group; a box that is none stands on the column and the row of on, the
+	// point mid from its corner on both lines; from and upto are the first and
+	// last line a box or a group takes.
+	lattice    *routeLattice
+	kids       []*routeBox
+	on, mid    [2]int
+	from, upto [2]int
+	// past, for a group on a lattice, is a box under its heading that a line comes down
+	// to: the heading may stand pastBy to the right of the box's column instead of at
+	// the border. It does (aside) when that makes a better picture.
+	past   *routeBox
+	pastBy int
+	aside  bool
 
 	// ports, for a box a grid stretches, is where a line may meet each side of it
 	// at a size; spans holds the answer for the size it has.
@@ -126,6 +144,10 @@ func (k *routeBox) each(f func(it *routeBox)) {
 				c.box.each(f)
 			}
 		}
+	}
+	for _, it := range k.kids {
+		f(it)
+		it.each(f)
 	}
 }
 

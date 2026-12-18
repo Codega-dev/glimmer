@@ -93,6 +93,8 @@ func (g *Graph) layoutNode(id string, visited map[string]bool) {
 		// Union with every descendant's already-laid-out frame. A frameless
 		// group's header is a point with no meaning of its own, so its chrome
 		// is its members alone.
+		headerX := int(math.Round(float64(n.HeaderX) * g.Zoom))
+		bounds.X, bounds.W = bounds.X-headerX, bounds.W+headerX
 		seen := false
 		for _, did := range g.allDescendants(id) {
 			df := g.frames[did]
@@ -114,7 +116,7 @@ func (g *Graph) layoutNode(id string, visited map[string]bool) {
 		bounds.H = max(bounds.H, int(math.Round(float64(n.ChromeH)*g.Zoom)))
 		f.containmentExpanded = true
 		f.headerH = screenH
-		f.headerInset = pad
+		f.headerInset, f.headerX = pad, headerX
 	} else {
 		f.containmentExpanded = false
 		f.headerH = screenH

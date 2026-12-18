@@ -37,6 +37,18 @@ type axisSolver struct {
 	sizes []func() int
 	now   []int
 	place map[int]func() int
+
+	// hug are the near and far border of each group whose near one closes up to
+	// what is in it.
+	hug [][2]int
+	// wish is where a line would rather be than in the middle of the room it has.
+	wish []axisWish
+}
+
+// axisWish is a variable and the place it would rather have.
+type axisWish struct {
+	v  int
+	at axisPos
 }
 
 func newAxisSolver(fixed bool) *axisSolver {
@@ -101,7 +113,54 @@ func (s *axisSolver) solve(near map[int]int) {
 		return
 	}
 	lo, _ := s.least(false)
+	if len(s.hug) > 0 {
+		s.closeUp(lo)
+	}
 	s.finish(lo, near)
+}
+
+// closeUp moves the near border of every group in s.hug, which nothing but the start
+// of the axis holds back, as far on as what is in the group and the lines allow,
+// and what that pushes after it. Nothing else moves.
+func (s *axisSolver) closeUp(lo []int) {
+	free := map[int]bool{}
+	for _, h := range s.hug {
+		free[h[0]], free[h[1]] = true, true
+	}
+	hi := make([]int, len(lo))
+	last := 0
+	for _, v := range lo {
+		last = max(last, v)
+	}
+	for v := range hi {
+		if hi[v] = last; s.box[v] && !free[v] {
+			hi[v] = lo[v]
+		}
+	}
+	for again := true; again; {
+		again = false
+		for i := len(s.order) - 1; i >= 0; i-- {
+			v := s.order[i]
+			for _, k := range s.out(v) {
+				if c := s.cons[k]; hi[v] > hi[c.b]-c.d {
+					hi[v], again = hi[c.b]-c.d, true
+				}
+			}
+		}
+	}
+	for _, h := range s.hug {
+		lo[h[0]] = hi[h[0]]
+	}
+	for again := true; again; {
+		again = false
+		for _, v := range s.order {
+			for _, k := range s.out(v) {
+				if c := s.cons[k]; lo[c.b] < lo[v]+c.d {
+					lo[c.b], again = lo[v]+c.d, true
+				}
+			}
+		}
+	}
 }
 
 // prepare puts the variables in the order they start in and groups the
@@ -223,6 +282,18 @@ func (s *axisSolver) finish(lo []int, near map[int]int) {
 		}
 		if v := order[n-1-i]; near[v] > 0 {
 			pull(v)
+		}
+	}
+	for _, w := range s.wish {
+		from, to := lo[w.v], hi[w.v]
+		for _, k := range in(w.v) {
+			from = max(from, s.at[s.cons[k].a]+s.cons[k].d)
+		}
+		for _, k := range out(w.v) {
+			to = min(to, s.at[s.cons[k].b]-s.cons[k].d)
+		}
+		if from <= to {
+			s.at[w.v] = min(max(s.pos(w.at), from), to)
 		}
 	}
 }

@@ -120,6 +120,59 @@ func (r *router) facing(a, b *routeBox) (f routeFacing, ok bool) {
 	return f, len(f.spans) > 0
 }
 
+// facingOf is facing for the boxes of l, held to the places l may meet them.
+func (r *router) facingOf(l *routeLine) (f routeFacing, ok bool) {
+	if f, ok = r.facing(l.from, l.to); !ok {
+		return f, false
+	}
+	for end, it := range [2]*routeBox{l.from, l.to} {
+		side := f.sides[0]
+		if it == f.b {
+			side = f.sides[1]
+		}
+		if l.beside[end] != nil {
+			f.spans = common(f.spans, l.besideSpans(end, side))
+		}
+	}
+	return f, len(f.spans) > 0
+}
+
+// besideSpans is where on side l may meet the group at one of its ends, when it
+// has to meet it beside a box.
+func (l *routeLine) besideSpans(end int, side routeSide) (out []routeSpan) {
+	b := l.beside[end]
+	start := extent(b.rect, 1-int(side)/2).lo
+	for _, sp := range b.spans[side] {
+		out = append(out, routeSpan{start + sp.lo, start + sp.hi})
+	}
+	return out
+}
+
+// besideAt reports whether l may meet side of its box at coordinate v.
+func (l *routeLine) besideAt(end int, side routeSide, v int) bool {
+	if l.beside[end] == nil {
+		return true
+	}
+	for _, sp := range l.besideSpans(end, side) {
+		if v >= sp.lo && v <= sp.hi {
+			return true
+		}
+	}
+	return false
+}
+
+// common is what two lists of stretches share.
+func common(a, b []routeSpan) (out []routeSpan) {
+	for _, x := range a {
+		for _, y := range b {
+			if lo, hi := max(x.lo, y.lo), min(x.hi, y.hi); lo <= hi {
+				out = append(out, routeSpan{lo, hi})
+			}
+		}
+	}
+	return out
+}
+
 // facingBorder is how a group faces a box inside it, from each side it can: a
 // line then runs from the box to the border inside the group. The lower
 // border comes first, for a label takes the least room there.
@@ -195,11 +248,11 @@ func (r *router) faceToFace() {
 		}
 		var all []*routeLine
 		for _, o := range lines[i:] {
-			if (o.from == l.from && o.to == l.to) || (o.from == l.to && o.to == l.from) {
+			if (o.from == l.from && o.to == l.to && o.beside == l.beside) || (o.from == l.to && o.to == l.from && o.beside == [2]*routeBox{l.beside[1], l.beside[0]}) {
 				all, done[o] = append(all, o), true
 			}
 		}
-		f, ok := r.facing(l.from, l.to)
+		f, ok := r.facingOf(l)
 		if ok {
 			all = joining(all, &f)
 			r.clearLines(&f)
@@ -209,6 +262,9 @@ func (r *router) faceToFace() {
 			continue
 		}
 		for _, f := range r.facingBorder(l.from, l.to) {
+			if l.beside != [2]*routeBox{} {
+				break // it is met beside one box in particular, which the grid finds
+			}
 			if r.clearLines(&f); len(joining(all, &f)) == len(all) && r.abreast(f, all, true) {
 				break
 			}
@@ -561,11 +617,33 @@ func (r *router) loop(l *routeLine) {
 		return out
 	}
 	window := grown(l.to.rect, l.w+8*r.sep.box)
+	// A line from a side back to it ends as far from its start as the label asks.
+	apart := func(ports []routePort) (from, to []routePort) {
+		axis := 1 - int(ports[0].side)/2
+		tall := r.loopTall(l)
+		if axis == 0 {
+			tall = max(l.w+2*r.sep.endBend, 2*r.sep.step)
+		}
+		for _, q := range ports {
+			if d := coord(q.at, axis) - coord(ports[0].at, axis); d >= tall {
+				to = append(to, q)
+			}
+		}
+		for _, p := range ports {
+			if len(to) > 0 && coord(to[0].at, axis)-coord(p.at, axis) >= tall {
+				from = append(from, p)
+			}
+		}
+		return from, to
+	}
 	for _, onTop := range [2]bool{false, true} {
 		best, found := 0, routeLine{}
 		for _, sides := range l.loopSides() {
 			a, b := on(0, sides[0]), on(1, sides[1])
-			if len(a) == 0 || len(b) == 0 || sides[0] == sides[1] {
+			if sides[0] == sides[1] && len(a) > 0 && len(b) > 0 {
+				a, b = apart(a)
+			}
+			if len(a) == 0 || len(b) == 0 {
 				continue
 			}
 			l.pts, l.seg, l.onTop = nil, -1, onTop
@@ -868,6 +946,9 @@ func (r *router) exits(l *routeLine, end int) (out []routeExit) {
 		}
 		for _, sp := range it.spans[side] {
 			for at := sp.lo; at <= sp.hi; at += r.sep.step / 2 {
+				if !l.besideAt(end, side, start+at) {
+					continue
+				}
 				x := routeExit{axis: axis, way: way, least: r.sep.box, most: math.MaxInt,
 					at: withCoord(withCoord(render.Point{}, axis, edge), 1-axis, start+at)}
 				if r.hinder(l, &x, it); x.most >= x.least {

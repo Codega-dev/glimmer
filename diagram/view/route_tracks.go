@@ -250,17 +250,41 @@ func (g *trackGrid) priceBorder(a, b render.Point, d int) {
 }
 
 // take closes (d = 1) or opens again (d = -1) the stretches a line runs along
-// or beside, and counts it on those it crosses.
-func (g *trackGrid) take(pts []render.Point, d int) {
+// or beside, and counts it on those it crosses. At an end named in point it closes
+// none past the line's end: the box there is so small that they lead away from its
+// other side.
+func (g *trackGrid) take(pts []render.Point, point [2]bool, d int) {
 	for i := 0; i+1 < len(pts); i++ {
 		a, b := pts[i], pts[i+1]
 		o := 1
 		if a.Y == b.Y {
 			o = 0
 		}
-		g.stretches(o, grown(legRect(a, b), g.step), func(k int) { g.legs[o][k].taken += uint16(d) })
+		near := grown(legRect(a, b), g.step)
+		if i == 0 && point[0] {
+			near = upTo(near, a, b)
+		}
+		if i == len(pts)-2 && point[1] {
+			near = upTo(near, b, a)
+		}
+		g.stretches(o, near, func(k int) { g.legs[o][k].taken += uint16(d) })
 		g.crossings(a, b, func(o, k int) { g.legs[o][k].price += uint16(d * crossCost) })
 	}
+}
+
+// upTo is the part of r on the side of a that the leg from a to b is on.
+func upTo(r render.Rect, a, b render.Point) render.Rect {
+	switch {
+	case b.X > a.X:
+		r.X, r.W = a.X, r.Right()-a.X
+	case b.X < a.X:
+		r.W = a.X - r.X
+	case b.Y > a.Y:
+		r.Y, r.H = a.Y, r.Bottom()-a.Y
+	case b.Y < a.Y:
+		r.H = a.Y - r.Y
+	}
+	return r
 }
 
 // takeBox closes or opens again every stretch that enters r.
@@ -331,6 +355,30 @@ func (g *trackGrid) route(from, to []routePort, box, window render.Rect, onTop b
 		}
 	}
 	return nil, 0
+}
+
+// routeOut is route for a line between a group and a box inside it, which can reach
+// every port of the group soonest over the port's own stub, from inside, and then
+// has to turn on the spot. It keeps off the stubs of both ends.
+func (g *trackGrid) routeOut(from, to []routePort, box, window render.Rect) []render.Point {
+	type stretch struct{ o, k int }
+	was := map[stretch]uint16{}
+	for _, ports := range [2][]routePort{from, to} {
+		for _, p := range ports {
+			for _, k := range p.stub {
+				at := stretch{p.orientation(), k}
+				if _, seen := was[at]; !seen {
+					was[at] = g.legs[at.o][k].taken
+					g.legs[at.o][k].taken |= trackWall // a port's own stub counts no wall
+				}
+			}
+		}
+	}
+	pts, _ := g.route(from, to, box, window, false)
+	for at, taken := range was {
+		g.legs[at.o][at.k].taken = taken
+	}
+	return pts
 }
 
 func (g *trackGrid) routeIn(from, to []routePort, box, window render.Rect, onTop bool) ([]render.Point, int) {

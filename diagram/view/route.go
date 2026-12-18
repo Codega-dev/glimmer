@@ -13,6 +13,9 @@ type routeLine struct {
 	w, h     int           // the room its label takes, 0 without one
 	head     [2]bool       // an arrowhead at its source, at its target
 	leave    [2]routeSides // the sides it may meet its boxes on
+	// beside, for an end at a group, is a box in it: the line meets the border
+	// beside that box, where it would have met the box. nil leaves it any place.
+	beside [2]*routeBox
 
 	n        int // its place among the lines
 	pts      []render.Point
@@ -111,8 +114,14 @@ func routeDiagram(in routeInput) {
 	if r.page.grid != nil {
 		r.eachGrid(func(k *routeBox) { r.grids = append(r.grids, k.grid) })
 	}
+	if r.page.lattice != nil {
+		r.startLattice()
+	}
 	r.effort = effortFor(len(r.lines))
 	r.run(in.pinned)
+	if r.page.lattice != nil {
+		r.tryAside()
+	}
 }
 
 // run does the rounds and leaves the best one in the boxes and the lines.
@@ -138,6 +147,11 @@ func (r *router) run(pinned map[*routeBox]render.Point) {
 		rounds = 1
 	}
 	room := min(2+len(r.lines)/4, 12) * r.sep.step
+	if t := r.page.lattice; t != nil && len(r.lines) > 80 {
+		// So many lines are spread over many columns and rows, and the search for a
+		// way takes as long as the page is large.
+		room = min(room, max(3, len(r.lines)/(len(t.at[0])+len(t.at[1])))*r.sep.step)
+	}
 	var best, last *routeAnswer
 	try := func() {
 		r.placeRoomy()
@@ -224,6 +238,9 @@ func (r *router) settle() {
 // placeRoomy puts the boxes at the gaps of this round, so that the first port of
 // a row lies on a track.
 func (r *router) placeRoomy() {
+	if r.page.lattice != nil {
+		return // its gaps were set by placing it
+	}
 	if r.page.grid == nil {
 		placeRows(r.page, 0, 0, r.sep, true)
 		return
@@ -274,7 +291,7 @@ func (r *router) polish(shift int) bool {
 // straighten makes l a straight line if its boxes face each other now, when no
 // other line of the pair is one yet and there is room.
 func (r *router) straighten(l *routeLine) bool {
-	f, ok := r.facing(l.from, l.to)
+	f, ok := r.facingOf(l)
 	if !ok || !l.joins(&f) {
 		return false
 	}
@@ -354,6 +371,10 @@ func (r *router) startingGaps(room int) {
 		gx = max(gx, w+r.sep.labelLabel+2*r.sep.endHead) + room
 		gy = max(gy, 2*(h+r.sep.labelLabel)+2*r.sep.endHead) + room
 	}
+	if r.page.lattice != nil {
+		r.placeLattice(gx, gy, min(room, 3*r.sep.step))
+		return
+	}
 	if r.page.grid != nil {
 		r.startingGridGaps(gx, gy, w, h, pairs)
 		return
@@ -417,6 +438,10 @@ func (r *router) largestLabel() (w, h int) {
 // route again, across between boxes side by side and down between rows.
 func (r *router) gapsFromAnswer(across, down int) {
 	wide, _ := r.largestLabel()
+	if r.page.lattice != nil {
+		r.openLattice(across, down)
+		return
+	}
 	if r.page.grid != nil {
 		for _, g := range r.grids {
 			for j := range g.gapX {
@@ -666,7 +691,8 @@ func (r *router) commit(l *routeLine)   { r.mark(l, 1) }
 func (r *router) withdraw(l *routeLine) { r.mark(l, -1) }
 
 func (r *router) mark(l *routeLine, d int) {
-	r.grid.take(l.pts, d)
+	point := func(it *routeBox) bool { return it.rect.W <= r.sep.step || it.rect.H <= r.sep.step }
+	r.grid.take(l.pts, [2]bool{point(l.from), point(l.to)}, d)
 	if l.seg >= 0 {
 		r.grid.takeBox(grown(l.box(), r.sep.labelLine), d)
 	}
@@ -684,6 +710,9 @@ func (r *router) lay(l *routeLine, last bool) {
 		from, to := r.portsFor(l, 0), r.portsFor(l, 1)
 		window := grown(l.from.rect.Union(l.to.rect), l.w+8*r.sep.box)
 		l.pts, _ = r.grid.route(from, to, l.to.rect, window, false)
+		if l.pts == nil && (l.from.within(l.to) || l.to.within(l.from)) {
+			l.pts = r.grid.routeOut(from, to, l.to.rect, window)
+		}
 		if l.pts == nil {
 			l.pts, _ = r.grid.route(from, to, l.to.rect, window, true)
 			l.onTop = true
@@ -702,12 +731,12 @@ func (r *router) lay(l *routeLine, last bool) {
 // portsFor are the ports of the box at one end of l that l may use.
 func (r *router) portsFor(l *routeLine, end int) []routePort {
 	ports := r.ports[[2]*routeBox{l.from, l.to}[end]]
-	if l.leave[end] == 0 {
+	if l.leave[end] == 0 && l.beside[end] == nil {
 		return ports
 	}
 	var out []routePort
 	for _, p := range ports {
-		if l.leave[end].has(p.side) {
+		if l.leave[end].has(p.side) && l.besideAt(end, p.side, coord(p.at, 1-int(p.side)/2)) {
 			out = append(out, p)
 		}
 	}

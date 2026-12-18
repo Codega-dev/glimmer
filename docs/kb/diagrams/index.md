@@ -3,7 +3,8 @@
 The `diagram` package is glimmer's format-neutral model of a diagram and the
 contract a text format implements to read and write it. This page covers the
 model and the codec contract. Codecs live beside the package (`diagram/mermaid`
-is the first) and drawing lives in `diagram/view`; each has its own page.
+is the first) and drawing lives in `diagram/view`; each has its own page. Every
+kind the Mermaid codec reads is drawn.
 
 ## Why a model
 
@@ -197,10 +198,12 @@ may change. A duplicate name panics at start-up.
 - [Architecture diagrams in the Mermaid codec](architecture.md): the architecture model (services, junctions, groups, edges by side,
   `{group}` ends, alignments), the order in which Mermaid's database applies the statements, what its lexer does to an id, what is raw, how an
   edit patches a title, an icon, a side, an arrowhead or a parent, `diagram.ArchSpatial`, and what Mermaid's renderer does with the placement.
+- [The architecture view](architecture-view.md): how an architecture diagram is drawn: services in columns and rows worked out from the sides, the groups and the
+  alignments, what gives way when they contradict each other, icons, junctions, lines on the sides named, the options, and where it differs from Mermaid.
 - [The block view](block-view.md): how a block diagram is drawn: a column grid with spans, spaces and nested blocks, every
   shape and block arrow, edges routed round the blocks, styles as written, and where it differs from Mermaid.
-- [The line router](routing.md): how the lines of C4 and block diagrams are drawn: what it is given, straight lines first and the rest round
-  them, gaps sized from what passes through, how a grid keeps its promises, named sides and groups as ends, and how it is tested.
+- [The line router](routing.md): how the lines of C4, block and architecture diagrams are drawn: what it is given, straight lines first and the rest round
+  them, gaps sized from what passes through, how a grid and a lattice keep their promises, named sides and groups as ends, and how it is tested.
 - [The class view](class-view.md): how a class diagram is drawn: boxes with
   stereotypes, members and generics, every relation end, namespaces as packages,
   notes, lollipops, colours and links.

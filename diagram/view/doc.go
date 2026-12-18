@@ -11,8 +11,10 @@
 // sankey diagram, each a charts.Chart inside chartfigure.go's figure, gantt.go a Gantt chart,
 // the read-only Gantt figure of package inputs, mindmap.go a mindmap, painted from the
 // geometry of mindmap_layout.go, and block.go a block diagram, a read-only graphs.Graph whose
-// nodes stand where the column grid of block_layout.go puts them); C4 and block diagrams have
-// their lines from one router, route.go, which sizes the gaps between their boxes. This package
+// nodes stand where the column grid of block_layout.go puts them, and architecture.go an
+// architecture diagram, the same in the columns and rows arch_place.go works out); C4, block and
+// architecture diagrams have their lines from one router, route.go, which sizes the gaps between
+// their boxes. Every kind the Mermaid codec reads has a drawing. This package
 // holds what every kind shares:
 // the shape node, the rich label, the theme defaults, the link behaviour and
 // the layout spacing that leaves room for edge labels.

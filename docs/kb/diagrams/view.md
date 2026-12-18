@@ -4,7 +4,8 @@
 foundation every kind builds on: the node shapes, the rich label, theme
 defaults, links and the layout spacing that leaves room for edge labels. The
 per-kind builders register from their own files and have their own pages
-([flowchart](flowchart.md) is the first; [state](state-view.md), [entity relationship](er-view.md), [class](class-view.md) and [C4](c4-view.md) follow).
+([flowchart](flowchart.md) is the first; [state](state-view.md), [entity relationship](er-view.md), [class](class-view.md), [C4](c4-view.md), [sequence](sequence-view.md), [charts](chart-view.md), [Gantt](gantt-view.md), [mindmap](mindmap-view.md), [block](block-view.md) and [architecture](architecture-view.md) follow).
+Every kind the Mermaid codec reads has one.
 
 ```go
 func Build(d *diagram.Doc, host Host) core.Widget
@@ -16,7 +17,7 @@ type Host interface{ FollowLink(href string) }
 
 `Build` returns the widget for a document with its `Title` above it in the Title
 role. A kind with no builder yet shows its summary as a note, so `Build` never
-fails. `Draws` says whether a kind has a drawing, which a host asks before it
+fails; of the kinds a codec reads today none is without. `Draws` says whether a kind has a drawing, which a host asks before it
 decides to show source instead. A drawn diagram with lines the reader could not
 take gets a muted line under it, `UnreadNote`. `Summary` reads a document in one string for an assistive surface:
 title, accessible title and description, then for example

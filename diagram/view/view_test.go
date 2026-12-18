@@ -87,9 +87,9 @@ func TestBuild(t *testing.T) {
 // undrawnSamples is a body for every kind the Mermaid codec reads that the view
 // has no drawing for; a kind that gets a drawing leaves the check, and a kind
 // that gets a reader needs a sample here.
-var undrawnSamples = map[diagram.Kind]string{
-	diagram.KindArchitecture: "architecture-beta\n    group api(cloud)[API]\n    service db(database)[Database] in api\n    service server(server)[Server] in api\n    db:R -- L:server\n",
-}
+//
+// It is empty: every kind the codec reads is drawn.
+var undrawnSamples = map[diagram.Kind]string{}
 
 // undrawnSummary is what the summary of a sample says it holds, for the kinds
 // that are not a graph; the rest hold two nodes and one edge.

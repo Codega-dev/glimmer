@@ -21,8 +21,8 @@ func (s *embedScene) Draw(screen canvas.Surface) {
 	}
 }
 
-// embedDoc is a page with a drawn diagram and, under it, one of a kind the view
-// cannot draw yet, to show both beside the prose around them.
+// embedDoc is a page with a drawn diagram and, under it, one of a kind neither the
+// Mermaid codec reads nor the view draws, to show both beside the prose around them.
 func embedDoc() string {
 	return "A fence with the info string `mermaid` draws the diagram, fitted to the page.\n\n" +
 		"```mermaid\nflowchart LR\n    draft[Draft] --> review{Review}\n    review -->|approved| publish([Publish])\n    review -->|changes| draft\n```\n\n" +

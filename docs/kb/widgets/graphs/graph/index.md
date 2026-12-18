@@ -50,8 +50,9 @@ A host that lays out its own diagram can route it too. `GraphEdge.Route` is the 
 box to box, and `GraphEdge.LabelAt` the point its label is centred on. The router leaves such an edge alone and does not
 steer the others round it, so a host that sets them does so for every edge, and again when a node moves. Each end still
 slides onto its node's outline. `GraphNode.ChromeW` and `ChromeH` are the least size of a group's chrome, for a group that
-edges run through beside its members. Without them everything is as it was: the [C4 view](../../../diagrams/c4-view.md) uses
-all three.
+edges run through beside its members. `GraphNode.HeaderX` moves a group's header to the right of its left padding, for an edge that
+comes down there. Without them everything is as it was: the [C4 view](../../../diagrams/c4-view.md) uses
+the first three and the [architecture view](../../../diagrams/architecture-view.md) all of them.
 
 `Graph.AuditRoutes` counts what a picture shows, whoever routed it: labels on lines, boxes, group borders, other labels and
 their own arrowheads, and lines on titles or alongside each other, up to a node they share.

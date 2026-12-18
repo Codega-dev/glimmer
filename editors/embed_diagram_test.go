@@ -475,9 +475,8 @@ func TestDiagramEmbed_GanttDrawn(t *testing.T) {
 
 // undrawnBodies is a body for every kind the Mermaid codec reads that the view
 // has no drawing for yet; see TestDiagramEmbed_ReadButUndrawnKindsShowSource.
-var undrawnBodies = map[diagram.Kind]string{
-	diagram.KindArchitecture: "architecture-beta\n    group api(cloud)[API]\n    service db(database)[Database] in api\n    service server(server)[Server] in api\n    db:R -- L:server\n",
-}
+// It is empty: every kind the codec reads is drawn.
+var undrawnBodies = map[diagram.Kind]string{}
 
 // A kind the codec reads but the view does not draw is shown as source, with
 // the note, exactly as a kind with no reader is: the embed asks the view whether
@@ -694,6 +693,47 @@ func TestDiagramEmbed_DegenerateBodiesStaySafe(t *testing.T) {
 			w.Draw(canvas.NewCPUSurface(max(sz.W, 1), sz.H))
 		}
 	}
+}
+
+// TestDiagramEmbed_DrawsArchitecture is the fence of an architecture diagram: drawn as
+// a widget with no note, fitted to the room it is given, painted on the CPU
+// surface a Word export uses, and written back as it was.
+func TestDiagramEmbed_DrawsArchitecture(t *testing.T) {
+	diagramTheme(t)
+	body := "architecture-beta\n  group api(cloud)[API]\n  service db(database)[Database] in api\n  service web(server)[Server] in api\n  junction j\n  db:L <-[reads]- R:web\n  web{group}:B -- T:j"
+	for _, info := range []string{"mermaid", "graph"} {
+		e := buildDiagramFenceEmbed(info, body, nil).(*diagramEmbed)
+		w := e.Widget()
+		if w == nil || e.note != "" || e.code != nil {
+			t.Fatalf("%s: widget %v note %q: an architecture diagram must draw", info, w, e.note)
+		}
+		if e.Body() != body {
+			t.Errorf("%s: Body %q", info, e.Body())
+		}
+		for _, maxW := range []int{800, 120} {
+			sz := e.measureAt(maxW)
+			if sz.W <= 0 || sz.H <= 0 || sz.W > maxW {
+				t.Fatalf("%s: measured %+v at %d", info, sz, maxW)
+			}
+			w.Layout(render.Rect{W: sz.W, H: sz.H})
+			surf := canvas.NewCPUSurface(sz.W, sz.H)
+			w.Draw(surf)
+			if !inkIn(surf.Image(), image.Rect(0, 0, sz.W, sz.H)) {
+				t.Errorf("%s: painted nothing at %d", info, maxW)
+			}
+		}
+	}
+	src := "intro\n\n```mermaid\n" + body + "\n```\n\nend"
+	doc := MarkdownFlavor{}.Parse(src)
+	ed := NewEditor("architecture", MarkdownFlavor{})
+	ed.Doc = doc
+	ed.Layout(render.Rect{W: 600, H: 600})
+	ed.Draw(core.NewOffscreenSurface(600, 600))
+	_ = ed.Children()
+	if got := (MarkdownFlavor{}).Serialize(doc); got != src {
+		t.Errorf("round-trip got %q", got)
+	}
+	ed.Close()
 }
 
 // TestDiagramEmbed_DrawsC4 is the fence of a C4 diagram: drawn as a widget with

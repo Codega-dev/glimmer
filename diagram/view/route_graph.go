@@ -13,7 +13,8 @@ func graphLines(g *graphs.Graph, byID map[string]*routeBox) (lines []*routeLine,
 	lineH, _ := theme.UITextMetrics(theme.UITextStyleBody)
 	for _, e := range g.Edges() {
 		l := &routeLine{from: byID[e.FromID], to: byID[e.ToID],
-			head: [2]bool{e.SourceMarker != graphs.MarkerNone, e.TargetMarker != graphs.MarkerNone}}
+			head:  [2]bool{e.SourceMarker != graphs.MarkerNone, e.TargetMarker != graphs.MarkerNone},
+			leave: [2]routeSides{graphSides(e.FromSide), graphSides(e.ToSide)}}
 		if l.from == nil || l.to == nil || e.Hidden {
 			continue
 		}
@@ -23,6 +24,22 @@ func graphLines(g *graphs.Graph, byID map[string]*routeBox) (lines []*routeLine,
 		lines, edges = append(lines, l), append(edges, e)
 	}
 	return lines, edges
+}
+
+// graphSides is the side an edge names, as the sides its line may use: every one
+// when it names none.
+func graphSides(s graphs.EdgeSide) routeSides {
+	switch s {
+	case graphs.EdgeSideLeft:
+		return sidesOf(sideLeft)
+	case graphs.EdgeSideRight:
+		return sidesOf(sideRight)
+	case graphs.EdgeSideTop:
+		return sidesOf(sideTop)
+	case graphs.EdgeSideBottom:
+		return sidesOf(sideBottom)
+	}
+	return 0
 }
 
 // boxesByID finds the boxes under page by their ids.
@@ -46,9 +63,18 @@ func takeRoutes(lines []*routeLine, edges []*graphs.GraphEdge) {
 	}
 }
 
-// portsOfWidget is where a line may meet w, a box of any size, by the outline it
-// draws in it.
+// porter is a widget that says itself where a line may meet each side of it, at a
+// size.
+type porter interface {
+	ports(w, h int, sep routeSep) [4][]routeSpan
+}
+
+// portsOfWidget is where a line may meet w, a box of any size: where it says, or
+// by the outline it draws in it.
 func portsOfWidget(w any, sep routeSep) func(w, h int) [4][]routeSpan {
+	if p, ok := w.(porter); ok {
+		return func(w, h int) [4][]routeSpan { return p.ports(w, h, sep) }
+	}
 	o, ok := w.(graphs.Outliner)
 	return func(w, h int) [4][]routeSpan {
 		if !ok {

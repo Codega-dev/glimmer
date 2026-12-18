@@ -61,7 +61,7 @@ func (r *router) tighten(axis int) {
 			parts = append(parts, routePart{kind: partBox, lo: it.lo[axis], hi: it.hi[axis], p: across.lo, q: across.hi, item: it})
 			continue
 		}
-		t, at := extent(it.title, 1-axis), it.lo[axis].plus(r.sep.pad)
+		t, at := extent(it.title, 1-axis), it.headingLo(axis, r.sep)
 		size := extent(it.title, axis)
 		parts = append(parts,
 			routePart{kind: partTitle, lo: at, hi: at.plus(size.hi - size.lo), p: t.lo, q: t.hi, item: it},
@@ -130,6 +130,22 @@ func (r *router) tighten(axis int) {
 	r.move(s, axis, legs, labels, ends)
 }
 
+// orBox is a, or b when there is none.
+func orBox(a, b *routeBox) *routeBox {
+	if a != nil {
+		return a
+	}
+	return b
+}
+
+// headingLo is where the heading of group it starts on axis.
+func (it *routeBox) headingLo(axis int, sep routeSep) axisPos {
+	if axis == 0 && it.aside {
+		return it.past.lo[axis].plus(it.past.mid[axis] + it.pastBy)
+	}
+	return it.lo[axis].plus(sep.pad)
+}
+
 // boxVariables gives every box its edges on axis and keeps Mermaid's order: the
 // shape rows of a group share their columns, the members of a row their top.
 func (r *router) boxVariables(s *axisSolver, axis int) {
@@ -149,6 +165,10 @@ func (r *router) boxVariables(s *axisSolver, axis int) {
 	}
 	if r.page.grid != nil {
 		r.gridVariables(s, axis)
+		return
+	}
+	if r.page.lattice != nil {
+		r.latticeVariables(s, axis)
 		return
 	}
 	var fill func(k *routeBox, start axisPos)
@@ -244,6 +264,15 @@ func (r *router) lineVariables(s *axisSolver, l *routeLine, axis int, near map[i
 		legs[k] = s.variable(at, false)
 		for end, it := range [2]*routeBox{l.from, l.to} {
 			if (end == 0 && k != 0) || (end == 1 && k != last) {
+				continue
+			}
+			if b := orBox(l.beside[end], it); r.page.lattice != nil && !b.group && (k != 0 || end == 0) {
+				s.wish = append(s.wish, axisWish{legs[k].v, b.lo[axis].plus(b.mid[axis])})
+			}
+			if b := l.beside[end]; b != nil {
+				sp := b.spanFor(it.sideOf(l.pts[end*(last+1)], axis), at, axis)
+				s.add(b.lo[axis], legs[k], sp.lo)
+				s.add(legs[k], b.lo[axis].plus(sp.hi), 0)
 				continue
 			}
 			if it.parent.grid != nil {
@@ -349,8 +378,13 @@ func (it *routeBox) portNow(p render.Point, axis int) func() routeSpan {
 // portSpan is the stretch of it's side that p is on, along axis and from the
 // side's start.
 func (it *routeBox) portSpan(p render.Point, axis int) routeSpan {
-	side := it.sideOf(p, axis)
-	at := coord(p, axis) - extent(it.rect, axis).lo
+	return it.spanFor(it.sideOf(p, axis), coord(p, axis), axis)
+}
+
+// spanFor is the stretch of side that coordinate v of axis is on, from the side's
+// start.
+func (it *routeBox) spanFor(side routeSide, v, axis int) routeSpan {
+	at := v - extent(it.rect, axis).lo
 	for _, sp := range it.spans[side] {
 		if at >= sp.lo && at <= sp.hi {
 			return sp
@@ -382,7 +416,7 @@ func (r *router) move(s *axisSolver, axis int, legs [][]axisPos, labels []axisPo
 		lo, hi := s.pos(it.lo[axis]), s.pos(it.hi[axis])
 		if axis == 0 {
 			it.rect.X, it.rect.W = lo, hi-lo
-			it.title.X = lo + r.sep.pad
+			it.title.X = s.pos(it.headingLo(axis, r.sep))
 		} else {
 			it.rect.Y, it.rect.H = lo, hi-lo
 			it.title.Y = lo + r.sep.pad
@@ -489,7 +523,7 @@ func (r *router) answer() *routeAnswer {
 			wrong(labelCost)
 		}
 		if !straight[[2]*routeBox{l.from, l.to}] && l.from != l.to {
-			if f, ok := r.facing(l.from, l.to); ok && l.joins(&f) && f.share >= minShare*r.sep.step {
+			if f, ok := r.facingOf(l); ok && l.joins(&f) && f.share >= minShare*r.sep.step {
 				wrong(crookedCost)
 			}
 		}

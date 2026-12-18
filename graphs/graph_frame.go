@@ -34,15 +34,17 @@ type graphNodeFrame struct {
 	// is part of the frame, clear of the border, and drawn where the node's
 	// own X, Y, W, H say its header is. Zero for everything else.
 	headerInset int
+	// headerX is how much further in it sits from the left (GraphNode.HeaderX).
+	headerX int
 }
 
 // contentRect is where the hosted widget composites: the frame's bounds, less
 // the header inset on the top and left.
 func (f *graphNodeFrame) contentRect() render.Rect {
 	b := f.Bounds()
-	b.X += f.headerInset
+	b.X += f.headerInset + f.headerX
 	b.Y += f.headerInset
-	b.W -= f.headerInset
+	b.W -= f.headerInset + f.headerX
 	b.H -= f.headerInset
 	return b
 }

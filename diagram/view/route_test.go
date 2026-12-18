@@ -189,3 +189,181 @@ func TestRoute_SidesSideBySide(t *testing.T) {
 		}
 	}
 }
+
+// newLatticeCase is the boxes of newRouteCase on a lattice: a, b, c in the first row, d,
+// e and f in the second, h past them, i, j and k in the third, and the group g round e
+// and f. p is a box no larger than the pitch of two lines, in the fourth row under j,
+// and q one like it in g, under f.
+func newLatticeCase() *routeCase {
+	sep := routeSeps(theme.Active().Tokens)
+	sep.pad, sep.head, sep.gx, sep.gy = 16, 8, 40, 40
+	c := &routeCase{in: routeInput{sep: sep, page: &routeBox{lattice: &routeLattice{}}}, box: map[string]*routeBox{}}
+	for axis, n := range [2]int{4, 5} {
+		for range n {
+			c.in.page.lattice.least[axis] = append(c.in.page.lattice.least[axis], 48)
+		}
+	}
+	g := &routeBox{id: "g", parent: c.in.page, group: true, w: 60, h: 16}
+	c.box["g"] = g
+	c.in.page.kids = append(c.in.page.kids, g)
+	for _, b := range []struct {
+		id       string
+		col, row int
+		size     int
+		in       *routeBox
+	}{{"a", 0, 0, 80, c.in.page}, {"b", 1, 0, 80, c.in.page}, {"c", 2, 0, 80, c.in.page}, {"d", 0, 1, 80, c.in.page}, {"e", 1, 1, 80, g}, {"f", 2, 1, 80, g}, {"q", 2, 2, 16, g},
+		{"h", 3, 1, 80, c.in.page}, {"i", 0, 3, 80, c.in.page}, {"j", 1, 3, 80, c.in.page}, {"k", 2, 3, 80, c.in.page}, {"p", 1, 4, 16, c.in.page}} {
+		box := &routeBox{id: b.id, parent: b.in, w: b.size, h: min(b.size, 48), on: [2]int{b.col, b.row}}
+		box.mid = [2]int{box.w / 2, box.h / 2}
+		if box.spans = outlinePorts(nil, box.w, box.h, sep); b.size == 16 {
+			for side := range box.spans {
+				box.spans[side] = []routeSpan{{8, 8}}
+			}
+		}
+		b.in.kids = append(b.in.kids, box)
+		c.box[b.id] = box
+	}
+	return c
+}
+
+// TestRoute_OnALattice: every pair of sides holds for boxes on shared columns and
+// rows too, between two boxes, a box and a group, a group and a box in it, and the
+// smallest of boxes; the lines of the lattice stay straight and in their order, and
+// the group holds its members and no other.
+func TestRoute_OnALattice(t *testing.T) {
+	useTheme(t, lightTheme())
+	for _, pair := range [][2]string{{"a", "b"}, {"b", "a"}, {"a", "k"}, {"d", "f"}, {"b", "g"}, {"g", "j"}, {"g", "h"}, {"a", "a"}, {"g", "e"}, {"f", "g"}, {"p", "j"}, {"q", "g"}, {"h", "q"}} {
+		for out := sideLeft; out <= sideBottom; out++ {
+			for in := sideLeft; in <= sideBottom; in++ {
+				for _, w := range []int{0, 60} {
+					if pair[0] == pair[1] && out == in && w > 0 {
+						continue // no room for a label between two ends on one side
+					}
+					c := newLatticeCase()
+					c.line(pair[0], sidesOf(out), pair[1], sidesOf(in), w)
+					routeDiagram(c.in)
+					name := fmt.Sprintf("%v %v-%v label %d", pair, out, in, w)
+					c.check(t, name)
+					c.checkLattice(t, name)
+				}
+			}
+		}
+	}
+}
+
+// checkLattice holds the boxes of c to their lines and the group to its members.
+func (c *routeCase) checkLattice(t *testing.T, name string) {
+	t.Helper()
+	at := [2]map[int]int{{}, {}}
+	g := c.box["g"]
+	for id, b := range c.box {
+		if b == g {
+			continue
+		}
+		if in := b.parent == g; in != within(b.rect, g.rect) || !in && b.rect.Overlaps(g.rect) {
+			t.Errorf("%s: %s %v and the group %v", name, id, b.rect, g.rect)
+		}
+		for axis := range 2 {
+			v := extent(b.rect, axis).lo + b.mid[axis]
+			if was, ok := at[axis][b.on[axis]]; ok && was != v {
+				t.Errorf("%s: %s is at %d on line %d of axis %d, another at %d", name, id, v, b.on[axis], axis, was)
+			}
+			at[axis][b.on[axis]] = v
+		}
+	}
+	for axis := range at {
+		for j := 1; j < len(at[axis]); j++ {
+			if at[axis][j]-at[axis][j-1] < 48 {
+				t.Errorf("%s: lines %d and %d of axis %d are at %d and %d", name, j-1, j, axis, at[axis][j-1], at[axis][j])
+			}
+		}
+	}
+}
+
+// TestRoute_BesideABox: an end at a group that names a box in it meets the border
+// beside that box, whichever side it is on, also when the box has one place for a
+// line and the other end lies in the group; two lines to two boxes stand apart.
+func TestRoute_BesideABox(t *testing.T) {
+	useTheme(t, lightTheme())
+	for side := sideLeft; side <= sideBottom; side++ {
+		for _, k := range [][2]string{{"d", "e"}, {"c", "f"}, {"h", "q"}, {"k", "q"}, {"e", "q"}} {
+			c := newLatticeCase()
+			l := c.line(k[0], 0, "g", sidesOf(side), 0)
+			l.beside[1] = c.box[k[1]]
+			routeDiagram(c.in)
+			name := fmt.Sprintf("%v side %v", k, side)
+			c.check(t, name)
+			b, end := c.box[k[1]].rect, l.pts[len(l.pts)-1]
+			if v, e := coord(end, 1-int(side)/2), extent(b, 1-int(side)/2); v < e.lo || v > e.hi {
+				t.Errorf("%s: ends at %v, the box is %v", name, end, b)
+			}
+		}
+	}
+	c := newLatticeCase()
+	for i, id := range []string{"f", "q"} {
+		c.line("h", 0, "g", sidesOf(sideRight), 0).beside[1] = c.box[id]
+		c.in.lines[i].head = [2]bool{}
+	}
+	routeDiagram(c.in)
+	c.check(t, "two lines")
+}
+
+// TestRoute_ThroughASmallBox: a line that ends at a box no larger than the pitch
+// leaves the box's other sides free, whether it is straight or not.
+func TestRoute_ThroughASmallBox(t *testing.T) {
+	useTheme(t, lightTheme())
+	c := newLatticeCase()
+	c.line("j", sidesOf(sideBottom), "p", sidesOf(sideTop), 0)
+	c.line("p", sidesOf(sideBottom), "i", sidesOf(sideBottom), 40)
+	c.line("p", sidesOf(sideLeft), "a", sidesOf(sideLeft), 0)
+	c.line("p", sidesOf(sideRight), "h", sidesOf(sideBottom), 0)
+	routeDiagram(c.in)
+	c.check(t, "four lines at a point")
+}
+
+// TestRoute_AHeadingMakesWay: a heading that covers the box a line comes down to
+// moves past the line, which is then straight, and one that is not in the way stays;
+// either way it lies in its group, clear of every line.
+func TestRoute_AHeadingMakesWay(t *testing.T) {
+	useTheme(t, lightTheme())
+	for _, k := range []struct {
+		wide  int // the heading
+		aside bool
+	}{{100, true}, {20, false}} {
+		c := newLatticeCase()
+		g := c.box["g"]
+		g.w, g.past, g.pastBy = k.wide, c.box["e"], 8
+		l := c.line("b", sidesOf(sideBottom), "e", sidesOf(sideTop), 0)
+		routeDiagram(c.in)
+		name := fmt.Sprintf("a heading of %d", k.wide)
+		c.check(t, name)
+		c.checkLattice(t, name)
+		if g.aside != k.aside || len(l.pts) != 2 {
+			t.Errorf("%s: aside %v, %v", name, g.aside, l.pts)
+		}
+		if !within(g.title, g.rect) || g.aside && g.title.X < c.box["e"].rect.X+c.box["e"].mid[0]+8 {
+			t.Errorf("%s: the heading is at %v in %v", name, g.title, g.rect)
+		}
+	}
+}
+
+// TestRoute_ThroughTheMiddleOfABox: a straight line between two boxes in line runs
+// through the point each has on the line, though a box beside it leaves more room
+// on one side, and two of them stand about it.
+func TestRoute_ThroughTheMiddleOfABox(t *testing.T) {
+	useTheme(t, lightTheme())
+	c := newLatticeCase()
+	one := c.line("b", sidesOf(sideBottom), "j", sidesOf(sideTop), 0)
+	c.box["g"].kids = c.box["g"].kids[1:] // e makes room
+	delete(c.box, "e")
+	two := []*routeLine{c.line("i", sidesOf(sideRight), "j", sidesOf(sideLeft), 0), c.line("i", sidesOf(sideRight), "j", sidesOf(sideLeft), 0)}
+	routeDiagram(c.in)
+	c.check(t, "middle")
+	if x := c.box["b"].rect.X + c.box["b"].mid[0]; len(one.pts) != 2 || one.pts[0].X != x {
+		t.Errorf("%v, the box is at %d", one.pts, x)
+	}
+	y := c.box["i"].rect.Y + c.box["i"].mid[1]
+	if a, b := two[0].pts[0].Y, two[1].pts[0].Y; abs(a-b) < 16 || abs(a+b-2*y) > 16 {
+		t.Errorf("two lines at %d and %d, the box at %d", a, b, y)
+	}
+}
