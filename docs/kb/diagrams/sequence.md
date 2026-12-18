@@ -4,10 +4,9 @@
 writes `sequenceDiagram`. The reader follows `sequenceDiagram.jison` and `sequenceDb.ts` at
 Mermaid 12.4.1: `sequence_lex.go` is the jison rule table, `sequence_parse.go` the grammar,
 `sequence_read.go` the database walk that builds the model, `sequence_write.go` the writer.
-The editor does not draw sequence diagrams yet: the fence shows the source, as it does for any
-kind that has a reader and no drawing, and `view.Summary` says what the diagram holds
-("Sequence diagram, 3 participants, 7 messages"). Where everything in the drawing goes is worked
-out already, on [sequence diagram layout](sequence-layout.md).
+The editor draws them ([the sequence view](sequence-view.md)), from the geometry on
+[sequence diagram layout](sequence-layout.md), and `view.Summary` says what a diagram holds
+("Sequence diagram, 3 participants, 7 messages").
 
 ## The model
 

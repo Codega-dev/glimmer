@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/ricochet2200/glimmer/diagram"
+	"github.com/ricochet2200/glimmer/diagram/mermaid"
 	"github.com/ricochet2200/glimmer/render"
 )
 
@@ -497,5 +498,59 @@ func TestSeqLayout_MeasuresOnce(t *testing.T) {
 	}
 	if a, b := count(100), count(200); b > 2*a || a > 3+3*100 {
 		t.Errorf("%d texts measured for 100 messages, %d for 200", a, b)
+	}
+}
+
+// seqSettingsLayout lays out src (a diagram body) with o's settings on the grid
+// face.
+func seqSettingsLayout(t *testing.T, src string, set func(*seqOptions)) (*diagram.Sequence, *seqLayout) {
+	t.Helper()
+	d := mermaid.Parse("sequenceDiagram\n" + src)
+	if d.Sequence == nil || len(d.Raw) > 0 {
+		t.Fatalf("not read whole: %v", d.Raw)
+	}
+	o := seqGrid()
+	set(&o)
+	return d.Sequence, layoutSequence(d.Sequence, o)
+}
+
+// TestSeqLayout_Settings: the three settings the document's config may make, as
+// Mermaid has them. No mirror leaves the footers out and the lifelines where
+// they were; numbering every message starts at 1, survives `autonumber off` and
+// continues from a restart; an unused participant is left out with what names
+// it, and one a message ends at stays.
+func TestSeqLayout_Settings(t *testing.T) {
+	_, base := seqSettingsLayout(t, "A->>B: x\n", func(*seqOptions) {})
+	_, bare := seqSettingsLayout(t, "A->>B: x\n", func(o *seqOptions) { o.NoFooter = true })
+	for i, c := range bare.Participants {
+		if c.HasFooter || c.Footer.Box.W != 0 {
+			t.Errorf("%s has a footer", c.Participant.ID)
+		}
+		if c.Bottom != base.Participants[i].Bottom || c.Top != base.Participants[i].Top {
+			t.Errorf("the lifeline moved: %d-%d against %d-%d", c.Top, c.Bottom, base.Participants[i].Top, base.Participants[i].Bottom)
+		}
+	}
+	if bare.Size.H >= base.Size.H || bare.Size.H < bare.Participants[0].Bottom {
+		t.Errorf("height %d with no footer, %d with, lifelines end at %d", bare.Size.H, base.Size.H, bare.Participants[0].Bottom)
+	}
+
+	_, num := seqSettingsLayout(t, "A->>B: x\nautonumber off\nA->>B: x\nautonumber 10\nA->>B: x\n", func(o *seqOptions) { o.NumberAll = true })
+	var got []string
+	for _, m := range num.Messages {
+		got = append(got, m.Badge.Text)
+	}
+	if want := "1 2 10"; strings.Join(got, " ") != want {
+		t.Errorf("numbers %q, want %q", strings.Join(got, " "), want)
+	}
+
+	s, hid := seqSettingsLayout(t, "participant A\nparticipant U\nparticipant B\nparticipant V\nA->>B: x\nNote over U: gone\nactivate V\nB->>B: y\n", func(o *seqOptions) { o.HideUnused = true })
+	if len(hid.Participants) != 2 || hid.Participants[0].Participant.ID != "A" || hid.Participants[1].Participant.ID != "B" {
+		t.Fatalf("participants %v", hid.Participants)
+	}
+	if len(hid.Notes) != 0 || len(hid.Bars) != 0 || len(hid.Messages) != 2 {
+		t.Errorf("a note, a bar and %d messages", len(hid.Messages))
+	}
+	if len(s.Participants) != 4 {
+		t.Errorf("the model lost participants: %d", len(s.Participants))
 	}
 }

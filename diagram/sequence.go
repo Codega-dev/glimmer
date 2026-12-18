@@ -26,6 +26,51 @@ type Sequence struct {
 	Participants []*Participant
 	Boxes        []*SeqBox
 	Items        []SeqItem
+	// Settings are the diagram-wide choices the document's `config` makes for
+	// sequence diagrams. A document that makes none has the zero value.
+	Settings SeqSettings
+}
+
+// SeqSetting is one on-or-off setting that a document may leave alone, so that
+// the default, which differs from setting to setting, stays the reader's to
+// state.
+type SeqSetting int
+
+// Setting values. The zero value is a document that does not say.
+const (
+	SeqSettingDefault SeqSetting = iota
+	SeqSettingOn
+	SeqSettingOff
+)
+
+// Or is the setting as a bool, def when the document did not say.
+func (s SeqSetting) Or(def bool) bool {
+	switch s {
+	case SeqSettingOn:
+		return true
+	case SeqSettingOff:
+		return false
+	}
+	return def
+}
+
+// SeqSettings are the `sequence` settings of Mermaid's config that change what
+// is drawn and are read from the front matter's `config:` and from `%%{init}%%`
+// directives, the directive winning. They are not statements of the diagram, so
+// the writer never emits them: the front matter and the directive that carry
+// them are kept as written.
+type SeqSettings struct {
+	// Wrap is `sequence.wrap`: texts wrap unless marked `nowrap:` (default off).
+	Wrap SeqSetting
+	// MirrorActors is `sequence.mirrorActors`: the participants are drawn again
+	// at the bottom (default on).
+	MirrorActors SeqSetting
+	// ShowSequenceNumbers is `sequence.showSequenceNumbers`: every message is
+	// numbered from 1 as if the text began with `autonumber` (default off).
+	ShowSequenceNumbers SeqSetting
+	// HideUnusedParticipants is `sequence.hideUnusedParticipants`: a participant
+	// that no message starts or ends at is left out (default off).
+	HideUnusedParticipants SeqSetting
 }
 
 // ParticipantKind is a participant's symbol. A kind the model has no constant
@@ -348,6 +393,7 @@ func (s *Sequence) clone() *Sequence {
 		}
 	}
 	c.Items = cloneItems(s.Items)
+	c.Settings = s.Settings
 	return c
 }
 

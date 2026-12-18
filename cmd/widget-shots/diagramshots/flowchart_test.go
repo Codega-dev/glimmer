@@ -16,7 +16,7 @@ import (
 func TestShotSources_MatchCorpus(t *testing.T) {
 	for file, src := range map[string]string{
 		"wiki-31.mmd": srcPipeline, "wiki-09.mmd": srcGroups, "wiki-18.mmd": srcNested,
-		"wiki-16.mmd": srcLinks, "wiki-14.mmd": srcState,
+		"wiki-16.mmd": srcLinks, "wiki-14.mmd": srcState, "wiki-32.mmd": srcSequenceWiki,
 	} {
 		b, err := os.ReadFile(filepath.Join("..", "..", "..", "diagram", "mermaid", "testdata", "corpus", "wiki", file))
 		if err != nil {

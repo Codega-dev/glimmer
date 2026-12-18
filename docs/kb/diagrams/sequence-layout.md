@@ -1,9 +1,9 @@
 # Sequence diagram layout
 
 `layoutSequence` in `diagram/view` turns a `diagram.Sequence` into geometry: where every
-box, line, bar and text goes. It draws nothing, and `view.Draws` still says no for the kind.
-A drawing on top of it places what the result says and computes no position of its own. The
-model it reads is on [sequence diagrams in the Mermaid codec](sequence.md).
+box, line, bar and text goes. It draws nothing: [the sequence view](sequence-view.md) paints
+what the result says and computes no position of its own. The model it reads is on
+[sequence diagrams in the Mermaid codec](sequence.md).
 
 ```go
 l := layoutSequence(doc.Sequence, seqOptions{
@@ -16,7 +16,11 @@ The function is pure: the same diagram, spacing and measurer give the same resul
 diagram is not changed. Spacing is a `seqSpace`, resolved from a theme's grid as `Space`
 multiples. `seqLabelMeasurer` measures with the rich label the view draws, so a box is the
 size its text takes; tests use a fixed-width one. `Wrap` is the diagram's default for a text
-with no `wrap:` or `nowrap:` mark.
+with no `wrap:` or `nowrap:` mark. The other options are the diagram's settings
+(`sequence.mirrorActors`, `showSequenceNumbers` and `hideUnusedParticipants` of Mermaid's
+config): `NoFooter` leaves out the mirrored heads, `NumberAll` numbers every message from 1
+whatever `autonumber off` says, and `HideUnused` leaves out a participant no message starts or
+ends at, and what names it.
 
 ## The result
 

@@ -150,6 +150,8 @@ may change. A duplicate name panics at start-up.
   Mermaid's database rejects.
 - [Sequence diagram layout](sequence-layout.md): the geometry a sequence diagram is drawn
   from, how columns, frames and rows are placed, and where it differs from Mermaid.
+- [The sequence view](sequence-view.md): how a sequence diagram is drawn from its layout: a symbol
+  per participant kind, every head, fragments, boxes and fills with readable ink, settings, links.
 - [The entity relationship view](er-view.md): how an entity relationship diagram is
   drawn: entities as cards with aligned attribute columns, crow's-foot markers,
   identifying and non-identifying lines, subgraphs and colours.

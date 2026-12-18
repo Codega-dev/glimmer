@@ -178,6 +178,13 @@ func seqSolids(l *seqLayout) []seqBoxed {
 // checkSeqLayout holds l to every invariant of seqLayout.
 func checkSeqLayout(t testing.TB, s *diagram.Sequence, l *seqLayout, sp seqSpace) {
 	t.Helper()
+	checkSeqLayoutFooters(t, s, l, sp, true)
+}
+
+// checkSeqLayoutFooters is checkSeqLayout for a layout that has footers or, with
+// footers false, none: then only a destroyed participant ends in a cross.
+func checkSeqLayoutFooters(t testing.TB, s *diagram.Sequence, l *seqLayout, sp seqSpace, footers bool) {
+	t.Helper()
 	cols := map[string]*seqColumn{}
 	for i := range l.Participants {
 		c := &l.Participants[i]
@@ -188,7 +195,8 @@ func checkSeqLayout(t testing.TB, s *diagram.Sequence, l *seqLayout, sp seqSpace
 		if c.Bottom <= c.Top {
 			t.Errorf("lifeline %s runs from %d to %d", c.Participant.ID, c.Top, c.Bottom)
 		}
-		if c.HasFooter != (c.DestroyedBy == nil) || c.HasFooter == (c.Cross.W > 0) {
+		if footers && (c.HasFooter != (c.DestroyedBy == nil) || c.HasFooter == (c.Cross.W > 0)) ||
+			!footers && (c.HasFooter || (c.Cross.W > 0) != (c.DestroyedBy != nil)) {
 			t.Errorf("%s: footer %v, cross %v", c.Participant.ID, c.HasFooter, c.Cross)
 		}
 		if c.Header.Box.Y+c.Header.Box.H != c.Top {
@@ -562,6 +570,43 @@ func TestSeqLayout_Corpus(t *testing.T) {
 						}
 						if t.Failed() {
 							t.Fatalf("%T, wrap %v, base %d", m, wrap, base)
+						}
+					}
+				}
+			}
+			// The diagram's settings keep every invariant too.
+			for _, set := range []struct {
+				name string
+				set  func(*seqOptions)
+			}{
+				{"no footer", func(o *seqOptions) { o.NoFooter = true }},
+				{"number all", func(o *seqOptions) { o.NumberAll = true }},
+				{"hide unused", func(o *seqOptions) { o.HideUnused = true }},
+				{"all three", func(o *seqOptions) { o.NoFooter, o.NumberAll, o.HideUnused = true, true, true }},
+			} {
+				o := seqOptions{Space: newSeqSpace(theme.Tokens{SpacingBase: 4}), Measure: seqLabelMeasurer{}}
+				set.set(&o)
+				l := layoutSequence(s, o)
+				used := map[string]bool{}
+				if o.HideUnused {
+					used = seqMessageEnds(s)
+				}
+				checkSeqLayoutFooters(t, s, l, o.Space, !o.NoFooter)
+				if t.Failed() {
+					t.Fatalf("setting %s", set.name)
+				}
+				for _, c := range l.Participants {
+					if o.NoFooter && c.HasFooter {
+						t.Errorf("%s: %s has a footer", set.name, c.Participant.ID)
+					}
+					if o.HideUnused && !used[c.Participant.ID] {
+						t.Errorf("%s: unused %s is drawn", set.name, c.Participant.ID)
+					}
+				}
+				if o.NumberAll {
+					for _, m := range l.Messages {
+						if m.Badge.Text == "" {
+							t.Errorf("%s: a message has no number", set.name)
 						}
 					}
 				}

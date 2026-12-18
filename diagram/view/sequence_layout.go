@@ -305,6 +305,17 @@ type seqOptions struct {
 	// mark (Mermaid's `sequence.wrap` setting, off unless the document sets
 	// it).
 	Wrap bool
+	// NoFooter leaves out the heads mirrored at the bottom (Mermaid's
+	// `mirrorActors: false`); the lifelines still run to the bottom.
+	NoFooter bool
+	// NumberAll numbers every message from 1, as if the text began with
+	// `autonumber`, and an `autonumber off` does not turn it off (Mermaid's
+	// `showSequenceNumbers: true`).
+	NumberAll bool
+	// HideUnused leaves out a participant no message starts or ends at
+	// (Mermaid's `hideUnusedParticipants: true`). What names one that is left
+	// out is left out with it.
+	HideUnused bool
 }
 
 // layoutSequence computes the geometry of s.

@@ -309,7 +309,12 @@ func (r *seqRows) finish() {
 		c := &r.out.Participants[i]
 		if part.destroyed == nil {
 			c.Bottom = bottom
-			c.Footer, c.HasFooter = r.head(i, bottom), true
+			if r.noFooter {
+				// The lifeline's end still counts toward the size.
+				r.cover(render.Rect{X: r.x[i], Y: bottom - 1, H: 1})
+			} else {
+				c.Footer, c.HasFooter = r.head(i, bottom), true
+			}
 		}
 		c.Segments = seqCut(c.Top, c.Bottom, r.gaps[i])
 	}

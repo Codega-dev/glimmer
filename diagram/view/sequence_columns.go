@@ -17,6 +17,10 @@ type seqPlan struct {
 	sp      seqSpace
 	measure seqMeasurer
 	wrap    bool
+	// numberAll numbers every message from the start and keeps it on.
+	numberAll bool
+	// noFooter leaves out the mirrored heads at the bottom.
+	noFooter bool
 
 	parts []*seqPart
 	index map[string]int
@@ -148,9 +152,14 @@ type seqBranchPlan struct {
 }
 
 func newSeqPlan(s *diagram.Sequence, o seqOptions) *seqPlan {
-	p := &seqPlan{sp: o.Space, measure: o.Measure, wrap: o.Wrap, index: map[string]int{}, wide: map[[2]int]int{}}
+	p := &seqPlan{sp: o.Space, measure: o.Measure, wrap: o.Wrap, numberAll: o.NumberAll, noFooter: o.NoFooter,
+		index: map[string]int{}, wide: map[[2]int]int{}}
+	var used map[string]bool
+	if o.HideUnused {
+		used = seqMessageEnds(s)
+	}
 	for _, part := range s.Participants {
-		if part == nil {
+		if part == nil || used != nil && !used[part.ID] {
 			continue
 		}
 		if _, dup := p.index[part.ID]; dup {
@@ -162,6 +171,18 @@ func newSeqPlan(s *diagram.Sequence, o seqOptions) *seqPlan {
 	p.measureHeads()
 	p.findRuns(s)
 	return p
+}
+
+// seqMessageEnds is the ids of the participants a message starts or ends at,
+// fragments included: Mermaid's hideUnusedParticipants keeps just these.
+func seqMessageEnds(s *diagram.Sequence) map[string]bool {
+	used := map[string]bool{}
+	s.Walk(func(it diagram.SeqItem, _ int) {
+		if m, ok := it.(*diagram.SeqMessage); ok && m != nil {
+			used[m.From], used[m.To] = true, true
+		}
+	})
+	return used
 }
 
 // label measures t under its wrap mark, with the wrap width a marked text gets.
@@ -282,7 +303,7 @@ func (p *seqPlan) findRuns(s *diagram.Sequence) {
 func (p *seqPlan) read(s *diagram.Sequence) {
 	var (
 		creating, destroying = -1, -1
-		show                 bool
+		show                 = p.numberAll
 		next, step           = 1.0, 1.0
 	)
 	find := func(id string) int {
@@ -341,7 +362,7 @@ func (p *seqPlan) read(s *diagram.Sequence) {
 				if v == nil {
 					continue
 				}
-				show = !v.Off
+				show = !v.Off || p.numberAll
 				// Zero reads as not given, as in Mermaid.
 				if v.HasStart && v.Start != 0 && finite(v.Start) {
 					next = v.Start

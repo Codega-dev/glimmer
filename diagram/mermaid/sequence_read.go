@@ -43,7 +43,7 @@ func init() { registerReader(diagram.KindSequence, readSequence) }
 // character the lexer cannot place (the grammar reads it as an empty line), and
 // an empty `accDescr { }`, are raw too.
 func readSequence(f *frame, d *diagram.Doc) []core {
-	d.Sequence = &diagram.Sequence{}
+	d.Sequence = &diagram.Sequence{Settings: readSeqSettings(f)}
 	p := newSeqParser(f)
 	p.setTokens(newScanner(string(f.text.b), sqRules).tokens())
 	if p.toks[0].kind != qkSD {
