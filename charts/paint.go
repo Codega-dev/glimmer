@@ -83,9 +83,9 @@ func (p painter) textBold(v string, x, y int, c color.RGBA) {
 
 // flowCountRole is the face of the flow header numerals: the stage count
 // reads as a big dashboard number above its context line, the way the
-// design sets "1,000" over "entered the window". It is the Display text
-// role, so the numerals track the theme's type scale.
-const flowCountRole = theme.UITextStyleDisplay
+// design sets "1,000" over "entered the window". It is the Display Small
+// text role, so the numerals track the theme's type scale.
+const flowCountRole = theme.UITextStyleDisplaySmall
 
 func (p painter) textCount(v string, x, y int, c color.RGBA) {
 	render.DrawRichStyledText(p.s, v, x+int(p.dx), y+int(p.dy), c, theme.UIText(flowCountRole))
