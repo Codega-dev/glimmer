@@ -58,7 +58,6 @@ func (d *LinkDialog) wire() {
 	d.open.SubscribeClicked(d.openLink)
 	d.cancel.SubscribeClicked(d.Close)
 	d.target.SubscribeChanged(func(inputs.ComboChangeEvent) { d.refresh() })
-	d.SubscribeDismissed(d.Close)
 }
 
 // fill seeds the fields for the range the dialog opened on. A caret inside a
