@@ -138,6 +138,50 @@ func init() {
 		Summary: "The resting look: a flat bar fused with the surface above its editor.",
 	})
 
+	catalog.Register(catalog.Widget{
+		Name:        "MetaPanel",
+		Category:    "inputs",
+		Qualifier:   "editors",
+		Constructor: "NewMetaPanel",
+		Summary:     "Properties panel for a document's front matter: a header with a one-line summary, an Add chip when there is none, and the settings as YAML text (the form comes from the host's schema). Declared on its own; the host binds the editor with Bind and the schema with SetSchema.",
+		New:         func(id string) core.Widget { return NewMetaPanel(id) },
+		Features: []catalog.FieldSpec{
+			{
+				Name: "Title", Label: "Title", Type: catalog.FieldString, Default: metaPanelDefaultTitle,
+				Doc: "Header text.",
+				Get: func(w core.Widget) any { return w.(*MetaPanel).title },
+				Set: func(w core.Widget, v any) { w.(*MetaPanel).SetTitle(v.(string)) },
+			},
+			{
+				Name: "AddLabel", Label: "Add label", Type: catalog.FieldString, Default: metaPanelDefaultAdd,
+				Doc: "Text of the chip that creates the block.",
+				Get: func(w core.Widget) any { return w.(*MetaPanel).addLabel },
+				Set: func(w core.Widget, v any) { w.(*MetaPanel).SetAddLabel(v.(string)) },
+			},
+		},
+	})
+
+	catalog.RegisterBuiltinVariant(catalog.Variant{
+		Base:    "MetaPanel",
+		Name:    "Outlined",
+		Summary: "The resting look: a bordered panel with a header row, so it sits above an editor as its own block.",
+	})
+
+	catalog.Register(catalog.Widget{
+		Name:        "DiagnosticsPill",
+		Category:    "inputs",
+		Qualifier:   "editors",
+		Constructor: "NewDiagnosticsPill",
+		Summary:     "Problem indicator for an editor: a pill with the error and warning count, a next-problem button and a list of every problem, whole-file and page-setting ones included. Hidden while there is none. Declared on its own; the host binds the editor with Bind.",
+		New:         func(id string) core.Widget { return NewDiagnosticsPill(id) },
+	})
+
+	catalog.RegisterBuiltinVariant(catalog.Variant{
+		Base:    "DiagnosticsPill",
+		Name:    "Pill",
+		Summary: "The resting look: a rounded count in the Error or Warning container colours with a next-problem icon button beside it, for the end of an editor toolbar.",
+	})
+
 	// Flavor-backed Editor variants: the host-facing interface over
 	// the Flavor implementation pattern. Each pins the document behavior
 	// (FlavorKind) and the chrome (Variant); Editable stays per-instance

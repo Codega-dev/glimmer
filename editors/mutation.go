@@ -11,6 +11,15 @@ package editors
 // mirrors VS Code / browser contenteditable: a space or punctuation
 // while typing carves the run into independently-undoable steps.
 func opAllowsTypingRunCoalesce(op Op) bool {
+	// A key edit (not a removal) joins a run of edits to the same key;
+	// History decides by comparing the keys, so a body edit between two
+	// title edits still splits them.
+	if m, ok := op.(*OpSetMeta); ok {
+		return !m.Remove
+	}
+	if b, ok := op.(*OpSetMetaBlock); ok {
+		return b.typing
+	}
 	ins, ok := op.(*OpInsertText)
 	if !ok {
 		return false
@@ -25,6 +34,7 @@ func opAllowsTypingRunCoalesce(op Op) bool {
 
 func (e *Editor) applyOp(op Op) error {
 	inverse := op.Inverse(e.Doc)
+	watch := e.watchMetaFor(undoGroup{op})
 	if err := e.OpLog.Apply(op); err != nil {
 		return err
 	}
@@ -39,6 +49,7 @@ func (e *Editor) applyOp(op Op) error {
 		e.History.PushBreak(e.Author, inverse)
 	}
 	e.refreshAfterMutation()
+	e.publishMetaIfChanged(watch)
 	return nil
 }
 
@@ -942,10 +953,15 @@ func (e *Editor) Undo() bool {
 	if group == nil {
 		return false
 	}
+	before := e.watchMetaFor(group)
+	if len(group) > 0 && e.incomingAnchor != nil && group[0] == e.incomingAnchor {
+		// Undoing a merge takes its front-matter clashes with it.
+		e.metaClashes, e.incomingAnchor = nil, nil
+	}
 	redoGroup, last := e.applyOpGroup(group)
 	e.History.PushRedo(e.Author, redoGroup)
-	e.invalidateLayout()
-	e.syncEmbedRenderers()
+	e.refreshAfterMutation()
+	e.publishMetaIfChanged(before)
 	if last != nil {
 		e.snapCaretToOpEffect(last)
 	}
@@ -959,10 +975,11 @@ func (e *Editor) Redo() bool {
 	if group == nil {
 		return false
 	}
+	before := e.watchMetaFor(group)
 	undoGroup, last := e.applyOpGroup(group)
 	e.History.PushUndoPreserveRedo(e.Author, undoGroup)
-	e.invalidateLayout()
-	e.syncEmbedRenderers()
+	e.refreshAfterMutation()
+	e.publishMetaIfChanged(before)
 	if last != nil {
 		e.snapCaretToOpEffect(last)
 	}

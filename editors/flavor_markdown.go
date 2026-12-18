@@ -40,12 +40,32 @@ type MarkdownFlavor struct {
 	// mutated, so a checked item still serializes to `- [x] text` with no
 	// literal `~~`. Off by default.
 	StrikeCompletedTasks bool
+
+	// FrontMatter, when true, makes Parse read a leading ---/+++ metadata
+	// block into the document root's Meta (see MetaOf) and Serialize write it
+	// back, byte for byte, ahead of the body. It is a per-surface switch, off
+	// by default: wiki pages and documents turn it on; chat messages, ticket
+	// bodies and every other markdown surface leave it off, where a leading
+	// "---" block stays ordinary text exactly as before. When on, a leading
+	// thematic break serializes as "***" so it is never re-read as front
+	// matter. GlimmerDocFlavor and DocxFlavor inherit the switch by embedding.
+	FrontMatter bool
+
+	// IconLookup, when non-nil, lets the unknown-icon rule see the host's icon
+	// sets: an image whose address it calls an icon address that no set knows
+	// is an error, with up to three nearest names as fixes. Nil, the default,
+	// turns the rule off, since glimmer itself holds no icon-set registry.
+	// Like the other format rules it runs only where FrontMatter is on.
+	IconLookup IconLookup
 }
 
 // strikesCompletedTasks reports the flavor's completed-task render choice. It
 // backs the strikeCompletedTasksFlavor seam so the editor can read the toggle
 // through the Flavor interface (and GlimmerDocFlavor inherits it by embedding).
 func (f MarkdownFlavor) strikesCompletedTasks() bool { return f.StrikeCompletedTasks }
+
+// readsFrontMatter backs the frontMatterFlavor seam (inherited by embedding).
+func (f MarkdownFlavor) readsFrontMatter() bool { return f.FrontMatter }
 
 func (MarkdownFlavor) Name() string     { return "markdown" }
 func (MarkdownFlavor) Mode() FlavorMode { return ModeProportional }
@@ -277,7 +297,14 @@ func isCheckboxBlockAtCaret(e *Editor) bool {
 // editor's node tree (including ListNode/CodeBlockNode and the table /
 // image embeds) is produced by the AST mapper.
 func (f MarkdownFlavor) Parse(src string) Node {
+	var meta *Meta
+	if f.FrontMatter {
+		meta, src = ParseFrontMatter(src)
+	}
 	doc := f.parseGoldmark(src)
+	if d, ok := doc.(*DocNode); ok {
+		d.meta = meta
+	}
 	// Color fenced code blocks whose language has a registered highlighter
 	// (Go is built in) so an opened / reloaded document shows syntax colors
 	// without any per-keystroke work.
@@ -421,14 +448,25 @@ func (r *imageEmbedRenderer) Paint(layer canvas.Surface, origin render.Point) {
 // blank line (CommonMark paragraph separation) so the output re-parses
 // to the same tree, and the nested model (ListNode, CodeBlockNode,
 // nested blockquotes) round-trips.
-func (MarkdownFlavor) Serialize(root Node) string {
-	return serializeGLFM(root)
+//
+// With FrontMatter on, the root's Meta block (delimiters, text and gap) is
+// written first, unchanged, then the body. Without it, the body only.
+func (f MarkdownFlavor) Serialize(root Node) string {
+	if !f.FrontMatter {
+		return serializeGLFM(root)
+	}
+	meta := MetaOf(root)
+	body := serializeGLFMLead(root, meta == nil)
+	return meta.Block() + body
 }
 
 // Validate produces diagnostics for common markdown problems. Reports
 // unmatched emphasis markers (**, *, _, `), trailing whitespace, and
-// lines that mix bullet styles (an info hint, not a hard error).
-func (MarkdownFlavor) Validate(ctx context.Context, root Node) []Diagnostic {
+// lines that mix bullet styles (an info hint, not a hard error). With
+// FrontMatter on it also runs the format rules (see formatRuleDiagnostics):
+// hidden HTML, a paragraph-ending backslash and, when IconLookup is set, an
+// unknown icon address.
+func (f MarkdownFlavor) Validate(ctx context.Context, root Node) []Diagnostic {
 	_ = ctx
 	var out []Diagnostic
 	// Unmatched-emphasis check operates on the serialized source so it
@@ -481,6 +519,9 @@ func (MarkdownFlavor) Validate(ctx context.Context, root Node) []Diagnostic {
 				})
 			}
 		}
+	}
+	if f.FrontMatter {
+		out = append(out, f.formatRuleDiagnostics(root)...)
 	}
 	return out
 }

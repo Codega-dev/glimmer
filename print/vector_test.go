@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/ricochet2200/glimmer/canvas"
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/inputs"
 	"github.com/ricochet2200/glimmer/layout"
@@ -109,5 +110,33 @@ func TestRenderVectorEmpty(t *testing.T) {
 	}
 	if err := print.WriteVectorPDF(&bytes.Buffer{}, nil); err == nil {
 		t.Error("nil document must return an error")
+	}
+}
+
+func TestRenderVectorDocumentInfo(t *testing.T) {
+	theme.SetTheme(themes.Light())
+	write := func(opts print.Options) string {
+		doc, err := print.RenderVectorDocument(vectorReport(), print.A4(), opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var buf bytes.Buffer
+		if err := print.WriteVectorPDF(&buf, doc); err != nil {
+			t.Fatal(err)
+		}
+		return buf.String()
+	}
+	plain := write(print.Options{})
+	if write(print.Options{Info: canvas.PDFInfo{}}) != plain {
+		t.Error("an empty Info changed the vector output")
+	}
+	if strings.Contains(plain, "/Info") || strings.Contains(plain, "/Metadata") {
+		t.Error("vector output without Info mentions /Info or /Metadata")
+	}
+	got := write(print.Options{Info: canvas.PDFInfo{Title: "Naïve (plan)", Author: "Ana", Subject: "S", Keywords: "k"}})
+	for _, want := range []string{"/Title <FEFF004E", "/Author (Ana)", "/Metadata ", "<dc:creator>", "/Info "} {
+		if !strings.Contains(got, want) {
+			t.Errorf("vector output lacks %q", want)
+		}
 	}
 }

@@ -24,7 +24,23 @@ type Diagnostic struct {
 	Message  string
 	Source   string
 	Fixes    []Fix
+
+	// MetaKey names the front-matter field this finding is about (the
+	// schema's key, not a spelling in the file). A diagnostic with a MetaKey
+	// belongs to the metadata panel: it has no place in the body, so it is
+	// never painted, never marked in the gutter and never a jump target. Its
+	// Range is zero.
+	MetaKey string
+
+	// WholeFile marks a finding about the document as a whole, with no
+	// position (invalid front matter, for example). It is listed, never
+	// painted, marked or jumped to. Its Range is zero.
+	WholeFile bool
 }
+
+// InBody reports whether the diagnostic points into the document body, and
+// so may be painted, marked in the gutter, found at the caret and jumped to.
+func (d Diagnostic) InBody() bool { return d.MetaKey == "" && !d.WholeFile }
 
 // Fix represents a quick-fix the user can apply to resolve a diagnostic.
 // Apply is an arbitrary callback so a fix can perform any combination of

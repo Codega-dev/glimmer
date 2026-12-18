@@ -174,9 +174,59 @@ the MCP server both use it, which is what keeps the two surfaces from drifting.
 (Markdown plus sentinel expansion). An unrecognized kind stays literal text, so
 nothing is lost when a document moves between surfaces.
 
-A wiki page may open with a `---`-delimited YAML **front matter** block carrying
-`title`, `weight`/`order`, and `description`. It is metadata for the page tree, not
-content, and only the wiki plugin reads it.
+### Front matter
+
+A document may open with a **front matter** block: YAML between two lines that
+are exactly `---` (TOML between `+++` lines is held as raw text). It is metadata
+for the document, not content. This section is normative.
+
+- **A per-surface switch, off by default.** `MarkdownFlavor.FrontMatter` turns
+  reading on. Wiki pages and documents set it; chat message bodies, ticket bodies
+  and every other markdown surface leave it off, and there a leading `---` block
+  is ordinary markdown (a thematic break, then text, or a setext heading), exactly
+  as before. `GlimmerDocFlavor` and `DocxFlavor` inherit the switch from the
+  markdown flavor they embed.
+- **Where the block ends.** The first line (after an optional BOM) is exactly
+  `---`, and the block ends at the next line that is exactly `---`, with or
+  without a final newline. The blank lines after it are the **gap**. Without a
+  closing line there is no front matter and the text stays markdown.
+- **It is not part of the body.** Parse takes the block out before the body is
+  parsed, so `---\ntitle: x\n---` never becomes a thematic break plus a heading.
+  The block lives on the document root (`editors.MetaOf`), and a copy of the
+  document keeps it.
+- **Round trip.** Serialize writes the block, then the gap, then the body, and the
+  block comes back byte for byte (comments, quoting, key order, unknown keys).
+  The body is written in canonical form, like any markdown. A document with no
+  front matter writes none.
+- **Leading thematic break.** With the switch on and no front matter, a thematic
+  break that opens the document is written `***`, so the file is never read back
+  as front matter. With the switch off it stays `---`.
+
+## Format rules
+
+`MarkdownFlavor.Validate` carries three rules about the format itself. They run
+only where the per-surface `FrontMatter` switch is on (pages and documents), so
+chat and ticket bodies, plain-text and code flavors never report them. Each
+finding has a `Source` of `FormatRuleSource` and quick fixes that edit through
+the OpLog, so one undo reverts a fix.
+
+| Rule | Severity | Message | Fix |
+| --- | --- | --- | --- |
+| Hidden HTML | warning | `<tag> looks like an HTML tag, so the page does not show it` | Show as text: the tag becomes inline code |
+| Paragraph-ending backslash | warning | `the paragraph ends with a backslash, which the page prints` (a paragraph holding only one: `a line holding only a backslash prints a stray \ on the page`) | Remove backslash (a spacer paragraph is removed whole) |
+| Unknown icon address | error | `<address> is not an icon any icon set knows` | Use `<address>`, up to three suggestions |
+
+Hidden HTML is a raw-HTML leaf holding a tag whose name is not a real HTML
+element, or one that draws nothing (`link`, `meta`, `script`). Real elements
+such as `<br>` and `<kbd>`, comments, escaped `\<`, code spans and code blocks
+are never reported. The fix is offered when the source is one line. A backslash
+before a line break inside a paragraph is a line break and is left alone, as is
+an escaped `\\`.
+
+The unknown-icon rule is off until the host sets `MarkdownFlavor.IconLookup`,
+because glimmer holds no icon-set registry of its own. The lookup answers, for an
+image address, whether it is an icon address, whether a set knows it, and up to
+three replacement addresses.
 
 ## Mentions
 
@@ -246,7 +296,7 @@ func (e *Editor) Source() string {
 - `example.com/omnitable` — the shared omni-table fence parser.
 - The omni **search plugin** — the only producer of sources sections and code
   citations.
-- The omni **wiki plugin** — front matter and page serving.
+- The omni **wiki plugin** — page serving; it turns the front-matter switch on.
 - **mci** tools — pass search output through to models unchanged.
 - **A host app** — renders chat messages and wiki pages through the editor, and
   registers the omni-table builder.

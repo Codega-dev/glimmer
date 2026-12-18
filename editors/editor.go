@@ -20,7 +20,7 @@ import (
 // OpLog drops in without touching the widget code.
 //
 // **invariant:** IsDirty is a comparison against the last saved baseline, not
-// a latch: MarkSaved is the only operation that MOVES the baseline, but any
+// a latch: MarkSaved and MarkSavedAs are the only operations that MOVE the baseline, but any
 // edit sequence that returns the text to it — an undo, or retyping what was
 // deleted — reports clean again. This is what lets hosts treat IsDirty as the
 // single source of truth and avoid maintaining a parallel "baseline" map
@@ -245,8 +245,9 @@ type Editor struct {
 	// OnSave is invoked by the Ctrl+S keybinding when IsDirty() is true.
 	// The host is responsible for the actual I/O (which under TinyGo/wasm
 	// may be a browser sandbox, IndexedDB, an HTTP upload, or S3 — not
-	// necessarily os.WriteFile). On success the host MUST call MarkSaved()
-	// to clear the dirty flag. nil callback means Ctrl+S is a no-op,
+	// necessarily os.WriteFile). On success the host MUST call
+	// MarkSavedAs(src) with the src it sent (MarkSaved() only when the save
+	// is synchronous), so edits typed meanwhile stay dirty. nil callback means Ctrl+S is a no-op,
 	// matching the OnGoToDefinition convention.
 	OnSave func(path, src string)
 
@@ -260,6 +261,27 @@ type Editor struct {
 	// not on every mutation. Hosts subscribe to drive tab dirty-dots
 	// without re-running the baseline diff themselves.
 	dirtyChanged core.Publisher[bool]
+
+	// diagnosticsChanged fires when a validator run replaces Diagnostics
+	// (worker result or ValidateNow). See SubscribeDiagnosticsChanged.
+	diagnosticsChanged core.Publisher[[]Diagnostic]
+
+	// metaClashes holds the front-matter clashes ApplyIncoming reported and
+	// nobody has resolved, by key; incomingSeq numbers its clashes and
+	// incomingAnchor is the first op of its undo group (see
+	// UnresolvedClashes).
+	metaClashes    map[string]Clash
+	incomingSeq    int
+	incomingAnchor Op
+
+	// metaActivated fires when ActivateDiagnostic is given a diagnostic
+	// with a MetaKey. See SubscribeMetaDiagnosticActivated.
+	metaActivated core.Publisher[string]
+
+	// metaChanged fires when the document's front matter changes: a local
+	// or remote metadata op, an undo or redo of one, or a replaced document
+	// (Reload, SetSource). See SubscribeMetaChanged.
+	metaChanged core.Publisher[struct{}]
 
 	// lastDirty mirrors the most recently broadcast IsDirty value. Used
 	// to suppress duplicate dirtyChanged fires when consecutive mutations
@@ -533,7 +555,9 @@ func (e *Editor) SetSource(src string) {
 	e.Selection = Range{Anchor: first, Focus: first}
 	// A remembered anchor scroll named the old document.
 	e.pendingAnchor = ""
+	e.metaClashes = nil
 	e.invalidateLayout()
+	e.metaChanged.Publish(struct{}{})
 }
 
 // SubscribeChanged registers fn to be called after every successful mutation
@@ -565,10 +589,15 @@ func (e *Editor) drainRemote() bool {
 	queue := e.remoteInbox
 	e.remoteInbox = nil
 	e.remoteMu.Unlock()
+	if len(queue) == 0 {
+		return false
+	}
+	before := metaWatch{on: true, before: e.metaState()}
 	for _, fn := range queue {
 		fn()
 	}
-	return len(queue) > 0
+	e.publishMetaIfChanged(before)
+	return true
 }
 
 // IsDirty reports whether the editor has unsaved changes — i.e. its
@@ -579,15 +608,26 @@ func (e *Editor) IsDirty() bool {
 }
 
 // MarkSaved records the current Source() as the new clean baseline and
-// clears IsDirty. Hosts call this from inside their OnSave callback
-// after a successful write — it is the only operation that MOVES the
-// baseline, though an undo back to that text also reads as clean (see
-// the Editor type invariant).
+// clears IsDirty. It is MarkSavedAs(Source()): use it only when nothing can
+// have been typed between the text being sent and this call. A host whose
+// save is asynchronous calls MarkSavedAs with the text it sent instead.
 func (e *Editor) MarkSaved() {
-	e.savedBaseline = e.Source()
-	if e.lastDirty {
-		e.lastDirty = false
-		e.dirtyChanged.Publish(false)
+	e.MarkSavedAs(e.Source())
+}
+
+// MarkSavedAs records src as the saved baseline: the text the host actually
+// sent, not whatever Source() is when the reply arrives. IsDirty compares
+// against it, so an edit typed while the save was in flight stays dirty. A
+// host calls it from the reply to its save, passing the Source() it captured
+// when it sent. SubscribeDirtyChanged fires if the call moves IsDirty.
+//
+// **invariant:** MarkSavedAs is, with Reload and SetSource, an operation
+// that moves the baseline; the baseline is never changed by an edit.
+func (e *Editor) MarkSavedAs(src string) {
+	e.savedBaseline = src
+	if d := e.IsDirty(); d != e.lastDirty {
+		e.lastDirty = d
+		e.dirtyChanged.Publish(d)
 	}
 }
 
@@ -645,17 +685,20 @@ func (e *Editor) Reload(src string) {
 	e.Selection = Range{Anchor: first, Focus: first}
 	// A remembered anchor scroll named the old document.
 	e.pendingAnchor = ""
+	e.metaClashes = nil
 	e.savedBaseline = e.Source()
 	if e.lastDirty {
 		e.lastDirty = false
 		e.dirtyChanged.Publish(false)
 	}
 	e.invalidateLayout()
+	e.metaChanged.Publish(struct{}{})
 	e.Repaint()
 }
 
 // SubscribeDirtyChanged registers fn to be called when IsDirty transitions
-// (false→true on first edit after a save, true→false on MarkSaved). It
+// (false→true on first edit after a save, true→false on MarkSaved or
+// MarkSavedAs). It
 // does NOT fire on every keystroke — that's what SubscribeChanged is for.
 // Returns a handle that unsubscribes fn.
 func (e *Editor) SubscribeDirtyChanged(fn func(bool)) func() {

@@ -40,6 +40,30 @@ observe edits via `SubscribeChanged(func(string))` and
 `SubscribeDirtyChanged(func(bool))`. `Author` tags every Op for per-author undo;
 override it with a username before mounting if you want named history.
 
+**Dirty and saving.** `IsDirty` compares `Source()` with a saved baseline. A
+host with an asynchronous save captures `src := Source()`, sends it, and calls
+`MarkSavedAs(src)` from the reply, so text typed while the request was in
+flight stays dirty. `MarkSaved()` is `MarkSavedAs(Source())`, for a save with
+no gap. `SubscribeDirtyChanged` fires whenever either call, an edit or an undo
+moves `IsDirty`.
+
+### Front-matter metadata
+
+With `MarkdownFlavor.FrontMatter` on, the document root holds the file's
+metadata block, and the editor edits it through the same OpLog, so it undoes,
+redoes, merges between peers and shows up in `Source()` and dirty tracking:
+
+- `Meta()` returns a copy; `SetMetaValue(key, v)` and `RemoveMetaKey(key)` change
+  one key (`OpSetMeta`); `SetMetaText(text)`, `CreateMeta(entries)` and
+  `RemoveMeta()` change the whole block (`OpSetMetaBlock`). All are no-ops on a
+  read-only editor and report whether the document changed.
+- `SubscribeMetaChanged(func())` fires once per change, including remote ops,
+  undo and redo, `Reload` and `SetSource`, so a panel can rebind.
+- Concurrent edits of one key resolve last-writer-wins; different keys both
+  survive. See [Undo](../../undo.md#metadata-ops).
+- A host-served `MetaSchema` drives `MetaValidator` and the export policy; see
+  [Metadata schema](metadata.md).
+
 ### Read-only shows no editing affordances
 
 An editor with `SetEditable(false)` is a display surface (the Discussion comment
@@ -146,6 +170,22 @@ the host) provides them:
   `AddValidator`. Read-only editors (`SetEditable(false)`) paint no marks and
   open no diagnostic hover popup — a lint mark is an edit affordance — while
   `Diagnostics` stays computed and readable by code.
+  `SubscribeDiagnosticsChanged(func([]Diagnostic))` fires once for each result
+  that replaces `Diagnostics` (the async worker, once per finished run, and
+  `ValidateNow`); a run cancelled by a newer edit reports nothing, and the
+  clearing that an edit does is silent. A diagnostic with `WholeFile` or a
+  `MetaKey` has a zero `Range` and is never painted, marked in the gutter or
+  found at the caret (`InBody` is false); the event still carries it, so a
+  problems list can show it. `ActivateDiagnostic(d)` jumps: a body diagnostic
+  moves the caret, a `MetaKey` diagnostic opens the bound `MetaPanel` and
+  focuses that field, a whole-file one does nothing.
+  A host's remote checker (links, images, anything the editor can't know)
+  plugs in with `HostValidator`; see [Host validation](host-validation.md).
+- **Removing links** — `RemoveLinks(match func(href string) bool) int` strips
+  the link from every link whose destination `match` accepts, keeping the text
+  and its marks, and returns how many it removed (inline, reference and auto
+  links, and links inside table cells). The whole call is one undo step. `match`
+  sees each link in document order, so a closure can pick one occurrence.
 - **Hover** — resting the cursor fires a hover request (LSP-backed flavors) and
   shows a documentation popup.
 - **Go to definition** — `LocalDefiner` flavors jump within the document
@@ -166,6 +206,54 @@ actions into the same strip instead of stacking a second toolbar.
 The **gutter** is the line-number strip on the left, shown only when the active
 flavor returns `HasGutter() == true` (code flavors). Its width sizes to the
 highest line number plus room for a diagnostic marker dot.
+
+## Front-matter metadata (`Meta`)
+
+`editors.Meta` models the `---` (YAML) or `+++` (TOML) block at the top of a
+markdown file. `MarkdownFlavor{FrontMatter: true}` reads it into the document
+root (`editors.MetaOf(root)`, or `DocNode.Meta()`) and writes it back byte for
+byte; the switch is off by default (see glfm.md). `GlimmerDocFlavor` and
+`DocxFlavor` inherit it. There is no panel or undo for it yet.
+
+- `ParseFrontMatter(src)` returns the block and the body. A block starts on the
+  first line (after an optional BOM) being exactly `---`, ends at the next line
+  that is exactly `---`, and owns the blank lines after it. The rule matches
+  omni's wiki, which is pinned to it by `editors/testdata/meta_boundary.json`.
+- `Block()` returns the block byte for byte; `Set` and `Remove` rewrite only one
+  key's lines, so comments, quoting, key order and unknown keys survive.
+- Values are typed (text, number, bool, date, list, map). Strings are written
+  double-quoted so `"1.10"` stays text.
+- A block that is not a YAML mapping (bad YAML, duplicate keys, a list, TOML) is
+  kept as raw text with an error message and refuses key edits.
+- YAML is read with `go.yaml.in/yaml/v3` in node mode; no reflection into user types.
+
+## Merging a newer version (`Merge3`, `ApplyIncoming`)
+
+When a save is refused because the file changed since it was opened, the host
+holds three texts: the version it loaded (base), the editor's unsaved text
+(mine) and what the file holds now (theirs).
+
+- `editors.Merge3(base, mine, theirs)` merges them line by line, as git's diff3
+  does, and returns the merged text plus the `Clash`es. A region only one side
+  changed takes that side; the same change on both sides is taken once; a
+  region changed differently is a clash, and the merged text keeps mine while
+  the clash carries theirs. Edits on neighbouring lines count as one region.
+  Table rows both sides edited merge cell by cell. Front matter merges per
+  top-level key (a key changed on both sides to different values is a clash
+  with `Front` set); a block that is not valid YAML is compared as one unit.
+  Text is kept byte for byte (CRLF, a last line without a newline).
+- `Editor.ApplyIncoming(base, theirs, by)` applies that merge to the live
+  editor as one undo step. Only the changed top-level blocks are replaced, so
+  the rest keep their nodes, caret and suggestions. Each body clash becomes a
+  suggested deletion of mine and a suggested insertion of theirs, credited to
+  `by`: accepting gives theirs, rejecting gives mine. The saved baseline does
+  not move, so the editor stays dirty. Until the user decides, `Source()` holds
+  both texts (suggestion marks flatten in markdown), so the host should not
+  save while `SuggestionHighlights()` is non-empty.
+- A clash that cannot be marked (inside a code block, a table cell, a fence)
+  makes `ApplyIncoming` return `ErrClashNotShown` and change nothing, so the
+  host keeps the file stale. A front-matter clash is not text: the editor keeps
+  its own value and `IncomingResult.MetaClashes` carries theirs.
 
 ## Not yet written up
 
