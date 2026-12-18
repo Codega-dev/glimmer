@@ -10,17 +10,17 @@ import (
 // TestDisplayAndHeadlineAppended pins the two display-size roles (owner
 // decision 2026-11-25): they are appended after Placeholder so every value
 // glimmer files and saved themes already store keeps its meaning, they
-// materialize to FontSize 36 / weight 500 (Display) and 27 / weight 600
+// materialize to FontSize 36 / weight 500 (Display Small) and 27 / weight 600
 // (Headline) at base 18 and track BaseFontSize, and the role list offers both.
 func TestDisplayAndHeadlineAppended(t *testing.T) {
-	if theme.UITextStyleDisplay <= theme.UITextStylePlaceholder {
-		t.Errorf("Display = %d, want > Placeholder (%d)", theme.UITextStyleDisplay, theme.UITextStylePlaceholder)
+	if theme.UITextStyleDisplaySmall <= theme.UITextStylePlaceholder {
+		t.Errorf("Display Small = %d, want > Placeholder (%d)", theme.UITextStyleDisplaySmall, theme.UITextStylePlaceholder)
 	}
 	if theme.UITextStyleHeadline <= theme.UITextStylePlaceholder {
 		t.Errorf("Headline = %d, want > Placeholder (%d)", theme.UITextStyleHeadline, theme.UITextStylePlaceholder)
 	}
-	if theme.UITextStyleDisplay >= theme.UITextStyleHeadline {
-		t.Errorf("Display = %d, Headline = %d; want Display < Headline", theme.UITextStyleDisplay, theme.UITextStyleHeadline)
+	if theme.UITextStyleDisplaySmall >= theme.UITextStyleHeadline {
+		t.Errorf("Display Small = %d, Headline = %d; want Display Small < Headline", theme.UITextStyleDisplaySmall, theme.UITextStyleHeadline)
 	}
 	older := []struct {
 		name string
@@ -57,23 +57,58 @@ func TestDisplayAndHeadlineAppended(t *testing.T) {
 	if light.BaseFontSize != 18 {
 		t.Fatalf("Light BaseFontSize = %d, want 18", light.BaseFontSize)
 	}
-	check(light, theme.UITextStyleDisplay, "Display", 36, 500)
+	check(light, theme.UITextStyleDisplaySmall, "Display Small", 36, 500)
 	check(light, theme.UITextStyleHeadline, "Headline", 27, 600)
 
 	tk := themes.LightTokens()
 	tk.BaseFontSize = 22
 	big := themes.Build(tk).Tokens
-	check(big, theme.UITextStyleDisplay, "Display", 44, 500)
+	check(big, theme.UITextStyleDisplaySmall, "Display Small", 44, 500)
 	check(big, theme.UITextStyleHeadline, "Headline", 33, 600)
 
 	listed := map[theme.UITextStyleVariant]string{}
 	for _, o := range theme.UITextStyleVariants() {
 		listed[o.Variant] = o.Name
 	}
-	if listed[theme.UITextStyleDisplay] != "Display" {
-		t.Errorf("UITextStyleVariants() lists Display as %q, want \"Display\"", listed[theme.UITextStyleDisplay])
+	if listed[theme.UITextStyleDisplaySmall] != "Display Small" {
+		t.Errorf("UITextStyleVariants() lists Display Small as %q, want \"Display Small\"", listed[theme.UITextStyleDisplaySmall])
 	}
 	if listed[theme.UITextStyleHeadline] != "Headline" {
 		t.Errorf("UITextStyleVariants() lists Headline as %q, want \"Headline\"", listed[theme.UITextStyleHeadline])
+	}
+}
+
+// TestDisplaySmallRename pins the 2026-12-17 owner rename of the Display
+// role: Display Small keeps persisted value 9, the old identifier stays as a
+// deprecated alias of the same value, and the role list names it "Display
+// Small" ahead of Headline. It does not pin Display Small's exact list
+// index: display-large-medium later lists Display Large and Display Medium
+// between Inherit and Display Small.
+func TestDisplaySmallRename(t *testing.T) {
+	if got, want := int(theme.UITextStyleDisplaySmall), 9; got != want {
+		t.Errorf("UITextStyleDisplaySmall = %d, want %d (persisted values never change)", got, want)
+	}
+	if theme.UITextStyleDisplay != theme.UITextStyleDisplaySmall {
+		t.Errorf("UITextStyleDisplay = %d, want the UITextStyleDisplaySmall value %d",
+			int(theme.UITextStyleDisplay), int(theme.UITextStyleDisplaySmall))
+	}
+	variants := theme.UITextStyleVariants()
+	smallAt, headlineAt := -1, -1
+	for i, o := range variants {
+		switch o.Variant {
+		case theme.UITextStyleDisplaySmall:
+			smallAt = i
+			if o.Name != "Display Small" {
+				t.Errorf("UITextStyleVariants() names Display Small %q, want \"Display Small\"", o.Name)
+			}
+		case theme.UITextStyleHeadline:
+			headlineAt = i
+		}
+	}
+	if smallAt < 0 {
+		t.Fatal("UITextStyleVariants() does not list Display Small")
+	}
+	if headlineAt < 0 || smallAt > headlineAt {
+		t.Errorf("Display Small is at list index %d, Headline at %d; want Display Small listed before Headline", smallAt, headlineAt)
 	}
 }
