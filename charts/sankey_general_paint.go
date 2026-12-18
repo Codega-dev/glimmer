@@ -7,25 +7,33 @@ import (
 	"github.com/ricochet2200/glimmer/theme"
 )
 
-// sankeyGenNodeColor is a node's fill: the categorical palette's strong
-// tone for its place in the order of first appearance, so a node keeps its
-// colour as the data above or below it changes.
-func sankeyGenNodeColor(i int) color.RGBA { return theme.SeriesColor(i) }
+// sankeyGenNodeColor is node i's fill: the colour Layer.NodeFills gives its
+// name, else the categorical palette's strong tone for its place in the order
+// of first appearance, so a node keeps its colour as the data above or below
+// it changes.
+func sankeyGenNodeColor(l Layer, tk theme.Tokens, flow *sankeyFlow, i int) color.RGBA {
+	if l.NodeFills != nil && i >= 0 && i < len(flow.nodes) {
+		if cv, ok := l.NodeFills.ByName[flow.nodes[i].name]; ok {
+			return cv.Resolve(tk)
+		}
+	}
+	return theme.SeriesColor(i)
+}
 
 // sankeyGenLinkEnds returns the colour a ribbon starts and ends in. Only
 // the gradient differs end to end.
-func sankeyGenLinkEnds(l Layer, tk theme.Tokens, fl sankeyLink) (c0, c1 color.RGBA) {
+func sankeyGenLinkEnds(l Layer, tk theme.Tokens, flow *sankeyFlow, fl sankeyLink) (c0, c1 color.RGBA) {
 	switch l.LinkColor {
 	case LinkColorTarget:
-		c := sankeyGenNodeColor(fl.to)
+		c := sankeyGenNodeColor(l, tk, flow, fl.to)
 		return c, c
 	case LinkColorGradient:
-		return sankeyGenNodeColor(fl.from), sankeyGenNodeColor(fl.to)
+		return sankeyGenNodeColor(l, tk, flow, fl.from), sankeyGenNodeColor(l, tk, flow, fl.to)
 	case LinkColorFixed:
 		c := l.LinkFill.Or(tk.Outline)
 		return c, c
 	}
-	c := sankeyGenNodeColor(fl.from)
+	c := sankeyGenNodeColor(l, tk, flow, fl.from)
 	return c, c
 }
 
@@ -78,7 +86,7 @@ func (c *Chart) paintSankeyGeneral(p painter, g geom, s series, placed sankeyPla
 			alpha = sankeyGeneralLinkLitAlpha
 		}
 		faded := anyHot && !lit
-		c0, c1 := sankeyGenLinkEnds(l, tk, flow.links[li])
+		c0, c1 := sankeyGenLinkEnds(l, tk, flow, flow.links[li])
 		if l.LinkColor == LinkColorGradient && !pl.backward {
 			paintSankeyGradient(p, pl.poly, c0, c1, ground, alpha, faded)
 			continue
@@ -98,7 +106,7 @@ func (c *Chart) paintSankeyGeneral(p painter, g geom, s series, placed sankeyPla
 	}
 
 	for i, r := range placed.nodes {
-		fill := sankeyGenNodeColor(i)
+		fill := sankeyGenNodeColor(l, tk, flow, i)
 		if !touched(i) {
 			fill = fade(fill)
 		}
@@ -182,7 +190,7 @@ func (c *Chart) paintFlowReadout(p painter, g geom, st chartPalette, tok theme.T
 				out += fl.value
 			}
 		}
-		col := sankeyGenNodeColor(n)
+		col := sankeyGenNodeColor(s.layer, tok, s.sankey, n)
 		rows := []readoutRow{{label: "Flow", value: val(nd.value), col: col}}
 		if in > 0 && out > 0 {
 			rows = append(rows, readoutRow{label: "In", value: val(in), col: col}, readoutRow{label: "Out", value: val(out), col: col})
@@ -199,7 +207,7 @@ func (c *Chart) paintFlowReadout(p painter, g geom, st chartPalette, tok theme.T
 		return
 	}
 	fl := s.sankey.links[c.sankeyHot]
-	c0, _ := sankeyGenLinkEnds(s.layer, tok, fl)
+	c0, _ := sankeyGenLinkEnds(s.layer, tok, s.sankey, fl)
 	mid := pl.center[len(pl.center)/2]
 	row := readoutRow{
 		label: s.sankey.nodes[fl.from].name + " → " + s.sankey.nodes[fl.to].name,

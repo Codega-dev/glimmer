@@ -4,8 +4,7 @@
 `sankey-beta`). The readers follow Mermaid 12.4.1: `pie.langium` and `pieDb.ts` for the pie
 chart, `xychart.jison` and `xychartDb.ts` for the XY chart, `sankey.jison`, `sankeyDB.ts` and
 `sankeyUtils.ts` for the sankey diagram. The model is in `diagram/charts.go`. Nothing here
-draws: [the pie and XY chart views](chart-view.md) draw the first two, and a sankey diagram,
-until it has a view, shows in an editor as its source, under a note, as any undrawn kind does.
+draws: [the pie, XY and sankey chart views](chart-view.md) draw the three.
 `view.Summary` says what each holds ("Pie chart, 3 slices", "XY chart, 2 series, 12 points",
 "Sankey diagram, 5 nodes, 4 links").
 

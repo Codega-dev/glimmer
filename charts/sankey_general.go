@@ -96,6 +96,15 @@ const (
 	LinkColorFixed
 )
 
+// FlowNodeFills maps a general flow's node names (trimmed) to the colour each
+// node is drawn in. See Layer.NodeFills.
+//
+// **invariant:** a set is not changed after a layer holds it; a change is a new
+// set, so the layout cache's comparison of layers stays sound.
+type FlowNodeFills struct {
+	ByName map[string]theme.ColorValue
+}
+
 // resolveGeneralSankey reads a general flow from the first frame that has
 // source, target and value columns. The nodes and links ride the series'
 // sankey payload; xs, ys and cats carry column, flow and name so the
@@ -468,4 +477,28 @@ func (c *Chart) generalFlowSummary() string {
 		return b.String()
 	}
 	return ""
+}
+
+// FlowColumnCounts is how many nodes the first general flow puts in each of
+// its columns, left to right, or nil for a chart without one. A host reads it
+// to give a flow the height its fullest column needs.
+//
+// **Requires:** the chart's frames and layers are set.
+// **Ensures:** the counts follow the layer's FlowAlign and sum to the number
+// of nodes.
+func (c *Chart) FlowColumnCounts() []int {
+	for _, s := range c.resolved {
+		if s.hidden || s.sankey == nil || !s.sankey.general {
+			continue
+		}
+		var out []int
+		for _, nd := range s.sankey.nodes {
+			for len(out) <= nd.col {
+				out = append(out, 0)
+			}
+			out[nd.col]++
+		}
+		return out
+	}
+	return nil
 }

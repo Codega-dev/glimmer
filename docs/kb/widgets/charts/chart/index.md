@@ -128,7 +128,12 @@ gap shrinks, never more than a third of the height, before the nodes do).
 **Colour.** Nodes take the categorical palette in order of first appearance.
 `LinkColor` colours ribbons by source (the default), by target, as a gradient
 from source to target, or in the one colour `LinkFill` gives (unset, the theme's
-outline). Ribbons are translucent so crossings show; a gradient is drawn in
+outline). `NodeFills` (a `*FlowNodeFills` holding colours by node name; nil by
+default, so every node is palette-coloured) sets the fill of the nodes it names, and
+the ribbons that follow a node, and its hover dot, follow that fill; replace the
+set rather than editing it, which keeps `Layer` comparable. `Chart.FlowColumnCounts()`
+reports how many nodes each column holds, for a host that sizes the chart by its
+fullest column. Ribbons are translucent so crossings show; a gradient is drawn in
 opaque strips with the same strength pre-mixed over the panel, so it has no
 seams but a gradient ribbon hides what is under it.
 

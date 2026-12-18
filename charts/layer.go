@@ -571,6 +571,12 @@ type Layer struct {
 	// LinkFill is the ribbon colour for LinkColorFixed; zero reads the
 	// theme's outline.
 	LinkFill theme.ColorValue
+	// NodeFills sets the fill of general-flow nodes by name; a node it does
+	// not name takes the categorical palette, and ribbons that follow a node's
+	// colour follow this one. Nil (the default) colours every node from the
+	// palette. The set is held by pointer so a Layer stays comparable (the
+	// layout cache compares layers); replace it, never edit it in place.
+	NodeFills *FlowNodeFills
 	// ShowValues adds each node's flow under its name in a general flow.
 	ShowValues bool
 	// ValuePrefix and ValueSuffix wrap the value a general flow prints

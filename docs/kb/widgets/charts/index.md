@@ -177,7 +177,7 @@ full (`11000`, not `11k`). A value-axis title has its own line above the axis, a
 shows every label that fits its own text.
 
 The [diagram view](../../diagrams/chart-view.md) draws Mermaid's pie and XY charts with
-exactly these.
+exactly these, and its sankey diagrams on the general flow.
 
 ## Not yet written up
 

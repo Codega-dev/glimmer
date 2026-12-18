@@ -213,16 +213,17 @@ func TestDiagramEmbed_SequenceDrawn(t *testing.T) {
 	ed.Close()
 }
 
-// A pie chart and an XY chart are drawn as widgets under both fence names: the
-// body is never rewritten, the figure takes the width it is given (at most its
-// natural width), paints on the CPU surface, and through an editor the document
-// serialises byte for byte.
+// A pie chart, an XY chart and a sankey diagram are drawn as widgets under both
+// fence names: the body is never rewritten, the figure takes the width it is
+// given (at most its natural width), paints on the CPU surface, and through an
+// editor the document serialises byte for byte.
 func TestDiagramEmbed_ChartsDrawn(t *testing.T) {
 	diagramTheme(t)
 	bodies := map[string]string{
 		"pie":     "pie showData title Pets\n  \"Dogs\" : 386\n  \"Cats\" : 85\n  \"Rats\" : 15",
 		"xychart": "xychart\n  title \"Sales\"\n  x-axis [jan, feb, mar]\n  y-axis \"Revenue\" 0 --> 100\n  bar [30, 60, 90]\n  line [20, 50, 70]",
 		"xyhoriz": "xychart horizontal\n  x-axis [a, b]\n  bar [1, 2]",
+		"sankey":  "sankey\nSalary,Budget,50\nBudget,Rent,30\nBudget,Food,20",
 	}
 	for name, body := range bodies {
 		for _, info := range []string{"mermaid", "graph"} {
@@ -310,9 +311,7 @@ func TestDiagramEmbed_Unsupported(t *testing.T) {
 
 // undrawnBodies is a body for every kind the Mermaid codec reads that the view
 // has no drawing for yet; see TestDiagramEmbed_ReadButUndrawnKindsShowSource.
-var undrawnBodies = map[diagram.Kind]string{
-	diagram.KindSankey: "sankey\nA,B,1\n",
-}
+var undrawnBodies = map[diagram.Kind]string{}
 
 // A kind the codec reads but the view does not draw is shown as source, with
 // the note, exactly as a kind with no reader is: the embed asks the view whether

@@ -7,8 +7,8 @@
 // from its own file's init (flowchart.go draws a flowchart, state.go a state
 // diagram and er.go an entity relationship diagram, each as a read-only
 // graphs.Graph, sequence.go a sequence diagram, painted from the geometry
-// of sequence_layout.go, and pie.go and xychart.go a pie and an XY chart, each a
-// charts.Chart inside chartfigure.go's figure); this package holds what every kind shares:
+// of sequence_layout.go, and pie.go, xychart.go and sankey.go a pie, an XY chart and a
+// sankey diagram, each a charts.Chart inside chartfigure.go's figure); this package holds what every kind shares:
 // the shape node, the rich label, the theme defaults, the link behaviour and
 // the layout spacing that leaves room for edge labels.
 //
@@ -26,6 +26,9 @@
 // **invariant:** every widget measures to its natural size under
 // render.Constraints and draws on the CPU surface, so a Word export can
 // snapshot it unchanged.
+// **invariant:** only a sankey figure answers the pointer, and only its hover (a
+// node's card); no figure takes a click, a key or a wheel turn that belongs to
+// the page.
 // **invariant:** the view never runs a link callback, and calls Host.FollowLink
 // only from a click on a node's outline.
 package view
