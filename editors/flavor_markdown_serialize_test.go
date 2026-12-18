@@ -421,16 +421,24 @@ func TestGM_LinkAcrossHardBreakIsOneLink(t *testing.T) {
 	}
 }
 
-// A break between two links with different destinations stays outside both
-// spans. Two links sharing destination and title are already one stretch of
-// linked leaves (adjacent same-destination links merge), and the parser
-// produces the same tree as a link written across the break, so the break
-// joins that stretch and the canonical form is one link.
+// The break's link membership is decided by the nearest non-empty leaves on
+// both sides, so it stays outside a break whose neighbours differ, and it
+// joins a stretch whose neighbours match. Case (c) joins because the parser
+// gives the break no link attrs and hands back the same tree as a link
+// written across the break, and the canonical writer picks that one-link
+// form.
 func TestGM_BreakBetweenTwoLinksStaysOutside(t *testing.T) {
+	// (a) Different destinations: the break stays outside both links.
 	s := "[a](u)\\\n[b](v)"
 	assertRoundTrip(t, s, s)
 	assertStable(t, s)
 
+	// (b) Same destination, different title: the break still stays out.
+	titled := "[a](u \"t\")\\\n[b](u)"
+	assertRoundTrip(t, titled, titled)
+	assertStable(t, titled)
+
+	// (c) Same destination and title: one link across the break.
 	shared := "[a](u)\\\n[b](u)"
 	assertRoundTrip(t, shared, "[a\\\nb](u)")
 	assertStable(t, shared)
