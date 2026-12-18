@@ -188,6 +188,23 @@ moves to a released set that skips the repeat loop and suppresses the
 `OnKeyUp` at the source's eventual release, until the source reports the key
 released or just pressed again.
 
+The web build also lets a fixed list of browser shortcuts through: reload
+(Primary+R, Primary+Shift+R, F5), the address bar (Primary+L), zoom in
+(Primary+=, Primary+Shift+= and numpad +), zoom out (Primary+- and numpad -),
+zoom reset (Primary+0 and numpad 0), print (Primary+P), and the browser's find
+(Primary+F, Primary+G, Primary+Shift+G), where Primary is Cmd on a Mac and Ctrl
+elsewhere. Ebiten calls `preventDefault` on every key its canvas sees, so
+without this none of them would reach the browser while glimmer has focus. A
+listed chord passes only when nothing claims it: no widget on the focused
+widget's parent chain declares it through `core.ChordClaimer`, and no host
+action is bound to it. A chord holding Alt never passes, since AltGr arrives as
+Ctrl+Alt. Some chords never reach a page at all: Cmd+W, Cmd+T, Cmd+N and Cmd+Q
+on macOS, and Ctrl+W, Ctrl+T and Ctrl+N in Chrome, are taken by the browser or
+the OS first. Every other key, text input, Tab and the arrows included, stays
+with glimmer. Because a passed-through shortcut can move focus off the canvas
+and the keyup may never come, in the web build the four modifier keys are read
+from the browser's own event flags rather than Ebiten's key state.
+
 ## Action shortcuts
 
 `dispatch.SetActions(reg)` wires the registry's chords into the single
