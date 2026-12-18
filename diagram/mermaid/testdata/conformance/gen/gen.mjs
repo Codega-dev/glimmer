@@ -6,11 +6,24 @@
 //   npm ci && node gen.mjs
 //
 // Writes ../<kind>/<corpus dir>/<file>.json for each file Mermaid detects as
-// that kind (flowchart, state, sequence, er, class, pie, xychart, sankey), and for each file in the kind's own corpus
+// that kind (flowchart, state, sequence, er, class, pie, xychart, sankey, gantt), and for each file in the kind's own corpus
 // directory that Mermaid rejects (the fixture then holds the error). Output is
 // deterministic.
+// A gantt schedule reads the clock and the time zone: a date format with no year
+// takes today's, an unknown id means today, and dayjs works in local time. Both
+// are fixed here so the fixtures are the same on every machine and every day.
+process.env.TZ = 'UTC';
+{
+  const FIXED = Date.UTC(2030, 5, 15, 9, 30, 0); // 2030-06-15T09:30:00Z
+  const RealDate = Date;
+  globalThis.Date = class extends RealDate {
+    constructor(...a) { if (a.length === 0) super(FIXED); else super(...a); }
+    static now() { return FIXED; }
+  };
+}
 import { JSDOM } from 'jsdom';
 import fs from 'fs';
+import { execFileSync } from 'child_process';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
@@ -95,6 +108,17 @@ const kinds = [
     accept: (type) => type === 'sankey',
     project: (d) => projectSankey(d),
     config: (c) => ({ showValues: c.sankey?.showValues ?? null, linkColor: c.sankey?.linkColor ?? null, nodeAlignment: c.sankey?.nodeAlignment ?? null, prefix: c.sankey?.prefix ?? null, suffix: c.sankey?.suffix ?? null, labelStyle: c.sankey?.labelStyle ?? null, nodeColors: c.sankey?.nodeColors ?? null }),
+  },
+  {
+    kind: 'gantt',
+    // ganttDb keeps a table of task ids that clear() never empties, so an id an
+    // earlier diagram defined would answer to `after` in a later one. Each file
+    // is read in a process of its own.
+    isolate: true,
+    dirs: [{ dir: 'mermaid-12.4.1/gantt', all: true }, { dir: 'gantt-schedule', all: true }],
+    accept: (type) => type === 'gantt',
+    project: (d) => projectGantt(d),
+    config: (c) => ({ displayMode: c.gantt?.displayMode ?? null, topAxis: c.gantt?.topAxis ?? null, numberSectionStyles: c.gantt?.numberSectionStyles ?? null, axisFormat: c.gantt?.axisFormat ?? null, tickInterval: c.gantt?.tickInterval ?? null }),
   },
 ];
 
@@ -421,6 +445,52 @@ function projectSankey(d) {
   };
 }
 
+// What a gantt chart's database holds: its settings, its sections, and its tasks
+// as getTasks() schedules them (the clock and the zone are fixed above). A
+// chart that cannot be scheduled (a date that is not a date, nothing left that
+// `excludes` does not exclude, a task with no start and nothing before it)
+// makes getTasks throw; the message is recorded and there are no tasks.
+function projectGantt(d) {
+  const db = d.db;
+  const iso = (t) => (t instanceof Date && !isNaN(t) ? t.toISOString() : null);
+  const out = {
+    ok: true,
+    type: d.type,
+    title: db.getDiagramTitle() ?? '',
+    accTitle: db.getAccTitle() ?? '',
+    accDescr: db.getAccDescription() ?? '',
+    dateFormat: db.getDateFormat(),
+    axisFormat: db.getAxisFormat(),
+    tickInterval: db.getTickInterval() ?? null,
+    todayMarker: db.getTodayMarker(),
+    excludes: db.getExcludes(),
+    includes: db.getIncludes(),
+    weekday: db.getWeekday(),
+    inclusiveEndDates: db.endDatesAreInclusive(),
+    topAxis: db.topAxisEnabled(),
+    displayMode: db.getDisplayMode(),
+    sections: db.getSections(),
+    links: [...db.getLinks()].map(([id, href]) => ({ id, href })),
+  };
+  try {
+    out.tasks = db.getTasks().map((t) => ({
+      id: t.id,
+      name: t.task,
+      section: t.section,
+      active: !!t.active, done: !!t.done, crit: !!t.crit, milestone: !!t.milestone, vert: !!t.vert,
+      classes: t.classes,
+      start: iso(t.startTime),
+      end: iso(t.endTime),
+      renderEnd: iso(t.renderEndTime),
+      manualEnd: !!t.manualEndTime,
+    }));
+  } catch (e) {
+    out.scheduleError = String(e.message).split('\n')[0];
+    out.tasks = [];
+  }
+  return out;
+}
+
 // The configuration Mermaid applies to a text: its front matter's `config` and
 // its init directives, merged as render() does before it draws. (render() then
 // fails under jsdom, which has no stylesheets; the configuration is set by then.)
@@ -430,8 +500,31 @@ async function configOf(text) {
   return JSON.parse(JSON.stringify(mermaid.mermaidAPI.getConfig()));
 }
 
+// A kind that needs a fresh Mermaid per file: this process, run again with
+// GEN_ONE set, reads that one file and prints the fixture (or {skip: true}).
+if (process.env.GEN_ONE) {
+  const k = kinds.find((x) => x.kind === process.env.GEN_KIND);
+  const text = fs.readFileSync(process.env.GEN_ONE, 'utf8');
+  let r;
+  try {
+    const cfg = k.config ? await configOf(text) : null;
+    const d = await mermaid.mermaidAPI.getDiagramFromText(text);
+    if (!k.accept(d.type)) {
+      r = { skip: true };
+    } else {
+      r = k.project(d);
+      if (k.config) r.config = k.config(cfg);
+    }
+  } catch (e) {
+    r = { ok: false, error: String(e.message).split('\n')[0] };
+  }
+  process.stdout.write(JSON.stringify(r));
+  process.exit(0);
+}
+
 let written = 0;
-for (const { kind, dirs, accept, project: proj, config } of kinds) {
+for (const { kind, dirs, accept, project: proj, config, isolate } of kinds) {
+  if (process.env.GEN_ONLY && process.env.GEN_ONLY !== kind) continue;
   for (const { dir, all } of dirs) {
     const src = path.join(corpus, dir);
     const out = path.join(confRoot, kind, dir);
@@ -439,6 +532,18 @@ for (const { kind, dirs, accept, project: proj, config } of kinds) {
     for (const f of fs.readdirSync(src).filter((f) => f.endsWith('.mmd')).sort()) {
       const text = fs.readFileSync(path.join(src, f), 'utf8');
       let r;
+      if (isolate) {
+        r = JSON.parse(execFileSync(process.execPath, [fileURLToPath(import.meta.url)], {
+          env: { ...process.env, GEN_ONE: path.join(src, f), GEN_KIND: kind },
+          encoding: 'utf8',
+          maxBuffer: 1 << 26,
+        }));
+        if (r.skip || (r.ok === false && !all)) continue;
+        fs.mkdirSync(out, { recursive: true });
+        fs.writeFileSync(path.join(out, f.replace(/\.mmd$/, '.json')), JSON.stringify(r, null, 1) + '\n');
+        written++;
+        continue;
+      }
       try {
         // A kind with options is parsed under the configuration its own text
         // sets, since a database reads its defaults when it is cleared.

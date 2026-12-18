@@ -184,3 +184,36 @@ count as differences:
 - **Empty `accDescr { }` in an XY chart.** Accepted and ignored by Mermaid, a raw statement here.
 - **A second slice with a label the pie already has.** Ignored by Mermaid, raw here (no file of the
   corpus has one; `TestPieRead_RawStatements` does).
+
+## Gantt fixtures
+
+`../gantt/mermaid-12.4.1/gantt/` and `../gantt/gantt-schedule/` hold all 79 and 122 files of the two
+Gantt corpus folders (3 rejected by Mermaid: `{"ok": false, ...}`; 33 it parses and cannot
+schedule, which have a `scheduleError` and no tasks). A fixture holds the title and accessibility
+texts, `dateFormat`, `axisFormat`, `tickInterval`, `todayMarker`, `excludes`, `includes`, the weekday
+and `inclusiveEndDates` as the database holds them, the section names, the links, and every task:
+id, name, section, tags, classes and what `getTasks()` makes of its dates (`start`, `end`, the
+`renderEnd` a bar is drawn to, `manualEnd`), a task Mermaid leaves without dates having `null`. It
+also holds `config`, as for the charts above.
+
+Mermaid reads the clock and the time zone to schedule: a date format with no year takes today's,
+an unknown id means today, and dayjs works in local time. `gen.mjs` sets `TZ=UTC` and gives Mermaid
+a `new Date()` of 2030-06-15T09:30:00Z, and `TestConformance_Gantt` schedules at that date.
+`ganttDb` also never empties its table of task ids (`clear()` leaves it), so an id an earlier
+diagram defined answers to `after` in a later one; each Gantt file is therefore read by a fresh
+`node` process, which makes the gantt run take two to three minutes. `GEN_ONLY=gantt node gen.mjs`
+writes only that kind. `TestConformance_Gantt` projects the model and its schedule to the same
+shape and compares, and does not count as differences:
+
+- **Names.** Mermaid keeps the white space round a task's name and a section's; the model trims.
+- **A `click` for an id Mermaid does not find.** Mermaid accepts it and does nothing; it is a raw
+  statement here.
+- **A task Mermaid cannot schedule because of its fields.** A task with only tags or more than three
+  fields is raw here; Mermaid fails on it (at parse for tags only, when scheduling for more fields).
+- **Link URLs.** As for the flowchart.
+
+No file differs otherwise.
+
+`units.mjs` writes `../../../../testdata/gantt_dayjs.json` and `gantt_axis_d3.json` (run it with
+`TZ=UTC node units.mjs`): strict dayjs parses and formats, the engine's `Date` parses, dayjs duration
+additions and d3 time formats, which `diagram/gantt_time_test.go` compares one by one.

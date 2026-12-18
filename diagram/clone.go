@@ -27,8 +27,7 @@ func (d *Doc) Clone() *Doc {
 		c.Sankey = d.Sankey.clone()
 	}
 	if d.Gantt != nil {
-		v := *d.Gantt
-		c.Gantt = &v
+		c.Gantt = d.Gantt.clone()
 	}
 	if d.Classes != nil {
 		c.Classes = make(map[string]*ClassDef, len(d.Classes))

@@ -18,3 +18,9 @@ the file is, with CRLF line endings, and without its final newline.
   these files and are identical. `TestWikiCorpus_Anonymised` checks the folder
   against a deny-list of hashed names; `TestWikiCorpus_Census` pins the counts.
 - `mermaid-12.4.1/` holds Mermaid's own examples at the pinned release; see its README.
+- `gantt-schedule/` holds 122 inputs written for this codec, not taken from Mermaid: the Gantt
+  scheduler is the one place where a corpus of Mermaid's own examples says little (a handful of
+  cases), so these cover every duration unit and fraction, forward references and cycles,
+  `excludes` and `includes` in every form, many date formats and the date strings Mermaid falls
+  back to, and the lines Mermaid rejects. `gantt-schedule/index.tsv` says what each is for. Mermaid
+  decides what each means: the conformance fixtures are written from its database.

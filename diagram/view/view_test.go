@@ -88,13 +88,13 @@ func TestBuild(t *testing.T) {
 // has no drawing for; a kind that gets a drawing leaves the check, and a kind
 // that gets a reader needs a sample here.
 var undrawnSamples = map[diagram.Kind]string{
-	diagram.KindSankey: "sankey\nA,B,1\n",
+	diagram.KindGantt: "gantt\n    dateFormat YYYY-MM-DD\n    section One\n    A :a, 2014-01-01, 2d\n    B :after a, 3d\n",
 }
 
 // undrawnSummary is what the summary of a sample says it holds, for the kinds
 // that are not a graph; the rest hold two nodes and one edge.
 var undrawnSummary = map[diagram.Kind]string{
-	diagram.KindSankey: "2 nodes, 1 link",
+	diagram.KindGantt: "2 tasks, 1 section",
 }
 
 // TestBuild_ReadButUndrawnKinds: a kind the codec reads and the view does not

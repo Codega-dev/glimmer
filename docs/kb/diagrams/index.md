@@ -47,7 +47,8 @@ hold their own items); it is deep-copied by `Doc.Clone` and checked by `Doc.Vali
 
 The payloads are filled in as each kind arrives. The chart payloads (`Pie`, `XYChart`,
 `Sankey`) hold what the text wrote, with the number text beside each value and derived
-ranges worked out by `XYChart.Resolve`. `EntityData` is the first with
+ranges worked out by `XYChart.Resolve`. `Gantt` holds sections and tasks with their start and
+end as written; `Gantt.Schedule` works out the dates. `EntityData` is the first with
 content: an entity's attributes (`EntityAttribute`: type, name, keys, comment), in
 the order the source gives them. The entity relationship cardinalities are
 `Marker`s (`MarkerOne`, `MarkerZeroOrOne`, `MarkerOneOrMore`, `MarkerZeroOrMore`
@@ -166,6 +167,9 @@ may change. A duplicate name panics at start-up.
   diagram are drawn on a `charts.Chart`: slices and percents, legends, bars and lines in
   statement order, both orientations, data labels, a sankey's columns, ribbons, colours and
   hover card, and where each differs from Mermaid.
+- [Gantt charts in the Mermaid codec](gantt.md): the Gantt model (sections, tasks with their start
+  and end as written), the schedule that works out the dates exactly as Mermaid does and with no
+  clock or time zone, the date and axis formats, and the statements left raw.
 - [The class view](class-view.md): how a class diagram is drawn: boxes with
   stereotypes, members and generics, every relation end, namespaces as packages,
   notes, lollipops, colours and links.

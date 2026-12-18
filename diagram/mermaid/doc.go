@@ -87,6 +87,12 @@
 // statement before it is a comment. docs/kb/diagrams/charts.md has the refs and the models.
 // The XY chart's lexer is a jison rule table (xychart_lex.go) in the same scanner.
 //
+// The gantt chart's statement kinds are header, dateFormat, axisFormat, tickInterval,
+// todayMarker, includes, excludes, weekday, weekend, inclusiveEndDates, title, accTitle,
+// accDescr, section, task and click; its lexer is a jison rule table (gantt_lex.go) in the
+// same scanner, and a task's start and end are kept as written, since the dates are worked out
+// by diagram.Gantt.Schedule. docs/kb/diagrams/gantt.md has the refs and the model.
+//
 // A statement's Group is the subgraph whose body holds it; a subgraph-end
 // line counts as inside its own body. An id that is also a subgraph's is the
 // group: its refs say group:ID.

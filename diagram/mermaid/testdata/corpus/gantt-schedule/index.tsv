@@ -1,0 +1,122 @@
+001.mmd	authored: durations in y
+002.mmd	authored: durations in M
+003.mmd	authored: durations in w
+004.mmd	authored: durations in d
+005.mmd	authored: durations in h
+006.mmd	authored: durations in m
+007.mmd	authored: durations in s
+008.mmd	authored: durations in ms
+009.mmd	authored: month ends and leap days
+010.mmd	authored: large and odd durations
+011.mmd	authored: end is a date, until, nothing
+012.mmd	authored: first task has no start
+013.mmd	authored: chains of one field
+014.mmd	authored: forward references and passes
+015.mmd	authored: forward chain longer than the passes
+016.mmd	authored: cycle
+017.mmd	authored: self reference
+018.mmd	authored: depends on a cycle
+019.mmd	authored: duplicate ids
+020.mmd	authored: multiple after with forward id
+021.mmd	authored: multiple after, forward one resolved later
+022.mmd	authored: multiple after, all earlier
+023.mmd	authored: multiple until
+024.mmd	authored: after with odd spacing and unknown ids
+025.mmd	authored: after is case sensitive
+026.mmd	authored: ids with dashes and underscores
+027.mmd	authored: empty id field
+028.mmd	authored: unnamed ids are task1, task2
+029.mmd	authored: tags
+030.mmd	authored: spaces and commas in fields
+031.mmd	authored: sections and implicit section
+032.mmd	authored: title and everything
+033.mmd	authored: weekends
+034.mmd	authored: weekends from friday
+035.mmd	authored: weekend saturday set
+036.mmd	authored: weekday names
+037.mmd	authored: weekday names in capitals
+038.mmd	authored: dates
+039.mmd	authored: includes win
+040.mmd	authored: excludes and a date format with time
+041.mmd	authored: excludes with the date format DD/MM/YYYY
+042.mmd	authored: excludes with a format that has month names
+043.mmd	authored: excludes keeps a manual end
+044.mmd	authored: inclusive end dates with excludes
+045.mmd	authored: excludes with a date format that cannot be written
+046.mmd	authored: excludes with q and Do tokens
+047.mmd	authored: everything excluded by dates for a long task
+048.mmd	authored: excludes, no format at all
+049.mmd	authored: date format YYYY-MM-DD HH:mm
+050.mmd	authored: date format YYYY-MM-DD HH:mm as ends
+051.mmd	authored: date format DD/MM/YYYY
+052.mmd	authored: date format DD/MM/YYYY as ends
+053.mmd	authored: date format MM-DD-YY
+054.mmd	authored: date format MM-DD-YY as ends
+055.mmd	authored: date format MMM D, YYYY
+056.mmd	authored: date format MMM D, YYYY as ends
+057.mmd	authored: date format MMMM Do YYYY
+058.mmd	authored: date format MMMM Do YYYY as ends
+059.mmd	authored: date format HH:mm
+060.mmd	authored: date format HH:mm as ends
+061.mmd	authored: date format h:mm A
+062.mmd	authored: date format h:mm A as ends
+063.mmd	authored: date format h:mm a
+064.mmd	authored: date format h:mm a as ends
+065.mmd	authored: date format YYYY-MM-DDTHH:mm:ss
+066.mmd	authored: date format YYYY-MM-DDTHH:mm:ss as ends
+067.mmd	authored: date format YYYY-MM-DD[T]HH:mm
+068.mmd	authored: date format YYYY-MM-DD[T]HH:mm as ends
+069.mmd	authored: date format YYYYMMDD
+070.mmd	authored: date format YYYYMMDD as ends
+071.mmd	authored: date format YY-M-D
+072.mmd	authored: date format YY-M-D as ends
+073.mmd	authored: date format x
+074.mmd	authored: date format x as ends
+075.mmd	authored: date format X
+076.mmd	authored: date format X as ends
+077.mmd	authored: date format YYYY-MM-DD HH:mm:ss.SSS
+078.mmd	authored: date format YYYY-MM-DD HH:mm:ss.SSS as ends
+079.mmd	authored: date format Q YYYY
+080.mmd	authored: date format Q YYYY as ends
+081.mmd	authored: date format YYYY-MM-DD Z
+082.mmd	authored: date format YYYY-MM-DD Z as ends
+083.mmd	authored: date format s
+084.mmd	authored: date format s as ends
+085.mmd	authored: date format mm:ss
+086.mmd	authored: date format mm:ss as ends
+087.mmd	authored: date format YYYY
+088.mmd	authored: date format YYYY as ends
+089.mmd	authored: date format YYYY-MM
+090.mmd	authored: date format YYYY-MM as ends
+091.mmd	authored: date format D
+092.mmd	authored: date format D as ends
+093.mmd	authored: date format MMM
+094.mmd	authored: date format MMM as ends
+095.mmd	authored: date format L
+096.mmd	authored: date format L as ends
+097.mmd	authored: date format YYYY-MM-DD dddd
+098.mmd	authored: date format YYYY-MM-DD dddd as ends
+099.mmd	authored: date format [Day] D
+100.mmd	authored: date format [Day] D as ends
+101.mmd	authored: date format wo
+102.mmd	authored: date format wo as ends
+103.mmd	authored: date format (none)
+104.mmd	authored: date format (none) as ends
+105.mmd	authored: fallback date strings
+106.mmd	authored: fallback date strings, ISO format
+107.mmd	authored: start is not a date
+108.mmd	authored: ridiculous years
+109.mmd	authored: inclusive end dates
+110.mmd	authored: inclusive end dates with a time format
+111.mmd	authored: manual end only for YYYY-MM-DD
+112.mmd	authored: milestones
+113.mmd	authored: tasks only of tags
+114.mmd	authored: four fields
+115.mmd	authored: text after the data
+116.mmd	authored: a hash and a semicolon in the data
+117.mmd	authored: todayMarker and today
+118.mmd	authored: timestamps
+119.mmd	authored: seconds timestamps
+120.mmd	authored: time of day with excludes
+121.mmd	authored: months and years with excludes
+122.mmd	authored: weeks fractions

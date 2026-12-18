@@ -301,6 +301,3 @@ type MindData struct{}
 // BlockData is the block-diagram payload of a node: column span, the columns
 // of a nested block, and space blocks. Fields arrive with the block step.
 type BlockData struct{}
-
-// Gantt is the gantt payload. Fields arrive with the gantt step.
-type Gantt struct{}

@@ -62,6 +62,9 @@ func (d *Doc) Validate() error {
 	if d.Sankey != nil {
 		errs = append(errs, d.Sankey.validate()...)
 	}
+	if d.Gantt != nil {
+		errs = append(errs, d.Gantt.validate()...)
+	}
 
 	if len(d.ClassOrder) != len(d.Classes) {
 		add("ClassOrder has %d names, Classes has %d", len(d.ClassOrder), len(d.Classes))

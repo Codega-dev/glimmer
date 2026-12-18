@@ -72,4 +72,12 @@ parses: `energy.csv` (from the same folder) under `sankey-beta` and `sankey`, th
 the issue #7528 sample under both headers. The spec builds each text in code (`'sankey-beta\n\n ' + data`,
 `` `${syntax}${diagram}` ``); they are written out here as they would be built. Mermaid accepts all 14.
 
+`gantt/` holds 79 distinct inputs in the order of `gantt/index.tsv`: the 11 `mermaid-example` and
+`mermaid` fences of `packages/mermaid/src/docs/syntax/gantt.md`, the strings
+`packages/mermaid/src/diagrams/gantt/parser/gantt.spec.js` parses (34 inputs), and the scheduling cases of
+`packages/mermaid/src/diagrams/gantt/ganttDb.spec.ts` (40 inputs). The database spec calls
+`setDateFormat`, `addSection` and `addTask` instead of parsing text; those calls are written out as
+the text that makes them (`    test1 :id1,2013-01-01,2d`). Mermaid accepts all 79 when it parses,
+and cannot schedule two (`ridiculous years`, `excluding everything`).
+
 The other kinds add their own folders beside `flowchart/`.

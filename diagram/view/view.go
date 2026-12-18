@@ -146,6 +146,14 @@ func Summary(d *diagram.Doc) string {
 		desc = fmt.Sprintf("%s, %d series, %s", name, len(d.XY.Series), plural(longestSeries(d.XY), "point"))
 	case d.Sankey != nil:
 		desc = fmt.Sprintf("%s, %s, %s", name, plural(len(d.Sankey.Nodes()), "node"), plural(len(d.Sankey.Links), "link"))
+	case d.Gantt != nil:
+		sections := 0
+		for _, sec := range d.Gantt.Sections {
+			if !sec.Implicit {
+				sections++
+			}
+		}
+		desc = fmt.Sprintf("%s, %s, %s", name, plural(len(d.Gantt.Tasks()), "task"), plural(sections, "section"))
 	}
 	parts = append(parts, desc)
 	return strings.Join(parts, ". ")
