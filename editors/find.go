@@ -3,6 +3,7 @@ package editors
 import (
 	"image"
 	"strconv"
+	"strings"
 	"unicode"
 
 	"github.com/ricochet2200/glimmer/canvas"
@@ -64,9 +65,11 @@ func (e *Editor) findFieldFocused() bool {
 }
 
 // OpenFind opens the find bar with focus on the query field. If the editor
-// has a non-empty single-leaf selection, that text seeds the query.
-// Re-opening an already-open bar just re-focuses the query (so a second
-// Ctrl+F after the user clicked back into the editor restores focus).
+// has a non-empty selection, its text seeds the query up to the first '\n' —
+// the query field is single-line, and a seeded query that carried a break or
+// a block boundary could never match anything. Re-opening an already-open bar
+// just re-focuses the query (so a second Ctrl+F after the user clicked back
+// into the editor restores focus).
 func (e *Editor) OpenFind() {
 	if e.find != nil {
 		dispatch.SetFocus(e.find.queryInput)
@@ -74,6 +77,13 @@ func (e *Editor) OpenFind() {
 		return
 	}
 	seed := e.selectedText()
+	// A selection spanning a hard break or a block boundary carries '\n' in
+	// selectedText; the query field is single-line, so seed only up to the
+	// first newline. A seed that starts with '\n' leaves the query empty, so
+	// nothing is matched — the same as a collapsed selection.
+	if i := strings.IndexByte(seed, '\n'); i >= 0 {
+		seed = seed[:i]
+	}
 	st := &findState{Query: seed, Current: -1}
 	st.queryInput = inputs.NewTextInput(e.ID() + ".find-query")
 	st.queryInput.SetPlaceholder("Find")
@@ -159,6 +169,11 @@ func (e *Editor) findRecompute() {
 	}
 	needle := lowerRunes(q)
 	for _, leaf := range LeavesInOrder(e.Doc) {
+		// A hard break's text is '\n'; skipping it keeps the query from ever
+		// matching a line break.
+		if _, ok := leaf.(*HardBreakNode); ok {
+			continue
+		}
 		hay := lowerRunes(leaf.Text())
 		from := 0
 		for {
