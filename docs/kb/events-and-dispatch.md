@@ -164,6 +164,30 @@ Cmd+Q, Cmd+W, Cmd+H, Cmd+M, Cmd+T and Cmd+N belong to macOS or the browser
 Cmd+Space and Cmd+Tab belong to macOS. None of them reaches the page or the
 app, and no glimmer binding uses them.
 
+## Keyboard in the browser
+
+The browser's Ebiten keydown handler appends the event's `key` as a typed rune
+whenever it is one printable character, with no modifier check, so Ctrl+Z or
+Cmd+Z also delivers `z` through `AppendInputChars` after the key-down. The
+dispatcher therefore drops every rune of a frame whose modifiers hold
+`ModMeta`, or hold `ModCtrl` without `ModAlt`, before any reach
+`OnTextInput`; an Editor or TextInput would otherwise undo and then type `z`.
+AltGr on Windows (Ctrl+Alt) and Option on a Mac (Alt) type real characters and
+still deliver their runes, as do Shift and unmodified keys; on the desktop GLFW
+sends no character for a Cmd chord and a control character for a Ctrl chord,
+which every `OnTextInput` handler drops.
+
+macOS browsers send no keyup for a key released while Cmd is held, and Ebiten
+clears a key only on its keyup, so the key stays reported down and for the keys
+in `repeatableKeys` the repeat loop keeps sending `Repeat` key-downs after the
+user let go. The dispatcher records the non-modifier keys that go down in a
+frame whose modifiers hold `ModMeta`. On the first frame whose modifiers lack
+`ModMeta`, each recorded key that `IsKeyPressed` still reports down gets one
+`OnKeyUp`, bubbled from the key-start widget with that frame's modifiers, and
+moves to a released set that skips the repeat loop and suppresses the
+`OnKeyUp` at the source's eventual release, until the source reports the key
+released or just pressed again.
+
 ## Action shortcuts
 
 `dispatch.SetActions(reg)` wires the registry's chords into the single
