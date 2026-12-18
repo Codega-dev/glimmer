@@ -31,6 +31,12 @@
 // (variants.go) defines each as Flow's or Funnel's recipe, patched where
 // the old name differed (FunnelClassic's dwell readout stays off).
 //
+// Beyond the variants, plain fields shape a chart: Layer.Arc (sector labels, minimum
+// share, percent rounding, legend columns and side), Chart.Horizontal (the plot turned a
+// quarter), Chart.LinesOnTop, Chart.LineCasing, Layer.Values and Layer.LabelBy (values and texts written on
+// marks), Layer.NoLegend and Chart.FullNumbers. Each one's zero value is the chart
+// without it.
+//
 // **invariant:** every mark is painted through a sub-surface clipped to the
 // plot rect, so no series can paint into the axis gutters or beyond the
 // widget's own bounds however far it is zoomed.

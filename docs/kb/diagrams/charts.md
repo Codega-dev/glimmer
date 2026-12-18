@@ -4,14 +4,16 @@
 `sankey-beta`). The readers follow Mermaid 12.4.1: `pie.langium` and `pieDb.ts` for the pie
 chart, `xychart.jison` and `xychartDb.ts` for the XY chart, `sankey.jison`, `sankeyDB.ts` and
 `sankeyUtils.ts` for the sankey diagram. The model is in `diagram/charts.go`. Nothing here
-draws: until a view exists a chart shows in an editor as its source, under a note, as any
-undrawn kind does, and `view.Summary` says what it holds ("Pie chart, 3 slices", "XY chart,
-2 series, 12 points", "Sankey diagram, 5 nodes, 4 links").
+draws: [the pie and XY chart views](chart-view.md) draw the first two, and a sankey diagram,
+until it has a view, shows in an editor as its source, under a note, as any undrawn kind does.
+`view.Summary` says what each holds ("Pie chart, 3 slices", "XY chart, 2 series, 12 points",
+"Sankey diagram, 5 nodes, 4 links").
 
 The files are `pie_read.go` and `pie_write.go`; `xychart_lex.go` (the jison rule table),
 `xychart_parse.go` (the grammar), `xychart_read.go` and `xychart_write.go`;
-`sankey_read.go` and `sankey_write.go`; and `chart_settings.go`, which reads the options a
-chart carries in front matter or an init directive.
+`sankey_read.go` and `sankey_write.go`; and `settings.go`, the one reader of the options a
+diagram carries in front matter or an init directive, which the sequence reader uses too, so a
+setting reads the same for every kind.
 
 ## What the model holds
 

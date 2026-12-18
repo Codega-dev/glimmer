@@ -300,16 +300,16 @@ func (p *sankeyParser) rows(s *diagram.Sankey) {
 // configuration. Left out: the sizes (`width`, `height`, `nodeWidth`,
 // `nodePadding`, `useMaxWidth`), which the page decides.
 func (p *sankeyParser) settings(s *diagram.Sankey) {
-	cfg := chartMap(chartConfig(p.f, "sankey"), "sankey")
+	cfg := cfgMap(frameConfig(p.f, "sankey"), "sankey")
 	st := diagram.SankeySettings{
-		ShowValues:    chartBool(cfg, "showValues"),
-		LinkColor:     chartStr(cfg, "linkColor"),
-		NodeAlignment: chartStr(cfg, "nodeAlignment"),
-		Prefix:        chartStr(cfg, "prefix"),
-		Suffix:        chartStr(cfg, "suffix"),
-		LabelStyle:    chartStr(cfg, "labelStyle"),
+		ShowValues:    cfgBool(cfg, "showValues"),
+		LinkColor:     cfgStr(cfg, "linkColor"),
+		NodeAlignment: cfgStr(cfg, "nodeAlignment"),
+		Prefix:        cfgStr(cfg, "prefix"),
+		Suffix:        cfgStr(cfg, "suffix"),
+		LabelStyle:    cfgStr(cfg, "labelStyle"),
 	}
-	if m := chartMap(cfg, "nodeColors"); len(m) > 0 {
+	if m := cfgMap(cfg, "nodeColors"); len(m) > 0 {
 		st.NodeColors = map[string]string{}
 		for k, v := range m {
 			if c, ok := v.(string); ok {

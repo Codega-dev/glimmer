@@ -481,7 +481,18 @@ type Layer struct {
 	Stroke StrokeStyle
 	// InnerRadius is a MarkArc's hole as a fraction of the outer radius,
 	// clamped to [0, 0.9]; 0 is a pie. Read only by MarkArc.
-	InnerRadius  float64
+	InnerRadius float64
+	// Arc is how a MarkArc layer reads and draws its sectors; the zero value
+	// is the plain pie or donut. Read only by MarkArc.
+	Arc ArcOptions
+	// Values writes each sample's value on its mark: at the end of a bar, over
+	// a line's or dot's point. LabelBy, when set, names a text column whose
+	// strings are written over the points instead (a sample with an empty
+	// string has no label).
+	Values  ValueLabels
+	LabelBy string
+	// NoLegend leaves the layer's series out of the legend.
+	NoLegend     bool
 	Nulls        NullPolicy
 	ConnectUnder time.Duration
 	Stack        StackMode

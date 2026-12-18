@@ -104,6 +104,27 @@ type Chart struct {
 	// BarPad is the fraction of a bar's slot left as gutter.
 	BarPad float64
 
+	// FullNumbers writes the tick labels of numeric axes in full ("11000", not
+	// "11k"), as a chart of exact figures wants.
+	FullNumbers bool
+
+	// LinesOnTop paints lines and dots over every other mark, whatever the order
+	// of the layers; among themselves, and among the other marks, layers keep
+	// their order. Colours and the legend still follow the layer order.
+	LinesOnTop bool
+
+	// LineCasing outlines each line in the panel colour, half a grid unit wide,
+	// wherever the chart also has bars, so a line stays readable across a bar of
+	// a similar colour. A chart with no bars draws its lines as ever.
+	LineCasing bool
+
+	// Horizontal turns the plot a quarter turn: the position axis (XScale,
+	// ShowXAxis, XTitle) runs down the left, first position at the top, and the
+	// value axis (YScale, ShowYAxis, YTitle) runs along the bottom. Bars grow
+	// rightward and lines run top to bottom. A horizontal chart has no
+	// crosshair, drag-zoom or second value axis.
+	Horizontal bool
+
 	// PointsPerPixel caps drawn samples relative to plot width before
 	// decimation kicks in. Decimation is on by default: nobody should ever
 	// render a million points naively, and min/max decimation preserves the
@@ -687,10 +708,19 @@ func (c *Chart) paintStatic(p painter, g geom, tok theme.Tokens, st chartPalette
 	dotR := float64(spaceOr(tok, c.PointRadiusMult, 0.5))
 	pad := int(dotR + 1)
 	wide := g.plot
-	wide.X -= pad
-	wide.W += 2 * pad
+	if c.Horizontal {
+		wide.Y -= pad
+		wide.H += 2 * pad
+	} else {
+		wide.X -= pad
+		wide.W += 2 * pad
+	}
 	dots := p.clip(wide)
+	clip.swap, dots.swap = c.Horizontal, c.Horizontal
 	c.paintSeries(clip, dots, g, st)
+	if c.hasValueLabels() {
+		c.paintValueLabels(p.clip(g.plot), g, tok)
+	}
 
 	if c.ShowLegend {
 		c.paintLegend(p, g, st, tok)
@@ -727,70 +757,100 @@ func (c *Chart) paintSeries(p painter, dotP painter, g geom, st chartPalette) {
 	}
 
 	barGroups, barIndex := c.barGrouping()
+	casing, ground := 0.0, color.RGBA{}
+	if c.LineCasing && c.hasBars() {
+		casing = float64(max(1, tk.Space(0.5)))
+		ground = c.Fill.Or(chartSurfaceFill(tk))
+	}
 
-	for i := range c.resolved {
-		s := c.resolved[i]
-		if s.hidden || s.len() == 0 {
-			continue
-		}
-		ys := g.yFor(s.yAxis)
-		col := c.seriesColor(s, st, tk)
-
-		if s.layer.Mark == MarkRule {
-			c.paintRule(p, g, s, ys, st)
-			continue
-		}
-
-		// A sankey lays itself out from the plot rect rather than
-		// projecting samples through the scales, so it skips decimation
-		// and projection with the rule above rather than inside the
-		// generic path.
-		if s.layer.Mark == MarkSankey {
-			hot, node := -1, -1
-			if c.sankeyHotSeries == i {
-				hot, node = c.sankeyHot, c.sankeyHotNode
+	passes := 1
+	if c.LinesOnTop {
+		passes = 2
+	}
+	for pass := 0; pass < passes; pass++ {
+		for i := range c.resolved {
+			s := c.resolved[i]
+			if s.hidden || s.len() == 0 {
+				continue
 			}
-			if c.flowSelLink >= 0 {
-				hot = c.flowSelLink
+			if c.LinesOnTop && (s.layer.Mark == MarkLine || s.layer.Mark == MarkDot) != (pass == 1) {
+				continue
 			}
-			if c.flowSelPillar >= 0 && node < 0 {
-				node = c.flowSelPillar
+			ys := g.yFor(s.yAxis)
+			col := c.seriesColor(s, st, tk)
+
+			if s.layer.Mark == MarkRule {
+				c.paintRule(p, g, s, ys, st)
+				continue
 			}
-			c.paintSankeyAtNode(p, g, s, col, hot, node)
-			continue
-		}
 
-		s = decimateSeries(s, c.pointBudget(g))
-		pr := projectSeries(s, g.xs, ys)
+			// A sankey lays itself out from the plot rect rather than
+			// projecting samples through the scales, so it skips decimation
+			// and projection with the rule above rather than inside the
+			// generic path.
+			if s.layer.Mark == MarkSankey {
+				hot, node := -1, -1
+				if c.sankeyHotSeries == i {
+					hot, node = c.sankeyHot, c.sankeyHotNode
+				}
+				if c.flowSelLink >= 0 {
+					hot = c.flowSelLink
+				}
+				if c.flowSelPillar >= 0 && node < 0 {
+					node = c.flowSelPillar
+				}
+				c.paintSankeyAtNode(p, g, s, col, hot, node)
+				continue
+			}
 
-		if s.hasBand() {
-			p.paintBand(pr, col, bandA)
-		}
-		switch s.layer.Mark {
-		case MarkArea:
-			p.paintArea(pr, s, ys, col, areaA)
-			p.paintLine(pr, lineW, s.layer.Stroke, col)
-		case MarkBand:
-			// A standalone band mark has already been filled above; when no
-			// bounds resolved it degrades to a line so the layer is not
-			// silently invisible.
-			if !s.hasBand() {
+			s = decimateSeries(s, c.pointBudget(g))
+			pr := projectSeries(s, g.xs, ys)
+
+			if s.hasBand() {
+				p.paintBand(pr, col, bandA)
+			}
+			switch s.layer.Mark {
+			case MarkArea:
+				p.paintArea(pr, s, ys, col, areaA)
 				p.paintLine(pr, lineW, s.layer.Stroke, col)
+			case MarkBand:
+				// A standalone band mark has already been filled above; when no
+				// bounds resolved it degrades to a line so the layer is not
+				// silently invisible.
+				if !s.hasBand() {
+					p.paintLine(pr, lineW, s.layer.Stroke, col)
+				}
+			case MarkBar:
+				rects := barRects(s, g.xs, ys, barIndex[s.srcKey], barGroups, c.BarPad)
+				p.paintBars(rects, col)
+			case MarkFunnel:
+				c.paintFunnel(p, g, s, col)
+			case MarkDot:
+				for _, d := range pr.dots {
+					if casing > 0 {
+						dotP.circle(d[0], d[1], dotR+1+casing, ground)
+					}
+					dotP.circle(d[0], d[1], dotR+1, col)
+				}
+			default:
+				if casing > 0 {
+					p.paintLine(pr, lineW+2*casing, StrokeSolid, ground)
+				}
+				p.paintLine(pr, lineW, s.layer.Stroke, col)
+				dotP.paintDots(pr, dotR, col, c.MaxDots)
 			}
-		case MarkBar:
-			rects := barRects(s, g.xs, ys, barIndex[s.srcKey], barGroups, c.BarPad)
-			p.paintBars(rects, col)
-		case MarkFunnel:
-			c.paintFunnel(p, g, s, col)
-		case MarkDot:
-			for _, d := range pr.dots {
-				dotP.circle(d[0], d[1], dotR+1, col)
-			}
-		default:
-			p.paintLine(pr, lineW, s.layer.Stroke, col)
-			dotP.paintDots(pr, dotR, col, c.MaxDots)
 		}
 	}
+}
+
+// hasBars reports whether a visible series is drawn as bars.
+func (c *Chart) hasBars() bool {
+	for _, s := range c.resolved {
+		if !s.hidden && s.len() > 0 && s.layer.Mark == MarkBar {
+			return true
+		}
+	}
+	return false
 }
 
 // paintRule draws a constant reference line across the plot with an inline

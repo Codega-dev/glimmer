@@ -77,7 +77,7 @@ func (c *Chart) installInteraction() {
 		}
 		p := c.local(ev.Pos)
 		g := c.geometry()
-		if !c.ZoomX || c.arcOnly() || !rectValid(g.plot) || !localIn(g.plot, p) {
+		if !c.ZoomX || c.Horizontal || c.arcOnly() || !rectValid(g.plot) || !localIn(g.plot, p) {
 			return
 		}
 		c.dragging = true
@@ -125,7 +125,7 @@ func (c *Chart) installInteraction() {
 		c.ResetZoom()
 	}
 	c.OnWheel = func(ev *core.WheelEvent) {
-		if !c.ZoomX || c.arcOnly() || ev.DY == 0 {
+		if !c.ZoomX || c.Horizontal || c.arcOnly() || ev.DY == 0 {
 			return
 		}
 		// Nothing to magnify while the empty state fills the chart.
@@ -166,7 +166,7 @@ func localIn(r render.Rect, p render.Point) bool {
 // whether anything changed so the caller repaints only on a real move.
 func (c *Chart) updateCrosshair(px, py int) bool {
 	g := c.geometry()
-	if !c.ShowCrosshair || !rectValid(g.plot) {
+	if !c.ShowCrosshair || c.Horizontal || !rectValid(g.plot) {
 		return c.clearCrosshair()
 	}
 	if !localIn(g.plot, render.Point{X: px, Y: py}) {
@@ -618,6 +618,9 @@ func (c *Chart) emitPointClick(px, py int) {
 // radius. Used for click targeting and for the scatter hover readout, where
 // nearest-in-both-axes is what the reader means by "that point".
 func (c *Chart) nearestSample(g geom, px, py float64) (int, int, bool) {
+	if c.Horizontal {
+		return 0, 0, false
+	}
 	best := math.Inf(1)
 	bs, bi := -1, -1
 	for si := range c.resolved {

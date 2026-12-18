@@ -162,6 +162,9 @@ may change. A duplicate name panics at start-up.
 - [Pie, XY and sankey charts in the Mermaid codec](charts.md): the three chart readers and
   writers, what each model holds, the options read from front matter and directives, and the
   statements left raw.
+- [The pie and XY chart views](chart-view.md): how a pie and an XY chart are drawn on a
+  `charts.Chart`: slices and percents, legends, bars and lines in statement order, both
+  orientations, data labels, and where it differs from Mermaid.
 - [The class view](class-view.md): how a class diagram is drawn: boxes with
   stereotypes, members and generics, every relation end, namespaces as packages,
   notes, lollipops, colours and links.

@@ -213,6 +213,67 @@ func TestDiagramEmbed_SequenceDrawn(t *testing.T) {
 	ed.Close()
 }
 
+// A pie chart and an XY chart are drawn as widgets under both fence names: the
+// body is never rewritten, the figure takes the width it is given (at most its
+// natural width), paints on the CPU surface, and through an editor the document
+// serialises byte for byte.
+func TestDiagramEmbed_ChartsDrawn(t *testing.T) {
+	diagramTheme(t)
+	bodies := map[string]string{
+		"pie":     "pie showData title Pets\n  \"Dogs\" : 386\n  \"Cats\" : 85\n  \"Rats\" : 15",
+		"xychart": "xychart\n  title \"Sales\"\n  x-axis [jan, feb, mar]\n  y-axis \"Revenue\" 0 --> 100\n  bar [30, 60, 90]\n  line [20, 50, 70]",
+		"xyhoriz": "xychart horizontal\n  x-axis [a, b]\n  bar [1, 2]",
+	}
+	for name, body := range bodies {
+		for _, info := range []string{"mermaid", "graph"} {
+			e := buildDiagramFenceEmbed(info, body, nil).(*diagramEmbed)
+			w := e.Widget()
+			if w == nil || e.note != "" || e.code != nil {
+				t.Fatalf("%s/%s: a chart must draw as a widget with no note: widget %v note %q", name, info, w, e.note)
+			}
+			if e.Body() != body {
+				t.Errorf("%s/%s: Body %q", name, info, e.Body())
+			}
+			for _, maxW := range []int{2000, 500, 240} {
+				sz := e.measureAt(maxW)
+				if sz.W <= 0 || sz.H <= 0 || sz.W > maxW {
+					t.Fatalf("%s/%s: measured %+v at %d", name, info, sz, maxW)
+				}
+				if maxW == 2000 && sz.W > 700 {
+					t.Errorf("%s/%s: %d wide at 2000, want no more than the chart's natural width", name, info, sz.W)
+				}
+				w.Layout(render.Rect{W: sz.W, H: sz.H})
+				surf := canvas.NewCPUSurface(sz.W, sz.H)
+				w.Draw(surf)
+				if !inkIn(surf.Image(), image.Rect(0, 0, sz.W, sz.H)) {
+					t.Errorf("%s/%s: painted nothing at %d", name, info, maxW)
+				}
+			}
+		}
+		src := "intro\n\n```mermaid\n" + body + "\n```\n\nend"
+		doc := MarkdownFlavor{}.Parse(src)
+		ed := NewEditor("chart", MarkdownFlavor{})
+		ed.Doc = doc
+		ed.Layout(render.Rect{W: 600, H: 600})
+		ed.Draw(core.NewOffscreenSurface(600, 600))
+		_ = ed.Children()
+		if got := (MarkdownFlavor{}).Serialize(doc); got != src {
+			t.Errorf("%s: round-trip got %q", name, got)
+		}
+		ed.Close()
+	}
+	// The Word export's recipe (800 wide, CPU surface) gives a picture.
+	e := buildDiagramFenceEmbed("mermaid", bodies["pie"], nil).(*diagramEmbed)
+	w := e.Widget()
+	sz := w.Measure(render.Constraints{MaxW: 800})
+	w.Layout(render.Rect{W: sz.W, H: sz.H})
+	surf := canvas.NewCPUSurface(sz.W, sz.H)
+	w.Draw(surf)
+	if !inkIn(surf.Image(), image.Rect(0, 0, sz.W, sz.H)) {
+		t.Error("the snapshot of a pie is blank")
+	}
+}
+
 func TestDiagramEmbed_Unsupported(t *testing.T) {
 	diagramTheme(t)
 	body := "journey\n  title A day\n  section Morning\n    Wake up: 3: Me"
@@ -250,9 +311,7 @@ func TestDiagramEmbed_Unsupported(t *testing.T) {
 // undrawnBodies is a body for every kind the Mermaid codec reads that the view
 // has no drawing for yet; see TestDiagramEmbed_ReadButUndrawnKindsShowSource.
 var undrawnBodies = map[diagram.Kind]string{
-	diagram.KindPie:     "pie\n    \"Dogs\" : 386\n    \"Cats\" : 85\n",
-	diagram.KindXYChart: "xychart\n    x-axis [jan, feb]\n    bar [1, 2]\n    line [2, 3]\n",
-	diagram.KindSankey:  "sankey\nA,B,1\n",
+	diagram.KindSankey: "sankey\nA,B,1\n",
 }
 
 // A kind the codec reads but the view does not draw is shown as source, with

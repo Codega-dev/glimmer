@@ -144,13 +144,13 @@ func (b *xyBuild) run(hdr *xyNode, nodes []*xyNode) {
 // configuration. Left out: sizes, fonts and paddings, which the page and the
 // theme decide, the per-axis switches, and the theme colours.
 func (b *xyBuild) settings(f *frame) {
-	cfg := chartMap(chartConfig(f, "xychart"), "xyChart")
+	cfg := cfgMap(frameConfig(f, "xychart"), "xyChart")
 	b.xy.Settings = diagram.XYSettings{
-		Orientation:             diagram.XYOrientation(chartStr(cfg, "chartOrientation")),
-		ShowDataLabel:           chartBool(cfg, "showDataLabel"),
-		ShowDataLabelOutsideBar: chartBool(cfg, "showDataLabelOutsideBar"),
-		ShowLegend:              chartBool(cfg, "showLegend"),
-		ShowTitle:               chartBool(cfg, "showTitle"),
+		Orientation:             diagram.XYOrientation(cfgStr(cfg, "chartOrientation")),
+		ShowDataLabel:           cfgBool(cfg, "showDataLabel"),
+		ShowDataLabelOutsideBar: cfgBool(cfg, "showDataLabelOutsideBar"),
+		ShowLegend:              cfgBool(cfg, "showLegend"),
+		ShowTitle:               cfgBool(cfg, "showTitle"),
 	}
 	switch b.xy.Settings.Orientation {
 	case diagram.XYOrientationVertical, diagram.XYOrientationHorizontal:

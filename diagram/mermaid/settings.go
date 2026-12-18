@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// Chart settings. A pie, xychart or sankey diagram may carry options in its
+// Diagram settings. A diagram may carry options in its
 // front matter (`config:`) or in an init directive (`%%{init: {...}}%%`).
 // Mermaid merges the two, the directive winning, and hands the diagram's own
 // section to its renderer. The reader copies the options a view can honour
@@ -20,20 +20,20 @@ import (
 // directive as JSON after the quote swap Mermaid makes (`'` becomes `"`).
 // Anything it cannot read is skipped, never an error.
 
-// chartConfig is the merged configuration of f, with a directive's top-level
+// frameConfig is the merged configuration of f, with a directive's top-level
 // `config` key moved to the diagram's own key, as Mermaid's detectInit does.
 // typ is the diagram type id (`pie`, `xychart`, `sankey`).
-func chartConfig(f *frame, typ string) map[string]any {
+func frameConfig(f *frame, typ string) map[string]any {
 	out := map[string]any{}
 	if f.hasFrontmatter {
-		if cfg, ok := chartYAML(f.frontmatter)["config"].(map[string]any); ok {
+		if cfg, ok := cfgYAML(f.frontmatter)["config"].(map[string]any); ok {
 			out = cfg
 		}
 	}
 	dir := map[string]any{}
 	for _, init := range f.inits {
 		inner := strings.TrimSuffix(strings.TrimPrefix(init, "%%{"), "}%%")
-		m := chartDirectiveRe.FindStringSubmatch(inner)
+		m := cfgDirectiveRe.FindStringSubmatch(inner)
 		if m == nil {
 			continue
 		}
@@ -42,35 +42,35 @@ func chartConfig(f *frame, typ string) map[string]any {
 			continue
 		}
 		if obj, ok := v.(map[string]any); ok {
-			chartMerge(dir, obj)
+			cfgMerge(dir, obj)
 		}
 	}
 	if c, ok := dir["config"]; ok {
 		delete(dir, "config")
 		dir[typ] = c
 	}
-	chartMerge(out, dir)
+	cfgMerge(out, dir)
 	return out
 }
 
-// chartDirectiveRe splits the inside of `%%{ ... }%%` into its word and its
+// cfgDirectiveRe splits the inside of `%%{ ... }%%` into its word and its
 // arguments. Only `init` and `initialize` configure a diagram.
-var chartDirectiveRe = regexp.MustCompile(`(?s)^\s*(init|initialize)\b\s*:\s*(.*)$`)
+var cfgDirectiveRe = regexp.MustCompile(`(?s)^\s*(init|initialize)\b\s*:\s*(.*)$`)
 
-// chartMerge copies src into dst, mappings merging and any other value
+// cfgMerge copies src into dst, mappings merging and any other value
 // replacing, as Mermaid's assignWithDepth does.
-func chartMerge(dst, src map[string]any) {
+func cfgMerge(dst, src map[string]any) {
 	for k, v := range src {
 		if k == "__proto__" || k == "constructor" || k == "prototype" {
 			continue
 		}
 		if sm, ok := v.(map[string]any); ok {
 			if dm, ok := dst[k].(map[string]any); ok {
-				chartMerge(dm, sm)
+				cfgMerge(dm, sm)
 				continue
 			}
 			c := map[string]any{}
-			chartMerge(c, sm)
+			cfgMerge(c, sm)
 			dst[k] = c
 			continue
 		}
@@ -78,36 +78,36 @@ func chartMerge(dst, src map[string]any) {
 	}
 }
 
-func chartMap(m map[string]any, key string) map[string]any {
+func cfgMap(m map[string]any, key string) map[string]any {
 	v, _ := m[key].(map[string]any)
 	return v
 }
 
-func chartNum(m map[string]any, key string) *float64 {
+func cfgNum(m map[string]any, key string) *float64 {
 	if f, ok := m[key].(float64); ok && !math.IsNaN(f) && !math.IsInf(f, 0) {
 		return &f
 	}
 	return nil
 }
 
-func chartBool(m map[string]any, key string) *bool {
+func cfgBool(m map[string]any, key string) *bool {
 	if b, ok := m[key].(bool); ok {
 		return &b
 	}
 	return nil
 }
 
-func chartStr(m map[string]any, key string) string {
+func cfgStr(m map[string]any, key string) string {
 	s, _ := m[key].(string)
 	return s
 }
 
 // --- the YAML subset ------------------------------------------------------------
 
-// chartYAML reads nested `key: value` mappings. A line more indented than
+// cfgYAML reads nested `key: value` mappings. A line more indented than
 // the key above it belongs to that key; a `- item` line and anything it
 // cannot read is skipped.
-func chartYAML(body string) map[string]any {
+func cfgYAML(body string) map[string]any {
 	type level struct {
 		indent int
 		m      map[string]any
@@ -120,7 +120,7 @@ func chartYAML(body string) map[string]any {
 			continue
 		}
 		indent := len(line) - len(trim)
-		key, rest, ok := chartYAMLKey(trim)
+		key, rest, ok := cfgYAMLKey(trim)
 		if !ok {
 			continue
 		}
@@ -135,13 +135,13 @@ func chartYAML(body string) map[string]any {
 			stack = append(stack, level{indent, child})
 			continue
 		}
-		cur[key] = chartYAMLValue(rest)
+		cur[key] = cfgYAMLValue(rest)
 	}
 	return root
 }
 
-// chartYAMLKey splits `key: rest` (the key bare or quoted).
-func chartYAMLKey(line string) (key, rest string, ok bool) {
+// cfgYAMLKey splits `key: rest` (the key bare or quoted).
+func cfgYAMLKey(line string) (key, rest string, ok bool) {
 	if line[0] == '"' || line[0] == '\'' {
 		q := line[0]
 		for i := 1; i < len(line); i++ {
@@ -177,11 +177,11 @@ func chartYAMLKey(line string) (key, rest string, ok bool) {
 	return strings.TrimSpace(line[:i]), line[i+1:], true
 }
 
-var chartYAMLNum = regexp.MustCompile(`^[-+]?(0|[1-9][0-9]*)(\.[0-9]*)?([eE][-+]?[0-9]+)?$|^[-+]?\.[0-9]+([eE][-+]?[0-9]+)?$`)
+var cfgYAMLNum = regexp.MustCompile(`^[-+]?(0|[1-9][0-9]*)(\.[0-9]*)?([eE][-+]?[0-9]+)?$|^[-+]?\.[0-9]+([eE][-+]?[0-9]+)?$`)
 
-// chartYAMLValue reads one value: a quoted string, a flow mapping, a number,
+// cfgYAMLValue reads one value: a quoted string, a flow mapping, a number,
 // a boolean, null, or a plain string (up to a ` #` comment).
-func chartYAMLValue(v string) any {
+func cfgYAMLValue(v string) any {
 	switch {
 	case v[0] == '"':
 		return unquoteDouble(v)
@@ -192,7 +192,7 @@ func chartYAMLValue(v string) any {
 		}
 		return strings.ReplaceAll(v[1:end], "''", "'")
 	case v[0] == '{':
-		if m, ok := chartYAMLFlow(v); ok {
+		if m, ok := cfgYAMLFlow(v); ok {
 			return m
 		}
 		return v
@@ -208,7 +208,7 @@ func chartYAMLValue(v string) any {
 	case "null", "Null", "NULL", "~":
 		return nil
 	}
-	if chartYAMLNum.MatchString(v) {
+	if cfgYAMLNum.MatchString(v) {
 		if f, err := strconv.ParseFloat(v, 64); err == nil {
 			return f
 		}
@@ -216,8 +216,8 @@ func chartYAMLValue(v string) any {
 	return v
 }
 
-// chartYAMLFlow reads `{a: 1, b: 'x', c: {d: true}}`.
-func chartYAMLFlow(s string) (map[string]any, bool) {
+// cfgYAMLFlow reads `{a: 1, b: 'x', c: {d: true}}`.
+func cfgYAMLFlow(s string) (map[string]any, bool) {
 	s = strings.TrimSpace(s)
 	if len(s) < 2 || s[0] != '{' || s[len(s)-1] != '}' {
 		return nil, false
@@ -253,11 +253,11 @@ func chartYAMLFlow(s string) (map[string]any, bool) {
 		if p == "" {
 			continue
 		}
-		key, rest, ok := chartYAMLKey(p)
+		key, rest, ok := cfgYAMLKey(p)
 		if !ok {
 			return nil, false
 		}
-		out[key] = chartYAMLValue(strings.TrimSpace(rest))
+		out[key] = cfgYAMLValue(strings.TrimSpace(rest))
 	}
 	return out, true
 }

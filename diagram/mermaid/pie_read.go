@@ -482,11 +482,11 @@ func (p *pieParser) statement(d *diagram.Doc, seen map[string]bool, last map[str
 // configuration. Left out: the sizes (`useWidth`, `useMaxWidth`), which the
 // page decides, and the theme colours.
 func (p *pieParser) settings(pie *diagram.Pie) {
-	cfg := chartMap(chartConfig(p.f, "pie"), "pie")
+	cfg := cfgMap(frameConfig(p.f, "pie"), "pie")
 	pie.Settings = diagram.PieSettings{
-		TextPosition:   chartNum(cfg, "textPosition"),
-		DonutHole:      chartNum(cfg, "donutHole"),
-		LegendPosition: chartStr(cfg, "legendPosition"),
-		HighlightSlice: chartStr(cfg, "highlightSlice"),
+		TextPosition:   cfgNum(cfg, "textPosition"),
+		DonutHole:      cfgNum(cfg, "donutHole"),
+		LegendPosition: cfgStr(cfg, "legendPosition"),
+		HighlightSlice: cfgStr(cfg, "highlightSlice"),
 	}
 }

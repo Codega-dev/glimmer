@@ -49,7 +49,7 @@ func Build(d *diagram.Doc, host Host) core.Widget {
 		body = note
 	}
 	var parts []core.Widget
-	if d.Title != "" {
+	if d.Title != "" && titleShown(d) {
 		title := inputs.NewLabel("diagram.title", d.Title)
 		title.Typography = theme.UITextStyleTitle
 		parts = append(parts, title)
@@ -66,6 +66,15 @@ func Build(d *diagram.Doc, host Host) core.Widget {
 		root.AddChild(p)
 	}
 	return root
+}
+
+// titleShown reports whether the document's title is drawn: always, except for
+// an XY chart whose `showTitle` setting is false.
+func titleShown(d *diagram.Doc) bool {
+	if d.XY != nil && d.XY.Settings.ShowTitle != nil {
+		return *d.XY.Settings.ShowTitle
+	}
+	return true
 }
 
 // Draws reports whether the view has a drawing for kind. A document of any
