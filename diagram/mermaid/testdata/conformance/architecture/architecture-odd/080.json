@@ -1,0 +1,4 @@
+{
+ "ok": false,
+ "error": "The service [a] cannot be placed within itself"
+}

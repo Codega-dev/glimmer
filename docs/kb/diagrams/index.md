@@ -59,6 +59,9 @@ column span, a nested block's columns, a `space`, a block arrow's directions and
 text), `Group.Block` (the same for a nested block) and `GraphData.Block` (the top level's columns and the
 padding) are the block diagram's: a nested block is a `Group` of role `GroupBlock`, and `diagram.BlockTree`
 lists the blocks of every block in order.
+`ArchData` (a service's icon or icon text, or that a node is a junction), `Group.Arch` (a group's icon), `Edge.FromGroup`/`ToGroup`
+(`{group}`), `GraphData.Aligns` (`align row` and `align column`) and `GraphData.Arch` (the options) are the architecture diagram's: an edge
+names the side of each node it uses (`Edge.FromSide`, `ToSide`), and `diagram.ArchSpatial` works out from the sides the grid cell each node stands in.
 
 ## Text
 
@@ -191,6 +194,9 @@ may change. A duplicate name panics at start-up.
 - [Block diagrams in the Mermaid codec](block.md): the block model (blocks, nested blocks, spaces, spans, columns,
   arrows, edges), how the database treats an id that comes twice, what is raw, and how an edit patches a label, a span, a
   shape, the columns, an edge's label, or adds and removes a block in a nested block.
+- [Architecture diagrams in the Mermaid codec](architecture.md): the architecture model (services, junctions, groups, edges by side,
+  `{group}` ends, alignments), the order in which Mermaid's database applies the statements, what its lexer does to an id, what is raw, how an
+  edit patches a title, an icon, a side, an arrowhead or a parent, `diagram.ArchSpatial`, and what Mermaid's renderer does with the placement.
 - [The block view](block-view.md): how a block diagram is drawn: a column grid with spans, spaces and nested blocks, every
   shape and block arrow, edges routed round the blocks, styles as written, and where it differs from Mermaid.
 - [The line router](routing.md): how the lines of C4 and block diagrams are drawn: what it is given, straight lines first and the rest round

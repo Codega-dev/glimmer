@@ -59,6 +59,17 @@ func (g *GraphData) clone() *GraphData {
 		v := g.Block.clone()
 		c.Block = &v
 	}
+	if g.Arch != nil {
+		v := g.Arch.clone()
+		c.Arch = &v
+	}
+	if g.Aligns != nil {
+		c.Aligns = make([]ArchAlign, len(g.Aligns))
+		for i, a := range g.Aligns {
+			a.Members = cloneStrings(a.Members)
+			c.Aligns[i] = a
+		}
+	}
 	if g.Nodes != nil {
 		c.Nodes = make([]*Node, len(g.Nodes))
 		for i, n := range g.Nodes {
@@ -151,6 +162,10 @@ func (g *Group) clone() *Group {
 	if g.Block != nil {
 		v := g.Block.clone()
 		c.Block = &v
+	}
+	if g.Arch != nil {
+		v := *g.Arch
+		c.Arch = &v
 	}
 	c.Extras = g.Extras.Clone()
 	return &c

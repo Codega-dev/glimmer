@@ -68,6 +68,15 @@ func (d *Doc) Validate() error {
 		if d.Kind == KindBlock {
 			errs = append(errs, d.Graph.validateBlock()...)
 		}
+		if d.Kind == KindArchitecture {
+			errs = append(errs, d.Graph.validateArch()...)
+		} else {
+			for _, n := range d.Graph.Nodes {
+				if n != nil && n.Arch != nil {
+					add("node %q has an architecture payload in a %s diagram", n.ID, d.Kind)
+				}
+			}
+		}
 	}
 	if d.Sequence != nil {
 		errs = append(errs, d.Sequence.validate()...)

@@ -31,3 +31,10 @@ the file is, with CRLF line endings, and without its final newline.
   do not exist, the layout configuration, entity codes. `c4-quirks/index.tsv` says what each is for. Mermaid
   rejects 23 of them; the conformance fixtures are written from its database.
 - `block-odd/` holds inputs written for the block reader's corners (not Mermaid's); see the README above.
+- `architecture-odd/` holds 229 inputs written for the architecture reader's corners (not Mermaid's): the header (the keyword the detector
+  takes and the grammar does not, a statement on its line), ids that Chevrotain's token order splits or that are keywords, every spelling of
+  a title and of an icon and of an icon text, `in` before and after its group and in itself, ids used twice, every pair of sides, arrows,
+  edge titles, `{group}` ends inside one group and across two, edges to a group, to a node declared later and to itself, rings the sides
+  cannot satisfy, alignments of every shape, the title and accessibility statements, comments and blocks the grammar hides, the options
+  in front matter and in a directive, and a few large ones. `architecture-odd/index.tsv` says what each is for. Mermaid rejects 90 of them
+  and reads 139; the conformance fixtures are written from its database.

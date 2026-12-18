@@ -1,0 +1,11 @@
+architecture-beta
+    group g(cloud)[Group]
+    service a(database)[Everything here] in g
+    service b(server)[Other] in g
+    junction j in g
+    a:R -[links]-> L:j
+    j:R -- L:b
+    align column a b
+    title Whole
+    accTitle: Access
+    accDescr: Description

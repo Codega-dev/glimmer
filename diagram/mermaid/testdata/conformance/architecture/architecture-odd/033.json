@@ -1,0 +1,47 @@
+{
+ "ok": true,
+ "type": "architecture",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "groups": [],
+ "services": [
+  {
+   "id": "a",
+   "icon": null,
+   "iconText": null,
+   "title": "padded",
+   "in": null
+  }
+ ],
+ "junctions": [],
+ "edges": [],
+ "hints": [],
+ "adj": [
+  [
+   "a",
+   []
+  ]
+ ],
+ "maps": [
+  [
+   [
+    "a",
+    0,
+    0
+   ]
+  ]
+ ],
+ "groupAlignments": [],
+ "config": {
+  "iconSize": 80,
+  "padding": 40,
+  "fontSize": 16,
+  "randomize": false,
+  "nodeSeparation": 75,
+  "idealEdgeLengthMultiplier": 1.5,
+  "edgeElasticity": 0.45,
+  "numIter": 2500,
+  "seed": 1
+ }
+}

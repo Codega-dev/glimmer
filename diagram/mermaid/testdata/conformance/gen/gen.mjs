@@ -6,7 +6,7 @@
 //   npm ci && node gen.mjs
 //
 // Writes ../<kind>/<corpus dir>/<file>.json for each file Mermaid detects as
-// that kind (flowchart, state, sequence, er, class, pie, xychart, sankey, gantt, mindmap, c4, block), and for each file in the kind's own corpus
+// that kind (flowchart, state, sequence, er, class, pie, xychart, sankey, gantt, mindmap, c4, block, architecture), and for each file in the kind's own corpus
 // directory that Mermaid rejects (the fixture then holds the error). Output is
 // deterministic. Kind names given as arguments (`node gen.mjs mindmap`) limit the
 // run to those kinds; none means all.
@@ -144,6 +144,18 @@ const kinds = [
     accept: (type) => type === 'block',
     project: (d) => projectBlock(d),
     config: (c) => ({ padding: c.block?.padding ?? null }),
+  },
+  {
+    kind: 'architecture',
+    dirs: [{ dir: 'mermaid-12.4.1/architecture', all: true }, { dir: 'architecture-odd', all: true }],
+    accept: (type) => type === 'architecture',
+    project: (d) => projectArchitecture(d),
+    config: (c) => {
+      const a = c.architecture ?? {};
+      const o = {};
+      for (const k of ['iconSize', 'padding', 'fontSize', 'randomize', 'nodeSeparation', 'idealEdgeLengthMultiplier', 'edgeElasticity', 'numIter', 'seed']) o[k] = a[k] ?? null;
+      return o;
+    },
   },
 ];
 
@@ -619,6 +631,36 @@ function projectBlock(d) {
       pattern: e.pattern ?? null,
     })),
     classes: [...db.getClasses().values()].map((c) => ({ id: c.id, styles: c.styles ?? [], textStyles: c.textStyles ?? [] })),
+  };
+}
+
+// What an architecture diagram's database holds: the groups, services, junctions,
+// edges and alignment hints as it keeps them, and the three structures it works
+// out for the renderer (getDataStructures): each node's adjacency by pair of
+// sides, the spatial maps with their cells in insertion order, and how groups that
+// edges join are aligned. A node's edge list is left out; the edges say it.
+function projectArchitecture(d) {
+  const db = d.db;
+  const ds = db.getDataStructures();
+  const n = (v) => v ?? null;
+  return {
+    ok: true,
+    type: d.type,
+    title: db.getDiagramTitle() ?? '',
+    accTitle: db.getAccTitle() ?? '',
+    accDescr: db.getAccDescription() ?? '',
+    groups: db.getGroups().map((g) => ({ id: g.id, icon: n(g.icon), title: n(g.title), in: n(g.in) })),
+    services: db.getServices().map((s) => ({ id: s.id, icon: n(s.icon), iconText: n(s.iconText), title: n(s.title), in: n(s.in) })),
+    junctions: db.getJunctions().map((j) => ({ id: j.id, in: n(j.in) })),
+    edges: db.getEdges().map((e) => ({
+      lhsId: e.lhsId, lhsDir: e.lhsDir, lhsInto: !!e.lhsInto, lhsGroup: !!e.lhsGroup,
+      rhsId: e.rhsId, rhsDir: e.rhsDir, rhsInto: !!e.rhsInto, rhsGroup: !!e.rhsGroup,
+      title: n(e.title),
+    })),
+    hints: db.getLayoutHints().map((h) => ({ direction: h.direction, members: h.members })),
+    adj: [...ds.adjList].map(([id, m]) => [id, [...m].map(([pair, to]) => [pair, to])]),
+    maps: ds.spatialMaps.map((m) => [...m].map(([id, [x, y]]) => [id, x, y])),
+    groupAlignments: [...ds.groupAlignments].map(([k, v]) => [k, v]),
   };
 }
 

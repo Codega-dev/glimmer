@@ -97,6 +97,12 @@ type GraphData struct {
 	// columns and options); nil for every other kind, and for a block diagram
 	// that sets none.
 	Block *BlockSettings
+	// Arch holds the options of an architecture diagram's configuration; nil
+	// for every other kind, and for one that sets none.
+	Arch *ArchSettings
+	// Aligns are an architecture diagram's `align row` and `align column`
+	// statements, in order.
+	Aligns []ArchAlign
 }
 
 // Node is one box of a graph-shaped diagram.
@@ -147,6 +153,10 @@ type Edge struct {
 	Classes          []string
 	Style            Style
 	Extras           Extras
+
+	// FromGroup and ToGroup mark an architecture end that attaches to the edge of
+	// the group its node is in, not to the node itself (`{group}`).
+	FromGroup, ToGroup bool
 }
 
 // Group is a container of nodes: a subgraph, composite state, boundary, ...
@@ -163,6 +173,10 @@ type Group struct {
 	// columns and its place; nil for every other group.
 	Block  *BlockData
 	Extras Extras
+
+	// Arch is the payload of an architecture group: its icon; nil for every
+	// other group.
+	Arch *ArchData
 }
 
 // Shape names a node outline. It is a string so a codec can carry a named
@@ -296,10 +310,6 @@ type EntityAttribute struct {
 	Keys       []string
 	Comment    string
 }
-
-// ArchData is the architecture payload of a node: its icon and whether it is a
-// service or a junction. Fields arrive with the architecture step.
-type ArchData struct{}
 
 // MindData is the mindmap payload of a node. A mindmap node has no key of its
 // own: [Node.ID] is the identity the parser gave it ("m0", "m1", ...), because

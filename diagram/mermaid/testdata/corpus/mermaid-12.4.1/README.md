@@ -112,6 +112,18 @@ does before it parses it. Mermaid accepts all 134, and so does the reader, with 
 `blockDB.spec.ts` and `layout.spec.ts` build blocks in code and have no text; `block.spec.ts`'s two prototype
 property cases (`__proto__` and `constructor` as ids) are written out in `../block-odd`.
 
+`architecture/` holds 89 distinct inputs in the order of `architecture/index.tsv`: the 6 `mermaid-example` fences of
+`packages/mermaid/src/docs/syntax/architecture.md`; the 20 texts of `architecture.spec.ts` that are diagrams (the
+three reserved-word cases are written out once for each of `align`, `row` and `column`, the three words the spec loops over) and
+the one of `svgDraw.spec.ts`; the 26 texts of the grammar's own test, `packages/parser/tests/architecture.test.ts` (the title-with-
+non-ASCII-characters case is written out once for each of its eight titles); the 20 `.mmd` files of Mermaid's end-to-end suite
+`e2e/diagrams/architecture`; the 11 `<pre class="mermaid">` blocks of `demos/architecture.html` and the two of
+`demos/dev/architecture-randomize.html` (the one of `e2e/platform/architecture-external.html` is the demo's, so it is kept once); and
+the three examples of the examples package. A page's text is dedented and trimmed as `mermaid.run` does before it parses it, and
+a spec's template string is taken as the program builds it (`\"` is a backslash and a quote). Mermaid rejects 20 of the 89: 13 texts of the
+grammar's own test, which never reaches the database, name a group that is not there; the three reserved words; the three texts of
+the spec that expect an error; and the demo's split-direction example, whose two services are never declared.
+
 The other kinds add their own folders beside `flowchart/`.
 
 `../mindmap-odd/` is not Mermaid's: it holds 63 inputs written for the corners the inputs above leave out

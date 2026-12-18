@@ -138,10 +138,13 @@ for every body, readable or not, byte for byte.
   pointer's hover only: a node shows a card with its full name and flow; a click or a scroll
   goes to the page. A Gantt chart takes the whole width it is given; a click on a task with an
   address follows it, a scroll goes to the page.
-- A diagram of **any other kind** (timeline, architecture, ...) shows its
+- A diagram of **any other kind** (timeline, journey, ...) shows its
   source as a code block, under a muted note: "journey diagrams aren't drawn
-  yet. The source is kept as written." A kind graduates from this list when
-  `diagram/view` registers a drawing for it.
+  yet. The source is kept as written." That includes an **architecture
+  diagram**, which the Mermaid codec reads (see
+  [Architecture diagrams](diagrams/architecture.md)) and the view does not draw
+  yet. A kind graduates from this list when `diagram/view` registers a drawing
+  for it.
 - A drawn diagram with lines the reader could not take draws the rest, and a
   muted line under it counts the lines left out.
 

@@ -1,0 +1,26 @@
+architecture-beta
+    title Platform
+    accTitle: Platform diagram
+    accDescr: Where the services sit
+
+    group api(cloud)[API]
+    group edge(internet)[Edge]
+    service db(database)[Database] in api
+    service server(server)[Server] in api
+    service disk(disk)[Storage] in api
+    service gateway(internet)[Gateway] in edge
+    service cache "RAM" [Cache]
+    service plain
+    junction fan in api
+
+    db:L -- R:server
+    disk:T -- B:server %% the files
+    server:R --> L:gateway
+    gateway{group}:T <-[sync]-> B:db{group}
+    plain:R -- L:cache
+    server:B -- T:fan
+    align row db server
+    align column plain cache
+    group mid in api
+    group kid in mid
+%% glimmer: pos plain 10,20

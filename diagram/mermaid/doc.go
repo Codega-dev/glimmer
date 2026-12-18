@@ -116,6 +116,16 @@
 // before it exists, and keeps raw what the database garbles or ignores. docs/kb/diagrams/block.md
 // has the refs, the model and the edits.
 //
+// The architecture diagram's statement kinds are header, title, accTitle, accDescr, group, service,
+// junction, edge and align. It is a Langium grammar, so its lexer (architecture_lex.go) is Chevrotain's
+// token order and not a jison rule table: keywords first, then the terminals in the grammar's order, and
+// the first match wins, which splits an id that starts with L, R, T or B. The database applies the
+// statements in its own order (groups, services, junctions, edges, alignments), and the reader does the
+// same to decide which are raw; a statement is a line (the header's own line may hold one), and an
+// element's parts (icon, title, `in`, a side, an arrowhead, `{group}`) are tokens the writer patches
+// one by one. diagram.ArchSpatial works out the placement the database derives from the edges.
+// docs/kb/diagrams/architecture.md has the refs, the model, the edits and what Mermaid's renderer does.
+//
 // A statement's Group is the subgraph whose body holds it; a subgraph-end
 // line counts as inside its own body. An id that is also a subgraph's is the
 // group: its refs say group:ID.

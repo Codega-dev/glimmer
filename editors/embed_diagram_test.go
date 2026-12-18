@@ -475,7 +475,9 @@ func TestDiagramEmbed_GanttDrawn(t *testing.T) {
 
 // undrawnBodies is a body for every kind the Mermaid codec reads that the view
 // has no drawing for yet; see TestDiagramEmbed_ReadButUndrawnKindsShowSource.
-var undrawnBodies = map[diagram.Kind]string{}
+var undrawnBodies = map[diagram.Kind]string{
+	diagram.KindArchitecture: "architecture-beta\n    group api(cloud)[API]\n    service db(database)[Database] in api\n    service server(server)[Server] in api\n    db:R -- L:server\n",
+}
 
 // A kind the codec reads but the view does not draw is shown as source, with
 // the note, exactly as a kind with no reader is: the embed asks the view whether

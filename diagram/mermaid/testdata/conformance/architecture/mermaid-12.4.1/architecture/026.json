@@ -1,0 +1,162 @@
+{
+ "ok": true,
+ "type": "architecture",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "groups": [
+  {
+   "id": "app_env",
+   "icon": "cloud",
+   "title": "App Env",
+   "in": null
+  }
+ ],
+ "services": [
+  {
+   "id": "app",
+   "icon": "server",
+   "iconText": null,
+   "title": "Web App",
+   "in": "app_env"
+  },
+  {
+   "id": "db",
+   "icon": "database",
+   "iconText": null,
+   "title": "DB",
+   "in": "app_env"
+  },
+  {
+   "id": "api",
+   "icon": "server",
+   "iconText": null,
+   "title": "API",
+   "in": "app_env"
+  }
+ ],
+ "junctions": [
+  {
+   "id": "mid",
+   "in": "app_env"
+  }
+ ],
+ "edges": [
+  {
+   "lhsId": "app",
+   "lhsDir": "B",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "mid",
+   "rhsDir": "T",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "mid",
+   "lhsDir": "R",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "db",
+   "rhsDir": "L",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "mid",
+   "lhsDir": "B",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "api",
+   "rhsDir": "T",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  }
+ ],
+ "hints": [],
+ "adj": [
+  [
+   "app",
+   [
+    [
+     "BT",
+     "mid"
+    ]
+   ]
+  ],
+  [
+   "db",
+   [
+    [
+     "LR",
+     "mid"
+    ]
+   ]
+  ],
+  [
+   "api",
+   [
+    [
+     "TB",
+     "mid"
+    ]
+   ]
+  ],
+  [
+   "mid",
+   [
+    [
+     "TB",
+     "app"
+    ],
+    [
+     "RL",
+     "db"
+    ],
+    [
+     "BT",
+     "api"
+    ]
+   ]
+  ]
+ ],
+ "maps": [
+  [
+   [
+    "app",
+    0,
+    0
+   ],
+   [
+    "mid",
+    0,
+    -1
+   ],
+   [
+    "db",
+    1,
+    -1
+   ],
+   [
+    "api",
+    0,
+    -2
+   ]
+  ]
+ ],
+ "groupAlignments": [],
+ "config": {
+  "iconSize": 80,
+  "padding": 40,
+  "fontSize": 16,
+  "randomize": false,
+  "nodeSeparation": 75,
+  "idealEdgeLengthMultiplier": 1.5,
+  "edgeElasticity": 0.45,
+  "numIter": 2500,
+  "seed": 1
+ }
+}

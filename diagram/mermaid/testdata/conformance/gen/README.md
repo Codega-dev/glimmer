@@ -280,3 +280,15 @@ differences:
   with nothing in it, and the header, the `end` and the lines of a nested block that repeats an id. The test names each
   pattern (`blockIgnorable`).
 
+## Architecture fixtures
+
+`../architecture/<corpus dir>/<file>.json` for the 89 files of `mermaid-12.4.1/architecture` and the 229 of `architecture-odd` (110 rejected by
+Mermaid: `{"ok": false, ...}`; two of them are not detected as an architecture diagram at all, and the error says so). They hold what the
+database keeps after parsing, as `getGroups`, `getServices`, `getJunctions`, `getEdges` and `getLayoutHints` give it (a missing icon, title or
+parent is `null`), the title and accessibility text, the options of the `architecture` configuration, and the three structures the database
+works out for the renderer from the edges (`getDataStructures`): `adj`, each node's links by pair of sides in the order Mermaid keeps them;
+`maps`, the spatial maps with their cells (id, x, y) in insertion order; and `groupAlignments`, how groups that edges join are aligned.
+`TestConformance_Architecture` holds the reader to the first set and `diagram.ArchSpatial` to the second. A text the database rejects holds its
+error, and the reader must have made a statement raw: the one the message names, for an error of the database. The test accepts one
+difference: Mermaid leaves a front matter `title:` out of this kind's database (its title is only that of a `title` statement), and the
+model keeps it as the document's title.

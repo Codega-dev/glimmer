@@ -1,0 +1,229 @@
+001.mmd	the keyword Mermaid detects but the grammar does not take
+002.mmd	the header with the keyword only
+003.mmd	the header with no line break after it
+004.mmd	blank lines and spaces before the header
+005.mmd	a title on the header line
+006.mmd	a statement on the header line
+007.mmd	a service and an edge both on the header line, the edge rejected
+008.mmd	a header followed by a comment
+009.mmd	two headers
+010.mmd	a header in capitals
+011.mmd	a header with a suffix
+012.mmd	a header and a colon
+013.mmd	text before the header
+014.mmd	ids that start with a side letter
+015.mmd	a one-letter id that is a side
+016.mmd	the same letters in lower case and later in an id
+017.mmd	ids that start with title or accTitle
+018.mmd	an id that starts with a keyword
+019.mmd	keywords as ids
+020.mmd	service as an id
+021.mmd	group as an id
+022.mmd	row as an id
+023.mmd	column as an id
+024.mmd	align as an id
+025.mmd	junction as an id
+026.mmd	digits first, dashes and underscores inside
+027.mmd	an id that ends in a dash
+028.mmd	an id that starts with a dash
+029.mmd	an id with two dashes in it (the arrow looks like one)
+030.mmd	an id that is not ASCII
+031.mmd	a very long id
+032.mmd	a plain title
+033.mmd	a title with spaces round it
+034.mmd	a title with two spaces inside
+035.mmd	double quoted title
+036.mmd	single quoted title
+037.mmd	quotes and a bracket inside
+038.mmd	escaped quotes
+039.mmd	a backslash that is not an escape
+040.mmd	an empty title
+041.mmd	a title of spaces
+042.mmd	a quoted title that is empty
+043.mmd	a title that is a quote only
+044.mmd	a title that starts with a quote and does not end with one
+045.mmd	a quote in the middle of a bare title
+046.mmd	an unterminated title
+047.mmd	a title with brackets nested
+048.mmd	a title that holds markup and entities
+049.mmd	a title that holds a percent comment mark
+050.mmd	a title that holds non-ASCII text
+051.mmd	a title on a group
+052.mmd	a quoted title on a group
+053.mmd	a title across two lines in quotes
+054.mmd	an icon and a title
+055.mmd	an icon from a pack
+056.mmd	an icon with a dash and a digit
+057.mmd	an empty icon
+058.mmd	an icon with a space
+059.mmd	an icon with a dot
+060.mmd	an icon after the title
+061.mmd	two icons
+062.mmd	an icon on a group
+063.mmd	an icon on a junction
+064.mmd	a title on a junction
+065.mmd	a space before the icon
+066.mmd	a space before the title
+067.mmd	icon text in double quotes
+068.mmd	icon text in single quotes
+069.mmd	icon text and a title
+070.mmd	icon text and a group
+071.mmd	icon text with escapes
+072.mmd	icon text across two lines
+073.mmd	icon text with a title in front of it
+074.mmd	icon text and an icon
+075.mmd	icon text on a group
+076.mmd	icon text with no closing quote
+077.mmd	empty icon text
+078.mmd	a service in a group declared later
+079.mmd	a service in a group that is not there
+080.mmd	a service in itself
+081.mmd	a service in a service
+082.mmd	a service in a junction
+083.mmd	a junction in a group
+084.mmd	a junction in a group declared later
+085.mmd	a group in a group
+086.mmd	a group in a group declared later
+087.mmd	a group in itself
+088.mmd	a group in a service
+089.mmd	groups four deep
+090.mmd	in with no parent
+091.mmd	in and a title the wrong way round
+092.mmd	the parent in brackets
+093.mmd	in written twice
+094.mmd	extra spaces round in
+095.mmd	a service id used twice
+096.mmd	a service and a group with one id
+097.mmd	a group and a service with one id, the group first
+098.mmd	a service and a junction with one id
+099.mmd	a junction first and a service after it
+100.mmd	two groups with one id
+101.mmd	ids that differ in case
+102.mmd	every pair of sides, in one diagram
+103.mmd	sides that bend
+104.mmd	the same side at both ends
+105.mmd	an arrow at the end
+106.mmd	an arrow at the start
+107.mmd	an arrow at both ends
+108.mmd	an edge with no spaces
+109.mmd	an edge with spaces round the colons
+110.mmd	an edge with a title
+111.mmd	an edge with a title and arrows
+112.mmd	an edge title with spaces and quotes
+113.mmd	an edge title that is empty
+114.mmd	an edge title of one space
+115.mmd	an edge title with spaces round the dashes
+116.mmd	an edge with one dash and no title
+117.mmd	an edge with three dashes
+118.mmd	an edge with a long arrow
+119.mmd	a side in lower case
+120.mmd	a side of two letters
+121.mmd	a side that is not a letter
+122.mmd	a missing side
+123.mmd	a missing colon
+124.mmd	an edge with text after it
+125.mmd	an edge across two lines
+126.mmd	an edge to an id that does not exist
+127.mmd	an edge from an id that does not exist
+128.mmd	an edge to a node declared later
+129.mmd	an edge before everything
+130.mmd	an edge from a group
+131.mmd	an edge to a group
+132.mmd	an edge from a node to itself
+133.mmd	an edge from a node to itself, one side
+134.mmd	the same edge twice
+135.mmd	an edge and its reverse
+136.mmd	two edges that leave one side of a node
+137.mmd	two edges between a pair of nodes on different sides
+138.mmd	a ring of four, which the sides cannot satisfy
+139.mmd	a ring that closes in the same cell
+140.mmd	two nodes in one cell
+141.mmd	two sets of nodes with no edge between them
+142.mmd	nodes with no edge at all
+143.mmd	a chain of twelve
+144.mmd	a grid of nine
+145.mmd	a star
+146.mmd	a group edge between two groups
+147.mmd	a group edge on one end
+148.mmd	a group edge inside one group
+149.mmd	a group edge at the right end inside one group
+150.mmd	a group edge on a node that has no group
+151.mmd	a group edge with a space before it
+152.mmd	a boundary written with a space inside
+153.mmd	a boundary on a junction
+154.mmd	a boundary with a title and arrows
+155.mmd	junctions that fan out
+156.mmd	a junction with no edge
+157.mmd	a junction in a group with edges
+158.mmd	a row of three
+159.mmd	a column of two
+160.mmd	a row and a column with the same members
+161.mmd	an alignment that holds a junction
+162.mmd	an alignment of one member
+163.mmd	an alignment of no member
+164.mmd	an alignment that repeats a member
+165.mmd	an alignment of an id that is not there
+166.mmd	an alignment of a group
+167.mmd	an alignment before its members
+168.mmd	an alignment of a direction that is not one
+169.mmd	an alignment with the members on the next line
+170.mmd	align with no space before the direction
+171.mmd	an alignment and an edge that disagree
+172.mmd	an alignment with a comment
+173.mmd	an alignment with a colon
+174.mmd	a grid of alignments
+175.mmd	a title
+176.mmd	a title with two spaces inside and round it
+177.mmd	a title with a comment mark in it
+178.mmd	a title of nothing
+179.mmd	a title with a colon
+180.mmd	a title twice
+181.mmd	a title after the services
+182.mmd	a title between services
+183.mmd	a title with a tab
+184.mmd	a title with markup
+185.mmd	accTitle
+186.mmd	accTitle with no colon
+187.mmd	accTitle with spaces before the colon
+188.mmd	accTitle with nothing
+189.mmd	accDescr on one line
+190.mmd	accDescr in braces
+191.mmd	accDescr in braces on one line
+192.mmd	accDescr with no space before the brace
+193.mmd	accDescr in braces and text after it
+194.mmd	accDescr in braces that never closes
+195.mmd	accDescr twice
+196.mmd	all three titles
+197.mmd	accDescr with a comment mark
+198.mmd	comment lines
+199.mmd	a comment after a statement
+200.mmd	a comment glued to a statement
+201.mmd	a directive between statements
+202.mmd	a directive on the header line
+203.mmd	options in front matter
+204.mmd	options in a directive
+205.mmd	options in both, the directive winning
+206.mmd	a title in front matter
+207.mmd	a title in both places
+208.mmd	front matter with a description
+209.mmd	a block between dashes in the middle
+210.mmd	a block between dashes right after the header
+211.mmd	a block between dashes with no closing line
+212.mmd	a block between dashes that shares a line
+213.mmd	a semicolon at the end of a statement
+214.mmd	two statements on one line
+215.mmd	a statement and an edge on one line
+216.mmd	a stray word
+217.mmd	a stray word with a colon
+218.mmd	tabs for indentation
+219.mmd	no indentation at all
+220.mmd	trailing spaces
+221.mmd	blank lines between statements
+222.mmd	a carriage return in the middle of a line
+223.mmd	statements in capitals
+224.mmd	a statement with a non-breaking space
+225.mmd	a service with every part
+226.mmd	the services in the other order than their groups
+227.mmd	a deep tree of groups with edges across
+228.mmd	three hundred services
+229.mmd	a long chain of edges
