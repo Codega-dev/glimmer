@@ -148,6 +148,8 @@ may change. A duplicate name panics at start-up.
 - [Sequence diagrams in the Mermaid codec](sequence.md): the sequence model (participants,
   boxes, nested fragments, messages with every arrow form), the reader and writer, and what
   Mermaid's database rejects.
+- [Sequence diagram layout](sequence-layout.md): the geometry a sequence diagram is drawn
+  from, how columns, frames and rows are placed, and where it differs from Mermaid.
 - [The entity relationship view](er-view.md): how an entity relationship diagram is
   drawn: entities as cards with aligned attribute columns, crow's-foot markers,
   identifying and non-identifying lines, subgraphs and colours.
