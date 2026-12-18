@@ -500,3 +500,87 @@ func TestFindHighlightAlignsWithGlyphs(t *testing.T) {
 		t.Errorf("find band starts at x=%d, want runeXOnLine start x=%d", minX, wantX)
 	}
 }
+
+// TestFindSeedStopsAtHardBreak: selecting "aa", a hard break, and "bb"
+// seeds the query with only "aa" — the single-line query field must not
+// inherit the '\n' that selectedText inserts for the break.
+func TestFindSeedStopsAtHardBreak(t *testing.T) {
+	withDispatcher(t)
+	runA := NewTextRunNode("aa")
+	hb := NewHardBreakNode()
+	runB := NewTextRunNode("bb")
+	e, _ := newHardBreakEditorRect(t, MarkdownFlavor{}, render.Rect{X: 0, Y: 0, W: 400, H: 200}, runA, hb, runB)
+	layoutEditor(e)
+	e.Selection = Range{
+		Anchor: Position{NodeID: runA.NodeID(), Offset: 0},
+		Focus:  Position{NodeID: runB.NodeID(), Offset: 2},
+	}
+	e.OpenFind()
+	if got := e.find.Query; got != "aa" {
+		t.Fatalf("query should be seeded with %q up to the hard break, got %q", "aa", got)
+	}
+	if got := e.find.queryInput.Text(); got != "aa" {
+		t.Fatalf("query TextInput should mirror the cut seed, got %q", got)
+	}
+}
+
+// TestFindSeedStopsAtBlockBoundary: selecting across two blocks seeds the
+// query with only the text before the block-boundary '\n'.
+func TestFindSeedStopsAtBlockBoundary(t *testing.T) {
+	withDispatcher(t)
+	e := NewEditorFromSource("e", "alpha\nbeta", PlainTextFlavor{})
+	defer e.Close()
+	layoutEditor(e)
+	blocks := e.Doc.Children()
+	startLeaf := LeavesInOrder(blocks[0])[0]
+	endLeaf := LeavesInOrder(blocks[1])[0]
+	e.Selection = Range{
+		Anchor: Position{NodeID: startLeaf.NodeID(), Offset: 0},
+		Focus:  Position{NodeID: endLeaf.NodeID(), Offset: 4},
+	}
+	e.OpenFind()
+	if got := e.find.Query; got != "alpha" {
+		t.Fatalf("query should be seeded with %q up to the block boundary, got %q", "alpha", got)
+	}
+	if got := e.find.queryInput.Text(); got != "alpha" {
+		t.Fatalf("query TextInput should mirror the cut seed, got %q", got)
+	}
+}
+
+// TestFindSeedStartingAtBreakIsEmpty: a selection whose text starts at a
+// hard break cuts to "" — the query starts empty and nothing is matched,
+// the same as a collapsed selection.
+func TestFindSeedStartingAtBreakIsEmpty(t *testing.T) {
+	withDispatcher(t)
+	hb := NewHardBreakNode()
+	runB := NewTextRunNode("bb")
+	e, _ := newHardBreakEditorRect(t, MarkdownFlavor{}, render.Rect{X: 0, Y: 0, W: 400, H: 200}, hb, runB)
+	layoutEditor(e)
+	e.Selection = Range{
+		Anchor: Position{NodeID: hb.NodeID(), Offset: 0},
+		Focus:  Position{NodeID: runB.NodeID(), Offset: 2},
+	}
+	e.OpenFind()
+	if got := e.find.Query; got != "" {
+		t.Fatalf("query should start empty when the seed starts at a break, got %q", got)
+	}
+	if len(e.find.Matches) != 0 {
+		t.Fatalf("an empty query should match nothing, got %d matches", len(e.find.Matches))
+	}
+}
+
+// TestFindNeverMatchesHardBreak: the query "\n" must not match the
+// HardBreakNode leaf whose text is '\n'.
+func TestFindNeverMatchesHardBreak(t *testing.T) {
+	withDispatcher(t)
+	runA := NewTextRunNode("aa")
+	hb := NewHardBreakNode()
+	runB := NewTextRunNode("bb")
+	e, _ := newHardBreakEditorRect(t, MarkdownFlavor{}, render.Rect{X: 0, Y: 0, W: 400, H: 200}, runA, hb, runB)
+	layoutEditor(e)
+	e.OpenFind()
+	e.findUpdateQuery("\n")
+	if len(e.find.Matches) != 0 {
+		t.Fatalf("query %q should not match a hard break, got %d matches", "\n", len(e.find.Matches))
+	}
+}

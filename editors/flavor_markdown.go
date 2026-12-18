@@ -225,12 +225,20 @@ func (MarkdownFlavor) Commands() []Command {
 // return false when the caret isn't in an indentable list item, so the key
 // falls through to default focus traversal outside lists rather than trapping
 // it in the editor.
+//
+// Shift+Enter inserts a hard break inside the current block. It refuses to
+// insert a break in H3-H6 headings (only setext H1/H2 can hold one) and on
+// atomic block embeds, where it declines so the key can reach the host. Only
+// Shift+Enter is bound — Ctrl+Enter, Alt+Enter and Ctrl+Shift+Enter stay
+// unbound. GlimmerDocFlavor, DocxFlavor and the read-only chat message body
+// (quietMarkdown) embed MarkdownFlavor and inherit this binding.
 func (MarkdownFlavor) Keymap() Keymap {
 	return Keymap{
 		{Key: core.KeyB, Mods: core.ModCtrl, Run: func(e *Editor) bool { e.ToggleMark("bold"); return true }},
 		{Key: core.KeyI, Mods: core.ModCtrl, Run: func(e *Editor) bool { e.ToggleMark("italic"); return true }},
 		{Key: core.KeyE, Mods: core.ModCtrl, Run: func(e *Editor) bool { e.ToggleMark("code"); return true }},
 		{Key: core.KeyX, Mods: core.ModCtrl | core.ModShift, Run: func(e *Editor) bool { e.ToggleMark("strike"); return true }},
+		{Key: core.KeyEnter, Mods: core.ModShift, Run: (*Editor).insertHardBreak},
 		{Key: core.KeyTab, Run: (*Editor).indentListItemAtCaret},
 		{Key: core.KeyTab, Mods: core.ModShift, Run: (*Editor).outdentListItemAtCaret},
 	}
