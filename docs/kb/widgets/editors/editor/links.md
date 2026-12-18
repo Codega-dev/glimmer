@@ -133,3 +133,21 @@ The target field's suggestions come from the same `LinkSource` the typing
 completion uses: each typed query asks `SuggestLinks(filter, n)` with n the
 dropdown's page size capped at 50, and the adapter's `Changes` publisher never
 fires because the host answers from memory.
+
+## Opening the dialog
+
+Two entries open the dialog, both bound to `OpenLinkDialog` on the current
+selection: the **Ctrl+K** chord (`MarkdownFlavor`'s Keymap, Ctrl only — Cmd+K
+follows when the Mac-keys Epic lands its Ctrl-or-Cmd modifier) and the
+markdown toolbar's **Link** button, an insert-group action sitting between
+Image and Table. Ctrl+K is always consumed — the event's `Handled` is set
+even when the dialog refuses — so K never types a character into the
+document.
+
+The toolbar button greys out exactly when `CanLink(Selection)` refuses the
+range: a table, image, checkbox or fence embed selected, a range across two
+blocks, a range holding an image, a caret in inline code, or a read-only
+editor. Ctrl+K on such a range does nothing but consume the key.
+
+Ctrl+click on an existing link while editing still follows it; opening the
+dialog and Ctrl+click are independent gestures.
