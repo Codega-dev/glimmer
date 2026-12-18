@@ -111,6 +111,10 @@ type Chart struct {
 	PointsPerPixel float64
 
 	// MaxDots is the sample count above which per-point markers are dropped.
+	// Markers are dropped for a second reason as well: samples sitting closer
+	// than three marker diameters (six times PointRadiusMult's pixels) read as
+	// a band of ink rather than as dots, so a dense series draws its line
+	// alone.
 	MaxDots int
 
 	// VariantName is the chart type in force — the name a host picked and
