@@ -210,10 +210,11 @@ var defaultEditorKeymap = Keymap{
 	// Undo/Redo report handled only when they actually moved history: an
 	// editor with nothing of its own to undo must let Ctrl+Z reach the host
 	// rather than eat it (same reason as the Ctrl+S binding below).
-	{Key: core.KeyZ, Mods: core.ModCtrl, Run: (*Editor).Undo},
-	{Key: core.KeyY, Mods: core.ModCtrl, Run: (*Editor).Redo},
-	{Key: core.KeyS, Mods: core.ModCtrl, Run: (*Editor).requestSave},
-	{Key: core.KeyA, Mods: core.ModCtrl, Run: func(e *Editor) bool {
+	{Key: core.KeyZ, Mods: core.ModPrimary, Run: (*Editor).Undo},
+	{Key: core.KeyY, Mods: core.ModPrimary, Run: (*Editor).Redo},
+	{Key: core.KeyZ, Mods: core.ModPrimary | core.ModShift, Run: (*Editor).Redo},
+	{Key: core.KeyS, Mods: core.ModPrimary, Run: (*Editor).requestSave},
+	{Key: core.KeyA, Mods: core.ModPrimary, Run: func(e *Editor) bool {
 		e.Selection = Range{
 			Anchor: FirstPosition(e.Doc),
 			Focus:  LastPosition(e.Doc),
@@ -221,7 +222,7 @@ var defaultEditorKeymap = Keymap{
 		e.Repaint()
 		return true
 	}},
-	{Key: core.KeyC, Mods: core.ModCtrl, Run: func(e *Editor) bool {
+	{Key: core.KeyC, Mods: core.ModPrimary, Run: func(e *Editor) bool {
 		// Use the flavor-aware serializer so embeds copy as their text
 		// form (e.g. ![alt](url)) instead of the U+FFFC placeholder.
 		if text := e.SelectedSerialized(); text != "" {
@@ -229,14 +230,14 @@ var defaultEditorKeymap = Keymap{
 		}
 		return true
 	}},
-	{Key: core.KeyX, Mods: core.ModCtrl, Run: func(e *Editor) bool {
+	{Key: core.KeyX, Mods: core.ModPrimary, Run: func(e *Editor) bool {
 		if text := e.SelectedSerialized(); text != "" && e.editable {
 			_ = clipboard.SetClipboard(text)
 			e.DeleteRange(e.Selection)
 		}
 		return true
 	}},
-	{Key: core.KeyV, Mods: core.ModCtrl, Run: func(e *Editor) bool {
+	{Key: core.KeyV, Mods: core.ModPrimary, Run: func(e *Editor) bool {
 		if !e.editable {
 			return true
 		}
@@ -261,7 +262,7 @@ var defaultEditorKeymap = Keymap{
 		e.endUndoGroup()
 		return true
 	}},
-	{Key: core.KeyPeriod, Mods: core.ModCtrl, Run: func(e *Editor) bool {
+	{Key: core.KeyPeriod, Mods: core.ModPrimary, Run: func(e *Editor) bool {
 		e.ShowQuickFixMenu()
 		return true
 	}},
@@ -291,3 +292,9 @@ func insertWithNewlines(e *Editor, text string) {
 func splitOnNewline(s string) []string {
 	return strings.Split(strings.ReplaceAll(s, "\r", ""), "\n")
 }
+
+// macEditorKeymap holds bindings that are active only on macOS. It is
+// consulted by key dispatch and ClaimsChord solely when
+// core.CurrentPlatform() == core.PlatformMac. It starts empty; the
+// mac-caret task fills it with Mac-only Ctrl chords.
+var macEditorKeymap = Keymap{}
