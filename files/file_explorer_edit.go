@@ -27,8 +27,10 @@ func (fe *FileExplorer) handleMouseDown(ev *core.MouseEvent) {
 	switch {
 	case ev.Modifiers.Has(core.ModShift) && fe.anchorRow >= 0:
 		fe.selectRange(fe.anchorRow, idx)
-	case ev.Modifiers.Has(core.ModCtrl):
-		// Ctrl+click toggles a single row in / out of the selection.
+	case ev.Modifiers.Primary():
+		// Primary+click (Cmd+click on macOS, Ctrl+click elsewhere) toggles a
+		// single row in / out of the selection. Plain Ctrl on macOS is left
+		// alone so it keeps the macOS text-editing keys.
 		fe.ToggleSelection(node)
 		fe.anchorRow = idx
 	default:
@@ -147,7 +149,7 @@ func (fe *FileExplorer) handleExplorerKey(ev *core.KeyEvent) bool {
 		}
 		ev.Handled = true
 		return true
-	case ev.Key == core.KeyA && ev.Modifiers.Has(core.ModCtrl):
+	case ev.Key == core.KeyA && ev.Modifiers.Primary():
 		fe.ClearSelection()
 		for _, n := range fe.VisibleNodes() {
 			fe.Select(n)
