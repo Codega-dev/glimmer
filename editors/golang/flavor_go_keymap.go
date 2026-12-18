@@ -21,8 +21,8 @@ func (GoFlavor) Keymap() editors.Keymap {
 		{Key: core.KeyTab, Run: goTabIndent},
 		{Key: core.KeyTab, Mods: core.ModShift, Run: goShiftTabOutdent},
 		{Key: core.KeyEnter, Run: goEnterAutoIndent},
-		{Key: core.KeySlash, Mods: core.ModCtrl, Run: goCommentToggle},
-		{Key: core.KeyF, Mods: core.ModCtrl | core.ModShift, Run: goFormat},
+		{Key: core.KeySlash, Mods: core.ModPrimary, Run: goCommentToggle},
+		{Key: core.KeyF, Mods: core.ModPrimary | core.ModShift, Run: goFormat},
 		{Key: core.KeyF12, Run: func(e *editors.Editor) bool { e.GotoDefinitionAt(e.Selection.Focus); return true }},
 
 		{Key: core.KeyJ, Mods: core.ModAlt, Run: func(e *editors.Editor) bool {
