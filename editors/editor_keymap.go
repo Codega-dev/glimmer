@@ -288,6 +288,27 @@ func (e *Editor) deleteForwardAtCaret() bool {
 	return true
 }
 
+// deleteBackTo deletes from target to the caret when target is an earlier
+// position in the caret's leaf, and falls back to Backspace's usual behaviour
+// otherwise (cross-block join or heading demotion). An active selection is
+// deleted whole, matching Backspace.
+func (e *Editor) deleteBackTo(target Position) bool {
+	if !e.Selection.IsCollapsed() {
+		e.DeleteRange(e.Selection)
+		e.blinkCounter = 0
+		e.Repaint()
+		return true
+	}
+	p := e.Selection.Focus
+	if target.NodeID == p.NodeID && target.Offset < p.Offset {
+		e.DeleteRange(Range{Anchor: target, Focus: p})
+		e.blinkCounter = 0
+		e.Repaint()
+		return true
+	}
+	return e.backspaceAtCaret()
+}
+
 // insertWithNewlines pastes text that may contain '\n', splitting blocks at
 // each newline. Mirrors how a user would type the text manually.
 func insertWithNewlines(e *Editor, text string) {
@@ -393,5 +414,17 @@ var macEditorKeymap = Keymap{
 		}
 		e.extendFocus(e.wordBoundary(e.Selection.Focus, true))
 		return true
+	}},
+	{Key: core.KeyBackspace, Mods: core.ModAlt, Run: func(e *Editor) bool {
+		if core.CurrentPlatform() != core.PlatformMac {
+			return false
+		}
+		return e.deleteBackTo(e.wordBoundary(e.Selection.Focus, false))
+	}},
+	{Key: core.KeyBackspace, Mods: core.ModMeta, Run: func(e *Editor) bool {
+		if core.CurrentPlatform() != core.PlatformMac {
+			return false
+		}
+		return e.deleteBackTo(e.lineBoundary(e.Selection.Focus, false))
 	}},
 }
