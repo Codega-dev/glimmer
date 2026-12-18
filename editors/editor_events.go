@@ -66,7 +66,7 @@ func (e *Editor) linkAtPoint(local render.Point) (string, bool) {
 // always in a read-only view, and while editing only when Ctrl/Cmd is held
 // (the modifier that follows the link rather than placing the caret).
 func (e *Editor) updateLinkCursor(local render.Point) {
-	follow := !e.editable || e.heldMods.Has(core.ModCtrl)
+	follow := !e.editable || e.heldMods.Primary()
 	if _, ok := e.linkAtPoint(local); ok && follow {
 		core.SetCursorShape(core.CursorShapePointer)
 		return
@@ -616,7 +616,7 @@ func (e *Editor) handleEditorMouseDown(ev *core.MouseEvent) {
 	// Ctrl+click on a symbol jumps to its declaration (same gesture as
 	// VS Code et al.). Falls through to a normal click when the flavor
 	// can't resolve the symbol.
-	if ev.Modifiers.Has(core.ModCtrl) {
+	if ev.Modifiers.Primary() {
 		if pos := e.caretFromPoint(local); !pos.IsZero() && e.gotoDefinitionAt(pos) {
 			ev.Handled = true
 			return
@@ -626,7 +626,7 @@ func (e *Editor) handleEditorMouseDown(ev *core.MouseEvent) {
 	// click navigates; while editing a click places the caret and only
 	// Ctrl/Cmd+click follows (so link text is still editable). Anchors
 	// scroll within the doc; everything else is published for the host.
-	if href, ok := e.linkAtPoint(local); ok && (!e.editable || ev.Modifiers.Has(core.ModCtrl)) {
+	if href, ok := e.linkAtPoint(local); ok && (!e.editable || ev.Modifiers.Primary()) {
 		e.activateLink(href)
 		ev.Handled = true
 		return
@@ -706,6 +706,11 @@ func (e *Editor) handleEditorMouseDown(ev *core.MouseEvent) {
 
 // applyKeymap dispatches an OnKeyDown event to flavor + default keymaps.
 func (e *Editor) applyKeymap(ev *core.KeyEvent) bool {
+	if core.CurrentPlatform() == core.PlatformMac {
+		if macEditorKeymap.Match(ev.Key, ev.Modifiers, e) {
+			return true
+		}
+	}
 	if e.Flavor != nil {
 		if e.Flavor.Keymap().Match(ev.Key, ev.Modifiers, e) {
 			return true

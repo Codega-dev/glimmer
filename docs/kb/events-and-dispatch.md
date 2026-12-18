@@ -183,6 +183,62 @@ Tab moves focus to the next `Focusable` widget in tree order, and Shift+Tab to t
 previous, both wrapping around — unless a widget consumes the Tab itself (a
 multi-line editor that wants Tab for indentation).
 
+## The primary modifier
+
+The platform's primary key is Cmd on macOS and Ctrl everywhere else, decided by
+`core.CurrentPlatform()`. On a Mac, Ctrl is left to macOS's own text keys. A
+binding names this key with `core.ModPrimary`, which is a binding-only bit:
+the dispatcher never sets it on an event, and an event is compared with a
+binding through `core.Modifiers.Matches`, never `Has(core.ModPrimary)`. Tests
+pin the platform with `core.SetPlatformForTest`; packages whose tests drive
+Ctrl chords pin `core.PlatformOther` in a `TestMain`.
+
+Cmd+Q, Cmd+W, Cmd+H, Cmd+M, Cmd+T and Cmd+N belong to macOS or the browser
+(quit, close window or tab, hide, minimise, new tab, new window), and
+Cmd+Space and Cmd+Tab belong to macOS. None of them reaches the page or the
+app, and no glimmer binding uses them.
+
+## Keyboard in the browser
+
+The browser's Ebiten keydown handler appends the event's `key` as a typed rune
+whenever it is one printable character, with no modifier check, so Ctrl+Z or
+Cmd+Z also delivers `z` through `AppendInputChars` after the key-down. The
+dispatcher therefore drops every rune of a frame whose modifiers hold
+`ModMeta`, or hold `ModCtrl` without `ModAlt`, before any reach
+`OnTextInput`; an Editor or TextInput would otherwise undo and then type `z`.
+AltGr on Windows (Ctrl+Alt) and Option on a Mac (Alt) type real characters and
+still deliver their runes, as do Shift and unmodified keys; on the desktop GLFW
+sends no character for a Cmd chord and a control character for a Ctrl chord,
+which every `OnTextInput` handler drops.
+
+macOS browsers send no keyup for a key released while Cmd is held, and Ebiten
+clears a key only on its keyup, so the key stays reported down and for the keys
+in `repeatableKeys` the repeat loop keeps sending `Repeat` key-downs after the
+user let go. The dispatcher records the non-modifier keys that go down in a
+frame whose modifiers hold `ModMeta`. On the first frame whose modifiers lack
+`ModMeta`, each recorded key that `IsKeyPressed` still reports down gets one
+`OnKeyUp`, bubbled from the key-start widget with that frame's modifiers, and
+moves to a released set that skips the repeat loop and suppresses the
+`OnKeyUp` at the source's eventual release, until the source reports the key
+released or just pressed again.
+
+The web build also lets a fixed list of browser shortcuts through: reload
+(Primary+R, Primary+Shift+R, F5), the address bar (Primary+L), zoom in
+(Primary+=, Primary+Shift+= and numpad +), zoom out (Primary+- and numpad -),
+zoom reset (Primary+0 and numpad 0), print (Primary+P), and the browser's find
+(Primary+F, Primary+G, Primary+Shift+G), where Primary is Cmd on a Mac and Ctrl
+elsewhere. Ebiten calls `preventDefault` on every key its canvas sees, so
+without this none of them would reach the browser while glimmer has focus. A
+listed chord passes only when nothing claims it: no widget on the focused
+widget's parent chain declares it through `core.ChordClaimer`, and no host
+action is bound to it. A chord holding Alt never passes, since AltGr arrives as
+Ctrl+Alt. Some chords never reach a page at all: Cmd+W, Cmd+T, Cmd+N and Cmd+Q
+on macOS, and Ctrl+W, Ctrl+T and Ctrl+N in Chrome, are taken by the browser or
+the OS first. Every other key, text input, Tab and the arrows included, stays
+with glimmer. Because a passed-through shortcut can move focus off the canvas
+and the keyup may never come, in the web build the four modifier keys are read
+from the browser's own event flags rather than Ebiten's key state.
+
 ## Action shortcuts
 
 `dispatch.SetActions(reg)` wires the registry's chords into the single
