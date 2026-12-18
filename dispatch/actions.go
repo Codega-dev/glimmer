@@ -20,6 +20,12 @@ func SetActions(reg *action.Registry) {
 	actionsReg = reg
 }
 
+// Actions returns the action registry SetActions installed, or nil when none
+// is installed.
+func Actions() *action.Registry {
+	return actionsReg
+}
+
 // fireActionKey offers ev to the action registry from the focused widget
 // (or root when nothing is focused) and marks it handled when it ran.
 // No-op false when no registry is set, the event is a repeat, or nothing
