@@ -83,7 +83,12 @@ type Dispatcher struct {
 	lastClicks   [3]clickRecord
 	pointer      touchPointer
 	touchPan     touchPanState
-	fling        flingState
+	longPress    longPressState
+	// longPressSuppressClick is set when a long-press fires and cleared by the
+	// next primary touchPress: the lift delivers OnMouseUp but no click or
+	// double-click and records no click for double-click pairing.
+	longPressSuppressClick bool
+	fling                  flingState
 	// metaHeldKeys holds non-modifier keys that went down while Meta was held;
 	// metaReleasedKeys holds keys already released on Meta's behalf. Browsers
 	// send no keyup for a key released while Cmd is held, so without this a
@@ -270,6 +275,24 @@ func (d *Dispatcher) DispatchFrame(root core.Widget) {
 		d.stepFling()
 	}
 
+	if pf.secondTouchDown {
+		d.tryStartPinch(root, &pf, mods, when)
+	}
+	if pf.pinchActive || pf.pinchSuppressed {
+		if pf.pinchEvent {
+			d.dispatchPinch(&pf, when)
+		}
+		if pf.pinchAllUp {
+			d.clearHover(pf.cursor, when, core.PointerTouch)
+			core.MarkFrameDirty()
+		}
+		d.dispatchWheel(cursor, when)
+		d.dispatchKeyboard(root, mods, when)
+		d.lastCursor = cursor
+		d.cursorValid = true
+		return
+	}
+
 	if pf.touchDriven {
 		touchDown := pf.touchPress
 		classifierFrame := false
@@ -287,6 +310,7 @@ func (d *Dispatcher) DispatchFrame(root core.Widget) {
 			d.stepTouchClassifier(root, &pf, mods, when)
 			classifierFrame = true
 		}
+		d.stepLongPress(root, &pf, touchDown, mods, when)
 		// Hover enters at the touch-down point (the touched widget gets
 		// OnHover Entered), but does not follow the finger while the
 		// classifier is holding or panning.
@@ -468,6 +492,9 @@ func (d *Dispatcher) handleMouseDown(root core.Widget, btn core.MouseButton, cur
 }
 
 func (d *Dispatcher) handleMouseDownKind(root core.Widget, btn core.MouseButton, cursor render.ScreenPoint, mods core.Modifiers, when time.Time, pointer core.PointerKind) {
+	if pointer == core.PointerTouch && btn == core.MouseButtonLeft {
+		d.longPress.pressDelivered = true
+	}
 	// Click-outside-dismiss: any open popups that don't contain the
 	// cursor get closed before the rest of the dispatch sees the click.
 	// We deliberately do NOT consume the click — it still routes to its
@@ -579,6 +606,13 @@ func (d *Dispatcher) handleMouseUpKind(root core.Widget, btn core.MouseButton, c
 				break
 			}
 		}
+	}
+
+	// A long-press consumed the gesture: its lift delivered OnMouseUp above
+	// (and a drop when a drag was active) but synthesizes no click or
+	// double-click and records nothing for double-click pairing.
+	if btn == core.MouseButtonLeft && pointer == core.PointerTouch && d.longPressSuppressClick {
+		return
 	}
 
 	// Pair press + release into a click, and deliver it to the widget the user
