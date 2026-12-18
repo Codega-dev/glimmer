@@ -1,0 +1,71 @@
+# Editor — Links
+
+Link editing on the editor document model. The link dialog, toolbar command and
+typed-link suggestions all call what this page describes.
+
+## The link model
+
+A link is a stretch of leaves carrying the string attrs `linkURL` and
+`linkTitle`. Only text runs and inline raw-HTML leaves (`EmbedNode` with
+`Kind() == "raw"`) can belong to a link. The span rule, shared by the writer's
+`linkStretch` and by `LinkSpanAt`, is the maximal stretch of consecutive
+linkable leaves with the same non-empty `linkURL` and the same `linkTitle`;
+empty text runs inside the stretch do not split it, and the stretch starts and
+ends on a leaf that actually carries the `linkURL`. Every reader treats
+`linkURL == ""` as no link.
+
+`LinkSpanAt(p)` returns the `LinkSpan` around `p`'s leaf — its target, title,
+plain text (text runs plus each raw leaf's payload) and leaf range — or false
+when that leaf has no non-empty `linkURL`.
+
+`CanLink(r)` is true exactly when the editor is editable, `r.Anchor` and
+`r.Focus` name leaves with the same parent, every leaf from the earlier to the
+later of the two in that parent's child order is a text run or a raw-HTML leaf,
+and none of them has the bool mark `code` true (for a collapsed range, the
+caret leaf). A selected table, image, checkbox or fence embed, a range across
+two blocks, a range holding an image, a caret in inline code and any range in a
+read-only editor are all refused.
+
+`SetLink(r, text, target)` returns false and changes nothing when `CanLink(r)`
+is false. Otherwise it trims `target` and percent-encodes each space as `%20`,
+`(` as `%28`, `)` as `%29`, `<` as `%3C` and `>` as `%3E`, because the
+canonical writer writes the destination bare. Then exactly one case applies:
+
+- **Empty target:** when `LinkSpanAt(r.Focus)` finds a span, it behaves as
+  `Unlink(r.Focus)`; otherwise it returns false.
+- **Collapsed caret inside a span (edit):** the working range is the span, the
+  old text is the span's text and the title kept is the span's title. Autolink
+  rule: when `text` equals the old text and either `span.Text == span.Target`
+  or `span.Target == "mailto:"+span.Text`, the new text becomes the new target
+  with a leading `mailto:` removed, so `<https://a.test>` retargeted to
+  `https://b.test` stays `<https://b.test>` and `<x@a.test>` retargeted to
+  `mailto:y@b.test` becomes `<y@b.test>`.
+- **Collapsed caret outside any span (insert):** insert a new `TextRunNode` at
+  the caret, splitting the text caret leaf when the caret is inside it. Its
+  text is `text`, or the target with a leading `mailto:` removed when `text` is
+  empty. Its attrs are the caret leaf's `bold`, `italic`, `strike` and
+  `underline` when true, plus `linkURL`.
+- **Non-collapsed range:** the working range is `r` in document order, the old
+  text is its plain text (selected runes of text runs plus raw leaves' data),
+  and the title kept is the leaves' shared `linkTitle` when every leaf in the
+  range has the same non-empty `linkURL` and the same non-empty `linkTitle`,
+  else empty.
+
+For an edit or a non-collapsed range, empty `text` means the old text, so a
+link never ends up with no text. The leaves are split at the two range ends the
+way `ApplyMark` splits, keeping every attr. When the new text equals the old
+text, `linkURL` is set to the target and `linkTitle` to the kept title on every
+leaf of the working range with `OpSetAttr`. When the text differs, the working
+range's leaves are removed and one `TextRunNode` is inserted carrying the first
+text run's true `bold`/`italic`/`strike`/`underline` attrs, `linkURL`, and
+`linkTitle` when the kept title is non-empty. Leaves outside the range keep
+their old link, so selecting part of an existing link retargets only that
+part. The selection ends collapsed after the linked text, and `SetLink`
+returns true.
+
+`Unlink(p)` returns false on a read-only editor or when `LinkSpanAt(p)` finds
+nothing. Otherwise it sets `linkURL` and `linkTitle` to `""` with `OpSetAttr`
+on every leaf of the span, keeping text and marks, and returns true.
+
+Each of `SetLink` and `Unlink` runs inside one `beginUndoGroup`/`endUndoGroup`,
+so one `Undo` reverses the whole gesture as a single step.
