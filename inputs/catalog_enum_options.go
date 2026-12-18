@@ -216,6 +216,7 @@ var (
 		{Value: LayoutHorizontal, Label: "Horizontal"},
 		{Value: LayoutGrid, Label: "Grid"},
 		{Value: LayoutWrap, Label: "Wrap"},
+		{Value: LayoutStack, Label: "Stack"},
 	}
 	// overflowOptions are the CSS-style modes Tree and Discussion offer for
 	// their own Overflow fields; they do not resolve OverflowDefault, so it is
