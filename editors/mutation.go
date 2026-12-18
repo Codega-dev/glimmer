@@ -906,137 +906,422 @@ func (e *Editor) ReplaceRange(r Range, newText string) {
 
 // ApplyMark sets the boolean mark on every leaf inside r, splitting leaves
 // at the range boundaries when needed so the mark only covers the
-// selected runes. Single-leaf only (cross-leaf application needs a
-// selection-spanning pass first).
+// selected runes. A collapsed caret queues a stored mark for the next
+// typed run (unchanged). A range whose ends name different leaves is
+// applied across every leaf in between, in one undo group.
 func (e *Editor) ApplyMark(r Range, mark string, value bool) {
 	if !e.editable {
 		return
 	}
-	if r.IsCollapsed() || r.Anchor.NodeID != r.Focus.NodeID {
-		// Collapsed caret: queue a stored mark for the next typed run
-		// instead of mutating the entire caret leaf. The old behaviour
-		// (OpSetAttr on the whole leaf) bolded everything you'd already
-		// typed in the leaf — including text the user never selected.
-		// Stored marks consume on the next InsertText at the same
-		// position; arrow-key moves invalidate them via the position
-		// check in takeStoredMarks.
-		if r.IsCollapsed() {
-			leaf := FindNode(e.Doc, r.Focus.NodeID)
-			if leaf == nil {
-				return
+	if r.IsCollapsed() {
+		leaf := FindNode(e.Doc, r.Focus.NodeID)
+		if leaf == nil {
+			return
+		}
+		leafVal, _ := leaf.Attr(mark).(bool)
+		if e.storedMarks == nil {
+			e.storedMarks = map[string]bool{}
+		}
+		if value == leafVal {
+			delete(e.storedMarks, mark)
+		} else {
+			e.storedMarks[mark] = value
+		}
+		e.storedMarksAt = r.Focus
+		return
+	}
+	if r.Anchor.NodeID == r.Focus.NodeID {
+		if e.Suggesting {
+			s, e2 := e.stampSuggestionRange(r, suggestIns)
+			r = Range{Anchor: s, Focus: e2}
+		}
+		leaf := FindNode(e.Doc, r.Anchor.NodeID)
+		if leaf == nil {
+			return
+		}
+		parent, idx := FindParent(e.Doc, leaf.NodeID())
+		if parent == nil {
+			return
+		}
+		a, b := r.Anchor.Offset, r.Focus.Offset
+		if a > b {
+			a, b = b, a
+		}
+		runes := []rune(leaf.Text())
+		if a < 0 {
+			a = 0
+		}
+		if b > len(runes) {
+			b = len(runes)
+		}
+		leftText := string(runes[:a])
+		midText := string(runes[a:b])
+		rightText := string(runes[b:])
+
+		makeRun := func(text string, override map[string]bool) Node {
+			n := &TextRunNode{BaseNode: BaseNode{id: nextNodeID(), leaf: true, text: text}}
+			if leaf.Attrs() != nil {
+				for k, v := range leaf.Attrs() {
+					n.SetAttr(k, v)
+				}
 			}
-			leafVal, _ := leaf.Attr(mark).(bool)
-			if e.storedMarks == nil {
-				e.storedMarks = map[string]bool{}
+			for k, v := range override {
+				n.SetAttr(k, v)
 			}
-			if value == leafVal {
-				// Toggle-off back to the leaf's own state — no override
-				// needed; drop the entry rather than carrying a no-op.
-				delete(e.storedMarks, mark)
-			} else {
-				e.storedMarks[mark] = value
+			return n
+		}
+
+		removeOp := &OpRemoveNode{
+			NodeID:   leaf.NodeID(),
+			AuthorID: e.Author,
+			Stamp:    nextLamportTS(),
+		}
+		if err := e.applyOp(removeOp); err != nil {
+			return
+		}
+		insertAt := idx
+		if leftText != "" {
+			left := makeRun(leftText, nil)
+			insOp := &OpInsertNode{
+				ParentID: parent.NodeID(),
+				Index:    insertAt,
+				Inserted: left,
+				AuthorID: e.Author,
+				Stamp:    nextLamportTS(),
 			}
-			e.storedMarksAt = r.Focus
+			if err := e.applyOp(insOp); err == nil {
+				insertAt++
+			}
+		}
+		mid := makeRun(midText, map[string]bool{mark: value})
+		insMid := &OpInsertNode{
+			ParentID: parent.NodeID(),
+			Index:    insertAt,
+			Inserted: mid,
+			AuthorID: e.Author,
+			Stamp:    nextLamportTS(),
+		}
+		_ = e.applyOp(insMid)
+		insertAt++
+		if rightText != "" {
+			right := makeRun(rightText, nil)
+			insR := &OpInsertNode{
+				ParentID: parent.NodeID(),
+				Index:    insertAt,
+				Inserted: right,
+				AuthorID: e.Author,
+				Stamp:    nextLamportTS(),
+			}
+			_ = e.applyOp(insR)
+		}
+		e.Selection = Range{
+			Anchor: Position{NodeID: mid.NodeID(), Offset: 0},
+			Focus:  Position{NodeID: mid.NodeID(), Offset: len([]rune(midText))},
 		}
 		return
 	}
-	// Suggesting mode records formatting as a suggestion too: stamp first
-	// (splitting retires leaf IDs), then mark the mapped range. The mark
-	// splitter preserves attrs, so the suggestion survives underneath.
+
+	if markRangeAlreadyHas(e.Doc, r, mark, value) {
+		return
+	}
+
 	if e.Suggesting {
 		s, e2 := e.stampSuggestionRange(r, suggestIns)
 		r = Range{Anchor: s, Focus: e2}
 	}
-	// Intra-leaf: split the leaf into up to 3 sub-runs (left unmodified,
-	// middle with mark, right unmodified) and set the mark on the middle.
-	leaf := FindNode(e.Doc, r.Anchor.NodeID)
-	if leaf == nil {
-		return
-	}
-	parent, idx := FindParent(e.Doc, leaf.NodeID())
-	if parent == nil {
-		return
-	}
-	a, b := r.Anchor.Offset, r.Focus.Offset
-	if a > b {
-		a, b = b, a
-	}
-	runes := []rune(leaf.Text())
-	if a < 0 {
-		a = 0
-	}
-	if b > len(runes) {
-		b = len(runes)
-	}
-	leftText := string(runes[:a])
-	midText := string(runes[a:b])
-	rightText := string(runes[b:])
 
-	// Build the new sub-runs preserving the existing leaf's attrs.
-	makeRun := func(text string, override map[string]bool) Node {
-		n := &TextRunNode{BaseNode: BaseNode{id: nextNodeID(), leaf: true, text: text}}
-		if leaf.Attrs() != nil {
-			for k, v := range leaf.Attrs() {
-				n.SetAttr(k, v)
+	grouped := false
+	ensureGroup := func() {
+		if !grouped {
+			e.beginUndoGroup()
+			grouped = true
+		}
+	}
+	defer func() {
+		if grouped {
+			e.endUndoGroup()
+		}
+	}()
+
+	rawStart, rawEnd := r.Start(e.Doc), r.End(e.Doc)
+	normalizeEndpoint := func(p Position) Position {
+		leaf := FindNode(e.Doc, p.NodeID)
+		if leaf == nil || !isAtomicInlineLeaf(leaf) {
+			return p
+		}
+		before := p.Offset <= 0
+		if pos, ok := adjacentTextRunPos(e.Doc, leaf, before); ok {
+			return pos
+		}
+		ensureGroup()
+		if pos, ok := e.insertEmptyTextRunBeside(leaf.NodeID(), before, false); ok {
+			return pos
+		}
+		return p
+	}
+	start := normalizeEndpoint(rawStart)
+	end := normalizeEndpoint(rawEnd)
+	r = Range{Anchor: start, Focus: end}
+	if r.IsCollapsed() {
+		e.Selection = collapsedSelection(start)
+		return
+	}
+	startPos := r.Start(e.Doc)
+	endPos := r.End(e.Doc)
+
+	isRawMark := mark == "bold" || mark == "italic" || mark == "strike"
+
+	firstMarkedID := ""
+	lastMarkedID := ""
+	lastMarkedLen := 0
+	recordMarked := func(id string, n int) {
+		if firstMarkedID == "" {
+			firstMarkedID = id
+		}
+		lastMarkedID = id
+		lastMarkedLen = n
+	}
+
+	inRange := false
+	for _, leaf := range LeavesInOrder(e.Doc) {
+		id := leaf.NodeID()
+		isStart := id == startPos.NodeID
+		isEnd := id == endPos.NodeID
+		if isStart {
+			inRange = true
+		}
+
+		var a, b int
+		hasRange := false
+		if _, ok := leaf.(*TextRunNode); ok {
+			n := leaf.RuneCount()
+			if isStart && isEnd {
+				a, b = startPos.Offset, endPos.Offset
+				if a > b {
+					a, b = b, a
+				}
+				hasRange = true
+			} else if isStart {
+				a, b = startPos.Offset, n
+				hasRange = true
+			} else if isEnd {
+				a, b = 0, endPos.Offset
+				hasRange = true
+			} else if inRange {
+				a, b = 0, n
+				hasRange = true
+			}
+		} else if emb, ok := leaf.(*EmbedNode); ok && emb.Kind() == "raw" {
+			n := emb.RuneCount()
+			if isStart && isEnd {
+				a, b = startPos.Offset, endPos.Offset
+				if a > b {
+					a, b = b, a
+				}
+				hasRange = true
+			} else if isStart {
+				a, b = startPos.Offset, n
+				hasRange = true
+			} else if isEnd {
+				a, b = 0, endPos.Offset
+				hasRange = true
+			} else if inRange {
+				a, b = 0, n
+				hasRange = true
 			}
 		}
-		for k, v := range override {
-			n.SetAttr(k, v)
+
+		if hasRange {
+			n := leaf.RuneCount()
+			if a < 0 {
+				a = 0
+			}
+			if b > n {
+				b = n
+			}
+			if b > a {
+				if tr, ok := leaf.(*TextRunNode); ok {
+					if isStart || isEnd {
+						runes := []rune(tr.Text())
+						leftText := string(runes[:a])
+						midText := string(runes[a:b])
+						rightText := string(runes[b:])
+						if midText != "" {
+							parent, idx := FindParent(e.Doc, tr.NodeID())
+							if parent != nil {
+								ensureGroup()
+								removeOp := &OpRemoveNode{
+									NodeID:   tr.NodeID(),
+									AuthorID: e.Author,
+									Stamp:    nextLamportTS(),
+								}
+								if err := e.applyOp(removeOp); err == nil {
+									insertAt := idx
+									if leftText != "" {
+										left := makeTextRun(leftText, tr)
+										ins := &OpInsertNode{
+											ParentID: parent.NodeID(),
+											Index:    insertAt,
+											Inserted: left,
+											AuthorID: e.Author,
+											Stamp:    nextLamportTS(),
+										}
+										if err := e.applyOp(ins); err == nil {
+											insertAt++
+										}
+									}
+									mid := makeTextRun(midText, tr)
+									mid.SetAttr(mark, value)
+									insMid := &OpInsertNode{
+										ParentID: parent.NodeID(),
+										Index:    insertAt,
+										Inserted: mid,
+										AuthorID: e.Author,
+										Stamp:    nextLamportTS(),
+									}
+									if err := e.applyOp(insMid); err == nil {
+										insertAt++
+									}
+									recordMarked(mid.NodeID(), len([]rune(midText)))
+									if rightText != "" {
+										right := makeTextRun(rightText, tr)
+										insR := &OpInsertNode{
+											ParentID: parent.NodeID(),
+											Index:    insertAt,
+											Inserted: right,
+											AuthorID: e.Author,
+											Stamp:    nextLamportTS(),
+										}
+										_ = e.applyOp(insR)
+									}
+								}
+							}
+						}
+					} else {
+						ensureGroup()
+						_ = e.applyOp(&OpSetAttr{
+							NodeID: tr.NodeID(),
+							Key:    mark,
+							Value:  value,
+						})
+						recordMarked(tr.NodeID(), tr.RuneCount())
+					}
+				} else if emb, ok := leaf.(*EmbedNode); ok && emb.Kind() == "raw" && isRawMark {
+					ensureGroup()
+					_ = e.applyOp(&OpSetAttr{
+						NodeID: emb.NodeID(),
+						Key:    mark,
+						Value:  value,
+					})
+				}
+			}
 		}
-		return n
+
+		if isEnd {
+			break
+		}
 	}
 
-	// Replace the existing leaf with the (up to) three new ones via Ops
-	// so undo and collab handle it.
-	// Step 1: remove the original leaf.
-	removeOp := &OpRemoveNode{
-		NodeID:   leaf.NodeID(),
-		AuthorID: e.Author,
-		Stamp:    nextLamportTS(),
-	}
-	if err := e.applyOp(removeOp); err != nil {
-		return
-	}
-	insertAt := idx
-	if leftText != "" {
-		left := makeRun(leftText, nil)
-		insOp := &OpInsertNode{
-			ParentID: parent.NodeID(),
-			Index:    insertAt,
-			Inserted: left,
-			AuthorID: e.Author,
-			Stamp:    nextLamportTS(),
+	if firstMarkedID != "" {
+		e.Selection = Range{
+			Anchor: Position{NodeID: firstMarkedID, Offset: 0},
+			Focus:  Position{NodeID: lastMarkedID, Offset: lastMarkedLen},
 		}
-		if err := e.applyOp(insOp); err == nil {
-			insertAt++
+	} else {
+		e.Selection = Range{Anchor: startPos, Focus: startPos}
+	}
+}
+
+func makeTextRun(text string, src *TextRunNode) Node {
+	n := &TextRunNode{BaseNode: BaseNode{id: nextNodeID(), leaf: true, text: text}}
+	if src.Attrs() != nil {
+		for k, v := range src.Attrs() {
+			n.SetAttr(k, v)
 		}
 	}
-	mid := makeRun(midText, map[string]bool{mark: value})
-	insMid := &OpInsertNode{
-		ParentID: parent.NodeID(),
-		Index:    insertAt,
-		Inserted: mid,
-		AuthorID: e.Author,
-		Stamp:    nextLamportTS(),
-	}
-	_ = e.applyOp(insMid)
-	insertAt++
-	if rightText != "" {
-		right := makeRun(rightText, nil)
-		insR := &OpInsertNode{
-			ParentID: parent.NodeID(),
-			Index:    insertAt,
-			Inserted: right,
-			AuthorID: e.Author,
-			Stamp:    nextLamportTS(),
+	return n
+}
+
+func markRangeAlreadyHas(doc Node, r Range, mark string, value bool) bool {
+	start := r.Start(doc)
+	end := r.End(doc)
+	inRange := false
+	isRawMark := mark == "bold" || mark == "italic" || mark == "strike"
+	for _, leaf := range LeavesInOrder(doc) {
+		id := leaf.NodeID()
+		isStart := id == start.NodeID
+		isEnd := id == end.NodeID
+		if isStart {
+			inRange = true
 		}
-		_ = e.applyOp(insR)
+		var a, b int
+		hasRange := false
+		if isTextRun(leaf) {
+			n := leaf.RuneCount()
+			if isStart && isEnd {
+				a, b = start.Offset, end.Offset
+				if a > b {
+					a, b = b, a
+				}
+				hasRange = true
+			} else if isStart {
+				a, b = start.Offset, n
+				hasRange = true
+			} else if isEnd {
+				a, b = 0, end.Offset
+				hasRange = true
+			} else if inRange {
+				a, b = 0, n
+				hasRange = true
+			}
+		} else if emb, ok := leaf.(*EmbedNode); ok && emb.Kind() == "raw" && isRawMark {
+			n := emb.RuneCount()
+			if isStart && isEnd {
+				a, b = start.Offset, end.Offset
+				if a > b {
+					a, b = b, a
+				}
+				hasRange = true
+			} else if isStart {
+				a, b = start.Offset, n
+				hasRange = true
+			} else if isEnd {
+				a, b = 0, end.Offset
+				hasRange = true
+			} else if inRange {
+				a, b = 0, n
+				hasRange = true
+			}
+		}
+		if hasRange {
+			n := leaf.RuneCount()
+			if a < 0 {
+				a = 0
+			}
+			if b > n {
+				b = n
+			}
+			if b > a {
+				if isTextRun(leaf) {
+					if leaf.RuneCount() > 0 {
+						v, _ := leaf.Attr(mark).(bool)
+						if v != value {
+							return false
+						}
+					}
+				} else {
+					v, _ := leaf.Attr(mark).(bool)
+					if v != value {
+						return false
+					}
+				}
+			}
+		}
+		if isEnd {
+			break
+		}
 	}
-	// Caret at start of the middle run for predictable typing behavior.
-	e.Selection = Range{
-		Anchor: Position{NodeID: mid.NodeID(), Offset: 0},
-		Focus:  Position{NodeID: mid.NodeID(), Offset: len([]rune(midText))},
-	}
+	return true
 }
 
 // ToggleMark flips the boolean mark on the current selection (or the
