@@ -21,7 +21,7 @@ func TestLinkDialogIsRegistered(t *testing.T) {
 	if got, want := w.Qualifier, "editors"; got != want {
 		t.Errorf("Qualifier = %q, want %q", got, want)
 	}
-	if got, want := w.Category, "dialogs"; got != want {
+	if got, want := w.Category, "inputs"; got != want {
 		t.Errorf("Category = %q, want %q", got, want)
 	}
 	if !w.Overlay {
