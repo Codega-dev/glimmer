@@ -28,12 +28,15 @@ func touchSlopPx() int {
 
 // touchPointer holds the dispatcher's touch-pointer state: the previous
 // frame's touch set, the primary touch, its last position, the mouse position
-// at touch start, and the mouse buttons whose presses must be ignored.
+// at touch start, the mouse buttons whose presses must be ignored, and
+// whether hover is lost.
 //
 // **invariant:** primaryDown is true only while primaryID names the primary
 // touch; ignored holds every non-primary touch for its whole life, never
 // outliving the touch it names; ignoredBtns holds only mouse buttons whose
-// press was suppressed and clears on that button's release.
+// press was suppressed and clears on that button's release; hoverLost is
+// true from the frame touchPress is set until the frame mouseReacquired is
+// set.
 type touchPointer struct {
 	prev            map[int]bool
 	ignored         map[int]bool
@@ -42,7 +45,9 @@ type touchPointer struct {
 	lastPos         render.ScreenPoint
 	mouseAtStart    render.ScreenPoint
 	mousePosIgnored bool
+	hoverLost       bool
 	ignoredBtns     [3]bool
+	pinch           pinchState
 }
 
 // pointerFrame is one frame's resolved pointer state, the bridge between the
@@ -57,12 +62,24 @@ type pointerFrame struct {
 	touchMove       bool
 	touchRelease    bool
 	touchCancel     bool
+	otherTouchDown  bool
 	releasePos      render.ScreenPoint
 	mouseReacquired bool
 	suppressMouse   bool
 	mouseDownMask   core.MouseButtonMask
 	mouseUpMask     core.MouseButtonMask
 	droppedReleases core.MouseButtonMask
+
+	secondTouchDown bool
+	secondTouchID   int
+	secondTouchPos  render.ScreenPoint
+	pinchActive     bool
+	pinchSuppressed bool
+	pinchEvent      bool
+	pinchCenter     render.ScreenPoint
+	pinchScale      float64
+	pinchPan        render.Point
+	pinchAllUp      bool
 }
 
 // resolveFrame advances the touch-pointer state for one frame and returns the
@@ -75,6 +92,7 @@ func (p *touchPointer) resolveFrame(rawMouse render.ScreenPoint, touches []core.
 	if p.ignored == nil {
 		p.ignored = map[int]bool{}
 	}
+	wasSuppressing := p.pinch.suppressing
 
 	cur := make(map[int]core.Touch, len(touches))
 	ids := make([]int, 0, len(touches))
@@ -140,7 +158,7 @@ func (p *touchPointer) resolveFrame(rawMouse render.ScreenPoint, touches []core.
 	}
 	mouseHeld := rawDown[0] || rawDown[1] || rawDown[2]
 	if len(newIDs) > 0 {
-		if !existingDown && !p.primaryDown && !mouseHeld {
+		if !existingDown && !p.primaryDown && !mouseHeld && !p.pinch.active && !wasSuppressing {
 			pid := newIDs[0]
 			t := cur[pid]
 			p.primaryID = pid
@@ -148,15 +166,32 @@ func (p *touchPointer) resolveFrame(rawMouse render.ScreenPoint, touches []core.
 			p.lastPos = render.ScreenPoint{X: t.X, Y: t.Y}
 			p.mouseAtStart = rawMouse
 			p.mousePosIgnored = false
+			if !p.hoverLost {
+				p.hoverLost = true
+				core.MarkFrameDirty()
+			}
 			pf.touchPress = true
 			pf.touchDriven = true
 			pf.kind = core.PointerTouch
 			for _, id := range newIDs[1:] {
 				p.ignored[id] = true
+				pf.otherTouchDown = true
 			}
 		} else {
 			for _, id := range newIDs {
 				p.ignored[id] = true
+				if p.primaryDown {
+					pf.otherTouchDown = true
+				}
+			}
+			// Exactly one other touch went down while the primary is down:
+			// a candidate second finger for a pinch.
+			if p.primaryDown && len(newIDs) == 1 && !p.pinch.active && !wasSuppressing {
+				id := newIDs[0]
+				t := cur[id]
+				pf.secondTouchDown = true
+				pf.secondTouchID = id
+				pf.secondTouchPos = render.ScreenPoint{X: t.X, Y: t.Y}
 			}
 		}
 	}
@@ -180,15 +215,21 @@ func (p *touchPointer) resolveFrame(rawMouse render.ScreenPoint, touches []core.
 
 	// After a lift or cancel the pointer is gone until the mouse moves away
 	// from where it sat when the touch began.
-	if pf.touchRelease && !p.primaryDown {
+	primaryReleased := pf.touchRelease
+	if primaryReleased && !p.primaryDown {
 		p.mousePosIgnored = true
 	}
+	p.resolvePinch(cur, &pf)
 
 	// 4. Resolve mouse-driven or pointer-gone frames.
 	if !pf.touchDriven {
 		if p.mousePosIgnored && rawMouse != p.mouseAtStart {
 			p.mousePosIgnored = false
 			pf.mouseReacquired = true
+			if p.hoverLost {
+				p.hoverLost = false
+				core.MarkFrameDirty()
+			}
 		}
 		if p.mousePosIgnored {
 			pf.present = false
@@ -258,6 +299,24 @@ func (d *Dispatcher) PointerPosition() (int, int) {
 	return mx, my
 }
 
+// HoverAvailable reports whether the last pointer this dispatcher saw can
+// hover: false from the frame a touch becomes primary until the mouse
+// position moves away from its touch-start value. See core.HoverAvailable.
+func (d *Dispatcher) HoverAvailable() bool {
+	if d == nil {
+		return true
+	}
+	return !d.pointer.hoverLost
+}
+
+// init routes core.HoverAvailable through the active dispatcher rather than a
+// package global, so a test that installs a fresh one starts with hover
+// available and leaves no state behind; with no dispatcher active the answer
+// is true.
+func init() {
+	core.HoverReporter = func() bool { return ActiveDispatcher().HoverAvailable() }
+}
+
 // handleTouchCancel ends a primary touch the browser cancelled: releases a
 // captured press without synthesizing a click, aborts an active drag instead
 // of dropping it, finishes an active resize, and never records the press for
@@ -294,7 +353,7 @@ func (d *Dispatcher) handleTouchCancel(root core.Widget, cursor render.ScreenPoi
 		}
 	}
 	if releaseTarget != nil {
-		ev := &core.MouseEvent{ID: core.NextEventID(), Pos: render.Point(cursor), ScreenPos: render.Point(cursor), Button: btn, Modifiers: mods, Pointer: core.PointerTouch, When: when}
+		ev := &core.MouseEvent{ID: core.NextEventID(), Pos: render.Point(cursor), ScreenPos: render.Point(cursor), Button: btn, Modifiers: mods, Pointer: core.PointerTouch, Canceled: true, When: when}
 		for w := releaseTarget; w != nil; w = w.Parent() {
 			if cb := w.Base().OnMouseUp; cb != nil {
 				ev.Pos = cursorInWidgetSpace(w, cursor)

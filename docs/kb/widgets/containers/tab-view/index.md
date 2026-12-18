@@ -14,9 +14,13 @@ hover or selection: tab widths, close-button bounds and hit regions stay
 fixed, so no tab shifts under the pointer. The slot shows only where it is
 used: the active tab always shows its × (its reserved slot is never
 empty), a tab shows one while the pointer hovers either half of it, and a
-visible badge claims the slot. The label button spans the whole tab at
+visible badge claims the slot. A pointer that cannot hover — a finger on a
+touch screen — has no hover to reveal the × with, so every closable tab
+shows its × there instead; where a tab also has a badge, the × wins the
+slot, exactly as on hover. The label button spans the whole tab at
 rest, so its text centres on the tab; on the active or hovered tab — or one
-whose badge claims the slot — it ends before the slot instead.
+whose badge claims the slot, or any closable tab without hover — it ends
+before the slot instead.
 
 ## Strip menu
 

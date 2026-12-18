@@ -678,10 +678,12 @@ func (tt *Tree) drawRowRange(rowsTarget canvas.Surface, ds treeDrawState, firstR
 				}
 			}
 		}
-		// Trailing "✕" delete button on the hovered row when Deletable —
-		// drawn over the cells so a wide last-column cell doesn't hide it.
-		// Under ActionsRevealOnHover it is part of the floating group instead.
-		if tt.ActionsReveal == ActionsRevealAlways && tt.Deletable && node == tt.hot && !node.IsSubheader && !node.NoDelete {
+		// Trailing trash delete button on the row that shows it (rowShowsTrash:
+		// the hovered row, or a selected row when hover is unavailable) when
+		// Deletable — drawn over the cells so a wide last-column cell doesn't
+		// hide it. Under ActionsRevealOnHover it is part of the floating group
+		// instead.
+		if tt.rowShowsTrash(row) {
 			tt.deleteBtnFor(node).Draw(rowsTarget)
 		}
 		if len(actions) > 0 {
