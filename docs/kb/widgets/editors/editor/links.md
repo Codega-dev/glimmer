@@ -69,3 +69,25 @@ on every leaf of the span, keeping text and marks, and returns true.
 
 Each of `SetLink` and `Unlink` runs inside one `beginUndoGroup`/`endUndoGroup`,
 so one `Undo` reverses the whole gesture as a single step.
+
+## Suggestions while typing
+
+When the caret sits at the end of a typed markdown link prefix `[text](query`
+in a plain text run — no `code` mark and no existing `linkURL` — and the
+flavor's `Links` is non-nil, `MarkdownFlavor` asks that `LinkSource` for
+suggestions as the user types. An empty query right after `](` is a valid
+trigger: the popup opens immediately, with no two-rune minimum and no
+identifier completion on markdown text (`hello wor` suggests nothing). The
+editor passes the destination typed so far and a limit of 20;
+`SuggestLinks` returns at most that many entries, in show order, as
+`LinkSuggestion{Target, Title}` — `Target` is the popup label and insert
+text, `Title` its detail. The source runs on the UI goroutine and answers
+synchronously from memory the host already holds.
+
+Accepting an entry replaces the typed query with the target and then turns
+the literal `[text](target` into a linked run `text` with `linkURL` set to the
+target, so the writer emits `[text](target)`. The deletion, insertion and
+`SetLink` happen in one `beginUndoGroup`/`endUndoGroup`, so a single `Undo`
+returns to the literal `[text](` prefix. Table cells get no suggestions
+because a cell is edited in the grid's own cell editor, which has no
+completion; inline code and text already inside a link get none either.
