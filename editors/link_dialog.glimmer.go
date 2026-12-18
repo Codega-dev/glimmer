@@ -44,5 +44,5 @@ func (d *LinkDialog) Build() {
 	_apply := inputs.NewButton(d.ID()+".apply", "Apply")
 	catalog.ApplyVariant(_apply, "Button", "Filled")
 	_actions.AddChild(_apply)
-	d.AddAction(_actions)
+	d.AddChild(_actions)
 }
