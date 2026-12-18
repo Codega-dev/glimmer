@@ -6,7 +6,7 @@
 //   npm ci && node gen.mjs
 //
 // Writes ../<kind>/<corpus dir>/<file>.json for each file Mermaid detects as
-// that kind (flowchart, state, sequence, er, class, pie, xychart, sankey, gantt, mindmap, c4), and for each file in the kind's own corpus
+// that kind (flowchart, state, sequence, er, class, pie, xychart, sankey, gantt, mindmap, c4, block), and for each file in the kind's own corpus
 // directory that Mermaid rejects (the fixture then holds the error). Output is
 // deterministic. Kind names given as arguments (`node gen.mjs mindmap`) limit the
 // run to those kinds; none means all.
@@ -137,6 +137,13 @@ const kinds = [
     dirs: [{ dir: 'mermaid-12.4.1/c4', all: true }, { dir: 'c4-quirks', all: true }],
     accept: (type) => type === 'c4',
     project: (d) => projectC4(d),
+  },
+  {
+    kind: 'block',
+    dirs: [{ dir: 'mermaid-12.4.1/block', all: true }, { dir: 'block-odd', all: true }],
+    accept: (type) => type === 'block',
+    project: (d) => projectBlock(d),
+    config: (c) => ({ padding: c.block?.padding ?? null }),
   },
 ];
 
@@ -552,6 +559,66 @@ function projectC4(d) {
       o.offsetY = Number.isNaN(r.offsetY) ? 'NaN' : (r.offsetY ?? null);
       return o;
     }),
+  };
+}
+
+// What a block diagram's database holds: the hierarchy of blocks as getBlocks()
+// gives it (a nested block's children inside it), the edges in order and the
+// classes. Mermaid names an anonymous nested block and a `space` with a random id,
+// and splits `space:N` into N blocks that share one label; both are written in a
+// form that is the same on every run (`<block>`, and one `{space: N}` entry for
+// the blocks of one statement). A block the database holds that no block's
+// children lead to is `hidden` (a `class` statement that named an id before its
+// declaration makes one: the declaration after it is never drawn).
+const randomBlockID = /^id-[a-z0-9]+-\d+(-\d+)?$/;
+function projectBlock(d) {
+  const db = d.db;
+  const generated = (b) => randomBlockID.test(b.id);
+  const reach = new Set();
+  const list = (blocks) => {
+    const out = [];
+    for (let i = 0; i < blocks.length; i++) {
+      const b = blocks[i];
+      reach.add(b.id);
+      if (b.type === 'space') {
+        let n = 1;
+        while (i + 1 < blocks.length && blocks[i + 1].type === 'space' && blocks[i + 1].label === b.label) { n++; i++; reach.add(blocks[i].id); }
+        out.push({ space: n });
+        continue;
+      }
+      out.push({
+        id: generated(b) ? '<block>' : b.id,
+        type: b.type ?? null,
+        label: b.label ?? null,
+        span: b.widthInColumns ?? null,
+        columns: b.columns ?? null,
+        directions: b.directions ?? null,
+        classes: b.classes ?? [],
+        styles: b.styles ?? [],
+        children: list(b.children ?? []),
+      });
+    }
+    return out;
+  };
+  const root = db.getBlock('root');
+  const blocks = list(db.getBlocks());
+  const flat = db.getBlocksFlat();
+  return {
+    ok: true,
+    type: d.type,
+    columns: root.columns ?? null,
+    blocks,
+    hidden: flat.filter((b) => b.id !== 'root' && !reach.has(b.id) && !generated(b)).map((b) => b.id),
+    edges: db.getEdges().map((e) => ({
+      start: e.start ?? null,
+      end: e.end ?? null,
+      label: e.label ?? '',
+      arrowTypeStart: e.arrowTypeStart ?? '',
+      arrowTypeEnd: e.arrowTypeEnd ?? '',
+      thickness: e.thickness ?? null,
+      pattern: e.pattern ?? null,
+    })),
+    classes: [...db.getClasses().values()].map((c) => ({ id: c.id, styles: c.styles ?? [], textStyles: c.textStyles ?? [] })),
   };
 }
 

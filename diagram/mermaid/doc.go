@@ -106,6 +106,16 @@
 // last node before it with less indentation, as mindmapDb.ts says, and the tree is the
 // graph's edges. docs/kb/diagrams/mindmap.md has the refs and the model.
 //
+// The block diagram's statement kinds are header, columns, space, node (a block), edge (two
+// blocks and the link between them), subgraph and subgraph-end (a nested block's header and its
+// `end`), classDef, class and style. Its lexer is a jison rule table (block_lex.go) in the same
+// scanner, run one token at a time like the mindmap's; the grammar has no separator, so statements
+// share a line, and no line break reaches the grammar. A nested block is the Group of the
+// statements it holds, and a block with no id has the id "block:N", a `space` "space:N". The
+// reader follows blockDB.ts to the letter where an id comes twice or a `class` names an id
+// before it exists, and keeps raw what the database garbles or ignores. docs/kb/diagrams/block.md
+// has the refs, the model and the edits.
+//
 // A statement's Group is the subgraph whose body holds it; a subgraph-end
 // line counts as inside its own body. An id that is also a subgraph's is the
 // group: its refs say group:ID.

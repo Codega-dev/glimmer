@@ -136,6 +136,8 @@ func Summary(d *diagram.Doc) string {
 	}
 	desc := name
 	switch {
+	case d.Graph != nil && d.Kind == diagram.KindBlock:
+		desc = fmt.Sprintf("%s, %s, %s", name, plural(blockCount(d.Graph), "block"), plural(len(d.Graph.Edges), "edge"))
 	case d.Graph != nil:
 		desc = fmt.Sprintf("%s, %s, %s", name, plural(len(d.Graph.Nodes), "node"), plural(len(d.Graph.Edges), "edge"))
 	case d.Sequence != nil:
@@ -157,6 +159,18 @@ func Summary(d *diagram.Doc) string {
 	}
 	parts = append(parts, desc)
 	return strings.Join(parts, ". ")
+}
+
+// blockCount is the number of blocks a block diagram shows: its nodes and nested
+// blocks, but not its spaces.
+func blockCount(g *diagram.GraphData) int {
+	n := len(g.Groups)
+	for _, b := range g.Nodes {
+		if b.Block == nil || !b.Block.Space {
+			n++
+		}
+	}
+	return n
 }
 
 // longestSeries is the number of values of the longest series of a chart.

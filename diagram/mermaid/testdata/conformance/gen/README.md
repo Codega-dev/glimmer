@@ -254,3 +254,29 @@ process of its own, as it does for Gantt. `TestConformance_C4` compares the mode
 The files that differ on purpose are listed in `c4ConformanceKnown` with the reason (relations to names nothing declares,
 an element and a boundary of one name, a boundary inside itself, a renamed alias, an unquoted last argument, a named label or type
 of a relation); the files Mermaid rejects and the reader reads whole are in `c4Lenient` (an empty boundary, words after the header, no statements).
+
+## Block fixtures
+
+`../block/mermaid-12.4.1/block/` and `../block/block-odd/` hold all 134 and 157 files of the two corpus folders
+(0 and 47 rejected by Mermaid: `{"ok": false, ...}`). They hold the database after `setHierarchy`: the blocks as the
+hierarchy keeps them (a nested block's blocks inside it), each with its id, text, type, span, columns, arrow
+directions, classes and styles; the top level's columns; the edges in order with both heads, the stroke and the
+pattern; the classes; and `block.padding` of the configuration. Mermaid names an anonymous nested block and every
+`space` with a random id, and splits `space:N` into N blocks that share one text: the projection writes a nested block
+as `<block>` and the N as one `{"space": N}` entry, so the output is the same on every run. A block the database holds
+that no block's children lead to is listed under `hidden` (a `class` statement that named an id before it was declared
+makes one, and the declaration after it is never drawn). `TestConformance_Block` normalises, and does not count as
+differences:
+
+- **Text.** As for the mindmap: line breaks, entity codes and quote style are compared after unescaping.
+- **Spans.** The database gives a block an edge named no span, and a span of 1 to the others; the model holds none for
+  both, which reads as 1.
+- **`columns`.** A `columns 0` is raw here: Mermaid's renderer fails on it. A nested block with no `columns` and one
+  with `columns auto` draw alike; the fixture keeps the difference and so does the model.
+- **Edges to hidden blocks.** Not compared: Mermaid does not draw them either.
+- **A block with no id.** What a chain of three blocks (`A --> B --> C`) makes of its first: such a file must hold a
+  raw statement.
+- **What Mermaid accepts and the reader keeps raw.** `columns 0`, a `space` of 0, a `class` that names no block, a `style`
+  with nothing in it, and the header, the `end` and the lines of a nested block that repeats an id. The test names each
+  pattern (`blockIgnorable`).
+

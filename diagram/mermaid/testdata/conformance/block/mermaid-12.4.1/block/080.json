@@ -1,0 +1,320 @@
+{
+ "ok": true,
+ "type": "block",
+ "columns": 9,
+ "blocks": [
+  {
+   "id": "A",
+   "type": "na",
+   "label": "A",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": []
+  },
+  {
+   "space": 1
+  },
+  {
+   "id": "B",
+   "type": "na",
+   "label": "B",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": []
+  },
+  {
+   "id": "C",
+   "type": "na",
+   "label": "C",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": []
+  },
+  {
+   "space": 1
+  },
+  {
+   "id": "D",
+   "type": "na",
+   "label": "D",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": []
+  },
+  {
+   "id": "E",
+   "type": "na",
+   "label": "E",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": []
+  },
+  {
+   "space": 1
+  },
+  {
+   "id": "F",
+   "type": "na",
+   "label": "F",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": []
+  },
+  {
+   "id": "G",
+   "type": "na",
+   "label": "G",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": []
+  },
+  {
+   "space": 1
+  },
+  {
+   "id": "H",
+   "type": "na",
+   "label": "H",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": []
+  },
+  {
+   "id": "I",
+   "type": "na",
+   "label": "I",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": []
+  },
+  {
+   "space": 1
+  },
+  {
+   "id": "J",
+   "type": "na",
+   "label": "J",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": []
+  },
+  {
+   "id": "K",
+   "type": "na",
+   "label": "K",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": []
+  },
+  {
+   "space": 1
+  },
+  {
+   "id": "L",
+   "type": "na",
+   "label": "L",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": []
+  },
+  {
+   "id": "M",
+   "type": "na",
+   "label": "M",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": []
+  },
+  {
+   "space": 1
+  },
+  {
+   "id": "N",
+   "type": "na",
+   "label": "N",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": []
+  },
+  {
+   "id": "O",
+   "type": "na",
+   "label": "O",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": []
+  },
+  {
+   "space": 1
+  },
+  {
+   "id": "P",
+   "type": "na",
+   "label": "P",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": []
+  },
+  {
+   "id": "Q",
+   "type": "na",
+   "label": "Q",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": []
+  },
+  {
+   "space": 1
+  },
+  {
+   "id": "R",
+   "type": "na",
+   "label": "R",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": []
+  }
+ ],
+ "hidden": [],
+ "edges": [
+  {
+   "start": "A",
+   "end": "B",
+   "label": "",
+   "arrowTypeStart": "arrow_open",
+   "arrowTypeEnd": "",
+   "thickness": "normal",
+   "pattern": "solid"
+  },
+  {
+   "start": "C",
+   "end": "D",
+   "label": "",
+   "arrowTypeStart": "arrow_open",
+   "arrowTypeEnd": "arrow_point",
+   "thickness": "normal",
+   "pattern": "solid"
+  },
+  {
+   "start": "E",
+   "end": "F",
+   "label": "",
+   "arrowTypeStart": "arrow_point",
+   "arrowTypeEnd": "arrow_point",
+   "thickness": "normal",
+   "pattern": "solid"
+  },
+  {
+   "start": "G",
+   "end": "H",
+   "label": "",
+   "arrowTypeStart": "arrow_open",
+   "arrowTypeEnd": "",
+   "thickness": "thick",
+   "pattern": "solid"
+  },
+  {
+   "start": "I",
+   "end": "J",
+   "label": "",
+   "arrowTypeStart": "arrow_open",
+   "arrowTypeEnd": "arrow_point",
+   "thickness": "thick",
+   "pattern": "solid"
+  },
+  {
+   "start": "K",
+   "end": "L",
+   "label": "",
+   "arrowTypeStart": "arrow_point",
+   "arrowTypeEnd": "arrow_point",
+   "thickness": "thick",
+   "pattern": "solid"
+  },
+  {
+   "start": "M",
+   "end": "N",
+   "label": "",
+   "arrowTypeStart": "arrow_open",
+   "arrowTypeEnd": "",
+   "thickness": "normal",
+   "pattern": "dotted"
+  },
+  {
+   "start": "O",
+   "end": "P",
+   "label": "",
+   "arrowTypeStart": "arrow_open",
+   "arrowTypeEnd": "arrow_point",
+   "thickness": "normal",
+   "pattern": "dotted"
+  },
+  {
+   "start": "Q",
+   "end": "R",
+   "label": "",
+   "arrowTypeStart": "arrow_point",
+   "arrowTypeEnd": "arrow_point",
+   "thickness": "normal",
+   "pattern": "dotted"
+  }
+ ],
+ "classes": [],
+ "config": {
+  "padding": 8
+ }
+}

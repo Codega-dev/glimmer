@@ -13,12 +13,13 @@ func sampleDoc() *Doc {
 		Graph: &GraphData{
 			Nodes: []*Node{
 				{ID: "A", Label: Text{Raw: "a"}, Classes: []string{"hot"}, Style: ParseStyle("fill:red,stroke-width:2"),
-					Link: &NodeLink{Href: "#x"}, Pos: &Point{1, 2}, Class: &ClassData{}, Mind: &MindData{Ident: "i", Icon: "fa"}, Entity: &EntityData{Attributes: []EntityAttribute{{Type: "int", Name: "id", Keys: []string{"PK"}, Comment: "c"}}},
+					Link: &NodeLink{Href: "#x"}, Pos: &Point{1, 2}, Class: &ClassData{}, Mind: &MindData{Ident: "i", Icon: "fa"}, Block: &BlockData{Span: 2, Dirs: []string{"up"}, Seq: 1}, Entity: &EntityData{Attributes: []EntityAttribute{{Type: "int", Name: "id", Keys: []string{"PK"}, Comment: "c"}}},
 					Extras: Extras{"mermaid": {"k": "v"}}},
 				{ID: "B", Group: "g"},
 			},
 			Edges:  []*Edge{{Key: "e0", From: "A", To: "B", Classes: []string{"c"}, Style: ParseStyle("stroke:blue")}},
-			Groups: []*Group{{ID: "g", Classes: []string{"gc"}, Style: ParseStyle("fill:lime")}},
+			Groups: []*Group{{ID: "g", Classes: []string{"gc"}, Style: ParseStyle("fill:lime"), Block: &BlockData{Columns: 2, Dirs: []string{"x"}}}},
+			Block:  &BlockSettings{Columns: 3, Padding: new(float64)},
 		},
 		Classes:    map[string]*ClassDef{"hot": {Name: "hot", Style: ParseStyle("fill:orange")}},
 		ClassOrder: []string{"hot"},
@@ -49,12 +50,17 @@ func TestDocClone_Deep(t *testing.T) {
 	c.Graph.Nodes[0].Link.Href = "X"
 	c.Graph.Nodes[0].Pos.X = 99
 	c.Graph.Nodes[0].Mind.Icon = "X"
+	c.Graph.Nodes[0].Block.Dirs[0] = "X"
 	c.Graph.Nodes[0].Entity.Attributes[0].Keys[0] = "X"
 	c.Graph.Nodes[0].Entity.Attributes[0].Name = "X"
 	c.Graph.Nodes[0].Extras["mermaid"]["k"] = "X"
 	c.Graph.Edges[0].Classes[0] = "X"
 	c.Graph.Edges[0].Style.Stroke.Literal.B = 1
 	c.Graph.Groups[0].Classes[0] = "X"
+	c.Graph.Groups[0].Block.Dirs[0] = "X"
+	c.Graph.Groups[0].Block.Columns = 99
+	c.Graph.Block.Columns = 99
+	*c.Graph.Block.Padding = 99
 	c.Graph.Groups[0].Style.Fill.Literal.G = 1
 	c.Classes["hot"].Style.Fill.Literal.R = 1
 	c.ClassOrder[0] = "X"

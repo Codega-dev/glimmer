@@ -4,6 +4,7 @@ import (
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/diagram"
 	"github.com/ricochet2200/glimmer/layout"
+	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
 )
 
@@ -37,17 +38,25 @@ func specNode(id, label string, shape diagram.Shape, style string) *shapeNode {
 // sheet lays nodes out in rows of cols, each node at its natural size.
 func sheet(id string, cols int, nodes []core.Widget) core.Widget {
 	tk := theme.Active().Tokens
-	gap := tk.Space(theme.GapUnitLoose)
+	var rows [][]core.Widget
+	for i := 0; i < len(nodes); i += cols {
+		rows = append(rows, nodes[i:min(i+cols, len(nodes))])
+	}
+	return sheetRows(id, tk.Space(theme.GapUnitLoose), rows)
+}
+
+// sheetRows lays out the rows it is given, a gap apart.
+func sheetRows(id string, gap int, rows [][]core.Widget) core.Widget {
 	root := core.NewBaseWidget(id)
 	vl := layout.NewVerticalLayout(gap)
 	vl.SetCrossAlign(core.AlignStart)
 	root.SetLayout(vl)
-	for i := 0; i < len(nodes); i += cols {
-		row := core.NewBaseWidget(id + ".row" + itoa(i/cols))
+	for i, nodes := range rows {
+		row := core.NewBaseWidget(id + ".row" + itoa(i))
 		hl := layout.NewHorizontalLayout(gap)
 		hl.SetCrossAlign(core.AlignCenter)
 		row.SetLayout(hl)
-		for _, n := range nodes[i:min(i+cols, len(nodes))] {
+		for _, n := range nodes {
 			row.AddChild(n)
 		}
 		root.AddChild(row)
@@ -55,12 +64,40 @@ func sheet(id string, cols int, nodes []core.Widget) core.Widget {
 	return root
 }
 
+// sheetWidth is the width a flowing sheet fills before it starts a row: the
+// gallery's canvas, 820, less the room round its content.
+const sheetWidth = 780
+
+// flowSheet lays nodes out in rows as wide as sheetWidth allows, each node at its
+// natural size, for a sheet whose nodes differ too much in width for a fixed number
+// to a row (the shapes: twenty-five of them in the gallery's one canvas).
+func flowSheet(id string, nodes []core.Widget) core.Widget {
+	gap := theme.Active().Tokens.Space(theme.GapUnitDefault)
+	var rows [][]core.Widget
+	var row []core.Widget
+	used := 0
+	for _, n := range nodes {
+		w := n.Measure(render.Constraints{}).W
+		if len(row) > 0 && used+gap+w > sheetWidth {
+			rows, row, used = append(rows, row), nil, 0
+		}
+		if len(row) > 0 {
+			used += gap
+		}
+		row, used = append(row, n), used+w
+	}
+	if len(row) > 0 {
+		rows = append(rows, row)
+	}
+	return sheetRows(id, gap, rows)
+}
+
 func shapesSheet() core.Widget {
 	var nodes []core.Widget
 	for _, sh := range knownShapes() {
 		nodes = append(nodes, specNode(string(sh), string(sh), sh, ""))
 	}
-	return sheet("shapes", 6, nodes)
+	return flowSheet("shapes", nodes)
 }
 
 func labelsSheet() core.Widget {

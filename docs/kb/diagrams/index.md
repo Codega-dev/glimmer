@@ -54,7 +54,11 @@ the order the source gives them. The entity relationship cardinalities are
 `Marker`s (`MarkerOne`, `MarkerZeroOrOne`, `MarkerOneOrMore`, `MarkerZeroOrMore`
 and `MarkerMDParent`). `MindData` (a mindmap node's id as written and its icon name) and
 `GraphData.Mind` (the mindmap's options) are the mindmap's; the tree itself is the graph's edges,
-which `diagram.MindTree` reads and `Doc.Validate` holds to one root and no cycle.
+which `diagram.MindTree` reads and `Doc.Validate` holds to one root and no cycle. `BlockData` (a block's
+column span, a nested block's columns, a `space`, a block arrow's directions and the block's place in the
+text), `Group.Block` (the same for a nested block) and `GraphData.Block` (the top level's columns and the
+padding) are the block diagram's: a nested block is a `Group` of role `GroupBlock`, and `diagram.BlockTree`
+lists the blocks of every block in order.
 
 ## Text
 
@@ -184,6 +188,11 @@ may change. A duplicate name panics at start-up.
   and how an edit adds, removes and moves a branch.
 - [The mindmap view](mindmap-view.md): how a mindmap is drawn: a two-sided tidy tree read clockwise, branches
   in palette colours that fade and thin with depth, every shape, wrapped labels, and what is kept and not drawn.
+- [Block diagrams in the Mermaid codec](block.md): the block model (blocks, nested blocks, spaces, spans, columns,
+  arrows, edges), how the database treats an id that comes twice, what is raw, and how an edit patches a label, a span, a
+  shape, the columns, an edge's label, or adds and removes a block in a nested block.
+- [The block view](block-view.md): how a block diagram is drawn: a column grid with spans, spaces and nested blocks, every
+  shape and block arrow, edges routed round the blocks, styles as written, and where it differs from Mermaid.
 - [The class view](class-view.md): how a class diagram is drawn: boxes with
   stereotypes, members and generics, every relation end, namespaces as packages,
   notes, lollipops, colours and links.

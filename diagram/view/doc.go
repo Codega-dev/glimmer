@@ -9,8 +9,10 @@
 // graphs.Graph, c4.go a C4 diagram on the same graph with a placement and routes of its own (c4_route.go), sequence.go a sequence diagram, painted from the geometry
 // of sequence_layout.go, and pie.go, xychart.go and sankey.go a pie, an XY chart and a
 // sankey diagram, each a charts.Chart inside chartfigure.go's figure, gantt.go a Gantt chart,
-// the read-only Gantt figure of package inputs, and mindmap.go a mindmap, painted from the
-// geometry of mindmap_layout.go); this package holds what every kind shares:
+// the read-only Gantt figure of package inputs, mindmap.go a mindmap, painted from the
+// geometry of mindmap_layout.go, and block.go a block diagram, a read-only graphs.Graph whose
+// nodes stand where the column grid of block_layout.go puts them); this package holds what every
+// kind shares:
 // the shape node, the rich label, the theme defaults, the link behaviour and
 // the layout spacing that leaves room for edge labels.
 //

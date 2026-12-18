@@ -33,6 +33,11 @@ type nodeOpts struct {
 	Even bool
 	// PadScale multiplies the padding inside the node; zero means 1.
 	PadScale float64
+	// Dirs are the directions a block arrow points (right, left, up, down, x
+	// for both of the first two, y for both of the others); empty means right.
+	Dirs []string
+	// WrapW is the width a plain label wraps at; zero means it never wraps.
+	WrapW int
 }
 
 // shapeNode draws one node of a diagram: its outline in the resolved style,
@@ -76,6 +81,9 @@ func newShapeNode(id string, n *diagram.Node, st diagram.Style, host Host, opts 
 	}
 	s.SetSelf(s)
 	s.label = newRichLabel(id+".label", n.Label, lk.bold, lk.italic)
+	if opts.WrapW > 0 {
+		s.label.wrapW = opts.WrapW
+	}
 	s.label.Inert = true
 	s.AddChild(s.label)
 	if opts.Detail != "" {
@@ -130,7 +138,7 @@ func (s *shapeNode) click(ev *core.MouseEvent) {
 // sizing reads the label and the theme into the numbers a shape sizes from.
 func (s *shapeNode) sizing(c render.Constraints) shapeSizing {
 	tk := theme.Active().Tokens
-	z := shapeSizing{padX: tk.Space(nodePadXMult), padY: tk.Space(nodePadYMult), u: tk.Space(1)}
+	z := shapeSizing{padX: tk.Space(nodePadXMult), padY: tk.Space(nodePadYMult), u: tk.Space(1), dirs: s.opts.Dirs}
 	if k := s.opts.PadScale; k > 0 && k != 1 {
 		z.padX, z.padY = int(math.Round(float64(z.padX)*k)), int(math.Round(float64(z.padY)*k))
 	}
@@ -213,6 +221,8 @@ func (s *shapeNode) geometry(w, h int) shapeGeom {
 		g = defFor(s.shape).geom(fh, fw, u)
 		g.body = transpose(g.body)
 		g.label = [2]float64{g.label[1], g.label[0]}
+	} else if s.shape == diagram.ShapeBlockArrow {
+		g = blockArrowGeom(fw, fh, u, s.opts.Dirs)
 	} else {
 		g = defFor(s.shape).geom(fw, fh, u)
 	}

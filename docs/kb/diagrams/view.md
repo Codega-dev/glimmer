@@ -42,6 +42,7 @@ the edge ends.
 | Polygons | diamond, hexagon, lean right, lean left, trapezoid, inverted trapezoid, asymmetric flag |
 | State | start (dot), end (bullseye), fork/join bar, choice (small diamond) |
 | Mindmap and C4 | bang (starburst), cloud, person |
+| Block | block arrow: a box with a head on each side it points to, the sides given by the node's `Dirs` |
 
 An unknown or empty shape draws as a rectangle, so a diagram that carries a
 shape name the view cannot draw stays readable. A state's start, end, fork and

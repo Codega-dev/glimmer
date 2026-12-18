@@ -1,0 +1,45 @@
+{
+ "ok": true,
+ "type": "block",
+ "columns": -1,
+ "blocks": [
+  {
+   "id": "__proto__",
+   "type": "na",
+   "label": "__proto__",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": []
+  },
+  {
+   "id": "constructor",
+   "type": "na",
+   "label": "constructor",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [
+    "constructor"
+   ],
+   "styles": [],
+   "children": []
+  }
+ ],
+ "hidden": [],
+ "edges": [],
+ "classes": [
+  {
+   "id": "constructor",
+   "styles": [
+    "fill:#fff"
+   ],
+   "textStyles": []
+  }
+ ],
+ "config": {
+  "padding": 8
+ }
+}

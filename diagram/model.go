@@ -93,6 +93,10 @@ type GraphData struct {
 	// Mind holds the options of a mindmap's configuration; nil for every
 	// other kind, and for a mindmap that sets none.
 	Mind *MindSettings
+	// Block holds the document-level facts of a block diagram (its top-level
+	// columns and options); nil for every other kind, and for a block diagram
+	// that sets none.
+	Block *BlockSettings
 }
 
 // Node is one box of a graph-shaped diagram.
@@ -155,7 +159,10 @@ type Group struct {
 	Classes   []string
 	Style     Style
 	Role      GroupRole
-	Extras    Extras
+	// Block is the payload of a nested block of a block diagram: its span, its
+	// columns and its place; nil for every other group.
+	Block  *BlockData
+	Extras Extras
 }
 
 // Shape names a node outline. It is a string so a codec can carry a named
@@ -189,6 +196,7 @@ const (
 	ShapeMindCloud    Shape = "mind-cloud"
 	ShapeC4Person     Shape = "c4-person"
 	ShapeQueue        Shape = "queue"
+	ShapeBlockArrow   Shape = "block-arrow"
 )
 
 // LineKind is an edge's stroke.
@@ -307,7 +315,3 @@ type MindData struct {
 	// drawn.
 	Icon string
 }
-
-// BlockData is the block-diagram payload of a node: column span, the columns
-// of a nested block, and space blocks. Fields arrive with the block step.
-type BlockData struct{}

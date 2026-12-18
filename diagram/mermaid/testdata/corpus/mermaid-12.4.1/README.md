@@ -101,6 +101,17 @@ is written out once for each, and `c4NamedAttributes.spec.ts` builds its cases i
 as they would be built), the 32 `.mmd` files of `e2e/diagrams/c4/`, the five `<pre class="mermaid">` blocks of
 `demos/c4context.html` and the two examples of `packages/examples/src/examples/c4.ts`. Mermaid accepts all of them.
 
+`block/` holds 134 distinct inputs in the order of `block/index.tsv`: the 30 `mermaid-example` and `mermaid`
+fences of `packages/mermaid/src/docs/syntax/block.md`; the 28 string inputs of the specs under
+`packages/mermaid/src/diagrams/block/` (`parser/block.spec.ts`, whose strings are the text of each `block.parse`,
+and `blockColorIndex.spec.ts`); the 58 `.mmd` files of Mermaid's end-to-end suite `e2e/diagrams/block`, the four
+of `e2e/platform/dev-diagrams/layout-tests/block-diagrams` and the diagram of the rendering spec
+`e2e/rendering/block`; the 11 of the demo page `demos/block.html` (a twelfth is a flowchart and is left out), and
+the two of the examples package. A page's `<pre class="mermaid">` text is dedented and trimmed as `mermaid.run`
+does before it parses it. Mermaid accepts all 134, and so does the reader, with no raw statement. The specs'
+`blockDB.spec.ts` and `layout.spec.ts` build blocks in code and have no text; `block.spec.ts`'s two prototype
+property cases (`__proto__` and `constructor` as ids) are written out in `../block-odd`.
+
 The other kinds add their own folders beside `flowchart/`.
 
 `../mindmap-odd/` is not Mermaid's: it holds 63 inputs written for the corners the inputs above leave out
@@ -108,3 +119,14 @@ The other kinds add their own folders beside `flowchart/`.
 after it, comments, decorations before the root and twice over, shapes with the wrong closer, text over several
 lines, entities, a chain and a fan of forty). `gen.mjs` runs Mermaid on them like the rest, 27 are invalid there and
 36 read, and the conformance test holds the reader to what Mermaid says of each.
+
+`../block-odd/` is not Mermaid's: it holds 157 inputs written for the corners the inputs above leave out (every shape
+and every arrow with its odd forms, labels that are not quoted or are empty, entities, spans of every size and the
+places a span is not allowed, `space`, `columns` in every form and place, edges with every head, stroke and length and
+a label, edges to nested blocks, nested blocks with and without an id and a title, unclosed and stray `end`s, a nested
+block that repeats an id, `classDef`, `class` and `style` with ids that are not there, front matter and directives,
+the statements the grammar does not have (`accTitle`, `title`, `direction`) and text with a quote or a bracket left
+open). `gen.mjs` runs Mermaid on them like the rest: 47 are invalid there and 110 read, and the conformance test holds
+the reader to what Mermaid says of each. What Mermaid reads and garbles (a chain of three blocks, whose first has no id;
+an id used for a node and for a nested block; a block that has a link in its header) is not in the folder: the reader
+keeps those raw, and `block_test.go` says each by name.

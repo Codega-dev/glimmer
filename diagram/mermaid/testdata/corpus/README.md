@@ -30,3 +30,4 @@ the file is, with CRLF line endings, and without its final newline.
   comments and braces in odd places, names written twice, named arguments in every place, styles for names that
   do not exist, the layout configuration, entity codes. `c4-quirks/index.tsv` says what each is for. Mermaid
   rejects 23 of them; the conformance fixtures are written from its database.
+- `block-odd/` holds inputs written for the block reader's corners (not Mermaid's); see the README above.

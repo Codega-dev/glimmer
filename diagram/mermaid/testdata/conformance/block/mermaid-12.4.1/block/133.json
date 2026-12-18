@@ -1,0 +1,94 @@
+{
+ "ok": true,
+ "type": "block",
+ "columns": 3,
+ "blocks": [
+  {
+   "id": "user",
+   "type": "circle",
+   "label": "User",
+   "span": 3,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [
+    "fill:#ffe0b2",
+    "stroke:#fb8c00"
+   ],
+   "children": []
+  },
+  {
+   "space": 3
+  },
+  {
+   "id": "ui",
+   "type": "square",
+   "label": "Web UI",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": []
+  },
+  {
+   "id": "api",
+   "type": "square",
+   "label": "API Server",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": []
+  },
+  {
+   "id": "db",
+   "type": "cylinder",
+   "label": "Database",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [
+    "fill:#bbdefb",
+    "stroke:#1e88e5"
+   ],
+   "children": []
+  }
+ ],
+ "hidden": [],
+ "edges": [
+  {
+   "start": "user",
+   "end": "ui",
+   "label": "",
+   "arrowTypeStart": "arrow_open",
+   "arrowTypeEnd": "arrow_point",
+   "thickness": "normal",
+   "pattern": "solid"
+  },
+  {
+   "start": "ui",
+   "end": "api",
+   "label": "",
+   "arrowTypeStart": "arrow_open",
+   "arrowTypeEnd": "arrow_point",
+   "thickness": "normal",
+   "pattern": "solid"
+  },
+  {
+   "start": "api",
+   "end": "db",
+   "label": "",
+   "arrowTypeStart": "arrow_open",
+   "arrowTypeEnd": "arrow_point",
+   "thickness": "normal",
+   "pattern": "solid"
+  }
+ ],
+ "classes": [],
+ "config": {
+  "padding": 8
+ }
+}

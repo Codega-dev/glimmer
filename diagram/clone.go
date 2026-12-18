@@ -55,6 +55,10 @@ func (g *GraphData) clone() *GraphData {
 		v := g.Mind.clone()
 		c.Mind = &v
 	}
+	if g.Block != nil {
+		v := g.Block.clone()
+		c.Block = &v
+	}
 	if g.Nodes != nil {
 		c.Nodes = make([]*Node, len(g.Nodes))
 		for i, n := range g.Nodes {
@@ -119,7 +123,7 @@ func (n *Node) clone() *Node {
 		c.Mind = &v
 	}
 	if n.Block != nil {
-		v := *n.Block
+		v := n.Block.clone()
 		c.Block = &v
 	}
 	c.Extras = n.Extras.Clone()
@@ -144,6 +148,10 @@ func (g *Group) clone() *Group {
 	c := *g
 	c.Classes = cloneStrings(g.Classes)
 	c.Style = g.Style.clone()
+	if g.Block != nil {
+		v := g.Block.clone()
+		c.Block = &v
+	}
 	c.Extras = g.Extras.Clone()
 	return &c
 }

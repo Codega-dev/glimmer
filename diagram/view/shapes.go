@@ -2,6 +2,7 @@ package view
 
 import (
 	"math"
+	"strings"
 
 	"github.com/ricochet2200/glimmer/diagram"
 )
@@ -37,6 +38,8 @@ type shapeSizing struct {
 	padX   int // horizontal padding inside a box
 	padY   int
 	u      int // the grid unit, Space(1)
+	// dirs are a block arrow's directions.
+	dirs []string
 }
 
 // shapeDef sizes and draws one shape.
@@ -77,6 +80,9 @@ func init() {
 	shapeDefs[diagram.ShapeMindCloud] = shapeDef{ellipseSize(1.5), cloudGeom, false}
 	shapeDefs[diagram.ShapeC4Person] = shapeDef{personSize, personGeom, false}
 	shapeDefs[diagram.ShapeQueue] = shapeDef{queueSize, queueGeom, false}
+	// (The geometry of a block arrow reads its directions, which a node holds:
+	// shapeNode.geometry calls blockArrowGeom for it.)
+	shapeDefs[diagram.ShapeBlockArrow] = shapeDef{blockArrowSize, func(w, h, u float64) shapeGeom { return blockArrowGeom(w, h, u, nil) }, false}
 }
 
 // defFor returns the definition drawing s; an unknown or empty shape is a
@@ -98,6 +104,7 @@ func knownShapes() []diagram.Shape {
 		diagram.ShapeTrapezoidAlt, diagram.ShapeAsymmetric, diagram.ShapeEllipse, diagram.ShapeNote,
 		diagram.ShapeStateStart, diagram.ShapeStateEnd, diagram.ShapeFork, diagram.ShapeChoice,
 		diagram.ShapeMindBang, diagram.ShapeMindCloud, diagram.ShapeC4Person, diagram.ShapeQueue,
+		diagram.ShapeBlockArrow,
 	}
 }
 
@@ -387,4 +394,128 @@ func personGeom(w, h, u float64) shapeGeom {
 	body = append(body, ellipsePts(w/2, r, r, r, math.Pi, 2*math.Pi, 2*curveSteps)[1:]...)
 	body = append(body, [2]float64{w, r}, [2]float64{w, h}, [2]float64{0, h})
 	return shapeGeom{body: body, label: [2]float64{w / 2, (d + h) / 2}}
+}
+
+// ---- block arrows ----
+
+// A block arrow is a box with a head on each side it points to. A head is
+// blockHeadDepth grid units deep and stands blockHeadOver units beyond the box
+// on each side of it, as wide as the box is tall (or wide) plus the two.
+const (
+	blockHeadDepth = 3
+	blockHeadOver  = 2
+)
+
+// blockArrowSides reads a block arrow's directions into the four sides it
+// points to: `x` is left and right, `y` is up and down, none is right.
+func blockArrowSides(dirs []string) (left, right, up, down bool) {
+	for _, d := range dirs {
+		switch strings.ToLower(strings.TrimSpace(d)) {
+		case "left":
+			left = true
+		case "right":
+			right = true
+		case "up":
+			up = true
+		case "down":
+			down = true
+		case "x":
+			left, right = true, true
+		case "y":
+			up, down = true, true
+		}
+	}
+	if !left && !right && !up && !down {
+		right = true
+	}
+	return
+}
+
+// blockArrowSize is the box of the label, with a head's depth added at each
+// side it points to, and the overshoot of the heads across the other axis.
+func blockArrowSize(s shapeSizing) (int, int) {
+	l, r, u, d := blockArrowSides(s.dirs)
+	w, h := s.boxW(), s.boxH()
+	if l {
+		w += blockHeadDepth * s.u
+	}
+	if r {
+		w += blockHeadDepth * s.u
+	}
+	if u {
+		h += blockHeadDepth * s.u
+	}
+	if d {
+		h += blockHeadDepth * s.u
+	}
+	if l || r {
+		h += 2 * blockHeadOver * s.u
+	}
+	if u || d {
+		w += 2 * blockHeadOver * s.u
+	}
+	return w, h
+}
+
+// blockArrowGeom is the outline of an arrow of w by h that points where dirs
+// say: the box, inset from the sides that point and from the sides the heads of
+// the other axis stand beyond, then a triangle on each pointing side. The label
+// sits in the middle of the box.
+func blockArrowGeom(w, h, u float64, dirs []string) shapeGeom {
+	l, r, up, down := blockArrowSides(dirs)
+	depth, over := blockHeadDepth*u, blockHeadOver*u
+	xl, xr, yt, yb := 0.0, w, 0.0, h
+	if l {
+		xl = depth
+	} else if up || down {
+		xl = over
+	}
+	if r {
+		xr = w - depth
+	} else if up || down {
+		xr = w - over
+	}
+	if up {
+		yt = depth
+	} else if l || r {
+		yt = over
+	}
+	if down {
+		yb = h - depth
+	} else if l || r {
+		yb = h - over
+	}
+	cx, cy := w/2, h/2
+	// A head stands beyond the box by `over` on each side, except where the head
+	// of the other axis is: there it stops at the box, so two heads never cross.
+	ol, or, ot, ob := over, over, over, over
+	if l {
+		ol = 0
+	}
+	if r {
+		or = 0
+	}
+	if up {
+		ot = 0
+	}
+	if down {
+		ob = 0
+	}
+	pts := poly{{xl, yt}}
+	if up {
+		pts = append(pts, [2]float64{xl - ol, yt}, [2]float64{cx, 0}, [2]float64{xr + or, yt})
+	}
+	pts = append(pts, [2]float64{xr, yt})
+	if r {
+		pts = append(pts, [2]float64{xr, yt - ot}, [2]float64{w, cy}, [2]float64{xr, yb + ob})
+	}
+	pts = append(pts, [2]float64{xr, yb})
+	if down {
+		pts = append(pts, [2]float64{xr + or, yb}, [2]float64{cx, h}, [2]float64{xl - ol, yb})
+	}
+	pts = append(pts, [2]float64{xl, yb})
+	if l {
+		pts = append(pts, [2]float64{xl, yb + ob}, [2]float64{0, cy}, [2]float64{xl, yt - ot})
+	}
+	return shapeGeom{body: pts, label: [2]float64{(xl + xr) / 2, (yt + yb) / 2}}
 }

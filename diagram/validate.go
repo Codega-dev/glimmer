@@ -65,6 +65,9 @@ func (d *Doc) Validate() error {
 				}
 			}
 		}
+		if d.Kind == KindBlock {
+			errs = append(errs, d.Graph.validateBlock()...)
+		}
 	}
 	if d.Sequence != nil {
 		errs = append(errs, d.Sequence.validate()...)
