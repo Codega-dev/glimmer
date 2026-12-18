@@ -108,3 +108,29 @@ func (MarkdownFlavor) finishCompletion(e *Editor) {
 	}
 	e.SetLink(Range{Anchor: open, Focus: caret}, text, target)
 }
+
+// LinkChecker is implemented by a LinkSource that can also say whether a
+// target resolves to something. The link dialog shows the sentence beside the
+// target field; a host that knows its pages implements it on the same value it
+// passes as MarkdownFlavor.Links.
+//
+// **invariant:** CheckLink runs on the UI goroutine and only reads memory; it
+// returns "" when the target is fine, else one short sentence to show.
+type LinkChecker interface {
+	CheckLink(target string) string
+}
+
+// linkSource is the optional Flavor seam the link dialog reads suggestions and
+// target checks through. It is unexported so a flavor outside the package
+// cannot claim it by accident, and it is declared as an interface value rather
+// than a method on Flavor so PlainTextFlavor and the rest need no stub.
+func (f MarkdownFlavor) linkSource() LinkSource { return f.Links }
+
+// flavorLinkSource returns fl's link source, if any. GlimmerDocFlavor embeds
+// MarkdownFlavor, so it answers through the embedded method.
+func flavorLinkSource(fl Flavor) LinkSource {
+	if s, ok := fl.(interface{ linkSource() LinkSource }); ok {
+		return s.linkSource()
+	}
+	return nil
+}
