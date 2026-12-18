@@ -299,6 +299,11 @@ func (r *router) clearLines(f *routeFacing) {
 		for k := 0; k+1 < len(o.pts); k++ {
 			if e := extent(legRect(o.pts[k], o.pts[k+1]), f.axis); o.leg(k) == f.axis && e.lo < f.gap.hi+r.sep.step && e.hi > f.gap.lo-r.sep.step {
 				c := coord(o.pts[k], 1-f.axis)
+				if r.page.order != nil && (e.hi <= f.gap.lo || e.lo >= f.gap.hi) && (o.from == f.a || o.from == f.b || o.to == f.a || o.to == f.b) {
+					// It ends on the other side of a bar: a line may go straight on from it.
+					f.spans = without(without(f.spans, c-r.sep.step, c), c, c+r.sep.step)
+					continue
+				}
 				f.spans = without(f.spans, c-r.sep.step, c+r.sep.step)
 			}
 		}
@@ -383,6 +388,15 @@ func (r *router) seat(f routeFacing, width int, snapped bool) (int, bool) {
 	if f.axis == 0 {
 		origin = r.grid.y0
 	}
+	if r.page.order != nil && width == 0 && !f.a.group && !f.b.group {
+		// Boxes in line are joined through their middles when nothing is in the way.
+		at := extent(f.a.rect, 1-f.axis).lo + f.a.mid[1-f.axis]
+		for _, sp := range f.spans {
+			if sp.lo <= at && at <= sp.hi && at == extent(f.b.rect, 1-f.axis).lo+f.b.mid[1-f.axis] {
+				return at, true
+			}
+		}
+	}
 	best, size := 0, -1
 	for _, sp := range f.spans {
 		if sp.hi-sp.lo < width || sp.hi-sp.lo <= size {
@@ -411,21 +425,15 @@ func (r *router) seat(f routeFacing, width int, snapped bool) (int, bool) {
 // labelRoom is where the middle of l's label may be on leg seg, along it: with
 // line to be seen on both sides and clear of every box, heading, border, other
 // line and other label.
-func (r *router) labelRoom(l *routeLine, seg int) []routeSpan {
+func (r *router) labelRoom(l *routeLine, seg int) (out []routeSpan) {
 	axis, s := l.leg(seg), r.sep
 	a, b := coord(l.pts[seg], axis), coord(l.pts[seg+1], axis)
 	ma, mb := s.endBend, s.endBend
-	end := func(head bool) int {
-		if head {
-			return s.endHead
-		}
-		return s.endPlain
-	}
 	if seg == 0 {
-		ma = end(l.head[0])
+		ma = l.endRoom(0, axis, s)
 	}
 	if seg == len(l.pts)-2 {
-		mb = end(l.head[1])
+		mb = l.endRoom(1, axis, s)
 	}
 	if a > b {
 		a, b, ma, mb = b, a, mb, ma
@@ -439,6 +447,11 @@ func (r *router) labelRoom(l *routeLine, seg int) []routeSpan {
 	}
 	room := []routeSpan{{a + ma + half, b - mb - half}}
 	at := coord(l.pts[seg], 1-axis)
+	defer func() {
+		if r.page.order != nil && axis == 1 {
+			out = r.offHeadings(l, at, half, out)
+		}
+	}()
 	avoid := func(x, y render.Point, d int) {
 		p, q := withOrder(coord(x, 1-axis), coord(y, 1-axis))
 		if p-d < at+side && q+d > at-side {
@@ -900,7 +913,19 @@ func (r *router) shortcut(l *routeLine) bool {
 				continue
 			}
 			u, v := withOrder(coord(a.at, a.axis), coord(b.at, a.axis))
+			var ms []int
 			for m := u - 4*r.sep.step; m <= v+4*r.sep.step; m += r.sep.step / 2 {
+				ms = append(ms, m)
+			}
+			if r.page.order != nil {
+				// A closed up gap may be open only where a leg of the line already is.
+				for k := 1; k+2 < len(old.pts); k++ {
+					if old.leg(k) != a.axis {
+						ms = append(ms, coord(old.pts[k], a.axis))
+					}
+				}
+			}
+			for _, m := range ms {
 				if !a.reaches(m) || !b.reaches(m) {
 					continue
 				}

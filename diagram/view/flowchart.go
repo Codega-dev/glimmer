@@ -118,26 +118,8 @@ func flowchartGraph(d *diagram.Doc, host Host) *graphs.Graph {
 	for i, e := range data.Edges {
 		_ = g.AddEdge(graphEdge(d, e, i, tk))
 	}
-	arrangeFigure(g, d, pinned, groupDir, 0)
+	arrangeLayered(g, arrangeDirection(d.Direction), groupDir, pinned)
 	return g
-}
-
-// arrangeFigure lays g out as the document asks: the header direction at the
-// top level, groupDir inside the groups that name one, the spacing that leaves
-// room for edge labels, and the nodes in pinned where they are. A positive
-// componentSep replaces the layout's gap between parts of a level that no edge
-// joins.
-func arrangeFigure(g *graphs.Graph, d *diagram.Doc, pinned map[string]bool, groupDir map[string]graphs.ArrangeDirection, componentSep int) {
-	if len(g.Nodes()) == 0 {
-		return
-	}
-	dir := arrangeDirection(d.Direction)
-	base := arrangeSpacing(d, dir)
-	base.Pinned = pinned
-	if componentSep > 0 {
-		base.ComponentSep = componentSep
-	}
-	g.AutoArrangeNested(graphs.NestedArrange{Base: base, Direction: dir, GroupDirection: groupDir})
 }
 
 // addGroup registers a group as a graph node under parent.

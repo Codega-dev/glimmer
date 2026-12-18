@@ -202,7 +202,7 @@ may change. A duplicate name panics at start-up.
   alignments, what gives way when they contradict each other, icons, junctions, lines on the sides named, the options, and where it differs from Mermaid.
 - [The block view](block-view.md): how a block diagram is drawn: a column grid with spans, spaces and nested blocks, every
   shape and block arrow, edges routed round the blocks, styles as written, and where it differs from Mermaid.
-- [The line router](routing.md): how the lines of C4, block and architecture diagrams are drawn: what it is given, straight lines first and the rest round
+- [The line router](routing.md): how the lines of every kind with boxes but the mind map are drawn: what it is given, straight lines first and the rest round
   them, gaps sized from what passes through, how a grid and a lattice keep their promises, named sides and groups as ends, and how it is tested.
 - [The class view](class-view.md): how a class diagram is drawn: boxes with
   stereotypes, members and generics, every relation end, namespaces as packages,

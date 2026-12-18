@@ -73,7 +73,7 @@ func classDiagram(d *diagram.Doc, host Host) *uml.Diagram {
 	for _, e := range data.Edges {
 		addClassRelation(ud, e)
 	}
-	ud.ArrangeCompact(arrangeDirection(d.Direction))
+	arrangeLayered(ud.Graph(), arrangeDirection(d.Direction), nil, nil)
 	return ud
 }
 
@@ -199,10 +199,9 @@ func classEnd(m diagram.Marker) uml.End {
 }
 
 // addClassRelation draws model edge e: the line, a decoration at each end, the
-// cardinalities and the label. A line to the same class is a loop, with its
-// label above it so the label does not cover the loop.
+// cardinalities and the label. A line to the same class is a loop.
 func addClassRelation(ud *uml.Diagram, e *diagram.Edge) {
-	err := ud.AddRelation(uml.Relation{
+	_ = ud.AddRelation(uml.Relation{
 		From: e.From, To: e.To,
 		FromEnd: classEnd(e.FromMarker), ToEnd: classEnd(e.ToMarker),
 		Dashed:          e.Line == diagram.LineDotted,
@@ -210,9 +209,4 @@ func addClassRelation(ud *uml.Diagram, e *diagram.Edge) {
 		FromCardinality: e.FromLabel.Plain(),
 		ToCardinality:   e.ToLabel.Plain(),
 	})
-	if err != nil || e.From != e.To {
-		return
-	}
-	edges := ud.Graph().Edges()
-	edges[len(edges)-1].LabelPlacement = graphs.LabelAbove
 }

@@ -290,7 +290,7 @@ func TestERView_IdentifyingSolidAndNonIdentifyingDashed(t *testing.T) {
 
 // TestERView_RolesAndShapesOfRelationships: the role is the label, empty ones
 // included; a relationship from an entity to itself is a loop with its label
-// above; several between one pair are separate edges, all drawn.
+// on it; several between one pair are separate edges, all drawn.
 func TestERView_RolesAndShapesOfRelationships(t *testing.T) {
 	f := erFigure(t, "erDiagram\n  A ||--o{ A : manages\n  A ||--o{ B : owns\n  A }o--o{ B : reviews\n  B ||--|| A : \"\"\n  B ||--o{ C : \"*bold* role\"\n")
 	es := f.graph.Edges()
@@ -307,8 +307,8 @@ func TestERView_RolesAndShapesOfRelationships(t *testing.T) {
 		}
 	}
 	for _, e := range es {
-		if e.FromID == e.ToID && e.LabelPlacement != graphs.LabelAbove {
-			t.Errorf("the loop's label is %v, want above the loop", e.LabelPlacement)
+		if e.FromID == e.ToID && (e.LabelPlacement != graphs.LabelOnLine || e.LabelAt == nil) {
+			t.Errorf("the loop's label is %v at %v, want on the loop", e.LabelPlacement, e.LabelAt)
 		}
 	}
 	a := f.graph.AuditRoutes()

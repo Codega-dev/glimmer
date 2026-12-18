@@ -20,7 +20,7 @@ it reads is on [entity relationship diagrams in the Mermaid codec](er.md).
 | identifying (`--`, `to`) | solid |
 | non-identifying (`..`, `optionally to`) | dashed |
 | role | the line's label; an empty role has no label |
-| relationship to the same entity | a loop out of the right side, its label above it |
+| relationship to the same entity | a loop out of the right side, its label on it |
 | several relationships between two entities | separate lines side by side, each with its own markers |
 | subgraph | a group around its members, its title at the top left, nested as written |
 | `direction` | the layout direction of the diagram, or of one subgraph |
@@ -60,22 +60,11 @@ The model keeps the cardinality, so the text writes back as it was.
 
 ## Room for the markers
 
-A crow's foot reaches 20 px or more from its entity, and a line has one at each
-end, so the default gap between layers would leave no line between them. The view
-adds the reach of the widest pair of markers to the gap between layers, on top of
-what the role's label needs (see "Spacing for edge labels" on
-[the diagram view](view.md)).
-
-Two or more lines that end on one side of an entity must not draw their markers
-over one another. `graphs` spreads such ports until the markers clear (the wide
-markers: triangles, diamonds, the lollipop, and the cardinalities), and for lines
-that run straight and side by side, which have no lane to slide, a graph with a
-cardinality marker asks the router for a spacing of one marker plus a gap. A mid
-label keeps off the boxes the markers draw in, so a role sits on the stretch of
-line between them. Where three or more lines join one pair of entities, `graphs`
-moves them apart until the label of a line between two others fits between them
-(`spreadLabelledBundles`); only where the narrower entity has no room for that do
-the lines stay close and the label sit on its neighbours.
+A crow's foot reaches 20 px or more from its entity, and a line has one at each end. [The line router](routing.md),
+which sets the gaps and draws the lines as for [a flowchart](flowchart.md), takes the reach of both markers and keeps a label
+clear of them, so there is line to see on both sides of a role. A line turns only past its marker, and two lines on one side
+of an entity stand further apart than a marker is wide. Where several lines join one pair of entities their roles
+stand side by side, or one after the other along the lines when the entities are too narrow for that.
 
 ![One entity with a line to itself, two relationships between one pair, and an empty role](../../shots/er-self-parallel.png)
 
@@ -115,6 +104,5 @@ there.
 `diagram/view/er_test.go` builds every entity relationship diagram of the Mermaid
 corpus in both themes, checks the entities are finite and disjoint, and audits the
 labels (none on a label, a line or a node, and no line through a group title), and
-has a test per element above. `graphs/port_spread_test.go` covers the spreading
-for 2, 3 and 6 lines on one side, and `graphs/group_title_test.go` the group
-titles. The scenes are `er-*` in `cmd/widget-shots/diagramshots`.
+has a test per element above. `layered_rules_test.go` holds the lines to the rules of
+[the line router](routing.md). The scenes are `er-*` in `cmd/widget-shots/diagramshots`.

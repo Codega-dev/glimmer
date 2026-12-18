@@ -41,6 +41,11 @@ type axisSolver struct {
 	// hug are the near and far border of each group whose near one closes up to
 	// what is in it.
 	hug [][2]int
+	// want is where a page in an order would have each line of boxes (see stand), and
+	// loose says that the start keeps no distances yet, as when the boxes are placed.
+	want   map[int]int
+	lineOf map[int]int // which of the page's lines each of those is
+	loose  bool
 	// wish is where a line would rather be than in the middle of the room it has.
 	wish []axisWish
 }
@@ -52,7 +57,7 @@ type axisWish struct {
 }
 
 func newAxisSolver(fixed bool) *axisSolver {
-	return &axisSolver{fixed: fixed, sizes: []func() int{nil}, now: []int{0}, place: map[int]func() int{}}
+	return &axisSolver{fixed: fixed, sizes: []func() int{nil}, now: []int{0}, place: map[int]func() int{}, want: map[int]int{}, lineOf: map[int]int{}}
 }
 
 // axisRule says x[b] - x[a] >= d, d being base and the sizes between the two.
@@ -100,7 +105,9 @@ func (s *axisSolver) add(a, b axisPos, d int) {
 	if a.v == b.v {
 		return
 	}
-	d = min(d, s.pos(b)-s.pos(a))
+	if !s.loose {
+		d = min(d, s.pos(b)-s.pos(a))
+	}
 	base := d - b.off + a.off
 	s.cons = append(s.cons, axisRule{a.v, b.v, base + s.now[a.size] - s.now[b.size], base, a.size, b.size})
 }

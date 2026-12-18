@@ -45,34 +45,8 @@ func auditOf(t *testing.T, src string) graphs.RouteAudit {
 	return f.graph.AuditRoutes()
 }
 
-// labelFallbacks are the corpus diagrams where a label still meets a line or a
-// node, with how many labels do. Every other diagram has none. Before labels of
-// side-by-side edges went to the outer sides of their lines, 24 diagrams had 67
-// labels on a foreign line; now it is 15 diagrams and 22 labels.
-var labelFallbacks = map[string]struct {
-	hits int
-	why  string
-}{
-	"mermaid/003.mmd":  {1, "a route longer than its neighbours crosses the one clear stretch of this label's own line"},
-	"mermaid/004.mmd":  {1, "same: no clear stretch on the label's own route"},
-	"mermaid/014.mmd":  {1, "same: no clear stretch on the label's own route"},
-	"mermaid/061.mmd":  {1, "three edges join one pair: the one between the outer two keeps the sliding placement"},
-	"mermaid/062.mmd":  {1, "three edges join one pair: the one between the outer two keeps the sliding placement"},
-	"mermaid/063.mmd":  {1, "three edges join one pair: the one between the outer two keeps the sliding placement"},
-	"mermaid/066.mmd":  {3, "no clear stretch on the labels' own routes"},
-	"mermaid/088.mmd":  {1, "three edges join one pair: the one between the outer two keeps the sliding placement"},
-	"mermaid/089.mmd":  {1, "three edges join one pair: the one between the outer two keeps the sliding placement"},
-	"mermaid/090.mmd":  {1, "three edges join one pair: the one between the outer two keeps the sliding placement"},
-	"mermaid/093.mmd":  {3, "no clear stretch on the labels' own routes"},
-	"wiki/wiki-15.mmd": {2, "no clear stretch on the labels' own routes"},
-	"wiki/wiki-17.mmd": {2, "no clear stretch on the labels' own routes"},
-	"wiki/wiki-18.mmd": {1, "no clear stretch on the label's own route"},
-	"wiki/wiki-24.mmd": {2, "a label on a node box and one on a foreign line, where the routes leave no clear stretch"},
-}
-
 // TestLabels_ClearOfLinesAndLabels: across every state and flowchart diagram
-// of the corpora, no label meets another label, a foreign line or a node,
-// except in the diagrams labelFallbacks lists, which may not get worse.
+// of the corpora, no label meets another label, a foreign line or a node.
 func TestLabels_ClearOfLinesAndLabels(t *testing.T) {
 	corpus := graphCorpus(t)
 	if len(corpus) < 400 {
@@ -83,24 +57,15 @@ func TestLabels_ClearOfLinesAndLabels(t *testing.T) {
 		names = append(names, n)
 	}
 	sort.Strings(names)
-	labels, hitFiles, hits := 0, 0, 0
+	labels := 0
 	for _, n := range names {
 		a := auditOf(t, corpus[n])
 		labels += a.Labels
-		got := a.LabelsOnEdges + a.LabelsOnLabels + a.LabelsOnNodes
-		if got > 0 {
-			hitFiles++
-			hits += got
-		}
-		allowed := labelFallbacks[n]
-		if got > allowed.hits {
-			t.Errorf("%s: %d labels on lines, labels or nodes (%+v), %d allowed", n, got, a, allowed.hits)
-		}
-		if a.LabelsOnLabels > 0 {
-			t.Errorf("%s: %d labels on another label", n, a.LabelsOnLabels)
+		if a.LabelsOnEdges+a.LabelsOnLabels+a.LabelsOnNodes > 0 {
+			t.Errorf("%s: labels on lines, labels or nodes: %+v", n, a)
 		}
 	}
-	t.Logf("%d labels in %d diagrams; %d diagrams with %d labels on a line or node", labels, len(names), hitFiles, hits)
+	t.Logf("%d labels in %d diagrams", labels, len(names))
 }
 
 // TestRoutes_NeverThroughAGroupTitle: across every state and flowchart diagram

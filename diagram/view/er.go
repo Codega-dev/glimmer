@@ -84,44 +84,11 @@ func erGraph(d *diagram.Doc, host Host) *graphs.Graph {
 	for i, e := range data.Edges {
 		ge := graphEdge(d, e, i, tk)
 		ge.SourceMarker, ge.TargetMarker = erMarker(e.FromMarker), erMarker(e.ToMarker)
-		if e.From == e.To {
-			// A loop's label sits above it: on it, the label would cover the
-			// loop itself.
-			ge.LabelPlacement = graphs.LabelAbove
-		}
 		_ = g.AddEdge(ge)
 	}
-	arrangeER(g, d, groupDir)
+	arrangeLayered(g, arrangeDirection(d.Direction), groupDir, nil)
 	return g
 }
-
-// arrangeER lays g out as arrangeFigure does, with the gap between layers
-// widened for the cardinality markers: a crow's foot reaches 20 px or more
-// from its entity, and a line has a marker at each end, so the stretch between
-// two entities must hold both plus the role's label.
-func arrangeER(g *graphs.Graph, d *diagram.Doc, groupDir map[string]graphs.ArrangeDirection) {
-	if len(g.Nodes()) == 0 {
-		return
-	}
-	dir := arrangeDirection(d.Direction)
-	o := arrangeSpacing(d, dir)
-	reach := 0.0
-	for _, e := range d.Graph.Edges {
-		a, _ := graphs.MarkerExtent(erMarker(e.FromMarker), edgeWidthNormal)
-		b, _ := graphs.MarkerExtent(erMarker(e.ToMarker), edgeWidthNormal)
-		reach = max(reach, a+b)
-	}
-	if w, _ := widestEdgeLabel(d); w > 0 {
-		o.LayerSep += int(reach + 0.5)
-	} else {
-		o.LayerSep = max(o.LayerSep, int(reach+0.5)+theme.Active().Tokens.Space(layerClearMult))
-	}
-	g.AutoArrangeNested(graphs.NestedArrange{Base: o, Direction: dir, GroupDirection: groupDir})
-}
-
-// layerClearMult is the clear line kept between the markers of a relationship
-// that has no role, as a Space multiple.
-const layerClearMult = 6
 
 // parentFirst is groups ordered so that every group follows the one that holds
 // it: the graph takes a node only after its parent. Mermaid's database lists a

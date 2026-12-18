@@ -173,3 +173,15 @@ func TestSpecimens(t *testing.T) {
 		t.Errorf("shapes sheet has %d nodes, want %d", n, len(knownShapes()))
 	}
 }
+
+// labelledDoc is a small flow with edge labels: a -> b, a -> c, b -> d.
+func labelledDoc(label string) *diagram.Doc {
+	g := &diagram.GraphData{}
+	for _, id := range []string{"a", "b", "c", "d"} {
+		g.Nodes = append(g.Nodes, &diagram.Node{ID: id, Label: diagram.Text{Raw: "Node " + id}})
+	}
+	for i, e := range [][2]string{{"a", "b"}, {"a", "c"}, {"b", "d"}} {
+		g.Edges = append(g.Edges, &diagram.Edge{Key: "e" + itoa(i), From: e[0], To: e[1], Label: diagram.Text{Raw: label}, ToMarker: diagram.MarkerArrow})
+	}
+	return &diagram.Doc{Kind: diagram.KindFlowchart, Graph: g}
+}

@@ -108,6 +108,13 @@ func TestFrameless_DividerBetweenStackedRegions(t *testing.T) {
 	if a.X != c.X || b.X != c.Right() {
 		t.Errorf("divider %v-%v does not reach the composite %v", a, b, c)
 	}
+	// So it does when the host made the composite larger than its members.
+	g.nodeIdx["C"].ChromeW, g.nodeIdx["C"].ChromeH = c.W+60, c.H+20
+	laidOut(g)
+	c = frameRect(t, g, "C")
+	if a, b, _ := g.dividerSegment("r2"); a.X != c.X || b.X != c.Right() {
+		t.Errorf("divider %v-%v does not reach the larger composite %v", a, b, c)
+	}
 }
 
 // In a left-to-right composite the regions sit in a row, and each divider is

@@ -97,36 +97,17 @@ func TestClassView_Corpus(t *testing.T) {
 	}
 }
 
-// classLabelFallbacks are the corpus diagrams where a label still meets a line,
-// with how many labels do. Every other class diagram has none, and the list may
-// only shrink.
-var classLabelFallbacks = map[string]struct {
-	hits int
-	why  string
-}{
-	"mermaid/class/022.mmd": {1, "two labelled lines cross the border of a nested namespace, and one label's only clear stretch is on the other's line"},
-}
-
 // TestClassView_AuditsClean: across every class diagram of the corpora, no label
-// meets another label or a node (a line, only where classLabelFallbacks says),
-// no line runs through the title of a namespace, and no two markers on one side
+// meets another label, a line or a node, no line runs through the title of a namespace, and no two markers on one side
 // of a class draw over each other.
 func TestClassView_AuditsClean(t *testing.T) {
 	corpus := classCorpus(t)
-	labels, files, hits := 0, 0, 0
+	labels := 0
 	for _, name := range sortedKeys(corpus) {
 		a := auditOf(t, corpus[name])
 		labels += a.Labels
-		got := a.LabelsOnEdges + a.LabelsOnLabels + a.LabelsOnNodes
-		if got > 0 {
-			files++
-			hits += got
-		}
-		if allowed := classLabelFallbacks[name]; got > allowed.hits {
-			t.Errorf("%s: %d labels on lines, labels or nodes (%+v), %d allowed", name, got, a, allowed.hits)
-		}
-		if a.LabelsOnLabels > 0 || a.LabelsOnNodes > 0 {
-			t.Errorf("%s: labels on labels or nodes: %+v", name, a)
+		if a.LabelsOnEdges+a.LabelsOnLabels+a.LabelsOnNodes > 0 {
+			t.Errorf("%s: labels on lines, labels or nodes: %+v", name, a)
 		}
 		if a.RoutesOnGroupTitles > 0 {
 			t.Errorf("%s: %d lines through a namespace title", name, a.RoutesOnGroupTitles)
@@ -135,12 +116,7 @@ func TestClassView_AuditsClean(t *testing.T) {
 			t.Errorf("%s: %d markers drawn over one another", name, a.MarkersOnMarkers)
 		}
 	}
-	for name := range classLabelFallbacks {
-		if _, ok := corpus[name]; !ok {
-			t.Errorf("classLabelFallbacks lists %s, which is not in the corpora", name)
-		}
-	}
-	t.Logf("%d labels in %d diagrams; %d diagrams with %d labels on a line", labels, len(corpus), files, hits)
+	t.Logf("%d labels in %d diagrams", labels, len(corpus))
 }
 
 // classFigure builds src and settles it at width 800.
@@ -317,7 +293,7 @@ func TestClassView_EveryRelationKind(t *testing.T) {
 
 // TestClassView_RelationLabelsAndCardinalities: a relation's label is on its
 // line and each cardinality beside its own end; a line to the same class is a
-// loop with its label above it; two lines between a pair stay two.
+// loop with its label on it; two lines between a pair stay two.
 func TestClassView_RelationLabelsAndCardinalities(t *testing.T) {
 	es := relsOf(t, `classDiagram
     A "1" --> "0..*" B : owns
@@ -332,7 +308,7 @@ func TestClassView_RelationLabelsAndCardinalities(t *testing.T) {
 	if e.Label != "owns" || e.SourceLabel != "1" || e.TargetLabel != "0..*" || e.LabelPlacement != graphs.LabelOnLine {
 		t.Errorf("owns: label %q ends %q %q placement %v", e.Label, e.SourceLabel, e.TargetLabel, e.LabelPlacement)
 	}
-	if loop := es[1]; loop.FromID != "B" || loop.ToID != "B" || loop.Label != "retries" || loop.LabelPlacement != graphs.LabelAbove {
+	if loop := es[1]; loop.FromID != "B" || loop.ToID != "B" || loop.Label != "retries" || loop.LabelPlacement != graphs.LabelOnLine || loop.LabelAt == nil {
 		t.Errorf("loop: %+v", loop)
 	}
 	if a, b := es[0], es[2]; a.FromID != b.FromID || a.ToID != b.ToID || a.EdgeID == b.EdgeID {
@@ -790,16 +766,14 @@ func TestClassView_ArrangementIsStable(t *testing.T) {
 }
 
 // TestClassView_LinesDoNotCrossBoxes: with many lines on one class (the wiki
-// diagram), the gap between layers has a lane for each, so no line runs through
-// a class.
+// diagram), no line runs through a class or along another line.
 func TestClassView_LinesDoNotCrossBoxes(t *testing.T) {
 	f := classFigure(t, classCorpus(t)["wiki/wiki-26.mmd"], nil)
 	a := f.graph.AuditRoutes()
 	if a.LabelsOnNodes != 0 || a.MarkersOnMarkers != 0 {
 		t.Errorf("audit %+v", a)
 	}
-	// Each layer gap is wide enough for the lines of the busiest class.
-	if gap := modelRect(t, f, "Henabiwahohoni").X - (modelRect(t, f, "Gemepebak").X + modelRect(t, f, "Gemepebak").W); gap < 5*theme.Active().Tokens.Space(4) {
-		t.Errorf("gap %d between layers holds fewer lanes than the busiest class has lines", gap)
+	if n := layeredScene(f.graph).faults(t, "wiki-26"); n != (ruleFaults{}) {
+		t.Errorf("%v", n)
 	}
 }

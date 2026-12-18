@@ -107,34 +107,17 @@ back and never run.
 
 ## Spacing for edge labels
 
-A diagram's builder asks `arrangeSpacing` for the layered options it passes to
-`Graph.AutoArrangeNested`. An edge's label sits on the stretch of edge between
-its two nodes. When the gap between layers is shorter than the label plus the
-margin each end needs for its arrowhead, no placement can clear the arrowhead:
-there is no room. So the view sizes the gap instead of adding label avoidance to
-`graphs`:
-
-- `LayerSep` is the default (`Space(12)`, Mermaid's 50 px) or the longest
-  label's extent along the flow (its height top to bottom, its width left to
-  right) plus the margins, whichever is more;
-- `NodeSep` is the default or half the widest label, so labels on neighbouring
-  edges in one layer do not meet.
-
-When labelled edges join the same two nodes (a state that goes back and forth),
-their lines run side by side and `graphs` puts each label on the outer side of
-its own line, so the pair shares one row; `NodeSep` is then the widest label. A
-bundle of three or more has two outer lines, and each line between them takes a
-stretch of the flow of its own.
+The gaps of a diagram come out of its lines. A flowchart, a state, a class and an entity relationship diagram get their
+layers and the order in them from `Graph.AutoArrangeNested`, with the gaps of a diagram that has no labels; `arrangeLayered`
+then hands the boxes to [the line router](routing.md), which routes the lines, gives each label a place on the middle of a leg
+of its own line, and moves boxes only where what passes between them needs the room. So a long label widens the one gap it
+is in, and the rest of the diagram stays as close as before.
 
 A label drawn inside a group is backed with what shows under it: the group's
 fill, and the chrome of each group around it. An unstyled edge, arrowhead or
 label inside a group with a fill the document set changes to a readable tone when
 the theme's colour would not read on that fill; a colour the document set is
 never changed, and an edge that leaves the group keeps the theme's colour.
-
-A diagram with no edge labels gets the defaults. `graphs` keeps labels 14 px
-off each end of an edge; the view's margin is `Space(4)`, which stays above it
-(a test guards the relation).
 
 ## Shots
 

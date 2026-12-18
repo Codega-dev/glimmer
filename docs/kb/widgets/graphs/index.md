@@ -41,7 +41,7 @@ Notable node fields:
   header is a single point, and `AutoArrangeNested` reserves no header row for
   it (it still pads its members). `Divided` draws a dashed divider between a node
   and the previous `Divided` sibling, across the gap between them (a diagram's
-  concurrency regions). `Phantom` reserves room in the layout and is nothing else:
+  concurrency regions); it runs on to the parent's frame when the host made that larger with `ChromeW`. `Phantom` reserves room in the layout and is nothing else:
   it draws nothing and is no obstacle to an edge or a label, and it is left out of
   its group's chrome and of the diagram's bounds.
 - **A group's title** is an obstacle: routes go round the header text at the top

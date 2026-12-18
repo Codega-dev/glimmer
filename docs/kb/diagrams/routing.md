@@ -1,7 +1,8 @@
 # The line router
 
 `routeDiagram` (`diagram/view/route.go`) places the boxes of a diagram and draws the lines between them. [C4 diagrams](c4-view.md),
-[block diagrams](block-view.md) and [architecture diagrams](architecture-view.md) use it. The graph's general router works between boxes that stand still, where a label with no room has
+[block diagrams](block-view.md), [architecture diagrams](architecture-view.md) and the layered kinds ([flowcharts](flowchart.md),
+[state](state-view.md), [class](class-view.md) and [entity relationship](er-view.md) diagrams) use it. The graph's general router works between boxes that stand still, where a label with no room has
 nowhere to go. Here the text fixes the order of the boxes but not the gaps between them, so the routes are found first, where there is plenty of
 room, and the gaps are sized from them afterwards.
 
@@ -11,11 +12,12 @@ room, and the gaps are sized from them afterwards.
 
 - **Boxes** (`routeBox`), a tree under the page: a size, or a heading and members, and where a line may meet each side (`outlinePorts` reads that off
   the shape a box draws).
-- **How the members of a group stand**, one of three ways. In **rows** (`routeRow`), the boxes keep their size and the group is as large as they make it; the
+- **How the members of a group stand**, one of four ways. In **rows** (`routeRow`), the boxes keep their size and the group is as large as they make it; the
   members of lined rows share their columns. On a **grid** (`routeGrid`), they fill the cells of columns and rows, or keep a size of their own in the
   middle of one. On a **lattice** (`routeLattice`), the boxes keep their size and stand on columns and rows of the whole page, and a group goes round what is
-  in it. A page and the groups in it use the same way.
-- **Lines** (`routeLine`): the two boxes, the room the label takes, an arrowhead at either end, and the **sides** each end may use (`leave`; none named means
+  in it. In an **order** (`routeOrder`), the boxes keep their size, and the layers and the places a layout found for them. A page and the groups in it
+  use the same way.
+- **Lines** (`routeLine`): the two boxes, the room the label takes, a marker at either end and how far it reaches, the labels beside the ends, and the **sides** each end may use (`leave`; none named means
   any). An end may be a group: the line then meets its border. It may be held **beside** a box in the group (`beside`): it then meets the
   border level with the box, where it would have met it. A line may join a group and a box inside it, or a box and itself, and several may join one
   pair.
@@ -70,6 +72,25 @@ line, and the cheaper one is kept (`tryAside`; with more than 80 lines the headi
 
 A box no larger than the pitch of two lines (a junction) has one place for a line on each side. A line that ends there closes no track past its end, so the side across from it stays free.
 
+### In an order
+
+Here the boxes come with a layout: `AutoArrangeNested` has put the members of each group in layers along the group's flow. Which box is in which layer, and the order in a
+layer, stay. Their places are only a wish.
+
+Boxes share variables of the solver, as on a lattice, but only where they belong together (`lineUp`): those of one layer have their middles on one line across the flow, and a box
+that one other alone follows shares a line along the flow with it. The lines of boxes are then drawn towards the middle of those they are joined to, each time as near as the
+order allows, with a lighter pull to where the layout had them. That makes chains straight and puts a box over the ones that follow it.
+
+The solver pushes every line of boxes from its wish both ways, on and back, as far as the distances need. The mean of the two answers keeps every distance too, so
+what is in the way on one side moves as far as what is on the other (`stand`). Borders then close up to what is in their group. Width counts for more than height when the
+rounds are compared, for a page makes a wide picture smaller.
+
+Four more things belong to this way. A line leaves a box by the side that faces the other, or one beside it, unless there is no room (`portsToward`). It stays in a group that holds both its
+ends. Five lines or more to boxes on one side are drawn at once, as a fan (`fans`): the farthest from the sides of the box, the others from the places that face them in
+the order of the boxes, each farther one on a nearer track, so none crosses another. And a label keeps off the rows headings stand in, where it would make the group as wide as both.
+
+With pinned boxes nothing moves, and the lines are routed once between the boxes where they stand.
+
 ## What every route keeps
 
 - 16 px between lines side by side, at a shared box as well, which is more than an arrowhead is wide; 24 px to a box, 12 px to a border beside it, 8 px to a
@@ -78,14 +99,18 @@ A box no larger than the pitch of two lines (a junction) has one place for a lin
   It is given the room it takes at zoom 0.5, where its text is larger beside the boxes than at zoom 1, so a figure scaled to fit a narrow page is as clean.
 - A shape is met where its outline faces the line: a person at the head or the shoulders, a diamond near its tips.
 
-A gap grows until what passes through it fits; there is no other limit. A box does not grow, so one with more line ends than its sides have places 16 px
-apart has some ends nearer than that.
+A gap grows until what passes through it fits; there is no other limit. A box does not grow here, so one with more line ends than its sides have places 16 px
+apart has some ends nearer than that. The layered kinds make such a box larger before they hand it over (`growHubs`), and stand lines further apart when their markers are wider
+than an arrowhead.
 
 ## How it is tested
 
 `route_rules_test.go` checks a finished picture against the rules, from the boxes, routes and label places the graph holds and nothing the router remembers: facing
 boxes are joined straight, no two legs run nearer than an arrowhead's width, every label is clear on its own line, no line runs through a box, a heading or
 along a border, and no other route would have fewer bends. An edge that names its sides is held to them, and the other routes it is compared with leave by the same sides. `c4_rules_test.go`,
-`block_rules_test.go` and `arch_rules_test.go` run it over their corpora and 200 random diagrams each, and each kind's page has the counts. `route_test.go` tests the router alone, with no diagram: every pair of named sides on a grid and on a lattice, ends on groups and beside a box in one, loops, boxes as small as a junction, headings that make way, and several lines on one side.
-`BenchmarkC4View_Place`, `BenchmarkBlockView_Place` and `BenchmarkArchitectureView_Place` time it: 2 to 6 ms for 10 lines, 15 to 20 ms for 30, 0.13 s for 200 between mostly neighbouring
-boxes and about 0.45 s for 200 between any two of 80 (0.7 s on a lattice, whose page is larger).
+`block_rules_test.go` and `arch_rules_test.go` run it over their corpora and 200 random diagrams each, and each kind's page has the counts. `layered_rules_test.go` does so for the
+layered kinds, 1010 diagrams and 800 random ones in all four directions, and checks three things more: no line steps aside by less than a track and a half, no two markers meet, and
+every line ends on the box the graph draws. One corpus diagram is listed there with its reason: a box with twelve lines stands over two of the boxes they go to, and straight lines to
+those would cross the fan. In the random ones about 1 line in 180 has a bend another order would have saved; no other rule is broken. `route_test.go` tests the router alone, with no diagram: every pair of named sides on a grid and on a lattice, ends on groups and beside a box in one, loops, boxes as small as a junction, headings that make way, and several lines on one side.
+`BenchmarkC4View_Place`, `BenchmarkBlockView_Place`, `BenchmarkArchitectureView_Place` and `BenchmarkLayeredView_Build` (the whole figure, layout included) time it: 2 to 6 ms for 10 lines, 15 to 20 ms for 30, 0.13 s for 200 between mostly neighbouring
+boxes and about 0.45 s for 200 between any two of 80 (0.7 s on a lattice, whose page is larger; 0.3 s and 1.1 s in an order, whose groups are nested).
