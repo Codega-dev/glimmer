@@ -26,3 +26,7 @@ the file is, with CRLF line endings, and without its final newline.
   decides what each means: the conformance fixtures are written from its database.
 - `mindmap-odd/` holds inputs written for the mindmap reader's corners (not Mermaid's); see the README
   above.
+- `c4-quirks/` holds 77 inputs written for this codec, one for each habit of Mermaid's C4 lexer and database:
+  comments and braces in odd places, names written twice, named arguments in every place, styles for names that
+  do not exist, the layout configuration, entity codes. `c4-quirks/index.tsv` says what each is for. Mermaid
+  rejects 23 of them; the conformance fixtures are written from its database.

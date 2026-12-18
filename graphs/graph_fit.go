@@ -73,7 +73,9 @@ func (g *Graph) contentBounds() (render.Rect, bool) {
 			if len(route) < 2 {
 				continue
 			}
-			if e.Label != "" {
+			if e.Label != "" && e.LabelAt != nil {
+				add(edgeLabelBox(pointF{X: float64(e.LabelAt.X), Y: float64(e.LabelAt.Y)}, e.Label, e.LabelPlacement))
+			} else if e.Label != "" {
 				at, _ := pointAtArcLength(route, polylineLength(route)/2)
 				if loop, ok := sideLoopAnchor(route, e.Label, 1); ok {
 					at = loop // a loop's label sits beside it, outside the route

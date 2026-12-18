@@ -289,10 +289,6 @@ type EntityAttribute struct {
 	Comment    string
 }
 
-// C4Data is the C4 payload of a node: element type, technology, description,
-// sprite, tags and the external flag. Fields arrive with the C4 step.
-type C4Data struct{}
-
 // ArchData is the architecture payload of a node: its icon and whether it is a
 // service or a junction. Fields arrive with the architecture step.
 type ArchData struct{}

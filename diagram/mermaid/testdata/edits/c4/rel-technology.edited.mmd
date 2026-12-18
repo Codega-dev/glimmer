@@ -1,0 +1,20 @@
+C4Container
+    title Container diagram for Shop
+
+    Person(customer, "Customer", "Buys things")
+    System_Ext(mail, "Mail system", "Sends mails")
+
+    Boundary(shop, "Shop", "system") {
+        Container(web, "Web app", "React", "Shows the shop")
+        ContainerDb(db, "Database", "SQL", "Stores orders")
+        Boundary(inner, "Inner", "internal") {
+            Component(cart, "Cart", "Go", "Holds items")
+        }
+    }
+
+    Rel(customer, web, "Uses", "HTTP/2")
+    Rel(web, db, "Reads and writes")
+    BiRel(web, mail, "Sends mails", "SMTP", "outbound")
+    UpdateElementStyle(customer, $bgColor="grey", $fontColor="red")
+    UpdateRelStyle(customer, web, $textColor="blue", $lineColor="blue", $offsetY="-40")
+    UpdateLayoutConfig($c4ShapeInRow="3", $c4BoundaryInRow="1")

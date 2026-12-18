@@ -1,0 +1,88 @@
+{
+ "ok": true,
+ "type": "c4",
+ "c4Type": "C4Context",
+ "title": "Relationship to a boundary",
+ "accTitle": "",
+ "accDescr": "",
+ "shapeInRow": 4,
+ "boundaryInRow": 2,
+ "shapes": [
+  {
+   "alias": "spa",
+   "label": "SPA",
+   "typeC4Shape": "container",
+   "descr": "Front-end",
+   "techn": "JavaScript",
+   "type": null,
+   "sprite": null,
+   "tags": null,
+   "link": null,
+   "parentBoundary": "banking",
+   "bgColor": null,
+   "fontColor": null,
+   "borderColor": null,
+   "shadowing": null,
+   "shape": null,
+   "legendText": null,
+   "legendSprite": null
+  },
+  {
+   "alias": "email",
+   "label": "Email System",
+   "typeC4Shape": "external_system",
+   "descr": "External mail",
+   "techn": null,
+   "type": null,
+   "sprite": null,
+   "tags": null,
+   "link": null,
+   "parentBoundary": "global",
+   "bgColor": null,
+   "fontColor": null,
+   "borderColor": null,
+   "shadowing": null,
+   "shape": null,
+   "legendText": null,
+   "legendSprite": null
+  }
+ ],
+ "boundaries": [
+  {
+   "alias": "banking",
+   "label": "Internet Banking",
+   "type": "CONTAINER",
+   "descr": null,
+   "techn": null,
+   "tags": null,
+   "link": null,
+   "sprite": null,
+   "nodeType": null,
+   "parentBoundary": "global",
+   "bgColor": null,
+   "fontColor": null,
+   "borderColor": null,
+   "shadowing": null,
+   "shape": null,
+   "legendText": null,
+   "legendSprite": null
+  }
+ ],
+ "rels": [
+  {
+   "type": "rel",
+   "from": "banking",
+   "to": "email",
+   "label": "Forwards alerts",
+   "techn": "",
+   "descr": "",
+   "sprite": null,
+   "tags": null,
+   "link": null,
+   "textColor": null,
+   "lineColor": null,
+   "offsetX": null,
+   "offsetY": null
+  }
+ ]
+}

@@ -94,6 +94,13 @@ fence of their front matter, which Mermaid rejects as written. Two inputs are in
 statements each makes. No input is accepted and left raw but the `:::` and `::icon()` with nothing after them,
 which Mermaid ignores.
 
+`c4/` holds 199 distinct inputs in the order of `c4/index.tsv`: the 6 `mermaid-example` fences of
+`packages/mermaid/src/docs/syntax/c4.md`, the string arguments of `parse(...)` in the parser specs under
+`packages/mermaid/src/diagrams/c4/parser/` (154 inputs; a spec that loops over the six macros of a level
+is written out once for each, and `c4NamedAttributes.spec.ts` builds its cases in loops, which are written out
+as they would be built), the 32 `.mmd` files of `e2e/diagrams/c4/`, the five `<pre class="mermaid">` blocks of
+`demos/c4context.html` and the two examples of `packages/examples/src/examples/c4.ts`. Mermaid accepts all of them.
+
 The other kinds add their own folders beside `flowchart/`.
 
 `../mindmap-odd/` is not Mermaid's: it holds 63 inputs written for the corners the inputs above leave out

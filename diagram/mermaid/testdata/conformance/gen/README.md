@@ -235,3 +235,22 @@ differences:
   no line is at fault, so none is raw and it reads as an empty diagram.
 
 `node gen.mjs mindmap` (any kind names) limits a run to those kinds; with none, every kind is regenerated.
+
+## C4 fixtures
+
+`../c4/mermaid-12.4.1/c4/` and `../c4/c4-quirks/` hold all 199 and 77 files of the two corpus folders (23 of the
+second rejected by Mermaid: `{"ok": false, ...}`). A fixture holds the header word, the title and accessibility texts,
+the shapes per row and boundaries per row, and every shape, boundary (the built-in `global` one left out) and relation in the
+order the database lists them, with the text objects Mermaid wraps (`{ text }`) flattened. `c4Db` keeps the
+accessibility description between diagrams (its `clear()` does not reset it), so the generator reads each C4 file in a
+process of its own, as it does for Gantt. `TestConformance_C4` compares the model with it and does not count as differences:
+
+- **Label and entity text.** As for the flowchart.
+- **Title.** Mermaid's C4 grammar gives `accTitle` to the diagram title; the model keeps the two apart, and the test takes
+  whichever statement came last.
+- **A label made of a named argument.** Mermaid's label is then an object; the model's label is empty.
+- **Texts the model does not tell from none.** `null` and `""` are one.
+
+The files that differ on purpose are listed in `c4ConformanceKnown` with the reason (relations to names nothing declares,
+an element and a boundary of one name, a boundary inside itself, a renamed alias, an unquoted last argument, a named label or type
+of a relation); the files Mermaid rejects and the reader reads whole are in `c4Lenient` (an empty boundary, words after the header, no statements).

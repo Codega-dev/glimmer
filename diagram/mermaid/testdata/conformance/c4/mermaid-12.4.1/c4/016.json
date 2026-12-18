@@ -1,0 +1,33 @@
+{
+ "ok": true,
+ "type": "c4",
+ "c4Type": "C4Context",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "shapeInRow": 4,
+ "boundaryInRow": 2,
+ "shapes": [
+  {
+   "alias": "customerA",
+   "label": "Banking Customer A",
+   "typeC4Shape": "person",
+   "descr": "A customer.",
+   "techn": null,
+   "type": null,
+   "sprite": null,
+   "tags": "v1.0+internal",
+   "link": "https://example.com",
+   "parentBoundary": "global",
+   "bgColor": null,
+   "fontColor": null,
+   "borderColor": null,
+   "shadowing": null,
+   "shape": null,
+   "legendText": null,
+   "legendSprite": null
+  }
+ ],
+ "boundaries": [],
+ "rels": []
+}

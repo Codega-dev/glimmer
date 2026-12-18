@@ -33,6 +33,9 @@ type kindWriter struct {
 	// signature lists what a parse of the written text must reproduce, as
 	// strings that ignore identities the parser assigns (edge keys).
 	signature func(d *diagram.Doc) []string
+	// ownTitle says the kind writes the title as a statement of its own, so a
+	// document written from nothing needs no front matter for it.
+	ownTitle bool
 }
 
 // kindPlan is one write of one kind. It sees the statements in source order.
@@ -154,7 +157,7 @@ func canonical(d *diagram.Doc, kw kindWriter) string {
 		pre := ""
 		if fm, ok := d.Extras.Get("mermaid", "frontmatter"); ok {
 			pre = "---" + nl + strings.ReplaceAll(strings.Trim(fm, "\r\n"), "\n", nl) + nl + "---" + nl
-		} else if d.Title != "" {
+		} else if d.Title != "" && !kw.ownTitle {
 			pre = "---" + nl + "title: " + yamlScalar(d.Title) + nl + "---" + nl
 		}
 		if pre != "" {

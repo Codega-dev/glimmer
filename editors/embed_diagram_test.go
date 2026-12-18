@@ -639,3 +639,44 @@ func TestDiagramEmbed_DegenerateBodiesStaySafe(t *testing.T) {
 		}
 	}
 }
+
+// TestDiagramEmbed_DrawsC4 is the fence of a C4 diagram: drawn as a widget with
+// no note, fitted to the room it is given, painted on the CPU surface a Word
+// export uses, and written back as it was.
+func TestDiagramEmbed_DrawsC4(t *testing.T) {
+	diagramTheme(t)
+	body := "C4Container\n  title Shop\n  Person(u, \"Customer\")\n  Boundary(b, \"Shop\") {\n    Container(web, \"Web\", \"Go\", \"Shows the shop\")\n    ContainerDb(db, \"Store\", \"SQL\")\n  }\n  Rel(u, web, \"Uses\", \"HTTPS\")\n  Rel(web, db, \"Reads\")"
+	for _, info := range []string{"mermaid", "graph"} {
+		e := buildDiagramFenceEmbed(info, body, nil).(*diagramEmbed)
+		w := e.Widget()
+		if w == nil || e.note != "" || e.code != nil {
+			t.Fatalf("%s: widget %v note %q: C4 must draw", info, w, e.note)
+		}
+		if e.Body() != body {
+			t.Errorf("%s: Body %q", info, e.Body())
+		}
+		for _, maxW := range []int{800, 300} {
+			sz := e.measureAt(maxW)
+			if sz.W <= 0 || sz.H <= 0 || sz.W > maxW {
+				t.Fatalf("%s: measured %+v at %d", info, sz, maxW)
+			}
+			w.Layout(render.Rect{W: sz.W, H: sz.H})
+			surf := canvas.NewCPUSurface(sz.W, sz.H)
+			w.Draw(surf)
+			if !inkIn(surf.Image(), image.Rect(0, 0, sz.W, sz.H)) {
+				t.Errorf("%s: painted nothing at %d", info, maxW)
+			}
+		}
+	}
+	src := "intro\n\n```mermaid\n" + body + "\n```\n\nend"
+	doc := MarkdownFlavor{}.Parse(src)
+	ed := NewEditor("c4", MarkdownFlavor{})
+	ed.Doc = doc
+	ed.Layout(render.Rect{W: 600, H: 600})
+	ed.Draw(core.NewOffscreenSurface(600, 600))
+	_ = ed.Children()
+	if got := (MarkdownFlavor{}).Serialize(doc); got != src {
+		t.Errorf("round-trip got %q", got)
+	}
+	ed.Close()
+}

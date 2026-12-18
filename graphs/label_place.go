@@ -236,11 +236,13 @@ func (g *Graph) groupTitleBoxes() []render.Rect {
 }
 
 // routeItem is one drawn edge as the label placer sees it: its polyline in
-// screen space, and whether its mid label draws.
+// screen space, whether its mid label draws, and where, when its host said
+// (GraphEdge.LabelAt, in screen space).
 type routeItem struct {
 	edge     *GraphEdge
 	pts      []pointF
 	labelled bool
+	at       *pointF
 }
 
 // labelSpot is where one edge's mid label draws.
@@ -292,7 +294,8 @@ const (
 // **Requires:** k is the label scale (1 for body-size text).
 // **Ensures:** a label whose midpoint overlaps nothing sits exactly on it;
 // every spot lies on its own route, 14k from either end or further when the
-// route is long enough, so arrowheads stay clear; the result depends only on
+// route is long enough, so arrowheads stay clear; a label whose host gave it a
+// place (routeItem.at) is put there whatever it overlaps; the result depends only on
 // the arguments, so equal inputs give equal spots.
 func placeEdgeLabels(routes []routeItem, obstacles []render.Rect, k float64) map[string]labelSpot {
 	// A cardinality marker is as much in a label's way as a node is: its feet
@@ -374,6 +377,12 @@ func placeEdgeLabels(routes []routeItem, obstacles []render.Rect, k float64) map
 		cum := cumulativeLengths(pts)
 		total := cum[len(cum)-1]
 		mid := total / 2
+		if at := routes[i].at; at != nil {
+			_, n, box := score(i, *at, segmentAt(pts, *at))
+			placed[i], has[i], hits[i] = box, true, n
+			spots[routes[i].edge.EdgeID] = labelSpot{At: *at, Box: box}
+			return
+		}
 		endMargin := 14 * k // conformance:ignore magic-geometry world-unit search margin where arrowheads draw
 		if o, ok := outer[i]; ok {
 			// Side by side with another edge between the same two nodes: the

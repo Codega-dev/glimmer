@@ -37,7 +37,7 @@ func readFile(t *testing.T, path string) string {
 // ending turned to CRLF and the final newline cut.
 func TestCorpus_SpansCover(t *testing.T) {
 	n := 0
-	for _, dir := range []string{"wiki", "mermaid-12.4.1/flowchart", "mermaid-12.4.1/state", "mermaid-12.4.1/er", "mermaid-12.4.1/sequence"} {
+	for _, dir := range []string{"wiki", "mermaid-12.4.1/flowchart", "mermaid-12.4.1/state", "mermaid-12.4.1/er", "mermaid-12.4.1/sequence", "mermaid-12.4.1/c4", "c4-quirks"} {
 		for _, f := range corpusFiles(t, dir) {
 			src := readFile(t, f)
 			for name, text := range map[string]string{

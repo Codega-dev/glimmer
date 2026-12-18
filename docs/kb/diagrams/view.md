@@ -4,7 +4,7 @@
 foundation every kind builds on: the node shapes, the rich label, theme
 defaults, links and the layout spacing that leaves room for edge labels. The
 per-kind builders register from their own files and have their own pages
-([flowchart](flowchart.md) is the first; [state](state-view.md), [entity relationship](er-view.md) and [class](class-view.md) follow).
+([flowchart](flowchart.md) is the first; [state](state-view.md), [entity relationship](er-view.md), [class](class-view.md) and [C4](c4-view.md) follow).
 
 ```go
 func Build(d *diagram.Doc, host Host) core.Widget

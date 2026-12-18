@@ -6,7 +6,7 @@
 // shows it (today: follow a link). Each diagram kind registers its own builder
 // from its own file's init (flowchart.go draws a flowchart, state.go a state
 // diagram and er.go an entity relationship diagram, each as a read-only
-// graphs.Graph, sequence.go a sequence diagram, painted from the geometry
+// graphs.Graph, c4.go a C4 diagram on the same graph with a placement and routes of its own (c4_route.go), sequence.go a sequence diagram, painted from the geometry
 // of sequence_layout.go, and pie.go, xychart.go and sankey.go a pie, an XY chart and a
 // sankey diagram, each a charts.Chart inside chartfigure.go's figure, gantt.go a Gantt chart,
 // the read-only Gantt figure of package inputs, and mindmap.go a mindmap, painted from the

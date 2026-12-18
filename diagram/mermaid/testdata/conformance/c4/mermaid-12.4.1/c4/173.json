@@ -1,0 +1,68 @@
+{
+ "ok": true,
+ "type": "c4",
+ "c4Type": "C4Context",
+ "title": "Link attribute (not shown by current renderer)",
+ "accTitle": "",
+ "accDescr": "",
+ "shapeInRow": 4,
+ "boundaryInRow": 2,
+ "shapes": [
+  {
+   "alias": "p",
+   "label": "Person",
+   "typeC4Shape": "person",
+   "descr": "desc",
+   "techn": null,
+   "type": null,
+   "sprite": null,
+   "tags": null,
+   "link": "https://example.com",
+   "parentBoundary": "global",
+   "bgColor": null,
+   "fontColor": null,
+   "borderColor": null,
+   "shadowing": null,
+   "shape": null,
+   "legendText": null,
+   "legendSprite": null
+  },
+  {
+   "alias": "s",
+   "label": "System",
+   "typeC4Shape": "system",
+   "descr": "desc",
+   "techn": null,
+   "type": null,
+   "sprite": null,
+   "tags": null,
+   "link": null,
+   "parentBoundary": "global",
+   "bgColor": null,
+   "fontColor": null,
+   "borderColor": null,
+   "shadowing": null,
+   "shape": null,
+   "legendText": null,
+   "legendSprite": null
+  }
+ ],
+ "boundaries": [],
+ "rels": [
+  {
+   "type": "rel",
+   "from": "p",
+   "to": "s",
+   "label": "Uses",
+   "techn": "",
+   "descr": "",
+   "sprite": null,
+   "tags": null,
+   "link": null,
+   "textColor": null,
+   "lineColor": null,
+   "offsetX": null,
+   "offsetY": null
+  }
+ ]
+}

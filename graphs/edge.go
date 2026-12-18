@@ -880,11 +880,15 @@ const SelfLoopReach = selfLoopOut
 
 // isDirectEdge reports whether e is drawn from a line the graph computes
 // itself instead of one the avoid router solved: EdgeStraight edges (the
-// author's explicit choice of no obstacle avoidance) and self-loops, which no
-// router can solve between a node and itself.
+// author's explicit choice of no obstacle avoidance), self-loops, which no
+// router can solve between a node and itself, and edges whose host gave them
+// their route.
 func isDirectEdge(e *GraphEdge) bool {
-	return e.Style == EdgeStraight || e.FromID == e.ToID
+	return e.Style == EdgeStraight || e.FromID == e.ToID || hostRouted(e)
 }
+
+// hostRouted reports whether e draws the route its host gave it.
+func hostRouted(e *GraphEdge) bool { return len(e.Route) >= 2 }
 
 // anchorResolves reports whether n's widget resolves anchorID, the cheap
 // test behind resolveAnchorWorldY that allocates nothing.
@@ -906,7 +910,7 @@ func anchorResolves(n *GraphNode, anchorID string) bool {
 // every other direct edge draws from its cached world route (or, while the
 // router is paused for a drag, one computed on the spot).
 func (g *Graph) usesLegacyLine(e *GraphEdge) bool {
-	if e.Style != EdgeStraight || e.FromID == e.ToID || e.FromSide != EdgeSideAuto || e.ToSide != EdgeSideAuto {
+	if e.Style != EdgeStraight || hostRouted(e) || e.FromID == e.ToID || e.FromSide != EdgeSideAuto || e.ToSide != EdgeSideAuto {
 		return false
 	}
 	a, b := g.nodeIdx[e.FromID], g.nodeIdx[e.ToID]
@@ -919,6 +923,7 @@ func (g *Graph) usesLegacyLine(e *GraphEdge) bool {
 // appendDirectRoute appends to dst the world-space polyline of a direct edge
 // (see isDirectEdge) between nodes a and b:
 //
+//   - an edge with a Route draws it;
 //   - a self-loop leaves its node through one side and comes back, spanning
 //     the two anchor rows when anchors are set;
 //   - otherwise the edge is a single segment. Without anchors or sides it runs
@@ -930,6 +935,14 @@ func (g *Graph) usesLegacyLine(e *GraphEdge) bool {
 // An end on a node with an Outliner finishes on the outline, not the box.
 func (g *Graph) appendDirectRoute(dst []pointF, e *GraphEdge, a, b *GraphNode) []pointF {
 	ar := g.endpointRect(a)
+	if hostRouted(e) {
+		start := len(dst)
+		for _, p := range e.Route {
+			dst = append(dst, pointF{X: float64(p.X), Y: float64(p.Y)})
+		}
+		snapRouteToOutlines(dst[start:], nodeOutline(a, ar), nodeOutline(b, g.endpointRect(b)))
+		return dst
+	}
 	if e.FromID == e.ToID {
 		return g.appendSelfLoop(dst, e, a, ar)
 	}

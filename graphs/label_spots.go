@@ -70,11 +70,20 @@ func (g *Graph) labelRoutes(avoidRoutes map[string][]pointF, copyPts bool, h int
 		}
 		hovered := g.hoverEdgeID != "" && e.EdgeID == g.hoverEdgeID
 		labelled := e.Label != "" && g.edgeLabelsVisible(hovered)
+		var at *pointF
+		if labelled && e.LabelAt != nil {
+			p := g.WorldToScreen(*e.LabelAt)
+			at = &pointF{X: float64(p.X), Y: float64(p.Y)}
+		}
 		if h != nil {
 			_, _ = h.Write([]byte(e.EdgeID))
 			if labelled {
 				_, _ = h.Write([]byte(e.Label))
 				feed(float64(e.LabelPlacement))
+				if at != nil {
+					feed(at.X)
+					feed(at.Y)
+				}
 			}
 			for _, p := range pts {
 				feed(p.X)
@@ -84,7 +93,7 @@ func (g *Graph) labelRoutes(avoidRoutes map[string][]pointF, copyPts bool, h int
 		if copyPts {
 			pts = append([]pointF(nil), pts...)
 		}
-		out = append(out, routeItem{edge: e, pts: pts, labelled: labelled})
+		out = append(out, routeItem{edge: e, pts: pts, labelled: labelled, at: at})
 	}
 	return out
 }
@@ -143,6 +152,16 @@ type RouteAudit struct {
 	// other: two ends on one side of a node closer together than their
 	// markers are wide.
 	MarkersOnMarkers int
+	// LabelsOnOwnEnds counts labels whose box touches an arrowhead of their own
+	// edge, or covers the whole of its first or last segment, so the line seems
+	// to start or end under the text.
+	LabelsOnOwnEnds int
+	// RoutesOverlapping counts pairs of edges that run alongside each other,
+	// within overlapTol, for more than overlapMin pixels, anywhere on them: up to
+	// a node they share as well.
+	RoutesOverlapping int
+	// LabelsOnBorders counts labels whose box meets the border of a group.
+	LabelsOnBorders int
 }
 
 // AuditRoutes measures the graph as Draw would paint it at its current size,
@@ -203,6 +222,31 @@ func (g *Graph) AuditRoutes() RouteAudit {
 		}
 	}
 	a.MarkersOnMarkers = markersOnMarkers(routes, g.edgeScale())
+	for _, r := range routes {
+		if sp, ok := spots[r.edge.EdgeID]; ok && r.labelled && labelOnOwnEnds(r, sp.Box, g.edgeScale()) {
+			a.LabelsOnOwnEnds++
+		}
+	}
+	borders := g.groupBorders()
+	for _, r := range routes {
+		sp, ok := spots[r.edge.EdgeID]
+		if !ok || !r.labelled {
+			continue
+		}
+		for _, b := range borders {
+			if routeMeetsBox(b, sp.Box) {
+				a.LabelsOnBorders++
+				break
+			}
+		}
+	}
+	for i := range routes {
+		for j := i + 1; j < len(routes); j++ {
+			if !stackedOnPurpose(routes[i].edge, routes[j].edge) && routesOverlap(routes[i], routes[j]) {
+				a.RoutesOverlapping++
+			}
+		}
+	}
 	return a
 }
 
@@ -286,4 +330,65 @@ func (g *Graph) anyMidLabel() bool {
 // node, which share the end of their routes by design.
 func stackedOnPurpose(a, b *GraphEdge) bool {
 	return a.ExactDst && b.ExactDst && a.ToID == b.ToID
+}
+
+// labelOnOwnEnds reports whether box touches an arrowhead of r's own edge, or
+// covers all of r's first or last segment.
+func labelOnOwnEnds(r routeItem, box render.Rect, k float64) bool {
+	for _, h := range headRects(r, k) {
+		if !box.Intersect(h).IsEmpty() {
+			return true
+		}
+	}
+	n := len(r.pts)
+	if n < 2 {
+		return false
+	}
+	covers := func(a, b pointF) bool {
+		l := math.Hypot(b.X-a.X, b.Y-a.Y)
+		return l > 0 && segClipLen(a, b, box) >= l-1
+	}
+	return covers(r.pts[0], r.pts[1]) || covers(r.pts[n-2], r.pts[n-1])
+}
+
+// Tolerances of routesOverlap, in pixels.
+const (
+	overlapTol = 3.0
+	overlapMin = 4.0
+)
+
+// routesOverlap reports whether two routes run alongside each other, within
+// overlapTol, for more than overlapMin pixels.
+func routesOverlap(a, b routeItem) bool {
+	for i := 0; i+1 < len(a.pts); i++ {
+		for j := 0; j+1 < len(b.pts); j++ {
+			p1, p2, p3, p4 := a.pts[i], a.pts[i+1], b.pts[j], b.pts[j+1]
+			switch {
+			case p1.Y == p2.Y && p3.Y == p4.Y:
+				if math.Abs(p1.Y-p3.Y) <= overlapTol && overlapLen(p1.X, p2.X, p3.X, p4.X) > overlapMin {
+					return true
+				}
+			case p1.X == p2.X && p3.X == p4.X:
+				if math.Abs(p1.X-p3.X) <= overlapTol && overlapLen(p1.Y, p2.Y, p3.Y, p4.Y) > overlapMin {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+// groupBorders are the outlines of the groups that draw one, in screen space, as
+// closed lines.
+func (g *Graph) groupBorders() (out [][]pointF) {
+	for _, n := range g.nodes {
+		f := g.frames[n.NodeID]
+		if f == nil || n.Hidden || n.Phantom || n.Frameless || !f.containmentExpanded {
+			continue
+		}
+		b := f.Bounds()
+		x0, y0, x1, y1 := float64(b.X), float64(b.Y), float64(b.Right()), float64(b.Bottom())
+		out = append(out, []pointF{{X: x0, Y: y0}, {X: x1, Y: y0}, {X: x1, Y: y1}, {X: x0, Y: y1}, {X: x0, Y: y0}})
+	}
+	return out
 }

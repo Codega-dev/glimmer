@@ -160,6 +160,10 @@ may change. A duplicate name panics at start-up.
 - [The entity relationship view](er-view.md): how an entity relationship diagram is
   drawn: entities as cards with aligned attribute columns, crow's-foot markers,
   identifying and non-identifying lines, subgraphs and colours.
+- [C4 diagrams in the Mermaid codec](c4.md): the five headers, every element, boundary and relation macro,
+  the styles and layout configuration, the statements left raw and the differences from Mermaid.
+- [The C4 view](c4-view.md): how a C4 diagram is drawn: cards in their outlines, dashed boundaries, labelled
+  relations, Mermaid's row-wrap placement, styles, and why it is the placement.
 - [Class diagrams in the Mermaid codec](class.md): the class reader and writer, the model
   mapping and the statements left raw.
 - [Pie, XY and sankey charts in the Mermaid codec](charts.md): the three chart readers and

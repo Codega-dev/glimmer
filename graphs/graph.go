@@ -140,6 +140,11 @@ type GraphNode struct {
 	// Divided sibling that shares its parent, across the gap that separates
 	// them, spanning the siblings. It is the line between concurrency regions.
 	Divided bool
+	// ChromeW and ChromeH are the least size of the chrome a group expands to,
+	// in world units; the chrome still grows to hold its members. A host that
+	// runs edges through a group beside its members makes room with them. Zero
+	// (the default) is the members' extent alone.
+	ChromeW, ChromeH int
 	// RenderScale enlarges the offscreen buffer the frame composites from.
 	// Default 0/1 = no supersampling (innerCache sized to node W×H). Values
 	// > 1 lay out the inner widget at (W*RenderScale, H*RenderScale) and
@@ -197,6 +202,15 @@ type GraphEdge struct {
 	// original placement, a fixed step in from the end.
 	EndLabelsClear bool
 	UserData       any
+	// Route, when it has two points or more, is the line the edge draws, in
+	// world units from the source's box to the target's: the host's own route.
+	// The router leaves such an edge alone and does not steer the others round
+	// it, so a host that sets it routes every edge of the diagram, and sets it
+	// again when a node moves. Each end still slides onto its node's outline.
+	Route []render.Point
+	// LabelAt, when set, is the world point Label is centred on; nil lets the
+	// graph find a clear place on the line. It goes with Route.
+	LabelAt *render.Point
 	// FromAnchor / ToAnchor name an interior attachment point on
 	// the corresponding node's widget. When set, the router asks
 	// the widget (via RowAnchorer) for the screen Y of that

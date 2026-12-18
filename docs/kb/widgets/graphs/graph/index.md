@@ -44,6 +44,18 @@ writing the field, so focus and any in-flight gesture follow.
 The two flags are independent catalog fields; the editable Graph leaves both
 off and behaves as before.
 
+## Routes from the host
+
+A host that lays out its own diagram can route it too. `GraphEdge.Route` is the line an edge draws, in world units from
+box to box, and `GraphEdge.LabelAt` the point its label is centred on. The router leaves such an edge alone and does not
+steer the others round it, so a host that sets them does so for every edge, and again when a node moves. Each end still
+slides onto its node's outline. `GraphNode.ChromeW` and `ChromeH` are the least size of a group's chrome, for a group that
+edges run through beside its members. Without them everything is as it was: the [C4 view](../../../diagrams/c4-view.md) uses
+all three.
+
+`Graph.AuditRoutes` counts what a picture shows, whoever routed it: labels on lines, boxes, group borders, other labels and
+their own arrowheads, and lines on titles or alongside each other, up to a node they share.
+
 ## Edge widgets
 
 `AddEdgeWidget` anchors a live widget (typically a `ButtonGroup` of outcome

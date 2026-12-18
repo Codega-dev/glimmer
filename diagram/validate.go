@@ -52,6 +52,19 @@ func (d *Doc) Validate() error {
 		if d.Kind == KindMindmap {
 			errs = append(errs, d.Graph.validateMindmap()...)
 		}
+		if d.Kind == KindC4 {
+			for _, n := range d.Graph.Nodes {
+				if n != nil && (n.C4 == nil || !ValidC4Type(n.C4.Type)) {
+					add("C4 element %q has no valid element type", n.ID)
+				}
+			}
+		} else {
+			for _, n := range d.Graph.Nodes {
+				if n != nil && n.C4 != nil {
+					add("node %q has a C4 payload in a %s diagram", n.ID, d.Kind)
+				}
+			}
+		}
 	}
 	if d.Sequence != nil {
 		errs = append(errs, d.Sequence.validate()...)

@@ -110,6 +110,8 @@ func (g *Graph) layoutNode(id string, visited map[string]bool) {
 		bounds.Y -= pad
 		bounds.W += 2 * pad
 		bounds.H += 2 * pad
+		bounds.W = max(bounds.W, int(math.Round(float64(n.ChromeW)*g.Zoom)))
+		bounds.H = max(bounds.H, int(math.Round(float64(n.ChromeH)*g.Zoom)))
 		f.containmentExpanded = true
 		f.headerH = screenH
 		f.headerInset = pad

@@ -39,7 +39,7 @@ func (g *Graph) endpointRect(n *GraphNode) render.Rect {
 		r = r.Union(g.endpointRect(c))
 	}
 	pad := theme.Active().Tokens.Space(g.containerPaddingMult)
-	return render.Rect{X: r.X - pad, Y: r.Y - pad, W: r.W + 2*pad, H: r.H + 2*pad}
+	return render.Rect{X: r.X - pad, Y: r.Y - pad, W: max(r.W+2*pad, n.ChromeW), H: max(r.H+2*pad, n.ChromeH)}
 }
 
 // groupChromeStyle is the frame around a group: the graph's default chrome

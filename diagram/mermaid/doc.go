@@ -81,6 +81,13 @@
 // id are the Group of what they hold; docs/kb/diagrams/sequence.md has the refs
 // and the model.
 //
+// The C4 diagram's statement kinds are header, title, accTitle, accDescr, element (a Person,
+// System, Container or Component), subgraph and subgraph-end (a boundary's header with its
+// brace, and its `}`), rel, update (UpdateElementStyle and UpdateRelStyle) and layout; its lexer
+// is a jison rule table (c4_lex.go) in the same scanner, and its grammar wants a line break
+// between statements. A part of an element is declared by the last statement that set it;
+// docs/kb/diagrams/c4.md has the refs and the model.
+//
 // The chart kinds are line-based and have no groups. The pie diagram's statement kinds are
 // header, title, accTitle, accDescr and slice; the XY chart's are header, title, accTitle,
 // accDescr, xaxis, yaxis and series; the sankey diagram's are header and link. A `;` with no

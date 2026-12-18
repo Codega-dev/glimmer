@@ -6,7 +6,7 @@
 //   npm ci && node gen.mjs
 //
 // Writes ../<kind>/<corpus dir>/<file>.json for each file Mermaid detects as
-// that kind (flowchart, state, sequence, er, class, pie, xychart, sankey, gantt, mindmap), and for each file in the kind's own corpus
+// that kind (flowchart, state, sequence, er, class, pie, xychart, sankey, gantt, mindmap, c4), and for each file in the kind's own corpus
 // directory that Mermaid rejects (the fixture then holds the error). Output is
 // deterministic. Kind names given as arguments (`node gen.mjs mindmap`) limit the
 // run to those kinds; none means all.
@@ -128,6 +128,15 @@ const kinds = [
     accept: (type) => type === 'mindmap',
     project: (d) => projectMindmap(d),
     config: (c) => ({ colorBy: c.mindmap?.colorBy ?? null, padding: c.mindmap?.padding ?? null, maxNodeWidth: c.mindmap?.maxNodeWidth ?? null }),
+  },
+  {
+    kind: 'c4',
+    // commonDb keeps the accessibility description between diagrams (c4Db's
+    // clear() does not reset it), so each file is read by a fresh process.
+    isolate: true,
+    dirs: [{ dir: 'mermaid-12.4.1/c4', all: true }, { dir: 'c4-quirks', all: true }],
+    accept: (type) => type === 'c4',
+    project: (d) => projectC4(d),
   },
 ];
 
@@ -515,6 +524,35 @@ function projectMindmap(d) {
   });
   const root = d.db.getMindmap();
   return { ok: true, type: d.type, root: root ? node(root) : null };
+}
+
+// What a C4 diagram's database holds once parsed: the shapes, boundaries (the
+// built-in `global` one left out) and relations in declaration order, with the
+// text objects Mermaid wraps (`{ text }`) flattened. A value a named argument
+// set on a key this projection does not list is not part of it.
+const c4Flat = (v) => (v == null ? null : typeof v === 'object' ? (v.text ?? null) : v);
+const c4Pick = (o, keys) => Object.fromEntries(keys.map((k) => [k, c4Flat(o[k])]));
+const c4Style = ['bgColor', 'fontColor', 'borderColor', 'shadowing', 'shape', 'legendText', 'legendSprite'];
+function projectC4(d) {
+  const db = d.db;
+  return {
+    ok: true,
+    type: d.type,
+    c4Type: db.getC4Type() ?? null,
+    title: db.getTitle() ?? '',
+    accTitle: db.getAccTitle() ?? '',
+    accDescr: db.getAccDescription() ?? '',
+    shapeInRow: db.getC4ShapeInRow(),
+    boundaryInRow: db.getC4BoundaryInRow(),
+    shapes: db.getC4ShapeArray().map((s) => c4Pick(s, ['alias', 'label', 'typeC4Shape', 'descr', 'techn', 'type', 'sprite', 'tags', 'link', 'parentBoundary', ...c4Style])),
+    boundaries: db.getBoundaries().filter((b) => b.alias !== 'global').map((b) => c4Pick(b, ['alias', 'label', 'type', 'descr', 'techn', 'tags', 'link', 'sprite', 'nodeType', 'parentBoundary', ...c4Style])),
+    rels: db.getRels().map((r) => {
+      const o = c4Pick(r, ['type', 'from', 'to', 'label', 'techn', 'descr', 'sprite', 'tags', 'link', 'textColor', 'lineColor']);
+      o.offsetX = Number.isNaN(r.offsetX) ? 'NaN' : (r.offsetX ?? null);
+      o.offsetY = Number.isNaN(r.offsetY) ? 'NaN' : (r.offsetY ?? null);
+      return o;
+    }),
+  };
 }
 
 // The configuration Mermaid applies to a text: its front matter's `config` and
