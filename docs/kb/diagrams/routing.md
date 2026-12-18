@@ -1,0 +1,73 @@
+# The line router
+
+`routeDiagram` (`diagram/view/route.go`) places the boxes of a diagram and draws the lines between them. [C4 diagrams](c4-view.md) and
+[block diagrams](block-view.md) use it. The graph's general router works between boxes that stand still, where a label with no room has
+nowhere to go. Here the text fixes the order of the boxes but not the gaps between them, so the routes are found first, where there is plenty of
+room, and the gaps are sized from them afterwards.
+
+## What it is given
+
+`routeInput` is plain data, and nothing in it says what kind of diagram it is:
+
+- **Boxes** (`routeBox`), a tree under the page: a size, or a heading and members, and where a line may meet each side (`outlinePorts` reads that off
+  the shape a box draws).
+- **How the members of a group stand**, one of two ways. In **rows** (`routeRow`), the boxes keep their size and the group is as large as they make it; the
+  members of lined rows share their columns. On a **grid** (`routeGrid`), they fill the cells of columns and rows, or keep a size of their own in the
+  middle of one. A page and the groups in it use the same way.
+- **Lines** (`routeLine`): the two boxes, the room the label takes, an arrowhead at either end, and the **sides** each end may use (`leave`; none named means
+  any). An end may be a group: the line then meets its border. A line may join a group and a box inside it, or a box and itself, and several may join one
+  pair.
+- **Distances** (`routeSep`): `routeSeps` holds what every kind keeps, and the kind adds its padding and its least gaps.
+- **Pinned** boxes, which keep their place. Then no gap is fitted.
+
+The answer is left in the boxes and lines. `route_graph.go` reads the lines of a `graphs.Graph` and gives the routes back to it, as `GraphEdge.Route` and
+`LabelAt`.
+
+## How it works
+
+1. **Place** the boxes with gaps wide enough for anything (`route_place.go`, `route_grid.go`).
+2. **Join the boxes that face each other** by straight lines (`route_lines.go`). Lines between one pair run side by side, with their labels in one rank, or
+   in more along the lines when the sides are too short. A group and a box inside it face each other too: the line runs between the box and the border.
+3. **Route the rest** round those lines and their labels on tracks 16 px apart (`route_tracks.go`), least length, bends and crossings together. A line closes
+   the stretches it takes, and a label the ones under it, so no two lines share a track. Every line is then routed again with the others in place. When the best
+   route has no room for the label, the search is for the best route through a place that has.
+4. **Tighten** the picture (`route_tighten.go`, `route_solve.go`): each axis is solved for the closest layout in which every two neighbours keep their order
+   and their distance. A gap comes out as wide as what passes through it, and a line in the middle of the room it has.
+
+The rounds repeat from the gaps of the last answer, and the cheapest answer is kept. When a line still came out wrong (along another, with no place for its
+label, or bent between boxes that face each other) it goes first in a few more rounds, with more room on both axes or on one. Then the finished picture is
+gone over once more, one line at a time, also for routes with fewer bends that lie between two tracks. `routeEffort` says how often: less per line the more there are.
+
+### A grid in the solver
+
+The solver works with differences between two coordinates. Equal columns, spans that cover exactly their columns and nested groups that fill their cell are not
+such differences, so it does not decide sizes. It **proposes gaps**, and the grid **makes the sizes**: `measure` and `spread` work out every column, row and box from
+the gaps, the same way with lines as without. `solveGrid` goes round between the two:
+
+1. solve for the gaps, with the columns and rows as wide as they are now;
+2. let the grid lay itself out with those gaps;
+3. hold the boxes there and see whether every line can keep its distances. Repeat from 1 with the new sizes, and keep the smallest page that works.
+
+If none works (two boxes joined by a straight line can slide apart when the columns get narrower), the gaps go back, an eighth at a time, towards the ones the lines were
+routed in, where everything fits. So whatever the lines need, only gaps change, each for the whole column or row boundary. The gap under a group's
+heading is a row boundary too. The padding of a group is fixed.
+
+## What every route keeps
+
+- 16 px between lines side by side, at a shared box as well, which is more than an arrowhead is wide; 24 px to a box, 12 px to a border beside it, 8 px to a
+  group's heading.
+- A label on the middle of a leg of its own line, with line to be seen on both sides, clear of every arrowhead, box, heading, border, line and other label.
+  It is given the room it takes at zoom 0.5, where its text is larger beside the boxes than at zoom 1, so a figure scaled to fit a narrow page is as clean.
+- A shape is met where its outline faces the line: a person at the head or the shoulders, a diamond near its tips.
+
+A gap grows until what passes through it fits; there is no other limit. A box does not grow, so one with more line ends than its sides have places 16 px
+apart has some ends nearer than that.
+
+## How it is tested
+
+`route_rules_test.go` checks a finished picture against the rules, from the boxes, routes and label places the graph holds and nothing the router remembers: facing
+boxes are joined straight, no two legs run nearer than an arrowhead's width, every label is clear on its own line, no line runs through a box, a heading or
+along a border, and no other route would have fewer bends. `c4_rules_test.go` and `block_rules_test.go` run it over their corpora and 200 random diagrams each, and
+each kind's page has the counts. `route_test.go` tests the router alone, with no diagram: every pair of named sides, ends on groups, loops, and several lines on one side.
+`BenchmarkC4View_Place` and `BenchmarkBlockView_Place` time it: 2 to 6 ms for 10 lines, 15 to 20 ms for 30, 0.13 s for 200 between mostly neighbouring
+boxes and about 0.45 s for 200 between any two of 80.

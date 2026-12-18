@@ -2,7 +2,6 @@ package view
 
 import (
 	"math"
-	"strings"
 
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/diagram"
@@ -33,8 +32,8 @@ const (
 // The blocks stand on a column grid (block_layout.go says how it is laid out),
 // each drawn as the flowchart draws its shape, a nested block as a box with its
 // title and the blocks it holds, an arrow with a head on each side it points to.
-// Edges are the graph's own: routed around the blocks they do not join, with
-// their markers and labels. A block's own style and its classes are drawn as
+// Edges come from the line router (route.go), which widens the gaps of the grid
+// where they need room and changes nothing else about it. A block's own style and its classes are drawn as
 // written; everything else comes from the theme.
 //
 // **Requires:** d.Kind is KindBlock; d.Graph may be nil (an empty figure).
@@ -64,8 +63,8 @@ func blockStyle(d *diagram.Doc, classes []string, own diagram.Style) diagram.Sty
 	return own.Over(st)
 }
 
-// blockGapMultOf is the gap of the grid as a Space multiple: three units (five
-// when there are edges), scaled by the diagram's `block.padding` against Mermaid's
+// blockGapMultOf is the least gap of the grid as a Space multiple: three units
+// (eight when there are edges), scaled by the diagram's `block.padding` against Mermaid's
 // default of 8.
 func blockGapMultOf(d *diagram.Doc) float64 {
 	base := float64(blockGapMult)
@@ -102,8 +101,7 @@ func blockGraph(d *diagram.Doc, host Host) *graphs.Graph {
 	}
 	gapMult := blockGapMultOf(d)
 	g.SetGraphContainerPadding(gapMult)
-	m := blockMetrics{Gap: tk.Space(gapMult), MinW: tk.Space(blockMinWMult), MinH: tk.Space(blockMinHMult), Seps: blockSeps(d, tk)}
-	m.ColGap, m.RowGap = blockLabelGaps(d, tk, m.Gap)
+	m := blockMetrics{Gap: tk.Space(gapMult), MinW: tk.Space(blockMinWMult), MinH: tk.Space(blockMinHMult)}
 	tree := diagram.BlockTree(data)
 	wrapW := tk.Space(wrapMult)
 
@@ -165,137 +163,89 @@ func blockGraph(d *diagram.Doc, host Host) *graphs.Graph {
 	if data.Block != nil {
 		root.Cols = data.Block.Columns
 	}
-	grid := layoutBlocks(root, m)
-
-	byID := map[string]blockCell{}
-	for _, c := range grid.Cells {
-		byID[c.ID] = c
+	if len(root.Kids) == 0 {
+		return g
+	}
+	sep := m.seps(routeSeps(tk))
+	page, places := blockBoxes(root, m, sep)
+	placeGrid(page, 0, 0, sep)
+	byID := map[string]*routeBox{}
+	for _, p := range places {
+		if p.box == nil {
+			continue
+		}
+		byID[p.item.ID] = p.box
+		w := boxes[p.item.ID]
+		if w == nil {
+			continue
+		}
+		p.box.ports = cachedPorts(portsOfWidget(w, sep))
+		if w.shape == diagram.ShapeCircle || w.shape == diagram.ShapeDoubleCircle {
+			// A circle stays round, in the middle of its cell.
+			side := min(p.box.rect.W, p.box.rect.H)
+			p.grid.cells[p.cell].own = [2]int{side, side}
+		}
 	}
 	// Groups first, outermost first, so a member can name its parent.
 	for _, gr := range parentFirst(data.Groups) {
-		c, ok := byID[gr.ID]
-		if !ok || boxes[gr.ID] != nil {
-			continue
+		if byID[gr.ID] != nil && boxes[gr.ID] == nil {
+			_ = g.AddNode(blockGroupNode(gr, titles[gr.ID], blockStyle(d, gr.Classes, gr.Style), gid))
 		}
-		st := blockStyle(d, gr.Classes, gr.Style)
-		var title core.Widget = titles[gr.ID]
-		gn := &graphs.GraphNode{NodeID: gr.ID, ParentID: gr.Parent, ZBack: true, X: c.X + m.Gap, Y: c.Y + m.Gap, W: 1, H: 1}
-		if t := titles[gr.ID]; t != nil {
-			sz := t.Measure(render.Constraints{})
-			gn.W, gn.H = sz.W, sz.H
-			switch {
-			case st.Color != nil:
-				t.SetTextColor(st.Color.Resolve(tk))
-			case st.Fill != nil:
-				t.SetTextColor(inkOn(st.Fill.Resolve(tk), tk))
-			}
-		} else {
-			title = newRichLabel(gid+".group."+gr.ID, diagram.Text{}, false, false)
-		}
-		gn.Widget = title
-		if st.Fill != nil {
-			gn.ChromeFill = *st.Fill
-		}
-		if st.Stroke != nil {
-			gn.ChromeStroke = *st.Stroke
-		}
-		gn.ChromeDash = st.Dash != nil
-		_ = g.AddNode(gn)
 	}
-	for _, c := range grid.Cells {
-		if c.Space {
-			continue
+	for _, p := range places {
+		if w := boxes[p.item.ID]; p.box != nil && w != nil {
+			_ = g.AddNode(&graphs.GraphNode{NodeID: p.item.ID, Widget: w, ParentID: p.parent.ID})
 		}
-		w := boxes[c.ID]
-		if w == nil {
-			continue // a nested block that is a group
-		}
-		x, y, cw, ch := c.X, c.Y, c.W, c.H
-		if w.shape == diagram.ShapeCircle || w.shape == diagram.ShapeDoubleCircle {
-			// A circle stays round, in the middle of its cell.
-			side := min(cw, ch)
-			x, y, cw, ch = x+(cw-side)/2, y+(ch-side)/2, side, side
-		}
-		_ = g.AddNode(&graphs.GraphNode{NodeID: c.ID, Widget: w, ParentID: c.Parent, X: x, Y: y, W: cw, H: ch})
 	}
 	for i, e := range data.Edges {
-		if _, from := byID[e.From]; !from {
+		if byID[e.From] != nil && byID[e.To] != nil {
+			_ = g.AddEdge(graphEdge(d, e, i, tk))
+		}
+	}
+	if len(g.Edges()) == 0 {
+		placeGrid(page, 0, 0, sep) // the circles have their size now
+	} else {
+		lines, edges := graphLines(g, byID)
+		routeDiagram(routeInput{sep: sep, page: page, lines: lines})
+		takeRoutes(lines, edges)
+	}
+	for id, b := range byID {
+		n := g.Node(id)
+		if !b.group {
+			n.X, n.Y, n.W, n.H = b.rect.X, b.rect.Y, b.rect.W, b.rect.H
 			continue
 		}
-		if _, to := byID[e.To]; !to {
-			continue
+		n.X, n.Y = b.title.X, b.title.Y
+		if len(g.Edges()) > 0 {
+			n.ChromeW, n.ChromeH = b.rect.W, b.rect.H
 		}
-		_ = g.AddEdge(graphEdge(d, e, i, tk))
 	}
 	return g
 }
 
-// blockSeps are the gaps the labelled edges of d ask for. An edge's label sits on
-// the stretch of line between the two blocks it joins; when they are neighbours
-// in the grid that stretch is the gap between them, so the gap is widened to take
-// the label with the margin each end of the edge needs for its arrowhead (the
-// same margins the flowchart's layers get). Edges between blocks with something
-// in between need nothing: the line runs a long way, and the label finds a clear
-// stretch of it.
-func blockSeps(d *diagram.Doc, tk theme.Tokens) []blockSep {
-	if d.Graph == nil {
-		return nil
-	}
-	type pair struct{ k, w, h int }
-	lineH, _ := theme.UITextMetrics(theme.UITextStyleBody)
-	pairs := map[[2]string]*pair{}
-	var order [][2]string
-	for _, e := range d.Graph.Edges {
-		plain := e.Label.Plain()
-		if plain == "" || e.From == e.To {
-			continue
-		}
-		key := [2]string{e.From, e.To}
-		if key[0] > key[1] {
-			key[0], key[1] = key[1], key[0]
-		}
-		p := pairs[key]
-		if p == nil {
-			p = &pair{}
-			pairs[key] = p
-			order = append(order, key)
-		}
-		lines := strings.Split(plain, "\n")
-		p.k++
-		p.h = max(p.h, lineH*len(lines))
-		for _, ln := range lines {
-			p.w = max(p.w, render.MeasureUITextWidth(ln))
+// blockGroupNode is the graph node of nested block gr in style st: its title,
+// which may be nil, is the node's widget, and its colours the chrome's.
+func blockGroupNode(gr *diagram.Group, title *richLabel, st diagram.Style, gid string) *graphs.GraphNode {
+	tk := theme.Active().Tokens
+	gn := &graphs.GraphNode{NodeID: gr.ID, ParentID: gr.Parent, ZBack: true, W: 1, H: 1, ChromeDash: st.Dash != nil}
+	if title == nil {
+		title = newRichLabel(gid+".group."+gr.ID, diagram.Text{}, false, false)
+	} else {
+		sz := title.Measure(render.Constraints{})
+		gn.W, gn.H = sz.W, sz.H
+		switch {
+		case st.Color != nil:
+			title.SetTextColor(st.Color.Resolve(tk))
+		case st.Fill != nil:
+			title.SetTextColor(inkOn(st.Fill.Resolve(tk), tk))
 		}
 	}
-	margins := 2*tk.Space(labelEndMult) + 2*tk.Space(labelClearMult)
-	along := func(k, x int) int {
-		if k > 2 {
-			return (k-1)*x + (k-2)*2*tk.Space(labelClearMult)
-		}
-		return x
+	gn.Widget = title
+	if st.Fill != nil {
+		gn.ChromeFill = *st.Fill
 	}
-	var out []blockSep
-	for _, key := range order {
-		p := pairs[key]
-		out = append(out, blockSep{A: key[0], B: key[1], W: along(p.k, p.w) + margins, H: along(p.k, p.h) + margins})
+	if st.Stroke != nil {
+		gn.ChromeStroke = *st.Stroke
 	}
-	return out
-}
-
-// blockLabelGaps are the least gaps of a diagram with labelled edges: what a line that
-// crosses a gap needs for its label. A column gap holds the lines that run up and down
-// between two columns, and a label beside one needs half its width; a row gap holds
-// the lines that run across, and a label on one needs its height with the margins an
-// arrowhead asks. A diagram with no labelled edge keeps the grid's gap.
-func blockLabelGaps(d *diagram.Doc, tk theme.Tokens, gap int) (col, row int) {
-	col, row = gap, gap
-	if d.Graph == nil {
-		return
-	}
-	w, h := widestEdgeLabel(d)
-	if w == 0 {
-		return
-	}
-	margins := 2*tk.Space(labelEndMult) + 2*tk.Space(labelClearMult)
-	return max(gap, w/2), max(gap, h+margins)
+	return gn
 }

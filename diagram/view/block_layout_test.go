@@ -187,37 +187,35 @@ func TestLayoutBlocks_EmptyAndNothing(t *testing.T) {
 	}
 }
 
-func TestLayoutBlocks_SepsWidenOnlyTheGapBetweenNeighbours(t *testing.T) {
-	root := rootOf(3, leaf("a", 30, 20), leaf("b", 30, 20), leaf("c", 30, 20), leaf("d", 30, 20))
+// A gap the router widens is widened for the whole column or row boundary, and
+// every rule of the grid holds with it.
+func TestLayoutBlocks_WiderGapsKeepTheGrid(t *testing.T) {
+	inner := nested("g", 2, 2, 30, 10, leaf("x", 20, 10), leaf("y", 20, 10), leaf("z", 20, 10))
+	root := rootOf(3, leaf("a", 30, 20), leaf("b", 30, 20), leaf("c", 30, 20), inner, leaf("d", 30, 20))
 	m := testBlockMetrics
-	m.Seps = []blockSep{{A: "a", B: "b", W: 70, H: 40}, {A: "a", B: "c", W: 99, H: 99}, {A: "c", B: "d", W: 55, H: 25}}
-	g := layoutBlocks(root, m)
-	a, b, c, d := cellOf(g, "a"), cellOf(g, "b"), cellOf(g, "c"), cellOf(g, "d")
-	if b.X-(a.X+a.W) != 70 {
-		t.Errorf("gap a|b is %d, want 70", b.X-(a.X+a.W))
+	sep := m.seps(routeSep{})
+	page, places := blockBoxes(root, m, sep)
+	page.grid.gapX[0], page.grid.gapY[1] = 70, 44
+	for _, p := range places {
+		if p.item.ID == "g" {
+			p.box.grid.gapX[0], p.box.grid.gapY[0] = 55, 21
+		}
 	}
-	if c.X-(b.X+b.W) != 10 {
-		t.Errorf("gap b|c is %d: a and c are not neighbours", c.X-(b.X+b.W))
+	placeGrid(page, 0, 0, sep)
+	g := blockGridOf(page, places)
+	at := func(id string) blockCell { return cellOf(g, id) }
+	a, b, c, n, x, y, z := at("a"), at("b"), at("c"), at("g"), at("x"), at("y"), at("z")
+	if b.X-(a.X+a.W) != 70 || c.X-(b.X+b.W) != 10 || n.Y-(a.Y+a.H) != 44 {
+		t.Errorf("gaps: a %+v b %+v c %+v g %+v", a, b, c, n)
 	}
-	if d.Y-(a.Y+a.H) != 10 || d.X != a.X {
-		t.Errorf("d %+v: c and d are not neighbours, a and d are stacked", d)
+	if a.W != b.W || b.W != c.W || n.X != a.X || n.X+n.W != b.X+b.W || at("d").X != c.X {
+		t.Errorf("columns: a %+v b %+v c %+v g %+v d %+v", a, b, c, n, at("d"))
 	}
-	// Stacked neighbours widen the row gap.
-	m.Seps = []blockSep{{A: "a", B: "d", W: 0, H: 44}}
-	if g := layoutBlocks(root, m); cellOf(g, "d").Y-(cellOf(g, "a").Y+cellOf(g, "a").H) != 44 {
-		t.Errorf("row gap %d", cellOf(g, "d").Y-(cellOf(g, "a").Y+cellOf(g, "a").H))
+	if y.X-(x.X+x.W) != 55 || z.X != x.X || z.W != x.W || x.Y != n.Y+10+10+21 {
+		t.Errorf("in the nested block: x %+v y %+v z %+v in %+v", x, y, z, n)
 	}
-}
-
-func TestLayoutBlocks_SepsAcrossNestedBlocks(t *testing.T) {
-	// Ends in two nested blocks are joined through the blocks that hold them.
-	g1 := nested("g1", 0, 1, 0, 0, leaf("x", 20, 10))
-	g2 := nested("g2", 0, 1, 0, 0, leaf("y", 20, 10))
-	m := testBlockMetrics
-	m.Seps = []blockSep{{A: "x", B: "y", W: 80, H: 0}, {A: "g1", B: "x", W: 500, H: 500}, {A: "x", B: "x", W: 500, H: 500}, {A: "x", B: "zz", W: 500, H: 500}}
-	g := layoutBlocks(rootOf(2, g1, g2), m)
-	if got := cellOf(g, "g2").X - (cellOf(g, "g1").X + cellOf(g, "g1").W); got != 80 {
-		t.Errorf("gap between the nested blocks is %d, want 80", got)
+	if x.X != n.X+10 || y.X+y.W != n.X+n.W-10 || z.Y+z.H != n.Y+n.H-10 {
+		t.Errorf("the blocks do not fill g: %+v %+v %+v in %+v", x, y, z, n)
 	}
 }
 
@@ -265,15 +263,31 @@ func TestLayoutBlocks_Properties(t *testing.T) {
 		next := 0
 		root := rootOf(r.Intn(6)-1, randomItems(r, 3, &next)...)
 		m := blockMetrics{Gap: r.Intn(14), MinW: 1 + r.Intn(30), MinH: 1 + r.Intn(20)}
-		// Some labelled edges between random blocks widen some gaps.
-		var ids []string
-		for _, c := range layoutBlocks(root, m).Cells {
-			if !c.Space {
-				ids = append(ids, c.ID)
+		// Half of the layouts have gaps of any width, as the router gives them.
+		seed := r.Int63()
+		layoutBlocks := func(root *blockItem, m blockMetrics) blockGrid {
+			if trial%2 == 0 {
+				return layoutBlocks(root, m)
 			}
-		}
-		for k := r.Intn(4); k > 0 && len(ids) > 1; k-- {
-			m.Seps = append(m.Seps, blockSep{A: ids[r.Intn(len(ids))], B: ids[r.Intn(len(ids))], W: r.Intn(60), H: r.Intn(40)})
+			gaps, sep := rand.New(rand.NewSource(seed)), m.seps(routeSep{})
+			page, places := blockBoxes(root, m, sep)
+			widen := func(g []int) {
+				for i := range g {
+					if g[i] > 0 {
+						g[i] += gaps.Intn(60)
+					}
+				}
+			}
+			widen(page.grid.gapX)
+			widen(page.grid.gapY)
+			for _, p := range places {
+				if p.box != nil && p.box.grid != nil {
+					widen(p.box.grid.gapX)
+					widen(p.box.grid.gapY)
+				}
+			}
+			placeGrid(page, 0, 0, sep)
+			return blockGridOf(page, places)
 		}
 		g := layoutBlocks(root, m)
 		if again := layoutBlocks(root, m); !reflect.DeepEqual(g, again) {

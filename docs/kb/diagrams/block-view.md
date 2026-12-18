@@ -1,7 +1,7 @@
 # The block view
 
 A `diagram.Doc` of kind block is drawn by `view.Build` as a read-only `graphs.Graph` (the `Figure` variant that the flowchart uses): every block a node standing
-where a column grid puts it, every nested block a group frame round the blocks it holds, every edge routed by the graph's own router. The model it reads is on
+where a column grid puts it, every nested block a group frame round the blocks it holds, every edge a line from [the line router](routing.md). The model it reads is on
 [block diagrams in the Mermaid codec](block.md). The figure takes the width it is given, shrinks to fit it (never above 1, never below a half) and pans sideways
 for the rest, draws on a CPU surface, and passes a wheel turn to the page, so a Word export snapshots it unchanged.
 
@@ -27,14 +27,25 @@ every time, and `block_layout_test.go` proves it on random nested trees. The rul
 - **A nested block** has the gap of the diagram as padding on every side, a title row above its blocks when it has a title, and its blocks inside it. One with nothing
   in it that draws (no blocks, or only spaces) is a box with its title.
 - **The gap** is 12 px (three grid units; Mermaid's padding is 8), 32 px in a diagram that has edges, so a line has room to run and bend between two blocks, and
-  `block.padding` scales either (16 doubles it). Between two blocks that are neighbours in the grid and are joined by a labelled edge, the gap is the label's width
-  (or height, when they are stacked) with the margin an arrowhead needs at each end, so the label sits on the stretch of line between them. Blocks with something
-  between them need no more: their line runs a long way, and the label finds a clear stretch of it. In a diagram with labelled edges, every column gap is at least
-  half the widest label and every row gap at least its height with the same margins, so the corridors a long line runs in have room for a label too.
+  `block.padding` scales either (16 doubles it). That is the least a gap is: the router widens one where the edges that pass through it need more (see below).
 - **A circle** stays round, in the middle of its cell.
 - **Labels** wrap at 200 px (`Space(50)`), as Mermaid's do.
 
 ![A block spanning columns, a space of two, and columns that stay the same width](../../shots/block-spans.png)
+
+### With edges
+
+The edges change nothing above but the gaps. The router (`routeGrid`, on [its page](routing.md)) may widen the gap between two columns, between two rows, or between a
+title and the blocks under it, each for the whole boundary, and the grid lays itself out again from the new gaps: the blocks stay in the order and cells the text
+gives, the columns of one block equal and aligned in every row, a span over exactly its columns, a nested block filling its cell with the same padding on
+every side. A circle keeps the size it has at the least gaps. A diagram with no edges never meets the router.
+
+A gap grows to what passes through it, and nothing else stops it. In the corpora the widest is 100 px, for a label of 60. On 200 random nested grids half stay
+at 32 px and 99 in 100 are under 310; the widest is 394, where a label of 210 px stands between two columns and other lines pass beside it.
+
+Blocks that face each other are joined by one straight line, several between one pair side by side; a line goes round everything else on the fewest bends, and its label sits on the
+middle of a leg of its own. A line may join any two blocks: a nested one (it meets the frame), a nested one and a block inside it, or a block and itself. The padding
+of a nested block is too narrow for a line to run along it, so inside one a line uses the gaps between its rows and columns or goes round outside.
 
 ### Where Mermaid's layout (`layout.ts`) differs
 
@@ -73,7 +84,7 @@ every time, and `block_layout_test.go` proves it on random nested trees. The rul
 
 ![Nested blocks with their own columns and a title](../../shots/block-nested.png)
 
-![Edges routed round the blocks between them, with a label, and one to a nested block](../../shots/block-edges.png)
+![A small system: edges between neighbours, across rows, round the blocks between their ends, and to a nested block and into it](../../shots/block-edges.png)
 
 ![Classes and styles drawn as written, in the theme's ink where they say none](../../shots/block-styled.png)
 
@@ -99,8 +110,10 @@ draws as if they were not there. A `space` draws nothing. `Pos` is not used: the
 ## Testing
 
 `diagram/view/block_layout_test.go` tests the rules above one at a time and, on 400 random nested trees with random spans, spaces, column settings, sizes and
-gap constraints, that the layout is deterministic and finite, every block lies inside its parent and in the columns it was given, siblings do not meet, and
+gaps of any width, that the layout is deterministic and finite, every block lies inside its parent and in the columns it was given, siblings do not meet, and
 every block is as large as it needs. `diagram/view/block_test.go` builds every block diagram of both corpora in both themes, wide and narrow, holds the label
 audit (no label on a block, a line or another label, no line through a nested block's title: 13 labels in the corpora, none on a block or a line) and
-has a test per element above, and a random test of 150 diagrams with spans, spaces, nested blocks and labelled edges (no panic in either theme at two widths; no label on another label or a nested block's title, and a tenth at most on a foreign line). The scenes are `block-*` in `cmd/widget-shots/diagramshots`, in both themes, and the editor's `mermaid` fence draws a block
+has a test per element above, and a random test of 150 diagrams with spans, spaces, nested blocks and labelled edges (no panic in either theme at two widths; no label on another label, a block, a foreign line or a nested block's title).
+`diagram/view/block_rules_test.go` holds the edges to [the router's rules](routing.md#how-it-is-tested): the 291 diagrams of the corpora break none, and of 1729 edges on 200 random grids one has a
+bend it might have saved. One of those grids has a circle with 14 line ends and places for 12, so there some ends are nearer than the rules ask. The scenes are `block-*` in `cmd/widget-shots/diagramshots`, in both themes, and the editor's `mermaid` fence draws a block
 diagram (`TestDiagramEmbed_BlockDrawn`).

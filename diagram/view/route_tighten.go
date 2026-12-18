@@ -2,32 +2,32 @@ package view
 
 import "github.com/ricochet2200/glimmer/render"
 
-// c4Kind is what a c4Part is of.
-type c4Kind int
+// partKind is what a routePart is of.
+type partKind int
 
 const (
-	c4PartCard c4Kind = iota
-	c4PartTitle
-	c4PartBorder
-	c4PartLeg
-	c4PartLabel
+	partBox partKind = iota
+	partTitle
+	partBorder
+	partLeg
+	partLabel
 )
 
-// c4Part is a thing that takes room on the axis being solved: a box, a side of
-// a boundary, a leg of a line that runs across the axis, or a label.
-type c4Part struct {
-	kind   c4Kind
-	lo, hi c4Pos
+// routePart is a thing that takes room on the axis being solved: a box, a side of
+// a group, a leg of a line that runs across the axis, or a label.
+type routePart struct {
+	kind   partKind
+	lo, hi axisPos
 	a, b   int // where lo and hi start
 	p, q   int // its extent on the other axis
-	item   *c4Item
-	line   *c4Line
-	ends   [2]*c4Item // the boxes a leg ends at
+	item   *routeBox
+	line   *routeLine
+	ends   [2]*routeBox // the boxes a leg ends at
 }
 
 // endsBy reports whether the leg x stops at the box y is of, or outside a
-// boundary that y is inside: the two are near only where the line ends.
-func (x *c4Part) endsBy(y *c4Part) bool {
+// group that y is inside: the two are near only where the line ends.
+func (x *routePart) endsBy(y *routePart) bool {
 	for _, end := range x.ends {
 		if end != nil && (y.item == end || (y.item.within(end) && (x.p >= y.q || x.q <= y.p))) {
 			return true
@@ -37,41 +37,41 @@ func (x *c4Part) endsBy(y *c4Part) bool {
 }
 
 // between is the distance two parts keep.
-func (s c4Sep) between(x, y c4Kind) int {
+func (s routeSep) between(x, y partKind) int {
 	if x > y {
 		x, y = y, x
 	}
-	if y == c4PartLabel {
-		return [...]int{s.labelCard, s.labelTitle, s.labelBorder, s.labelLine, s.labelLabel}[x]
+	if y == partLabel {
+		return [...]int{s.labelBox, s.labelTitle, s.labelBorder, s.labelLine, s.labelLabel}[x]
 	}
-	return [...]int{s.card, s.title, s.border, s.step}[x]
+	return [...]int{s.box, s.title, s.border, s.step}[x]
 }
 
 // tighten solves one axis: it sizes the gaps between the boxes by the lines and
 // labels that run through them, and moves every line and label to its place.
 // Two parts that pass each other on the other axis keep the side they are on.
-func (r *c4Router) tighten(axis int) {
-	s := &c4Solver{fixed: r.fixed}
+func (r *router) tighten(axis int) {
+	s := newAxisSolver(r.fixed)
 	r.boxVariables(s, axis)
-	var parts []c4Part
+	var parts []routePart
 	for _, it := range r.items {
 		s.ends = append(s.ends, it.hi[axis])
 		across := extent(it.rect, 1-axis)
 		if !it.group {
-			parts = append(parts, c4Part{kind: c4PartCard, lo: it.lo[axis], hi: it.hi[axis], p: across.lo, q: across.hi, item: it})
+			parts = append(parts, routePart{kind: partBox, lo: it.lo[axis], hi: it.hi[axis], p: across.lo, q: across.hi, item: it})
 			continue
 		}
 		t, at := extent(it.title, 1-axis), it.lo[axis].plus(r.sep.pad)
 		size := extent(it.title, axis)
 		parts = append(parts,
-			c4Part{kind: c4PartTitle, lo: at, hi: at.plus(size.hi - size.lo), p: t.lo, q: t.hi, item: it},
-			c4Part{kind: c4PartBorder, lo: it.lo[axis], hi: it.lo[axis], p: across.lo, q: across.hi, item: it},
-			c4Part{kind: c4PartBorder, lo: it.hi[axis], hi: it.hi[axis], p: across.lo, q: across.hi, item: it})
+			routePart{kind: partTitle, lo: at, hi: at.plus(size.hi - size.lo), p: t.lo, q: t.hi, item: it},
+			routePart{kind: partBorder, lo: it.lo[axis], hi: it.lo[axis], p: across.lo, q: across.hi, item: it},
+			routePart{kind: partBorder, lo: it.hi[axis], hi: it.hi[axis], p: across.lo, q: across.hi, item: it})
 	}
 	boxes := len(parts)
 	near := map[int]int{}
-	legs := make([][]c4Pos, len(r.lines))
-	labels := make([]c4Pos, len(r.lines))
+	legs := make([][]axisPos, len(r.lines))
+	labels := make([]axisPos, len(r.lines))
 	for i, l := range r.lines {
 		legs[i], labels[i] = r.lineVariables(s, l, axis, near)
 		for k := 0; k+1 < len(l.pts); k++ {
@@ -79,7 +79,7 @@ func (r *c4Router) tighten(axis int) {
 				continue
 			}
 			p, q := withOrder(coord(l.pts[k], 1-axis), coord(l.pts[k+1], 1-axis))
-			part := c4Part{kind: c4PartLeg, lo: legs[i][k], hi: legs[i][k], p: p, q: q, line: l}
+			part := routePart{kind: partLeg, lo: legs[i][k], hi: legs[i][k], p: p, q: q, line: l}
 			if k == 0 {
 				part.ends[0] = l.from
 			}
@@ -94,7 +94,7 @@ func (r *c4Router) tighten(axis int) {
 				half = l.h / 2
 			}
 			across := extent(l.box(), 1-axis)
-			parts = append(parts, c4Part{kind: c4PartLabel, lo: labels[i].plus(-half), hi: labels[i].plus(half), p: across.lo, q: across.hi, line: l})
+			parts = append(parts, routePart{kind: partLabel, lo: labels[i].plus(-half), hi: labels[i].plus(half), p: across.lo, q: across.hi, line: l})
 		}
 	}
 	for i := range parts {
@@ -108,10 +108,10 @@ func (r *c4Router) tighten(axis int) {
 			if x.p-y.q >= d || y.p-x.q >= d {
 				continue
 			}
-			if j < boxes && x.kind == c4PartLeg && x.endsBy(y) {
+			if j < boxes && x.kind == partLeg && x.endsBy(y) {
 				continue
 			}
-			if x.kind == c4PartLabel && y.kind == c4PartLeg && x.line == y.line && x.lo.v == y.lo.v {
+			if x.kind == partLabel && y.kind == partLeg && x.line == y.line && x.lo.v == y.lo.v {
 				continue
 			}
 			if x.a+x.b <= y.a+y.b {
@@ -121,14 +121,19 @@ func (r *c4Router) tighten(axis int) {
 			}
 		}
 	}
-	s.solve(near)
-	r.move(s, axis, legs, labels)
+	ends := r.lineEnds(axis)
+	if r.page.grid != nil {
+		r.solveGrid(s, axis, near)
+	} else {
+		s.solve(near)
+	}
+	r.move(s, axis, legs, labels, ends)
 }
 
 // boxVariables gives every box its edges on axis and keeps Mermaid's order: the
-// shape rows of a boundary share their columns, the members of a row their top.
-func (r *c4Router) boxVariables(s *c4Solver, axis int) {
-	own := func(it *c4Item) {
+// shape rows of a group share their columns, the members of a row their top.
+func (r *router) boxVariables(s *axisSolver, axis int) {
+	own := func(it *routeBox) {
 		e := extent(it.rect, axis)
 		it.lo[axis] = s.variable(e.lo, true)
 		it.hi[axis] = it.lo[axis].plus(e.hi - e.lo)
@@ -142,8 +147,12 @@ func (r *c4Router) boxVariables(s *c4Solver, axis int) {
 		}
 		return
 	}
-	var fill func(k *c4Item, start c4Pos)
-	set := func(it *c4Item, lo c4Pos, head int) {
+	if r.page.grid != nil {
+		r.gridVariables(s, axis)
+		return
+	}
+	var fill func(k *routeBox, start axisPos)
+	set := func(it *routeBox, lo axisPos, head int) {
 		e := extent(it.rect, axis)
 		it.lo[axis], it.hi[axis] = lo, lo.plus(e.hi-e.lo)
 		if !it.group {
@@ -166,7 +175,7 @@ func (r *c4Router) boxVariables(s *c4Solver, axis int) {
 			}
 		}
 	}
-	fill = func(k *c4Item, start c4Pos) {
+	fill = func(k *routeBox, start axisPos) {
 		if axis == 1 {
 			for i, row := range k.rows {
 				top := s.variable(row.items[0].rect.Y, true)
@@ -183,18 +192,18 @@ func (r *c4Router) boxVariables(s *c4Solver, axis int) {
 			}
 			return
 		}
-		cols := make([]c4Pos, len(k.cols))
+		cols := make([]axisPos, len(k.cols))
 		wide := 0
 		for _, row := range k.rows {
 			for _, m := range row.items {
-				if row.shapes {
+				if row.lined {
 					wide = max(wide, m.w)
 				}
 			}
 		}
 		for _, row := range k.rows {
 			for j, m := range row.items {
-				if !row.shapes {
+				if !row.lined {
 					if j == 0 {
 						set(m, start, r.sep.pad)
 						continue
@@ -221,20 +230,27 @@ func (r *c4Router) boxVariables(s *c4Solver, axis int) {
 // lineVariables makes the variables of l on axis: one per leg that runs across
 // it (the others have none), tied to the boxes the line ends at, and its label's
 // middle. near gets the legs that only reach out and come back.
-func (r *c4Router) lineVariables(s *c4Solver, l *c4Line, axis int, near map[int]int) (legs []c4Pos, label c4Pos) {
+func (r *router) lineVariables(s *axisSolver, l *routeLine, axis int, near map[int]int) (legs []axisPos, label axisPos) {
 	last := len(l.pts) - 2
 	if last < 0 {
 		return nil, label
 	}
-	legs = make([]c4Pos, last+1)
+	legs = make([]axisPos, last+1)
 	for k := range legs {
 		if l.leg(k) == axis {
 			continue
 		}
 		at := coord(l.pts[k], axis)
 		legs[k] = s.variable(at, false)
-		for end, it := range [2]*c4Item{l.from, l.to} {
+		for end, it := range [2]*routeBox{l.from, l.to} {
 			if (end == 0 && k != 0) || (end == 1 && k != last) {
+				continue
+			}
+			if it.parent.grid != nil {
+				// The side may be stretched, and its ports with it.
+				span := it.portNow(l.pts[end*(last+1)], axis)
+				s.add(s.sized(it.lo[axis], func() int { return span().lo }), legs[k], 0)
+				s.add(legs[k], s.sized(it.lo[axis], func() int { return span().hi }), 0)
 				continue
 			}
 			sp := it.portSpan(l.pts[end*(last+1)], axis)
@@ -266,7 +282,7 @@ func (r *c4Router) lineVariables(s *c4Solver, l *c4Line, axis int, near map[int]
 	if axis == 1 {
 		half = l.h / 2
 	}
-	end := func(k int) (c4Pos, int) { // the place of point k, and the line to show beside the label there
+	end := func(k int) (axisPos, int) { // the place of point k, and the line to show beside the label there
 		it, head := l.from, l.head[0]
 		switch {
 		case k > 0 && k <= last:
@@ -296,41 +312,72 @@ func (r *c4Router) lineVariables(s *c4Solver, l *c4Line, axis int, near map[int]
 	return legs, label
 }
 
-// portSpan is the stretch of it's side that p is on, along axis and from the
-// side's start.
-func (it *c4Item) portSpan(p render.Point, axis int) c4Span {
-	side := c4Right
+// sideOf is the side of it that p is on, p being on a leg across axis.
+func (it *routeBox) sideOf(p render.Point, axis int) routeSide {
 	switch {
 	case axis == 0 && p.Y == it.rect.Y:
-		side = c4Top
+		return sideTop
 	case axis == 0:
-		side = c4Bottom
+		return sideBottom
 	case p.X == it.rect.X:
-		side = c4Left
+		return sideLeft
 	}
+	return sideRight
+}
+
+// portNow is portSpan of p now and after the box has been given another size.
+func (it *routeBox) portNow(p render.Point, axis int) func() routeSpan {
+	side, sp := it.sideOf(p, axis), it.portSpan(p, axis)
+	k, n := -1, len(it.spans[side])
+	for i, s := range it.spans[side] {
+		if s == sp {
+			k = i
+		}
+	}
+	return func() routeSpan {
+		switch now := it.spans[side]; {
+		case k < 0:
+			return sp
+		case len(now) == n:
+			return now[k]
+		default:
+			return now[min(k, len(now)-1)]
+		}
+	}
+}
+
+// portSpan is the stretch of it's side that p is on, along axis and from the
+// side's start.
+func (it *routeBox) portSpan(p render.Point, axis int) routeSpan {
+	side := it.sideOf(p, axis)
 	at := coord(p, axis) - extent(it.rect, axis).lo
 	for _, sp := range it.spans[side] {
 		if at >= sp.lo && at <= sp.hi {
 			return sp
 		}
 	}
-	return c4Span{at, at}
+	return routeSpan{at, at}
 }
 
-// move puts the boxes, lines and labels where the solver has them on axis.
-func (r *c4Router) move(s *c4Solver, axis int, legs [][]c4Pos, labels []c4Pos) {
-	ends := make([][2]c4Pos, len(r.lines))
+// lineEnds is the edge of a box that each end of every line is on, along axis.
+func (r *router) lineEnds(axis int) [][2]axisPos {
+	ends := make([][2]axisPos, len(r.lines))
 	for i, l := range r.lines {
 		if len(l.pts) < 2 {
 			continue
 		}
-		for e, it := range [2]*c4Item{l.from, l.to} {
+		for e, it := range [2]*routeBox{l.from, l.to} {
 			ends[i][e] = it.lo[axis]
 			if coord(l.pts[e*(len(l.pts)-1)], axis) == extent(it.rect, axis).hi {
 				ends[i][e] = it.hi[axis]
 			}
 		}
 	}
+	return ends
+}
+
+// move puts the boxes, lines and labels where the solver has them on axis.
+func (r *router) move(s *axisSolver, axis int, legs [][]axisPos, labels []axisPos, ends [][2]axisPos) {
 	for _, it := range r.items {
 		lo, hi := s.pos(it.lo[axis]), s.pos(it.hi[axis])
 		if axis == 0 {
@@ -370,26 +417,30 @@ func (r *c4Router) move(s *c4Solver, axis int, legs [][]c4Pos, labels []c4Pos) {
 	}
 }
 
-// c4Answer is one round's placement and routes, and what is wrong with them.
-type c4Answer struct {
-	cost  int
+// routeAnswer is one round's placement and routes, and what is wrong with them.
+type routeAnswer struct {
+	cost int
+	// wrong are the lines, by place, that have no route or share one, have no
+	// place for their label, or are not straight though their boxes face each other.
+	wrong []int
 	rects []render.Rect
 	heads []render.Rect
-	lines []c4Line
+	lines []routeLine
+	gaps  [2][]int // of the grids, see gridGaps
 }
 
 // What a fault adds to the cost of an answer, beside its length, bends and
 // crossings: far more than any of those.
 const (
-	c4LostCost    = 20000 // a relation with no route
-	c4SharedCost  = 10000 // a line on another
-	c4LabelCost   = 8000  // a label with no place of its own
-	c4CrookedCost = 4000  // boxes that face each other and are not joined straight
+	lostCost    = 20000 // a line with no route
+	sharedCost  = 10000 // a line on another
+	labelCost   = 8000  // a label with no place of its own
+	crookedCost = 4000  // boxes that face each other and are not joined straight
 )
 
 // answer records the placement and routes as they are, moved to start at the
 // origin, and their cost.
-func (r *c4Router) answer() *c4Answer {
+func (r *router) answer() *routeAnswer {
 	x, y := 0, 0
 	for i, it := range r.items {
 		if i == 0 {
@@ -397,46 +448,58 @@ func (r *c4Router) answer() *c4Answer {
 		}
 		x, y = min(x, it.rect.X), min(y, it.rect.Y)
 	}
-	a := &c4Answer{}
+	a := &routeAnswer{}
+	if r.page.grid != nil {
+		at := r.page.rect
+		placeGrid(r.page, at.X-x, at.Y-y, r.sep)
+		a.gaps = [2][]int{r.gridGaps(0), r.gridGaps(1)}
+	}
 	var all render.Rect
 	for _, it := range r.items {
-		it.rect.X, it.rect.Y, it.title.X, it.title.Y = it.rect.X-x, it.rect.Y-y, it.title.X-x, it.title.Y-y
+		if r.page.grid == nil {
+			it.rect.X, it.rect.Y, it.title.X, it.title.Y = it.rect.X-x, it.rect.Y-y, it.title.X-x, it.title.Y-y
+		}
 		all = all.Union(it.rect)
 		a.rects, a.heads = append(a.rects, it.rect), append(a.heads, it.title)
 	}
-	straight := map[[2]*c4Item]bool{}
+	straight := map[[2]*routeBox]bool{}
 	for _, l := range r.lines {
 		for i := range l.pts {
 			l.pts[i].X, l.pts[i].Y = l.pts[i].X-x, l.pts[i].Y-y
 		}
 		l.label.X, l.label.Y = l.label.X-x, l.label.Y-y
 		if len(l.pts) == 2 {
-			straight[[2]*c4Item{l.from, l.to}], straight[[2]*c4Item{l.to, l.from}] = true, true
+			straight[[2]*routeBox{l.from, l.to}], straight[[2]*routeBox{l.to, l.from}] = true, true
 		}
 	}
 	for i, l := range r.lines {
+		wrong := func(cost int) {
+			if a.cost += cost; len(a.wrong) == 0 || a.wrong[len(a.wrong)-1] != l.n {
+				a.wrong = append(a.wrong, l.n)
+			}
+		}
 		if len(l.pts) < 2 {
-			a.cost += c4LostCost
+			wrong(lostCost)
 			continue
 		}
 		if l.onTop {
-			a.cost += c4SharedCost
+			wrong(sharedCost)
 		}
 		if l.w > 0 && l.seg < 0 {
-			a.cost += c4LabelCost
+			wrong(labelCost)
 		}
-		if !straight[[2]*c4Item{l.from, l.to}] && l.from != l.to {
-			if f, ok := r.facing(l.from, l.to); ok && f.share >= c4MinShare*r.sep.step {
-				a.cost += c4CrookedCost
+		if !straight[[2]*routeBox{l.from, l.to}] && l.from != l.to {
+			if f, ok := r.facing(l.from, l.to); ok && l.joins(&f) && f.share >= minShare*r.sep.step {
+				wrong(crookedCost)
 			}
 		}
-		a.cost += (len(l.pts)-2)*c4BendCost + r.borderPrice(l)
+		a.cost += (len(l.pts)-2)*bendCost + r.borderPrice(l)
 		for k := 0; k+1 < len(l.pts); k++ {
 			a.cost += (abs(l.pts[k+1].X-l.pts[k].X) + abs(l.pts[k+1].Y-l.pts[k].Y)) / 4
 			for _, o := range r.lines[:i] {
 				for m := 0; m+1 < len(o.pts); m++ {
 					if legsCross(l.pts[k], l.pts[k+1], o.pts[m], o.pts[m+1]) {
-						a.cost += c4CrossCost
+						a.cost += crossCost
 					}
 				}
 			}
@@ -450,13 +513,18 @@ func (r *c4Router) answer() *c4Answer {
 }
 
 // restore puts the boxes and lines of r where a has them.
-func (a *c4Answer) restore(r *c4Router) {
+func (a *routeAnswer) restore(r *router) {
+	for axis, gaps := range a.gaps {
+		if gaps != nil {
+			r.setGridGaps(axis, gaps)
+		}
+	}
 	for i, it := range r.items {
 		it.rect, it.title = a.rects[i], a.heads[i]
 	}
 	k := 0
 	for _, l := range r.lines {
-		if k < len(a.lines) && a.lines[k].edge == l.edge {
+		if k < len(a.lines) && a.lines[k].n == l.n {
 			*l = a.lines[k]
 			l.pts = append([]render.Point(nil), l.pts...)
 			k++

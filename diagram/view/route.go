@@ -3,18 +3,18 @@ package view
 import (
 	"sort"
 
-	"github.com/ricochet2200/glimmer/diagram"
-	"github.com/ricochet2200/glimmer/graphs"
 	"github.com/ricochet2200/glimmer/render"
-	"github.com/ricochet2200/glimmer/theme"
 )
 
-// c4Line is the route of one relation.
-type c4Line struct {
-	edge     *graphs.GraphEdge
-	from, to *c4Item
-	w, h     int // the room its label takes, 0 without one
-	head     [2]bool
+// routeLine is one line of a picture: the boxes it joins, what it needs, and,
+// once it is routed, its way.
+type routeLine struct {
+	from, to *routeBox
+	w, h     int           // the room its label takes, 0 without one
+	head     [2]bool       // an arrowhead at its source, at its target
+	leave    [2]routeSides // the sides it may meet its boxes on
+
+	n        int // its place among the lines
 	pts      []render.Point
 	straight bool
 	onTop    bool // had no way but along another line
@@ -23,7 +23,7 @@ type c4Line struct {
 }
 
 // leg is the orientation of leg i: 0 for a level one, 1 for a plumb one.
-func (l *c4Line) leg(i int) int {
+func (l *routeLine) leg(i int) int {
 	if l.pts[i].Y == l.pts[i+1].Y {
 		return 0
 	}
@@ -31,25 +31,40 @@ func (l *c4Line) leg(i int) int {
 }
 
 // box is the room the label takes, where it is.
-func (l *c4Line) box() render.Rect {
+func (l *routeLine) box() render.Rect {
 	return render.Rect{X: l.label.X - l.w/2, Y: l.label.Y - l.h/2, W: l.w, H: l.h}
 }
 
-// A figure stops shrinking at zoom c4LeastZoom, and the text on its lines before
-// that, at c4LeastText of its size, so beside the boxes a label is then larger
+// A figure stops shrinking at zoom leastZoom, and the text on its lines before
+// that, at leastText of its size, so beside the boxes a label is then larger
 // than at zoom 1.
-const c4LeastZoom, c4LeastText = 0.5, 0.6
+const leastZoom, leastText = 0.5, 0.6
 
-// c4Router places the boxes of a C4 diagram and routes its relations.
+// routeInput is a diagram as the router sees it. Nothing in it says what kind of
+// diagram it is.
+type routeInput struct {
+	sep routeSep
+	// page is the top level: a group with members and no border or heading.
+	page *routeBox
+	// lines are the lines to route, in the order of the document. A line may join
+	// any two boxes: a group, a group and a box inside it, a box and itself, and
+	// several lines may join one pair.
+	lines []*routeLine
+	// pinned are boxes with a place of their own, the top left corner. With any,
+	// nothing moves and the lines make do with the room there is. A picture with a
+	// grid has none.
+	pinned map[*routeBox]render.Point
+}
+
+// router places the boxes of a diagram and routes its lines.
 //
-// Mermaid's placement is rows of cards with channels between them, and it fixes
-// the order of everything but not the width of a channel. So the routes are
-// found first, where there is plenty of room, and the channels are sized after
-// them. Each round:
+// The text fixes the order of the boxes but not the width of the gaps between
+// them. So the routes are found first, where there is plenty of room, and the
+// gaps are sized after them. Each round:
 //
-//  1. places the boxes in their rows with channels wide enough for anything;
+//  1. places the boxes with gaps wide enough for anything;
 //  2. joins the boxes that face each other by straight lines (faceToFace);
-//  3. routes the other relations round those and their labels (c4Grid), each
+//  3. routes the other lines round those and their labels (trackGrid), each
 //     line and each label closing its track to the rest;
 //  4. solves both axes for the closest layout in which every neighbour of that
 //     picture keeps its order and its distance (tighten).
@@ -60,76 +75,54 @@ const c4LeastZoom, c4LeastText = 0.5, 0.6
 // the roomy start: the next round starts from the answer's gaps plus some room,
 // and the best round is kept.
 //
-// **invariant:** the order of the boxes in a row and of the rows never changes;
-// only the gaps do.
-// **invariant:** every choice follows the order of the document, so the same
-// document gives the same picture.
-type c4Router struct {
-	sep    c4Sep
-	page   *c4Item
-	items  []*c4Item
-	lines  []*c4Line
-	effort c4Effort
+// **invariant:** the order of the boxes in a row and of the rows never changes,
+// nor does what a grid promises (see routeGrid); only the gaps do.
+// **invariant:** every choice follows the order of the input, so the same
+// input gives the same picture.
+type router struct {
+	sep    routeSep
+	page   *routeBox
+	items  []*routeBox
+	lines  []*routeLine
+	effort routeEffort
 	fixed  bool // a pinned box: nothing moves, the lines make do
 	inward bool // this round leaves room for a label between a border and the members after it
-	inner  int  // the room a round leaves between a boundary's border and its members
-	grid   *c4Grid
-	ports  map[*c4Item][]c4Port
+	inner  int  // the room a round leaves between a group's border and its members
+	grid   *trackGrid
+	ports  map[*routeBox][]routePort
+	first  map[int]bool // the lines, by place, that are routed before the rest
+	grids  []*routeGrid // the page's and those of the groups in it, when it has one
 }
 
-// c4Arrange places every box of g in Mermaid's rows and routes every relation,
-// setting each edge's Route and LabelAt. Boxes in pinned keep their place, and
-// then the gaps are not fitted to the relations.
-func c4Arrange(g *graphs.Graph, d *diagram.Doc, pinned map[string]bool) {
-	r := &c4Router{sep: c4Seps(), fixed: len(pinned) > 0}
-	r.page, r.items = c4Tree(g, d, r.sep)
-	byID := map[string]*c4Item{}
-	for _, it := range r.items {
-		byID[it.id] = it
+// routeDiagram places every box of in and routes every line, leaving the answer
+// in them: rect and title of a box, pts, seg and label of a line.
+//
+// **Requires:** every box a line joins is under in.page.
+// **Ensures:** boxes in in.pinned keep their place, and then no gap is fitted to
+// the lines; the same input gives the same answer. A line that could not be
+// routed has no pts.
+func routeDiagram(in routeInput) {
+	r := &router{sep: in.sep, page: in.page, lines: in.lines, fixed: len(in.pinned) > 0}
+	in.page.group = true
+	in.page.each(func(it *routeBox) { r.items = append(r.items, it) })
+	for i, l := range r.lines {
+		l.n, l.seg = i, -1
 	}
-	lineH, _ := theme.UITextMetrics(theme.UITextStyleBody)
-	for _, e := range g.Edges() {
-		l := &c4Line{edge: e, from: byID[e.FromID], to: byID[e.ToID], seg: -1,
-			head: [2]bool{e.SourceMarker != graphs.MarkerNone, e.TargetMarker != graphs.MarkerNone}}
-		if l.from == nil || l.to == nil {
-			continue
-		}
-		if e.Label != "" {
-			l.w, l.h = c4LabelRoom(e.Label, lineH)
-		}
-		r.lines = append(r.lines, l)
+	if r.page.grid != nil {
+		r.eachGrid(func(k *routeBox) { r.grids = append(r.grids, k.grid) })
 	}
-	r.effort = c4EffortFor(len(r.lines))
-	r.run(g, pinned)
-	for _, it := range r.items {
-		n := g.Node(it.id)
-		if !it.group {
-			n.X, n.Y = it.rect.X, it.rect.Y
-			continue
-		}
-		n.X, n.Y = it.title.X, it.title.Y
-		n.ChromeW, n.ChromeH = it.rect.W, it.rect.H
-	}
-	for _, l := range r.lines {
-		if len(l.pts) < 2 {
-			continue
-		}
-		l.edge.Route = l.pts
-		if l.seg >= 0 {
-			at := l.label
-			l.edge.LabelAt = &at
-		}
-	}
+	r.effort = effortFor(len(r.lines))
+	r.run(in.pinned)
 }
 
 // run does the rounds and leaves the best one in the boxes and the lines.
-func (r *c4Router) run(g *graphs.Graph, pinned map[string]bool) {
+func (r *router) run(pinned map[*routeBox]render.Point) {
 	if r.fixed {
 		r.startingGaps(0)
-		c4Place(r.page, 0, 0, r.sep, false)
+		placeRows(r.page, 0, 0, r.sep, false)
 		for _, it := range r.items {
-			if n := g.Node(it.id); pinned[it.id] {
-				it.rect.X, it.rect.Y = n.X, n.Y
+			if at, ok := pinned[it]; ok {
+				it.rect.X, it.rect.Y = at.X, at.Y
 			}
 		}
 		for i := len(r.items) - 1; i >= 0; i-- {
@@ -144,22 +137,52 @@ func (r *c4Router) run(g *graphs.Graph, pinned map[string]bool) {
 	if len(r.lines) == 0 {
 		rounds = 1
 	}
-	r.startingGaps(min(2+len(r.lines)/4, 12) * r.sep.step)
-	var best *c4Answer
-	for i := range rounds {
-		c4Place(r.page, 0, 0, r.sep, true)
+	room := min(2+len(r.lines)/4, 12) * r.sep.step
+	var best, last *routeAnswer
+	try := func() {
+		r.placeRoomy()
 		r.round()
-		if a := r.answer(); best == nil || a.cost < best.cost {
-			best = a
+		if last = r.answer(); best == nil || last.cost < best.cost {
+			best = last
 		}
+	}
+	r.startingGaps(room)
+	for i := range rounds {
+		try()
 		r.inward = i%2 == 0
-		r.gapsFromAnswer()
+		r.gapsFromAnswer(3*r.sep.step, 3*r.sep.step)
+	}
+	// The lines that came out wrong had what they needed taken by others: they go
+	// first now, in the room of the best answer and more on both axes, on one (two
+	// boxes that only just face each other no longer do when the room across them
+	// grows), and in ever more room.
+	both := 3 * r.sep.step
+	for again := 0; again < r.effort.again && len(best.wrong) > 0; again++ {
+		if r.first == nil {
+			r.first = map[int]bool{}
+		}
+		for _, a := range [2]*routeAnswer{best, last} {
+			for _, n := range a.wrong {
+				r.first[n] = true
+			}
+		}
+		best.restore(r)
+		switch w, h := r.largestLabel(); again % 4 {
+		case 0:
+			r.gapsFromAnswer(both, both)
+		case 1:
+			r.gapsFromAnswer(0, max(both, h+2*r.sep.endHead+r.sep.step))
+		case 2:
+			r.gapsFromAnswer(max(both, w+2*r.sep.endHead+r.sep.step), 0)
+		default:
+			r.startingGaps((2 + again/4) * room)
+		}
+		try()
 	}
 	best.restore(r)
-	for i := range r.effort.polishes {
-		// The finished picture is off the grid, so each time other tracks are free.
-		if !r.polish(i * r.sep.step / r.effort.polishes) {
-			continue
+	keep := func(changed bool) {
+		if !changed {
+			return
 		}
 		if a := r.answer(); a.cost < best.cost {
 			best = a
@@ -167,12 +190,53 @@ func (r *c4Router) run(g *graphs.Graph, pinned map[string]bool) {
 			best.restore(r)
 		}
 	}
+	for i := range r.effort.polishes {
+		// The finished picture is off the grid, so each time other tracks are free.
+		keep(r.polish(i * r.sep.step / r.effort.polishes))
+	}
+	if r.effort.bends > 0 {
+		return
+	}
+	for pass, found := 0, true; found && pass < 3; pass++ {
+		found = false // a line that gave way may have left room for another
+		for _, l := range r.lines {
+			if r.shortcut(l) {
+				was := best
+				if keep(true); best != was {
+					found = true
+					r.settle()
+					keep(true)
+				}
+			}
+		}
+	}
 }
 
-// polish routes the relations again, one at a time, through the finished
+// settle closes the room between the boxes round the routes as they are now.
+func (r *router) settle() {
+	r.tighten(0)
+	r.tighten(1)
+	for _, l := range r.lines {
+		r.centreLabel(l)
+	}
+}
+
+// placeRoomy puts the boxes at the gaps of this round, so that the first port of
+// a row lies on a track.
+func (r *router) placeRoomy() {
+	if r.page.grid == nil {
+		placeRows(r.page, 0, 0, r.sep, true)
+		return
+	}
+	r.page.alignGrid(r.sep)
+	at := r.sep.step - r.sep.corner
+	placeGrid(r.page, at, at, r.sep)
+}
+
+// polish routes the lines again, one at a time, through the finished
 // picture, where the order they were first routed in no longer counts, and keeps
 // each new route that is better. shift moves the grid's tracks. It reports whether any was.
-func (r *c4Router) polish(shift int) bool {
+func (r *router) polish(shift int) bool {
 	if len(r.lines) == 0 {
 		return false
 	}
@@ -202,26 +266,22 @@ func (r *c4Router) polish(shift int) bool {
 		better = true
 	}
 	if better {
-		r.tighten(0)
-		r.tighten(1)
-		for _, l := range r.lines {
-			r.centreLabel(l)
-		}
+		r.settle()
 	}
 	return better
 }
 
 // straighten makes l a straight line if its boxes face each other now, when no
-// other relation of the pair is one yet and there is room.
-func (r *c4Router) straighten(l *c4Line) bool {
+// other line of the pair is one yet and there is room.
+func (r *router) straighten(l *routeLine) bool {
 	f, ok := r.facing(l.from, l.to)
-	if !ok {
+	if !ok || !l.joins(&f) {
 		return false
 	}
 	r.withdraw(l)
 	old := *l
 	l.pts, l.seg = nil, -1
-	if r.clearLines(&f); r.abreast(f, []*c4Line{l}, true) {
+	if r.clearLines(&f); r.abreast(f, []*routeLine{l}, true) {
 		return true
 	}
 	*l = old
@@ -230,14 +290,14 @@ func (r *c4Router) straighten(l *c4Line) bool {
 }
 
 // price is the length, the bends and the crossings of l as the grid charges them.
-func (r *c4Router) price(l *c4Line) int {
-	c := (len(l.pts)-2)*c4BendCost + r.borderPrice(l)
+func (r *router) price(l *routeLine) int {
+	c := (len(l.pts)-2)*bendCost + r.borderPrice(l)
 	for k := 0; k+1 < len(l.pts); k++ {
 		c += abs(l.pts[k+1].X-l.pts[k].X) + abs(l.pts[k+1].Y-l.pts[k].Y)
 		for _, o := range r.lines {
-			for m := 0; o.edge != l.edge && m+1 < len(o.pts); m++ {
+			for m := 0; o.n != l.n && m+1 < len(o.pts); m++ {
 				if legsCross(l.pts[k], l.pts[k+1], o.pts[m], o.pts[m+1]) {
-					c += c4CrossCost
+					c += crossCost
 				}
 			}
 		}
@@ -245,12 +305,13 @@ func (r *c4Router) price(l *c4Line) int {
 	return c
 }
 
-// c4Effort is how much work the router does, less for each relation the more
+// routeEffort is how much work the router does, less for each line the more
 // there are: a page with hundreds is too dense for the last bend to be missed,
 // and has to be ready as soon.
-type c4Effort struct {
+type routeEffort struct {
 	rounds   int // placements tried
-	reroutes int // how often a round routes every relation again with the others in place
+	reroutes int // how often a round routes every line again with the others in place
+	again    int // how often to start once more while a line comes out wrong
 	polishes int // how often the finished picture is gone over once more
 	// bends is how many a clean route may have for the polish to leave it alone.
 	bends int
@@ -260,29 +321,29 @@ type c4Effort struct {
 	greed int
 }
 
-func c4EffortFor(relations int) c4Effort {
+func effortFor(lines int) routeEffort {
 	switch {
-	case relations <= 16:
-		return c4Effort{rounds: 5, reroutes: 2, polishes: 4, greed: 4}
-	case relations <= 40:
-		return c4Effort{rounds: 3, reroutes: 2, polishes: 4, greed: 5}
-	case relations <= 80:
-		return c4Effort{rounds: 2, reroutes: 1, polishes: 2, greed: 8}
+	case lines <= 16:
+		return routeEffort{rounds: 5, reroutes: 2, again: 8, polishes: 4, greed: 4}
+	case lines <= 40:
+		return routeEffort{rounds: 3, reroutes: 2, again: 4, polishes: 4, greed: 5}
+	case lines <= 80:
+		return routeEffort{rounds: 2, reroutes: 1, polishes: 2, greed: 8}
 	}
-	return c4Effort{rounds: 1, reroutes: 1, polishes: 1, bends: 3, greed: 12}
+	return routeEffort{rounds: 1, reroutes: 1, polishes: 1, bends: 3, greed: 12}
 }
 
 // startingGaps sets every gap wide enough for the widest labels and room more.
-func (r *c4Router) startingGaps(room int) {
+func (r *router) startingGaps(room int) {
 	if len(r.lines) == 0 {
 		room = 0
 	}
-	w, h, pairs := 0, 0, map[[2]*c4Item]int{}
+	w, h, pairs := 0, 0, map[[2]*routeBox]int{}
 	for _, l := range r.lines {
 		w, h = max(w, l.w), max(h, l.h)
-		pairs[[2]*c4Item{l.from, l.to}]++
+		pairs[[2]*routeBox{l.from, l.to}]++
 		if l.from != l.to {
-			pairs[[2]*c4Item{l.to, l.from}]++
+			pairs[[2]*routeBox{l.to, l.from}]++
 		}
 	}
 	gx, gy := r.sep.gx, r.sep.gy
@@ -293,15 +354,19 @@ func (r *c4Router) startingGaps(room int) {
 		gx = max(gx, w+r.sep.labelLabel+2*r.sep.endHead) + room
 		gy = max(gy, 2*(h+r.sep.labelLabel)+2*r.sep.endHead) + room
 	}
-	// Neighbours in a row that several relations join may need their labels one
+	if r.page.grid != nil {
+		r.startingGridGaps(gx, gy, w, h, pairs)
+		return
+	}
+	// Neighbours in a row that several lines join may need their labels one
 	// after the other.
-	ranks := func(row *c4Row, j int) int {
+	ranks := func(row *routeRow, j int) int {
 		if j == 0 {
 			return 0
 		}
-		return min(max(pairs[[2]*c4Item{row.items[j-1], row.items[j]}]-1, 0), 2) * (w + r.sep.labelLabel)
+		return min(max(pairs[[2]*routeBox{row.items[j-1], row.items[j]}]-1, 0), 2) * (w + r.sep.labelLabel)
 	}
-	for _, it := range append([]*c4Item{r.page}, r.items...) {
+	for _, it := range append([]*routeBox{r.page}, r.items...) {
 		for j := range it.cols {
 			it.cols[j] = gx
 		}
@@ -314,7 +379,7 @@ func (r *c4Router) startingGaps(room int) {
 				}
 			}
 			for j := range row.items {
-				if row.shapes {
+				if row.lined {
 					it.cols[j] = max(it.cols[j], gx+ranks(row, j))
 				} else if j > 0 {
 					row.cols[j] = gx + ranks(row, j)
@@ -324,11 +389,11 @@ func (r *c4Router) startingGaps(room int) {
 	}
 }
 
-// inset is the room a round leaves before the members of a boundary: none, for
-// the boxes of nested boundaries to line up as they will in the end. But a label
-// as wide as w that would reach past a card's side to the border needs some, so
+// inset is the room a round leaves before the members of a group: none, for
+// the boxes of nested groups to line up as they will in the end. But a label
+// as wide as w that would reach past a box's side to the border needs some, so
 // then every other round has it.
-func (r *c4Router) inset(w int) int {
+func (r *router) inset(w int) int {
 	for _, it := range r.items {
 		if !r.inward {
 			break
@@ -340,21 +405,39 @@ func (r *c4Router) inset(w int) int {
 	return 0
 }
 
-// gapsFromAnswer sets every gap to what the last round left plus some room to
-// route again.
-func (r *c4Router) gapsFromAnswer() {
-	room, wide := 3*r.sep.step, 0
+// largestLabel is the width of the widest label and the height of the tallest.
+func (r *router) largestLabel() (w, h int) {
 	for _, l := range r.lines {
-		wide = max(wide, l.w)
+		w, h = max(w, l.w), max(h, l.h)
 	}
-	for _, it := range append([]*c4Item{r.page}, r.items...) {
+	return w, h
+}
+
+// gapsFromAnswer sets every gap to what the last round left plus some room to
+// route again, across between boxes side by side and down between rows.
+func (r *router) gapsFromAnswer(across, down int) {
+	wide, _ := r.largestLabel()
+	if r.page.grid != nil {
+		for _, g := range r.grids {
+			for j := range g.gapX {
+				g.gapX[j] += across
+			}
+			for i := range g.gapY {
+				if i > 0 || g.gapY[0] > 0 {
+					g.gapY[i] += down
+				}
+			}
+		}
+		return
+	}
+	for _, it := range append([]*routeBox{r.page}, r.items...) {
 		if len(it.rows) == 0 {
 			continue
 		}
 		for _, row := range it.rows {
 			for j := 1; j < len(row.items); j++ {
-				gap := row.items[j].rect.X - row.items[j-1].rect.Right() + room
-				if row.shapes {
+				gap := row.items[j].rect.X - row.items[j-1].rect.Right() + across
+				if row.lined {
 					it.cols[j] = gap
 				} else {
 					row.cols[j] = gap
@@ -368,7 +451,7 @@ func (r *c4Router) gapsFromAnswer() {
 		bottom := it.title.Bottom() + r.sep.head
 		for i, row := range it.rows {
 			if i > 0 || it != r.page {
-				row.gap = row.items[0].rect.Y - bottom + room
+				row.gap = row.items[0].rect.Y - bottom + down
 			}
 			for _, m := range row.items {
 				bottom = max(bottom, m.rect.Bottom())
@@ -377,8 +460,8 @@ func (r *c4Router) gapsFromAnswer() {
 	}
 }
 
-// round routes every relation in the current placement and tightens it.
-func (r *c4Router) round() {
+// round routes every line in the current placement and tightens it.
+func (r *router) round() {
 	for _, it := range r.items {
 		if it.group {
 			it.setBorderPorts(r.sep)
@@ -397,29 +480,25 @@ func (r *c4Router) round() {
 			}
 		}
 	}
-	r.tighten(0)
-	r.tighten(1)
-	for _, l := range r.lines {
-		r.centreLabel(l)
-	}
+	r.settle()
 }
 
-// setBorderPorts lets a line meet a boundary's border anywhere but near its corners.
-func (it *c4Item) setBorderPorts(sep c4Sep) {
+// setBorderPorts lets a line meet a group's border anywhere but near its corners.
+func (it *routeBox) setBorderPorts(sep routeSep) {
 	for side := range it.spans {
 		n := it.rect.H
-		if c4Side(side) >= c4Top {
+		if routeSide(side) >= sideTop {
 			n = it.rect.W
 		}
-		it.spans[side] = []c4Span{{min(sep.group, n/2), max(n-sep.group, n/2)}}
+		it.spans[side] = []routeSpan{{min(sep.group, n/2), max(n-sep.group, n/2)}}
 	}
 }
 
-// byLength is the relations still to route, the shortest first: a short one has
+// byLength is the lines still to route, the shortest first: a short one has
 // the fewest ways to go.
-func (r *c4Router) byLength() []*c4Line {
-	var rest []*c4Line
-	far := map[*c4Line]int{}
+func (r *router) byLength() []*routeLine {
+	var rest []*routeLine
+	far := map[*routeLine]int{}
 	for _, l := range r.lines {
 		if l.straight {
 			continue
@@ -428,13 +507,18 @@ func (r *c4Router) byLength() []*c4Line {
 		a, b := l.from.rect, l.to.rect
 		far[l] = max(a.X-b.Right(), b.X-a.Right(), 0) + max(a.Y-b.Bottom(), b.Y-a.Bottom(), 0)
 	}
-	sort.SliceStable(rest, func(i, j int) bool { return far[rest[i]] < far[rest[j]] })
+	sort.SliceStable(rest, func(i, j int) bool {
+		if a, b := r.first[rest[i].n], r.first[rest[j].n]; a != b {
+			return a
+		}
+		return far[rest[i]] < far[rest[j]]
+	})
 	return rest
 }
 
 // buildGrid makes the routing grid of the current placement, its tracks moved by
-// shift, and the ports of every box that has a relation.
-func (r *c4Router) buildGrid(shift int) {
+// shift, and the ports of every box that has a line.
+func (r *router) buildGrid(shift int) {
 	var area render.Rect
 	for i, it := range r.items {
 		if i == 0 {
@@ -448,12 +532,12 @@ func (r *c4Router) buildGrid(shift int) {
 	}
 	area = grown(area, min(len(r.lines)+4, 16)*r.sep.step+wide/2)
 	if r.grid == nil {
-		r.grid = &c4Grid{}
+		r.grid = &trackGrid{}
 	}
 	r.grid.reset(area, r.sep.step, shift, r.effort.greed)
 	for _, it := range r.items {
 		if !it.group {
-			r.grid.block(grown(it.rect, r.sep.card))
+			r.grid.block(grown(it.rect, r.sep.box))
 			continue
 		}
 		r.grid.block(grown(it.title, r.sep.title))
@@ -461,9 +545,9 @@ func (r *c4Router) buildGrid(shift int) {
 			r.grid.addBorder(b[0], b[1], r.sep.border)
 		}
 	}
-	r.ports = map[*c4Item][]c4Port{}
+	r.ports = map[*routeBox][]routePort{}
 	for _, l := range r.lines {
-		for _, it := range [2]*c4Item{l.from, l.to} {
+		for _, it := range [2]*routeBox{l.from, l.to} {
 			if _, ok := r.ports[it]; !ok {
 				r.ports[it] = r.portsOf(it)
 			}
@@ -480,11 +564,11 @@ func borders(b render.Rect) [4][2]render.Point {
 
 // portsOf lists where a line can leave it: on each track that meets one of its
 // sides, with a straight stub out to the first track a line may turn on.
-func (r *c4Router) portsOf(it *c4Item) []c4Port {
+func (r *router) portsOf(it *routeBox) []routePort {
 	g, b := r.grid, it.rect
-	var out []c4Port
-	for side := c4Left; side <= c4Bottom; side++ {
-		level := side < c4Top
+	var out []routePort
+	for side := sideLeft; side <= sideBottom; side++ {
+		level := side < sideTop
 		start, n, origin, size := b.Y, g.ny, g.y0, b.H
 		if !level {
 			start, n, origin, size = b.X, g.nx, g.x0, b.W
@@ -492,22 +576,22 @@ func (r *c4Router) portsOf(it *c4Item) []c4Port {
 		for _, sp := range it.spans[side] {
 			a, z := g.tracks(start+sp.lo-1, start+sp.hi+1, origin, n)
 			for t := a; t <= z; t++ {
-				p := c4Port{side: side}
+				p := routePort{side: side}
 				at := origin + t*g.step
 				var out0, out1 int // the stub's tracks, inner and outer
 				switch side {
-				case c4Left:
+				case sideLeft:
 					p.at = render.Point{X: b.X, Y: at}
-					out1, out0 = floorTo(b.X-r.sep.card-g.x0, g.step)/g.step, floorTo(b.X-g.x0, g.step)/g.step
-				case c4Right:
+					out1, out0 = floorTo(b.X-r.sep.box-g.x0, g.step)/g.step, floorTo(b.X-g.x0, g.step)/g.step
+				case sideRight:
 					p.at = render.Point{X: b.Right(), Y: at}
-					out0, out1 = floorTo(b.Right()-g.x0, g.step)/g.step, floorTo(b.Right()+r.sep.card-g.x0+g.step-1, g.step)/g.step
-				case c4Top:
+					out0, out1 = floorTo(b.Right()-g.x0, g.step)/g.step, floorTo(b.Right()+r.sep.box-g.x0+g.step-1, g.step)/g.step
+				case sideTop:
 					p.at = render.Point{X: at, Y: b.Y}
-					out1, out0 = floorTo(b.Y-r.sep.card-g.y0, g.step)/g.step, floorTo(b.Y-g.y0, g.step)/g.step
-				case c4Bottom:
+					out1, out0 = floorTo(b.Y-r.sep.box-g.y0, g.step)/g.step, floorTo(b.Y-g.y0, g.step)/g.step
+				case sideBottom:
 					p.at = render.Point{X: at, Y: b.Bottom()}
-					out0, out1 = floorTo(b.Bottom()-g.y0, g.step)/g.step, floorTo(b.Bottom()+r.sep.card-g.y0+g.step-1, g.step)/g.step
+					out0, out1 = floorTo(b.Bottom()-g.y0, g.step)/g.step, floorTo(b.Bottom()+r.sep.box-g.y0+g.step-1, g.step)/g.step
 				}
 				if out1 < 0 || (level && out1 >= g.nx) || (!level && out1 >= g.ny) {
 					continue
@@ -530,7 +614,7 @@ func (r *c4Router) portsOf(it *c4Item) []c4Port {
 						p.stub = append(p.stub, k*g.nx+t)
 					}
 				}
-				p.price = abs(end.X-p.at.X) + abs(end.Y-p.at.Y) + abs(at-start-size/2)/c4OffCentre
+				p.price = abs(end.X-p.at.X) + abs(end.Y-p.at.Y) + abs(at-start-size/2)/offCentre
 				out = append(out, p)
 			}
 		}
@@ -540,7 +624,7 @@ func (r *c4Router) portsOf(it *c4Item) []c4Port {
 
 // open reports whether a line from a to b, on a side of each box in ends, keeps
 // clear of every other box, heading and parallel border.
-func (r *c4Router) open(a, b render.Point, ends ...*c4Item) bool {
+func (r *router) open(a, b render.Point, ends ...*routeBox) bool {
 	line := legRect(a, b)
 	for _, o := range r.items {
 		ours := false
@@ -551,7 +635,7 @@ func (r *c4Router) open(a, b render.Point, ends ...*c4Item) bool {
 			continue
 		}
 		if !o.group {
-			if meets(line, grown(o.rect, r.sep.card)) {
+			if meets(line, grown(o.rect, r.sep.box)) {
 				return false
 			}
 			continue
@@ -578,10 +662,10 @@ func meets(a, b render.Rect) bool {
 
 // commit closes the tracks of l and of its label to the others; withdraw opens
 // them again.
-func (r *c4Router) commit(l *c4Line)   { r.mark(l, 1) }
-func (r *c4Router) withdraw(l *c4Line) { r.mark(l, -1) }
+func (r *router) commit(l *routeLine)   { r.mark(l, 1) }
+func (r *router) withdraw(l *routeLine) { r.mark(l, -1) }
 
-func (r *c4Router) mark(l *c4Line, d int) {
+func (r *router) mark(l *routeLine, d int) {
 	r.grid.take(l.pts, d)
 	if l.seg >= 0 {
 		r.grid.takeBox(grown(l.box(), r.sep.labelLine), d)
@@ -590,15 +674,15 @@ func (r *c4Router) mark(l *c4Line, d int) {
 
 // lay routes l with everything else in place, taking its old route away first.
 // With last it goes out of its way to find a place for the label.
-func (r *c4Router) lay(l *c4Line, last bool) {
+func (r *router) lay(l *routeLine, last bool) {
 	r.withdraw(l)
 	l.pts, l.seg, l.onTop = nil, -1, false
 	if l.from == l.to {
 		r.loop(l)
 	} else {
-		r.priceHome(l, c4HomeCost-c4ForeignCost)
-		from, to := r.ports[l.from], r.ports[l.to]
-		window := grown(l.from.rect.Union(l.to.rect), l.w+8*r.sep.card)
+		r.priceHome(l, homeCost-foreignCost)
+		from, to := r.portsFor(l, 0), r.portsFor(l, 1)
+		window := grown(l.from.rect.Union(l.to.rect), l.w+8*r.sep.box)
 		l.pts, _ = r.grid.route(from, to, l.to.rect, window, false)
 		if l.pts == nil {
 			l.pts, _ = r.grid.route(from, to, l.to.rect, window, true)
@@ -610,14 +694,29 @@ func (r *c4Router) lay(l *c4Line, last bool) {
 		if last {
 			r.middleLabel(l)
 		}
-		r.priceHome(l, c4ForeignCost-c4HomeCost)
+		r.priceHome(l, foreignCost-homeCost)
 	}
 	r.commit(l)
 }
 
+// portsFor are the ports of the box at one end of l that l may use.
+func (r *router) portsFor(l *routeLine, end int) []routePort {
+	ports := r.ports[[2]*routeBox{l.from, l.to}[end]]
+	if l.leave[end] == 0 {
+		return ports
+	}
+	var out []routePort
+	for _, p := range ports {
+		if l.leave[end].has(p.side) {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
 // layForLabel routes l through the cheapest place with room for its label, when
 // the cheapest route has none. Without such a place l keeps the route it has.
-func (r *c4Router) layForLabel(l *c4Line, from, to []c4Port) {
+func (r *router) layForLabel(l *routeLine, from, to []routePort) {
 	g, s := r.grid, r.sep
 	closed := make([]bool, g.nx*g.ny)
 	shut := func(b render.Rect, d int) {
@@ -631,7 +730,7 @@ func (r *c4Router) layForLabel(l *c4Line, from, to []c4Port) {
 	}
 	for _, it := range r.items {
 		if !it.group {
-			shut(it.rect, s.labelCard)
+			shut(it.rect, s.labelBox)
 			continue
 		}
 		shut(it.title, s.labelTitle)
@@ -651,8 +750,8 @@ func (r *c4Router) layForLabel(l *c4Line, from, to []c4Port) {
 		}
 	}
 	kept := *l
-	window := grown(l.from.rect.Union(l.to.rect), l.w+6*s.card)
-	if l.pts = g.routeBy(from, to, [2]int{l.w/2 + s.endBend, l.h/2 + s.endBend}, closed, window); l.pts != nil {
+	window := grown(l.from.rect.Union(l.to.rect), l.w+6*s.box)
+	if l.pts = g.routeBy(from, to, [2]int{l.w/2 + s.endBend, l.h/2 + s.endBend}, [2]int{l.w + 2*s.labelLine, l.h + 2*s.labelLine}, closed, window); l.pts != nil {
 		l.onTop = false
 		r.setLabel(l)
 	}
@@ -662,14 +761,14 @@ func (r *c4Router) layForLabel(l *c4Line, from, to []c4Port) {
 }
 
 // borderPrice is the price of the borders l crosses.
-func (r *c4Router) borderPrice(l *c4Line) (c int) {
+func (r *router) borderPrice(l *routeLine) (c int) {
 	for _, it := range r.items {
 		if !it.group {
 			continue
 		}
-		d := c4ForeignCost
+		d := foreignCost
 		if l.from.within(it) || l.to.within(it) {
-			d = c4HomeCost
+			d = homeCost
 		}
 		for _, b := range borders(it.rect) {
 			for k := 0; k+1 < len(l.pts); k++ {
@@ -682,8 +781,8 @@ func (r *c4Router) borderPrice(l *c4Line) (c int) {
 	return c
 }
 
-// priceHome adds d to the price of crossing every boundary that holds an end of l.
-func (r *c4Router) priceHome(l *c4Line, d int) {
+// priceHome adds d to the price of crossing every group that holds an end of l.
+func (r *router) priceHome(l *routeLine, d int) {
 	for _, it := range r.items {
 		if it.group && (l.from.within(it) || l.to.within(it)) {
 			for _, b := range borders(it.rect) {

@@ -61,19 +61,28 @@ const (
   space Down<["Down"]>(down) space
   Both<["Both ways"]>(x) Vert<["Vertical"]>(y) Mixed<["Mixed"]>(x, down)
 `
-	// srcBlockEdges: every arrow end, a label, a dotted and a thick line, lines
-	// that go round the blocks between their ends, and one to a nested block.
+	// srcBlockEdges: an order's way through a small system: every arrow end, labels,
+	// a dotted and a thick line, lines between neighbours, across rows and round the
+	// blocks between their ends, and some to a nested block and into it.
 	srcBlockEdges = `block-beta
-  columns 3
-  A["Source"] B["Filter"] C["Target"]
-  space D["Cache"] block:grp["Archive"]
-    X Y
+  columns 4
+  Shop["Web shop"] Api["Order API"] Stock["Stock"] Pay["Payments"]
+  Mail["Mail"] Worker["Worker"] block:store["Storage"]:2
+    Orders[("Orders")] Files["Receipts"]
   end
-  A --> C
-  B -.-> D
-  D -- "keeps" --> X
-  C ==> grp
-  D --o A
+  Audit["Audit log"] Queue["Queue"] Report["Reports"]:2
+  Shop -- "orders" --> Api
+  Api -- "reserves" --> Stock
+  Api -- "charges" --> Pay
+  Api -.-> Queue
+  Queue ==> Worker
+  Worker -- "writes" --> Orders
+  Worker -- "confirms" --> Mail
+  Worker --x Audit
+  Pay -- "receipt" --> Files
+  Report -- "reads" --> store
+  Stock --o store
+  Mail --> Shop
 `
 	// srcBlockStyled: classes and styles drawn as written, over the theme's.
 	srcBlockStyled = `block-beta
@@ -95,16 +104,18 @@ const (
 `
 )
 
+// blockShots are the block scenes. Each canvas is the figure and the inset round
+// it, 16 px in all, at zoom 1; only block-narrow is narrower than its figure.
 func blockShots() []blockShot {
 	return []blockShot{
-		{Name: "block-basic", Desc: "Three columns of blocks in the order of the text; the unfinished last row is not stretched.", Source: srcBlockBasic, W: 520, H: 260},
-		{Name: "block-spans", Desc: "A block that spans columns, a space of two, and the columns that stay the same width.", Source: srcBlockSpans, W: 560, H: 280},
-		{Name: "block-nested", Desc: "Nested blocks with their own columns, a title, and a nested block with no id inside another.", Source: srcBlockNested, W: 600, H: 420},
-		{Name: "block-shapes", Desc: "Every block shape: square, round, stadium, subroutine, cylinder, circle, double circle, odd, diamond, hexagon, lean and trapezoid.", Source: srcBlockShapes, W: 760, H: 380},
-		{Name: "block-arrows", Desc: "Block arrows pointing up, down, left and right, both ways, and two ways at once.", Source: srcBlockArrows, W: 640, H: 420},
-		{Name: "block-edges", Desc: "Edges with each arrow end, a label, a dotted and a thick line, routed round the blocks between them, and one to a nested block.", Source: srcBlockEdges, W: 760, H: 420},
-		{Name: "block-styled", Desc: "Classes and styles drawn as written: fills, strokes, a thick dashed outline and text that reads on each fill.", Source: srcBlockStyled, W: 640, H: 280},
-		{Name: "block-narrow", Desc: "A wide row of blocks given less width than it needs: it scales down to fit, never below half.", Source: srcBlockNarrow, W: 380, H: 220},
+		{Name: "block-basic", Desc: "Three columns of blocks in the order of the text; the unfinished last row is not stretched.", Source: srcBlockBasic, W: 314, H: 179},
+		{Name: "block-spans", Desc: "A block that spans columns, a space of two, and the columns that stay the same width.", Source: srcBlockSpans, W: 324, H: 155},
+		{Name: "block-nested", Desc: "Nested blocks with their own columns, a title, and a nested block with no id inside another.", Source: srcBlockNested, W: 572, H: 231},
+		{Name: "block-shapes", Desc: "Every block shape: square, round, stadium, subroutine, cylinder, circle, double circle, odd, diamond, hexagon, lean and trapezoid.", Source: srcBlockShapes, W: 528, H: 259},
+		{Name: "block-arrows", Desc: "Block arrows pointing up, down, left and right, both ways, and two ways at once.", Source: srcBlockArrows, W: 398, H: 268},
+		{Name: "block-edges", Desc: "A small system of nine blocks, one nested: edges with each arrow end and labels, between neighbours, across rows, round the blocks between their ends, to the nested block and into it.", Source: srcBlockEdges, W: 738, H: 393},
+		{Name: "block-styled", Desc: "Classes and styles drawn as written: fills, strokes, a thick dashed outline and text that reads on each fill.", Source: srcBlockStyled, W: 329, H: 128},
+		{Name: "block-narrow", Desc: "A wide row of blocks given less width than it needs: it scales down to fit, never below half.", Source: srcBlockNarrow, W: 380, H: 73},
 	}
 }
 

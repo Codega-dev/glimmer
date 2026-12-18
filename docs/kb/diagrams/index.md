@@ -193,6 +193,8 @@ may change. A duplicate name panics at start-up.
   shape, the columns, an edge's label, or adds and removes a block in a nested block.
 - [The block view](block-view.md): how a block diagram is drawn: a column grid with spans, spaces and nested blocks, every
   shape and block arrow, edges routed round the blocks, styles as written, and where it differs from Mermaid.
+- [The line router](routing.md): how the lines of C4 and block diagrams are drawn: what it is given, straight lines first and the rest round
+  them, gaps sized from what passes through, how a grid keeps its promises, named sides and groups as ends, and how it is tested.
 - [The class view](class-view.md): how a class diagram is drawn: boxes with
   stereotypes, members and generics, every relation end, namespaces as packages,
   notes, lollipops, colours and links.

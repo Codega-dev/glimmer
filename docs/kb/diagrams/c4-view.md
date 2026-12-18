@@ -42,39 +42,12 @@ offset would undo that.
 
 ## Routes
 
-A C4 picture is rows of cards with channels between them, and the width of a channel is ours to choose. So the routes do not
-come from the graph's general router, which works between boxes that stand still: there a label with no room has nowhere to go,
-and straightening a line afterwards fails as soon as another is near it. The view has its own router (`c4Router` in `c4_route.go`),
-which finds the routes first, where there is plenty of room, and then sizes the channels from them:
+Relations are drawn by [the line router](routing.md), which places the cards in their rows, joins the ones that face each other by straight lines, finds ways round
+those for the rest, and then sizes the gaps from what passes through them. C4 gives it Mermaid's rows (`c4_rows.go`), and with them the freedom to make any gap as
+wide as it needs: a gap between two boundaries belongs to their row alone, and a boundary can have room between its members and its border.
 
-1. **Place** the boxes in their rows with channels wide enough for anything (`c4_rows.go`).
-2. **Join the boxes that face each other** by straight lines (`faceToFace` in `c4_lines.go`). Relations between one pair run side by
-   side, with their labels in one rank, or in two or more along the lines when the sides are too short for that. A boundary and a
-   box inside it face each other too: the line runs between the box and the border.
-3. **Route the rest** round those lines and their labels on a grid of tracks 16 px apart (`c4_grid.go`), least length, bends and
-   crossings together. A line closes the stretches it takes, and a label the ones under it, so no two lines can share a track.
-   Every relation is then routed again with the others in place. When the best route has no room for the label, the search is for
-   the best route through a place that has.
-4. **Tighten** the picture (`c4_tighten.go`, `c4_solve.go`): each axis is solved for the closest layout in which every two
-   neighbours keep their order and their distance. The gaps come out as wide as what passes through them, and each line in the middle
-   of the room it has.
-
-The distances are kept by construction, so the result needs no repair. The rounds repeat from the gaps of the last answer, the
-best is kept, and a last pass goes over the finished picture one relation at a time. `c4Effort` says how often: less per relation the more
-there are.
-
-What every route keeps (`c4Seps`):
-
-- 16 px between lines side by side, at a shared box as well, which is more than an arrowhead is wide; 24 px to a card, 12 px
-  to a border beside it, 8 px to a boundary's heading.
-- A label on the middle of a leg of its own line, with line to be seen on both sides, clear of every arrowhead, box, heading,
-  border, line and other label. It is given the room it takes at zoom 0.5, where its text is larger beside the boxes than at
-  zoom 1, so a figure scaled to fit a narrow page is as clean.
-- A person is met at the head or the shoulders from above, and below the shoulders from the side.
-
-`graphs` draws what it is given: `GraphEdge.Route` and `LabelAt` hold a route and a label place from the host, and
-`GraphNode.ChromeW` and `ChromeH` the least size of a boundary, for lines that run inside it beside its members. A relation the
-router could not place would keep a nil `Route` and be routed by the graph.
+A person is met at the head or the shoulders from above, and below the shoulders from the side. `GraphNode.ChromeW` and `ChromeH` hold the least size of a
+boundary, for lines that run inside it beside its members.
 
 ## Differences from Mermaid
 
@@ -92,10 +65,10 @@ their own ends (`LabelsOnOwnEnds`) and pairs of relations alongside each other w
 them up to a box they share). All three are 0 over the 274 diagrams of both corpora, and `c4Fallbacks`, the list of exceptions, is empty.
 
 `TestC4View_RulesOnTheCorpus` and `TestC4View_RulesOnRandomRows` check the finished boxes, routes and label places against the rules
-themselves, with nothing from the router but its ports: facing boxes are joined straight, no two legs run nearer than an
+themselves (see [the line router](routing.md)): facing boxes are joined straight, no two legs run nearer than an
 arrowhead's width, every label is clear on its own line, no line runs through a card, a heading or along a border, and no other route
-would have fewer bends. The corpus breaks none. On 200 random placements with 1564 relations only the last is broken, by 3: a
+would have fewer bends. The corpus breaks none. On 200 random placements with 1564 relations only the last is broken, by 2: a
 route can keep a bend that a better order of routing would have saved.
 
-`BenchmarkC4View_Place` times it: about 5 ms for 10 relations, 20 ms for 30 and 90 ms for 200 between mostly neighbouring cards. 200
-relations between any two of 80 cards take about half a second.
+`BenchmarkC4View_Place` times it: about 5 ms for 10 relations, 20 ms for 30 and 0.13 s for 200 between mostly neighbouring cards. 200
+relations between any two of 80 cards take about 0.45 s.

@@ -368,7 +368,7 @@ func TestC4View_FitsAndIsDeterministic(t *testing.T) {
 	if r := modelRect(t, f, "u"); r.X != 500 || r.Y != 700 {
 		t.Errorf("pinned at %v", r)
 	}
-	if s := c4SceneOf(d, f.graph).faults(t, "pinned"); s.unrouted != 0 || s.close != 0 || s.through != 0 {
+	if s := ruleSceneOf(f.graph, c4Seps()).faults(t, "pinned"); s.unrouted != 0 || s.close != 0 || s.through != 0 {
 		t.Errorf("with a pinned element: %v", s)
 	}
 }

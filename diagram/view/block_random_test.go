@@ -53,9 +53,8 @@ func randomBlockSource(r *rand.Rand, labelled bool) string {
 
 // Random block diagrams with edges (no two edges between one pair of blocks) build,
 // measure, lay out and draw in both themes at any width without a panic, and keep
-// their labels clear of other labels and of the titles of nested blocks. Labels on a
-// foreign line are counted (7 percent of 153 when this was written, none on a block);
-// across the 150 diagrams they are held to a tenth.
+// their labels clear of blocks, foreign lines, other labels and the titles of
+// nested blocks.
 func TestBlockView_RandomDiagrams(t *testing.T) {
 	r := rand.New(rand.NewSource(3))
 	labels, hits := 0, 0
@@ -90,7 +89,7 @@ func TestBlockView_RandomDiagrams(t *testing.T) {
 		}
 	}
 	t.Logf("%d labels, %d on a line or block", labels, hits)
-	if hits*10 > labels {
+	if hits > 0 {
 		t.Errorf("%d of %d labels are on a line or a block", hits, labels)
 	}
 }
