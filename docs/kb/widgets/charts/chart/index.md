@@ -118,6 +118,17 @@ The generated variant pages (`donut.md`, `pie.md`) come from `cmd/variant-shots`
 
 Chart text that sits on marks — Sankey captions and band labels, the funnel's count beside a bar and its lost label, the threshold rule's label — is cut out of them by a halo `Space(1.5)` wide (3px clear of the glyph edge at base spacing) in the panel colour, the same `Chart.Fill` override that paints the panel, so it vanishes on the ground; text that does not sit on marks (the inside-bar funnel count, the donut centre, legends, axes, titles, the tooltip card) gets no halo.
 
+## Point markers
+
+A line series draws its per-sample markers only while they read as separate
+dots: every consecutive pair of projected samples must be at least three marker
+diameters (`6 × PointRadiusMult` in pixels) apart, and the count must be within
+`MaxDots`. Where dates bunch — a band of daily samples squeezed into a narrow
+plot — the markers would merge into a smear, so the series draws its line
+alone. The rule is the line's alone: a `MarkDot` layer (the scatter, and the
+dots of a scatter regression) paints a marker per record whatever the spacing,
+since the marker is the reading there.
+
 ## Bars on a time axis
 
 A bar layer on a time x axis widens the axis by half the end bars' slots, so the
