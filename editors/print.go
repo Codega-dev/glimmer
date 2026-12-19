@@ -41,6 +41,11 @@ type PrintOptions struct {
 	// OutlineLevel is the outline level of a first-level heading; zero adds
 	// no outline entries.
 	OutlineLevel int
+	// Callouts are the words printed at the top of a callout box: the
+	// blockquotes that start with [!NOTE], [!TIP], [!IMPORTANT], [!WARNING] or
+	// [!CAUTION], or with one of those words in bold. A label left empty
+	// prints the English word.
+	Callouts CalloutLabels
 }
 
 // PrintBlocks returns doc as blocks for print.RenderSections (or any
@@ -50,6 +55,12 @@ type PrintOptions struct {
 // diagram taller than a sheet shrinks to it. Nothing runs off a sheet: what
 // cannot be cut is drawn smaller. A document with nothing to show has no
 // blocks.
+//
+// A blockquote whose first paragraph starts with [!NOTE], [!TIP], [!IMPORTANT],
+// [!WARNING] or [!CAUTION], or with that word in bold (with a colon or without),
+// prints as a labelled box in the colour of its meaning (see
+// PrintOptions.Callouts); each part of one cut over sheets is a closed box and
+// only the first has the label. Any other blockquote keeps its bar.
 //
 // The place of a heading inside a quote or a list is the start of the
 // top-level block it is in.
@@ -323,7 +334,7 @@ func (b *printBlock) PrintAnchors() []string { return b.places }
 func (b *printBlock) Measure(c render.Constraints) render.Size {
 	if b.source != nil && (b.node == nil || b.width != c.MaxW) {
 		b.width = c.MaxW
-		b.node = readyForPaper(b.source.Clone(), c.MaxW, b.src.flavor, 0)
+		b.node = readyForPaper(b.source.Clone(), c.MaxW, b.src.flavor, b.src.opts.Callouts, 0)
 		b.size = b.node.Measure(render.Constraints{MaxW: b.width}, b.src.ctx(b.width))
 	}
 	return b.size
@@ -398,8 +409,9 @@ var widthTitle = regexp.MustCompile(`\bwidth=(\d{1,5})\b`)
 
 // readyForPaper changes n, a copy, into what paper shows at width w: tables
 // become printTables, images learn the box they have, code lines too long for
-// the sheet wrap, and markdown escapes are dropped from the text.
-func readyForPaper(n Node, w int, fl Flavor, depth int) Node {
+// the sheet wrap, blockquotes that are callouts become boxes, and markdown
+// escapes are dropped from the text.
+func readyForPaper(n Node, w int, fl Flavor, labels CalloutLabels, depth int) Node {
 	switch v := n.(type) {
 	case *ParagraphNode:
 		if t := newPrintTable(v, w, fl); t != nil {
@@ -419,15 +431,19 @@ func readyForPaper(n Node, w int, fl Flavor, depth int) Node {
 		if v.Ordered() {
 			depth++
 		}
-		readyChildren(v, max(1, w-v.gutter(ctx)), fl, depth)
+		readyChildren(v, max(1, w-v.gutter(ctx)), fl, labels, depth)
 	case *ListItemNode:
-		readyChildren(v, w, fl, depth)
-	case *ContainerNode:
-		if v.Chrome != nil {
-			in := v.Chrome.Inset()
+		readyChildren(v, w, fl, labels, depth)
+	case *ContainerNode, *calloutNode:
+		c, _ := containerOf(v)
+		if box := newCallout(c, labels); box != nil {
+			return readyForPaper(box, w, fl, labels, depth)
+		}
+		if c.Chrome != nil {
+			in := c.Chrome.Inset()
 			w = max(1, w-in.Left-in.Right)
 		}
-		readyChildren(v, w, fl, depth)
+		readyChildren(c, w, fl, labels, depth)
 	}
 	return n
 }
@@ -444,9 +460,9 @@ func readyFence(eb *EmbedNode, shown *fenceEmbedRenderer, w int) {
 	eb.Renderer = r
 }
 
-func readyChildren(n Node, w int, fl Flavor, depth int) {
+func readyChildren(n Node, w int, fl Flavor, labels CalloutLabels, depth int) {
 	for i, ch := range n.Children() {
-		n.ReplaceChild(i, readyForPaper(ch, w, fl, depth))
+		n.ReplaceChild(i, readyForPaper(ch, w, fl, labels, depth))
 	}
 }
 
@@ -646,9 +662,9 @@ func insideOf(n Node, ctx *RenderCtx) (in *RenderCtx, inset int) {
 	switch v := n.(type) {
 	case *ListNode:
 		return v.itemsCtx(ctx, max(1, ctx.MaxW-v.gutter(ctx))), 0
-	case *ContainerNode:
-		if v.Chrome != nil {
-			box := v.Chrome.Inset()
+	case *ContainerNode, *calloutNode:
+		if c, _ := containerOf(v); c.Chrome != nil {
+			box := c.Chrome.Inset()
 			return withMaxW(ctx, max(1, ctx.MaxW-box.Left-box.Right)), box.Top + box.Bottom
 		}
 	}
@@ -660,7 +676,7 @@ func insideOf(n Node, ctx *RenderCtx) (in *RenderCtx, inset int) {
 // The result fits h or splits there.
 func squeeze(n Node, h int, ctx *RenderCtx) Node {
 	switch v := n.(type) {
-	case *ListNode, *ListItemNode, *ContainerNode:
+	case *ListNode, *ListItemNode, *ContainerNode, *calloutNode:
 		in, inset := insideOf(n, ctx)
 		y := inset
 		for i, ch := range v.Children() {
@@ -714,7 +730,7 @@ func splitNode(n Node, h int, ctx *RenderCtx) (head, tail Node) {
 			return nil, nil
 		}
 		return withChildren(v, a), withChildren(v, b)
-	case *ContainerNode:
+	case *ContainerNode, *calloutNode:
 		in, inset := insideOf(v, ctx)
 		a, b := splitStack(v.Children(), h-inset, in, func(i int) int { return printGap(v.Children(), i, ctx) })
 		if a == nil {
@@ -743,15 +759,35 @@ func withChildren(n Node, kids []Node) Node {
 		out := &ContainerNode{BaseNode: v.cloneBase(), Chrome: v.Chrome}
 		out.kids = kids
 		return out
+	case *calloutNode:
+		out := &calloutNode{ContainerNode{BaseNode: v.cloneBase(), Chrome: v.Chrome}}
+		out.kids = kids
+		return out
 	}
 	out := n.Clone()
 	out.SetChildren(kids)
 	return out
 }
 
+// holdsNext reports whether prev must not end a sheet when next starts the
+// following one: a heading, a callout's label, and the text that introduces a
+// list.
+func holdsNext(prev, next Node) bool {
+	if lvl, _ := prev.Attr("headerLevel").(int); lvl > 0 {
+		return true
+	}
+	if label, _ := prev.Attr(calloutLabelAttr).(bool); label {
+		return true
+	}
+	_, p := prev.(*ParagraphNode)
+	_, list := next.(*ListNode)
+	return p && list
+}
+
 // splitStack cuts a run of blocks stacked with gap(i) above block i. Both nil
-// when not even the start of the first block fits. A heading never ends the
-// head.
+// when not even the start of the first block fits. A block that holds the next
+// (holdsNext: a heading, a callout's label, the text before a list) never ends
+// the head: when the next block has no place to cut, they move together.
 func splitStack(kids []Node, h int, ctx *RenderCtx, gap func(int) int) (head, tail []Node) {
 	y := 0
 	for i, ch := range kids {
@@ -765,10 +801,7 @@ func splitStack(kids []Node, h int, ctx *RenderCtx, gap func(int) int) (head, ta
 		if a != nil {
 			return append(kids[:i:i], a), append([]Node{b}, kids[i+1:]...)
 		}
-		for i > 0 {
-			if lvl, _ := kids[i-1].Attr("headerLevel").(int); lvl == 0 {
-				break
-			}
+		for i > 0 && holdsNext(kids[i-1], kids[i]) {
 			i--
 		}
 		if i == 0 {

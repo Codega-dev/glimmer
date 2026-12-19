@@ -31,6 +31,15 @@ const (
 	printScaleMin  = 0.5
 )
 
+// printColumnMinEms is the width, in ems of cell text, that a column of text
+// is not narrowed below to make the table shorter, unless its own text is
+// narrower. printColumnMinCost is how much taller it may make the table: a column
+// of short names beside long texts wraps rather than take their room.
+const (
+	printColumnMinEms  = 12
+	printColumnMinCost = 1.02
+)
+
 // A row moves to the next sheet whole unless it is long and a good part of it
 // fits: both in lines of cell text.
 const (
@@ -151,6 +160,7 @@ func newPrintTable(p *ParagraphNode, w int, fl Flavor) *printTable {
 						leaf.SetAttr("bold", true)
 					}
 				}
+				collapseSpaces(l)
 			}
 			any = any || len(lines) > 0
 			out.cells = append(out.cells, lines)
@@ -179,6 +189,51 @@ func newPrintTable(p *ParagraphNode, w int, fl Flavor) *printTable {
 		})
 	}
 	return t
+}
+
+// collapseSpaces prints a cell line's runs of spaces as one, as markdown reads
+// them, and takes the spaces from its ends, so that no wrapped line starts
+// with one. Code means what it says and is left alone.
+func collapseSpaces(line Node) {
+	var kept []Node
+	space := true // the text so far ends in a space, or there is none
+	for _, leaf := range line.Children() {
+		if _, isText := leaf.(*TextRunNode); !isText {
+			space = false
+			kept = append(kept, leaf)
+			continue
+		}
+		if isCodeRun(leaf) {
+			space = false
+			kept = append(kept, leaf)
+			continue
+		}
+		var b strings.Builder
+		for _, r := range leaf.Text() {
+			if r == ' ' || r == '\t' || r == '\n' {
+				if space {
+					continue
+				}
+				r = ' '
+			}
+			space = r == ' '
+			b.WriteRune(r)
+		}
+		if b.Len() > 0 {
+			leaf.SetText(b.String())
+			kept = append(kept, leaf)
+		}
+	}
+	if n := len(kept); n > 0 {
+		if last, isText := kept[n-1].(*TextRunNode); isText && !isCodeRun(last) {
+			if trimmed := strings.TrimSuffix(last.Text(), " "); trimmed == "" {
+				kept = kept[:n-1]
+			} else {
+				last.SetText(trimmed)
+			}
+		}
+	}
+	line.SetChildren(kept)
 }
 
 // padX and padY are the space around a cell's text.
@@ -210,19 +265,22 @@ type cellSize struct {
 	word  int
 }
 
-// columnWidths shares w between the columns. A column whose longest line fits
-// its fair share gets just that, so a date or a short label does not wrap, and
-// the rest share what is left by the square root of their content. Then each
-// column in turn gives up room, down to its longest word, when that makes the
-// whole table clearly shorter: one long label must not squeeze the text.
+// columnWidths shares w between the columns. A column that holds only
+// pictures is as wide as its widest picture or its heading's longest word,
+// and no wider. The others share what is left (see balanceColumns).
+//
+// **Ensures:** the widths add up to w.
 func (t *printTable) columnWidths(w int, fl Flavor) []int {
 	ctx := &RenderCtx{MaxW: math.MaxInt32, Flavor: fl, Print: true}
 	rows := t.allRows()
 	n := len(rows[0].cells)
 	sizes := make([][]cellSize, len(rows))
 	full, word := make([]int, n), make([]int, n)
+	body, head := make([]int, n), make([]int, n) // the longest body line; the heading's longest word
+	text, pic := make([]bool, n), make([]bool, n)
 	for r, row := range rows {
 		sizes[r] = make([]cellSize, n)
+		isHead := t.head != nil && r == 0
 		for c, cell := range row.cells {
 			sz := &sizes[r][c]
 			for _, l := range cell {
@@ -237,13 +295,87 @@ func (t *printTable) columnWidths(w int, fl Flavor) []int {
 				}
 				sz.lines = append(sz.lines, line)
 				full[c] = max(full[c], line)
+				if isHead {
+					continue
+				}
+				body[c] = max(body[c], line)
+				for _, leaf := range l.Children() {
+					if _, isPic := leaf.(*EmbedNode); isPic {
+						pic[c] = true
+					} else if strings.TrimSpace(leaf.Text()) != "" {
+						text[c] = true
+					}
+				}
 			}
 			word[c] = max(word[c], sz.word)
+			if isHead {
+				head[c] = sz.word
+			}
 		}
 	}
 	pad := 2*t.padX() + 1
+	fixed, taken := make([]int, n), 0
+	for c := range n {
+		if pic[c] && !text[c] {
+			fixed[c] = max(body[c], head[c]) + pad
+			taken += fixed[c]
+		}
+	}
+	var open []int // the columns that share what the pictures leave
+	for c := range n {
+		if fixed[c] == 0 {
+			open = append(open, c)
+		}
+	}
+	if len(open) == 0 || taken > w/2 {
+		open, taken, fixed = allOf(n), 0, make([]int, n)
+	}
+	sub := make([][]cellSize, len(sizes))
+	subFull, subWord := make([]int, len(open)), make([]int, len(open))
+	for i, c := range open {
+		subFull[i], subWord[i] = full[c], word[c]
+	}
+	for r := range sizes {
+		sub[r] = make([]cellSize, len(open))
+		for i, c := range open {
+			sub[r][i] = sizes[r][c]
+		}
+	}
+	em := render.BaseEm() * editorDocScale() * printCellScale * t.scale
+	floor := int(em * printColumnMinEms)
+	got, cost := balanceColumns(w-taken, sub, subFull, subWord, pad, 0)
+	if roomy, c := balanceColumns(w-taken, sub, subFull, subWord, pad, floor); c <= cost*printColumnMinCost {
+		got = roomy
+	}
+	for i, c := range open {
+		fixed[c] = got[i]
+	}
+	return fixed
+}
+
+// allOf is 0 to n-1.
+func allOf(n int) []int {
+	out := make([]int, n)
+	for i := range out {
+		out[i] = i
+	}
+	return out
+}
+
+// balanceColumns shares w between columns whose cells are sizes, whose longest
+// lines are full and longest words word, both without padding. A column whose
+// longest line fits its fair share gets just that, so a date or a short label
+// does not wrap, and the rest share what is left by the square root of their
+// content. Then each column in turn gives up room, down to its longest word,
+// when that makes the whole table clearly shorter: one long label must not
+// squeeze the text. No column is narrower than floor unless its longest line is.
+// cost is the table's height at those widths (tableCost).
+func balanceColumns(w int, sizes [][]cellSize, full, word []int, pad, floor int) (widths []int, cost float64) {
+	n := len(full)
+	full, word = append([]int(nil), full...), append([]int(nil), word...)
 	words := 0
 	for c := range n {
+		word[c] = max(word[c], min(full[c], floor))
 		full[c] += pad
 		word[c] = min(word[c]+pad, max(w/n, w*2/5))
 		words += word[c]
@@ -255,20 +387,20 @@ func (t *printTable) columnWidths(w int, fl Flavor) []int {
 	}
 	ask := append([]int(nil), full...)
 	best := shareWidth(w, ask, word)
-	cost := tableCost(sizes, best, pad)
+	cost = tableCost(sizes, best, pad)
 	for range 2 {
 		for c := range n {
 			for _, keep := range []float64{0.8, 0.65, 0.5, 0.35, 0} {
 				try := append([]int(nil), ask...)
 				try[c] = max(word[c], int(float64(full[c])*keep))
-				widths := shareWidth(w, try, word)
-				if got := tableCost(sizes, widths, pad); got < cost {
-					ask, best, cost = try, widths, got
+				wide := shareWidth(w, try, word)
+				if got := tableCost(sizes, wide, pad); got < cost {
+					ask, best, cost = try, wide, got
 				}
 			}
 		}
 	}
-	return best
+	return best, cost
 }
 
 // tableCost is a table's height in lines of text at widths, plus a little for

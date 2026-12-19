@@ -83,7 +83,7 @@ func TestOrderedListLetters(t *testing.T) {
 		src := "1. one\n   1. a\n      1. i\n"
 		blocks := fl.Parse(src).Children()
 		list := blocks[0].(*ListNode)
-		ready := readyForPaper(list.Clone(), 400, fl, 0).(*ListNode)
+		ready := readyForPaper(list.Clone(), 400, fl, CalloutLabels{}, 0).(*ListNode)
 		inner := ready.Children()[0].Children()[1].(*ListNode)
 		pc := &RenderCtx{Flavor: fl, Print: true, listDepth: 1}
 		if inner.gutter(pc) < themedListIndent() {

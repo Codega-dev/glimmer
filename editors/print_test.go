@@ -395,3 +395,33 @@ func TestHostPictureWinsOverAThemeIcon(t *testing.T) {
 		t.Errorf("size = %v, want the theme's glyph", got)
 	}
 }
+
+// TestPrintItemTextComesWithItsNestedList cuts a list where an item's own text
+// would end a sheet and its nested list start the next: the item moves, or at
+// least the first nested item stays with its text.
+func TestPrintItemTextComesWithItsNestedList(t *testing.T) {
+	for _, h := range []int{110, 130, 150, 170, 190, 210} {
+		src := "- first\n- second\n- the intro of an item\n  - ![p](40x90)\n  - nested two\n- last\n"
+		pages := paperPages(t, src, 400, h)
+		for i, p := range pages {
+			got := words(p...)
+			if strings.Contains(got, "intro of an item") && !hasImage(p) {
+				t.Errorf("sheet height %d, sheet %d: the item's text is apart from its first nested item: %q", h, i+1, got)
+			}
+		}
+	}
+}
+
+// hasImage reports whether any of nodes holds a picture.
+func hasImage(nodes []Node) bool {
+	found := false
+	for _, n := range nodes {
+		walkNodes(n, func(in Node) bool {
+			if _, ok := in.(*EmbedNode); ok {
+				found = true
+			}
+			return !in.IsLeaf()
+		})
+	}
+	return found
+}
