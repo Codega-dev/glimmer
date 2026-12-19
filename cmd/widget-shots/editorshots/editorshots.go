@@ -107,6 +107,7 @@ func All() []Shot {
 		shotBlockSpacing(),
 		shotViewOnlyVsEdit(),
 		shotLinkDialog(),
+		shotImageDialog(),
 	}
 }
 
@@ -671,6 +672,67 @@ func shotLinkDialog() Shot {
 			}
 			return &linkDialogScene{
 				BaseWidget: core.NewBaseWidget("editor-link-dialog_scene"),
+				editor:     e,
+				dialog:     modal,
+				w:          w, h: h,
+			}
+		},
+	}
+}
+
+// fakeImageHost is the image dialog shot's host: it offers the page's own
+// images folder and the shared one, and says the image may be renamed.
+type fakeImageHost struct{}
+
+func (fakeImageHost) ImageFolders() []editors.ImageFolder {
+	return []editors.ImageFolder{
+		{Label: "This page", Prefix: "images/"},
+		{Label: "Shared", Prefix: "/images/"},
+	}
+}
+
+func (fakeImageHost) ImageRenamable(string) bool { return true }
+
+func (fakeImageHost) ImageMissing(string) bool { return false }
+
+// shotImageDialog shows the image dialog open on an image with a width title,
+// the host offering two locations and allowing a rename.
+func shotImageDialog() Shot {
+	const w, h = 760, 560
+	return Shot{
+		Name: "editor-image-dialog", W: w, H: h,
+		Desc:   "The image dialog open on ![Logo](images/logo.png \"width=120\"): Alt text, File name, Location and Width fields prefilled, with the Cancel / Apply footer.",
+		Expect: "A centred modal titled Image over the editor. Alt text reads Logo, File name reads logo.png, Location reads This page, Width (px) reads 120. Apply is enabled; no notice shows (the host reports the image present). The editor behind shows the image paragraph.",
+		Make: func() core.Widget {
+			e := editors.NewEditorFromSource("e", "![Logo](images/logo.png \"width=120\")", editors.MarkdownFlavor{})
+			e.SetEditable(true)
+			e.ImageDialogHost = fakeImageHost{}
+			e.Layout(render.Rect{X: shotInset, Y: shotInset, W: w - 2*shotInset, H: h - 2*shotInset})
+			var imageID string
+			for _, leaf := range editors.LeavesInOrder(e.Doc) {
+				if eb, ok := leaf.(*editors.EmbedNode); ok && eb.Kind() == "image" {
+					imageID = eb.NodeID()
+					break
+				}
+			}
+			// The harness has no dispatcher, so PushOverlay would drop the
+			// dialog; give Make a throwaway one with an overlay layer to catch it.
+			d := dispatch.NewDispatcher()
+			d.AttachOverlayLayer(overlay.NewLayer())
+			prev := dispatch.SetActiveDispatcher(d)
+			opened := e.OpenImageDialog(imageID)
+			var modal *dialogs.Dialog
+			for _, o := range overlay.Widgets() {
+				if dlg, ok := o.(*dialogs.Dialog); ok {
+					modal = dlg
+				}
+			}
+			dispatch.SetActiveDispatcher(prev)
+			if !opened || modal == nil {
+				panic("editor-image-dialog: the image dialog did not open on the image")
+			}
+			return &linkDialogScene{
+				BaseWidget: core.NewBaseWidget("editor-image-dialog_scene"),
 				editor:     e,
 				dialog:     modal,
 				w:          w, h: h,
