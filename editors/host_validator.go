@@ -448,7 +448,6 @@ func cellSites(src string) []cellSite {
 	return out
 }
 
-
 var severityNames = [...]string{"error", "warning", "info", "hint"}
 
 // MarshalText writes the severity as "error", "warning", "info" or "hint", the

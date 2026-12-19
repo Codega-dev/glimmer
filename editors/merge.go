@@ -52,12 +52,12 @@ type MergeOpLog struct {
 	// vv is the local version vector: highest applied LTS per author.
 	// Local sends snapshot it into the op's Base; receivers gate
 	// transforms on it (seen ops need no shifting).
-	vv      map[string]uint64
+	vv map[string]uint64
 	// metaTail stamps the front-matter keys currently at the block's tail
 	// that an op appended, so concurrent appends land in stamp order.
 	metaTail map[string]mergeTomb
 	pending  []Op
-	remotes []func(op Op)
+	remotes  []func(op Op)
 	// epoch is the document epoch: bumped by BeginNewEpoch on save
 	// (epoch-on-save compaction clears the tables below). Local sends
 	// stamp it; Receive/Converge refuse foreign-epoch ops, whose

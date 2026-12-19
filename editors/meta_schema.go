@@ -85,8 +85,8 @@ type MetaField struct {
 	Type        MetaFieldType     `json:"type"`
 	Choices     []MetaChoice      `json:"choices,omitempty"` // choice only
 	Required    bool              `json:"required,omitempty"`
-	ReadOnly    bool              `json:"read_only,omitempty"` // shown, never editable
-	YAMLOnly    bool              `json:"yaml_only,omitempty"` // no form control; still named and known for export
+	ReadOnly    bool              `json:"read_only,omitempty"`  // shown, never editable
+	YAMLOnly    bool              `json:"yaml_only,omitempty"`  // no form control; still named and known for export
 	AppliesTo   []string          `json:"applies_to,omitempty"` // page contexts; empty means all
 	Group       string            `json:"group,omitempty"`      // feature group; a host shows it only where the feature is in use
 	DefaultOn   bool              `json:"default_on,omitempty"` // switch: value when the key is absent
