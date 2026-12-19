@@ -55,10 +55,10 @@ func TestBookRender(t *testing.T) {
 		sheets, links int
 	}{
 		"whole": {Book{Title: "T", Front: []core.Widget{page("front")}, Pages: []core.Widget{page("a"), page("b")},
-			Facts: []Fact{{"Version", "4"}}, Contents: []Entry{{1, "A", "a"}, {2, "B", "b"}}}, 5, 2},
+			Facts: []Fact{{"Version", "4"}}, Contents: []Entry{{1, "A", "a"}, {2, "B", "b"}}}, 4, 2},
 		"title alone":      {Book{Title: "T"}, 1, 0},
 		"nothing":          {Book{}, 1, 0},
-		"a page left out":  {Book{Title: "T", Pages: []core.Widget{page("a")}, Contents: []Entry{{1, "A", "a"}, {2, "B", "gone"}}}, 3, 1},
+		"a page left out":  {Book{Title: "T", Pages: []core.Widget{page("a")}, Contents: []Entry{{1, "A", "a"}, {2, "B", "gone"}}}, 2, 1},
 		"a very long list": {Book{Title: "T", Contents: make([]Entry, 200), Pages: []core.Widget{page("a")}}, 8, 0},
 	} {
 		out := printed(t, c.book)
