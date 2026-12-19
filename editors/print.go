@@ -323,7 +323,7 @@ func (b *printBlock) PrintAnchors() []string { return b.places }
 func (b *printBlock) Measure(c render.Constraints) render.Size {
 	if b.source != nil && (b.node == nil || b.width != c.MaxW) {
 		b.width = c.MaxW
-		b.node = readyForPaper(b.source.Clone(), c.MaxW, b.src.flavor)
+		b.node = readyForPaper(b.source.Clone(), c.MaxW, b.src.flavor, 0)
 		b.size = b.node.Measure(render.Constraints{MaxW: b.width}, b.src.ctx(b.width))
 	}
 	return b.size
@@ -399,7 +399,7 @@ var widthTitle = regexp.MustCompile(`\bwidth=(\d{1,5})\b`)
 // readyForPaper changes n, a copy, into what paper shows at width w: tables
 // become printTables, images learn the box they have, code lines too long for
 // the sheet wrap, and markdown escapes are dropped from the text.
-func readyForPaper(n Node, w int, fl Flavor) Node {
+func readyForPaper(n Node, w int, fl Flavor, depth int) Node {
 	switch v := n.(type) {
 	case *ParagraphNode:
 		if t := newPrintTable(v, w, fl); t != nil {
@@ -415,15 +415,19 @@ func readyForPaper(n Node, w int, fl Flavor) Node {
 	case *CodeBlockNode:
 		wrapCodeLines(v, w, fl)
 	case *ListNode:
-		readyChildren(v, max(1, w-themedListIndent()), fl)
+		ctx := &RenderCtx{Flavor: fl, Print: true, listDepth: depth}
+		if v.Ordered() {
+			depth++
+		}
+		readyChildren(v, max(1, w-v.gutter(ctx)), fl, depth)
 	case *ListItemNode:
-		readyChildren(v, w, fl)
+		readyChildren(v, w, fl, depth)
 	case *ContainerNode:
 		if v.Chrome != nil {
 			in := v.Chrome.Inset()
 			w = max(1, w-in.Left-in.Right)
 		}
-		readyChildren(v, w, fl)
+		readyChildren(v, w, fl, depth)
 	}
 	return n
 }
@@ -440,9 +444,9 @@ func readyFence(eb *EmbedNode, shown *fenceEmbedRenderer, w int) {
 	eb.Renderer = r
 }
 
-func readyChildren(n Node, w int, fl Flavor) {
+func readyChildren(n Node, w int, fl Flavor, depth int) {
 	for i, ch := range n.Children() {
-		n.ReplaceChild(i, readyForPaper(ch, w, fl))
+		n.ReplaceChild(i, readyForPaper(ch, w, fl, depth))
 	}
 }
 
@@ -641,7 +645,7 @@ func fitNode(n Node, h int, ctx *RenderCtx) Node {
 func insideOf(n Node, ctx *RenderCtx) (in *RenderCtx, inset int) {
 	switch v := n.(type) {
 	case *ListNode:
-		return withMaxW(ctx, max(1, ctx.MaxW-themedListIndent())), 0
+		return v.itemsCtx(ctx, max(1, ctx.MaxW-v.gutter(ctx))), 0
 	case *ContainerNode:
 		if v.Chrome != nil {
 			box := v.Chrome.Inset()

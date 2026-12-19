@@ -300,6 +300,10 @@ type RenderCtx struct {
 	// ParagraphNode knows to apply the struck+dimmed treatment. It never
 	// escapes a single Paint descent.
 	inCompletedTask bool
+
+	// listDepth counts the ordered lists around the node being measured or
+	// drawn; a nested ordered list marks its items 1, A, i by it.
+	listDepth int
 }
 
 // DocNode is the document root. Children are block nodes (paragraphs,

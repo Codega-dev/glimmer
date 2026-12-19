@@ -3,7 +3,9 @@ package editors
 import (
 	"context"
 	"image"
+	"image/color"
 	"math"
+	"slices"
 	"strings"
 
 	"github.com/ricochet2200/glimmer/canvas"
@@ -508,13 +510,14 @@ type imageEmbedRenderer struct {
 }
 
 // iconScheme marks an image address that names a glyph of the theme's icon
-// set: ![Menu](icon:menu).
+// set: ![Menu](icon:menu), optionally with a colour: ![Menu](icon:menu?color=info).
 const iconScheme = "icon:"
 
 // iconName is the glyph an icon address names, "" for any other address and
-// for one the host's loader has a picture for.
+// for one the host's loader has a picture for. An optional query
+// (`?color=info`) is not part of the name.
 func (r *imageEmbedRenderer) iconName() string {
-	name, ok := strings.CutPrefix(r.url, iconScheme)
+	name, _, ok := r.iconAddress()
 	if !ok {
 		return ""
 	}
@@ -522,6 +525,52 @@ func (r *imageEmbedRenderer) iconName() string {
 		return ""
 	}
 	return name
+}
+
+// iconAddress splits an icon address into the glyph name and the colour name
+// of its `color=` query ("" when there is none). ok is false for any other
+// address.
+func (r *imageEmbedRenderer) iconAddress() (name, colour string, ok bool) {
+	rest, ok := strings.CutPrefix(r.url, iconScheme)
+	if !ok {
+		return "", "", false
+	}
+	name, query, _ := strings.Cut(rest, "?")
+	for _, pair := range strings.Split(query, "&") {
+		if k, v, found := strings.Cut(pair, "="); found && k == "color" {
+			colour = v
+		}
+	}
+	return name, colour, true
+}
+
+// iconColor is the colour an icon is drawn in: the theme's tone of the colour
+// its address names (`primary`, `info`, `success`, `warning`, `error`, or a
+// categorical palette name in any case), moved toward the text colour only as
+// far as it takes to stay readable on the page, so it holds up on paper. An
+// absent or unknown name — a raw colour value included — gives the text colour.
+func iconColor(th *theme.Theme, colour string) color.RGBA {
+	tok := th.Tokens
+	var c color.RGBA
+	switch name := strings.ToLower(colour); name {
+	case "primary":
+		c = tok.Primary
+	case "info":
+		c = tok.Info
+	case "success":
+		c = tok.Success
+	case "warning":
+		c = tok.Warning
+	case "error":
+		c = tok.Error
+	default:
+		slot := slices.IndexFunc(theme.CategoricalNames[:], func(n string) bool { return strings.ToLower(n) == name })
+		if name == "" || slot < 0 {
+			return tok.OnSurface
+		}
+		return th.CategoricalTone(slot).Strong
+	}
+	return render.TowardContrast(c, tok.OnSurface, render.MarkContrastMin, tok.Surface)
 }
 
 // iconEdge is an icon's box beside document text: the paragraph's em with a
@@ -574,8 +623,9 @@ func (r *imageEmbedRenderer) Paint(layer canvas.Surface, origin render.Point) {
 	if name := r.iconName(); name != "" {
 		// The glyph is a mask at twice its box, so paper shows a clean edge.
 		edge := iconEdge()
+		_, colour, _ := r.iconAddress()
 		if img := theme.Active().ResolveIcon(name, 2*edge); img != nil {
-			layer.DrawImageRectTinted(img, image.Rect(origin.X, origin.Y, origin.X+edge, origin.Y+edge), theme.Active().Tokens.OnSurface)
+			layer.DrawImageRectTinted(img, image.Rect(origin.X, origin.Y, origin.X+edge, origin.Y+edge), iconColor(theme.Active(), colour))
 		}
 		return
 	}
