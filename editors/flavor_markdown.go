@@ -3,6 +3,9 @@ package editors
 import (
 	"context"
 	"image"
+	"image/color"
+	"math"
+	"slices"
 	"strings"
 
 	"github.com/ricochet2200/glimmer/canvas"
@@ -54,6 +57,12 @@ type MarkdownFlavor struct {
 	// thematic break serializes as "***" so it is never re-read as front
 	// matter. GlimmerDocFlavor and DocxFlavor inherit the switch by embedding.
 	FrontMatter bool
+
+	// HardBreaks, when true, reads a markdown hard line break (a backslash or
+	// two spaces at the end of a line) as a break in the paragraph, drawn as
+	// one and written back as a backslash. Off by default: a break becomes a
+	// space, as it always has.
+	HardBreaks bool
 
 	// IconLookup, when non-nil, lets the unknown-icon rule see the host's icon
 	// sets: an image whose address it calls an icon address that no set knows
@@ -463,7 +472,7 @@ func (blockquoteChrome) Paint(layer canvas.Surface, bounds render.Rect) {
 	if col.A == 0 {
 		col = theme.Active().Tokens.OutlineVariant
 	}
-	fillRect(layer, float64(bounds.X), float64(bounds.Y), 3, float64(bounds.H), col)
+	fillRect(layer, float64(bounds.X), float64(bounds.Y), float64(theme.Active().Tokens.Space(0.75)), float64(bounds.H), col)
 }
 
 // newImageEmbed constructs an EmbedNode for a parsed ![alt](url). url
@@ -492,6 +501,83 @@ type imageEmbedRenderer struct {
 
 	img      image.Image
 	resolved bool
+
+	// Set for paper (see readyLeaf and fitNode): the width the author asked for, the box
+	// the picture must stay inside, all in device pixels; zero is no limit.
+	// onPaper also sizes a picture at the UI scale, as text is.
+	onPaper           bool
+	wantW, maxW, maxH int
+}
+
+// iconScheme marks an image address that names a glyph of the theme's icon
+// set: ![Menu](icon:menu), optionally with a colour: ![Menu](icon:menu?color=info).
+const iconScheme = "icon:"
+
+// iconName is the glyph an icon address names, "" for any other address and
+// for one the host's loader has a picture for. An optional query
+// (`?color=info`) is not part of the name.
+func (r *imageEmbedRenderer) iconName() string {
+	name, _, ok := r.iconAddress()
+	if !ok {
+		return ""
+	}
+	if r.resolve(); r.img != nil {
+		return ""
+	}
+	return name
+}
+
+// iconAddress splits an icon address into the glyph name and the colour name
+// of its `color=` query ("" when there is none). ok is false for any other
+// address.
+func (r *imageEmbedRenderer) iconAddress() (name, colour string, ok bool) {
+	rest, ok := strings.CutPrefix(r.url, iconScheme)
+	if !ok {
+		return "", "", false
+	}
+	name, query, _ := strings.Cut(rest, "?")
+	for _, pair := range strings.Split(query, "&") {
+		if k, v, found := strings.Cut(pair, "="); found && k == "color" {
+			colour = v
+		}
+	}
+	return name, colour, true
+}
+
+// iconColor is the colour an icon is drawn in: the theme's tone of the colour
+// its address names (`primary`, `info`, `success`, `warning`, `error`, or a
+// categorical palette name in any case), moved toward the text colour only as
+// far as it takes to stay readable on the page, so it holds up on paper. An
+// absent or unknown name — a raw colour value included — gives the text colour.
+func iconColor(th *theme.Theme, colour string) color.RGBA {
+	tok := th.Tokens
+	var c color.RGBA
+	switch name := strings.ToLower(colour); name {
+	case "primary":
+		c = tok.Primary
+	case "info":
+		c = tok.Info
+	case "success":
+		c = tok.Success
+	case "warning":
+		c = tok.Warning
+	case "error":
+		c = tok.Error
+	default:
+		slot := slices.IndexFunc(theme.CategoricalNames[:], func(n string) bool { return strings.ToLower(n) == name })
+		if name == "" || slot < 0 {
+			return tok.OnSurface
+		}
+		return th.CategoricalTone(slot).Strong
+	}
+	return render.TowardContrast(c, tok.OnSurface, render.MarkContrastMin, tok.Surface)
+}
+
+// iconEdge is an icon's box beside document text: the paragraph's em with a
+// little air, so a line holding one keeps its height.
+func iconEdge() int {
+	const overEm = 1.2
+	return int(math.Round(render.BaseEm() * editorDocScale() * overEm))
 }
 
 func (r *imageEmbedRenderer) Kind() string { return "image" }
@@ -507,6 +593,9 @@ func (r *imageEmbedRenderer) resolve() {
 }
 
 func (r *imageEmbedRenderer) Measure() render.Size {
+	if r.iconName() != "" {
+		return render.Size{W: iconEdge(), H: iconEdge()}
+	}
 	r.resolve()
 	if r.img == nil {
 		// Placeholder slot — square, one row tall by default so layout
@@ -514,10 +603,32 @@ func (r *imageEmbedRenderer) Measure() render.Size {
 		return render.Size{W: render.BasicTextHeight * 2, H: render.BasicTextHeight * 2}
 	}
 	b := r.img.Bounds()
-	return render.Size{W: b.Dx(), H: b.Dy()}
+	if !r.onPaper {
+		return render.Size{W: b.Dx(), H: b.Dy()}
+	}
+	w := float64(r.wantW)
+	if w <= 0 {
+		w = float64(b.Dx()) * render.UIScale()
+	}
+	if r.maxW > 0 {
+		w = min(w, float64(r.maxW))
+	}
+	if r.maxH > 0 {
+		w = min(w, float64(r.maxH)*float64(b.Dx())/float64(max(1, b.Dy())))
+	}
+	return render.Size{W: max(1, int(w)), H: max(1, int(w*float64(b.Dy())/float64(max(1, b.Dx()))))}
 }
 
 func (r *imageEmbedRenderer) Paint(layer canvas.Surface, origin render.Point) {
+	if name := r.iconName(); name != "" {
+		// The glyph is a mask at twice its box, so paper shows a clean edge.
+		edge := iconEdge()
+		_, colour, _ := r.iconAddress()
+		if img := theme.Active().ResolveIcon(name, 2*edge); img != nil {
+			layer.DrawImageRectTinted(img, image.Rect(origin.X, origin.Y, origin.X+edge, origin.Y+edge), iconColor(theme.Active(), colour))
+		}
+		return
+	}
 	r.resolve()
 	if r.img == nil {
 		sz := r.Measure()
@@ -528,8 +639,8 @@ func (r *imageEmbedRenderer) Paint(layer canvas.Surface, origin render.Point) {
 		fillRect(layer, float64(origin.X+sz.W-1), float64(origin.Y), 1, float64(sz.H), col)
 		return
 	}
-	b := r.img.Bounds()
-	layer.DrawImageRect(r.img, image.Rect(origin.X, origin.Y, origin.X+b.Dx(), origin.Y+b.Dy()))
+	sz := r.Measure()
+	layer.DrawImageRect(r.img, image.Rect(origin.X, origin.Y, origin.X+sz.W, origin.Y+sz.H))
 }
 
 // Serialize renders the document tree back to CommonMark + GFM markdown

@@ -10,10 +10,10 @@ import (
 
 // TestGlyphConformance enforces the UI-font glyph rule: no string literal in
 // shipped Go source may hold a character the bundled UI font (Geist Sans)
-// cannot draw. glimmer never falls back to another font within a run
-// (canvas/gotext.go, singleFontmap), so a rune the face has no glyph for is
-// drawn as the missing-glyph box ("tofu"). It has already shipped three
-// times: the Discussion contact avatar ("✉" U+2709), garnish's BindRow menu
+// cannot draw. The fallback font (canvas.SplitFallback) is there for what
+// people write, in Greek and common signs; any other rune the face has no glyph
+// for is drawn as the missing-glyph box ("tofu"), and the interface's own text
+// keeps to its own typeface. The box has already shipped three times: the Discussion contact avatar ("✉" U+2709), garnish's BindRow menu
 // button ("▾" U+25BE), and buttons using +/- text where an icon exists.
 // Tests compare layout, not glyph coverage, so nothing else catches it.
 //

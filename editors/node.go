@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"image/color"
+	"slices"
 	"sync/atomic"
 
 	"github.com/ricochet2200/glimmer/canvas"
@@ -285,11 +286,24 @@ type RenderCtx struct {
 	// strike would round-trip into the serialized markdown and corrupt it.
 	StrikeCompletedTasks bool
 
+	// Print is true while the document is laid out on paper (see PrintBlocks).
+	// The drawing is the screen's; a printed page only adds the space between
+	// the blocks of one list item or quote, and draws list markers at the
+	// document's size.
+	Print bool
+
+	// paper is the printed document's shared state, set with Print.
+	paper *printSource
+
 	// inCompletedTask is set transiently by ListNode.Paint while painting the
 	// blocks of a checked GFM task item (task=="checked"), so the item's child
 	// ParagraphNode knows to apply the struck+dimmed treatment. It never
 	// escapes a single Paint descent.
 	inCompletedTask bool
+
+	// listDepth counts the ordered lists around the node being measured or
+	// drawn; a nested ordered list marks its items 1, A, i by it.
+	listDepth int
 }
 
 // DocNode is the document root. Children are block nodes (paragraphs,
@@ -602,7 +616,30 @@ func (n *ParagraphNode) wrappedLines(ctx *RenderCtx) []render.WrapLine {
 			Width:     total,
 		}}
 	}
-	return render.WrapTextWidths(runes, widths, maxW)
+	return wrapWithBreaks(runes, widths, maxW)
+}
+
+// wrapWithBreaks wraps text whose '\n' runes (hard line breaks, see
+// MarkdownFlavor.HardBreaks) each end a line. A break rune belongs to no line,
+// so nothing paints it.
+func wrapWithBreaks(runes []rune, widths []int, maxW int) []render.WrapLine {
+	if !slices.Contains(runes, '\n') {
+		return render.WrapTextWidths(runes, widths, maxW)
+	}
+	var out []render.WrapLine
+	start := 0
+	for i := 0; i <= len(runes); i++ {
+		if i < len(runes) && runes[i] != '\n' {
+			continue
+		}
+		for _, l := range render.WrapTextWidths(runes[start:i], widths[start:i], maxW) {
+			l.RuneStart += start
+			l.RuneEnd += start
+			out = append(out, l)
+		}
+		start = i + 1
+	}
+	return out
 }
 
 // paragraphSpan records one leaf's slice of the paragraph's rune stream
@@ -744,9 +781,21 @@ func paragraphLineHeights(lines []render.WrapLine, spans []paragraphSpan, header
 func (n *ParagraphNode) paragraphHeaderScale() float64 {
 	v, ok := n.headingVariant()
 	if !ok {
-		return 1.0
+		return n.textScale()
 	}
-	return editorRoleRatio(v)
+	return editorRoleRatio(v) * n.textScale()
+}
+
+// textScaleAttr is the attr of a paragraph set smaller than the document's
+// text: a printed table cell. It is never part of a parsed document.
+const textScaleAttr = "textScale"
+
+// textScale is the paragraph's own size factor, 1 unless textScaleAttr is set.
+func (n *ParagraphNode) textScale() float64 {
+	if v, ok := n.Attr(textScaleAttr).(float64); ok && v > 0 {
+		return v
+	}
+	return 1
 }
 
 // headingVariant maps the paragraph's markdown header level (1–6) to the

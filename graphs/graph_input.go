@@ -191,8 +191,12 @@ func (g *Graph) startRubberBand(ev *core.MouseEvent) {
 // the gesture is a click: nodes stay put, routes stay cached, and
 // mouse-up publishes no moves — without this, trackpad jitter between
 // down and up nudges the node a pixel and re-routes its edges under it.
-// Mirrors dnd.dragThreshold.
+// Written for UI scale 1; nodeDragThreshold is it at the current scale, as
+// dispatch scales its click radii.
 const nodeDragThresholdPx = 8
+
+// nodeDragThreshold is nodeDragThresholdPx at the current UI scale.
+func nodeDragThreshold() int { return uiInt(nodeDragThresholdPx) }
 
 func (g *Graph) startNodeDrag(ev *core.MouseEvent) {
 	g.interaction = isDraggingNodes
@@ -262,8 +266,8 @@ func (g *Graph) handleMouseMove(ev *core.MouseMoveEvent) {
 	case isDraggingNodes:
 		// Click-vs-drag: sub-threshold jitter (a press that never
 		// really moves) must not touch positions or routes.
-		if render.AbsInt(ev.Pos.X-g.dragStartScreen.X) <= nodeDragThresholdPx &&
-			render.AbsInt(ev.Pos.Y-g.dragStartScreen.Y) <= nodeDragThresholdPx {
+		if render.AbsInt(ev.Pos.X-g.dragStartScreen.X) <= nodeDragThreshold() &&
+			render.AbsInt(ev.Pos.Y-g.dragStartScreen.Y) <= nodeDragThreshold() {
 			break
 		}
 		g.dragMoved = true
@@ -289,8 +293,8 @@ func (g *Graph) handleMouseMove(ev *core.MouseMoveEvent) {
 	case isDraggingWaypoint:
 		// Click-vs-drag, same threshold as nodes: a press that never
 		// travels must not publish (subscribers persist these).
-		if render.AbsInt(ev.Pos.X-g.dragStartScreen.X) <= nodeDragThresholdPx &&
-			render.AbsInt(ev.Pos.Y-g.dragStartScreen.Y) <= nodeDragThresholdPx {
+		if render.AbsInt(ev.Pos.X-g.dragStartScreen.X) <= nodeDragThreshold() &&
+			render.AbsInt(ev.Pos.Y-g.dragStartScreen.Y) <= nodeDragThreshold() {
 			break
 		}
 		g.waypointMoved = true
@@ -315,8 +319,8 @@ func (g *Graph) handleMouseMove(ev *core.MouseMoveEvent) {
 		}
 		dx := int(math.Round(float64(ev.Pos.X-g.resizeStartScreen.X) / zoom))
 		dy := int(math.Round(float64(ev.Pos.Y-g.resizeStartScreen.Y) / zoom))
-		n.W = max(60, g.resizeNodeOrigW+dx)
-		n.H = max(40, g.resizeNodeOrigH+dy)
+		n.W = max(uiInt(60), g.resizeNodeOrigW+dx)
+		n.H = max(uiInt(40), g.resizeNodeOrigH+dy)
 		g.invalidateRoutesFor([]string{g.resizeNodeID})
 		g.relayout()
 	}
@@ -347,7 +351,7 @@ func (g *Graph) updateEdgeHover(screenPos render.Point) {
 		// 8px-worth of slack in screen space, expressed in world
 		// units. Wide enough to grab the line easily, tight enough
 		// that nearby edges don't fight for the hover.
-		tol := 8.0 / zoom
+		tol := uiPx(8) / zoom
 		wp := g.ScreenToWorld(screenPos)
 		cur := pointF{X: float64(wp.X), Y: float64(wp.Y)}
 		bestDist := tol

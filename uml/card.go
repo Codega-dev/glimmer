@@ -111,12 +111,12 @@ func (c Card) Build() core.Widget {
 	// shows enough header surface to be clickable. The card otherwise
 	// shrinks to its content's measured width — ColumnContent columns on the
 	// inner Tree drive the natural width to fit the actual cells.
-	box.SetMinSize(140, 0)
+	box.SetMinSize(uiPx(140), 0)
 	if c.Flat {
 		tok := theme.Active().Tokens
 		box.Fill = theme.ColorValueForColor(tok.SurfaceHigh)
 		box.BorderColor = theme.ColorValueForColor(tok.Outline)
-		box.BorderWidth = theme.DimValue{Literal: 1}
+		box.BorderWidth = theme.DimValue{Literal: uiPx(1)}
 		box.AddChild(c.buildFlatHeader())
 	} else {
 		box.AddChild(c.buildHeader())
@@ -194,7 +194,7 @@ func (c Card) buildHeader() core.Widget {
 
 	var iconImg image.Image
 	if c.IconName != "" {
-		iconImg = theme.Active().ResolveIcon(c.IconName, 16)
+		iconImg = theme.Active().ResolveIcon(c.IconName, uiPx(16))
 	}
 
 	// Empty IconName, non-editable, no-delete, no-badge case keeps the
@@ -264,7 +264,7 @@ func (c Card) buildHeader() core.Widget {
 		btn := inputs.NewButton("uml_card_"+c.NodeID+"_hdr_del", "")
 		btn.SetVariant(theme.ButtonIcon)
 		btn.SetStartIcon(theme.IconClose)
-		btn.SetIconSize(16)
+		btn.SetIconSize(uiPx(16))
 		deleted := c.deleted
 		btn.SubscribeClicked(func() { deleted.Publish(struct{}{}) })
 		btn.SetTooltip("Delete")

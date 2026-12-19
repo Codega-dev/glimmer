@@ -20,7 +20,7 @@ func init() { registerBuilder(diagram.KindSequence, buildSequence) }
 // below it the text stops being legible and the figure pans sideways instead.
 const seqMinZoom = 0.5
 
-// seqClickSlop is how far, in screen pixels, a press may travel and still be a
+// seqClickSlop is how far, in screen pixels at UI scale 1, a press may travel and still be a
 // click on a participant rather than a drag of the figure.
 const seqClickSlop = 4
 
@@ -287,7 +287,7 @@ func (f *seqFigure) mouseMove(ev *core.MouseMoveEvent) {
 		return
 	}
 	dx := ev.Pos.X - f.press.X
-	if !f.moved && render.AbsInt(dx) <= seqClickSlop && render.AbsInt(ev.Pos.Y-f.press.Y) <= seqClickSlop {
+	if !f.moved && render.AbsInt(dx) <= uiInt(seqClickSlop) && render.AbsInt(ev.Pos.Y-f.press.Y) <= uiInt(seqClickSlop) {
 		return
 	}
 	f.moved = true

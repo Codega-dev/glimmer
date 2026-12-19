@@ -160,16 +160,23 @@ var (
 
 func bundledSource(fam Family, italic bool) *gtSource {
 	name, b := BundledFont(fam, italic)
+	return cachedSource(name, "", b)
+}
+
+// cachedSource parses the embedded font file once. pdfName is the source's name
+// in a PDF, "" when the face's family gives it.
+func cachedSource(file, pdfName string, b []byte) *gtSource {
 	srcMu.Lock()
 	defer srcMu.Unlock()
-	if s, ok := srcCache[name]; ok {
+	if s, ok := srcCache[file]; ok {
 		return s
 	}
 	s, err := newGTSource(b)
 	if err != nil {
-		panic("canvas: parse " + name + ": " + err.Error())
+		panic("canvas: parse " + file + ": " + err.Error())
 	}
-	srcCache[name] = s
+	s.name = pdfName
+	srcCache[file] = s
 	return s
 }
 

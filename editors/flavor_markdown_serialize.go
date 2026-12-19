@@ -569,6 +569,9 @@ func serializeInlineLeaves(children []Node, b *strings.Builder) {
 					txt = ""
 				}
 			}
+			if txt == "\n" { // a hard break (MarkdownFlavor.HardBreaks)
+				txt, raw = "\\\n", true
+			}
 			runs = append(runs, emphRun{marks: m, text: txt, raw: raw})
 		}
 		emitEmphasis(runs, 0, b)

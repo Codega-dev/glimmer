@@ -428,15 +428,17 @@ func drawDiamond(target canvas.Surface, tip, dir pointF, length, half float64, s
 }
 
 // drawEdgeMarker dispatches by EdgeMarker kind to the right shape painter.
-// Marker dimensions come from markerDims so heads scale with stroke width.
+// Marker dimensions come from markerDims so heads scale with stroke width, and
+// are drawn at the UI scale.
 func drawEdgeMarker(target canvas.Surface, tip, dir pointF, kind EdgeMarker, strokeW int, c color.RGBA) {
-	drawEdgeMarkerScaled(target, tip, dir, kind, strokeW, strokeW, 1, c)
+	u := render.UIScale()
+	drawEdgeMarkerScaled(target, tip, dir, kind, strokeW, scaledEdgeWidth(strokeW, u), u, c)
 }
 
-// drawEdgeMarkerScaled is drawEdgeMarker at scale k: the head is k times the
-// size it has for an edge of width w, and its own strokes are drawn strokeW
-// wide (w scaled, never under a pixel). k of 1 with strokeW equal to w is
-// drawEdgeMarker.
+// drawEdgeMarkerScaled is drawEdgeMarker at scale k (an edge scale, which
+// includes the UI scale): the head is k times the size it has for an edge of
+// width w at UI scale 1, and its own strokes are drawn strokeW wide (w scaled,
+// never under a pixel).
 func drawEdgeMarkerScaled(target canvas.Surface, tip, dir pointF, kind EdgeMarker, w, strokeW int, k float64, c color.RGBA) {
 	if kind == MarkerNone {
 		return
@@ -611,8 +613,8 @@ func shortenEndpoint(pts []pointF, idx int, inset float64) (tip pointF, dir poin
 	return tip, pointF{X: dx, Y: dy}
 }
 
-// dashPattern returns the (dash, gap) lengths in screen pixels for a given
-// LineStyle. For solid we return (0, 0) which the caller treats as "draw the
+// dashPattern returns the (dash, gap) lengths in screen pixels at UI scale 1
+// for a given LineStyle. For solid we return (0, 0) which the caller treats as "draw the
 // whole line continuously".
 func dashPattern(style LineStyle) (dash, gap float64) {
 	switch style {
@@ -639,6 +641,7 @@ func drawPolylineStyled(target canvas.Surface, pts []pointF, w int, style LineSt
 		drawPolyline(target, pts, w, c)
 		return
 	}
+	dash, gap = uiPx(dash), uiPx(gap)
 	period := dash + gap
 	cumulative := 0.0
 	for i := 1; i < len(pts); i++ {
@@ -764,7 +767,7 @@ func drawEdgeMidLabel(target canvas.Surface, pts []pointF, s string, placement E
 
 // drawEdgeLabelAt draws a mid label centred on at; see drawEdgeMidLabel.
 func drawEdgeLabelAt(target canvas.Surface, at pointF, s string, placement EdgeLabelPlacement, c, backing color.RGBA) {
-	drawEdgeLabelScaled(target, at, s, placement, c, backing, 1, false)
+	drawEdgeLabelScaled(target, at, s, placement, c, backing, render.UIScale(), false)
 }
 
 // drawEdgeLabelScaled is drawEdgeLabelAt at scale k. forceBacking lays the
@@ -779,6 +782,7 @@ func drawEdgeLabelScaled(target canvas.Surface, at pointF, s string, placement E
 	f := labelFontAt(k)
 	lh, ascent := f.lh, f.ascent
 	pad := max(1, f.scaled(labelBackingPad))
+	clear := f.clearance()
 	switch {
 	case placement == LabelOnLine:
 		blockW := 0
@@ -804,8 +808,8 @@ func drawEdgeLabelScaled(target canvas.Surface, at pointF, s string, placement E
 		if forceBacking && backing.A != 0 {
 			box := edgeLabelBoxK(at, s, placement, k)
 			render.DrawFilledRects(target, []render.Rect{{
-				X: box.X + labelClearance - pad, Y: box.Y + labelClearance - pad,
-				W: box.W - 2*labelClearance + 2*pad, H: box.H - 2*labelClearance + 2*pad,
+				X: box.X + clear - pad, Y: box.Y + clear - pad,
+				W: box.W - 2*clear + 2*pad, H: box.H - 2*clear + 2*pad,
 			}}, backing)
 		}
 		for i, ln := range lines {
@@ -825,10 +829,10 @@ const labelBackingPad = 3 // conformance:ignore custom-spacing world-unit margin
 // label is offset perpendicular to the local segment so it doesn't sit on
 // top of any marker.
 func drawEdgeEndLabel(target canvas.Surface, pts []pointF, s string, atStart bool, c color.RGBA) {
-	drawEdgeEndLabelScaled(target, pts, s, atStart, c, 1)
+	drawEdgeEndLabelScaled(target, pts, s, atStart, c, render.UIScale())
 }
 
-// drawEdgeEndLabelScaled is drawEdgeEndLabel at scale k: the text and both
+// drawEdgeEndLabelScaled is drawEdgeEndLabel at edge scale k: the text and both
 // offsets shrink together.
 func drawEdgeEndLabelScaled(target canvas.Surface, pts []pointF, s string, atStart bool, c color.RGBA, k float64) {
 	if s == "" || len(pts) < 2 {
@@ -859,24 +863,32 @@ func drawEdgeEndLabelScaled(target canvas.Surface, pts []pointF, s string, atSta
 	}
 	px, py := -uy, ux
 	off := 8 * k
-	textW := render.MeasureUITextZoomed(s, k)
+	zoom := textZoom(k)
+	textW := render.MeasureUITextZoomed(s, zoom)
 	x := int(anchor.X+px*off) - textW/2
 	y := int(anchor.Y + py*off)
-	render.DrawUITextZoomed(target, s, x, y, c, k)
+	render.DrawUITextZoomed(target, s, x, y, c, zoom)
 }
 
-// selfLoopOut is how far a self-loop reaches out of its node, in world units,
-// and selfLoopMinSpan the least gap between its two ends, so a loop whose
-// anchors coincide (or that has none and sits on a tiny node) still reads as
-// a loop.
+// selfLoopOut is how far a self-loop reaches out of its node, in world units
+// at UI scale 1, and selfLoopMinSpan the least gap between its two ends, so a
+// loop whose anchors coincide (or that has none and sits on a tiny node) still
+// reads as a loop.
 const (
 	selfLoopOut     = 30
 	selfLoopMinSpan = 14
 )
 
 // SelfLoopReach is how far a self-loop reaches out of its node, in world
-// units at scale 1, so a layout can leave room beside the node for it.
+// units at UI scale 1; SelfLoopExtent is the same at the current UI scale.
 const SelfLoopReach = selfLoopOut
+
+// SelfLoopExtent is how far a self-loop reaches out of its node, in world
+// units at the current UI scale, so a layout can leave room beside the node
+// for it.
+//
+// **Ensures:** SelfLoopReach at UI scale 1.
+func SelfLoopExtent() float64 { return uiPx(selfLoopOut) }
 
 // isDirectEdge reports whether e is drawn from a line the graph computes
 // itself instead of one the avoid router solved: EdgeStraight edges (the
@@ -1020,6 +1032,7 @@ func (g *Graph) appendSelfLoop(dst []pointF, e *GraphEdge, n *GraphNode, rect re
 	}
 	cx := float64(rect.X) + float64(rect.W)/2
 	cy := float64(rect.Y) + float64(rect.H)/2
+	reach := SelfLoopExtent()
 	var pts [4]pointF
 	switch side {
 	case sideLeft, sideRight:
@@ -1030,19 +1043,19 @@ func (g *Graph) appendSelfLoop(dst []pointF, e *GraphEdge, n *GraphNode, rect re
 		if by := g.resolveAnchorWorldY(n, e.ToAnchor, rect); by != nil {
 			y1 = float64(*by)
 		}
-		if math.Abs(y1-y0) < selfLoopMinSpan {
-			y1 = y0 + selfLoopMinSpan
+		if math.Abs(y1-y0) < uiPx(selfLoopMinSpan) {
+			y1 = y0 + uiPx(selfLoopMinSpan)
 		}
-		x, out := float64(rect.Right()), float64(rect.Right()+selfLoopOut)
+		x, out := float64(rect.Right()), float64(rect.Right())+reach
 		if side == sideLeft {
-			x, out = float64(rect.X), float64(rect.X-selfLoopOut)
+			x, out = float64(rect.X), float64(rect.X)-reach
 		}
 		pts = [4]pointF{{X: x, Y: y0}, {X: out, Y: y0}, {X: out, Y: y1}, {X: x, Y: y1}}
 	default:
 		x0, x1 := cx-float64(rect.W)/4, cx+float64(rect.W)/4
-		y, out := float64(rect.Bottom()), float64(rect.Bottom()+selfLoopOut)
+		y, out := float64(rect.Bottom()), float64(rect.Bottom())+reach
 		if side == sideTop {
-			y, out = float64(rect.Y), float64(rect.Y-selfLoopOut)
+			y, out = float64(rect.Y), float64(rect.Y)-reach
 		}
 		pts = [4]pointF{{X: x0, Y: y}, {X: x0, Y: out}, {X: x1, Y: out}, {X: x1, Y: y}}
 	}

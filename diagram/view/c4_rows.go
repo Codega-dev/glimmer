@@ -67,7 +67,7 @@ func c4Tree(g *graphs.Graph, d *diagram.Doc, sep routeSep) *routeBox {
 			for _, it := range r.items {
 				it.parent = k
 				n := g.Node(it.id)
-				sz := n.Widget.Measure(render.Constraints{MaxW: 1024, MaxH: 1024})
+				sz := n.Widget.Measure(render.Constraints{MaxW: uiInt(1024), MaxH: uiInt(1024)})
 				it.w, it.h = sz.W, sz.H
 				it.group = !r.lined && len(members[it.id])+len(kids[it.id]) > 0
 				if it.group {

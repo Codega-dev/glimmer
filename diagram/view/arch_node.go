@@ -29,7 +29,7 @@ const (
 	archGlyph = 0.625
 	// archWrap is the width of a title in tiles, as in Mermaid.
 	archWrap = 1.5
-	// archStroke is the hairline round a tile.
+	// archStroke is the hairline round a tile, at UI scale 1.
 	archStroke = 1.0
 )
 
@@ -248,7 +248,8 @@ func (w *archNode) Draw(s canvas.Surface) {
 	tk := theme.Active().Tokens
 	fill, stroke, ink := w.look(tk)
 	t := w.tileIn(w.Bounds())
-	body := shift(roundedRect(float64(t.W)-archStroke, float64(t.H)-archStroke, float64(tk.Space(2))), archStroke/2)
+	hair := ui(archStroke)
+	body := shift(roundedRect(float64(t.W)-hair, float64(t.H)-hair, float64(tk.Space(2))), hair/2)
 	path := pathOf(body, float64(t.X), float64(t.Y), true)
 	if fill.A > 0 {
 		s.Fill(path, fill)
@@ -257,7 +258,7 @@ func (w *archNode) Draw(s canvas.Surface) {
 		d := float64(tk.Space(archDash))
 		path = canvas.DashPath(path, []float64{d, d / 2}, 0)
 	}
-	s.Stroke(path, archStroke, stroke)
+	s.Stroke(path, hair, stroke)
 	if w.icon != "" {
 		n := int(math.Round(float64(min(t.W, t.H)) * archGlyph))
 		if img := theme.Active().ResolveIcon(w.icon, n); img != nil {
@@ -403,10 +404,11 @@ func (w *archHeading) Draw(s canvas.Surface) {
 	tk := theme.Active().Tokens
 	b := w.Bounds()
 	if w.frame > 0 {
-		p := pathOf(shift(roundedRect(float64(b.W)-1, float64(b.H)-1, float64(theme.RadiusMd)), 0.5), float64(b.X), float64(b.Y), true)
+		hair := ui(archStroke)
+		p := pathOf(shift(roundedRect(float64(b.W)-hair, float64(b.H)-hair, ui(theme.RadiusMd)), hair/2), float64(b.X), float64(b.Y), true)
 		s.Fill(p, render.WithAlpha(tk.Surface, 0xc0))
 		d := float64(tk.Space(archDash))
-		s.Stroke(canvas.DashPath(p, []float64{d, d / 2}, 0), archStroke, tk.Outline)
+		s.Stroke(canvas.DashPath(p, []float64{d, d / 2}, 0), hair, tk.Outline)
 	}
 	in := grown(b, -w.frame)
 	if icon, _, title := w.parts(); icon > 0 {

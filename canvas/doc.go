@@ -12,7 +12,8 @@
 // and rasterises text with go-text/typesetting + x/image/vector (see gotext.go)
 // — the same engine ebiten's text/v2 wraps — so its metrics match the GPU
 // backend and it honours the variable wght axis, cgo-free.
-// MissingUIGlyphs reports which runes of a string the bundled UI face cannot draw.
+// MissingUIGlyphs reports which runes of a string neither the bundled UI face nor
+// the fallback font (see SplitFallback) can draw.
 //
 // **invariant:** all coordinates are in the target surface's own pixel space
 // (top-left origin, y-down), and a Fill composites source-over onto whatever the

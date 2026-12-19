@@ -13,13 +13,19 @@ import (
 	"github.com/ricochet2200/glimmer/theme"
 )
 
-// Strokes of a sequence diagram, in pixels, and the pattern of a dotted line.
+// Strokes of a sequence diagram, in pixels at UI scale 1, and the pattern of a
+// dotted line, as the functions below give them at the current scale.
 const (
-	seqLineW   = 1.0
-	seqSymbolW = 1.5
-	seqDash    = 6.0
-	seqDashGap = 4.0
+	seqLineWidth   = 1.0
+	seqSymbolWidth = 1.5
+	seqDashLength  = 6.0
+	seqDashSpace   = 4.0
 )
+
+func seqLineW() float64   { return ui(seqLineWidth) }
+func seqSymbolW() float64 { return ui(seqSymbolWidth) }
+func seqDash() float64    { return ui(seqDashLength) }
+func seqDashGap() float64 { return ui(seqDashSpace) }
 
 // seqPainter paints a layout. It places nothing: every rectangle, line and text
 // is where the layout says, and what is left for the painter is colour.
@@ -141,7 +147,7 @@ func (p *seqPainter) stretch(lo, hi, at int, vertical bool, w float64, dash bool
 			x0, y0, x1, y1 = float64(at)+0.5, float64(a), float64(at)+0.5, float64(b)
 		}
 		if dash {
-			render.DrawDashedLine(p.s, x0, y0, x1, y1, w, seqDash, seqDashGap, col)
+			render.DrawDashedLine(p.s, x0, y0, x1, y1, w, seqDash(), seqDashGap(), col)
 		} else {
 			render.DrawAALine(p.s, x0, y0, x1, y1, w, col)
 		}
@@ -204,10 +210,10 @@ func (p *seqPainter) outline(r render.Rect, c color.RGBA, dash bool) {
 	x0, y0, x1, y1 := float64(r.X)+0.5, float64(r.Y)+0.5, float64(r.X+r.W)-0.5, float64(r.Y+r.H)-0.5
 	pts := [][2]float64{{x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}, {x0, y0}}
 	if dash {
-		render.DrawDashedPolyline(p.s, pts, seqLineW, seqDash, seqDashGap, c)
+		render.DrawDashedPolyline(p.s, pts, seqLineW(), seqDash(), seqDashGap(), c)
 		return
 	}
-	render.DrawAAPolyline(p.s, pts, seqLineW, c)
+	render.DrawAAPolyline(p.s, pts, seqLineW(), c)
 }
 
 // ---- text ----
@@ -417,8 +423,8 @@ func (p *seqPainter) head(part *diagram.Participant, h seqHead) {
 func (p *seqPainter) cross(r render.Rect) {
 	c := p.ink(r.X+r.W/2, r.Y+r.H/2, p.tk.OnSurface)
 	x0, y0, x1, y1 := float64(r.X), float64(r.Y), float64(r.X+r.W), float64(r.Y+r.H)
-	render.DrawAALine(p.s, x0, y0, x1, y1, 2, c)
-	render.DrawAALine(p.s, x0, y1, x1, y0, 2, c)
+	render.DrawAALine(p.s, x0, y0, x1, y1, ui(2), c)
+	render.DrawAALine(p.s, x0, y1, x1, y0, ui(2), c)
 }
 
 // ---- lifelines, bars, frames, notes ----
@@ -426,7 +432,7 @@ func (p *seqPainter) cross(r render.Rect) {
 func (p *seqPainter) lifelines() {
 	for _, c := range p.l.Participants {
 		for _, sp := range c.Segments {
-			p.stretch(sp.Top, sp.Bottom, c.X, true, seqLineW, false, p.tk.Outline)
+			p.stretch(sp.Top, sp.Bottom, c.X, true, seqLineW(), false, p.tk.Outline)
 		}
 	}
 }
@@ -462,12 +468,12 @@ func (p *seqPainter) frame(f *seqFrame) {
 		}
 		path.Close()
 		p.s.Fill(path, p.lk.fill)
-		render.DrawAAStrokePolygon(p.s, poly, seqLineW, border)
+		render.DrawAAStrokePolygon(p.s, poly, seqLineW(), border)
 		p.tag(f.Tab, p.lk.text)
 	}
 	p.groundText(f.Label, p.tk.OnSurface)
 	for _, d := range f.Dividers {
-		p.stretch(f.Rect.X, f.Rect.X+f.Rect.W, d.Y, false, seqLineW, true, p.tk.Outline)
+		p.stretch(f.Rect.X, f.Rect.X+f.Rect.W, d.Y, false, seqLineW(), true, p.tk.Outline)
 		p.groundText(d.Label, p.tk.OnSurface)
 	}
 }
@@ -492,8 +498,8 @@ func (p *seqPainter) note(n *seqNoteBox) {
 	}
 	path.Close()
 	p.s.Fill(path, p.lk.fill)
-	render.DrawAAStrokePolygon(p.s, poly, seqLineW, p.lk.stroke)
-	render.DrawAAPolyline(p.s, [][2]float64{{x1 - fold, y0}, {x1 - fold, y0 + fold}, {x1, y0 + fold}}, seqLineW, p.lk.stroke)
+	render.DrawAAStrokePolygon(p.s, poly, seqLineW(), p.lk.stroke)
+	render.DrawAAPolyline(p.s, [][2]float64{{x1 - fold, y0}, {x1 - fold, y0 + fold}, {x1, y0 + fold}}, seqLineW(), p.lk.stroke)
 	p.text(n.Text, p.lk.text)
 }
 
@@ -519,7 +525,7 @@ func (p *seqPainter) message(a *seqArrow) {
 		}
 		x0 += in * int(headBack(a.From, half))
 		x1 -= in * int(headBack(a.To, half))
-		p.stretch(min(x0, x1), max(x0, x1), a.From.Y, false, seqLineW, dashed, def)
+		p.stretch(min(x0, x1), max(x0, x1), a.From.Y, false, seqLineW(), dashed, def)
 	}
 	for _, e := range []struct {
 		end seqEnd
@@ -529,7 +535,7 @@ func (p *seqPainter) message(a *seqArrow) {
 		if e.end.Circle.W > 0 {
 			c := p.ink(e.end.Circle.X, e.end.Y, def)
 			render.DrawCircleOutline(p.s, float64(e.end.Circle.X)+float64(e.end.Circle.W)/2, float64(e.end.Circle.Y)+float64(e.end.Circle.H)/2,
-				float64(e.end.Circle.W)/2-seqLineW/2, seqLineW, c)
+				float64(e.end.Circle.W)/2-seqLineW()/2, seqLineW(), c)
 		}
 	}
 	p.groundText(a.Text, p.tk.OnSurface)
@@ -577,10 +583,10 @@ func (p *seqPainter) selfLine(a *seqArrow, dashed bool, def color.RGBA, half flo
 	pts := [][2]float64{{fx, y0}, {lx, y0}, {lx, y1}, {tx, y1}}
 	c := p.ink(a.LoopX, (a.From.Y+a.To.Y)/2, def)
 	if dashed {
-		render.DrawDashedPolyline(p.s, pts, seqLineW, seqDash, seqDashGap, c)
+		render.DrawDashedPolyline(p.s, pts, seqLineW(), seqDash(), seqDashGap(), c)
 		return
 	}
-	render.DrawAAPolyline(p.s, pts, seqLineW, c)
+	render.DrawAAPolyline(p.s, pts, seqLineW(), c)
 }
 
 // endHead draws the head an end of a message carries, with its tip at the end's
@@ -600,18 +606,18 @@ func (p *seqPainter) endHead(e seqEnd, dir, half float64, def color.RGBA) {
 	case diagram.HeadArrow:
 		render.DrawAAFilledTriangle(p.s, [2]float64{tx, ty}, pt(length, -half), pt(length, half), c)
 	case diagram.HeadAsync:
-		render.DrawAAPolyline(p.s, [][2]float64{pt(length, -half), {tx, ty}, pt(length, half)}, seqLineW, c)
+		render.DrawAAPolyline(p.s, [][2]float64{pt(length, -half), {tx, ty}, pt(length, half)}, seqLineW(), c)
 	case diagram.HeadCross:
 		cx := tx - dir*half
-		render.DrawAALine(p.s, cx-half, ty-half, cx+half, ty+half, 1.5, c)
-		render.DrawAALine(p.s, cx-half, ty+half, cx+half, ty-half, 1.5, c)
+		render.DrawAALine(p.s, cx-half, ty-half, cx+half, ty+half, ui(1.5), c)
+		render.DrawAALine(p.s, cx-half, ty+half, cx+half, ty-half, ui(1.5), c)
 	case diagram.HeadSolidTop:
 		render.DrawAAFilledTriangle(p.s, [2]float64{tx, ty}, pt(length, -barb), [2]float64{back, ty}, c)
 	case diagram.HeadSolidBottom:
 		render.DrawAAFilledTriangle(p.s, [2]float64{tx, ty}, pt(length, barb), [2]float64{back, ty}, c)
 	case diagram.HeadStickTop:
-		render.DrawAALine(p.s, tx, ty, back, ty-barb, seqLineW, c)
+		render.DrawAALine(p.s, tx, ty, back, ty-barb, seqLineW(), c)
 	case diagram.HeadStickBottom:
-		render.DrawAALine(p.s, tx, ty, back, ty+barb, seqLineW, c)
+		render.DrawAALine(p.s, tx, ty, back, ty+barb, seqLineW(), c)
 	}
 }

@@ -95,7 +95,8 @@ func (s *GanttTimescale) adaptive() bool {
 // rung picks the lower header cells: the caller's fixed interval when it is
 // sane, else a rung by zoom. A chart that opted into nothing keeps the rung
 // thresholds it has always had (day cells from 40 px per day, week from 8,
-// month from 0.8, year beyond).
+// month from 0.8, year beyond). Those are pixels at UI scale 1: on a dense
+// screen or on paper the labels grow with the scale, and so must the cells.
 func (s *GanttTimescale) rung(x0, x1 int) ganttRung {
 	ppd := s.PixelsPerDay
 	if iv := s.Tick; iv.Count > 0 {
@@ -105,7 +106,7 @@ func (s *GanttTimescale) rung(x0, x1 int) ganttRung {
 		}
 	}
 	if !s.adaptive() {
-		switch {
+		switch ppd := ppd / render.UIScale(); {
 		case ppd >= 40:
 			return ganttRung{GanttUnitDay, 1}
 		case ppd >= 8:
@@ -121,10 +122,66 @@ func (s *GanttTimescale) rung(x0, x1 int) ganttRung {
 			continue
 		}
 		if r.cellPx(ppd) >= float64(s.labelRoom(r)) {
-			return r
+			return s.withDayNumbers(r, x0, x1)
 		}
 	}
 	return ganttAdaptiveRungs[len(ganttAdaptiveRungs)-1]
+}
+
+// ganttDayNumberSteps are the day counts a header with narrow cells may put
+// between two day numbers, the nearest first.
+var ganttDayNumberSteps = []int{2, 5, 7}
+
+// ganttDayNumberMinLabels is the fewest labels a window must show for its
+// cells to stand; under it a month or two of days is read by its day numbers.
+const ganttDayNumberMinLabels = 3
+
+// withDayNumbers keeps r, the rung the label room gave a chart that fixed no
+// interval, unless r is week cells or larger that would paint fewer than
+// ganttDayNumberMinLabels labels in the window [x0, x1): the labels of its days
+// were too wide, and the lower header would show a month name and next to no
+// date. It returns cells of every second, fifth or seventh day, the nearest
+// whose number fits (the number alone, see cellLabel), or r when none does. A
+// chart that writes its labels itself (TickLabel) keeps them.
+func (s *GanttTimescale) withDayNumbers(r ganttRung, x0, x1 int) ganttRung {
+	if r.unit < GanttUnitWeek || s.TickLabel != nil {
+		return r
+	}
+	if s.paintedCells(r, x0, x1) >= ganttDayNumberMinLabels {
+		return r
+	}
+	for _, n := range ganttDayNumberSteps {
+		if c := (ganttRung{GanttUnitDay, n}); c.cellPx(s.PixelsPerDay) >= float64(s.numberRoom()) {
+			return c
+		}
+	}
+	return r
+}
+
+// paintedCells counts the cells of r that start in [x0, x1) with room for
+// their label in the part of them the window shows: the labels the header
+// would paint.
+func (s *GanttTimescale) paintedCells(r ganttRung, x0, x1 int) int {
+	room := s.labelRoom(r)
+	n := 0
+	cur := ganttRungStart(s.wallFor(x0), r, s.weekStart())
+	for i := 0; i < 1024; i++ {
+		end := ganttRungEnd(cur, r)
+		cx := s.xForWall(cur)
+		if cx >= x1 {
+			break
+		}
+		if cx >= x0 && min(s.xForWall(end), x1)-cx >= room {
+			n++
+		}
+		cur = end
+	}
+	return n
+}
+
+// numberRoom is the width a cell needs for a day number alone.
+func (s *GanttTimescale) numberRoom() int {
+	return render.MeasureUITextWidthSmall("27") + 2*ganttLabelPad()
 }
 
 // weekStart is the day week cells begin on: WeekStartsOn, else Monday.
@@ -144,6 +201,16 @@ func (s *GanttTimescale) labelRoom(r ganttRung) int {
 	// A Wednesday in September is about as wide as any day or month gets.
 	sample := time.Date(2023, time.September, 27, 22, 38, 0, 0, time.UTC)
 	return render.MeasureUITextWidthSmall(s.lowerLabel(sample, r.unit)) + 2*ganttLabelPad()
+}
+
+// cellLabel is the label of the cell of rung r starting at t: lowerLabel, but
+// the day's number alone for the multi-day cells withDayNumbers picks, when the
+// chart's own label would not fit them. A fixed interval keeps its labels.
+func (s *GanttTimescale) cellLabel(t time.Time, r ganttRung) string {
+	if s.Tick.Count <= 0 && r.unit == GanttUnitDay && r.step > 1 && r.cellPx(s.PixelsPerDay) < float64(s.labelRoom(r)) {
+		return t.Format("2")
+	}
+	return s.lowerLabel(t, r.unit)
 }
 
 func (s *GanttTimescale) lowerLabel(t time.Time, u GanttUnit) string {
@@ -290,7 +357,7 @@ func (s *GanttTimescale) HeaderTiers(x0, x1 int) (upper, lower []GanttTick) {
 			major := r.unit == GanttUnitDay && cur.Day() == 1 ||
 				r.unit == GanttUnitHour && cur.Hour() == 0 ||
 				r.unit == GanttUnitMinute && cur.Minute() == 0
-			lower = append(lower, GanttTick{X: cx, W: cw, Label: s.lowerLabel(cur, r.unit), Major: major})
+			lower = append(lower, GanttTick{X: cx, W: cw, Label: s.cellLabel(cur, r), Major: major})
 			key, label := s.ganttGroup(cur, r)
 			if key != lastKey {
 				if lastKey != "" {

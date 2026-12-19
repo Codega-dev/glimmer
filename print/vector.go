@@ -34,6 +34,7 @@ func RenderVectorDocument(root core.Widget, spec PageSpec, opts Options) (*canva
 		LayoutPage(pg, spec.Margin.Left, spec.Margin.Top+plan.headerH)
 		DrawPage(surf, pg)
 		drawChrome(surf, plan, spec, ctx)
+		doc.FinishPages()
 	}
 	return doc, nil
 }

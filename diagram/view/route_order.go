@@ -809,7 +809,7 @@ func (r *router) portsToward(l *routeLine, end int, ports []routePort) []routePo
 		case facing:
 			p.price += abs(coord(p.at, 1-axis)-slot) * slotCost / 4
 		case facing ^ 1:
-			p.price += awayCost
+			p.price += prices().away
 		}
 	}
 	return out
@@ -839,7 +839,7 @@ func (r *router) awayPrice(l *routeLine) (c int) {
 		p, q := l.pts[end*n], l.pts[[2]int{1, n - 1}[end]]
 		facing, ok := it.towards([2]*routeBox{l.to, l.from}[end])
 		if axis := int(facing) / 2; ok && coord(p, 1-axis) == coord(q, 1-axis) && (coord(q, axis) > coord(p, axis)) != (facing&1 == 1) {
-			c += awayCost
+			c += prices().away
 		}
 	}
 	return c

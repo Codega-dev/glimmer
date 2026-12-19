@@ -20,9 +20,11 @@ func layeredSeps(edges []*graphs.GraphEdge) routeSep {
 	for _, e := range edges {
 		for _, m := range [2]graphs.EdgeMarker{e.SourceMarker, e.TargetMarker} {
 			if reach, half := graphs.MarkerExtent(m, e.Width); !e.Hidden {
-				s.box = max(s.box, tk.Space(math.Ceil((reach+1)/float64(tk.Space(1)))+1))
-				s.step = max(s.step, tk.Space(math.Ceil((2*half+1)/float64(tk.Space(1)))))
-				s.labelLine = max(s.labelLine, tk.Space(math.Ceil((half+2)/float64(tk.Space(1)))))
+				// The extents come at the UI scale, as the grid does; the pixel of room
+				// beside each is the scale's too.
+				s.box = max(s.box, tk.Space(math.Ceil((reach+ui(1))/float64(tk.Space(1)))+1))
+				s.step = max(s.step, tk.Space(math.Ceil((2*half+ui(1))/float64(tk.Space(1)))))
+				s.labelLine = max(s.labelLine, tk.Space(math.Ceil((half+ui(2))/float64(tk.Space(1)))))
 			}
 		}
 	}
@@ -112,7 +114,7 @@ func grownShape(ports func(w, h int) [4][]routeSpan, w, h, ends int, sep routeSe
 // sizeOfNode is the size n is drawn at.
 func sizeOfNode(n *graphs.GraphNode) (w, h int) {
 	if w, h = n.W, n.H; w == 0 && n.Widget != nil {
-		sz := n.Widget.Measure(render.Constraints{MaxW: 1024, MaxH: 1024})
+		sz := n.Widget.Measure(render.Constraints{MaxW: uiInt(1024), MaxH: uiInt(1024)})
 		w, h = sz.W, sz.H
 	}
 	return w, h

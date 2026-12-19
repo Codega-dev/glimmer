@@ -667,11 +667,11 @@ func (r *router) loop(l *routeLine) {
 			l.pts = pts
 			if r.setLabel(l); l.w > 0 && l.seg < 0 {
 				if r.layForLabel(l, a, b); l.seg < 0 {
-					cost += labelCost
+					cost += prices().label
 				}
 			}
 			if l.onTop {
-				cost += sharedCost
+				cost += prices().shared
 			}
 			if found.pts == nil || cost < best {
 				found, best = *l, cost

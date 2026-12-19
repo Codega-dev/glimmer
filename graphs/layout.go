@@ -13,7 +13,7 @@ func nodeSize(n *GraphNode) (int, int) {
 	}
 	w, h := n.W, n.H
 	if (w <= 0 || h <= 0) && n.Widget != nil {
-		sz := n.Widget.Measure(render.Constraints{MaxW: 1024, MaxH: 1024})
+		sz := n.Widget.Measure(render.Constraints{MaxW: uiInt(1024), MaxH: uiInt(1024)})
 		if w <= 0 {
 			w = sz.W
 		}

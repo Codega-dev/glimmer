@@ -56,11 +56,11 @@ func (p *seqPainter) circle(cx, cy, rad float64) {
 	path := &canvas.Path{}
 	path.Circle(cx, cy, rad)
 	p.s.Fill(path, p.lk.fill)
-	p.s.Stroke(path, seqSymbolW, p.lk.stroke)
+	p.s.Stroke(path, seqSymbolW(), p.lk.stroke)
 }
 
 func (p *seqPainter) line(x0, y0, x1, y1 float64) {
-	render.DrawAALine(p.s, x0, y0, x1, y1, seqSymbolW, p.lk.stroke)
+	render.DrawAALine(p.s, x0, y0, x1, y1, seqSymbolW(), p.lk.stroke)
 }
 
 // actor is the stick figure: a head, a body, arms and legs.
@@ -68,21 +68,21 @@ func (p *seqPainter) actor(r render.Rect) {
 	x, y, w, h := float64(r.X), float64(r.Y), float64(r.W), float64(r.H)
 	cx := x + w/2
 	rad := h * 0.17
-	p.circle(cx, y+rad+1, rad)
-	neck, hip := y+2*rad+2, y+h*0.62
+	p.circle(cx, y+rad+ui(1), rad)
+	neck, hip := y+2*rad+ui(2), y+h*0.62
 	p.line(cx, neck, cx, hip)
 	p.line(x+w*0.18, y+h*0.42, x+w*0.82, y+h*0.42)
-	p.line(cx, hip, x+w*0.22, y+h-1)
-	p.line(cx, hip, x+w*0.78, y+h-1)
+	p.line(cx, hip, x+w*0.22, y+h-ui(1))
+	p.line(cx, hip, x+w*0.78, y+h-ui(1))
 }
 
 // boundary is a circle with a bar to its left, joined by a line.
 func (p *seqPainter) boundary(r render.Rect) {
 	x, y, w, h := float64(r.X), float64(r.Y), float64(r.W), float64(r.H)
 	rad := h * 0.34
-	cx, cy := x+w-rad-1, y+h/2
-	p.line(x+1, y+h*0.25, x+1, y+h*0.75)
-	p.line(x+1, cy, cx-rad, cy)
+	cx, cy := x+w-rad-ui(1), y+h/2
+	p.line(x+ui(1), y+h*0.25, x+ui(1), y+h*0.75)
+	p.line(x+ui(1), cy, cx-rad, cy)
 	p.circle(cx, cy, rad)
 }
 
@@ -90,19 +90,19 @@ func (p *seqPainter) boundary(r render.Rect) {
 func (p *seqPainter) control(r render.Rect) {
 	x, y, w, h := float64(r.X), float64(r.Y), float64(r.W), float64(r.H)
 	rad := h * 0.34
-	cx, cy := x+w/2, y+h-rad-1
+	cx, cy := x+w/2, y+h-rad-ui(1)
 	p.circle(cx, cy, rad)
 	top := cy - rad
 	a := rad * 0.45
-	render.DrawAAPolyline(p.s, [][2]float64{{cx + a, top - a}, {cx, top}, {cx + a, top + a}}, seqSymbolW, p.lk.stroke)
+	render.DrawAAPolyline(p.s, [][2]float64{{cx + a, top - a}, {cx, top}, {cx + a, top + a}}, seqSymbolW(), p.lk.stroke)
 }
 
 // entity is a circle over a line.
 func (p *seqPainter) entity(r render.Rect) {
 	x, y, w, h := float64(r.X), float64(r.Y), float64(r.W), float64(r.H)
 	rad := h * 0.34
-	cx, cy := x+w/2, y+rad+1
+	cx, cy := x+w/2, y+rad+ui(1)
 	p.circle(cx, cy, rad)
-	by := cy + rad + 2
+	by := cy + rad + ui(2)
 	p.line(cx-rad, by, cx+rad, by)
 }

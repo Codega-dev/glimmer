@@ -83,10 +83,11 @@ func (g *Graph) drawGrid(s canvas.Surface) {
 	startX := render.FloorDiv(int64(tl.X), int64(spacing)) * spacing
 	startY := render.FloorDiv(int64(tl.Y), int64(spacing)) * spacing
 	dots := g.gridDots[:0]
+	dot := uiInt(2)
 	for wy := startY; wy <= br.Y; wy += spacing {
 		for wx := startX; wx <= br.X; wx += spacing {
 			sp := g.WorldToScreen(render.Point{X: wx, Y: wy})
-			dots = append(dots, render.Rect{X: sp.X, Y: sp.Y, W: 2, H: 2})
+			dots = append(dots, render.Rect{X: sp.X, Y: sp.Y, W: dot, H: dot})
 		}
 	}
 	g.gridDots = dots // retain capacity
@@ -273,7 +274,8 @@ func (g *Graph) drawOneEdge(s canvas.Surface, e *GraphEdge, avoidRoutes map[stri
 	if wb, ok := g.cachedRouteBounds[e.EdgeID]; ok {
 		tl := g.WorldToScreen(render.Point{X: wb.X, Y: wb.Y})
 		br := g.WorldToScreen(render.Point{X: wb.Right(), Y: wb.Bottom()})
-		sb := render.Rect{X: tl.X - w - 8, Y: tl.Y - w - 8, W: br.X - tl.X + 2*(w+8), H: br.Y - tl.Y + 2*(w+8)}
+		m := uiInt(w + 8)
+		sb := render.Rect{X: tl.X - m, Y: tl.Y - m, W: br.X - tl.X + 2*m, H: br.Y - tl.Y + 2*m}
 		if !sb.Overlaps(g.Bounds()) {
 			return
 		}
@@ -311,7 +313,7 @@ func (g *Graph) drawOneEdge(s canvas.Surface, e *GraphEdge, avoidRoutes map[stri
 	// tests the polyline's own bounding box (not the endpoint nodes). The
 	// margin covers the hover halo (w+6) and arrow markers that paint slightly
 	// outside the line. Nodes are culled separately in Graph.Draw.
-	if !polylineScreenBounds(pts, w+8).Overlaps(g.Bounds()) {
+	if !polylineScreenBounds(pts, uiInt(w+8)).Overlaps(g.Bounds()) {
 		return
 	}
 	if !highlight {
@@ -418,7 +420,7 @@ func (g *Graph) drawEdgePreview(s canvas.Surface) {
 	if col.A == 0 {
 		col = render.WithOpacity(theme.Active().Tokens.Primary, render.EdgePreviewOpacity)
 	}
-	drawThickLine(s, from, to, 2, col)
+	drawThickLine(s, from, to, uiInt(2), col)
 }
 
 func (g *Graph) drawRubberBand(s canvas.Surface) {
@@ -444,16 +446,17 @@ func (g *Graph) drawRubberBand(s canvas.Surface) {
 	if border.A == 0 {
 		border = theme.Active().Tokens.Primary
 	}
-	s.FillRect(image.Rect(x0, y0, x0+w, y0+1), border)
-	s.FillRect(image.Rect(x0, y1-1, x0+w, y1), border)
-	s.FillRect(image.Rect(x0, y0, x0+1, y0+h), border)
-	s.FillRect(image.Rect(x1-1, y0, x1, y0+h), border)
+	t := uiInt(1)
+	s.FillRect(image.Rect(x0, y0, x0+w, y0+t), border)
+	s.FillRect(image.Rect(x0, y1-t, x0+w, y1), border)
+	s.FillRect(image.Rect(x0, y0, x0+t, y0+h), border)
+	s.FillRect(image.Rect(x1-t, y0, x1, y0+h), border)
 }
 
 // handleRectsFor returns the four port-handle rects (top, right, bottom, left)
 // for a frame's screen bounds. Used both for drawing and hit-testing.
 func (g *Graph) handleRectsFor(b render.Rect) [4]render.Rect {
-	hs := handleSize
+	hs := uiInt(handleSize)
 	in := handleInset()
 	return [4]render.Rect{
 		{X: b.X + b.W/2 - hs/2, Y: b.Y + in - hs/2, W: hs, H: hs},        // top
@@ -489,7 +492,7 @@ func (g *Graph) drawSelectionChrome(s canvas.Surface, b render.Rect, w core.Widg
 	if col.A == 0 {
 		col = theme.Active().Tokens.Primary
 	}
-	thick := 2
+	thick := uiInt(2)
 	ring := render.Rect{X: b.X - thick, Y: b.Y - thick, W: b.W + 2*thick, H: b.H + 2*thick}
 	render.DrawRoundedOutline(s, ring, ringRadius(w, b, thick), thick, col)
 }
@@ -515,8 +518,8 @@ func ringRadius(w core.Widget, b render.Rect, offset int) int {
 // so the two read distinctly when a node is both active and selected.
 func (g *Graph) drawActiveChrome(s canvas.Surface, b render.Rect, w core.Widget) {
 	col := theme.Active().Tokens.Primary
-	thick := 3
-	off := thick + 2
+	thick := uiInt(3)
+	off := thick + uiInt(2)
 	ring := render.Rect{X: b.X - off, Y: b.Y - off, W: b.W + 2*off, H: b.H + 2*off}
 	render.DrawRoundedOutline(s, ring, ringRadius(w, b, off), thick, col)
 }
@@ -526,7 +529,7 @@ func (g *Graph) drawActiveChrome(s canvas.Surface, b render.Rect, w core.Widget)
 func (g *Graph) drawEndLabel(s canvas.Surface, e *GraphEdge, pts []pointF, text string, atStart bool, c color.RGBA, k float64) {
 	if e.EndLabelsClear {
 		if sp, ok := g.endSpots[endKey(e.EdgeID, atStart)]; ok {
-			render.DrawUITextZoomed(s, text, sp.X, sp.Y, c, k)
+			render.DrawUITextZoomed(s, text, sp.X, sp.Y, c, textZoom(k))
 			return
 		}
 	}

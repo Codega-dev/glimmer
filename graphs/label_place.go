@@ -11,35 +11,45 @@ import (
 // edgeLabelBox is the rectangle a mid label centred on at occupies, in the
 // space of at, with a margin so text never touches what it clears.
 func edgeLabelBox(at pointF, label string, placement EdgeLabelPlacement) render.Rect {
-	return edgeLabelBoxK(at, label, placement, 1)
+	return edgeLabelBoxK(at, label, placement, render.UIScale())
 }
 
-// labelFont is the label text at scale k: line height, ascent and the width
-// of a line, in screen pixels. k of 1 is the theme's body text exactly; a
-// smaller k scales all three together, so the box, the glyphs and the spacing
-// between lines agree.
+// labelFont is the label text at edge scale k: line height, ascent and the
+// width of a line, in screen pixels. The theme's body text is already at the
+// UI scale, so k equal to the UI scale (the graph unzoomed) is that text
+// exactly; a smaller k scales all three together, so the box, the glyphs and
+// the spacing between lines agree.
 type labelFont struct {
-	k          float64
+	k          float64 // the zoom of the text itself: 1 for the theme's body text
+	full       float64 // the edge scale, for lengths written for UI scale 1
 	lh, ascent int
 }
 
-// labelFontAt is the label text at scale k.
+// labelFontAt is the label text at edge scale k; a k that is not positive is
+// the UI scale.
 func labelFontAt(k float64) labelFont {
-	lh, ascent := theme.UITextMetrics(theme.UITextStyleBody)
-	if k != 1 && k > 0 {
-		lh = max(1, int(math.Round(float64(lh)*k)))
-		ascent = max(1, int(math.Round(float64(ascent)*k)))
-	} else {
-		k = 1
+	if k <= 0 {
+		k = render.UIScale()
 	}
-	return labelFont{k: k, lh: lh, ascent: ascent}
+	lh, ascent := theme.UITextMetrics(theme.UITextStyleBody)
+	z := textZoom(k)
+	if z != 1 {
+		lh = max(1, int(math.Round(float64(lh)*z)))
+		ascent = max(1, int(math.Round(float64(ascent)*z)))
+	}
+	return labelFont{k: z, full: k, lh: lh, ascent: ascent}
 }
 
 // width is the advance of one line of label text.
 func (f labelFont) width(s string) int { return render.MeasureUITextZoomed(s, f.k) }
 
-// scaled is v, a length drawn at scale 1, at this font's scale, rounded.
-func (f labelFont) scaled(v float64) int { return int(math.Round(v * f.k)) }
+// scaled is v, a length written for UI scale 1, at this font's edge scale,
+// rounded.
+func (f labelFont) scaled(v float64) int { return int(math.Round(v * f.full)) }
+
+// clearance is labelClearance at the UI scale, whatever the zoom: the margin
+// around a label's text does not shrink with it.
+func (f labelFont) clearance() int { return uiInt(labelClearance) }
 
 // labelShape is the measured text of one label at one scale.
 type labelShape struct {
@@ -72,7 +82,8 @@ func (m labelShape) box(at pointF, placement EdgeLabelPlacement) render.Rect {
 		h = ascent + (m.lines-1)*lh + (lh - ascent)
 	}
 	left := int(math.Round(at.X)) - m.w/2
-	return render.Rect{X: left - labelClearance, Y: top - labelClearance, W: m.w + 2*labelClearance, H: h + 2*labelClearance}
+	c := m.f.clearance()
+	return render.Rect{X: left - c, Y: top - c, W: m.w + 2*c, H: h + 2*c}
 }
 
 // edgeLabelBoxK is edgeLabelBox for a label drawn at scale k.
@@ -81,7 +92,7 @@ func edgeLabelBoxK(at pointF, label string, placement EdgeLabelPlacement, k floa
 }
 
 // labelClearance is the margin kept between a label's text and any node,
-// in world units.
+// in world units at UI scale 1.
 const labelClearance = 2 // conformance:ignore custom-spacing world-unit text clearance, not theme spacing
 
 // edgeLabelAnchor picks where a mid label sits on pts: the arc-length
@@ -93,7 +104,7 @@ const labelClearance = 2 // conformance:ignore custom-spacing world-unit text cl
 // **Ensures:** a route whose midpoint label already clears every obstacle
 // gets exactly the midpoint, as before.
 func edgeLabelAnchor(pts []pointF, label string, placement EdgeLabelPlacement, obstacles []render.Rect) pointF {
-	return edgeLabelAnchorK(pts, label, placement, obstacles, 1)
+	return edgeLabelAnchorK(pts, label, placement, obstacles, render.UIScale())
 }
 
 // edgeLabelAnchorK is edgeLabelAnchor for a label drawn at scale k.
@@ -115,7 +126,7 @@ func edgeLabelAnchorK(pts []pointF, label string, placement EdgeLabelPlacement, 
 	if len(obstacles) == 0 || clear(mid) {
 		return mid
 	}
-	const step, endMargin = 4.0, 14.0 // conformance:ignore magic-geometry world-unit search step along a route
+	step, endMargin := uiPx(4), uiPx(14) // conformance:ignore magic-geometry world-unit search step along a route
 	for d := step; d <= total/2; d += step {
 		for _, t := range []float64{total/2 - d, total/2 + d} {
 			if t < endMargin || t > total-endMargin {
@@ -202,7 +213,7 @@ func markerBoxes(r routeItem, k float64, keep func(EdgeMarker) bool) []render.Re
 		if end.kind == MarkerNone || !keep(end.kind) {
 			continue
 		}
-		inset, half := MarkerExtent(end.kind, r.edge.Width)
+		inset, half := markerReach(end.kind, r.edge.Width)
 		dx, dy := end.nbr.X-end.tip.X, end.nbr.Y-end.tip.Y
 		mag := math.Hypot(dx, dy)
 		if mag == 0 {
@@ -269,7 +280,7 @@ const (
 	// any hit, so a spot clear of its own head only ever breaks a tie between
 	// spots equally clear of other labels, lines and nodes.
 	labelHeadWeight = 0.001
-	// labelGapPx is the clear space two labels keep, in world units at scale 1
+	// labelGapPx is the clear space two labels keep, in world units at UI scale 1
 	// (on top of each box's own clearance), so they do not read as one block.
 	labelGapPx = 3 // conformance:ignore custom-spacing world-unit gap between label boxes, not theme spacing
 	// labelBendCost is the soft price of a label covering a bend of its own
@@ -327,12 +338,17 @@ func placeEdgeLabels(routes []routeItem, obstacles []render.Rect, k float64) map
 	outer := outerSpots(routes, shapes)
 	// score is the cost of putting route i's label at at, which lies on its
 	// segment seg, and the number of things it overlaps.
+	//
+	// Costs count an area in squares and a length in pixels of UI scale 1, so a
+	// label is placed at scale S as it is at scale 1 enlarged by S.
+	u := render.UIScale()
+	area := func(r render.Rect) float64 { return float64(r.W*r.H) / (u * u) }
 	score := func(i int, at pointF, seg int) (float64, int, render.Rect) {
 		box := shapes[i].box(at, routes[i].edge.LabelPlacement)
 		cost, n := 0.0, 0
 		for _, o := range ownHead[i] {
 			if a := box.Intersect(o); !a.IsEmpty() {
-				cost += float64(a.W*a.H) * labelHeadWeight
+				cost += area(a) * labelHeadWeight
 			}
 		}
 		// The backing a label paints is wider than its box, so a bend just
@@ -345,14 +361,14 @@ func placeEdgeLabels(routes []routeItem, obstacles []render.Rect, k float64) map
 		}
 		for _, o := range obstacles {
 			if a := box.Intersect(o); !a.IsEmpty() {
-				cost += float64(a.W*a.H)*labelNodeWeight + labelNodeHitCost
+				cost += area(a)*labelNodeWeight + labelNodeHitCost
 				n++
 			}
 		}
 		for j := range routes {
 			if j != i && has[j] {
 				if a := box.Intersect(inflate(placed[j], gap)); !a.IsEmpty() { // labelsTooClose, with the overlap area
-					cost += float64(a.W*a.H)*labelAreaWeight + labelHitCost
+					cost += area(a)*labelAreaWeight + labelHitCost
 					n++
 				}
 			}
@@ -365,7 +381,7 @@ func placeEdgeLabels(routes []routeItem, obstacles []render.Rect, k float64) map
 					continue
 				}
 				if l := segClipLen(pts[s], pts[s+1], box); l > 0 {
-					cost += l*labelLineWeight + labelHitCost
+					cost += l/u*labelLineWeight + labelHitCost
 					n++
 				}
 			}
@@ -405,7 +421,7 @@ func placeEdgeLabels(routes []routeItem, obstacles []render.Rect, k float64) map
 		bestCost, bestN, bestBox := score(i, at0, seg0)
 		best := at0
 		if bestCost > 0 {
-			for d := labelStep; d <= mid && bestCost > 0; d += labelStep {
+			for d := uiPx(labelStep); d <= mid && bestCost > 0; d += uiPx(labelStep) {
 				for _, t := range [2]float64{mid - d, mid + d} {
 					if t < endMargin || t > total-endMargin {
 						continue
@@ -566,7 +582,7 @@ func sideLoopAnchor(pts []pointF, label string, k float64) (pointF, bool) {
 		return pointF{}, false
 	}
 	m := measureLabel(label, k)
-	gap := float64(m.w)/2 + 4
+	gap := float64(m.w)/2 + uiPx(4)
 	if pts[1].X < pts[0].X {
 		gap = -gap
 	}
@@ -649,14 +665,14 @@ func outerSpots(routes []routeItem, shapes []labelShape) map[int]outerSpot {
 		}
 		m := shapes[i]
 		if vert {
-			gap := float64(m.w)/2 + labelClearance + 3
+			gap := float64(m.w)/2 + float64(m.f.clearance()) + uiPx(3)
 			x := a0.X - gap
 			if after > 0 {
 				x = a0.X + gap
 			}
 			out[i] = outerSpot{pointF{X: x, Y: (lo + hi) / 2}, si}
 		} else {
-			gap := float64(m.f.lh*m.lines)/2 + labelClearance + 3
+			gap := float64(m.f.lh*m.lines)/2 + float64(m.f.clearance()) + uiPx(3)
 			y := a0.Y - gap
 			if after > 0 {
 				y = a0.Y + gap

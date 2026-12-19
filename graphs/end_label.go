@@ -7,7 +7,7 @@ import (
 	"github.com/ricochet2200/glimmer/render"
 )
 
-// Clearances of an end label, in world units at scale 1.
+// Clearances of an end label, in world units at UI scale 1.
 const (
 	endLabelGapAlong = 3.0 // from the marker, or the node, along the line
 	endLabelGapSide  = 3.0 // from the line, across it
@@ -128,7 +128,7 @@ func (g *Graph) placeEndLabels(routes []routeItem, k float64) map[string]endSpot
 			if !ok {
 				continue
 			}
-			inset, half := MarkerExtent(kind, w)
+			inset, half := markerReach(kind, w)
 			markers = append(markers, markerBox(tip, dir, inset*k, half*k))
 		}
 	}
@@ -154,7 +154,7 @@ func (g *Graph) placeEndLabels(routes []routeItem, k float64) map[string]endSpot
 			if !ok {
 				continue
 			}
-			inset, _ := MarkerExtent(kind, r.edge.Width)
+			inset, _ := markerReach(kind, r.edge.Width)
 			tw, th := f.width(text), f.lh
 			horizontal := math.Abs(dir.X) >= math.Abs(dir.Y)
 			along, across := th, tw
@@ -242,7 +242,7 @@ func (g *Graph) AuditEndLabels() EndLabelAudit {
 				kind = r.edge.SourceMarker
 			}
 			if tip, dir, ok := endOf(r.pts, atStart); ok && kind != MarkerNone {
-				inset, half := MarkerExtent(kind, r.edge.Width)
+				inset, half := markerReach(kind, r.edge.Width)
 				markers = append(markers, markerBox(tip, dir, inset*k, half*k))
 			}
 		}

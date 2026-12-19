@@ -86,6 +86,14 @@ styling, motivated by diagramming:
   a spot that does not cover a bend of their own route, and, among spots equally
   clear of other labels, lines and nodes, one clear of their own arrowheads; a
   clear arrowhead never outweighs clearing another label or line.
+  Every pixel length of an edge (the head's size, the stroke, a dash, a label's
+  margin, a self-loop's reach, the distance routes keep from one another) is
+  written for UI scale 1 and drawn at `render.UIScale()` times that, with the
+  zoom on top as before, so a graph on paper (scale 3) or on a dense screen is
+  the graph at scale 1 enlarged. `MarkerExtent` and `SelfLoopExtent` give the
+  room a layout leaves for a head and a loop at the scale it is built at. The
+  pointer's reach (hover over an edge, a waypoint's handle, how far a press
+  travels before it is a drag) scales too.
 - **`Line`** — `LineSolid`, `LineDashed`, `LineDotted`.
 - **`Label` / `SourceLabel` / `TargetLabel`** — text at the midpoint and near
   each endpoint (typical home for multiplicity strings like `0..*`). `Label`

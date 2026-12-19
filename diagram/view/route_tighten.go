@@ -569,30 +569,30 @@ func (r *router) answer() *routeAnswer {
 			}
 		}
 		if len(l.pts) < 2 {
-			wrong(lostCost)
+			wrong(prices().lost)
 			continue
 		}
 		if l.onTop {
-			wrong(sharedCost)
+			wrong(prices().shared)
 		}
 		if l.w > 0 && l.seg < 0 {
-			wrong(labelCost)
+			wrong(prices().label)
 		}
 		if !straight[[2]*routeBox{l.from, l.to}] && l.from != l.to {
 			if f, ok := r.facingOf(l); ok && l.joins(&f) && f.share >= minShare*r.sep.step {
-				wrong(crookedCost)
+				wrong(prices().crooked)
 			}
 		}
 		if r.page.order != nil && l.stepsAside(r.sep.step*3/2) {
-			wrong(asideCost)
+			wrong(prices().aside)
 		}
-		a.cost += (len(l.pts)-2)*bendCost + r.borderPrice(l) + r.awayPrice(l)
+		a.cost += (len(l.pts)-2)*prices().bend + r.borderPrice(l) + r.awayPrice(l)
 		for k := 0; k+1 < len(l.pts); k++ {
 			a.cost += (abs(l.pts[k+1].X-l.pts[k].X) + abs(l.pts[k+1].Y-l.pts[k].Y)) / 4
 			for _, o := range r.lines[:i] {
 				for m := 0; m+1 < len(o.pts); m++ {
 					if legsCross(l.pts[k], l.pts[k+1], o.pts[m], o.pts[m+1]) {
-						a.cost += crossCost
+						a.cost += prices().cross
 					}
 				}
 			}

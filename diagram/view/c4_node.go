@@ -40,9 +40,9 @@ type c4Look struct {
 // set replaces the tone it stands for; a fill with no font colour gets the ink
 // that reads on it.
 func c4LookOf(st diagram.Style, external bool, tk theme.Tokens) c4Look {
-	lk := c4Look{fill: tk.InfoContainer, stroke: tk.Info, text: tk.OnInfoContainer, strokeW: defaultStrokeW}
+	lk := c4Look{fill: tk.InfoContainer, stroke: tk.Info, text: tk.OnInfoContainer, strokeW: ui(defaultStrokeW)}
 	if external {
-		lk = c4Look{fill: tk.SurfaceHigh, stroke: tk.OutlineVariant, text: tk.OnSurfaceVariant, strokeW: defaultStrokeW}
+		lk = c4Look{fill: tk.SurfaceHigh, stroke: tk.OutlineVariant, text: tk.OnSurfaceVariant, strokeW: ui(defaultStrokeW)}
 	}
 	if st.Fill != nil {
 		lk.fill = st.Fill.Resolve(tk)
@@ -55,7 +55,7 @@ func c4LookOf(st diagram.Style, external bool, tk theme.Tokens) c4Look {
 		lk.text = st.Color.Resolve(tk)
 	}
 	if st.StrokeWidth != nil && *st.StrokeWidth >= 0 {
-		lk.strokeW = *st.StrokeWidth
+		lk.strokeW = ui(*st.StrokeWidth)
 	}
 	lk.quiet = render.MixRGB(lk.text, render.Opaque(lk.fill), c4QuietMix)
 	return lk
@@ -440,7 +440,7 @@ const c4HeadMult = 8
 // c4PersonSize is the shoulders around the text, with the head standing on them.
 func c4PersonSize(s shapeSizing) (int, int) {
 	d := c4HeadMult * s.u
-	return max(s.boxW(), d+2*s.u), s.boxH() + d - 2
+	return max(s.boxW(), d+2*s.u), s.boxH() + d - uiInt(2)
 }
 
 // c4PersonGeom is one silhouette: rounded shoulders with a round head whose
@@ -449,7 +449,7 @@ func c4PersonSize(s shapeSizing) (int, int) {
 func c4PersonGeom(w, h, u float64) shapeGeom {
 	d := c4HeadMult * u
 	r := d / 2
-	y0 := d - 2 // the top of the shoulders
+	y0 := d - ui(2) // the top of the shoulders
 	corner := math.Min(3*u, math.Min(w, h-y0)/2)
 	phi := math.Asin((y0 - r) / r)
 	var body poly

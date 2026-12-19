@@ -61,6 +61,22 @@ support for custom families resolved at paint time. `TextAttr` describes per-run
 formatting (bold, italic, underline, strikethrough, size, weight, family) for rich
 text and styled labels.
 
+Characters the chosen face lacks are drawn by a **fallback font**, a cut of Inter
+with Greek and common technical signs. `canvas.SplitFallback` decides which, for the
+CPU, PDF and GPU backends alike, so all three measure the same widths:
+
+- Text the face covers is shaped whole, as if there were no fallback.
+- A Greek word goes to the fallback whole when the face lacks any letter of it, and
+  a sign keeps the marks and invisible characters after it.
+- Beside a fixed-width face each fallback character takes one cell. A wide one is
+  narrowed to fit and keeps its height; a narrow one is centred.
+- The fallback has a medium, semi-bold and bold weight and a medium italic; a heavier
+  italic leans the upright cut. The nearest weight is used.
+- The face's own height and ascent set the line, so a fallback character never moves it.
+
+What neither font has is drawn as the missing-glyph box, and `canvas.MissingUIGlyphs`
+reports it for UI text.
+
 Font metrics are DPI-aware. `render.SetUIScale` re-derives every metric so glyphs
 rasterize at native physical resolution on high-DPI displays — crisp, not upscaled —
 while logical sizing stays stable. `BaseEm` reports the UI-chrome base em the rest of

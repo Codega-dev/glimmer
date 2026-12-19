@@ -217,12 +217,12 @@ func (n *ContainerNode) Measure(c render.Constraints, ctx *RenderCtx) render.Siz
 	}
 	width := 0
 	height := 0
-	for _, ch := range n.kids {
+	for i, ch := range n.kids {
 		sz := ch.Measure(render.Constraints{MaxW: childMaxW}, childCtx)
 		if sz.W > width {
 			width = sz.W
 		}
-		height += sz.H
+		height += printGap(n.kids, i, ctx) + sz.H
 	}
 	return render.Size{
 		W: width + inset.Left + inset.Right,
@@ -248,7 +248,8 @@ func (n *ContainerNode) Paint(layer canvas.Surface, origin render.Point, ctx *Re
 		childCtx = &c2
 	}
 	y := origin.Y + inset.Top
-	for _, ch := range n.kids {
+	for i, ch := range n.kids {
+		y += printGap(n.kids, i, ctx)
 		csz := ch.Measure(render.Constraints{MaxW: childMaxW}, childCtx)
 		ch.Paint(layer, render.Point{X: origin.X + inset.Left, Y: y}, childCtx)
 		y += csz.H

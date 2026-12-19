@@ -99,6 +99,8 @@ With pinned boxes nothing moves, and the lines are routed once between the boxes
   It is given the room it takes at zoom 0.5, where its text is larger beside the boxes than at zoom 1, so a figure scaled to fit a narrow page is as clean.
 - A shape is met where its outline faces the line: a person at the head or the shoulders, a diamond near its tips.
 
+Every distance here is the theme's spacing, so it grows with the UI scale, and so do the extents of a marker (`graphs.MarkerExtent`) and what a route is charged (`prices()`: a bend, a crossing, a border, a label with no place; `bucketAt` widens the search's buckets with it). A diagram laid out at scale 3 is the one at scale 1 enlarged, to the rounding of its text: `TestScale_FollowsTheUIScale` holds each kind to that. The pixel counts in this page are those at scale 1.
+
 A gap grows until what passes through it fits; there is no other limit. A box does not grow here, so one with more line ends than its sides have places 16 px
 apart has some ends nearer than that. The layered kinds make such a box larger before they hand it over (`growHubs`), and stand lines further apart when their markers are wider
 than an arrowhead.

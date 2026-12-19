@@ -3,6 +3,7 @@ package canvas
 import (
 	"image"
 	"image/color"
+	"math"
 )
 
 // This file is the vector (PDF) Surface backend: instead of rasterising,
@@ -32,7 +33,16 @@ const (
 	opPathStroke
 	opText
 	opImage
+	// Annotations (see Annotator): recorded like draws so they move and
+	// scale with the layer they are on; they paint nothing.
+	opLinkURL
+	opLinkDest
+	opDest
+	opBookmark
 )
+
+// annotates reports whether the op is an annotation, not a draw.
+func (k pdfOpKind) annotates() bool { return k >= opLinkURL }
 
 // pdfClipAtom is one clipping layer: an axis-aligned rect (SubSurface,
 // viewport) or a vector path (rounded corners, gradient masks).
@@ -56,14 +66,16 @@ type pdfOp struct {
 	rect  image.Rectangle // fill rect, image dst
 	path  []pdfSeg        // path ops
 	width float64         // stroke width, px
-	// text:
-	text string
-	face *goTextFace
-	at   image.Point // baseline origin, device px
+	// text: (an annotation's address, name or title is text too)
+	text     string
+	face     *goTextFace
+	atX, atY float64 // baseline origin or annotated place, device px
 	// textScale multiplies the face size (replay scaling; 1 when direct).
 	textScale float32
 	// image:
 	img image.Image
+	// bookmark:
+	level int
 }
 
 // PDFSurface is a recording Surface for vector PDF output. Obtain one from
@@ -124,12 +136,16 @@ func (s *PDFSurface) Stroke(p *Path, width float64, c color.Color) {
 	s.add(pdfOp{kind: opPathStroke, col: straightRGBA(c), path: replayPath(p), width: width})
 }
 
+// opaqueInk is the colour of an op that has none of its own, so its opacity
+// is the op's alone: an image carries its transparency in its pixels.
+var opaqueInk = color.RGBA{A: 0xff}
+
 // DrawImageRect records an image blit.
 func (s *PDFSurface) DrawImageRect(src image.Image, dst image.Rectangle) {
 	if src == nil || dst.Empty() {
 		return
 	}
-	s.add(pdfOp{kind: opImage, img: src, rect: dst})
+	s.add(pdfOp{kind: opImage, img: src, rect: dst, col: opaqueInk})
 }
 
 // DrawImageRectTinted records a tinted blit, resolving the tint now (a
@@ -140,7 +156,7 @@ func (s *PDFSurface) DrawImageRectTinted(src image.Image, dst image.Rectangle, t
 	if src == nil || dst.Empty() {
 		return
 	}
-	s.add(pdfOp{kind: opImage, img: pdfTint(src, tint), rect: dst})
+	s.add(pdfOp{kind: opImage, img: s.doc.tinted(src, tint), rect: dst, col: opaqueInk})
 }
 
 // NewLayer returns an independent recording surface w×h in size.
@@ -228,18 +244,39 @@ func (s *PDFSurface) DrawText(str string, face Face, dot image.Point, c color.Co
 	if !ok {
 		return
 	}
-	s.add(pdfOp{kind: opText, text: SingleLine(str), face: gf, at: dot, col: straightRGBA(c), textScale: 1})
+	s.add(pdfOp{kind: opText, text: SingleLine(str), face: gf, atX: float64(dot.X), atY: float64(dot.Y), col: straightRGBA(c), textScale: 1})
 }
 
 // add appends op stamped with the current clip stack. A zero uniform
 // alpha means opaque (the field's zero value): only DrawSurfaceAlpha sets
-// anything else, and it rejects non-positive values.
+// anything else, and it rejects non-positive values. A draw on a view with no
+// area is dropped.
 func (s *PDFSurface) add(op pdfOp) {
+	if s.clip.Empty() && !op.kind.annotates() {
+		return
+	}
 	if op.alpha == 0 {
 		op.alpha = 1
 	}
-	op.clips = append(op.clips, pdfClipAtom{rect: s.clip})
+	op.clips = clipWith(op.clips, s.clip)
 	*s.ops = append(*s.ops, op)
+}
+
+// clipWith adds a rect to a clip stack. Two rects in a row are one, so a
+// widget nested ten layers deep carries one clip, not ten.
+//
+// **invariant:** clips is never written through: stacks are shared by ops.
+func clipWith(clips []pdfClipAtom, r image.Rectangle) []pdfClipAtom {
+	if n := len(clips); n > 0 && clips[n-1].path == nil {
+		merged := clips[n-1].rect.Intersect(r)
+		if merged == clips[n-1].rect {
+			return clips
+		}
+		out := append([]pdfClipAtom(nil), clips...)
+		out[n-1].rect = merged
+		return out
+	}
+	return append(clips[:len(clips):len(clips)], pdfClipAtom{rect: r})
 }
 
 // replay appends src's ops transformed by (translate dx,dy; scale sx,sy),
@@ -253,19 +290,17 @@ func (s *PDFSurface) replay(src *PDFSurface, dx, dy, sx, sy, alpha float64, extr
 			out.clips[i] = transformAtom(out.clips[i], dx, dy, sx, sy)
 		}
 		switch out.kind {
-		case opRectFill, opImage:
+		case opDest, opBookmark:
+			out.atX, out.atY = out.atX*sx+dx, out.atY*sy+dy
+		case opRectFill, opImage, opLinkURL, opLinkDest:
 			out.rect = transformRect(out.rect, dx, dy, sx, sy)
 		case opPathFill, opPathStroke:
 			out.path = transformSegs(out.path, dx, dy, sx, sy)
 			out.width *= sx
 		case opText:
-			out.at = image.Point{
-				X: int(float64(out.at.X)*sx + dx),
-				Y: int(float64(out.at.Y)*sy + dy),
-			}
-			// Sizes scale with the replay; the serializer reads the
-			// scaled size from the op (see pdfTextOp).
-			out.textScale = float32(sx)
+			out.atX, out.atY = out.atX*sx+dx, out.atY*sy+dy
+			// Sizes scale with the replay, through every nested layer.
+			out.textScale *= float32(sx)
 		}
 		s.addReplayed(out)
 	}
@@ -273,7 +308,7 @@ func (s *PDFSurface) replay(src *PDFSurface, dx, dy, sx, sy, alpha float64, extr
 
 // addReplayed appends an already-transformed op, stamping the current clip.
 func (s *PDFSurface) addReplayed(op pdfOp) {
-	op.clips = append(op.clips, pdfClipAtom{rect: s.clip})
+	op.clips = clipWith(op.clips, s.clip)
 	*s.ops = append(*s.ops, op)
 }
 
@@ -289,16 +324,9 @@ func replayPath(p *Path) []pdfSeg {
 	return out
 }
 
-// replayPathTranslated flattens a Path with an affine applied.
-func replayPathTranslated(p *Path, dx, dy, sx, sy float64) []pdfSeg {
-	return transformSegs(replayPath(p), dx, dy, sx, sy)
-}
-
 func transformRect(r image.Rectangle, dx, dy, sx, sy float64) image.Rectangle {
-	return image.Rect(
-		int(float64(r.Min.X)*sx+dx), int(float64(r.Min.Y)*sy+dy),
-		int(float64(r.Max.X)*sx+dx), int(float64(r.Max.Y)*sy+dy),
-	)
+	at := func(v int, k, d float64) int { return int(math.Round(float64(v)*k + d)) }
+	return image.Rect(at(r.Min.X, sx, dx), at(r.Min.Y, sy, dy), at(r.Max.X, sx, dx), at(r.Max.Y, sy, dy))
 }
 
 func transformSegs(segs []pdfSeg, dx, dy, sx, sy float64) []pdfSeg {
@@ -322,7 +350,9 @@ func transformAtom(a pdfClipAtom, dx, dy, sx, sy float64) pdfClipAtom {
 	return a
 }
 
-// straightRGBA converts any color to straight-alpha RGBA.
+// straightRGBA converts any color to straight-alpha RGBA. As in Premultiply, a
+// color.RGBA is glimmer's own and already straight; every other type answers
+// RGBA() premultiplied and is divided back.
 func straightRGBA(c color.Color) color.RGBA {
 	if c == nil {
 		return color.RGBA{}
@@ -330,8 +360,8 @@ func straightRGBA(c color.Color) color.RGBA {
 	if r, ok := c.(color.RGBA); ok {
 		return r
 	}
-	rr, gg, bb, aa := c.RGBA()
-	return color.RGBA{R: uint8(rr >> 8), G: uint8(gg >> 8), B: uint8(bb >> 8), A: uint8(aa >> 8)}
+	n := color.NRGBAModel.Convert(c).(color.NRGBA)
+	return color.RGBA(n)
 }
 
 // pdfTint returns a copy of src with every pixel multiplied by tint,

@@ -21,8 +21,9 @@ func init() { registerBuilder(diagram.KindMindmap, buildMindmap) }
 // sideways instead.
 const mindMinZoom = 0.5
 
-// mindClickSlop is how far, in screen pixels, a press may travel and still be a
-// click rather than a drag of the figure.
+// mindClickSlop is how far, in screen pixels at UI scale 1, a press may travel
+// and still be a click rather than a drag of the figure; the scale it travels
+// at scales it, as the dispatcher's click radii do.
 const mindClickSlop = 4
 
 // Gaps of the layout, as Space multiples: Mermaid's mindmap leaves about 50 px
@@ -290,7 +291,7 @@ func (f *mindFigure) mouseMove(ev *core.MouseMoveEvent) {
 		return
 	}
 	dx := ev.Pos.X - f.press.X
-	if !f.moved && render.AbsInt(dx) <= mindClickSlop && render.AbsInt(ev.Pos.Y-f.press.Y) <= mindClickSlop {
+	if !f.moved && render.AbsInt(dx) <= uiInt(mindClickSlop) && render.AbsInt(ev.Pos.Y-f.press.Y) <= uiInt(mindClickSlop) {
 		return
 	}
 	f.moved = true
@@ -401,7 +402,7 @@ func (p *mindPainter) lookOf(i int) look {
 	tk := p.tk
 	nd := p.f.nodes[i]
 	depth := p.f.lay.Nodes[i].Depth
-	lk := look{strokeW: mindOutlineW, solid: tk.OnSurface}
+	lk := look{strokeW: ui(mindOutlineW), solid: tk.OnSurface}
 	switch {
 	case depth == 0:
 		lk.fill, lk.stroke, lk.text = tk.Primary, tk.Primary, tk.OnPrimary
@@ -422,7 +423,7 @@ func (p *mindPainter) lookOf(i int) look {
 			}
 		}
 		if depth >= 3 {
-			lk.strokeW = defaultStrokeW // a hairline
+			lk.strokeW = ui(defaultStrokeW) // a hairline
 		}
 	}
 	if nd.plain {
@@ -437,22 +438,22 @@ func (p *mindPainter) lookOf(i int) look {
 	if st.Stroke != nil {
 		lk.stroke = st.Stroke.Resolve(tk)
 		if lk.strokeW == 0 {
-			lk.strokeW = defaultStrokeW
+			lk.strokeW = ui(defaultStrokeW)
 		}
 	}
 	if st.StrokeWidth != nil && *st.StrokeWidth >= 0 {
-		lk.strokeW = *st.StrokeWidth
+		lk.strokeW = ui(*st.StrokeWidth)
 	}
 	if st.Color != nil {
 		lk.text = st.Color.Resolve(tk)
 	}
-	lk.dash = st.Dash
+	lk.dash = uiDash(st.Dash)
 	return lk
 }
 
 // branchWidth is the width of the branch to a node at depth.
 func branchWidth(depth int) float64 {
-	return mindBranchWidth[min(max(depth, 1), len(mindBranchWidth)-1)]
+	return ui(mindBranchWidth[min(max(depth, 1), len(mindBranchWidth)-1)])
 }
 
 // paint draws the branches, then the boxes, onto the layer.

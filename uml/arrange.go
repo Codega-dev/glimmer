@@ -94,7 +94,7 @@ func (d *Diagram) arrangeSpacing(dir graphs.ArrangeDirection) layered.Options {
 			// A loop leaves the right side of its node and its label sits
 			// beside the loop's outer leg, so it needs room across the layer in
 			// a top-down diagram and along the flow in a sideways one.
-			reach := int(graphs.SelfLoopReach) + gap
+			reach := int(graphs.SelfLoopExtent()+0.5) + gap
 			if e.Label != "" {
 				along, across := extent(e.Label)
 				labelW := across
