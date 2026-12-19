@@ -85,6 +85,51 @@ A cell's durable value is its source — the exact bytes between the pipes:
 - A line inside a cell is `<br>`, read in any spelling and case and written
   `<br>`.
 
+## Ordered list markers
+
+An ordered list is marked by how many ordered lists are around it: `1.` for
+none, `A.` for one, `i.` for two, and then the cycle starts again.
+
+```markdown
+1. Prepare the vessel
+   1. Check the hull
+      1. Look for leaks
+2. Cast off
+```
+
+The first list shows 1 and 2, the one inside it A, and the one inside that i.
+The same markers show on screen and on paper. The source keeps writing plain
+numbers: the text above is already canonical, and a round trip changes
+nothing.
+
+- A list that starts at another number goes on from it: a list starting at 3
+  that sits inside one is marked `C.`, and at the third depth `iii.`.
+- Past `Z.` the letters go on as `AA.`, `AB.`. Roman numerals stop at 3999; a
+  larger number shows as digits.
+- A bullet list in between does not count: an ordered list inside a bullet
+  list inside an ordered list is marked `A.`.
+- The space left of the items grows when the widest marker needs more than the
+  theme's list indent.
+
+## Icons
+
+An image whose address starts with `icon:` draws a glyph of the theme's icon
+set, as high as the text: `![Notes](icon:notes)`. It is drawn in the text
+colour. A `color` query draws it in a colour of the theme:
+
+```markdown
+![Notes](icon:notes?color=info)
+```
+
+The colours are `primary`, `info`, `success`, `warning` and `error`, and the
+names of the [categorical palette](categorical-palette.md): Indigo, Teal,
+Orange, Pink, Purple, Brown, Lime, Red, Cyan and Green. A name is read in any
+case. The colour is the theme's tone of that name, moved toward the text colour
+only as far as it must be to stay readable on the page, so it holds up on paper
+too. An absent or unknown name, and a raw colour value such as `#ff0000`, draw
+the text colour. The address, query included, is written back as it was
+written.
+
 ## Fence embeds
 
 A fenced code block whose info string names a **registered** builder renders as a live
