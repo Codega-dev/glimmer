@@ -16,6 +16,10 @@ A picked or pasted image larger than 64 MiB is refused before `OnInsertImage` se
 
 When a host saves an image under a different name than the address it first returned, `ReplaceImageAddress(old, new)` rewrites every image whose `url` is exactly `old` to `new` in one undo group.
 
+## Dropping files
+
+A drop of image files onto the editor inserts each as its own image block after the block under the pointer, in the order the files arrived, as one undo step. A file that is not an image, carries an error, or is refused by the host is skipped. A drop with no usable image file is left unhandled so it can bubble up to an ancestor. Requires `OnInsertImage` to be wired and an editable editor.
+
 ## Images from another site
 
 `ImageImporter` is the host seam for an image whose address lives on another site: glimmer never fetches it, it hands the address to the host and embeds the stored address the host answers with. A pasted markdown image (`![alt](https://… "title")`) whose address starts with `http://` or `https://` (any case) is imported this way when `ImageImporter` is non-nil; the image appears only after the host answers with a non-empty stored address. A failed import, or an empty answer, inserts nothing and leaves the document and selection as they were. With no importer, or for a bare URL pasted as text, the markdown pastes as text. The import runs asynchronously and does not block the UI goroutine.
