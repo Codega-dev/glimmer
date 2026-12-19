@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/ricochet2200/glimmer/canvas"
+	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/diagram"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
@@ -33,6 +34,16 @@ func laid(shape diagram.Shape, label, style string) *shapeNode {
 	sz := n.Measure(render.Constraints{MaxW: 1024})
 	n.Layout(render.Rect{X: 3, Y: 5, W: sz.W, H: sz.H})
 	return n
+}
+
+// unmountAtEnd unmounts w when the test ends. A figure's widgets bind their
+// colours to the theme, and those hooks (theme.SubscribeThemeChange) keep the
+// widget, and every surface it caches, alive until FireUnmount releases them.
+// A test that builds figures in a loop and never unmounts them keeps all of
+// them for the rest of the run: the package's tests then held 8 GB, past the
+// 6 GB the mci gate allows a test job. The test still owns w until it ends.
+func unmountAtEnd(t testing.TB, w core.Widget) {
+	t.Cleanup(func() { core.FireUnmount(w) })
 }
 
 // paint draws w onto a fresh CPU surface of the given size.

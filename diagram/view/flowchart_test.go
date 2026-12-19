@@ -40,6 +40,7 @@ func wikiCorpus(t *testing.T) map[string]string {
 func figureOf(t *testing.T, d *diagram.Doc, h Host) *graphFigure {
 	t.Helper()
 	w := Build(d, h)
+	unmountAtEnd(t, w)
 	if w.ID() == "diagram" {
 		for _, k := range w.Children() { // under a title, or beside a note about unread lines
 			if _, ok := k.(*graphFigure); ok {

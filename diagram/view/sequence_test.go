@@ -30,6 +30,7 @@ func seqView(t testing.TB, src string, host Host) *seqFigure {
 func figureOfSeq(t testing.TB, d *diagram.Doc, host Host) *seqFigure {
 	t.Helper()
 	w := Build(d, host)
+	unmountAtEnd(t, w)
 	if w.ID() == "diagram" {
 		for _, k := range w.Children() {
 			if f, ok := k.(*seqFigure); ok {
@@ -694,7 +695,7 @@ func TestSeqView_Links(t *testing.T) {
 		t.Fatalf("followed %v", h.followed)
 	}
 	h.followed = nil
-	clickAt(f, centre(c.Header.Box))                           // no link
+	clickAt(f, centre(c.Header.Box))                            // no link
 	clickAt(f, render.Point{X: a.X, Y: (a.Top + a.Bottom) / 2}) // the lifeline
 	if len(h.followed) != 0 {
 		t.Errorf("a click that is no link followed %v", h.followed)
