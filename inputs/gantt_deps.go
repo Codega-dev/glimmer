@@ -364,7 +364,7 @@ func (tt *Tree) drawGanttMarkers(target canvas.Surface, cfg *GanttOverlayConfig,
 		size := render.Size{W: tw + 2*pad, H: render.UITextHeightSmall + pad}
 		chip := ink.chip(x, top, pad/2, size, bounds)
 		ink.chips = append(ink.chips, chip)
-		render.DrawRoundedFilled(target, chip, theme.ShapeRadius(render.Soft, chip.W, chip.H), col)
+		render.DrawRoundedFilled(target, chip, theme.ShapeRadius(tt.Shape(), chip.W, chip.H), col)
 		render.DrawUITextSmall(target, m.Label, chip.X+pad, chip.Y+(chip.H-render.UITextHeightSmall)/2+render.UITextBaselineSmall, render.BestInk(col, tok.OnSurface, tok.Surface))
 	}
 }
