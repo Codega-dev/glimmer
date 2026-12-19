@@ -1,0 +1,224 @@
+{
+ "ok": true,
+ "type": "flowchart-v2",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "vertices": [
+  {
+   "id": "B",
+   "text": "Oudi",
+   "type": "round",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "C",
+   "text": "Je minugive",
+   "type": "round",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "D",
+   "text": "PM Pewara",
+   "type": "round",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "E",
+   "text": "Zomuw jiwikem",
+   "type": "round",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "F",
+   "text": "Vomag sizadov",
+   "type": "round",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "A",
+   "text": "Fejanisi - tafogihokon",
+   "type": "round",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "H",
+   "text": "Fejanisi - hif't jutipukiv",
+   "type": "round",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "I",
+   "text": "Fejanisi - melahahiw",
+   "type": "round",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "J",
+   "text": "Fejanisi - zu jemofu",
+   "type": "round",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  }
+ ],
+ "subgraphVertices": [],
+ "edges": [
+  {
+   "start": "B",
+   "end": "C",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "C",
+   "end": "D",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "D",
+   "end": "E",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "E",
+   "end": "F",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "F",
+   "end": "A",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "E",
+   "end": "C",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "D",
+   "end": "C",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "B",
+   "end": "H",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "B",
+   "end": "I",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "B",
+   "end": "J",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  }
+ ],
+ "subgraphs": [],
+ "classes": []
+}

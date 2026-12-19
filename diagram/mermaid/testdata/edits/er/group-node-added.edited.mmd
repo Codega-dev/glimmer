@@ -1,0 +1,13 @@
+erDiagram
+    subgraph Sales [Sales team]
+        direction LR
+        CUSTOMER ||--o{ ORDER : places
+    end
+    subgraph Ops
+        STOCK
+        subgraph Inner
+            PART
+        end
+        BIN
+    end
+    ORDER ||--|{ PART : needs

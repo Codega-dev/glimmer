@@ -1,0 +1,176 @@
+{
+ "ok": true,
+ "type": "architecture",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "groups": [],
+ "services": [
+  {
+   "id": "a",
+   "icon": null,
+   "iconText": null,
+   "title": null,
+   "in": null
+  },
+  {
+   "id": "b",
+   "icon": null,
+   "iconText": null,
+   "title": null,
+   "in": null
+  },
+  {
+   "id": "c",
+   "icon": null,
+   "iconText": null,
+   "title": null,
+   "in": null
+  },
+  {
+   "id": "d",
+   "icon": null,
+   "iconText": null,
+   "title": null,
+   "in": null
+  }
+ ],
+ "junctions": [],
+ "edges": [
+  {
+   "lhsId": "a",
+   "lhsDir": "R",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "b",
+   "rhsDir": "L",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "b",
+   "lhsDir": "B",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "c",
+   "rhsDir": "T",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "c",
+   "lhsDir": "L",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "d",
+   "rhsDir": "R",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "d",
+   "lhsDir": "T",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "a",
+   "rhsDir": "B",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  }
+ ],
+ "hints": [],
+ "adj": [
+  [
+   "a",
+   [
+    [
+     "RL",
+     "b"
+    ],
+    [
+     "BT",
+     "d"
+    ]
+   ]
+  ],
+  [
+   "b",
+   [
+    [
+     "LR",
+     "a"
+    ],
+    [
+     "BT",
+     "c"
+    ]
+   ]
+  ],
+  [
+   "c",
+   [
+    [
+     "TB",
+     "b"
+    ],
+    [
+     "LR",
+     "d"
+    ]
+   ]
+  ],
+  [
+   "d",
+   [
+    [
+     "RL",
+     "c"
+    ],
+    [
+     "TB",
+     "a"
+    ]
+   ]
+  ]
+ ],
+ "maps": [
+  [
+   [
+    "a",
+    0,
+    0
+   ],
+   [
+    "b",
+    1,
+    0
+   ],
+   [
+    "d",
+    0,
+    -1
+   ],
+   [
+    "c",
+    1,
+    -1
+   ]
+  ]
+ ],
+ "groupAlignments": [],
+ "config": {
+  "iconSize": 80,
+  "padding": 40,
+  "fontSize": 16,
+  "randomize": false,
+  "nodeSeparation": 75,
+  "idealEdgeLengthMultiplier": 1.5,
+  "edgeElasticity": 0.45,
+  "numIter": 2500,
+  "seed": 1
+ }
+}

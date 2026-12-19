@@ -1,0 +1,82 @@
+{
+ "ok": true,
+ "type": "block",
+ "columns": 3,
+ "blocks": [
+  {
+   "id": "A1",
+   "type": "hexagon",
+   "label": "Opening tag",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": []
+  },
+  {
+   "space": 1
+  },
+  {
+   "id": "A3",
+   "type": "hexagon",
+   "label": "Closing tag",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": []
+  },
+  {
+   "id": "B1",
+   "type": "square",
+   "label": "&lt;tagname&gt;",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": []
+  },
+  {
+   "id": "B2",
+   "type": "square",
+   "label": "content",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": []
+  },
+  {
+   "id": "B3",
+   "type": "square",
+   "label": "&lt;/tagname&gt;",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": []
+  },
+  {
+   "id": "C",
+   "type": "hexagon",
+   "label": "Element",
+   "span": 3,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": []
+  }
+ ],
+ "hidden": [],
+ "edges": [],
+ "classes": [],
+ "config": {
+  "padding": 8
+ }
+}

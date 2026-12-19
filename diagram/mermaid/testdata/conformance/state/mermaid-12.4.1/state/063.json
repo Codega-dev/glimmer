@@ -1,0 +1,186 @@
+{
+ "ok": true,
+ "type": "stateDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "nodes": [
+  {
+   "id": "root_start",
+   "label": "root_start",
+   "description": [],
+   "shape": "stateStart",
+   "isGroup": false,
+   "parentId": null,
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "NotShooting",
+   "label": "NotShooting",
+   "description": [],
+   "shape": "roundedWithTitle",
+   "isGroup": true,
+   "parentId": null,
+   "dir": "TB",
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "NotShooting_start",
+   "label": "NotShooting_start",
+   "description": [],
+   "shape": "stateStart",
+   "isGroup": false,
+   "parentId": "NotShooting",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Idle",
+   "label": "Idle",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": "NotShooting",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Configuring",
+   "label": "Configuring",
+   "description": [],
+   "shape": "roundedWithTitle",
+   "isGroup": true,
+   "parentId": "NotShooting",
+   "dir": "TB",
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Configuring_start",
+   "label": "Configuring_start",
+   "description": [],
+   "shape": "stateStart",
+   "isGroup": false,
+   "parentId": "Configuring",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "NewValueSelection",
+   "label": "NewValueSelection",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": "Configuring",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "NewValuePreview",
+   "label": "NewValuePreview",
+   "description": [],
+   "shape": "roundedWithTitle",
+   "isGroup": true,
+   "parentId": "Configuring",
+   "dir": "TB",
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "State1",
+   "label": "State1",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": "NewValuePreview",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "State2",
+   "label": "State2",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": "NewValuePreview",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  }
+ ],
+ "edges": [
+  {
+   "start": "root_start",
+   "end": "NotShooting",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "NotShooting_start",
+   "end": "Idle",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "Idle",
+   "end": "Configuring",
+   "label": "EvConfig",
+   "note": false
+  },
+  {
+   "start": "Configuring",
+   "end": "Idle",
+   "label": "EvConfig",
+   "note": false
+  },
+  {
+   "start": "Configuring_start",
+   "end": "NewValueSelection",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "NewValueSelection",
+   "end": "NewValuePreview",
+   "label": "EvNewValue",
+   "note": false
+  },
+  {
+   "start": "NewValuePreview",
+   "end": "NewValueSelection",
+   "label": "EvNewValueRejected",
+   "note": false
+  },
+  {
+   "start": "NewValuePreview",
+   "end": "NewValueSelection",
+   "label": "EvNewValueSaved",
+   "note": false
+  },
+  {
+   "start": "State1",
+   "end": "State2",
+   "label": "",
+   "note": false
+  }
+ ],
+ "classes": []
+}

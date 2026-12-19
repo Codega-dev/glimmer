@@ -1,0 +1,144 @@
+{
+ "ok": true,
+ "type": "flowchart-v2",
+ "direction": "LR",
+ "accTitle": "",
+ "accDescr": "",
+ "vertices": [
+  {
+   "id": "top1",
+   "text": "top",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "bottom1",
+   "text": "bottom",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "top2",
+   "text": "top",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "bottom2",
+   "text": "bottom",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "outside",
+   "text": "outside",
+   "type": null,
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  }
+ ],
+ "subgraphVertices": [
+  {
+   "id": "subgraph1",
+   "text": "subgraph1",
+   "type": null,
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  }
+ ],
+ "edges": [
+  {
+   "start": "top1",
+   "end": "bottom1",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "top2",
+   "end": "bottom2",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "outside",
+   "end": "subgraph1",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "outside",
+   "end": "top2",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 2,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  }
+ ],
+ "subgraphs": [
+  {
+   "id": "subgraph1",
+   "title": "subgraph1",
+   "nodes": [
+    "bottom1",
+    "top1"
+   ],
+   "dir": "TB",
+   "classes": []
+  },
+  {
+   "id": "subgraph2",
+   "title": "subgraph2",
+   "nodes": [
+    "bottom2",
+    "top2"
+   ],
+   "dir": "TB",
+   "classes": []
+  }
+ ],
+ "classes": []
+}

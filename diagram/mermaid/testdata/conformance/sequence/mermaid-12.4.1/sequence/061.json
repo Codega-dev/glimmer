@@ -1,0 +1,54 @@
+{
+ "ok": true,
+ "type": "sequence",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "actors": [
+  {
+   "id": "Alice-in-Wonderland",
+   "name": "Alice-in-Wonderland",
+   "description": "Alice-in-Wonderland",
+   "wrap": false,
+   "type": "participant",
+   "box": null,
+   "links": {},
+   "properties": {}
+  },
+  {
+   "id": "Bob",
+   "name": "Bob",
+   "description": "Bob",
+   "wrap": false,
+   "type": "participant",
+   "box": null,
+   "links": {},
+   "properties": {}
+  }
+ ],
+ "boxes": [],
+ "messages": [
+  {
+   "type": 5,
+   "from": "Alice-in-Wonderland",
+   "to": "Bob",
+   "message": "Hello Bob, how are - you?",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 6,
+   "from": "Bob",
+   "to": "Alice-in-Wonderland",
+   "message": "I am good thanks!",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  }
+ ],
+ "created": [],
+ "destroyed": []
+}

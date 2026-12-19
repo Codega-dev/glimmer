@@ -1,0 +1,20 @@
+{
+ "ok": true,
+ "type": "flowchart-v2",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "vertices": [],
+ "subgraphVertices": [],
+ "edges": [],
+ "subgraphs": [],
+ "classes": [
+  {
+   "id": "exClass",
+   "styles": [
+    "background:#bbb",
+    "border:1.5px solid red"
+   ]
+  }
+ ]
+}

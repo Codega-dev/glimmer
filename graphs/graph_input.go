@@ -32,6 +32,15 @@ func (g *Graph) handleGraphMouseDown(ev *core.MouseEvent) {
 		g.startPan(ev)
 		ev.Handled = true
 	case core.MouseButtonLeft:
+		if g.ReadOnly {
+			// Edge-widget badges still own their press.
+			if g.pressOnEdgeWidget(ev) {
+				ev.Handled = true
+				return
+			}
+			g.startReadOnlyPan(ev)
+			return
+		}
 		// Edge-widget badges own their gesture first: a press landing
 		// inside one is a badge click or a dnd tear-off (the dnd
 		// DragLayer sees the press independently of Handled). Starting a
@@ -39,16 +48,9 @@ func (g *Graph) handleGraphMouseDown(ev *core.MouseEvent) {
 		// drag, so bow out before touching the selection. Frames live in
 		// screen space, so compare against ScreenPos like the ghost pills
 		// above; check topmost-first (reverse paint order).
-		ids := g.edgeWidgetOrder()
-		for i := len(ids) - 1; i >= 0; i-- {
-			f := g.edgeFrames[ids[i]]
-			if f == nil {
-				continue
-			}
-			if b := f.Bounds(); !(render.Rect{} == b) && b.ContainsPoint(ev.ScreenPos) {
-				ev.Handled = true
-				return
-			}
+		if g.pressOnEdgeWidget(ev) {
+			ev.Handled = true
+			return
 		}
 		// Waypoint gestures run before selection/rubber-band: a press on
 		// a handle starts a waypoint drag (Alt+click on one deletes
@@ -80,6 +82,34 @@ func (g *Graph) handleGraphMouseDown(ev *core.MouseEvent) {
 	}
 }
 
+// pressOnEdgeWidget reports whether the press landed inside an edge-widget
+// badge, topmost first (reverse paint order). Frames live in screen space,
+// so the comparison uses ScreenPos.
+func (g *Graph) pressOnEdgeWidget(ev *core.MouseEvent) bool {
+	ids := g.edgeWidgetOrder()
+	for i := len(ids) - 1; i >= 0; i-- {
+		f := g.edgeFrames[ids[i]]
+		if f == nil {
+			continue
+		}
+		if b := f.Bounds(); !(render.Rect{} == b) && b.ContainsPoint(ev.ScreenPos) {
+			return true
+		}
+	}
+	return false
+}
+
+// startReadOnlyPan starts a left-drag pan on a ReadOnly graph, but only
+// when there is something to pan to: a figure that fits its embed leaves
+// the press unhandled so it never swallows a page gesture.
+func (g *Graph) startReadOnlyPan(ev *core.MouseEvent) {
+	if !g.canPanHorizontally() {
+		return
+	}
+	g.startPan(ev)
+	ev.Handled = true
+}
+
 // HandleNodeMouseDown is called by graphNodeFrame when the frame's
 // OnMouseDown fires. Exported only on the package level (lowercase 'h' kept
 // for internal use); the frame is package-private.
@@ -95,6 +125,12 @@ func (g *Graph) handleNodeMouseDown(nodeID string, ev *core.MouseEvent) {
 	case core.MouseButtonLeft:
 		// fall through
 	default:
+		return
+	}
+	if g.ReadOnly {
+		// A figure's nodes are not selectable, draggable or connectable;
+		// a left press on one pans an overflowing figure like the canvas.
+		g.startReadOnlyPan(ev)
 		return
 	}
 	f := g.frames[nodeID]
@@ -136,6 +172,7 @@ func (g *Graph) handleNodeMouseDown(nodeID string, ev *core.MouseEvent) {
 
 func (g *Graph) startPan(ev *core.MouseEvent) {
 	g.interaction = isPanning
+	g.panButton = ev.Button
 	g.panStartScreen = ev.Pos
 	g.panOriginX, g.panOriginY = g.PanX, g.PanY
 	dispatch.CaptureMouse(g)
@@ -288,7 +325,7 @@ func (g *Graph) handleMouseMove(ev *core.MouseMoveEvent) {
 	// drawEdges can highlight it. Skipped during drags/pans so
 	// we don't waste cycles or flicker the highlight while the
 	// user is focused on something else.
-	if g.interaction == isIdle {
+	if g.interaction == isIdle && !g.ReadOnly {
 		g.updateEdgeHover(ev.Pos)
 	}
 }
@@ -413,7 +450,7 @@ func (g *Graph) handleMouseUp(ev *core.MouseEvent) {
 	}
 	switch g.interaction {
 	case isPanning:
-		if ev.Button != core.MouseButtonMiddle {
+		if ev.Button != g.panButton {
 			return
 		}
 		g.interaction = isIdle
@@ -554,7 +591,9 @@ func (g *Graph) handleMouseUp(ev *core.MouseEvent) {
 }
 
 func (g *Graph) handleWheel(ev *core.WheelEvent) {
-	if ev.DY == 0 {
+	// A figure does not take the wheel: leaving the event unhandled lets
+	// the page scroll.
+	if g.ReadOnly || ev.DY == 0 {
 		return
 	}
 	cursor := pointF{X: float64(ev.Pos.X), Y: float64(ev.Pos.Y)}

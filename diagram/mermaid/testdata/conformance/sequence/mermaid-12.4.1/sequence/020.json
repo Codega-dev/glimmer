@@ -1,0 +1,74 @@
+{
+ "ok": true,
+ "type": "sequence",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "actors": [
+  {
+   "id": "Alice",
+   "name": "Alice",
+   "description": "Alice",
+   "wrap": false,
+   "type": "participant",
+   "box": null,
+   "links": {},
+   "properties": {}
+  },
+  {
+   "id": "John",
+   "name": "John",
+   "description": "John",
+   "wrap": false,
+   "type": "participant",
+   "box": null,
+   "links": {},
+   "properties": {}
+  }
+ ],
+ "boxes": [],
+ "messages": [
+  {
+   "type": 0,
+   "from": "Alice",
+   "to": "John",
+   "message": "Hello John, how are you?",
+   "wrap": false,
+   "activate": true,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 17,
+   "from": "John",
+   "to": null,
+   "message": "",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 1,
+   "from": "John",
+   "to": "Alice",
+   "message": "Great!",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 18,
+   "from": "John",
+   "to": null,
+   "message": "",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  }
+ ],
+ "created": [],
+ "destroyed": []
+}

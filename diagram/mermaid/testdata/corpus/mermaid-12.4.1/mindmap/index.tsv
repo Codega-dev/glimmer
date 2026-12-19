@@ -1,0 +1,89 @@
+001.mmd	docs mindmap.md:11 (mermaid)
+002.mmd	docs mindmap.md:48 (mermaid)
+003.mmd	docs mindmap.md:66 (mermaid-example)
+004.mmd	docs mindmap.md:73 (mermaid-example)
+005.mmd	docs mindmap.md:80 (mermaid-example)
+006.mmd	docs mindmap.md:87 (mermaid-example)
+007.mmd	docs mindmap.md:94 (mermaid-example)
+008.mmd	docs mindmap.md:101 (mermaid-example)
+009.mmd	docs mindmap.md:108 (mermaid-example)
+010.mmd	docs mindmap.md:119 (mermaid-example)
+011.mmd	docs mindmap.md:142 (mermaid-example)
+012.mmd	docs mindmap.md:185 (mermaid-example)
+013.mmd	docs mindmap.md:198 (mermaid-example)
+014.mmd	docs mindmap.md:223 (mermaid)
+015.mmd	docs mindmap.md:235 (mermaid-example)
+016.mmd	spec mindmap.spec.ts:15
+017.mmd	spec mindmap.spec.ts:23
+018.mmd	spec mindmap.spec.ts:38
+019.mmd	spec mindmap.spec.ts:47
+020.mmd	spec mindmap.spec.ts:62
+021.mmd	spec mindmap.spec.ts:71
+022.mmd	spec mindmap.spec.ts:82
+023.mmd	spec mindmap.spec.ts:93
+024.mmd	spec mindmap.spec.ts:107
+025.mmd	spec mindmap.spec.ts:121
+026.mmd	spec mindmap.spec.ts:133
+027.mmd	spec mindmap.spec.ts:144
+028.mmd	spec mindmap.spec.ts:156
+029.mmd	spec mindmap.spec.ts:169
+030.mmd	spec mindmap.spec.ts:183
+031.mmd	spec mindmap.spec.ts:197
+032.mmd	spec mindmap.spec.ts:213
+033.mmd	spec mindmap.spec.ts:231
+034.mmd	spec mindmap.spec.ts:240
+035.mmd	spec mindmap.spec.ts:252
+036.mmd	spec mindmap.spec.ts:272
+037.mmd	spec mindmap.spec.ts:291
+038.mmd	spec mindmap.spec.ts:312
+039.mmd	spec mindmap.spec.ts:330
+040.mmd	spec mindmap.spec.ts:342
+041.mmd	spec mindmap.spec.ts:354
+042.mmd	spec mindmapColors.spec.ts:33
+043.mmd	spec mindmapColors.spec.ts:94
+044.mmd	spec mindmapColors.spec.ts:120
+045.mmd	spec mindmapColors.spec.ts:71 (diagram with a branch inserted before ownerA)
+046.mmd	spec mindmapColors.spec.ts:82 (thirteen levels)
+047.mmd	e2e diagrams/grid/nightly-check/10-mindmap-authored-placement-ids.mmd
+048.mmd	e2e diagrams/grid/nightly-check/27-mindmap-occurrence-indexed-placement.mmd
+049.mmd	e2e diagrams/mindmap/nightly-check/a-root-with-a-shape.mmd
+050.mmd	e2e diagrams/mindmap/nightly-check/a-root-with-an-icon.mmd
+051.mmd	e2e diagrams/mindmap/nightly-check/a-root-with-wrapping-text-and-a-shape.mmd
+052.mmd	e2e diagrams/mindmap/nightly-check/a-root-with-wrapping-text-and-long-words-that-exceed-width.mmd
+053.mmd	e2e diagrams/mindmap/nightly-check/adding-children.mmd
+054.mmd	e2e diagrams/mindmap/nightly-check/adding-grand-children.mmd
+055.mmd	e2e diagrams/mindmap/nightly-check/all-shapes-neo-look-neo-dark-theme.mmd
+056.mmd	e2e diagrams/mindmap/nightly-check/all-shapes-neo-look-neo-theme.mmd
+057.mmd	e2e diagrams/mindmap/nightly-check/all-shapes-neo-look-redux-color-theme.mmd
+058.mmd	e2e diagrams/mindmap/nightly-check/all-shapes-neo-look-redux-dark-color-theme.mmd
+059.mmd	e2e diagrams/mindmap/nightly-check/all-shapes-neo-look-redux-dark-theme.mmd
+060.mmd	e2e diagrams/mindmap/nightly-check/all-shapes-neo-look-redux-theme.mmd
+061.mmd	e2e diagrams/mindmap/nightly-check/all-shapes-with-mdi-fire-icon.mmd
+062.mmd	e2e diagrams/mindmap/nightly-check/bang-and-cloud-shape-with-icons.mmd
+063.mmd	e2e diagrams/mindmap/nightly-check/bang-and-cloud-shape.mmd
+064.mmd	e2e diagrams/mindmap/nightly-check/branches-with-shapes-and-labels.mmd
+065.mmd	e2e diagrams/mindmap/nightly-check/branches.mmd
+066.mmd	e2e diagrams/mindmap/nightly-check/circle-shape.mmd
+067.mmd	e2e diagrams/mindmap/nightly-check/default-shape.mmd
+068.mmd	e2e diagrams/mindmap/nightly-check/level-2-nodes-exceeding-11.mmd
+069.mmd	e2e diagrams/mindmap/nightly-check/only-a-root.mmd
+070.mmd	e2e diagrams/mindmap/nightly-check/rounded-rect-shape.mmd
+071.mmd	e2e diagrams/mindmap/nightly-check/square-shape.mmd
+072.mmd	e2e diagrams/mindmap/nightly-check/text-should-wrap-with-icon.mmd
+073.mmd	e2e diagrams/mindmap/pr-check/1-tidy-tree-should-render-a-simple-mindmap-without-children.mmd
+074.mmd	e2e diagrams/mindmap/pr-check/2-tidy-tree-should-render-a-simple-mindmap.mmd
+075.mmd	e2e diagrams/mindmap/pr-check/3-tidy-tree-should-render-a-mindmap-with-different-shapes.mmd
+076.mmd	e2e diagrams/mindmap/pr-check/4-tidy-tree-should-render-a-mindmap-with-children.mmd
+077.mmd	e2e diagrams/mindmap/pr-check/5-tidy-tree-should-keep-root-edges-connected-to-a-rectangular-root-issue-7572.mmd
+078.mmd	e2e diagrams/mindmap/pr-check/6-should-centre-svg-text-labels-in-all-node-shapes-issue-8387.mmd
+079.mmd	e2e diagrams/mindmap/pr-check/depth-colors.mmd
+080.mmd	e2e diagrams/mindmap/pr-check/formatted-label-with-linebreak-and-a-wrapping-label-and-emojis.mmd
+081.mmd	e2e diagrams/mindmap/pr-check/layout-layered-mindmap.mmd
+082.mmd	e2e diagrams/mindmap/pr-check/simple-mindmap.mmd
+083.mmd	e2e platform/dev-diagrams/knsv/knsv2-16-mindmap-tidy-tree.mmd
+084.mmd	demos/mindmap.html:18
+085.mmd	demos/mindmap.html:36
+086.mmd	e2e rendering/mindmap/mindmap-depth-color.spec.ts:5
+087.mmd	e2e rendering/mindmap/nightly-check/mindmap-neo-look.spec.ts:13
+088.mmd	examples mindmap.ts:11
+089.mmd	examples mindmap.ts:31

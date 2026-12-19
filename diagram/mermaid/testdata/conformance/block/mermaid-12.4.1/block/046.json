@@ -1,0 +1,36 @@
+{
+ "ok": true,
+ "type": "block",
+ "columns": -1,
+ "blocks": [
+  {
+   "id": "compoundBlock",
+   "type": "composite",
+   "label": "Compound block",
+   "span": 1,
+   "columns": 1,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": [
+    {
+     "id": "block2",
+     "type": "square",
+     "label": "Block 2",
+     "span": 1,
+     "columns": null,
+     "directions": null,
+     "classes": [],
+     "styles": [],
+     "children": []
+    }
+   ]
+  }
+ ],
+ "hidden": [],
+ "edges": [],
+ "classes": [],
+ "config": {
+  "padding": 8
+ }
+}

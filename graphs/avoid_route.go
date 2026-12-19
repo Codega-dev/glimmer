@@ -54,10 +54,18 @@ func (g *Graph) avoidEdgeRoutes() map[string][]pointF {
 		g.cachedRouteBounds = bounds
 		g.routesDirty = false
 		clear(g.dirtyNodes)
-		return out
+		g.separateSharedRoutes()
+		g.uncrossPartners()
+		g.spreadWideMarkerPorts()
+		g.spreadLabelledBundles()
+		return g.cachedRoutes
 	}
 	g.routeAvoidEdgesIncremental()
 	clear(g.dirtyNodes)
+	g.separateSharedRoutes()
+	g.uncrossPartners()
+	g.spreadWideMarkerPorts()
+	g.spreadLabelledBundles()
 	return g.cachedRoutes
 }
 
@@ -66,12 +74,17 @@ func (g *Graph) avoidEdgeRoutes() map[string][]pointF {
 // boxes keyed by EdgeID. Edges the router cannot solve are simply absent —
 // callers fall back to edgePath() on a miss, same as the full rebuild.
 func (g *Graph) routeAvoidEdges(edges []*GraphEdge) (map[string][]pointF, map[string]render.Rect) {
-	// EdgeStraight edges are never drawn from a router polyline (routeScreenPts
-	// discards it), so they skip AddConnector. They still get their plain world
-	// line in the result, so hover, culling and edge widgets see a route.
+	// Direct edges (EdgeStraight, and self-loops of any style) are never
+	// drawn from a router polyline, so they skip AddConnector. They still get
+	// their world line in the result, so hover, culling and edge widgets see
+	// a route. Hidden edges are neither routed nor given a route: they must not
+	// push the visible edges' endpoints around.
 	var straight, routed []*GraphEdge
 	for _, e := range edges {
-		if e.Style == EdgeStraight {
+		if e.Hidden {
+			continue
+		}
+		if isDirectEdge(e) {
 			straight = append(straight, e)
 		} else {
 			routed = append(routed, e)
@@ -87,10 +100,19 @@ func (g *Graph) routeAvoidEdges(edges []*GraphEdge) (map[string][]pointF, map[st
 	}
 	edges = routed
 	router := avoid.NewRouter(avoid.OrthogonalRouting)
+	if d := cardinalityNudging(edges); d > 0 {
+		pen := router.Penalties()
+		pen.IdealNudgingDistance = math.Max(pen.IdealNudgingDistance, d)
+		router.SetPenalties(pen)
+	}
 	shapeBy := map[string]*avoid.Shape{}
+	anyOutline := false
 
 	for _, n := range g.nodes {
-		if n.ZBack {
+		if hasOutliner(n) {
+			anyOutline = true
+		}
+		if n.ZBack || n.Phantom {
 			continue
 		}
 		// Skip nodes that haven't been laid out yet (no frame).
@@ -108,14 +130,28 @@ func (g *Graph) routeAvoidEdges(edges []*GraphEdge) (map[string][]pointF, map[st
 		shapeBy[n.NodeID] = router.AddShape(rect)
 	}
 
+	// A group's title is text an edge must not run through, though the chrome
+	// around it is open canvas. It is a shape with no id of its own: no edge
+	// ends on it, so it only steers routes round it.
+	for _, n := range g.nodes {
+		if r, ok := g.groupTitleRect(n); ok {
+			router.AddShape(avoid.NewRect(
+				avoid.Point{X: float64(r.X), Y: float64(r.Y)},
+				avoid.Point{X: float64(r.Right()), Y: float64(r.Bottom())},
+			))
+		}
+	}
+
 	conns := make([]edgeRef, 0, len(edges))
 	if len(g.spineOrder) > 0 {
 		for _, p := range g.spineEndpoints(shapeBy, edges) {
 			var wp []render.Point
+			src, dst := p.src, p.dst
 			if e := g.edgeByID(p.edgeID); e != nil {
 				wp = e.Waypoints
+				src, dst = g.applyEdgeSides(e, src, dst)
 			}
-			conns = append(conns, makeEdgeRef(router, p.edgeID, p.src, p.dst, wp))
+			conns = append(conns, makeEdgeRef(router, p.edgeID, src, dst, wp))
 		}
 	} else {
 		for _, e := range edges {
@@ -123,13 +159,11 @@ func (g *Graph) routeAvoidEdges(edges []*GraphEdge) (map[string][]pointF, map[st
 			if a == nil || b == nil {
 				continue
 			}
-			if shapeBy[e.FromID] == nil || shapeBy[e.ToID] == nil {
+			if (shapeBy[e.FromID] == nil && !g.isGroup(a)) || (shapeBy[e.ToID] == nil && !g.isGroup(b)) {
 				continue
 			}
-			aw, ah := nodeSize(a)
-			bw, bh := nodeSize(b)
-			srcRect := render.Rect{X: a.X, Y: a.Y, W: aw, H: ah}
-			dstRect := render.Rect{X: b.X, Y: b.Y, W: bw, H: bh}
+			srcRect := g.endpointRect(a)
+			dstRect := g.endpointRect(b)
 			srcAnchorY := g.resolveAnchorWorldY(a, e.FromAnchor, srcRect)
 			dstAnchorY := g.resolveAnchorWorldY(b, e.ToAnchor, dstRect)
 			var srcEnd, dstEnd avoid.ConnEnd
@@ -138,6 +172,7 @@ func (g *Graph) routeAvoidEdges(edges []*GraphEdge) (map[string][]pointF, map[st
 			} else {
 				srcEnd, dstEnd = chooseEdgeEndpoints(srcRect, dstRect)
 			}
+			srcEnd, dstEnd = g.applyEdgeSides(e, srcEnd, dstEnd)
 			if e.ExactDst {
 				dstEnd.NoNudge = true
 			}
@@ -184,6 +219,15 @@ func (g *Graph) routeAvoidEdges(edges []*GraphEdge) (map[string][]pointF, map[st
 	out := make(map[string][]pointF, len(conns)+len(straight))
 	bounds := make(map[string]render.Rect, len(conns)+len(straight))
 	g.addStraightRoutes(straight, out, bounds)
+	// Only a graph with a shaped node pays for the edge lookup that lets a
+	// route end on the shape's outline.
+	var edgeBy map[string]*GraphEdge
+	if anyOutline {
+		edgeBy = make(map[string]*GraphEdge, len(edges))
+		for _, e := range edges {
+			edgeBy[e.EdgeID] = e
+		}
+	}
 	for _, c := range conns {
 		var ps []avoid.Point
 		if c.chained {
@@ -202,14 +246,17 @@ func (g *Graph) routeAvoidEdges(edges []*GraphEdge) (map[string][]pointF, map[st
 		for i, p := range ps {
 			pts[i] = pointF{X: p.X, Y: p.Y}
 		}
+		if edgeBy != nil {
+			g.snapRouteToNodeOutlines(edgeBy[c.edgeID], pts)
+		}
 		out[c.edgeID] = pts
 		bounds[c.edgeID] = pointsBounds(pts)
 	}
 	return out, bounds
 }
 
-// addStraightRoutes records each straight edge's plain world line (what
-// worldStraightRoute returns) in out and bounds. The lines share one backing
+// addStraightRoutes records each direct edge's world line (appendDirectRoute:
+// for a plain straight edge what worldStraightRoute returns) in out and bounds. The lines share one backing
 // array, so the cost does not grow with the edge count; each is capped at its
 // own two points so no caller can append into its neighbour.
 func (g *Graph) addStraightRoutes(straight []*GraphEdge, out map[string][]pointF, bounds map[string]render.Rect) {
@@ -219,12 +266,8 @@ func (g *Graph) addStraightRoutes(straight []*GraphEdge, out map[string][]pointF
 		if a == nil || b == nil {
 			continue
 		}
-		aw, ah := nodeSize(a)
-		bw, bh := nodeSize(b)
 		start := len(buf)
-		buf = appendStraightPath(buf,
-			render.Rect{X: a.X, Y: a.Y, W: aw, H: ah},
-			render.Rect{X: b.X, Y: b.Y, W: bw, H: bh})
+		buf = g.appendDirectRoute(buf, e, a, b)
 		pts := buf[start:len(buf):len(buf)]
 		out[e.EdgeID] = pts
 		bounds[e.EdgeID] = pointsBounds(pts)
@@ -389,13 +432,16 @@ func (g *Graph) affectedEdges() []*GraphEdge {
 		if n == nil {
 			continue
 		}
-		nw, nh := nodeSize(n)
+		r := g.endpointRect(n)
 		// Grown by one world unit so a route merely grazing the moved
 		// rect still counts as disturbed.
-		moved = append(moved, render.Rect{X: n.X - 1, Y: n.Y - 1, W: nw + 2, H: nh + 2})
+		moved = append(moved, render.Rect{X: r.X - 1, Y: r.Y - 1, W: r.W + 2, H: r.H + 2})
 	}
 	var out []*GraphEdge
 	for _, e := range g.edges {
+		if e.Hidden {
+			continue
+		}
 		if g.dirtyNodes[e.FromID] || g.dirtyNodes[e.ToID] {
 			out = append(out, e)
 			continue
@@ -926,6 +972,11 @@ func (g *Graph) invalidateRoutesFor(nodeIDs []string) {
 			g.dirtyNodes = map[string]bool{}
 		}
 		g.dirtyNodes[id] = true
+		// A moved member reshapes every enclosing group's chrome, and an
+		// edge may end on that chrome.
+		for p := g.nodeIdx[id].ParentID; p != ""; p = g.nodeIdx[p].ParentID {
+			g.dirtyNodes[p] = true
+		}
 	}
 }
 
@@ -1023,3 +1074,69 @@ func chooseAnchoredEndpoints(srcRect render.Rect, srcAnchorY *int, dstRect rende
 // alignedSpanMult is the centre-to-centre distance, in Space multiples,
 // under which a backward link's endpoints count as vertically aligned.
 const alignedSpanMult = 10
+
+// applyEdgeSides overrides the endpoints of e that name a side (FromSide,
+// ToSide) with that side's midpoint, or the anchor's row on the left and
+// right sides, facing outward; ends with no named side keep the ones the
+// caller chose. A no-op for the common edge with neither set.
+func (g *Graph) applyEdgeSides(e *GraphEdge, srcEnd, dstEnd avoid.ConnEnd) (avoid.ConnEnd, avoid.ConnEnd) {
+	if e.FromSide == EdgeSideAuto && e.ToSide == EdgeSideAuto {
+		return srcEnd, dstEnd
+	}
+	a, b := g.nodeIdx[e.FromID], g.nodeIdx[e.ToID]
+	if a == nil || b == nil {
+		return srcEnd, dstEnd
+	}
+	srcRect := g.endpointRect(a)
+	dstRect := g.endpointRect(b)
+	if s, ok := e.FromSide.rectSide(); ok {
+		srcEnd = sideConnEnd(srcRect, s, g.resolveAnchorWorldY(a, e.FromAnchor, srcRect))
+	}
+	if s, ok := e.ToSide.rectSide(); ok {
+		dstEnd = sideConnEnd(dstRect, s, g.resolveAnchorWorldY(b, e.ToAnchor, dstRect))
+	}
+	return srcEnd, dstEnd
+}
+
+// sideConnEnd is the router endpoint on side s of rect, leaving or entering
+// outward. On the left and right sides a resolved anchorY replaces the
+// midpoint's Y.
+func sideConnEnd(rect render.Rect, s rectSide, anchorY *int) avoid.ConnEnd {
+	p := sideMidpoint(rect, s)
+	if anchorY != nil && (s == sideLeft || s == sideRight) {
+		p.Y = float64(*anchorY)
+	}
+	dir := avoid.ConnDirRight
+	switch s {
+	case sideLeft:
+		dir = avoid.ConnDirLeft
+	case sideTop:
+		dir = avoid.ConnDirUp
+	case sideBottom:
+		dir = avoid.ConnDirDown
+	}
+	return avoid.NewConnEndDir(avoid.Point{X: p.X, Y: p.Y}, dir)
+}
+
+// snapRouteToNodeOutlines moves a routed edge's two ends onto the outlines of
+// shaped end nodes (see Outliner). A no-op when e is nil or neither end is
+// shaped.
+func (g *Graph) snapRouteToNodeOutlines(e *GraphEdge, pts []pointF) {
+	if e == nil {
+		return
+	}
+	a, b := g.nodeIdx[e.FromID], g.nodeIdx[e.ToID]
+	if !hasOutliner(a) && !hasOutliner(b) {
+		return
+	}
+	var from, to [][2]float64
+	if a != nil {
+		aw, ah := nodeSize(a)
+		from = nodeOutline(a, render.Rect{X: a.X, Y: a.Y, W: aw, H: ah})
+	}
+	if b != nil {
+		bw, bh := nodeSize(b)
+		to = nodeOutline(b, render.Rect{X: b.X, Y: b.Y, W: bw, H: bh})
+	}
+	snapRouteToOutlines(pts, from, to)
+}

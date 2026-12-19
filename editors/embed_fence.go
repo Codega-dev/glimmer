@@ -42,10 +42,23 @@ const (
 // undoable OpSetAttr on the embed's "body" attr) once the embed is wired
 // into an editor; before that (e.g. during Parse) calls are dropped, never
 // panic.
+//
+// **invariant:** FollowLink follows href exactly as a clicked text link in
+// the same editor is followed (Editor.activateLink), in read-only and
+// editable editors alike; before the embed is wired into an editor, or for
+// a nil host, the call is dropped, never panics.
 type FenceEmbedHost interface {
 	// CommitBody persists a new fence body (config change) as one
 	// undoable attr update on the embed's node.
 	CommitBody(body string)
+
+	// FollowLink asks the editor to follow href the way a clicked link is
+	// followed: a same-page "#anchor" scrolls to the matching heading, an
+	// app URL ("#/...") is published and opened, and every other target is
+	// published to Editor.SubscribeLinkActivated subscribers, which resolve
+	// it. A widget inside the embed (a diagram node with a link) calls it on
+	// click. It never edits the document and is not undoable.
+	FollowLink(href string)
 }
 
 // FenceEmbed is what a host's builder returns: an EmbedRenderer for one
@@ -101,13 +114,26 @@ func fenceEmbedBuilderFor(info string) FenceEmbedBuilder {
 // Editor.wireEmbedCallbacks binds it to SetEmbedAttr, so a CommitBody
 // issued before the embed is in an editor (or after removal) is a safe
 // no-op rather than a panic.
+//
+// follow is bound the same way, to Editor.activateLink: the single seam
+// through which anchors resolve, so embeds track any change to heading
+// anchor matching with no edit of their own.
 type fenceHost struct {
 	commit func(body string)
+	follow func(href string)
 }
 
 func (h *fenceHost) CommitBody(body string) {
 	if h.commit != nil {
 		h.commit(body)
+	}
+}
+
+// FollowLink forwards href to the editor's link path; a no-op until the
+// embed is wired into an editor, and on a nil receiver.
+func (h *fenceHost) FollowLink(href string) {
+	if h != nil && h.follow != nil {
+		h.follow(href)
 	}
 }
 
@@ -138,11 +164,37 @@ func (r *fenceEmbedRenderer) Kind() string { return r.fe.Kind() }
 // behaviour, so a fence widget spans the editor rather than opening at a
 // cramped natural width.
 func (r *fenceEmbedRenderer) Measure() render.Size {
-	sz := r.fe.Measure()
+	var sz render.Size
+	if wa, ok := r.fe.(widthAwareFence); ok && r.maxW > 0 {
+		sz = wa.measureAt(r.maxW)
+	} else {
+		sz = r.fe.Measure()
+	}
 	if r.maxW > 0 {
 		sz.W = r.maxW
 	}
 	return sz
+}
+
+// widthAwareFence is the optional extension of a FenceEmbed whose height
+// depends on the width it is given (a diagram's does): the wrapper asks it for
+// its size at the editor's content width instead of calling Measure, which
+// has no width to offer.
+type widthAwareFence interface {
+	measureAt(maxW int) render.Size
+}
+
+// layoutFence is the optional extension of a FenceEmbed whose widget must be
+// laid out at its place, not only given bounds.
+type layoutFence interface {
+	laysOut() bool
+}
+
+// laysOut reports whether the editor must Layout the embed's widget at its
+// place; see layoutFence.
+func (r *fenceEmbedRenderer) laysOut() bool {
+	lf, ok := r.fe.(layoutFence)
+	return ok && lf.laysOut()
 }
 
 func (r *fenceEmbedRenderer) Paint(layer canvas.Surface, origin render.Point) {

@@ -297,8 +297,33 @@ type RenderCtx struct {
 //
 // **invariant:** every child of DocNode is a block node (IsBlock() == true);
 // DocNode itself has IsBlock() == true and IsLeaf() == false.
+//
+// A DocNode may also hold the document's front-matter Meta (nil when the
+// document has none). Only a flavor with front-matter reading switched on
+// (MarkdownFlavor.FrontMatter) ever sets it.
 type DocNode struct {
 	BaseNode
+	meta *Meta
+}
+
+// Meta returns the document's front matter, or nil when it has none. The
+// returned Meta is the live one: editing it edits the document.
+func (n *DocNode) Meta() *Meta {
+	if n == nil {
+		return nil
+	}
+	return n.meta
+}
+
+// SetMeta installs m as the document's front matter; nil removes it.
+func (n *DocNode) SetMeta(m *Meta) { n.meta = m }
+
+// MetaOf returns the front matter of root when root is a *DocNode, else nil.
+func MetaOf(root Node) *Meta {
+	if d, ok := root.(*DocNode); ok {
+		return d.Meta()
+	}
+	return nil
 }
 
 func NewDocNode() *DocNode {
@@ -350,13 +375,13 @@ func (n *DocNode) Paint(layer canvas.Surface, origin render.Point, ctx *RenderCt
 }
 
 func (n *DocNode) Clone() Node {
-	out := &DocNode{BaseNode: n.cloneBase()}
+	out := &DocNode{BaseNode: n.cloneBase(), meta: n.meta.Clone()}
 	out.kids = cloneChildren(n.kids)
 	return out
 }
 
 func (n *DocNode) CloneFresh() Node {
-	out := &DocNode{BaseNode: n.cloneBaseFresh()}
+	out := &DocNode{BaseNode: n.cloneBaseFresh(), meta: n.meta.Clone()}
 	out.kids = cloneChildrenFresh(n.kids)
 	return out
 }

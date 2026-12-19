@@ -2,6 +2,9 @@
 # stays LF regardless of git's autocrlf setting.
 * text=auto eol=lf
 
+# Parser inputs are kept byte for byte: some are there for their line endings.
+diagram/mermaid/testdata/corpus/** -text
+
 # Git LFS: screenshots, doc images and test goldens.
 # Never put files that go:embed reads (render/fonts/*.ttf, icons/material/assets*)
 # in LFS: Go module downloads do not fetch LFS objects.

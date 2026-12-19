@@ -1,0 +1,26 @@
+{
+ "ok": true,
+ "type": "er",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "entities": [
+  {
+   "name": "DUCK-BILLED_PLATYPUS",
+   "alias": "",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  }
+ ],
+ "relationships": [],
+ "subgraphs": [],
+ "nodes": [
+  {
+   "name": "DUCK-BILLED_PLATYPUS",
+   "isGroup": false,
+   "parentId": null
+  }
+ ],
+ "classes": []
+}

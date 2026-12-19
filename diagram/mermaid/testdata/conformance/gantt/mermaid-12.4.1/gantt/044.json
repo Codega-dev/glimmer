@@ -1,0 +1,45 @@
+{
+ "ok": true,
+ "type": "gantt",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "dateFormat": "YYYY-MM-DD",
+ "axisFormat": "",
+ "tickInterval": null,
+ "todayMarker": "",
+ "excludes": [],
+ "includes": [],
+ "weekday": "sunday",
+ "inclusiveEndDates": false,
+ "topAxis": false,
+ "displayMode": "",
+ "sections": [
+  "Section"
+ ],
+ "links": [],
+ "tasks": [
+  {
+   "id": "__proto__",
+   "name": "A task ",
+   "section": "Section",
+   "active": false,
+   "done": false,
+   "crit": false,
+   "milestone": false,
+   "vert": false,
+   "classes": [],
+   "start": "2024-10-01T00:00:00.000Z",
+   "end": "2024-10-04T00:00:00.000Z",
+   "renderEnd": null,
+   "manualEnd": false
+  }
+ ],
+ "config": {
+  "displayMode": "",
+  "topAxis": false,
+  "numberSectionStyles": 4,
+  "axisFormat": "%Y-%m-%d",
+  "tickInterval": null
+ }
+}

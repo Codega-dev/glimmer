@@ -1,0 +1,13 @@
+{
+ "ok": true,
+ "type": "classDiagram",
+ "direction": "TB",
+ "accTitle": "My Title",
+ "accDescr": "This is my multi\nline description",
+ "classes": [],
+ "relations": [],
+ "notes": [],
+ "interfaces": [],
+ "namespaces": [],
+ "classDefs": []
+}

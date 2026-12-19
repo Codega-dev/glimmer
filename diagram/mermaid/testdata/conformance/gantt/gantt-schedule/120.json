@@ -1,0 +1,62 @@
+{
+ "ok": true,
+ "type": "gantt",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "dateFormat": "HH:mm",
+ "axisFormat": "",
+ "tickInterval": null,
+ "todayMarker": "",
+ "excludes": [
+  "weekends"
+ ],
+ "includes": [],
+ "weekday": "sunday",
+ "inclusiveEndDates": false,
+ "topAxis": false,
+ "displayMode": "",
+ "sections": [
+  "U"
+ ],
+ "links": [],
+ "tasks": [
+  {
+   "id": "a1",
+   "name": "a ",
+   "section": "U",
+   "active": false,
+   "done": false,
+   "crit": false,
+   "milestone": false,
+   "vert": false,
+   "classes": [],
+   "start": "2030-06-15T10:00:00.000Z",
+   "end": "2030-06-15T12:00:00.000Z",
+   "renderEnd": null,
+   "manualEnd": false
+  },
+  {
+   "id": "b1",
+   "name": "b ",
+   "section": "U",
+   "active": false,
+   "done": false,
+   "crit": false,
+   "milestone": false,
+   "vert": false,
+   "classes": [],
+   "start": "2030-06-15T10:00:00.000Z",
+   "end": "2030-06-17T10:00:00.000Z",
+   "renderEnd": "2030-06-16T10:00:00.000Z",
+   "manualEnd": false
+  }
+ ],
+ "config": {
+  "displayMode": "",
+  "topAxis": false,
+  "numberSectionStyles": 4,
+  "axisFormat": "%Y-%m-%d",
+  "tickInterval": null
+ }
+}

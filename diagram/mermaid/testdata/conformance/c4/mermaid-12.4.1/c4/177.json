@@ -1,0 +1,52 @@
+{
+ "ok": true,
+ "type": "c4",
+ "c4Type": "C4Container",
+ "title": "Sprite attribute (not shown by current renderer)",
+ "accTitle": "",
+ "accDescr": "",
+ "shapeInRow": 4,
+ "boundaryInRow": 2,
+ "shapes": [
+  {
+   "alias": "a",
+   "label": "Browser",
+   "typeC4Shape": "container",
+   "descr": "single-page app",
+   "techn": "Tech",
+   "type": null,
+   "sprite": "browser",
+   "tags": null,
+   "link": null,
+   "parentBoundary": "global",
+   "bgColor": null,
+   "fontColor": null,
+   "borderColor": null,
+   "shadowing": null,
+   "shape": null,
+   "legendText": null,
+   "legendSprite": null
+  },
+  {
+   "alias": "b",
+   "label": "Terminal",
+   "typeC4Shape": "container",
+   "descr": "server-side app",
+   "techn": "Tech",
+   "type": null,
+   "sprite": "terminal",
+   "tags": null,
+   "link": null,
+   "parentBoundary": "global",
+   "bgColor": null,
+   "fontColor": null,
+   "borderColor": null,
+   "shadowing": null,
+   "shape": null,
+   "legendText": null,
+   "legendSprite": null
+  }
+ ],
+ "boundaries": [],
+ "rels": []
+}

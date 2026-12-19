@@ -1,0 +1,43 @@
+{
+ "ok": true,
+ "type": "classDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "classes": [
+  {
+   "id": "Object",
+   "generic": "",
+   "label": "Object",
+   "text": "Object",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [
+    {
+     "type": "method",
+     "id": "getObjects",
+     "visibility": "",
+     "parameters": "",
+     "returnType": "Object[]",
+     "classifier": "",
+     "display": "getObjects() : Object[]",
+     "css": ""
+    }
+   ],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  }
+ ],
+ "relations": [],
+ "notes": [],
+ "interfaces": [],
+ "namespaces": [],
+ "classDefs": []
+}

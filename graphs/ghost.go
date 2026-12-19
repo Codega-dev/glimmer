@@ -57,6 +57,9 @@ func (g *Graph) hiddenEndpoints(e *GraphEdge) (fromHidden, toHidden bool) {
 // pill. A hidden subgraph with no visible edges stays fully invisible.
 func (g *Graph) hasVisibleIncidentEdge(id string) bool {
 	for _, e := range g.edges {
+		if e.Hidden {
+			continue
+		}
 		fromH, toH := g.hiddenEndpoints(e)
 		if !fromH && !toH {
 			continue
@@ -145,10 +148,7 @@ func (g *Graph) drawGhostStub(s canvas.Surface, e *GraphEdge, avoidRoutes map[st
 	if !fromH && !toH {
 		return
 	}
-	col := defaultCol
-	if e.Color != nil {
-		col = *e.Color
-	}
+	col, arrowCol := edgeInks(e, defaultCol, arrowCol)
 	w := defaultWidth
 	if e.Width > 0 {
 		w = e.Width

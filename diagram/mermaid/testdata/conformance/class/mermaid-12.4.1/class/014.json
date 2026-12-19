@@ -1,0 +1,153 @@
+{
+ "ok": true,
+ "type": "classDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "classes": [
+  {
+   "id": "classA",
+   "generic": "",
+   "label": "classA",
+   "text": "classA",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  },
+  {
+   "id": "classB",
+   "generic": "",
+   "label": "classB",
+   "text": "classB",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  },
+  {
+   "id": "classC",
+   "generic": "",
+   "label": "classC",
+   "text": "classC",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  },
+  {
+   "id": "classD",
+   "generic": "",
+   "label": "classD",
+   "text": "classD",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  },
+  {
+   "id": "classE",
+   "generic": "",
+   "label": "classE",
+   "text": "classE",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  },
+  {
+   "id": "classF",
+   "generic": "",
+   "label": "classF",
+   "text": "classF",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  }
+ ],
+ "relations": [
+  {
+   "id1": "classA",
+   "id2": "classB",
+   "title1": "none",
+   "title2": "none",
+   "title": "implements",
+   "type1": 1,
+   "type2": "none",
+   "line": 0
+  },
+  {
+   "id1": "classC",
+   "id2": "classD",
+   "title1": "none",
+   "title2": "none",
+   "title": "composition",
+   "type1": 2,
+   "type2": "none",
+   "line": 0
+  },
+  {
+   "id1": "classE",
+   "id2": "classF",
+   "title1": "none",
+   "title2": "none",
+   "title": "aggregation",
+   "type1": 0,
+   "type2": "none",
+   "line": 0
+  }
+ ],
+ "notes": [],
+ "interfaces": [],
+ "namespaces": [],
+ "classDefs": []
+}

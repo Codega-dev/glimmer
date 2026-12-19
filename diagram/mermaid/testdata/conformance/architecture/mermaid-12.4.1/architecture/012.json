@@ -1,0 +1,26 @@
+{
+ "ok": true,
+ "type": "architecture",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "Accessibility Description",
+ "groups": [],
+ "services": [],
+ "junctions": [],
+ "edges": [],
+ "hints": [],
+ "adj": [],
+ "maps": [],
+ "groupAlignments": [],
+ "config": {
+  "iconSize": 80,
+  "padding": 40,
+  "fontSize": 16,
+  "randomize": false,
+  "nodeSeparation": 75,
+  "idealEdgeLengthMultiplier": 1.5,
+  "edgeElasticity": 0.45,
+  "numIter": 2500,
+  "seed": 1
+ }
+}

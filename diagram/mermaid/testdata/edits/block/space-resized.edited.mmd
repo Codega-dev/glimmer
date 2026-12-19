@@ -1,0 +1,18 @@
+block-beta
+  columns 3
+  A["Alpha"] B["Beta"]:2
+  C D(("Dee")) E
+  space:3 F
+  block:grp["Group"]:3
+    columns 2
+    G H:2
+    block
+      I J
+    end
+  end
+  A --> D
+  B -- "text" --> C
+  classDef hot fill:#f96,stroke:#333
+  class A hot
+  class B,C hot
+  style D fill:#bbf,stroke:#f66

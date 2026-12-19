@@ -1,0 +1,67 @@
+{
+ "ok": true,
+ "type": "er",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "entities": [
+  {
+   "name": "p",
+   "alias": "Person",
+   "attributes": [
+    {
+     "type": "string",
+     "name": "firstName",
+     "keys": [],
+     "comment": ""
+    },
+    {
+     "type": "string",
+     "name": "lastName",
+     "keys": [],
+     "comment": ""
+    }
+   ],
+   "classes": [],
+   "styles": []
+  },
+  {
+   "name": "a",
+   "alias": "Customer Account",
+   "attributes": [
+    {
+     "type": "string",
+     "name": "email",
+     "keys": [],
+     "comment": ""
+    }
+   ],
+   "classes": [],
+   "styles": []
+  }
+ ],
+ "relationships": [
+  {
+   "a": "p",
+   "role": "has",
+   "b": "a",
+   "cardA": "ZERO_OR_ONE",
+   "cardB": "ONLY_ONE",
+   "relType": "IDENTIFYING"
+  }
+ ],
+ "subgraphs": [],
+ "nodes": [
+  {
+   "name": "p",
+   "isGroup": false,
+   "parentId": null
+  },
+  {
+   "name": "a",
+   "isGroup": false,
+   "parentId": null
+  }
+ ],
+ "classes": []
+}

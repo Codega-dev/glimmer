@@ -1,0 +1,37 @@
+{
+ "ok": true,
+ "type": "block",
+ "columns": -1,
+ "blocks": [
+  {
+   "id": "mc",
+   "type": "square",
+   "label": "Memcache",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [
+    "black"
+   ],
+   "styles": [],
+   "children": []
+  }
+ ],
+ "hidden": [],
+ "edges": [],
+ "classes": [
+  {
+   "id": "black",
+   "styles": [
+    "color:#ffffff",
+    "fill:#000000"
+   ],
+   "textStyles": [
+    "fill:#ffffff"
+   ]
+  }
+ ],
+ "config": {
+  "padding": 8
+ }
+}

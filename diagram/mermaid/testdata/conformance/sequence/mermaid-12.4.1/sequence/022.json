@@ -1,0 +1,34 @@
+{
+ "ok": true,
+ "type": "sequence",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "actors": [
+  {
+   "id": "John",
+   "name": "John",
+   "description": "John",
+   "wrap": false,
+   "type": "participant",
+   "box": null,
+   "links": {},
+   "properties": {}
+  }
+ ],
+ "boxes": [],
+ "messages": [
+  {
+   "type": 2,
+   "from": "John",
+   "to": "John",
+   "message": "Text in note",
+   "wrap": false,
+   "activate": null,
+   "placement": 1,
+   "central": null
+  }
+ ],
+ "created": [],
+ "destroyed": []
+}

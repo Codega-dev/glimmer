@@ -167,12 +167,7 @@ func worldStraightRoute(g *Graph, e *GraphEdge) []pointF {
 	if a == nil || b == nil {
 		return nil
 	}
-	aw, ah := nodeSize(a)
-	bw, bh := nodeSize(b)
-	return straightPath(
-		render.Rect{X: a.X, Y: a.Y, W: aw, H: ah},
-		render.Rect{X: b.X, Y: b.Y, W: bw, H: bh},
-	)
+	return straightPath(g.endpointRect(a), g.endpointRect(b))
 }
 
 // waypointInsertIndex returns the waypoint-list position for a click at pt
@@ -304,7 +299,7 @@ func (g *Graph) startWaypointDrag(edgeID string, idx int, ev *core.MouseEvent) {
 // publishing nodeActivated — so no hit-test scoping beyond the handles is
 // needed.
 func (g *Graph) handleGraphDoubleClick(ev *core.MouseEvent) {
-	if ev.Handled || ev.Button != core.MouseButtonLeft || !g.WaypointsEditable {
+	if ev.Handled || ev.Button != core.MouseButtonLeft || !g.WaypointsEditable || g.ReadOnly {
 		return
 	}
 	if edgeID, idx, ok := g.waypointHandleAt(ev.Pos); ok {
@@ -318,6 +313,9 @@ func (g *Graph) handleGraphDoubleClick(ev *core.MouseEvent) {
 // so handles sit above every edge halo. Handles are user artifacts (few
 // by construction); the per-point WorldToScreen walk is negligible.
 func (g *Graph) drawWaypointHandles(s canvas.Surface) {
+	if g.ReadOnly {
+		return
+	}
 	any := false
 	for _, e := range g.edges {
 		if len(e.Waypoints) > 0 {

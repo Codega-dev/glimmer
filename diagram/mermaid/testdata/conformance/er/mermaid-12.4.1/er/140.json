@@ -1,0 +1,125 @@
+{
+ "ok": true,
+ "type": "er",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "entities": [
+  {
+   "name": "CUSTOMER",
+   "alias": "",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  },
+  {
+   "name": "1",
+   "alias": "",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  },
+  {
+   "name": "u",
+   "alias": "",
+   "attributes": [
+    {
+     "type": "string",
+     "name": "name",
+     "keys": [],
+     "comment": ""
+    },
+    {
+     "type": "int",
+     "name": "quantity",
+     "keys": [],
+     "comment": ""
+    }
+   ],
+   "classes": [],
+   "styles": []
+  },
+  {
+   "name": "2.5",
+   "alias": "",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  },
+  {
+   "name": "ORDER",
+   "alias": "",
+   "attributes": [
+    {
+     "type": "int",
+     "name": "id",
+     "keys": [],
+     "comment": ""
+    },
+    {
+     "type": "date",
+     "name": "created",
+     "keys": [],
+     "comment": ""
+    }
+   ],
+   "classes": [],
+   "styles": []
+  }
+ ],
+ "relationships": [
+  {
+   "a": "CUSTOMER",
+   "role": "places",
+   "b": "1",
+   "cardA": "ZERO_OR_MORE",
+   "cardB": "ONLY_ONE",
+   "relType": "IDENTIFYING"
+  },
+  {
+   "a": "1",
+   "role": "contains",
+   "b": "u",
+   "cardA": "ONE_OR_MORE",
+   "cardB": "ONLY_ONE",
+   "relType": "IDENTIFYING"
+  },
+  {
+   "a": "2.5",
+   "role": "processes",
+   "b": "ORDER",
+   "cardA": "ONLY_ONE",
+   "cardB": "ONLY_ONE",
+   "relType": "IDENTIFYING"
+  }
+ ],
+ "subgraphs": [],
+ "nodes": [
+  {
+   "name": "CUSTOMER",
+   "isGroup": false,
+   "parentId": null
+  },
+  {
+   "name": "1",
+   "isGroup": false,
+   "parentId": null
+  },
+  {
+   "name": "u",
+   "isGroup": false,
+   "parentId": null
+  },
+  {
+   "name": "2.5",
+   "isGroup": false,
+   "parentId": null
+  },
+  {
+   "name": "ORDER",
+   "isGroup": false,
+   "parentId": null
+  }
+ ],
+ "classes": []
+}

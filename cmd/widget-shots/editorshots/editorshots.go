@@ -80,7 +80,7 @@ func tableIn(e *editors.Editor) *inputs.Tree {
 
 // All returns every Editor shot in stable order.
 func All() []Shot {
-	return []Shot{
+	return append([]Shot{
 		shotPlainText(),
 		shotMarkdownBody(),
 		shotH1Heading(),
@@ -107,7 +107,7 @@ func All() []Shot {
 		shotBlockSpacing(),
 		shotViewOnlyVsEdit(),
 		shotLinkDialog(),
-	}
+	}, append(metaPanelShots(), diagnosticsPillShots()...)...)
 }
 
 // shotViewOnlyVsEdit contrasts the editor's two chrome variants, both read-only

@@ -1,0 +1,42 @@
+{
+ "ok": true,
+ "type": "stateDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "nodes": [
+  {
+   "id": "State1",
+   "label": "State1",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": null,
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "State1----note-0",
+   "label": "Line1<br>Line2<br>Line3<br>Line4<br>Line5",
+   "description": [],
+   "shape": "note",
+   "isGroup": false,
+   "parentId": "State1----parent",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": "right of"
+  }
+ ],
+ "edges": [
+  {
+   "start": "State1",
+   "end": "State1----note-0",
+   "label": "",
+   "note": true
+  }
+ ],
+ "classes": []
+}

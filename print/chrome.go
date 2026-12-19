@@ -33,6 +33,10 @@ type Options struct {
 	Header Chrome
 	// Footer draws at the bottom of the content rect on every sheet.
 	Footer Chrome
+	// Info is the document metadata (title, author, subject, keywords) a PDF
+	// writer records. The zero value writes none, leaving the file byte for
+	// byte as before.
+	Info canvas.PDFInfo
 }
 
 // RenderDocument runs the full print pipeline with per-sheet chrome:
@@ -53,6 +57,7 @@ func RenderDocument(root core.Widget, spec PageSpec, opts Options) Rendered {
 		return out
 	}
 	defer plan.restore()
+	out.Info = opts.Info
 	bg := theme.Active().Tokens.SurfaceDim
 	for i, pg := range plan.pages {
 		ctx := PageContext{Page: i + 1, Total: len(plan.pages), ContentW: spec.ContentW()}

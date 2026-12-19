@@ -60,6 +60,36 @@ paste via `PushGroup`). Typing-run coalescing stops at boundaries
 inverse through the `OpLog` so peers replay it. Depth is per author so a
 high-volume typist can't evict a quiet collaborator's history.
 
+### Metadata ops
+
+A document's front matter (the YAML block at the top of a markdown file) is
+edited by two ops addressed at the document root: `OpSetMeta` changes one
+top-level key, and `OpSetMetaBlock` replaces or removes the whole block (a YAML
+view edit, "add settings", "remove settings"). Each carries the exact text to
+install, so every replica writes the same bytes, and each captures the prior
+segment or block text as its inverse, so Ctrl+Z restores the bytes exactly,
+including a removed key (back at its old position) and a removed block.
+
+- **Per-key grouping.** A run of edits to the same key by one author folds into
+  one undo step, like a typing run. A removal, an edit to another key, or any
+  body edit starts a new step.
+- **Collaboration.** Same-key edits are last-writer-wins by `(LTS, Author)`;
+  edits to different keys both survive; a block op outranks key ops with a lower
+  stamp and is outranked by those with a higher one. Undo is an ordinary op, so
+  peers replay it.
+- **Older peers.** The codec version is unchanged. A peer built before the
+  metadata ops fails to decode them with `ErrUnknownOpType`, so a transport sees
+  the loss instead of silently dropping the edit.
+- **Events.** `Editor.SubscribeMetaChanged` fires once per change (local,
+  remote, undo, redo) and on `Reload` and `SetSource`.
+
+### Grouped edits
+
+A gesture made of several ops is one undo entry. `Editor.RemoveLinks` is an
+example: it sets `linkURL` and `linkTitle` to empty on every matching run, and
+rewrites each affected table's grid, under one group, so one Ctrl+Z restores
+every link.
+
 ## Widget-local histories and bubbling
 
 Small interactive widgets keep their own `History` over the same

@@ -1,0 +1,31 @@
+{
+ "ok": true,
+ "type": "sankey",
+ "accTitle": "",
+ "accDescr": "",
+ "nodes": [
+  "__proto__",
+  "A"
+ ],
+ "links": [
+  {
+   "source": "__proto__",
+   "target": "A",
+   "value": 0.597
+  },
+  {
+   "source": "A",
+   "target": "__proto__",
+   "value": 0.403
+  }
+ ],
+ "config": {
+  "showValues": true,
+  "linkColor": "gradient",
+  "nodeAlignment": "justify",
+  "prefix": "",
+  "suffix": "",
+  "labelStyle": "legacy",
+  "nodeColors": null
+ }
+}

@@ -69,6 +69,8 @@ This knowledge base is organized in three tiers. If you're new, read them in ord
   and the on-disk widget format.
 - **[GLFM](glfm.md)** — the document text format every surface reads and writes:
   the canonical writer, fence embeds, and the shape of search results.
+- **[Diagrams](diagrams/index.md)** — the format-neutral diagram model, the
+  source map that makes writing lossless, and the codec contract.
 - **[Navigation](navigation.md)** — every widget's URL: the grammar, the
   router, the `Revealer` walk, and browser history.
 - **[Testing & conformance](testing-and-conformance.md)** — the test layers and the

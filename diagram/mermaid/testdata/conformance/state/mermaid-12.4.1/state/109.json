@@ -1,0 +1,72 @@
+{
+ "ok": true,
+ "type": "stateDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "nodes": [
+  {
+   "id": "Outer",
+   "label": "Outer",
+   "description": [],
+   "shape": "roundedWithTitle",
+   "isGroup": true,
+   "parentId": null,
+   "dir": "TB",
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Outer_start",
+   "label": "Outer_start",
+   "description": [],
+   "shape": "stateStart",
+   "isGroup": false,
+   "parentId": "Outer",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Inner",
+   "label": "Inner",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": "Outer",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Done",
+   "label": "Done",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": "Outer",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  }
+ ],
+ "edges": [
+  {
+   "start": "Outer_start",
+   "end": "Inner",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "Inner",
+   "end": "Done",
+   "label": "",
+   "note": false
+  }
+ ],
+ "classes": []
+}

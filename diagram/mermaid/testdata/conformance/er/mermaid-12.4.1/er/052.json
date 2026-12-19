@@ -1,0 +1,43 @@
+{
+ "ok": true,
+ "type": "er",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "entities": [
+  {
+   "name": "BOOK",
+   "alias": "",
+   "attributes": [
+    {
+     "type": "string[]",
+     "name": "readers",
+     "keys": [
+      "FK"
+     ],
+     "comment": "comment"
+    },
+    {
+     "type": "string[]",
+     "name": "authors",
+     "keys": [
+      "FK"
+     ],
+     "comment": ""
+    }
+   ],
+   "classes": [],
+   "styles": []
+  }
+ ],
+ "relationships": [],
+ "subgraphs": [],
+ "nodes": [
+  {
+   "name": "BOOK",
+   "isGroup": false,
+   "parentId": null
+  }
+ ],
+ "classes": []
+}

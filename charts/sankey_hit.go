@@ -13,6 +13,9 @@ func sankeyPlacedFor(s series, g geom) (sankeyPlaced, bool) {
 	if s.sankey == nil || len(s.sankey.nodes) == 0 {
 		return sankeyPlaced{}, false
 	}
+	if s.sankey.general {
+		return sankeyGeneralPlacedFor(s, g)
+	}
 	lyr := s.layer
 	if !flowHasDwell(s) {
 		lyr.ShowDwell = false

@@ -1,0 +1,113 @@
+{
+ "ok": true,
+ "type": "block",
+ "columns": 1,
+ "blocks": [
+  {
+   "id": "shapes",
+   "type": "composite",
+   "label": "",
+   "span": 1,
+   "columns": 4,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": [
+    {
+     "id": "sq",
+     "type": "square",
+     "label": "Square",
+     "span": 1,
+     "columns": null,
+     "directions": null,
+     "classes": [],
+     "styles": [],
+     "children": []
+    },
+    {
+     "id": "rn",
+     "type": "circle",
+     "label": "Circle",
+     "span": 1,
+     "columns": null,
+     "directions": null,
+     "classes": [],
+     "styles": [],
+     "children": []
+    },
+    {
+     "id": "di",
+     "type": "diamond",
+     "label": "Diamond",
+     "span": 1,
+     "columns": null,
+     "directions": null,
+     "classes": [],
+     "styles": [],
+     "children": []
+    },
+    {
+     "id": "hx",
+     "type": "hexagon",
+     "label": "Hexagon",
+     "span": 1,
+     "columns": null,
+     "directions": null,
+     "classes": [],
+     "styles": [],
+     "children": []
+    },
+    {
+     "id": "st",
+     "type": "stadium",
+     "label": "Stadium",
+     "span": 1,
+     "columns": null,
+     "directions": null,
+     "classes": [],
+     "styles": [],
+     "children": []
+    },
+    {
+     "id": "sr",
+     "type": "subroutine",
+     "label": "Subroutine",
+     "span": 1,
+     "columns": null,
+     "directions": null,
+     "classes": [],
+     "styles": [],
+     "children": []
+    },
+    {
+     "id": "lr",
+     "type": "lean_right",
+     "label": "Lean",
+     "span": 1,
+     "columns": null,
+     "directions": null,
+     "classes": [],
+     "styles": [],
+     "children": []
+    },
+    {
+     "id": "tr",
+     "type": "trapezoid",
+     "label": "Trapezoid",
+     "span": 1,
+     "columns": null,
+     "directions": null,
+     "classes": [],
+     "styles": [],
+     "children": []
+    }
+   ]
+  }
+ ],
+ "hidden": [],
+ "edges": [],
+ "classes": [],
+ "config": {
+  "padding": 8
+ }
+}

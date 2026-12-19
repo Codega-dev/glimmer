@@ -1,0 +1,92 @@
+{
+ "ok": true,
+ "type": "architecture",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "groups": [],
+ "services": [
+  {
+   "id": "a",
+   "icon": null,
+   "iconText": null,
+   "title": null,
+   "in": null
+  },
+  {
+   "id": "b",
+   "icon": null,
+   "iconText": null,
+   "title": null,
+   "in": null
+  },
+  {
+   "id": "c",
+   "icon": null,
+   "iconText": null,
+   "title": null,
+   "in": null
+  }
+ ],
+ "junctions": [],
+ "edges": [],
+ "hints": [
+  {
+   "direction": "row",
+   "members": [
+    "a",
+    "b",
+    "c"
+   ]
+  }
+ ],
+ "adj": [
+  [
+   "a",
+   []
+  ],
+  [
+   "b",
+   []
+  ],
+  [
+   "c",
+   []
+  ]
+ ],
+ "maps": [
+  [
+   [
+    "a",
+    0,
+    0
+   ]
+  ],
+  [
+   [
+    "b",
+    0,
+    0
+   ]
+  ],
+  [
+   [
+    "c",
+    0,
+    0
+   ]
+  ]
+ ],
+ "groupAlignments": [],
+ "config": {
+  "iconSize": 80,
+  "padding": 40,
+  "fontSize": 16,
+  "randomize": false,
+  "nodeSeparation": 75,
+  "idealEdgeLengthMultiplier": 1.5,
+  "edgeElasticity": 0.45,
+  "numIter": 2500,
+  "seed": 1
+ }
+}

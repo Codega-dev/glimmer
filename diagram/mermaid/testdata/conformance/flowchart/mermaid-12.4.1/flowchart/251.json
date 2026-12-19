@@ -1,0 +1,27 @@
+{
+ "ok": true,
+ "type": "flowchart-v2",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "vertices": [],
+ "subgraphVertices": [],
+ "edges": [],
+ "subgraphs": [],
+ "classes": [
+  {
+   "id": "firstClass",
+   "styles": [
+    "background:#bbb",
+    "border:1px solid red"
+   ]
+  },
+  {
+   "id": "secondClass",
+   "styles": [
+    "background:#bbb",
+    "border:1px solid red"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,38 @@
+{
+ "ok": true,
+ "type": "sankey",
+ "accTitle": "",
+ "accDescr": "",
+ "nodes": [
+  "Electricity grid",
+  "Over generation / exports",
+  "Heating and cooling - homes",
+  "H2 conversion"
+ ],
+ "links": [
+  {
+   "source": "Electricity grid",
+   "target": "Over generation / exports",
+   "value": 104.453
+  },
+  {
+   "source": "Electricity grid",
+   "target": "Heating and cooling - homes",
+   "value": 113.726
+  },
+  {
+   "source": "Electricity grid",
+   "target": "H2 conversion",
+   "value": 27.14
+  }
+ ],
+ "config": {
+  "showValues": true,
+  "linkColor": "gradient",
+  "nodeAlignment": "justify",
+  "prefix": "",
+  "suffix": "",
+  "labelStyle": "legacy",
+  "nodeColors": null
+ }
+}

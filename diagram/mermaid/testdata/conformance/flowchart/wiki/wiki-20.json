@@ -1,0 +1,279 @@
+{
+ "ok": true,
+ "type": "flowchart-v2",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "vertices": [
+  {
+   "id": "bizovumev",
+   "text": "bizovumev",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "da.sakiwigurab",
+   "text": "da.sakiwigurab",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "Vikebakigap",
+   "text": "Vikebakigap",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "da.sakiwigurab1",
+   "text": "da.sakiwigurab",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "sepifimifalutujuj",
+   "text": "sepifimifalutujuj",
+   "type": null,
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "zogutunogekopadipur",
+   "text": "zogutunogekopadipur",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "Tiwazugosi",
+   "text": "Tiwazugosi",
+   "type": null,
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "jagudubirugolamaruf",
+   "text": "jagudubirugolamaruf",
+   "type": null,
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "Pepasozejan.Galuf",
+   "text": "Pepasozejan.Galuf",
+   "type": "square",
+   "styles": [],
+   "classes": [
+    "clickable"
+   ],
+   "link": ".#section-10",
+   "linkTarget": "_self",
+   "tooltip": "Ho zo Jil Ludu Luva"
+  },
+  {
+   "id": "newe",
+   "text": "Ho Fe",
+   "type": "round",
+   "styles": [],
+   "classes": [
+    "clickable"
+   ],
+   "link": ".#section-12",
+   "linkTarget": "_self",
+   "tooltip": "Ho kigi zo ouhuleji"
+  }
+ ],
+ "subgraphVertices": [
+  {
+   "id": "Mupegoh",
+   "text": "Mupegoh",
+   "type": null,
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "Pepasozejan",
+   "text": "Pepasozejan",
+   "type": null,
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  }
+ ],
+ "edges": [
+  {
+   "start": "bizovumev",
+   "end": "da.sakiwigurab",
+   "text": "Butev gih kibi",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "da.sakiwigurab",
+   "end": "Vikebakigap",
+   "text": "Wusedu state zo ouhuleji",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "Vikebakigap",
+   "end": "da.sakiwigurab1",
+   "text": "Butev Kibi",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "da.sakiwigurab1",
+   "end": "sepifimifalutujuj",
+   "text": "Soweduke DIFIS",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "sepifimifalutujuj",
+   "end": "zogutunogekopadipur",
+   "text": "Rutadow kibi \\n viw tawajale ouhuleji",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "zogutunogekopadipur",
+   "end": "Tiwazugosi",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "zogutunogekopadipur",
+   "end": "jagudubirugolamaruf",
+   "text": "danole",
+   "type": "arrow_point",
+   "stroke": "dotted",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "Mupegoh",
+   "end": "Pepasozejan",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  }
+ ],
+ "subgraphs": [
+  {
+   "id": "Mupegoh",
+   "title": "Mupegoh",
+   "nodes": [
+    "Vikebakigap",
+    "da.sakiwigurab",
+    "bizovumev",
+    "da.sakiwigurab1",
+    "sepifimifalutujuj",
+    "zogutunogekopadipur",
+    "Tiwazugosi",
+    "jagudubirugolamaruf"
+   ],
+   "dir": null,
+   "classes": []
+  },
+  {
+   "id": "Pepasozejan",
+   "title": "Pepasozejan",
+   "nodes": [
+    "Pepasozejan.Galuf"
+   ],
+   "dir": null,
+   "classes": []
+  },
+  {
+   "id": "kudanafomu",
+   "title": "kudanafomu",
+   "nodes": [
+    "newe"
+   ],
+   "dir": null,
+   "classes": []
+  }
+ ],
+ "classes": [
+  {
+   "id": "clickable",
+   "styles": [
+    "fill:blue",
+    "stroke:#333",
+    "stroke-width:4px"
+   ]
+  }
+ ]
+}

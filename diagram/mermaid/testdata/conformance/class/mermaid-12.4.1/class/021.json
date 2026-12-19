@@ -1,0 +1,173 @@
+{
+ "ok": true,
+ "type": "classDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "classes": [
+  {
+   "id": "UserService",
+   "generic": "",
+   "label": "UserService",
+   "text": "UserService",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [
+    {
+     "type": "method",
+     "id": "login",
+     "visibility": "+",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "+login()",
+     "css": ""
+    },
+    {
+     "type": "method",
+     "id": "logout",
+     "visibility": "+",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "+logout()",
+     "css": ""
+    }
+   ],
+   "parent": "Platform.Auth",
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  },
+  {
+   "id": "Repository",
+   "generic": "",
+   "label": "Repository",
+   "text": "Repository",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [
+    {
+     "type": "method",
+     "id": "find",
+     "visibility": "+",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "+find()",
+     "css": ""
+    },
+    {
+     "type": "method",
+     "id": "save",
+     "visibility": "+",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "+save()",
+     "css": ""
+    }
+   ],
+   "parent": "Platform.Data",
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  },
+  {
+   "id": "Gateway",
+   "generic": "",
+   "label": "Gateway",
+   "text": "Gateway",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [
+    {
+     "type": "method",
+     "id": "route",
+     "visibility": "+",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "+route()",
+     "css": ""
+    }
+   ],
+   "parent": "Platform",
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  }
+ ],
+ "relations": [
+  {
+   "id1": "Gateway",
+   "id2": "UserService",
+   "title1": "none",
+   "title2": "none",
+   "title": "delegates",
+   "type1": "none",
+   "type2": 3,
+   "line": 0
+  },
+  {
+   "id1": "Gateway",
+   "id2": "Repository",
+   "title1": "none",
+   "title2": "none",
+   "title": "delegates",
+   "type1": "none",
+   "type2": 3,
+   "line": 0
+  }
+ ],
+ "notes": [],
+ "interfaces": [],
+ "namespaces": [
+  {
+   "id": "Platform",
+   "label": "Platform",
+   "parent": null,
+   "explicit": true,
+   "classes": [
+    "Gateway"
+   ],
+   "notes": []
+  },
+  {
+   "id": "Platform.Auth",
+   "label": "Auth",
+   "parent": "Platform",
+   "explicit": true,
+   "classes": [
+    "UserService"
+   ],
+   "notes": []
+  },
+  {
+   "id": "Platform.Data",
+   "label": "Data",
+   "parent": "Platform",
+   "explicit": true,
+   "classes": [
+    "Repository"
+   ],
+   "notes": []
+  }
+ ],
+ "classDefs": []
+}

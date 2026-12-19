@@ -1,0 +1,87 @@
+{
+ "ok": true,
+ "type": "er",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "entities": [
+  {
+   "name": "CUSTOMER",
+   "alias": "",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  },
+  {
+   "name": "ORDER",
+   "alias": "",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  },
+  {
+   "name": "LINE-ITEM",
+   "alias": "",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  },
+  {
+   "name": "DELIVERY-ADDRESS",
+   "alias": "",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  }
+ ],
+ "relationships": [
+  {
+   "a": "CUSTOMER",
+   "role": "places",
+   "b": "ORDER",
+   "cardA": "ZERO_OR_MORE",
+   "cardB": "ONLY_ONE",
+   "relType": "IDENTIFYING"
+  },
+  {
+   "a": "ORDER",
+   "role": "contains",
+   "b": "LINE-ITEM",
+   "cardA": "ONE_OR_MORE",
+   "cardB": "ONLY_ONE",
+   "relType": "IDENTIFYING"
+  },
+  {
+   "a": "CUSTOMER",
+   "role": "uses",
+   "b": "DELIVERY-ADDRESS",
+   "cardA": "ONE_OR_MORE",
+   "cardB": "ONE_OR_MORE",
+   "relType": "NON_IDENTIFYING"
+  }
+ ],
+ "subgraphs": [],
+ "nodes": [
+  {
+   "name": "CUSTOMER",
+   "isGroup": false,
+   "parentId": null
+  },
+  {
+   "name": "ORDER",
+   "isGroup": false,
+   "parentId": null
+  },
+  {
+   "name": "LINE-ITEM",
+   "isGroup": false,
+   "parentId": null
+  },
+  {
+   "name": "DELIVERY-ADDRESS",
+   "isGroup": false,
+   "parentId": null
+  }
+ ],
+ "classes": []
+}

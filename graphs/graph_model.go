@@ -325,6 +325,7 @@ func (g *Graph) virtualChromeBounds(parentID string, exclude map[string]bool) (r
 	if n.FixedChrome {
 		return chrome, true
 	}
+	chrome.X, chrome.W = chrome.X-n.HeaderX, chrome.W+n.HeaderX
 	hasKids := false
 	for _, did := range g.allDescendants(parentID) {
 		if exclude[did] {

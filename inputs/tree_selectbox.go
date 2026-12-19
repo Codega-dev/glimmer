@@ -103,6 +103,9 @@ func (tt *Tree) handleHover(ev *core.HoverEvent) {
 	if ev.Entered || tt.Bounds().ContainsPoint(ev.Pos) {
 		return
 	}
+	if tt.RowPointer != nil {
+		core.SetCursorShape(core.CursorShapeDefault)
+	}
 	if tt.hot == nil && tt.hotHeaderCol < 0 && !tt.hotHeader {
 		return
 	}

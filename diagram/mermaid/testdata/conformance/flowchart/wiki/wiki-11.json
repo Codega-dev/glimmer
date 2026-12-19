@@ -1,0 +1,103 @@
+{
+ "ok": true,
+ "type": "flowchart-v2",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "vertices": [
+  {
+   "id": "nusek",
+   "text": "nusek",
+   "type": "round",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "wononoda",
+   "text": "Vo sej zofa pu Dejutetu?",
+   "type": "hexagon",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "tet",
+   "text": "I zofa fabi bio!",
+   "type": "round",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "nus",
+   "text": "Niw jif sej mepivif huji fipa?",
+   "type": "round",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  }
+ ],
+ "subgraphVertices": [],
+ "edges": [
+  {
+   "start": "nusek",
+   "end": "wononoda",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "wononoda",
+   "end": "tet",
+   "text": "zeb",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "wononoda",
+   "end": "nus",
+   "text": "w",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 2,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  }
+ ],
+ "subgraphs": [
+  {
+   "id": "subGraph0",
+   "title": "hutohataj lidujes",
+   "nodes": [
+    "wononoda",
+    "nusek",
+    "tet",
+    "nus"
+   ],
+   "dir": null,
+   "classes": []
+  }
+ ],
+ "classes": []
+}

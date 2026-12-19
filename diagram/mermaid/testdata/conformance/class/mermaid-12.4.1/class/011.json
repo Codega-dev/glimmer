@@ -1,0 +1,114 @@
+{
+ "ok": true,
+ "type": "classDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "classes": [
+  {
+   "id": "Square",
+   "generic": "Shape",
+   "label": "Square",
+   "text": "Square&lt;Shape&gt;",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [
+    {
+     "type": "attribute",
+     "id": "int id",
+     "visibility": "",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "int id",
+     "css": ""
+    },
+    {
+     "type": "attribute",
+     "id": "List~int~ position",
+     "visibility": "",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "List<int> position",
+     "css": ""
+    },
+    {
+     "type": "attribute",
+     "id": "List~string~ messages",
+     "visibility": "-",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "-List<string> messages",
+     "css": ""
+    }
+   ],
+   "methods": [
+    {
+     "type": "method",
+     "id": "setPoints",
+     "visibility": "",
+     "parameters": "List~int~ points",
+     "returnType": "",
+     "classifier": "",
+     "display": "setPoints(List<int> points)",
+     "css": ""
+    },
+    {
+     "type": "method",
+     "id": "getPoints",
+     "visibility": "",
+     "parameters": "",
+     "returnType": "List~int~",
+     "classifier": "",
+     "display": "getPoints() : List<int>",
+     "css": ""
+    },
+    {
+     "type": "method",
+     "id": "setMessages",
+     "visibility": "+",
+     "parameters": "List~string~ messages",
+     "returnType": "",
+     "classifier": "",
+     "display": "+setMessages(List<string> messages)",
+     "css": ""
+    },
+    {
+     "type": "method",
+     "id": "getMessages",
+     "visibility": "+",
+     "parameters": "",
+     "returnType": "List~string~",
+     "classifier": "",
+     "display": "+getMessages() : List<string>",
+     "css": ""
+    },
+    {
+     "type": "method",
+     "id": "getDistanceMatrix",
+     "visibility": "+",
+     "parameters": "",
+     "returnType": "List~List~int~~",
+     "classifier": "",
+     "display": "+getDistanceMatrix() : List<List<int>>",
+     "css": ""
+    }
+   ],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  }
+ ],
+ "relations": [],
+ "notes": [],
+ "interfaces": [],
+ "namespaces": [],
+ "classDefs": []
+}

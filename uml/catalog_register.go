@@ -23,6 +23,12 @@ func init() {
 				Get: func(w core.Widget) any { return w.(*Diagram).ShowGrid },
 				Set: func(w core.Widget, v any) { w.(*Diagram).ShowGrid = v.(bool) },
 			},
+			{
+				Name: "ReadOnly", Label: "Read only", Type: catalog.FieldBool, Default: false,
+				Doc: "A figure: fits the width it is given, shows every method, and has no add button, drop target, selection, drag or wheel zoom; the page scrolls over it.",
+				Get: func(w core.Widget) any { return w.(*Diagram).ReadOnly },
+				Set: func(w core.Widget, v any) { w.(*Diagram).SetReadOnly(v.(bool)) },
+			},
 		},
 		// GridSpacing and EdgeLabelsOnHover live on the Graph the diagram wraps;
 		// the specs reach it through Graph() so a variant can pin them.

@@ -1,0 +1,24 @@
+stateDiagram-v2
+    Direction LR
+    [*] --> Bome
+    State "Wo Ludu Lahezad" as Kopobu {
+        Bidu_kopobu : Bidu (wo ludu)
+        Bome --> Bidu_kopobu
+        HU_Wusedu : HU Wusedu
+        Bidu_kopobu --> HU_Wusedu
+        HU_Wusedu --> Bakare
+        Bidu_kopobu --> Vifemod
+        Vifemod --> Bidu_kopobu
+        Vifemod --> Zupurere
+    }
+    Vifemod --> Ouhuleji
+    Ouhuleji --> Bidu_ludu
+    state "Ludu Lahezad" as Ludu {
+        Bidu_ludu : Bidu (ludu)
+        Bidu_ludu --> Nazudiru
+        Nazudiru --> Bidu_ludu
+        Bidu_ludu --> Fese
+        Fese --> Bidu_ludu
+        Fese --> Nazudiru
+    }
+    Bidu_ludu --> Vifemod

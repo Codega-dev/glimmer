@@ -1,0 +1,63 @@
+{
+ "ok": true,
+ "type": "er",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "entities": [
+  {
+   "name": "A",
+   "alias": "",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  },
+  {
+   "name": "B",
+   "alias": "",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  }
+ ],
+ "relationships": [
+  {
+   "a": "A",
+   "role": "relates to",
+   "b": "B",
+   "cardA": "ONLY_ONE",
+   "cardB": "ONE_OR_MORE",
+   "relType": "IDENTIFYING"
+  }
+ ],
+ "subgraphs": [
+  {
+   "id": "Group",
+   "title": "Group",
+   "nodes": [
+    "A"
+   ],
+   "dir": null,
+   "classes": [],
+   "styles": []
+  }
+ ],
+ "nodes": [
+  {
+   "name": "Group",
+   "isGroup": true,
+   "parentId": null
+  },
+  {
+   "name": "A",
+   "isGroup": false,
+   "parentId": "Group"
+  },
+  {
+   "name": "B",
+   "isGroup": false,
+   "parentId": null
+  }
+ ],
+ "classes": []
+}

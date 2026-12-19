@@ -1,0 +1,33 @@
+{
+ "ok": true,
+ "type": "er",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "entities": [
+  {
+   "name": "1.5",
+   "alias": "",
+   "attributes": [
+    {
+     "type": "string",
+     "name": "value",
+     "keys": [],
+     "comment": ""
+    }
+   ],
+   "classes": [],
+   "styles": []
+  }
+ ],
+ "relationships": [],
+ "subgraphs": [],
+ "nodes": [
+  {
+   "name": "1.5",
+   "isGroup": false,
+   "parentId": null
+  }
+ ],
+ "classes": []
+}

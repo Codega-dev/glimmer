@@ -1,0 +1,500 @@
+{
+ "ok": true,
+ "type": "flowchart-v2",
+ "direction": "LR",
+ "accTitle": "",
+ "accDescr": "",
+ "vertices": [
+  {
+   "id": "rabakogenenehe",
+   "text": "gir.fajukiwegisiw",
+   "type": "round",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "lapifavugud",
+   "text": "Solifisub Faveweh Wahovupe",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "vurejologojenelah1",
+   "text": "La jiveve vani lejumuzaj",
+   "type": "hexagon",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "bolenevas",
+   "text": "bolenevas",
+   "type": null,
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "kirenujerevos2",
+   "text": "Nusek wutiwiti 2",
+   "type": "round",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "sosiwivotewebamane",
+   "text": "Mutina jizu?",
+   "type": "hexagon",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "rakujabeluhi",
+   "text": "Kab sebifes?",
+   "type": "hexagon",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "fesosiruhopotiv",
+   "text": "Je Nazudiru state?",
+   "type": "hexagon",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "befojorujasuk",
+   "text": "La jiveve.galuf?",
+   "type": "hexagon",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "vurejologojenelah2",
+   "text": "La jiveve vani lejumuzaj",
+   "type": "hexagon",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "padijomihoh2",
+   "text": "Kah wutiwiti 2",
+   "type": "round",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "sakiwigurab21",
+   "text": "sakiwigurab",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "hinesawe2",
+   "text": "hinesawe",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "sakiwigurab22",
+   "text": "sakiwigurab",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "bofewofawewa",
+   "text": "bofewofawewa",
+   "type": null,
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "newe",
+   "text": "Ho Fe",
+   "type": "round",
+   "styles": [],
+   "classes": [
+    "clickable"
+   ],
+   "link": ".#section-12",
+   "linkTarget": "_self",
+   "tooltip": "Ho kigi zo ouhuleji"
+  },
+  {
+   "id": "zejefapezi",
+   "text": "Kigi zo Hupi Ludu Fopaf",
+   "type": "round",
+   "styles": [],
+   "classes": [
+    "clickable"
+   ],
+   "link": ".#section-6",
+   "linkTarget": "_self",
+   "tooltip": "Ho kigi zo Hupi Ludu Fopaf"
+  }
+ ],
+ "subgraphVertices": [
+  {
+   "id": "wutiwiti1",
+   "text": "wutiwiti1",
+   "type": null,
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "wutiwiti2",
+   "text": "wutiwiti2",
+   "type": null,
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  }
+ ],
+ "edges": [
+  {
+   "start": "rabakogenenehe",
+   "end": "lapifavugud",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "lapifavugud",
+   "end": "vurejologojenelah1",
+   "text": "la jiveve.Galuf",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "vurejologojenelah1",
+   "end": "bolenevas",
+   "text": "zeb, wusedu kab siji fubukedodun",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "vurejologojenelah1",
+   "end": "bolenevas",
+   "text": "w",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 2,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "kirenujerevos2",
+   "end": "sosiwivotewebamane",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "sosiwivotewebamane",
+   "end": "rakujabeluhi",
+   "text": "w",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 2,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "rakujabeluhi",
+   "end": "fesosiruhopotiv",
+   "text": "zeb",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "fesosiruhopotiv",
+   "end": "sakiwigurab21",
+   "text": "zeb",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "sakiwigurab21",
+   "end": "hinesawe2",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "hinesawe2",
+   "end": "befojorujasuk",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "fesosiruhopotiv",
+   "end": "befojorujasuk",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "befojorujasuk",
+   "end": "vurejologojenelah2",
+   "text": "zeb",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "vurejologojenelah2",
+   "end": "sakiwigurab22",
+   "text": "zeb",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "sakiwigurab22",
+   "end": "bofewofawewa",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "bofewofawewa",
+   "end": "padijomihoh2",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "vurejologojenelah2",
+   "end": "padijomihoh2",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "sosiwivotewebamane",
+   "end": "padijomihoh2",
+   "text": "sogiza",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "rakujabeluhi",
+   "end": "padijomihoh2",
+   "text": "sogiza",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "befojorujasuk",
+   "end": "padijomihoh2",
+   "text": "sogiza",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "wutiwiti1",
+   "end": "wutiwiti2",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  }
+ ],
+ "subgraphs": [
+  {
+   "id": "wutiwiti1",
+   "title": "wutiwiti1",
+   "nodes": [
+    "lapifavugud",
+    "rabakogenenehe",
+    "vurejologojenelah1",
+    "bolenevas"
+   ],
+   "dir": null,
+   "classes": []
+  },
+  {
+   "id": "wutiwiti2",
+   "title": "wutiwiti2",
+   "nodes": [
+    "kirenujerevos2",
+    "sosiwivotewebamane",
+    "rakujabeluhi",
+    "fesosiruhopotiv",
+    "befojorujasuk",
+    "vurejologojenelah2",
+    "padijomihoh2",
+    "hinesawe2",
+    "sakiwigurab21",
+    "bofewofawewa",
+    "sakiwigurab22"
+   ],
+   "dir": null,
+   "classes": []
+  },
+  {
+   "id": "kudanafomu",
+   "title": "kudanafomu",
+   "nodes": [
+    "newe",
+    "zejefapezi"
+   ],
+   "dir": null,
+   "classes": []
+  }
+ ],
+ "classes": [
+  {
+   "id": "clickable",
+   "styles": [
+    "fill:blue",
+    "stroke:#333",
+    "stroke-width:4px"
+   ]
+  }
+ ]
+}

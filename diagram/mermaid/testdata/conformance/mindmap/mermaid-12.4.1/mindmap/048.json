@@ -1,0 +1,46 @@
+{
+ "ok": true,
+ "type": "mindmap",
+ "root": {
+  "id": "root",
+  "descr": "Services",
+  "type": 3,
+  "icon": null,
+  "class": null,
+  "level": 0,
+  "children": [
+   {
+    "id": "service",
+    "descr": "First occurrence",
+    "type": 2,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "service",
+    "descr": "Second occurrence",
+    "type": 2,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "service",
+    "descr": "Automatically placed",
+    "type": 2,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   }
+  ]
+ },
+ "config": {
+  "colorBy": "branch",
+  "padding": 10,
+  "maxNodeWidth": 200
+ }
+}

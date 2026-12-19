@@ -1,0 +1,138 @@
+{
+ "ok": true,
+ "type": "stateDiagram",
+ "direction": "TB",
+ "accTitle": "This is the accessible title",
+ "accDescr": "This is an accessible description",
+ "nodes": [
+  {
+   "id": "root_start",
+   "label": "root_start",
+   "description": [],
+   "shape": "stateStart",
+   "isGroup": false,
+   "parentId": null,
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Still",
+   "label": "Still",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": null,
+   "dir": null,
+   "classes": [
+    "notMoving"
+   ],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "root_end",
+   "label": "root_end",
+   "description": [],
+   "shape": "stateEnd",
+   "isGroup": false,
+   "parentId": null,
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Moving",
+   "label": "Moving",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": null,
+   "dir": null,
+   "classes": [
+    "movement"
+   ],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Crash",
+   "label": "Crash",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": null,
+   "dir": null,
+   "classes": [
+    "movement",
+    "badBadEvent"
+   ],
+   "styles": [],
+   "position": null
+  }
+ ],
+ "edges": [
+  {
+   "start": "root_start",
+   "end": "Still",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "Still",
+   "end": "root_end",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "Still",
+   "end": "Moving",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "Moving",
+   "end": "Still",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "Moving",
+   "end": "Crash",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "Crash",
+   "end": "root_end",
+   "label": "",
+   "note": false
+  }
+ ],
+ "classes": [
+  {
+   "id": "notMoving",
+   "styles": [
+    "fill:white"
+   ]
+  },
+  {
+   "id": "movement",
+   "styles": [
+    "font-style:italic"
+   ]
+  },
+  {
+   "id": "badBadEvent",
+   "styles": [
+    "fill:#f00",
+    "color:white",
+    "font-weight:bold",
+    "stroke-width:2px",
+    "stroke:yellow"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,41 @@
+{
+ "ok": true,
+ "type": "er",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "entities": [
+  {
+   "name": "BOOK",
+   "alias": "",
+   "attributes": [
+    {
+     "type": "character(10)",
+     "name": "isbn",
+     "keys": [
+      "FK"
+     ],
+     "comment": ""
+    },
+    {
+     "type": "varchar(5)",
+     "name": "postal_code",
+     "keys": [],
+     "comment": "Five digits"
+    }
+   ],
+   "classes": [],
+   "styles": []
+  }
+ ],
+ "relationships": [],
+ "subgraphs": [],
+ "nodes": [
+  {
+   "name": "BOOK",
+   "isGroup": false,
+   "parentId": null
+  }
+ ],
+ "classes": []
+}

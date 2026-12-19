@@ -1,0 +1,47 @@
+{
+ "ok": true,
+ "type": "gantt",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "dateFormat": "YYYY-MM-DD",
+ "axisFormat": "",
+ "tickInterval": null,
+ "todayMarker": "",
+ "excludes": [
+  "weekends"
+ ],
+ "includes": [],
+ "weekday": "sunday",
+ "inclusiveEndDates": false,
+ "topAxis": false,
+ "displayMode": "",
+ "sections": [
+  "friday-saturday weekends skip test"
+ ],
+ "links": [],
+ "tasks": [
+  {
+   "id": "id1",
+   "name": "test1 ",
+   "section": "friday-saturday weekends skip test",
+   "active": false,
+   "done": false,
+   "crit": false,
+   "milestone": false,
+   "vert": false,
+   "classes": [],
+   "start": "2024-02-28T00:00:00.000Z",
+   "end": "2024-03-04T00:00:00.000Z",
+   "renderEnd": "2024-03-04T00:00:00.000Z",
+   "manualEnd": false
+  }
+ ],
+ "config": {
+  "displayMode": "",
+  "topAxis": false,
+  "numberSectionStyles": 4,
+  "axisFormat": "%Y-%m-%d",
+  "tickInterval": null
+ }
+}

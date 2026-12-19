@@ -60,3 +60,15 @@ func TestDrawDashedRoundedOutline_SolidFallback(t *testing.T) {
 		t.Errorf("solid-fallback pixel = %#v, want reddish blend (inked, not background)", got)
 	}
 }
+
+// TestDrawDashedRoundedOutline_FractionalDashTerminates guards the dash walk
+// against a step that rounds to nothing: a zoomed dash is not a whole number,
+// and the phase can land within rounding of a dash end, which once looped
+// forever.
+func TestDrawDashedRoundedOutline_FractionalDashTerminates(t *testing.T) {
+	ink := color.RGBA{R: 0xc0, G: 0x20, B: 0x20, A: 0xff}
+	for _, z := range []float64{0.5, 0.55, 0.7, 0.88, 1.3} {
+		s := canvas.NewCPUSurface(400, 300)
+		DrawDashedRoundedOutline(s, Rect{X: 3, Y: 3, W: 380, H: 270}, 8, 1, 8*z, 4*z, ink)
+	}
+}

@@ -1,0 +1,104 @@
+{
+ "ok": true,
+ "type": "block",
+ "columns": 1,
+ "blocks": [
+  {
+   "id": "ingest",
+   "type": "composite",
+   "label": "",
+   "span": 1,
+   "columns": 2,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": [
+    {
+     "id": "a",
+     "type": "square",
+     "label": "Fetch",
+     "span": 1,
+     "columns": null,
+     "directions": null,
+     "classes": [],
+     "styles": [],
+     "children": []
+    },
+    {
+     "id": "b",
+     "type": "square",
+     "label": "Validate",
+     "span": 1,
+     "columns": null,
+     "directions": null,
+     "classes": [],
+     "styles": [],
+     "children": []
+    }
+   ]
+  },
+  {
+   "id": "transform",
+   "type": "composite",
+   "label": "",
+   "span": 1,
+   "columns": 2,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": [
+    {
+     "id": "c",
+     "type": "square",
+     "label": "Normalise",
+     "span": 1,
+     "columns": null,
+     "directions": null,
+     "classes": [],
+     "styles": [],
+     "children": []
+    },
+    {
+     "id": "d",
+     "type": "square",
+     "label": "Enrich",
+     "span": 1,
+     "columns": null,
+     "directions": null,
+     "classes": [],
+     "styles": [],
+     "children": []
+    }
+   ]
+  },
+  {
+   "id": "store",
+   "type": "composite",
+   "label": "",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": [
+    {
+     "id": "e",
+     "type": "square",
+     "label": "Warehouse",
+     "span": 1,
+     "columns": null,
+     "directions": null,
+     "classes": [],
+     "styles": [],
+     "children": []
+    }
+   ]
+  }
+ ],
+ "hidden": [],
+ "edges": [],
+ "classes": [],
+ "config": {
+  "padding": 8
+ }
+}

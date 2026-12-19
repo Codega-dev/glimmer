@@ -1,0 +1,77 @@
+001.mmd	a comment after a statement is a parse error
+002.mmd	a comment line between statements is dropped
+003.mmd	two statements on a line
+004.mmd	a hash ends no title: the lexer has no rule for it
+005.mmd	a space before the parenthesis
+006.mmd	a line break inside the argument list
+007.mmd	a boundary with its brace on the next line
+008.mmd	a statement on the line of the brace after a line break
+009.mmd	a statement on the line of the brace
+010.mmd	the closing brace after a statement
+011.mmd	an empty boundary
+012.mmd	a brace with no boundary
+013.mmd	a boundary with no closing brace
+014.mmd	a word with no rule
+015.mmd	a direction line
+016.mmd	a semicolon
+017.mmd	the last relation between two names wins
+018.mmd	a relation before the elements it joins
+019.mmd	a relation to a name nothing declares
+020.mmd	a relation with two arguments is ignored
+021.mmd	an element written twice is one element
+022.mmd	an element and a boundary of one name
+023.mmd	a boundary inside itself
+024.mmd	two boundaries inside each other
+025.mmd	a boundary written twice takes the later parent
+026.mmd	a line break inside a quoted argument
+027.mmd	a lower-case header
+028.mmd	a statement before the header
+029.mmd	a statement on the header's line
+030.mmd	a header and nothing else
+031.mmd	a named argument in the label's place
+032.mmd	a named argument that renames the alias
+033.mmd	a named argument in a place of another field
+034.mmd	named arguments that name style fields
+035.mmd	a named argument that no field has
+036.mmd	an empty named argument
+037.mmd	a named argument with no value
+038.mmd	empty arguments from commas
+039.mmd	an unquoted argument before a comma
+040.mmd	an unquoted last argument
+041.mmd	a space between a quote and a comma
+042.mmd	an unterminated string
+043.mmd	a boundary type is its macro's word
+044.mmd	a boundary with a single argument
+045.mmd	a deployment node ignores its sprite
+046.mmd	every direction of a relation
+047.mmd	a relation with every argument
+048.mmd	an indexed relation
+049.mmd	a relation to a boundary
+050.mmd	a relation with a named label
+051.mmd	a relation with a named type
+052.mmd	element style for a name nothing declares
+053.mmd	element style for an element and a boundary
+054.mmd	element style that sets other fields
+055.mmd	element style before its element
+056.mmd	relation style
+057.mmd	relation style offsets that are not numbers
+058.mmd	layout config
+059.mmd	layout config with plain values
+060.mmd	layout config with one value
+061.mmd	layout config that changes nothing
+062.mmd	title forms
+063.mmd	accTitle sets the title in this grammar
+064.mmd	accDescr forms
+065.mmd	an empty accDescr block
+066.mmd	an accDescr block on a line with a statement
+067.mmd	front matter title
+068.mmd	a keyword as an alias
+069.mmd	an element macro that is a prefix of another
+070.mmd	a keyword text inside a quoted string
+071.mmd	a line that holds direction in an argument
+072.mmd	entity codes
+073.mmd	html in text
+074.mmd	a statement with a tab for indentation and CRLF
+075.mmd	a statement with a leading blank line
+076.mmd	a missing final newline
+077.mmd	an unknown boundary named global

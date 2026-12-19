@@ -29,6 +29,24 @@ type graphNodeFrame struct {
 	scaled              scaledFrame
 	containmentExpanded bool
 	headerH             int
+	// headerInset is how far (screen pixels) the header widget sits inside
+	// the chrome of an auto-expanded group: the group's padding, so the title
+	// is part of the frame, clear of the border, and drawn where the node's
+	// own X, Y, W, H say its header is. Zero for everything else.
+	headerInset int
+	// headerX is how much further in it sits from the left (GraphNode.HeaderX).
+	headerX int
+}
+
+// contentRect is where the hosted widget composites: the frame's bounds, less
+// the header inset on the top and left.
+func (f *graphNodeFrame) contentRect() render.Rect {
+	b := f.Bounds()
+	b.X += f.headerInset + f.headerX
+	b.Y += f.headerInset
+	b.W -= f.headerInset + f.headerX
+	b.H -= f.headerInset
+	return b
 }
 
 func newGraphNodeFrame(g *Graph, n *GraphNode) *graphNodeFrame {
@@ -64,6 +82,11 @@ func newGraphNodeFrame(g *Graph, n *GraphNode) *graphNodeFrame {
 		f.scaled.parent.handleNodeMouseDown(f.nodeID, ev)
 	}
 	f.OnContextMenu = func(ev *core.MouseEvent) {
+		// A figure has no node actions to offer, and a host's menu would be
+		// an edit affordance on it.
+		if f.scaled.parent.ReadOnly {
+			return
+		}
 		f.scaled.parent.nodeContextMenu.Publish(NodeContextMenuEvent{NodeID: f.nodeID, Event: ev})
 	}
 	f.OnDoubleClick = func(ev *core.MouseEvent) {
@@ -95,7 +118,7 @@ func (f *graphNodeFrame) Measure(c render.Constraints) render.Size {
 // laid out at supersampled coordinates, so the divisor is Zoom/RenderScale
 // (the same factor the Draw composite uses).
 func (f *graphNodeFrame) TransformCursor(p render.ScreenPoint) render.Point {
-	return f.scaled.transformCursor(f.Bounds(), p)
+	return f.scaled.transformCursor(f.contentRect(), p)
 }
 
 // LocalToScreen is the inverse of TransformCursor — it maps a point in
@@ -105,7 +128,7 @@ func (f *graphNodeFrame) TransformCursor(p render.ScreenPoint) render.Point {
 // reverse so their popup paints at the on-screen position the user
 // expects, instead of at the raw node-local rect on the screen image.
 func (f *graphNodeFrame) LocalToScreen(p render.Point) render.ScreenPoint {
-	return f.scaled.localToScreen(f.Bounds(), p)
+	return f.scaled.localToScreen(f.contentRect(), p)
 }
 
 // Layout is intentionally minimal — the parent Graph drives positioning of
@@ -119,13 +142,25 @@ func (f *graphNodeFrame) Draw(s canvas.Surface) {
 	// When expanded for containment, paint the chrome rect first so it sits
 	// behind both the header widget and any descendant frames (which the
 	// Graph draws after this in z-order).
-	if f.containmentExpanded {
-		chrome := graphContainerChrome(theme.Active().Tokens)
-		render.DrawBackgroundBorder(s, chrome, f.Bounds())
+	if node := f.scaled.parent.nodeIdx[f.nodeID]; node != nil && node.Frameless {
+		f.scaled.parent.drawDivider(s, f.nodeID)
+	} else if f.containmentExpanded {
+		tk := theme.Active().Tokens
+		chrome := groupChromeStyle(tk, node)
+		if node != nil && node.ChromeDash && chrome.BorderColor != nil {
+			col := *chrome.BorderColor
+			chrome.BorderWidth = 0
+			render.DrawBackgroundBorder(s, chrome, f.Bounds())
+			z := f.scaled.parent.Zoom
+			render.DrawDashedRoundedOutline(s, f.Bounds(), theme.RadiusMd, 1,
+				float64(tk.Space(2))*z, float64(tk.Space(1))*z, col)
+		} else {
+			render.DrawBackgroundBorder(s, chrome, f.Bounds())
+		}
 	}
 	// Composite the native-size subtree scaled by Zoom/RenderScale; see
 	// scaledFrame.composite for the caching contract.
-	f.scaled.composite(s, f.Bounds())
+	f.scaled.composite(s, f.contentRect())
 	n := f.scaled.parent.nodeIdx[f.nodeID]
 	if n != nil && n.Selected {
 		f.scaled.parent.drawSelectionChrome(s, f.Bounds(), n.Widget)
@@ -133,10 +168,10 @@ func (f *graphNodeFrame) Draw(s canvas.Surface) {
 	if n != nil && n.Active {
 		f.scaled.parent.drawActiveChrome(s, f.Bounds(), n.Widget)
 	}
-	if f.scaled.parent.hoverNodeID == f.nodeID {
+	if f.scaled.parent.hoverNodeID == f.nodeID && !f.scaled.parent.ReadOnly {
 		f.scaled.parent.drawPortHandles(s, f.Bounds())
 	}
-	if n != nil && n.FixedChrome {
+	if n != nil && n.FixedChrome && !f.scaled.parent.ReadOnly {
 		col := graphPaletteFor(theme.Active().Tokens).PortHandle
 		if col.A == 0 {
 			col = theme.Active().Tokens.OutlineVariant
@@ -152,3 +187,12 @@ func (g *Graph) SetGraphContainerPadding(mult float64) {
 	g.containerPaddingMult = mult
 	g.relayout()
 }
+
+// ScrollsX and ScrollsY report that the frame's inner widget is laid out in
+// its own node-local space (rooted at 0,0, at native size) and composited
+// scaled into the frame, so its Bounds are not in the frame's coordinates and
+// cannot be compared with them. testutil.ClippedContent reads these.
+func (f *graphNodeFrame) ScrollsX() bool { return true }
+
+// ScrollsY is the vertical counterpart of ScrollsX.
+func (f *graphNodeFrame) ScrollsY() bool { return true }

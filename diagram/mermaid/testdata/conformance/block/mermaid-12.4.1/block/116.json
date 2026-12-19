@@ -1,0 +1,62 @@
+{
+ "ok": true,
+ "type": "block",
+ "columns": 1,
+ "blocks": [
+  {
+   "id": "palette",
+   "type": "composite",
+   "label": "",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": [
+    {
+     "id": "a",
+     "type": "square",
+     "label": "Palette",
+     "span": 1,
+     "columns": null,
+     "directions": null,
+     "classes": [],
+     "styles": [],
+     "children": []
+    }
+   ]
+  },
+  {
+   "id": "mine",
+   "type": "composite",
+   "label": "",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [
+    "fill:#00ff00",
+    "stroke:#0000ff"
+   ],
+   "children": [
+    {
+     "id": "b",
+     "type": "square",
+     "label": "Mine",
+     "span": 1,
+     "columns": null,
+     "directions": null,
+     "classes": [],
+     "styles": [],
+     "children": []
+    }
+   ]
+  }
+ ],
+ "hidden": [],
+ "edges": [],
+ "classes": [],
+ "config": {
+  "padding": 8
+ }
+}

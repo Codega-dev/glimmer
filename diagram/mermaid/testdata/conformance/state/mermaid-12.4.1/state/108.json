@@ -1,0 +1,204 @@
+{
+ "ok": true,
+ "type": "stateDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "nodes": [
+  {
+   "id": "root_start",
+   "label": "root_start",
+   "description": [],
+   "shape": "stateStart",
+   "isGroup": false,
+   "parentId": null,
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Boot",
+   "label": "Boot",
+   "description": [],
+   "shape": "roundedWithTitle",
+   "isGroup": true,
+   "parentId": null,
+   "dir": "TB",
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Boot_start",
+   "label": "Boot_start",
+   "description": [],
+   "shape": "stateStart",
+   "isGroup": false,
+   "parentId": "Boot",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Firmware",
+   "label": "Firmware",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": "Boot",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Kernel",
+   "label": "Kernel",
+   "description": [],
+   "shape": "roundedWithTitle",
+   "isGroup": true,
+   "parentId": "Boot",
+   "dir": "TB",
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Kernel_start",
+   "label": "Kernel_start",
+   "description": [],
+   "shape": "stateStart",
+   "isGroup": false,
+   "parentId": "Kernel",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Scheduler",
+   "label": "Scheduler",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": "Kernel",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Drivers",
+   "label": "Drivers",
+   "description": [],
+   "shape": "roundedWithTitle",
+   "isGroup": true,
+   "parentId": "Kernel",
+   "dir": "TB",
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Drivers_start",
+   "label": "Drivers_start",
+   "description": [],
+   "shape": "stateStart",
+   "isGroup": false,
+   "parentId": "Drivers",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Probe",
+   "label": "Probe",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": "Drivers",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Running",
+   "label": "Running",
+   "description": [],
+   "shape": "roundedWithTitle",
+   "isGroup": true,
+   "parentId": null,
+   "dir": "TB",
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Running_start",
+   "label": "Running_start",
+   "description": [],
+   "shape": "stateStart",
+   "isGroup": false,
+   "parentId": "Running",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Serving",
+   "label": "Serving",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": "Running",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  }
+ ],
+ "edges": [
+  {
+   "start": "root_start",
+   "end": "Boot",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "Boot_start",
+   "end": "Firmware",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "Kernel_start",
+   "end": "Scheduler",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "Drivers_start",
+   "end": "Probe",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "Boot",
+   "end": "Running",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "Running_start",
+   "end": "Serving",
+   "label": "",
+   "note": false
+  }
+ ],
+ "classes": []
+}

@@ -1,0 +1,157 @@
+{
+ "ok": true,
+ "type": "er",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "entities": [
+  {
+   "name": "CUSTOMER",
+   "alias": "",
+   "attributes": [
+    {
+     "type": "string",
+     "name": "name",
+     "keys": [],
+     "comment": ""
+    },
+    {
+     "type": "string",
+     "name": "custNumber",
+     "keys": [],
+     "comment": ""
+    },
+    {
+     "type": "string",
+     "name": "sector",
+     "keys": [],
+     "comment": ""
+    }
+   ],
+   "classes": [],
+   "styles": []
+  },
+  {
+   "name": "CAR",
+   "alias": "",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  },
+  {
+   "name": "NAMED-DRIVER",
+   "alias": "",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  },
+  {
+   "name": "PERSON",
+   "alias": "",
+   "attributes": [
+    {
+     "type": "string",
+     "name": "firstName",
+     "keys": [],
+     "comment": ""
+    },
+    {
+     "type": "string",
+     "name": "lastName",
+     "keys": [],
+     "comment": ""
+    },
+    {
+     "type": "int",
+     "name": "age",
+     "keys": [],
+     "comment": ""
+    }
+   ],
+   "classes": [],
+   "styles": []
+  }
+ ],
+ "relationships": [
+  {
+   "a": "CAR",
+   "role": "allows",
+   "b": "NAMED-DRIVER",
+   "cardA": "ZERO_OR_MORE",
+   "cardB": "ONLY_ONE",
+   "relType": "IDENTIFYING"
+  }
+ ],
+ "subgraphs": [
+  {
+   "id": "title1",
+   "title": "title1",
+   "nodes": [
+    "CUSTOMER"
+   ],
+   "dir": null,
+   "classes": [],
+   "styles": []
+  },
+  {
+   "id": "title3",
+   "title": "title3",
+   "nodes": [
+    "PERSON"
+   ],
+   "dir": null,
+   "classes": [],
+   "styles": []
+  },
+  {
+   "id": "title2",
+   "title": "title2",
+   "nodes": [
+    "CAR",
+    "NAMED-DRIVER",
+    "title3"
+   ],
+   "dir": null,
+   "classes": [],
+   "styles": []
+  }
+ ],
+ "nodes": [
+  {
+   "name": "title2",
+   "isGroup": true,
+   "parentId": null
+  },
+  {
+   "name": "title3",
+   "isGroup": true,
+   "parentId": "title2"
+  },
+  {
+   "name": "title1",
+   "isGroup": true,
+   "parentId": null
+  },
+  {
+   "name": "CUSTOMER",
+   "isGroup": false,
+   "parentId": "title1"
+  },
+  {
+   "name": "CAR",
+   "isGroup": false,
+   "parentId": "title2"
+  },
+  {
+   "name": "NAMED-DRIVER",
+   "isGroup": false,
+   "parentId": "title2"
+  },
+  {
+   "name": "PERSON",
+   "isGroup": false,
+   "parentId": "title3"
+  }
+ ],
+ "classes": []
+}

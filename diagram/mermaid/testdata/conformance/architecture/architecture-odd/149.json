@@ -1,0 +1,4 @@
+{
+ "ok": false,
+ "error": "The right-hand id [b] is modified to traverse the group boundary, but the edge does not pass through two groups."
+}

@@ -45,6 +45,28 @@ const (
 	MarkerFilledTriangle            // ▶ alt for emphasis
 	MarkerOpenDiamond               // ◇ aggregation
 	MarkerFilledDiamond             // ◆ composition
+	// The markers below were added for diagram rendering. They append to the
+	// enum so every existing value keeps its number.
+	MarkerOpenArrow  // async / open head: two strokes, no fill
+	MarkerCross      // lost message / cross end
+	MarkerCircle     // filled circle end
+	MarkerLollipop   // hollow ball on a stem (provided interface)
+	MarkerOne        // exactly one (ER)
+	MarkerZeroOrOne  // zero or one (ER)
+	MarkerOneOrMore  // one or more, crow's foot (ER)
+	MarkerZeroOrMore // zero or more, crow's foot (ER)
+)
+
+// EdgeLabelPlacement selects where an edge's Label sits relative to its route.
+type EdgeLabelPlacement int
+
+const (
+	// LabelAbove draws the label just above the midpoint, the original look.
+	// It is the zero value, so edges that never set a placement are unchanged.
+	LabelAbove EdgeLabelPlacement = iota
+	// LabelOnLine centres the label on the route over a backing rectangle in
+	// the canvas colour, the way Mermaid draws flowchart edge labels.
+	LabelOnLine
 )
 
 // LineStyle selects how the polyline is rasterised. Dashed and dotted are
@@ -86,6 +108,11 @@ type GraphNode struct {
 	// The node is always treated as a tenant (even when empty) so fresh drops
 	// inside the rect acquire it as a parent.
 	FixedChrome bool
+	// Container makes the node a group with or without members: an empty one
+	// draws its chrome around its header, where a node with no members is
+	// otherwise its widget alone. A diagram sets it on a scope the text may
+	// leave empty.
+	Container bool
 	// ZBack flags this node as a "background-class" frame (a containment
 	// scope, e.g. a tenant boundary). ZBack nodes paint in a separate
 	// pass before everything else, so they always sit visually behind
@@ -93,6 +120,42 @@ type GraphNode struct {
 	// unchanged — clicks still resolve to whichever node is topmost in
 	// reverse-insertion order.
 	ZBack bool
+	// ChromeFill and ChromeStroke override the colours of this node's
+	// container chrome (a subgraph's `style` in a diagram). Zero keeps the
+	// theme's translucent surface and hairline outline. They apply when the
+	// node draws as a group, that is, when it has members, is a Container or is
+	// FixedChrome.
+	ChromeFill   theme.ColorValue
+	ChromeStroke theme.ColorValue
+	// ChromeDash draws the container outline dashed.
+	ChromeDash bool
+	// Frameless makes a group that only keeps its members together in the
+	// layout: it draws no chrome, its header is a single point at the top-left
+	// of its members, and AutoArrangeNested reserves no header row or gap for
+	// it (it still pads its members, so neighbours keep apart). A frameless
+	// node with no members is a point. A diagram uses it to pair a state with
+	// its note, and for a concurrency region.
+	Frameless bool
+	// Phantom reserves room in the layout and is nothing else: it draws
+	// nothing, is no obstacle to an edge or a label, and does not count toward
+	// its group's chrome or the diagram's bounds. A diagram uses it to hold
+	// the free side of a state that has a note on the other, so the state
+	// stays centred on its edges.
+	Phantom bool
+	// Divided draws a dashed divider between this node and the previous
+	// Divided sibling that shares its parent, across the gap that separates
+	// them, spanning the siblings. It is the line between concurrency regions.
+	Divided bool
+	// ChromeW and ChromeH are the least size of the chrome a group expands to,
+	// in world units; the chrome still grows to hold its members. A host that
+	// runs edges through a group beside its members makes room with them. Zero
+	// (the default) is the members' extent alone.
+	ChromeW, ChromeH int
+	// HeaderX is how far a group's header stands to the right of the group's left
+	// padding, in world units: a host whose edge comes down beside the left border
+	// leaves it room. The node's X is the header's. Zero (the default) is a header
+	// at the padding.
+	HeaderX int
 	// RenderScale enlarges the offscreen buffer the frame composites from.
 	// Default 0/1 = no supersampling (innerCache sized to node W×H). Values
 	// > 1 lay out the inner widget at (W*RenderScale, H*RenderScale) and
@@ -119,7 +182,7 @@ type GraphNode struct {
 }
 
 // GraphEdge connects two nodes by ID. Color and Width override the theme
-// defaults when non-zero. UserData mirrors GraphNode.UserData.
+// defaults when non-zero; Color is the line's and its markers'. UserData mirrors GraphNode.UserData.
 //
 // SourceMarker / TargetMarker decorate the endpoints (default MarkerNone).
 // Line picks solid / dashed / dotted. Label renders near the polyline
@@ -138,7 +201,27 @@ type GraphEdge struct {
 	Label        string
 	SourceLabel  string
 	TargetLabel  string
-	UserData     any
+	// LabelPlacement positions Label (LabelAbove by default). Label may hold
+	// several lines separated by "\n"; they stack, each centred.
+	LabelPlacement EdgeLabelPlacement
+	// LabelColor overrides the label text colour; the zero value keeps the
+	// theme's edge-label colour. It colours Label, SourceLabel and TargetLabel.
+	LabelColor theme.ColorValue
+	// EndLabelsClear draws SourceLabel and TargetLabel beside their own end of
+	// the line, clear of it, of the marker, of every node, of other edges and
+	// of other labels, on whichever side has room. The zero value keeps the
+	// original placement, a fixed step in from the end.
+	EndLabelsClear bool
+	UserData       any
+	// Route, when it has two points or more, is the line the edge draws, in
+	// world units from the source's box to the target's: the host's own route.
+	// The router leaves such an edge alone and does not steer the others round
+	// it, so a host that sets it routes every edge of the diagram, and sets it
+	// again when a node moves. Each end still slides onto its node's outline.
+	Route []render.Point
+	// LabelAt, when set, is the world point Label is centred on; nil lets the
+	// graph find a clear place on the line. It goes with Route.
+	LabelAt *render.Point
 	// FromAnchor / ToAnchor name an interior attachment point on
 	// the corresponding node's widget. When set, the router asks
 	// the widget (via RowAnchorer) for the screen Y of that
@@ -160,6 +243,19 @@ type GraphEdge struct {
 	// that merely share a tip. Edges without it keep the legacy
 	// fan-out, which labelled workflow transitions rely on.
 	ExactDst bool
+	// Hidden keeps the edge in the model, and in everything that reads the
+	// model (AutoArrange still separates its endpoints), but never draws,
+	// routes or hover-tests it. Mermaid's invisible link (~~~) is this. Set it
+	// before AddEdge; the router does not revisit an edge after the fact.
+	Hidden bool
+	// FromSide / ToSide pin the edge's end to a named side of the node
+	// (EdgeSideAuto, the zero value, lets the router choose). The routed
+	// styles leave or enter through that side's midpoint, or the anchor's Y on
+	// the left and right sides when FromAnchor / ToAnchor resolves; a straight
+	// edge ends there. On a self-loop FromSide picks the side the loop leaves
+	// from (right by default).
+	FromSide EdgeSide
+	ToSide   EdgeSide
 	// Waypoints are hand-placed routing points in world coordinates,
 	// in source-to-destination order. A non-empty list chains the
 	// avoid router leg-by-leg through each point (see routeAvoidEdges);
@@ -169,6 +265,34 @@ type GraphEdge struct {
 	// RemoveEdgeWaypoint (and cleared by AutoArrange); mutate only
 	// through those so the route cache and subscribers stay coherent.
 	Waypoints []render.Point
+}
+
+// EdgeSide names one side of a node for GraphEdge.FromSide and ToSide.
+type EdgeSide int
+
+// EdgeSide values. The zero value leaves the choice to the router.
+const (
+	EdgeSideAuto EdgeSide = iota
+	EdgeSideTop
+	EdgeSideRight
+	EdgeSideBottom
+	EdgeSideLeft
+)
+
+// rectSide maps s to the internal side; ok is false for EdgeSideAuto and
+// out-of-range values.
+func (s EdgeSide) rectSide() (rectSide, bool) {
+	switch s {
+	case EdgeSideTop:
+		return sideTop, true
+	case EdgeSideRight:
+		return sideRight, true
+	case EdgeSideBottom:
+		return sideBottom, true
+	case EdgeSideLeft:
+		return sideLeft, true
+	}
+	return 0, false
 }
 
 // RowAnchorer is an optional interface a GraphNode's widget can
@@ -270,6 +394,9 @@ type Graph struct {
 	// points before the next overwrites them, so one buffer (grown to the
 	// widest route) replaces a per-edge, per-frame allocation.
 	edgePts []pointF
+	// directScratch holds a direct edge's world line while the router is
+	// paused for a drag (see routeScreenPts).
+	directScratch []pointF
 
 	// gridDots is a reusable scratch for the visible grid-dot rects, handed to
 	// render.DrawFilledRects as a single batched draw. Rebuilt each frame the
@@ -354,6 +481,27 @@ type Graph struct {
 	// persistence (e.g. the workflow page) never grow session-only
 	// points a reload would silently drop; the UML page opts in.
 	WaypointsEditable bool
+
+	// ReadOnly makes the graph a figure: readers can pan a figure that is
+	// wider than its embed, but cannot select, drag, resize, draw edges,
+	// grab waypoints or zoom with the wheel (the page scrolls instead).
+	// Set it through SetReadOnly so focusability follows; the Figure
+	// variant pins it. Programmatic edits (AddNode, SetNodePosition...)
+	// still work, because a host builds the figure that way.
+	ReadOnly bool
+	// FitWidth sizes the graph to its content instead of the fixed 400x300:
+	// Measure returns the content bounds scaled by min(1, MaxW/contentW),
+	// never below fitMinZoom, and Layout applies that zoom. A figure that
+	// is narrower than its container is never scaled up. Below the floor
+	// the figure keeps fitMinZoom and pans horizontally.
+	FitWidth bool
+	// fitAppliedZoom is the zoom applyFit last set (0 before the first fit),
+	// so a change of fit zoom resets the horizontal pan to the left edge.
+	fitAppliedZoom float64
+	// panButton is the mouse button that started the current pan, so mouse
+	// up releases on the same button (middle always pans; a ReadOnly graph
+	// also pans on left-drag).
+	panButton core.MouseButton
 	// waypointEdgeID / waypointIndex name the handle under drag while
 	// interaction is isDraggingWaypoint; waypointMoved mirrors
 	// dragMoved (a press that never travels publishes nothing).
@@ -367,6 +515,18 @@ type Graph struct {
 	// time so pan and zoom are O(1) per frame — they only change
 	// the viewport transform, not the routes themselves.
 	cachedRoutes map[string][]pointF
+	// labelSpotCache is where every mid label drew last, valid while
+	// labelSpotKey matches (see edgeLabelSpots). labelSpots is the set the
+	// frame in progress draws from, nil while a node drag pauses the router.
+	labelSpotCache map[string]labelSpot
+	labelSpotKey   uint64
+	labelSpots     map[string]labelSpot
+	// endSpotCache is where every clear end label drew last, valid while
+	// endSpotKey matches (see endLabelSpots); endSpots is the set the frame in
+	// progress draws from.
+	endSpotCache map[string]endSpot
+	endSpotKey   uint64
+	endSpots     map[string]endSpot
 	// cachedRouteBounds is the world-space bounding box of each cached route,
 	// keyed by EdgeID and rebuilt with cachedRoutes. updateEdgeHover uses it to
 	// skip the per-segment distance test for edges nowhere near the cursor —

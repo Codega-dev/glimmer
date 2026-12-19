@@ -1,0 +1,114 @@
+{
+ "ok": true,
+ "type": "flowchart-v2",
+ "direction": "LR",
+ "accTitle": "",
+ "accDescr": "",
+ "vertices": [
+  {
+   "id": "Client",
+   "text": "Client",
+   "type": null,
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "API",
+   "text": "API",
+   "type": null,
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "Cache",
+   "text": "Cache",
+   "type": null,
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "DB",
+   "text": "DB",
+   "type": null,
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  }
+ ],
+ "subgraphVertices": [],
+ "edges": [
+  {
+   "start": "Client",
+   "end": "API",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": "e1",
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "API",
+   "end": "Cache",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": "e2",
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "Cache",
+   "end": "DB",
+   "text": "miss",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": "e3",
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "DB",
+   "end": "API",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": "e4",
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "API",
+   "end": "Client",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": "e5",
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  }
+ ],
+ "subgraphs": [],
+ "classes": []
+}

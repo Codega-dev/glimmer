@@ -141,6 +141,44 @@ with per-widget multiples, so a global grid retune moves every chart.
 > expects. Widget code never pre-blends against an assumed ground — that is the
 > seam's job, and pre-blending cannot accumulate.
 
+## Options beyond the variants
+
+These are plain fields on a layer or the chart. Each one's zero value is the chart without
+it, so a variant that sets none draws what it always did.
+
+**Arc charts (`Layer.Arc`, an `ArcOptions`).** A pie or donut can write each sector's share
+on it (`SectorLabels`, at `LabelAt` of the radius; a label the sector is too narrow for, or
+that would sit on another's, is left out), leave out sectors under a `MinShare`, round each
+percent on its own (`RoundEach`) instead of making them sum to 100, pull one sector out
+(`Highlight`), stroke the outer edge (`Outline`) and leave the hole of a donut empty
+(`HideTotal`). The legend can show the value and the percent, the value, or only the names
+(`Legend`), sit right, left, above, below or over the middle of the ring (`Side`), and with
+`KeepParts` list every part in the order given, zeros and left-out sectors included, with the
+colour of its position among all the parts. A part past the tenth takes a deeper shade
+of its slot's tone, still a mark's 3:1 against the page, and with `NameRepeats` a part past the twentieth, whose colour repeats the first
+cycle's, is named on its sector where the name fits. A legend wider than its room is cut with an
+ellipsis. `Chart.HeightForWidth(w)` is the height at which an arc chart shows its whole ring
+and legend at width `w`.
+
+**Horizontal charts (`Chart.Horizontal`).** The plot turned a quarter: the position axis
+(`XScale`, `ShowXAxis`, `XTitle`) runs down the left edge, first position at the top, and the
+value axis (`YScale`, `ShowYAxis`, `YTitle`) along the bottom. Bars grow rightward, lines run
+down. A horizontal chart has no crosshair, drag-zoom or second value axis.
+
+**Bars, lines and labels.** Bar series stand side by side in their slot; past a least bar
+width (`Space(0.75)`) the bars keep that width and spread over the slot, overlapping one another
+inside their own category and nothing outside it. `Chart.LinesOnTop` paints lines and dots over
+every other mark whatever the layer order, and `Chart.LineCasing` rings each line in the panel
+colour where the chart has bars, so it stays visible across one. `Layer.Values` writes each value on
+its mark: inside the end of a bar when it fits and beyond it when it does not, over a point
+for a line. `Layer.LabelBy` names a text column written over the points instead.
+`Layer.NoLegend` leaves a layer out of the key, and `Chart.FullNumbers` writes tick labels in
+full (`11000`, not `11k`). A value-axis title has its own line above the axis, and a band axis
+shows every label that fits its own text.
+
+The [diagram view](../../diagrams/chart-view.md) draws Mermaid's pie and XY charts with
+exactly these, and its sankey diagrams on the general flow.
+
 ## Not yet written up
 
 These widgets have a page seeded from the catalog summary; the prose

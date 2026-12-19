@@ -1,0 +1,623 @@
+{
+ "ok": true,
+ "type": "architecture",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "groups": [
+  {
+   "id": "federated",
+   "icon": "cloud",
+   "title": "Federated Environment",
+   "in": null
+  },
+  {
+   "id": "on_prem",
+   "icon": "cloud",
+   "title": "Hub",
+   "in": null
+  }
+ ],
+ "services": [
+  {
+   "id": "server1",
+   "icon": "server",
+   "iconText": null,
+   "title": "System",
+   "in": "federated"
+  },
+  {
+   "id": "edge",
+   "icon": "server",
+   "iconText": null,
+   "title": "Edge Device",
+   "in": "federated"
+  },
+  {
+   "id": "firewall",
+   "icon": "server",
+   "iconText": null,
+   "title": "Firewall Device",
+   "in": "on_prem"
+  },
+  {
+   "id": "server",
+   "icon": "server",
+   "iconText": null,
+   "title": "Server",
+   "in": "on_prem"
+  },
+  {
+   "id": "db1",
+   "icon": "database",
+   "iconText": null,
+   "title": "db1",
+   "in": "on_prem"
+  },
+  {
+   "id": "db2",
+   "icon": "database",
+   "iconText": null,
+   "title": "db2",
+   "in": "on_prem"
+  },
+  {
+   "id": "db3",
+   "icon": "database",
+   "iconText": null,
+   "title": "db3",
+   "in": "on_prem"
+  },
+  {
+   "id": "db4",
+   "icon": "database",
+   "iconText": null,
+   "title": "db4",
+   "in": "on_prem"
+  },
+  {
+   "id": "db5",
+   "icon": "database",
+   "iconText": null,
+   "title": "db5",
+   "in": "on_prem"
+  },
+  {
+   "id": "db6",
+   "icon": "database",
+   "iconText": null,
+   "title": "db6",
+   "in": "on_prem"
+  }
+ ],
+ "junctions": [
+  {
+   "id": "mid",
+   "in": "on_prem"
+  },
+  {
+   "id": "1Leftofmid",
+   "in": "on_prem"
+  },
+  {
+   "id": "2Leftofmid",
+   "in": "on_prem"
+  },
+  {
+   "id": "3Leftofmid",
+   "in": "on_prem"
+  },
+  {
+   "id": "1RightOfMid",
+   "in": "on_prem"
+  },
+  {
+   "id": "2RightOfMid",
+   "in": "on_prem"
+  },
+  {
+   "id": "3RightOfMid",
+   "in": "on_prem"
+  }
+ ],
+ "edges": [
+  {
+   "lhsId": "server1",
+   "lhsDir": "R",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "edge",
+   "rhsDir": "L",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "firewall",
+   "lhsDir": "R",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "server",
+   "rhsDir": "L",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "server",
+   "lhsDir": "B",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "mid",
+   "rhsDir": "T",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "1Leftofmid",
+   "lhsDir": "R",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "mid",
+   "rhsDir": "L",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "1Leftofmid",
+   "lhsDir": "B",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "db1",
+   "rhsDir": "T",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "2Leftofmid",
+   "lhsDir": "R",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "1Leftofmid",
+   "rhsDir": "L",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "2Leftofmid",
+   "lhsDir": "B",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "db2",
+   "rhsDir": "T",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "3Leftofmid",
+   "lhsDir": "R",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "2Leftofmid",
+   "rhsDir": "L",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "3Leftofmid",
+   "lhsDir": "B",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "db3",
+   "rhsDir": "T",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "mid",
+   "lhsDir": "R",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "1RightOfMid",
+   "rhsDir": "L",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "1RightOfMid",
+   "lhsDir": "B",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "db4",
+   "rhsDir": "T",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "1RightOfMid",
+   "lhsDir": "R",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "2RightOfMid",
+   "rhsDir": "L",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "2RightOfMid",
+   "lhsDir": "B",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "db5",
+   "rhsDir": "T",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "2RightOfMid",
+   "lhsDir": "R",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "3RightOfMid",
+   "rhsDir": "L",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "3RightOfMid",
+   "lhsDir": "B",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "db6",
+   "rhsDir": "T",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "edge",
+   "lhsDir": "R",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "firewall",
+   "rhsDir": "L",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  }
+ ],
+ "hints": [],
+ "adj": [
+  [
+   "server1",
+   [
+    [
+     "RL",
+     "edge"
+    ]
+   ]
+  ],
+  [
+   "edge",
+   [
+    [
+     "LR",
+     "server1"
+    ],
+    [
+     "RL",
+     "firewall"
+    ]
+   ]
+  ],
+  [
+   "firewall",
+   [
+    [
+     "RL",
+     "server"
+    ],
+    [
+     "LR",
+     "edge"
+    ]
+   ]
+  ],
+  [
+   "server",
+   [
+    [
+     "LR",
+     "firewall"
+    ],
+    [
+     "BT",
+     "mid"
+    ]
+   ]
+  ],
+  [
+   "db1",
+   [
+    [
+     "TB",
+     "1Leftofmid"
+    ]
+   ]
+  ],
+  [
+   "db2",
+   [
+    [
+     "TB",
+     "2Leftofmid"
+    ]
+   ]
+  ],
+  [
+   "db3",
+   [
+    [
+     "TB",
+     "3Leftofmid"
+    ]
+   ]
+  ],
+  [
+   "db4",
+   [
+    [
+     "TB",
+     "1RightOfMid"
+    ]
+   ]
+  ],
+  [
+   "db5",
+   [
+    [
+     "TB",
+     "2RightOfMid"
+    ]
+   ]
+  ],
+  [
+   "db6",
+   [
+    [
+     "TB",
+     "3RightOfMid"
+    ]
+   ]
+  ],
+  [
+   "mid",
+   [
+    [
+     "TB",
+     "server"
+    ],
+    [
+     "LR",
+     "1Leftofmid"
+    ],
+    [
+     "RL",
+     "1RightOfMid"
+    ]
+   ]
+  ],
+  [
+   "1Leftofmid",
+   [
+    [
+     "RL",
+     "mid"
+    ],
+    [
+     "BT",
+     "db1"
+    ],
+    [
+     "LR",
+     "2Leftofmid"
+    ]
+   ]
+  ],
+  [
+   "2Leftofmid",
+   [
+    [
+     "RL",
+     "1Leftofmid"
+    ],
+    [
+     "BT",
+     "db2"
+    ],
+    [
+     "LR",
+     "3Leftofmid"
+    ]
+   ]
+  ],
+  [
+   "3Leftofmid",
+   [
+    [
+     "RL",
+     "2Leftofmid"
+    ],
+    [
+     "BT",
+     "db3"
+    ]
+   ]
+  ],
+  [
+   "1RightOfMid",
+   [
+    [
+     "LR",
+     "mid"
+    ],
+    [
+     "BT",
+     "db4"
+    ],
+    [
+     "RL",
+     "2RightOfMid"
+    ]
+   ]
+  ],
+  [
+   "2RightOfMid",
+   [
+    [
+     "LR",
+     "1RightOfMid"
+    ],
+    [
+     "BT",
+     "db5"
+    ],
+    [
+     "RL",
+     "3RightOfMid"
+    ]
+   ]
+  ],
+  [
+   "3RightOfMid",
+   [
+    [
+     "LR",
+     "2RightOfMid"
+    ],
+    [
+     "BT",
+     "db6"
+    ]
+   ]
+  ]
+ ],
+ "maps": [
+  [
+   [
+    "server1",
+    0,
+    0
+   ],
+   [
+    "edge",
+    1,
+    0
+   ],
+   [
+    "firewall",
+    2,
+    0
+   ],
+   [
+    "server",
+    3,
+    0
+   ],
+   [
+    "mid",
+    3,
+    -1
+   ],
+   [
+    "1Leftofmid",
+    2,
+    -1
+   ],
+   [
+    "1RightOfMid",
+    4,
+    -1
+   ],
+   [
+    "db1",
+    2,
+    -2
+   ],
+   [
+    "2Leftofmid",
+    1,
+    -1
+   ],
+   [
+    "db4",
+    4,
+    -2
+   ],
+   [
+    "2RightOfMid",
+    5,
+    -1
+   ],
+   [
+    "db2",
+    1,
+    -2
+   ],
+   [
+    "3Leftofmid",
+    0,
+    -1
+   ],
+   [
+    "db5",
+    5,
+    -2
+   ],
+   [
+    "3RightOfMid",
+    6,
+    -1
+   ],
+   [
+    "db3",
+    0,
+    -2
+   ],
+   [
+    "db6",
+    6,
+    -2
+   ]
+  ]
+ ],
+ "groupAlignments": [
+  [
+   "\"federated\"-\"on_prem\"",
+   "horizontal"
+  ]
+ ],
+ "config": {
+  "iconSize": 80,
+  "padding": 40,
+  "fontSize": 16,
+  "randomize": false,
+  "nodeSeparation": 75,
+  "idealEdgeLengthMultiplier": 1.5,
+  "edgeElasticity": 0.45,
+  "numIter": 2500,
+  "seed": 1
+ }
+}

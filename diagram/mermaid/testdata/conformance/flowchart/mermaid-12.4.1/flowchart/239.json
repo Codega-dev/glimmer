@@ -1,0 +1,33 @@
+{
+ "ok": true,
+ "type": "flowchart-v2",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "vertices": [
+  {
+   "id": "1",
+   "text": "1",
+   "type": null,
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  }
+ ],
+ "subgraphVertices": [],
+ "edges": [],
+ "subgraphs": [
+  {
+   "id": "hello",
+   "title": "hello",
+   "nodes": [
+    "1"
+   ],
+   "dir": null,
+   "classes": []
+  }
+ ],
+ "classes": []
+}

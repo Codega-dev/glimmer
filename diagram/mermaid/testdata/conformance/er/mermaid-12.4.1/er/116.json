@@ -1,0 +1,51 @@
+{
+ "ok": true,
+ "type": "er",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "entities": [
+  {
+   "name": "CUSTOMER",
+   "alias": "",
+   "attributes": [],
+   "classes": [
+    "myClass"
+   ],
+   "styles": []
+  },
+  {
+   "name": "PERSON",
+   "alias": "",
+   "attributes": [],
+   "classes": [
+    "myClass"
+   ],
+   "styles": []
+  }
+ ],
+ "relationships": [
+  {
+   "a": "CUSTOMER",
+   "role": "allows",
+   "b": "PERSON",
+   "cardA": "ZERO_OR_MORE",
+   "cardB": "ONLY_ONE",
+   "relType": "IDENTIFYING"
+  }
+ ],
+ "subgraphs": [],
+ "nodes": [
+  {
+   "name": "CUSTOMER",
+   "isGroup": false,
+   "parentId": null
+  },
+  {
+   "name": "PERSON",
+   "isGroup": false,
+   "parentId": null
+  }
+ ],
+ "classes": []
+}

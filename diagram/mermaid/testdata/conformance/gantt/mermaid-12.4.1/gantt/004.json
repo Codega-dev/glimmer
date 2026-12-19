@@ -1,0 +1,62 @@
+{
+ "ok": true,
+ "type": "gantt",
+ "title": "A Gantt Diagram Excluding Fri - Sat weekends",
+ "accTitle": "",
+ "accDescr": "",
+ "dateFormat": "YYYY-MM-DD",
+ "axisFormat": "",
+ "tickInterval": null,
+ "todayMarker": "",
+ "excludes": [
+  "weekends"
+ ],
+ "includes": [],
+ "weekday": "sunday",
+ "inclusiveEndDates": false,
+ "topAxis": false,
+ "displayMode": "",
+ "sections": [
+  "Section"
+ ],
+ "links": [],
+ "tasks": [
+  {
+   "id": "a1",
+   "name": "A task          ",
+   "section": "Section",
+   "active": false,
+   "done": false,
+   "crit": false,
+   "milestone": false,
+   "vert": false,
+   "classes": [],
+   "start": "2024-01-01T00:00:00.000Z",
+   "end": "2024-02-12T00:00:00.000Z",
+   "renderEnd": "2024-02-12T00:00:00.000Z",
+   "manualEnd": false
+  },
+  {
+   "id": "task1",
+   "name": "Another task    ",
+   "section": "Section",
+   "active": false,
+   "done": false,
+   "crit": false,
+   "milestone": false,
+   "vert": false,
+   "classes": [],
+   "start": "2024-02-12T00:00:00.000Z",
+   "end": "2024-03-11T00:00:00.000Z",
+   "renderEnd": "2024-03-11T00:00:00.000Z",
+   "manualEnd": false
+  }
+ ],
+ "config": {
+  "displayMode": "",
+  "topAxis": false,
+  "numberSectionStyles": 4,
+  "axisFormat": "%Y-%m-%d",
+  "tickInterval": null
+ }
+}

@@ -1,0 +1,241 @@
+{
+ "ok": true,
+ "type": "architecture",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "groups": [
+  {
+   "id": "left_group",
+   "icon": "cloud",
+   "title": "Left",
+   "in": null
+  },
+  {
+   "id": "right_group",
+   "icon": "cloud",
+   "title": "Right",
+   "in": null
+  },
+  {
+   "id": "top_group",
+   "icon": "cloud",
+   "title": "Top",
+   "in": null
+  },
+  {
+   "id": "bottom_group",
+   "icon": "cloud",
+   "title": "Bottom",
+   "in": null
+  },
+  {
+   "id": "center_group",
+   "icon": "cloud",
+   "title": "Center",
+   "in": null
+  }
+ ],
+ "services": [
+  {
+   "id": "left_disk",
+   "icon": "disk",
+   "iconText": null,
+   "title": "Disk",
+   "in": "left_group"
+  },
+  {
+   "id": "right_disk",
+   "icon": "disk",
+   "iconText": null,
+   "title": "Disk",
+   "in": "right_group"
+  },
+  {
+   "id": "top_disk",
+   "icon": "disk",
+   "iconText": null,
+   "title": "Disk",
+   "in": "top_group"
+  },
+  {
+   "id": "bottom_disk",
+   "icon": "disk",
+   "iconText": null,
+   "title": "Disk",
+   "in": "bottom_group"
+  },
+  {
+   "id": "center_disk",
+   "icon": "disk",
+   "iconText": null,
+   "title": "Disk",
+   "in": "center_group"
+  }
+ ],
+ "junctions": [],
+ "edges": [
+  {
+   "lhsId": "left_disk",
+   "lhsDir": "R",
+   "lhsInto": false,
+   "lhsGroup": true,
+   "rhsId": "center_disk",
+   "rhsDir": "L",
+   "rhsInto": true,
+   "rhsGroup": true,
+   "title": null
+  },
+  {
+   "lhsId": "right_disk",
+   "lhsDir": "L",
+   "lhsInto": false,
+   "lhsGroup": true,
+   "rhsId": "center_disk",
+   "rhsDir": "R",
+   "rhsInto": true,
+   "rhsGroup": true,
+   "title": null
+  },
+  {
+   "lhsId": "top_disk",
+   "lhsDir": "B",
+   "lhsInto": false,
+   "lhsGroup": true,
+   "rhsId": "center_disk",
+   "rhsDir": "T",
+   "rhsInto": true,
+   "rhsGroup": true,
+   "title": null
+  },
+  {
+   "lhsId": "bottom_disk",
+   "lhsDir": "T",
+   "lhsInto": false,
+   "lhsGroup": true,
+   "rhsId": "center_disk",
+   "rhsDir": "B",
+   "rhsInto": true,
+   "rhsGroup": true,
+   "title": null
+  }
+ ],
+ "hints": [],
+ "adj": [
+  [
+   "left_disk",
+   [
+    [
+     "RL",
+     "center_disk"
+    ]
+   ]
+  ],
+  [
+   "right_disk",
+   [
+    [
+     "LR",
+     "center_disk"
+    ]
+   ]
+  ],
+  [
+   "top_disk",
+   [
+    [
+     "BT",
+     "center_disk"
+    ]
+   ]
+  ],
+  [
+   "bottom_disk",
+   [
+    [
+     "TB",
+     "center_disk"
+    ]
+   ]
+  ],
+  [
+   "center_disk",
+   [
+    [
+     "LR",
+     "left_disk"
+    ],
+    [
+     "RL",
+     "right_disk"
+    ],
+    [
+     "TB",
+     "top_disk"
+    ],
+    [
+     "BT",
+     "bottom_disk"
+    ]
+   ]
+  ]
+ ],
+ "maps": [
+  [
+   [
+    "left_disk",
+    0,
+    0
+   ],
+   [
+    "center_disk",
+    1,
+    0
+   ],
+   [
+    "right_disk",
+    2,
+    0
+   ],
+   [
+    "top_disk",
+    1,
+    1
+   ],
+   [
+    "bottom_disk",
+    1,
+    -1
+   ]
+  ]
+ ],
+ "groupAlignments": [
+  [
+   "\"center_group\"-\"left_group\"",
+   "horizontal"
+  ],
+  [
+   "\"center_group\"-\"right_group\"",
+   "horizontal"
+  ],
+  [
+   "\"center_group\"-\"top_group\"",
+   "vertical"
+  ],
+  [
+   "\"bottom_group\"-\"center_group\"",
+   "vertical"
+  ]
+ ],
+ "config": {
+  "iconSize": 80,
+  "padding": 40,
+  "fontSize": 16,
+  "randomize": false,
+  "nodeSeparation": 75,
+  "idealEdgeLengthMultiplier": 1.5,
+  "edgeElasticity": 0.45,
+  "numIter": 2500,
+  "seed": 1
+ }
+}

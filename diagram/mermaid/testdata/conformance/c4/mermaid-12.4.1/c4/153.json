@@ -1,0 +1,53 @@
+{
+ "ok": true,
+ "type": "c4",
+ "c4Type": "C4Deployment",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "shapeInRow": 4,
+ "boundaryInRow": 2,
+ "shapes": [
+  {
+   "alias": "i",
+   "label": "I",
+   "typeC4Shape": "container",
+   "descr": "",
+   "techn": "",
+   "type": null,
+   "sprite": null,
+   "tags": null,
+   "link": null,
+   "parentBoundary": "x",
+   "bgColor": null,
+   "fontColor": null,
+   "borderColor": null,
+   "shadowing": null,
+   "shape": null,
+   "legendText": null,
+   "legendSprite": null
+  }
+ ],
+ "boundaries": [
+  {
+   "alias": "x",
+   "label": "L",
+   "type": null,
+   "descr": "",
+   "techn": null,
+   "tags": "V",
+   "link": null,
+   "sprite": null,
+   "nodeType": "node",
+   "parentBoundary": "global",
+   "bgColor": null,
+   "fontColor": null,
+   "borderColor": null,
+   "shadowing": null,
+   "shape": null,
+   "legendText": null,
+   "legendSprite": null
+  }
+ ],
+ "rels": []
+}

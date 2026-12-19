@@ -1,0 +1,64 @@
+{
+ "ok": true,
+ "type": "classDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "classes": [
+  {
+   "id": "Animal",
+   "generic": "",
+   "label": "Animal",
+   "text": "Animal",
+   "cssClasses": [
+    "default",
+    "pink"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  },
+  {
+   "id": "Mineral",
+   "generic": "",
+   "label": "Mineral",
+   "text": "Mineral",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  }
+ ],
+ "relations": [],
+ "notes": [],
+ "interfaces": [],
+ "namespaces": [],
+ "classDefs": [
+  {
+   "id": "default",
+   "styles": [
+    "fill:#f96,color:red"
+   ]
+  },
+  {
+   "id": "pink",
+   "styles": [
+    "color:#f9f"
+   ]
+  }
+ ]
+}

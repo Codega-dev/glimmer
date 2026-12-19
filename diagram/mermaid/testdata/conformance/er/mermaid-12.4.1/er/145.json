@@ -1,0 +1,42 @@
+{
+ "ok": true,
+ "type": "er",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "entities": [
+  {
+   "name": "A",
+   "alias": "",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  }
+ ],
+ "relationships": [],
+ "subgraphs": [
+  {
+   "id": "Group 1.5",
+   "title": "Group 1.5",
+   "nodes": [
+    "A"
+   ],
+   "dir": null,
+   "classes": [],
+   "styles": []
+  }
+ ],
+ "nodes": [
+  {
+   "name": "Group 1.5",
+   "isGroup": true,
+   "parentId": null
+  },
+  {
+   "name": "A",
+   "isGroup": false,
+   "parentId": "Group 1.5"
+  }
+ ],
+ "classes": []
+}

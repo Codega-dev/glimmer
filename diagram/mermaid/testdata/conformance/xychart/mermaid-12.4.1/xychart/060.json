@@ -1,0 +1,107 @@
+{
+ "ok": true,
+ "type": "xychart",
+ "title": "Basic xychart",
+ "accTitle": "",
+ "accDescr": "",
+ "orientation": "horizontal",
+ "xAxis": {
+  "type": "band",
+  "title": "this is x axis",
+  "categories": [
+   "category1",
+   "category 2",
+   "category3"
+  ]
+ },
+ "yAxis": {
+  "type": "linear",
+  "title": "yaxisText",
+  "min": 10,
+  "max": 150
+ },
+ "plots": [
+  {
+   "type": "bar",
+   "title": "barTitle1",
+   "data": [
+    [
+     "category1",
+     23
+    ],
+    [
+     "category 2",
+     45
+    ],
+    [
+     "category3",
+     56.6
+    ]
+   ],
+   "pointLabels": null
+  },
+  {
+   "type": "line",
+   "title": "lineTitle1",
+   "data": [
+    [
+     "category1",
+     11
+    ],
+    [
+     "category 2",
+     45.5
+    ],
+    [
+     "category3",
+     67
+    ]
+   ],
+   "pointLabels": null
+  },
+  {
+   "type": "bar",
+   "title": "barTitle2",
+   "data": [
+    [
+     "category1",
+     13
+    ],
+    [
+     "category 2",
+     42
+    ],
+    [
+     "category3",
+     56.89
+    ]
+   ],
+   "pointLabels": null
+  },
+  {
+   "type": "line",
+   "title": "lineTitle2",
+   "data": [
+    [
+     "category1",
+     45
+    ],
+    [
+     "category 2",
+     99
+    ],
+    [
+     "category3",
+     12
+    ]
+   ],
+   "pointLabels": null
+  }
+ ],
+ "config": {
+  "showDataLabel": false,
+  "showDataLabelOutsideBar": false,
+  "showLegend": true,
+  "showTitle": true
+ }
+}

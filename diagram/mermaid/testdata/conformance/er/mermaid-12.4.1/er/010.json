@@ -1,0 +1,45 @@
+{
+ "ok": true,
+ "type": "er",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "entities": [
+  {
+   "name": "PERSON",
+   "alias": "",
+   "attributes": [
+    {
+     "type": "string",
+     "name": "firstName",
+     "keys": [],
+     "comment": ""
+    },
+    {
+     "type": "string?",
+     "name": "middleName",
+     "keys": [],
+     "comment": ""
+    },
+    {
+     "type": "string",
+     "name": "lastName",
+     "keys": [],
+     "comment": ""
+    }
+   ],
+   "classes": [],
+   "styles": []
+  }
+ ],
+ "relationships": [],
+ "subgraphs": [],
+ "nodes": [
+  {
+   "name": "PERSON",
+   "isGroup": false,
+   "parentId": null
+  }
+ ],
+ "classes": []
+}

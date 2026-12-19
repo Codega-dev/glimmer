@@ -96,6 +96,9 @@ type docxWriter struct {
 	// the content-type override and the document rel).
 	hasComments bool
 	commentsRel string
+	// hasCore, hasCustom and hasApp say which docProps parts this save
+	// writes or carries; they drive the package rels and content types.
+	hasCore, hasCustom, hasApp bool
 	// listNums allocates one num per ListNode in first-seen order.
 	listNums []*docxListNum
 	// codeInfos collects fenced-code languages in first-seen order; each
@@ -147,6 +150,9 @@ func (f DocxFlavor) SaveDocx(root editors.Node) ([]byte, error) {
 	w.mapCommentThreads(f.Comments, root)
 	w.hasComments = f.Comments != nil && len(f.Comments.Threads()) > 0
 	body := w.blocks(root.Children(), 0)
+	props := docxPropsFor(editors.MetaOf(root), f.metaSchema(), f.carriedParts[docxPropsCore], f.carriedParts[docxPropsCustom])
+	w.hasCore, w.hasCustom = props.core != "", props.custom != ""
+	_, w.hasApp = f.carriedParts[docxPropsApp]
 	parts := [][2]string{
 		{"[Content_Types].xml", w.contentTypes()},
 		{"_rels/.rels", w.packageRels()},
@@ -159,6 +165,12 @@ func (f DocxFlavor) SaveDocx(root editors.Node) ([]byte, error) {
 	// here): pure builder, no side effects, keeps the flow readable.
 	if genComments := w.commentsXML(f.Comments); genComments != "" {
 		parts = append(parts, [2]string{"word/comments.xml", genComments})
+	}
+	if w.hasCore {
+		parts = append(parts, [2]string{docxPropsCore, props.core})
+	}
+	if w.hasCustom {
+		parts = append(parts, [2]string{docxPropsCustom, props.custom})
 	}
 	var buf bytes.Buffer
 	zw := zip.NewWriter(&buf)
@@ -207,6 +219,9 @@ func sortedCarriedNames(carried map[string][]byte, hasComments bool) []string {
 		if hasComments && name == "word/comments.xml" {
 			continue
 		}
+		if name == docxPropsCore || name == docxPropsCustom {
+			continue // written by SaveDocx, patched from the carried original
+		}
 		out = append(out, name)
 	}
 	sort.Strings(out)
@@ -254,6 +269,15 @@ func (w *docxWriter) contentTypes() string {
 	if w.hasComments {
 		b.WriteString(`<Override PartName="/word/comments.xml" ContentType="` + docxTypeComments + `"/>`)
 	}
+	if w.hasCore {
+		b.WriteString(`<Override PartName="/docProps/core.xml" ContentType="` + docxTypeCore + `"/>`)
+	}
+	if w.hasCustom {
+		b.WriteString(`<Override PartName="/docProps/custom.xml" ContentType="` + docxTypeCustom + `"/>`)
+	}
+	if w.hasApp {
+		b.WriteString(`<Override PartName="/docProps/app.xml" ContentType="` + docxTypeApp + `"/>`)
+	}
 	b.WriteString(`</Types>`)
 	return b.String()
 }
@@ -263,6 +287,15 @@ func (w *docxWriter) packageRels() string {
 	b.WriteString(docxXMLHeader())
 	b.WriteString(`<Relationships xmlns="` + docxNSRel + `">`)
 	b.WriteString(`<Relationship Id="rId1" Type="` + docxRelOfficeDoc + `" Target="word/document.xml"/>`)
+	if w.hasCore {
+		b.WriteString(`<Relationship Id="rId2" Type="` + docxRelCore + `" Target="docProps/core.xml"/>`)
+	}
+	if w.hasCustom {
+		b.WriteString(`<Relationship Id="rId3" Type="` + docxRelCustom + `" Target="docProps/custom.xml"/>`)
+	}
+	if w.hasApp {
+		b.WriteString(`<Relationship Id="rId4" Type="` + docxRelApp + `" Target="docProps/app.xml"/>`)
+	}
 	b.WriteString(`</Relationships>`)
 	return b.String()
 }

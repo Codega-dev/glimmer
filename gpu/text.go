@@ -53,10 +53,14 @@ func bundledSource(fam canvas.Family, italic bool) *text.GoTextFaceSource {
 
 type faceKey struct {
 	fam    canvas.Family
-	sizeQ  int
+	sizePx float64
 	weight int
 	italic bool
 }
+
+// faceCacheMax bounds the face cache, which keys on the exact size; it is
+// cleared wholesale when it fills, as the CPU backend's is.
+const faceCacheMax = 512
 
 var faceCache = struct {
 	mu sync.Mutex
@@ -66,7 +70,8 @@ var faceCache = struct {
 // gotextFace returns a cached GoTextFace for (family, pixel size, weight,
 // italic). Discretionary ligatures are disabled so glyphs map 1:1 to runes (the
 // caret model places one stop per rune). Faces are cached because GoTextFace
-// builds a per-size glyph atlas.
+// builds a per-size glyph atlas. The size is the one asked for, never one a
+// cache rounded, so the glyphs match the CPU face the text was measured with.
 func gotextFace(fam canvas.Family, sizePx float64, weight int, italic bool) *text.GoTextFace {
 	if sizePx <= 0 {
 		sizePx = baseEmPx
@@ -74,7 +79,7 @@ func gotextFace(fam canvas.Family, sizePx float64, weight int, italic bool) *tex
 	if weight <= 0 {
 		weight = weightRegular
 	}
-	key := faceKey{fam: fam, sizeQ: int(sizePx*4 + 0.5), weight: weight, italic: italic}
+	key := faceKey{fam: fam, sizePx: sizePx, weight: weight, italic: italic}
 	faceCache.mu.Lock()
 	defer faceCache.mu.Unlock()
 	if f, ok := faceCache.m[key]; ok {
@@ -83,6 +88,9 @@ func gotextFace(fam canvas.Family, sizePx float64, weight int, italic bool) *tex
 	f := &text.GoTextFace{Source: bundledSource(fam, italic), Size: sizePx}
 	f.SetVariation(wghtTag, float32(weight))
 	f.SetFeature(ligaTag, 0)
+	if len(faceCache.m) >= faceCacheMax {
+		clear(faceCache.m)
+	}
 	faceCache.m[key] = f
 	return f
 }

@@ -1,0 +1,130 @@
+{
+ "ok": true,
+ "type": "classDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "classes": [
+  {
+   "id": "Report",
+   "generic": "",
+   "label": "Report",
+   "text": "Report",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [
+    {
+     "type": "method",
+     "id": "generatePDF",
+     "visibility": "+",
+     "parameters": "data: List",
+     "returnType": "",
+     "classifier": "",
+     "display": "+generatePDF(data: List)",
+     "css": ""
+    },
+    {
+     "type": "method",
+     "id": "generateCSV",
+     "visibility": "+",
+     "parameters": "data: List",
+     "returnType": "",
+     "classifier": "",
+     "display": "+generateCSV(data: List)",
+     "css": ""
+    }
+   ],
+   "parent": "Company.Project.Module.SubModule",
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  },
+  {
+   "id": "Admin",
+   "generic": "",
+   "label": "Admin",
+   "text": "Admin",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [
+    {
+     "type": "method",
+     "id": "generateReport",
+     "visibility": "+",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "+generateReport()",
+     "css": ""
+    }
+   ],
+   "parent": "Company.Project.Module",
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  }
+ ],
+ "relations": [
+  {
+   "id1": "Admin",
+   "id2": "Report",
+   "title1": "none",
+   "title2": "none",
+   "title": "generates",
+   "type1": "none",
+   "type2": 3,
+   "line": 0
+  }
+ ],
+ "notes": [],
+ "interfaces": [],
+ "namespaces": [
+  {
+   "id": "Company",
+   "label": "Company",
+   "parent": null,
+   "explicit": false,
+   "classes": [],
+   "notes": []
+  },
+  {
+   "id": "Company.Project",
+   "label": "Project",
+   "parent": "Company",
+   "explicit": false,
+   "classes": [],
+   "notes": []
+  },
+  {
+   "id": "Company.Project.Module",
+   "label": "Module",
+   "parent": "Company.Project",
+   "explicit": true,
+   "classes": [
+    "Admin"
+   ],
+   "notes": []
+  },
+  {
+   "id": "Company.Project.Module.SubModule",
+   "label": "SubModule",
+   "parent": "Company.Project.Module",
+   "explicit": true,
+   "classes": [
+    "Report"
+   ],
+   "notes": []
+  }
+ ],
+ "classDefs": []
+}

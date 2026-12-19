@@ -1,0 +1,28 @@
+{
+ "ok": true,
+ "type": "pie",
+ "title": "Unsafe props test",
+ "showData": false,
+ "accTitle": "",
+ "accDescr": "",
+ "sections": [
+  {
+   "label": "__proto__",
+   "value": 386
+  },
+  {
+   "label": "constructor",
+   "value": 85
+  },
+  {
+   "label": "prototype",
+   "value": 15
+  }
+ ],
+ "config": {
+  "textPosition": 0.75,
+  "donutHole": 0,
+  "legendPosition": "right",
+  "highlightSlice": ""
+ }
+}

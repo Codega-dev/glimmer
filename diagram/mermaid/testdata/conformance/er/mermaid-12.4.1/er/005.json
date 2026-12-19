@@ -1,0 +1,26 @@
+{
+ "ok": true,
+ "type": "er",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "entities": [
+  {
+   "name": "This ❤ Unicode",
+   "alias": "",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  }
+ ],
+ "relationships": [],
+ "subgraphs": [],
+ "nodes": [
+  {
+   "name": "This ❤ Unicode",
+   "isGroup": false,
+   "parentId": null
+  }
+ ],
+ "classes": []
+}

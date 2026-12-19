@@ -1,0 +1,245 @@
+{
+ "ok": true,
+ "type": "classDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "classes": [
+  {
+   "id": "Class11",
+   "generic": "",
+   "label": "Class11",
+   "text": "Class11",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  },
+  {
+   "id": "Class12",
+   "generic": "",
+   "label": "Class12",
+   "text": "Class12",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  },
+  {
+   "id": "Class13",
+   "generic": "",
+   "label": "Class13",
+   "text": "Class13",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  },
+  {
+   "id": "Class14",
+   "generic": "",
+   "label": "Class14",
+   "text": "Class14",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  },
+  {
+   "id": "Class15",
+   "generic": "",
+   "label": "Class15",
+   "text": "Class15",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  },
+  {
+   "id": "Class16",
+   "generic": "",
+   "label": "Class16",
+   "text": "Class16",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  },
+  {
+   "id": "Class17",
+   "generic": "",
+   "label": "Class17",
+   "text": "Class17",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  },
+  {
+   "id": "Class18",
+   "generic": "",
+   "label": "Class18",
+   "text": "Class18",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  },
+  {
+   "id": "Class19",
+   "generic": "",
+   "label": "Class19",
+   "text": "Class19",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  },
+  {
+   "id": "Class20",
+   "generic": "",
+   "label": "Class20",
+   "text": "Class20",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  }
+ ],
+ "relations": [
+  {
+   "id1": "Class11",
+   "id2": "Class12",
+   "title1": "none",
+   "title2": "none",
+   "title": null,
+   "type1": 1,
+   "type2": "none",
+   "line": 1
+  },
+  {
+   "id1": "Class13",
+   "id2": "Class14",
+   "title1": "none",
+   "title2": "none",
+   "title": null,
+   "type1": "none",
+   "type2": 3,
+   "line": 0
+  },
+  {
+   "id1": "Class15",
+   "id2": "Class16",
+   "title1": "none",
+   "title2": "none",
+   "title": null,
+   "type1": "none",
+   "type2": 3,
+   "line": 1
+  },
+  {
+   "id1": "Class17",
+   "id2": "Class18",
+   "title1": "none",
+   "title2": "none",
+   "title": null,
+   "type1": "none",
+   "type2": 1,
+   "line": 1
+  },
+  {
+   "id1": "Class19",
+   "id2": "Class20",
+   "title1": "none",
+   "title2": "none",
+   "title": null,
+   "type1": 3,
+   "type2": 2,
+   "line": 0
+  }
+ ],
+ "notes": [],
+ "interfaces": [],
+ "namespaces": [],
+ "classDefs": []
+}

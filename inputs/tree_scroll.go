@@ -291,6 +291,13 @@ func (tt *Tree) handleMouseMove(ev *core.MouseMoveEvent) {
 	if row >= 0 && row < len(tt.visible) {
 		hot = tt.visible[row]
 	}
+	if tt.RowPointer != nil && !overHeader {
+		shape := core.CursorShapeDefault
+		if hot != nil && tt.RowPointer(tt.RowKeyOf(hot)) {
+			shape = core.CursorShapePointer
+		}
+		core.SetCursorShape(shape)
+	}
 	if hot != tt.hot {
 		tt.hot = hot
 		// Re-position the delete affordance for the new hot row

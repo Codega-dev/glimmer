@@ -1,0 +1,551 @@
+{
+ "ok": true,
+ "type": "flowchart-v2",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "vertices": [
+  {
+   "id": "j1",
+   "text": "ZUT-1 (ludu)",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "j2",
+   "text": "ZUT-2",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "j3",
+   "text": "ZUT-1 (kevep)",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "j4",
+   "text": "ZUT-3",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "j5",
+   "text": "ZUT-4",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "j6",
+   "text": "ZUT-5",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "me1",
+   "text": "P1",
+   "type": "stadium",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "va1j1",
+   "text": "ZUT-1 (ludu)",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "va1j2",
+   "text": "ZUT-1 (kevep)",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "va1j3",
+   "text": "ZUT-4",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "me2",
+   "text": "P2",
+   "type": "stadium",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "va2j1",
+   "text": "ZUT-2",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "va2j2",
+   "text": "ZUT-5",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "me3",
+   "text": "P3",
+   "type": "stadium",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "va3j1",
+   "text": "ZUT-3",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "se1",
+   "text": "Nalatile 1",
+   "type": "stadium",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "se1j1",
+   "text": "ZUT-1 (ludu)",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "se1j2",
+   "text": "ZUT-1 (kevep)",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "se1j3",
+   "text": "ZUT-4",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "se2",
+   "text": "Nalatile 2",
+   "type": "stadium",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "se2j1",
+   "text": "ZUT-2",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "se2j2",
+   "text": "ZUT-3",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "se2j3",
+   "text": "ZUT-5",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  }
+ ],
+ "subgraphVertices": [
+  {
+   "id": "me",
+   "text": "me",
+   "type": null,
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "va",
+   "text": "va",
+   "type": null,
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "se",
+   "text": "se",
+   "type": null,
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  }
+ ],
+ "edges": [
+  {
+   "start": "j1",
+   "end": "j2",
+   "text": "",
+   "type": "arrow_open",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "j2",
+   "end": "j3",
+   "text": "",
+   "type": "arrow_open",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "j3",
+   "end": "j4",
+   "text": "",
+   "type": "arrow_open",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "j4",
+   "end": "j5",
+   "text": "",
+   "type": "arrow_open",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "j5",
+   "end": "j6",
+   "text": "",
+   "type": "arrow_open",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "me1",
+   "end": "va1j1",
+   "text": "",
+   "type": "arrow_open",
+   "stroke": "dotted",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "va1j1",
+   "end": "va1j2",
+   "text": "",
+   "type": "arrow_open",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "va1j2",
+   "end": "va1j3",
+   "text": "",
+   "type": "arrow_open",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "me2",
+   "end": "va2j1",
+   "text": "",
+   "type": "arrow_open",
+   "stroke": "dotted",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "va2j1",
+   "end": "va2j2",
+   "text": "",
+   "type": "arrow_open",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "me3",
+   "end": "va3j1",
+   "text": "",
+   "type": "arrow_open",
+   "stroke": "dotted",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "se1",
+   "end": "se1j1",
+   "text": "",
+   "type": "arrow_open",
+   "stroke": "dotted",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "se1j1",
+   "end": "se1j2",
+   "text": "",
+   "type": "arrow_open",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "se1j2",
+   "end": "se1j3",
+   "text": "",
+   "type": "arrow_open",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "se2",
+   "end": "se2j1",
+   "text": "",
+   "type": "arrow_open",
+   "stroke": "dotted",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "se2j1",
+   "end": "se2j2",
+   "text": "",
+   "type": "arrow_open",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "se2j2",
+   "end": "se2j3",
+   "text": "",
+   "type": "arrow_open",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "me",
+   "end": "va",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "va",
+   "end": "se",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  }
+ ],
+ "subgraphs": [
+  {
+   "id": "me",
+   "title": "Kab Depinara",
+   "nodes": [
+    "j6",
+    "j5",
+    "j4",
+    "j3",
+    "j2",
+    "j1"
+   ],
+   "dir": null,
+   "classes": []
+  },
+  {
+   "id": "va",
+   "title": "Kab Doval",
+   "nodes": [
+    "va1j3",
+    "va1j2",
+    "va1j1",
+    "me1",
+    "va2j2",
+    "va2j1",
+    "me2",
+    "va3j1",
+    "me3"
+   ],
+   "dir": null,
+   "classes": []
+  },
+  {
+   "id": "se",
+   "title": "Nalatile Kuhuw",
+   "nodes": [
+    "se1j3",
+    "se1j2",
+    "se1j1",
+    "se1",
+    "se2j3",
+    "se2j2",
+    "se2j1",
+    "se2"
+   ],
+   "dir": null,
+   "classes": []
+  }
+ ],
+ "classes": []
+}

@@ -32,6 +32,7 @@ type PDFDocument struct {
 	faceKeys         map[*goTextFace]pdfFontKey
 	fonts            []*pdfFont
 	fontByName       map[string]*pdfFont
+	info             PDFInfo
 }
 
 // NewPDFDocument returns an empty vector document for pageWpx×pageHpx
@@ -175,7 +176,19 @@ func (d *PDFDocument) Write(w io.Writer) error {
 		})
 	}
 
+	// Document metadata takes the two ids after everything else, so a
+	// document without it is numbered exactly as before.
+	infoID, xmpID := 0, 0
+	if !d.info.IsZero() {
+		infoID, xmpID = nextID, nextID+1
+		nextID += 2
+	}
+
 	writeObj(1, func() {
+		if xmpID != 0 {
+			fmt.Fprintf(&buf, "<< /Type /Catalog /Pages 2 0 R /Metadata %d 0 R >>\n", xmpID)
+			return
+		}
 		fmt.Fprint(&buf, "<< /Type /Catalog /Pages 2 0 R >>\n")
 	})
 	writeObj(2, func() {
@@ -259,13 +272,27 @@ func (d *PDFDocument) Write(w io.Writer) error {
 		})
 	}
 
+	if infoID != 0 {
+		infoDict, xmpDict, xmp := d.info.PDFInfoObjects()
+		writeObj(infoID, func() { fmt.Fprint(&buf, infoDict) })
+		writeObj(xmpID, func() {
+			fmt.Fprintf(&buf, "<< %s >>\nstream\n", xmpDict)
+			buf.Write(xmp)
+			fmt.Fprint(&buf, "\nendstream\n")
+		})
+	}
+
 	xrefAt := buf.Len()
 	fmt.Fprintf(&buf, "xref\n0 %d\n", len(offsets))
 	fmt.Fprint(&buf, "0000000000 65535 f \n")
 	for _, off := range offsets[1:] {
 		fmt.Fprintf(&buf, "%010d 00000 n \n", off)
 	}
-	fmt.Fprintf(&buf, "trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF", len(offsets), xrefAt)
+	trailerInfo := ""
+	if infoID != 0 {
+		trailerInfo = fmt.Sprintf(" /Info %d 0 R", infoID)
+	}
+	fmt.Fprintf(&buf, "trailer\n<< /Size %d /Root 1 0 R%s >>\nstartxref\n%d\n%%%%EOF", len(offsets), trailerInfo, xrefAt)
 	_, err := w.Write(buf.Bytes())
 	return err
 }

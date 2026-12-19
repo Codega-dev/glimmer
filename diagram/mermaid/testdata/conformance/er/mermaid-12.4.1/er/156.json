@@ -1,0 +1,70 @@
+{
+ "ok": true,
+ "type": "er",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "entities": [
+  {
+   "name": "A",
+   "alias": "",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  },
+  {
+   "name": "B",
+   "alias": "",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  }
+ ],
+ "relationships": [],
+ "subgraphs": [
+  {
+   "id": "inner",
+   "title": "inner",
+   "nodes": [
+    "B"
+   ],
+   "dir": null,
+   "classes": [],
+   "styles": []
+  },
+  {
+   "id": "outer",
+   "title": "outer",
+   "nodes": [
+    "A",
+    "inner"
+   ],
+   "dir": null,
+   "classes": [],
+   "styles": []
+  }
+ ],
+ "nodes": [
+  {
+   "name": "outer",
+   "isGroup": true,
+   "parentId": null
+  },
+  {
+   "name": "inner",
+   "isGroup": true,
+   "parentId": "outer"
+  },
+  {
+   "name": "A",
+   "isGroup": false,
+   "parentId": "outer"
+  },
+  {
+   "name": "B",
+   "isGroup": false,
+   "parentId": "inner"
+  }
+ ],
+ "classes": []
+}

@@ -1,0 +1,98 @@
+{
+ "ok": true,
+ "type": "flowchart-v2",
+ "direction": "LR",
+ "accTitle": "",
+ "accDescr": "",
+ "vertices": [
+  {
+   "id": "A",
+   "text": "A",
+   "type": null,
+   "styles": [],
+   "classes": [
+    "clickable"
+   ],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": "Tooltip for a callback"
+  },
+  {
+   "id": "B",
+   "text": "B",
+   "type": null,
+   "styles": [],
+   "classes": [
+    "clickable"
+   ],
+   "link": "https://www.github.com/",
+   "linkTarget": null,
+   "tooltip": "This is a tooltip for a link"
+  },
+  {
+   "id": "C",
+   "text": "C",
+   "type": null,
+   "styles": [],
+   "classes": [
+    "clickable"
+   ],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": "Tooltip for a callback"
+  },
+  {
+   "id": "D",
+   "text": "D",
+   "type": null,
+   "styles": [],
+   "classes": [
+    "clickable"
+   ],
+   "link": "https://www.github.com/",
+   "linkTarget": null,
+   "tooltip": "This is a tooltip for a link"
+  }
+ ],
+ "subgraphVertices": [],
+ "edges": [
+  {
+   "start": "A",
+   "end": "B",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "B",
+   "end": "C",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "C",
+   "end": "D",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  }
+ ],
+ "subgraphs": [],
+ "classes": []
+}

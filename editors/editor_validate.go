@@ -14,6 +14,9 @@ type validateRequest struct {
 	Doc        Node
 	Flavor     Flavor
 	Validators []Validator
+	// Clash holds the merge-clash findings, which depend on editor state a
+	// worker may not read.
+	Clash []Diagnostic
 }
 
 type validateMsg struct {
@@ -75,6 +78,7 @@ func (e *Editor) runValidation(ctx context.Context, req validateRequest) {
 		}
 		diags = append(diags, safeRunValidator(ctx, fmt.Sprintf("validator#%d", i), v, req.Doc, e.OnValidatorError)...)
 	}
+	diags = append(diags, req.Clash...)
 	if ctx.Err() != nil {
 		return
 	}
@@ -125,8 +129,56 @@ func (e *Editor) ValidateNow() {
 	for i, v := range e.Validators {
 		diags = append(diags, safeRunValidator(ctx, fmt.Sprintf("validator#%d", i), v, clone, e.OnValidatorError)...)
 	}
+	diags = append(diags, e.clashDiagnostics(clone)...)
 	e.Diagnostics = diags
+	e.diagnosticsChanged.Publish(diags)
 	e.Repaint()
+}
+
+// SubscribeDiagnosticsChanged registers fn to be called with the new
+// diagnostics each time a validation result replaces Diagnostics: a worker
+// result for the current document (async validators included, once per
+// finished run; a run cancelled by a newer edit reports nothing) and each
+// ValidateNow. Whole-file and MetaKey diagnostics are included, so a host
+// listing problems sees them all. It does not fire when an edit clears the
+// stale list; the next result replaces it. fn runs on the UI goroutine and
+// gets a slice it must not modify. Returns a handle that unsubscribes fn.
+func (e *Editor) SubscribeDiagnosticsChanged(fn func([]Diagnostic)) func() {
+	return e.diagnosticsChanged.Subscribe(fn)
+}
+
+// SubscribeMetaDiagnosticActivated registers fn to be called with the schema
+// key of a diagnostic that ActivateDiagnostic was given. A MetaPanel bound to
+// the editor listens by itself; hosts need this only for their own panels.
+// Returns a handle that unsubscribes fn.
+func (e *Editor) SubscribeMetaDiagnosticActivated(fn func(key string)) func() {
+	return e.metaActivated.Subscribe(fn)
+}
+
+// ActivateDiagnostic jumps to d, as picking it from a list does. The
+// whole-file finding for unresolved merge clashes jumps to the first one. A body
+// diagnostic moves the caret to its start. A diagnostic with a MetaKey is
+// published to SubscribeMetaDiagnosticActivated, which a bound MetaPanel
+// answers by opening and focusing that field. A whole-file diagnostic has no
+// place to go. Reports whether anything was done.
+func (e *Editor) ActivateDiagnostic(d Diagnostic) bool {
+	switch {
+	case d.MetaKey != "":
+		e.metaActivated.Publish(d.MetaKey)
+		return true
+	case d.WholeFile:
+		// A merge-clash finding carries the first clash's position.
+		if d.Source != MergeClashSource || FindNode(e.Doc, d.Range.Anchor.NodeID) == nil {
+			return false
+		}
+		e.moveAndCollapse(d.Range.Start(e.Doc))
+		return true
+	}
+	if FindNode(e.Doc, d.Range.Anchor.NodeID) == nil {
+		return false
+	}
+	e.moveAndCollapse(d.Range.Start(e.Doc))
+	return true
 }
 
 // AddValidator registers a Validator that runs alongside Flavor.Validate
@@ -144,7 +196,7 @@ func (e *Editor) AddValidator(v Validator) {
 func (e *Editor) DiagnosticsAt(p Position) []Diagnostic {
 	var out []Diagnostic
 	for _, d := range e.Diagnostics {
-		if rangeContains(d.Range, p, e.Doc) {
+		if d.InBody() && rangeContains(d.Range, p, e.Doc) {
 			out = append(out, d)
 		}
 	}
@@ -208,15 +260,21 @@ func (e *Editor) ShowQuickFixMenu() {
 // previous (dir = -1) diagnostic in document order. No-op if there are no
 // diagnostics.
 func (e *Editor) JumpToDiagnostic(dir int) {
-	if len(e.Diagnostics) == 0 {
+	var body []Diagnostic
+	for _, d := range e.Diagnostics {
+		if d.InBody() {
+			body = append(body, d)
+		}
+	}
+	if len(body) == 0 {
 		return
 	}
 	cur := e.Selection.Focus
 	if dir > 0 {
 		// First diagnostic strictly after cur.
 		var best *Diagnostic
-		for i := range e.Diagnostics {
-			d := &e.Diagnostics[i]
+		for i := range body {
+			d := &body[i]
 			start := d.Range.Start(e.Doc)
 			if comparePositions(start, cur, e.Doc) > 0 {
 				if best == nil || comparePositions(start, best.Range.Start(e.Doc), e.Doc) < 0 {
@@ -231,8 +289,8 @@ func (e *Editor) JumpToDiagnostic(dir int) {
 	}
 	// dir < 0
 	var best *Diagnostic
-	for i := range e.Diagnostics {
-		d := &e.Diagnostics[i]
+	for i := range body {
+		d := &body[i]
 		start := d.Range.Start(e.Doc)
 		if comparePositions(start, cur, e.Doc) < 0 {
 			if best == nil || comparePositions(start, best.Range.Start(e.Doc), e.Doc) > 0 {
@@ -259,6 +317,7 @@ func (e *Editor) kickValidate() {
 		Doc:        clone,
 		Flavor:     e.Flavor,
 		Validators: validators,
+		Clash:      e.clashDiagnostics(clone),
 	}
 	select {
 	case e.validateRequests <- req:
