@@ -8,9 +8,9 @@ import (
 	"github.com/ricochet2200/glimmer/render/fonts"
 )
 
-// keySymbols are the symbols macOS shortcut text shows. glimmer never falls
-// back to another font inside a run, so every one must be in the Geist cuts or
-// drawing it paints the missing-glyph box.
+// keySymbols are the symbols macOS shortcut text shows. Every one must be in the
+// Geist cuts: the fallback font lacks most of them, and drawing a character
+// neither has paints the missing-glyph box.
 const keySymbols = "⌘⌥⌃⇧⌫⌦⎋↩⇥←→↑↓"
 
 func parseCut(t *testing.T, name string) *font.Face {

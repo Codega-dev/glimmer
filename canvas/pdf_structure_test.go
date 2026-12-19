@@ -124,7 +124,8 @@ func TestPDFStructure(t *testing.T) {
 	for i, id := range pages {
 		f.checkPage(i, id, fonts)
 	}
-	f.checkFonts(fonts, 4)
+	// The four faces, and the fallback's regular, bold and italic.
+	f.checkFonts(fonts, 7)
 	if images := f.checkImages(); images != 5 { // photo, screenshot and glyph; two masks
 		t.Errorf("image objects = %d, want 5: one a picture and one a mask", images)
 	}
@@ -229,8 +230,7 @@ func (f *readPDF) checkFonts(fonts map[pdfRef]*readFont, want int) {
 			if !mapped {
 				t.Errorf("%s: glyph %d has no text", name, cid)
 			}
-			// A face may show nothing for a character it lacks, as the Delta.
-			if !cut.inked[cid] && strings.TrimSpace(text) != "" && text != "\u0394" {
+			if !cut.inked[cid] && strings.TrimSpace(text) != "" {
 				t.Errorf("%s: the glyph for %q is empty", name, text)
 			}
 			if w := widths[cid].(float64); math.Abs(w-cut.advance[cid]*1000/cut.upem) > 1 {
@@ -520,16 +520,24 @@ func TestPDFTextCopiesAsItWasWritten(t *testing.T) {
 			t.Fatal(err)
 		}
 		f := parsePDF(t, buf.Bytes())
-		got := ""
-		page := f.get(pdfRef(f.pages()[0])).dict()
-		var uni map[int]string
-		for _, ref := range page["Resources"].(pdfDict)["Font"].(pdfDict) {
-			uni = f.toUnicode(f.get(f.get(ref).dict()["ToUnicode"]))
+		if got := f.pageText(0); got != want {
+			t.Errorf("copied %q, want %q", got, want)
 		}
-		for _, op := range f.operations(f.data(f.get(page["Contents"]))) {
-			if op.name != "TJ" {
-				continue
-			}
+	}
+}
+
+// pageText is the text of every glyph sheet i shows, in the order of its
+// content, read through each font's ToUnicode map.
+func (f *readPDF) pageText(i int) string {
+	page := f.get(pdfRef(f.pages()[i])).dict()
+	fonts := page["Resources"].(pdfDict)["Font"].(pdfDict)
+	got := ""
+	var uni map[int]string
+	for _, op := range f.operations(f.data(f.get(page["Contents"]))) {
+		switch op.name {
+		case "Tf":
+			uni = f.toUnicode(f.get(f.get(fonts[op.args[0].(pdfName)]).dict()["ToUnicode"]))
+		case "TJ":
 			for _, el := range op.args[0].(pdfArray) {
 				if b, ok := el.(pdfBytes); ok {
 					for ; len(b) > 0; b = b[2:] {
@@ -538,10 +546,8 @@ func TestPDFTextCopiesAsItWasWritten(t *testing.T) {
 				}
 			}
 		}
-		if got != want {
-			t.Errorf("copied %q, want %q", got, want)
-		}
 	}
+	return got
 }
 
 // TestPDFStraightColour draws a translucent colour given in another type.

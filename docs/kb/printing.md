@@ -143,7 +143,8 @@ Two emitters share the pipeline above:
   is (`canvas.EncodedImage`). Text extracts and selects;
   shapes stay sharp at any zoom. Shaping runs through the same go-text
   engine the raster backends draw with, so glyphs sit where pixels would
-  (kerning preserved via TJ adjustments).
+  (kerning preserved via TJ adjustments). Characters of the fallback font
+  ([rendering.md](rendering.md#text-and-fonts)) embed as a cut of their own.
 
 Vector limits, all documented at the call: custom host faces embed under a
 content-hashed name; faces the backend cannot read (non-go-text) are skipped,

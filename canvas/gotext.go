@@ -46,6 +46,7 @@ type gtSource struct {
 	descentU float64 // font units, > 0
 	capU     float64 // font units
 	raw      []byte
+	name     string // the font's name in a PDF; "" names it by its content
 }
 
 func newGTSource(raw []byte) (*gtSource, error) {
@@ -110,6 +111,12 @@ type goTextFace struct {
 	caretMu    sync.Mutex
 	caretCache map[string][]int
 	caretRunes int // total offsets held, for the size bound
+
+	// The face for characters src lacks, built on first need, and the cell
+	// width they keep to (0 when the face is proportional). See fallback.
+	fbOnce sync.Once
+	fb     *goTextFace
+	cell   float64
 }
 
 // advanceCacheMax bounds the per-face measured-width memo. Measuring is pure —
@@ -280,12 +287,15 @@ func outlineData(want bool, face *font.Face, gid font.GID) (font.GlyphOutline, b
 // gid carries the font glyph ID for vector backends (PDF text showing); PDF
 // emission needs the ID alongside the shaped position, which rune-to-glyph
 // mapping alone cannot provide once shaping substitutes or reorders.
+// face is the face gid belongs to, the fallback's where that one steps in.
 type glyphInstance struct {
+	face               *goTextFace
 	segs               []fot.Segment // device px, y-down (empty for spaces/control)
 	gid                font.GID
 	xAdv, yAdv         fixed.Int26_6
 	xOff, yOff         fixed.Int26_6
 	startByte, endByte int
+	squeeze            float64 // the width segs is drawn at, 1 unless a cell narrowed it
 }
 
 // forEachGlyph shapes s at this face's weight and calls fn for each glyph in
@@ -301,7 +311,27 @@ func (f *goTextFace) forEachGlyph(s string, fn func(glyphInstance)) {
 // entirely. Shaping and outline extraction happen under the source lock, so the
 // wght axis in effect while outlines are read always matches this face — even
 // though sibling faces share the underlying *font.Face.
+//
+// A line with characters the face lacks is shaped run by run, those characters
+// in the fallback face. One source lock is held at a time.
 func (f *goTextFace) shapeGlyphs(s string, outlines bool, fn func(glyphInstance)) {
+	runs := SplitFallback(f.src.face.Font, s)
+	if runs == nil {
+		f.shapeRun(s, 0, outlines, fn)
+		return
+	}
+	for _, r := range runs {
+		if r.Fallback {
+			f.shapeFallback(r, outlines, fn)
+		} else {
+			f.shapeRun(r.Text, r.Start, outlines, fn)
+		}
+	}
+}
+
+// shapeRun shapes s with this face alone. start is the byte offset of s in its
+// line, which the glyphs' byte ranges count from.
+func (f *goTextFace) shapeRun(s string, start int, outlines bool, fn func(glyphInstance)) {
 	runes := []rune(s)
 	if len(runes) == 0 {
 		return
@@ -323,7 +353,7 @@ func (f *goTextFace) shapeGlyphs(s string, outlines bool, fn func(glyphInstance)
 	}
 	// Byte index for each rune index (the shaper reports cluster in rune units).
 	byteOf := make([]int, len(runes)+1)
-	bi := 0
+	bi := start
 	for i, r := range runes {
 		byteOf[i] = bi
 		bi += utf8.RuneLen(r)
@@ -356,6 +386,8 @@ func (f *goTextFace) shapeGlyphs(s string, outlines bool, fn func(glyphInstance)
 				cluster = len(runes)
 			}
 			fn(glyphInstance{
+				face:      f,
+				squeeze:   1,
 				segs:      segs,
 				gid:       g.GlyphID,
 				xAdv:      g.XAdvance,
@@ -374,6 +406,8 @@ func (f *goTextFace) shapeGlyphs(s string, outlines bool, fn func(glyphInstance)
 // cluster for the ToUnicode map. Shaped through the same path as drawing,
 // so positions match the raster backends.
 type pdfGlyph struct {
+	face       *goTextFace // the face gid belongs to
+	squeeze    float64     // the width it is drawn at
 	gid        uint32
 	xAdv, xOff float64
 	runes      []rune
@@ -393,10 +427,12 @@ func (f *goTextFace) shapePDF(s string) []pdfGlyph {
 		}
 		last = g.startByte
 		out = append(out, pdfGlyph{
-			gid:   uint32(g.gid),
-			xAdv:  fixToF64(g.xAdv),
-			xOff:  fixToF64(g.xOff),
-			runes: rs,
+			face:    g.face,
+			squeeze: g.squeeze,
+			gid:     uint32(g.gid),
+			xAdv:    fixToF64(g.xAdv),
+			xOff:    fixToF64(g.xOff),
+			runes:   rs,
 		})
 	})
 	return out
@@ -414,7 +450,7 @@ func (f *goTextFace) drawString(dst *image.RGBA, clip image.Rectangle, s string,
 		if len(g.segs) > 0 {
 			gx := penXf + fixToF64(g.xOff)
 			gy := penYf - fixToF64(g.yOff)
-			if f.oblique {
+			if g.face.oblique {
 				rasterGlyphOblique(dst, clip, g.segs, gx, gy, float64(penY), src)
 			} else {
 				rasterGlyph(dst, clip, g.segs, gx, gy, src)
@@ -522,8 +558,8 @@ var shaper shaping.HarfbuzzShaper
 // shaperMu serialises every use of shaper.
 var shaperMu sync.Mutex
 
-// singleFontmap resolves every rune to the one face — glimmer never mixes fonts
-// within a run (fallback happens a level up, per TextAttr family).
+// singleFontmap resolves every rune to the one face: SplitFallback has already
+// cut the line into runs of one font.
 type singleFontmap struct{ face *font.Face }
 
 func (s *singleFontmap) ResolveFace(r rune) *font.Face { return s.face }

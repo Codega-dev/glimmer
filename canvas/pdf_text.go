@@ -32,9 +32,13 @@ func bundledFontKey(fam Family, italic bool) pdfFontKey {
 	return pdfFontKey{name: strings.TrimSuffix(familyFile(fam, italic), "-Variable.ttf"), italic: italic}
 }
 
-// customFontKey names a host-provided face by content hash, so the same
-// bytes map to one font object on every page and every run.
+// customFontKey names a face no surface registered: the fallback face by its
+// own name, and a host-provided one by content hash, so the same bytes map to
+// one font object on every page and every run.
 func customFontKey(f *goTextFace) pdfFontKey {
+	if f.src.name != "" {
+		return pdfFontKey{name: f.src.name, italic: f.italic && !f.oblique}
+	}
 	sum := sha256.Sum256(f.src.raw)
 	return pdfFontKey{name: fmt.Sprintf("Custom-%x", sum[:8]), italic: f.italic}
 }
@@ -117,16 +121,30 @@ type pdfShapedGlyph struct {
 	xEm float64
 }
 
-// shape maps s through the face's shaper, interning every glyph.
-func (f *pdfFont) shape(face *goTextFace, s string) []pdfShapedGlyph {
+// pdfTextShow is a stretch of a line that one font shows at one width. face is
+// the face it was shaped with and squeeze the factor its glyphs are narrowed by.
+type pdfTextShow struct {
+	font    *pdfFont
+	face    *goTextFace
+	squeeze float64
+	glyphs  []pdfShapedGlyph
+}
+
+// shapeText maps s through the face's shaper, interning every glyph in the font
+// of the face that draws it. A line the face covers is one show.
+func (d *PDFDocument) shapeText(face *goTextFace, s string) []pdfTextShow {
 	if face.sizePx <= 0 {
 		return nil
 	}
 	glyphs := face.shapePDF(s)
-	out := make([]pdfShapedGlyph, 0, len(glyphs))
+	var out []pdfTextShow
 	pen := 0.0
 	for _, g := range glyphs {
-		out = append(out, pdfShapedGlyph{cid: f.intern(g.gid, g.runes), xEm: (pen + g.xOff) / face.sizePx})
+		if n := len(out); n == 0 || out[n-1].face != g.face || out[n-1].squeeze != g.squeeze {
+			out = append(out, pdfTextShow{font: d.fontFor(g.face), face: g.face, squeeze: g.squeeze})
+		}
+		show := &out[len(out)-1]
+		show.glyphs = append(show.glyphs, pdfShapedGlyph{cid: show.font.intern(g.gid, g.runes), xEm: (pen + g.xOff) / face.sizePx})
 		pen += g.xAdv
 	}
 	return out
@@ -135,12 +153,13 @@ func (f *pdfFont) shape(face *goTextFace, s string) []pdfShapedGlyph {
 // showText is the TJ array for glyphs: hex CID strings, with an adjustment
 // wherever the pen a reader would reach from the (rounded) widths is off the
 // shaped position by a thousandth of an em or more. The error never adds up,
-// because each adjustment is measured from where the reader really is.
-func (f *pdfFont) showText(buf *bytes.Buffer, glyphs []pdfShapedGlyph) {
+// because each adjustment is measured from where the reader really is. squeeze
+// is the horizontal scale in force, which narrows adjustments too.
+func (f *pdfFont) showText(buf *bytes.Buffer, glyphs []pdfShapedGlyph, squeeze float64) {
 	buf.WriteString("[<")
-	at := int(math.Round(glyphs[0].xEm * 1000))
+	at := int(math.Round(glyphs[0].xEm * 1000 / squeeze))
 	for _, g := range glyphs {
-		want := int(math.Round(g.xEm * 1000))
+		want := int(math.Round(g.xEm * 1000 / squeeze))
 		if want != at {
 			fmt.Fprintf(buf, "> %d <", at-want)
 			at = want

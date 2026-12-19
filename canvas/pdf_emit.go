@@ -214,30 +214,41 @@ func (s *pdfSerializer) emitSegs(buf *bytes.Buffer, segs []pdfSeg) {
 // italic over upright bytes) set a skewed text matrix (x slants by ObliqueSkew
 // per unit of height), the vector analogue of the raster shear — advances come
 // from the un-sheared shaper on every backend, so vector glyphs sit exactly
-// where pixels would.
+// where pixels would. A line the fallback font has a part in writes one block
+// per font; a glyph narrowed to a cell sets the horizontal scale (Tz).
 func (s *pdfSerializer) emitText(buf *bytes.Buffer, out *pdfPage, op pdfOp) {
-	font := s.doc.fontFor(op.face)
-	glyphs := font.shape(op.face, op.text)
-	if len(glyphs) == 0 {
-		return
+	for i, show := range s.doc.shapeText(op.face, op.text) {
+		if i == 0 {
+			s.emitColor(buf, op.col)
+		}
+		s.emitShow(buf, out, op, show)
 	}
-	fi := fontIndex(s.doc, font)
+}
+
+// emitShow writes the BT…ET block of one show of op's line.
+func (s *pdfSerializer) emitShow(buf *bytes.Buffer, out *pdfPage, op pdfOp, show pdfTextShow) {
+	fi := fontIndex(s.doc, show.font)
 	name, ok := out.fontObjs[fi]
 	if !ok {
 		name = fmt.Sprintf("F%d", fi+1)
 		out.fontObjs[fi] = name
 	}
 	sizePt := op.face.sizePx * float64(op.textScale) * s.k
-	x := s.X(op.atX) + glyphs[0].xEm*sizePt
+	x := s.X(op.atX) + show.glyphs[0].xEm*sizePt
 	y := s.Y(op.atY)
-	s.emitColor(buf, op.col)
 	fmt.Fprintf(buf, "BT\n/%s %s Tf\n", name, pdfFine(sizePt))
-	if op.face.oblique {
+	if show.squeeze != 1 {
+		fmt.Fprintf(buf, "%s Tz\n", pdfFine(show.squeeze*100))
+	}
+	if show.face.oblique {
 		fmt.Fprintf(buf, "1 0 %s 1 %s %s Tm\n", pdfFine(ObliqueSkew), pdfNum(x), pdfNum(y))
 	} else {
 		fmt.Fprintf(buf, "%s %s Td\n", pdfNum(x), pdfNum(y))
 	}
-	font.showText(buf, glyphs)
+	show.font.showText(buf, show.glyphs, show.squeeze)
+	if show.squeeze != 1 {
+		buf.WriteString("100 Tz\n")
+	}
 	buf.WriteString("ET\n")
 }
 
