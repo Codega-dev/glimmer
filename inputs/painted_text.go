@@ -27,6 +27,37 @@ func laidOut(r render.Rect) bool { return r.W > 0 && r.H > 0 }
 
 // PaintedText reports the label's text as one run. Satisfies [core.TextPainter].
 func (l *Label) PaintedText() []core.TextRun {
+	if len(l.Runs) > 0 {
+		if !laidOut(l.Bounds()) {
+			return nil
+		}
+		st := l.themedStyle()
+		var fill color.RGBA
+		if st != nil && st.BackgroundColor != nil && !l.IconAbove {
+			fill = opaqueOr(*st.BackgroundColor)
+		}
+		var out []core.TextRun
+		for i, r := range l.Runs {
+			if r.Text == "" {
+				continue
+			}
+			attr := l.runAttr(i)
+			ea := render.EnsureAttrDefaults(attr)
+			h, _ := render.RichTextMetrics(ea)
+			out = append(out, core.TextRun{
+				Text:     r.Text,
+				Box:      l.Bounds(),
+				NaturalW: render.MeasureRichText(r.Text, ea),
+				NaturalH: h,
+				Color:    l.runColor(i),
+				Fill:     fill,
+			})
+		}
+		if len(out) == 0 {
+			return nil
+		}
+		return out
+	}
 	if strings.TrimSpace(l.Text) == "" || !laidOut(l.Bounds()) {
 		return nil
 	}

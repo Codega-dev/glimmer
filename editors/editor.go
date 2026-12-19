@@ -177,6 +177,11 @@ type Editor struct {
 	// than being a child widget.
 	find *findState
 
+	// linkDialog is the open link dialog (OpenLinkDialog), or nil. It is a
+	// screen-level modal, not a child, so it survives layout passes of the
+	// editor beneath it; tests read it to drive the fields.
+	linkDialog *LinkDialog
+
 	// offsetY is the editor's vertical scroll offset in pixels. 0 means
 	// the document's first line is at the top of the viewport; larger
 	// values reveal lines further down. Mouse wheel and scrollbar drag

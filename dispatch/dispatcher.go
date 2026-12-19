@@ -456,12 +456,13 @@ func (d *Dispatcher) dispatchMouseMoveKind(root core.Widget, cursor render.Scree
 	// mid-bubble and we still want bubbling to stop at the original
 	// captured widget. See stopBubbleAtCapture's doc comment.
 	captureFloor := d.Captured()
+	overlayStop := d.overlayStopSet()
 	for w := target; w != nil; w = w.Parent() {
 		if cb := w.Base().OnMouseMove; cb != nil {
 			ev.Pos = cursorInWidgetSpace(w, cursor)
 			cb(ev)
 		}
-		if ev.Handled || stopBubbleAtCapture(captureFloor, w) {
+		if ev.Handled || stopBubbleAtCapture(captureFloor, w) || (overlayStop[w]) {
 			break
 		}
 	}
@@ -543,13 +544,14 @@ func (d *Dispatcher) handleMouseDownKind(root core.Widget, btn core.MouseButton,
 		return
 	}
 	captureFloor := d.Captured()
+	overlayStop := d.overlayStopSet()
 	ev := &core.MouseEvent{ID: core.NextEventID(), Pos: render.Point(cursor), ScreenPos: render.Point(cursor), Button: btn, Modifiers: mods, Pointer: pointer, When: when}
 	for w := target; w != nil; w = w.Parent() {
 		if cb := w.Base().OnMouseDown; cb != nil {
 			ev.Pos = cursorInWidgetSpace(w, cursor)
 			cb(ev)
 		}
-		if ev.Handled || stopBubbleAtCapture(captureFloor, w) {
+		if ev.Handled || stopBubbleAtCapture(captureFloor, w) || (overlayStop[w]) {
 			break
 		}
 	}
@@ -579,6 +581,7 @@ func (d *Dispatcher) handleMouseUpKind(root core.Widget, btn core.MouseButton, c
 	// we still want the bubble to stop at the original captured widget
 	// rather than leak into its ancestors.
 	captureFloor := d.Captured()
+	overlayStop := d.overlayStopSet()
 
 	// If a drag was active, the controller consumes the up event and we
 	// suppress the synthesized click + double-click chain — the user was
@@ -617,7 +620,7 @@ func (d *Dispatcher) handleMouseUpKind(root core.Widget, btn core.MouseButton, c
 				ev.Pos = cursorInWidgetSpace(w, cursor)
 				cb(ev)
 			}
-			if ev.Handled || stopBubbleAtCapture(captureFloor, w) {
+			if ev.Handled || stopBubbleAtCapture(captureFloor, w) || (overlayStop[w]) {
 				break
 			}
 		}
@@ -651,7 +654,7 @@ func (d *Dispatcher) handleMouseUpKind(root core.Widget, btn core.MouseButton, c
 				ctxEv.Pos = cursorInWidgetSpace(w, cursor)
 				cb(ctxEv)
 			}
-			if ctxEv.Handled || stopBubbleAtCapture(captureFloor, w) {
+			if ctxEv.Handled || stopBubbleAtCapture(captureFloor, w) || (overlayStop[w]) {
 				break
 			}
 		}
@@ -662,7 +665,7 @@ func (d *Dispatcher) handleMouseUpKind(root core.Widget, btn core.MouseButton, c
 			clickEv.Pos = cursorInWidgetSpace(w, cursor)
 			cb(clickEv)
 		}
-		if clickEv.Handled || stopBubbleAtCapture(captureFloor, w) {
+		if clickEv.Handled || stopBubbleAtCapture(captureFloor, w) || (overlayStop[w]) {
 			break
 		}
 	}
@@ -688,7 +691,7 @@ func (d *Dispatcher) handleMouseUpKind(root core.Widget, btn core.MouseButton, c
 				dblEv.Pos = cursorInWidgetSpace(w, cursor)
 				cb(dblEv)
 			}
-			if dblEv.Handled || stopBubbleAtCapture(captureFloor, w) {
+			if dblEv.Handled || stopBubbleAtCapture(captureFloor, w) || (overlayStop[w]) {
 				break
 			}
 		}
@@ -802,13 +805,14 @@ func (d *Dispatcher) dispatchWheel(cursor render.ScreenPoint, when time.Time) {
 		return
 	}
 	captureFloor := d.Captured()
+	overlayStop := d.overlayStopSet()
 	ev := &core.WheelEvent{ID: core.NextEventID(), Pos: render.Point(cursor), DX: wx, DY: wy, When: when}
 	for w := target; w != nil; w = w.Parent() {
 		if cb := w.Base().OnWheel; cb != nil {
 			ev.Pos = cursorInWidgetSpace(w, cursor)
 			cb(ev)
 		}
-		if ev.Handled || stopBubbleAtCapture(captureFloor, w) {
+		if ev.Handled || stopBubbleAtCapture(captureFloor, w) || (overlayStop[w]) {
 			break
 		}
 	}
@@ -971,10 +975,15 @@ func (d *Dispatcher) dispatchKeyboard(root core.Widget, mods core.Modifiers, whe
 //  1. Walk the popup layer (newest first). Any popup whose bounds
 //     contain the cursor wins — popups paint above everything except
 //     the drag ghost, so they hit-test above everything too.
-//  2. If mouse capture is active, search within the captured widget's
+//  2. Walk the overlay layer (HitTestable overlays, newest pushed first).
+//     Two limits apply: while a non-overlay widget holds the capture,
+//     overlays are not asked at all; while an overlay widget (a shown
+//     Dialog) holds the capture, only overlays pushed after it are
+//     asked.
+//  3. If mouse capture is active, search within the captured widget's
 //     subtree; descendants get the event if the cursor is over them,
 //     otherwise the captured widget itself.
-//  3. Otherwise, hit-test the main tree from root.
+//  4. Otherwise, hit-test the main tree from the root.
 //
 // Popups win over capture because a live popup always belongs to the
 // capturing context: pushing an overlay (the thing that captures —
@@ -990,6 +999,33 @@ func (d *Dispatcher) capturedOrHitTest(root core.Widget, cursor render.ScreenPoi
 	if d.popupLayer != nil {
 		if hit := d.popupLayer.HitTest(cursor); hit != nil {
 			return hit
+		}
+	}
+	// Overlays sit above the main tree but below popups. Limits:
+	//  - a non-overlay capturer suppresses the overlay step entirely, so a
+	//    drag passing over a toast is not interrupted;
+	//  - an overlay capturer (a shown Dialog) only asks overlays pushed
+	//    after it, so toasts under its scrim take no click.
+	if d.overlayLayer != nil {
+		askOverlays := true
+		var floor core.Widget
+		if cap := d.Captured(); cap != nil {
+			if d.overlayIsRegistered(cap) {
+				floor = cap
+			} else {
+				askOverlays = false
+			}
+		}
+		if askOverlays {
+			var hit core.Widget
+			if floor == nil {
+				hit = d.overlayLayer.HitTest(cursor)
+			} else {
+				hit = d.overlayHitTestAfter(cursor, floor)
+			}
+			if hit != nil {
+				return hit
+			}
 		}
 	}
 	if cap := d.Captured(); cap != nil {

@@ -24,6 +24,9 @@ import (
 // selectability does not decline: every label is selectable by default,
 // and idle selection state (empty anchor/head) forks nothing.
 func (l *Label) SplitPrint(availW, availH int) (head, tail core.Widget, ok bool) {
+	if len(l.Runs) > 0 {
+		return nil, nil, false
+	}
 	if !l.Wrap || l.Text == "" || availW <= 0 || availH <= 0 {
 		return nil, nil, false
 	}
