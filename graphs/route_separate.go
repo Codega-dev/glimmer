@@ -6,7 +6,7 @@ import (
 	"github.com/ricochet2200/glimmer/render"
 )
 
-// Lane constants for separateSharedRoutes, in world units.
+// Lane constants for separateSharedRoutes, in world units at UI scale 1.
 const (
 	// routeLaneMerge is how close two parallel segments may lie and still
 	// read as one line: strokes are a pixel or three wide, so lanes nearer than
@@ -135,19 +135,23 @@ func separatePair(a, b []pointF, bx laneBoxes) bool {
 func mergedLanes(p1, p2, p3, p4 pointF) (vert, ok bool) {
 	switch {
 	case p1.Y == p2.Y && p3.Y == p4.Y:
-		return false, math.Abs(p1.Y-p3.Y) < routeLaneMerge && overlapLen(p1.X, p2.X, p3.X, p4.X) > 1
+		return false, math.Abs(p1.Y-p3.Y) < uiPx(routeLaneMerge) && overlapLen(p1.X, p2.X, p3.X, p4.X) > 1
 	case p1.X == p2.X && p3.X == p4.X:
-		return true, math.Abs(p1.X-p3.X) < routeLaneMerge && overlapLen(p1.Y, p2.Y, p3.Y, p4.Y) > 1
+		return true, math.Abs(p1.X-p3.X) < uiPx(routeLaneMerge) && overlapLen(p1.Y, p2.Y, p3.Y, p4.Y) > 1
 	}
 	return false, false
 }
 
 // lanePlans is the order moveLane tries: the full separation on the side the
-// lane already lay on, then the other side, then the tighter separations.
-var lanePlans = [...]struct{ side, sep float64 }{
-	{1, routeLaneSep}, {-1, routeLaneSep},
-	{1, (routeLaneSep + routeLaneTight) / 2}, {-1, (routeLaneSep + routeLaneTight) / 2},
-	{1, routeLaneTight}, {-1, routeLaneTight},
+// lane already lay on, then the other side, then the tighter separations, in
+// world units at the current UI scale.
+func lanePlans() [6]struct{ side, sep float64 } {
+	full, tight := uiPx(routeLaneSep), uiPx(routeLaneTight)
+	return [6]struct{ side, sep float64 }{
+		{1, full}, {-1, full},
+		{1, (full + tight) / 2}, {-1, (full + tight) / 2},
+		{1, tight}, {-1, tight},
+	}
 }
 
 // laneBoxes are the node boxes a moved lane must not newly cross (rects, not
@@ -168,7 +172,7 @@ type laneBoxes struct {
 // lies on that side, inside its span. A port on a shaped node, or on no side,
 // cannot slide.
 func (bx laneBoxes) portSlide(p pointF, vert bool, to float64) bool {
-	const edgeTol, margin = 1.5, 4.0
+	edgeTol, margin := 1.5, uiPx(4)
 	for i, r := range bx.sides {
 		x0, y0, x1, y1 := float64(r.X), float64(r.Y), float64(r.Right()), float64(r.Bottom())
 		var onSide bool
@@ -205,7 +209,7 @@ func moveLane(pts []pointF, k int, other pointF, vert bool, bx laneBoxes) bool {
 	}
 	before := rectHits(pts, bx.rects)
 	last := len(pts) - 1
-	for _, c := range lanePlans {
+	for _, c := range lanePlans() {
 		d, sep := dir*c.side, c.sep
 		target := ref + d*sep
 		if k == 0 && !bx.portSlide(pts[0], vert, target) {

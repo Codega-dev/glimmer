@@ -7,8 +7,13 @@
 // stays in sync with the nodes slice; childrenOf maps parent NodeID to an
 // ordered slice of child NodeIDs for all nodes whose ParentID is set.
 //
-// Edge labels, arrowheads and line widths are drawn at the zoom, down to a
-// floor (see Graph.AuditRoutes for how clean a drawn graph is). Mid labels are
+// **invariant:** a pixel length in this package (an arrowhead, a stroke, a dash,
+// a margin, a distance a route keeps, a pointer's reach) is written for UI scale
+// 1 and used through uiPx or uiInt, so a graph laid out and drawn at scale S is
+// the graph at scale 1 enlarged by S.
+//
+// Edge labels, arrowheads and line widths are drawn at the UI scale times the
+// zoom, down to a floor (see Graph.AuditRoutes for how clean a drawn graph is). Mid labels are
 // placed together, off nodes, other edges and each other; two routed edges
 // never share a stretch of line unless no lane can move.
 package graphs

@@ -152,7 +152,7 @@ func (f *graphNodeFrame) Draw(s canvas.Surface) {
 			chrome.BorderWidth = 0
 			render.DrawBackgroundBorder(s, chrome, f.Bounds())
 			z := f.scaled.parent.Zoom
-			render.DrawDashedRoundedOutline(s, f.Bounds(), theme.RadiusMd, 1,
+			render.DrawDashedRoundedOutline(s, f.Bounds(), uiInt(theme.RadiusMd), uiPx(1),
 				float64(tk.Space(2))*z, float64(tk.Space(1))*z, col)
 		} else {
 			render.DrawBackgroundBorder(s, chrome, f.Bounds())

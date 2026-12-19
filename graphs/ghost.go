@@ -22,8 +22,9 @@ import (
 // never a rasterised card — baking hidden cards would reintroduce the load
 // cost the filter exists to remove.
 
-// ghostPillH is the drag ghost pill's height: a size, not spacing, so it
-// stays a fixed 24px and does not follow SpacingBase.
+// ghostPillH is the drag ghost pill's height at UI scale 1: a size, not
+// spacing, so it does not follow SpacingBase, only the UI scale its text grows
+// with.
 const ghostPillH = 24
 
 // ghostPillHPad is the drag ghost pill's horizontal pad: the compact-surface
@@ -87,7 +88,8 @@ func (g *Graph) hasVisibleIncidentEdge(id string) bool {
 // padding, so stubs trim to the same rect the pill pass draws.
 func ghostPillRect(center render.Point, label string) render.Rect {
 	w := render.MeasureUITextWidth(label) + 2*ghostPillHPad()
-	return render.Rect{X: center.X - w/2, Y: center.Y - ghostPillH/2, W: w, H: ghostPillH}
+	h := uiInt(ghostPillH)
+	return render.Rect{X: center.X - w/2, Y: center.Y - h/2, W: w, H: h}
 }
 
 // drawGhosts paints one pill per hidden boundary node and records its
@@ -126,10 +128,10 @@ func drawGhostPill(s canvas.Surface, rect render.Rect, label string) {
 	tk := theme.Active().Tokens
 	fill := render.WithAlpha(tk.SurfaceDim, 0xe2)
 	render.DrawRoundedFilled(s, rect, rect.H/2, fill)
-	render.DrawRoundedOutline(s, rect, rect.H/2, 1, render.WithAlpha(tk.Outline, 0x80))
+	render.DrawRoundedOutline(s, rect, rect.H/2, uiInt(1), render.WithAlpha(tk.Outline, 0x80))
 	textW := render.MeasureUITextWidth(label)
 	// DrawUIText takes a baseline: centre the cap height on the pill.
-	render.DrawUIText(s, label, rect.X+(rect.W-textW)/2, rect.Y+rect.H/2+5, tk.OnSurfaceVariant)
+	render.DrawUIText(s, label, rect.X+(rect.W-textW)/2, rect.Y+rect.H/2+uiInt(5), tk.OnSurfaceVariant)
 }
 
 // drawGhostStub paints the visible remnant of an edge with exactly one
@@ -160,7 +162,7 @@ func (g *Graph) drawGhostStub(s canvas.Surface, e *GraphEdge, avoidRoutes map[st
 	if len(pts) < 2 {
 		return
 	}
-	if !polylineScreenBounds(pts, w+8).Overlaps(g.Bounds()) {
+	if !polylineScreenBounds(pts, uiInt(w+8)).Overlaps(g.Bounds()) {
 		return
 	}
 	// Trim the hidden end to the pill the ghost pass draws, so the stub
@@ -185,9 +187,10 @@ func (g *Graph) drawGhostStub(s canvas.Surface, e *GraphEdge, avoidRoutes map[st
 	}
 	dim := render.WithAlpha(col, col.A/2)
 	dimArrow := render.WithAlpha(arrowCol, arrowCol.A/2)
-	drawPolylineStyled(s, pts, w, LineSolid, dim)
-	startTip, startDir := shortenEndpoint(pts, 0, markerInset(e.SourceMarker, w))
-	endTip, endDir := shortenEndpoint(pts, len(pts)-1, markerInset(e.TargetMarker, w))
+	u := render.UIScale()
+	drawPolylineStyled(s, pts, scaledEdgeWidth(w, u), LineSolid, dim)
+	startTip, startDir := shortenEndpoint(pts, 0, markerInset(e.SourceMarker, w)*u)
+	endTip, endDir := shortenEndpoint(pts, len(pts)-1, markerInset(e.TargetMarker, w)*u)
 	if e.SourceMarker != MarkerNone {
 		drawEdgeMarker(s, startTip, startDir, e.SourceMarker, w, dimArrow)
 	}

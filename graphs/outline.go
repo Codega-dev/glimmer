@@ -92,7 +92,7 @@ func snapToOutline(poly [][2]float64, p, inward pointF) pointF {
 	return pointF{X: p.X + dx*best, Y: p.Y + dy*best}
 }
 
-// outlineGrazeTol is how far, in pixels, a ray may pass a polygon's vertex
+// outlineGrazeTol is how far, in pixels at UI scale 1, a ray may pass a polygon's vertex
 // without touching it and still count as grazing it: a shape's outline is drawn
 // half a stroke inside its box, so a port on the box's very top or bottom edge
 // misses a diamond's tip by that much.
@@ -107,7 +107,7 @@ func snapToNearVertex(poly [][2]float64, p pointF, dx, dy float64) pointF {
 		wx, wy := v[0]-p.X, v[1]-p.Y
 		t := wx*dx + wy*dy
 		dist := math.Abs(wx*dy - wy*dx)
-		if t >= 0 && dist <= outlineGrazeTol && dist < bestDist {
+		if t >= 0 && dist <= uiPx(outlineGrazeTol) && dist < bestDist {
 			bestDist, bestT, found = dist, t, true
 		}
 	}

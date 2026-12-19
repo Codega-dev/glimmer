@@ -6,15 +6,26 @@ import (
 )
 
 // portGap is the clear space kept between the markers of two edges that end on
-// one side of a node, in world units.
+// one side of a node, in world units at UI scale 1.
 const portGap = 4.0
 
 // MarkerExtent is how far a marker reaches from its tip along the edge
 // (inset, the stretch of line the marker replaces) and how far it reaches to
-// each side of the edge (half), in world units at scale 1, for an edge drawn
-// width pixels wide. A width below 1 means the graph's default of 2. A diagram
-// view reads it to leave room between nodes for what is drawn between them.
+// each side of the edge (half), in world units at the current UI scale, for an
+// edge drawn width pixels wide at scale 1. A width below 1 means the graph's
+// default of 2. A diagram view reads it to leave room between nodes for what
+// is drawn between them.
+//
+// **Ensures:** what a graph at zoom 1 draws, so the room a view reserves and
+// the marker are the same size at every UI scale.
 func MarkerExtent(kind EdgeMarker, width int) (inset, half float64) {
+	inset, half = markerReach(kind, width)
+	return uiPx(inset), uiPx(half)
+}
+
+// markerReach is MarkerExtent at UI scale 1, for a caller that scales by the
+// edge scale itself.
+func markerReach(kind EdgeMarker, width int) (inset, half float64) {
 	if kind == MarkerNone {
 		return 0, 0
 	}
@@ -67,7 +78,7 @@ func cardinalityNudging(edges []*GraphEdge) float64 {
 		for _, m := range [2]EdgeMarker{e.SourceMarker, e.TargetMarker} {
 			if cardinalityMarker(m) {
 				_, half := MarkerExtent(m, e.Width)
-				d = math.Max(d, 2*half+portGap)
+				d = math.Max(d, 2*half+uiPx(portGap))
 			}
 		}
 	}
@@ -210,7 +221,7 @@ func (g *Graph) spreadSideOnce(grp []*portEnd, bx laneBoxes) bool {
 	need := make([]float64, len(grp)-1)
 	violated := false
 	for i := range need {
-		need[i] = grp[i].half + grp[i+1].half + portGap
+		need[i] = grp[i].half + grp[i+1].half + uiPx(portGap)
 		if grp[i+1].pos-grp[i].pos < need[i]-0.5 {
 			violated = true
 		}

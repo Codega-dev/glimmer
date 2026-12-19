@@ -65,7 +65,7 @@ type LayoutScore struct {
 // laneSep is the minimum readable gap between two parallel lanes in
 // world units at zoom 1: below an arrowhead width plus margin the two
 // strokes read as one thick line.
-const laneSep = 12
+const laneSep = 12 // at UI scale 1
 
 // laneOverlap is the sustained-overlap floor: parallel runs shorter
 // than this are diverging fan-outs near a shared node, not a shared
@@ -170,7 +170,7 @@ func (g *Graph) LayoutScore() LayoutScore {
 		w, h := r.W, r.H
 		// Label touching a bend vertex of its own edge.
 		for k := 1; k < len(l.pts)-1; k++ {
-			if math.Abs(l.pts[k].X-at.X) < float64(w)/2+4 && math.Abs(l.pts[k].Y-at.Y) < float64(h)/2+4 {
+			if math.Abs(l.pts[k].X-at.X) < float64(w)/2+uiPx(4) && math.Abs(l.pts[k].Y-at.Y) < float64(h)/2+uiPx(4) {
 				s.LabelHits++
 				break
 			}
@@ -403,19 +403,19 @@ func segsCloseParallel(p1, p2, p3, p4 pointF) bool {
 	bVert := math.Abs(p3.X-p4.X) <= eps
 	if aVert && bVert {
 		d := math.Abs((p1.X+p2.X)/2 - (p3.X+p4.X)/2)
-		if d <= eps || d >= laneSep {
+		if d <= eps || d >= uiPx(laneSep) {
 			return false
 		}
-		return overlapLen(p1.Y, p2.Y, p3.Y, p4.Y) >= laneOverlap
+		return overlapLen(p1.Y, p2.Y, p3.Y, p4.Y) >= uiPx(laneOverlap)
 	}
 	aHoriz := math.Abs(p1.Y-p2.Y) <= eps
 	bHoriz := math.Abs(p3.Y-p4.Y) <= eps
 	if aHoriz && bHoriz {
 		d := math.Abs((p1.Y+p2.Y)/2 - (p3.Y+p4.Y)/2)
-		if d <= eps || d >= laneSep {
+		if d <= eps || d >= uiPx(laneSep) {
 			return false
 		}
-		return overlapLen(p1.X, p2.X, p3.X, p4.X) >= laneOverlap
+		return overlapLen(p1.X, p2.X, p3.X, p4.X) >= uiPx(laneOverlap)
 	}
 	return false
 }

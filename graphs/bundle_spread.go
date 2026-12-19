@@ -3,6 +3,8 @@ package graphs
 import (
 	"math"
 	"sort"
+
+	"github.com/ricochet2200/glimmer/render"
 )
 
 // bundleLine is one straight line of a bundle: edges that join the same two
@@ -82,12 +84,12 @@ func (g *Graph) spreadBundle(lines []bundleLine, ids []string) {
 		if i == 0 || i == len(lines)-1 || e.Label == "" || e.LabelPlacement != LabelOnLine {
 			return 0
 		}
-		m := measureLabel(e.Label, 1)
+		m := measureLabel(e.Label, render.UIScale())
 		half := float64(m.f.lh*m.lines) / 2
 		if vert {
 			half = float64(m.w) / 2
 		}
-		return math.Ceil(half) + labelBackingPad + labelClearance
+		return math.Ceil(half) + uiPx(labelBackingPad) + uiPx(labelClearance)
 	}
 	to := make([]float64, len(lines))
 	moved := false
@@ -107,7 +109,7 @@ func (g *Graph) spreadBundle(lines []bundleLine, ids []string) {
 	if vert {
 		lo, hi = max(a.X, b.X), min(a.Right(), b.Right())
 	}
-	const corner = 8.0 // conformance:ignore custom-spacing world-unit port-routing inset, not theme spacing
+	corner := uiPx(8) // conformance:ignore custom-spacing world-unit port-routing inset, not theme spacing
 	total := to[len(to)-1]
 	low, high := float64(lo)+corner, float64(hi)-corner-total
 	if low > high {
@@ -178,9 +180,9 @@ func (g *Graph) reseatEnds(e *GraphEdge, pts []pointF, vert bool) {
 func (bx laneBoxes) portTaken(old, next []pointF, vert bool) bool {
 	near := func(p, q pointF) bool {
 		if vert {
-			return math.Abs(p.X-q.X) < routeLaneSep && math.Abs(p.Y-q.Y) <= 1.5
+			return math.Abs(p.X-q.X) < uiPx(routeLaneSep) && math.Abs(p.Y-q.Y) <= 1.5
 		}
-		return math.Abs(p.Y-q.Y) < routeLaneSep && math.Abs(p.X-q.X) <= 1.5
+		return math.Abs(p.Y-q.Y) < uiPx(routeLaneSep) && math.Abs(p.X-q.X) <= 1.5
 	}
 	for _, o := range bx.all {
 		for _, q := range [2]pointF{o[0], o[len(o)-1]} {

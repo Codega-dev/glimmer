@@ -63,13 +63,13 @@ func (w *noteWidget) Draw(s canvas.Surface) {
 	body.LineTo(x, y+bh)
 	body.Close()
 	s.Fill(body, tk.SurfaceHigh)
-	s.Stroke(body, 1, tk.Outline)
+	s.Stroke(body, float64(uiPx(1)), tk.Outline)
 
 	fold := &canvas.Path{}
 	fold.MoveTo(x+bw-c, y)
 	fold.LineTo(x+bw-c, y+c)
 	fold.LineTo(x+bw, y+c)
-	s.Stroke(fold, 1, tk.Outline)
+	s.Stroke(fold, float64(uiPx(1)), tk.Outline)
 
 	w.BaseWidget.Draw(s)
 }

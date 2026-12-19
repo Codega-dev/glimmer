@@ -68,6 +68,7 @@ type trackSearch struct {
 	// ranges in it.
 	ring    [][]searchEntry
 	at, far int // the bucket in hand and the last one in use
+	bucket  int // the cost a bucket holds: searchBucket at the UI scale
 }
 
 // searchState is what a search knows of one state. done is the run that went on from
@@ -84,7 +85,7 @@ type searchState struct {
 type searchEntry struct{ state, cost int32 }
 
 const (
-	searchBucket = 8
+	searchBucket = 8    // at UI scale 1; a search at another scale takes buckets that much wider
 	searchRing   = 2048 // a power of two
 )
 
@@ -104,7 +105,7 @@ func (q *trackSearch) set(s, cost, from, left int) {
 		return
 	}
 	t.live, t.cost, t.from = q.run, int32(cost), int32(from)
-	k := (cost + left) / searchBucket
+	k := (cost + left) / q.bucket
 	q.at, q.far = min(q.at, k), max(q.far, k)
 	q.ring[k%searchRing] = append(q.ring[k%searchRing], searchEntry{int32(s), int32(cost)})
 }
@@ -122,7 +123,7 @@ func (q *trackSearch) next() (s, below int, ok bool) {
 				if q.greed > 4 {
 					t.done = q.run
 				}
-				return int(e.state), q.at * searchBucket, true
+				return int(e.state), q.at * q.bucket, true
 			}
 			continue
 		}
@@ -135,6 +136,7 @@ func (q *trackSearch) next() (s, below int, ok bool) {
 // plus shift, and nothing on them. It keeps the room g has already taken.
 func (g *trackGrid) reset(area render.Rect, step, shift, greed int) {
 	g.step, g.greed = step, greed
+	g.path.bucket, g.back.bucket = bucketAt(render.UIScale()), bucketAt(render.UIScale())
 	g.x0, g.y0 = floorTo(area.X, step)+shift-step, floorTo(area.Y, step)+shift-step
 	g.nx, g.ny = (area.Right()-g.x0)/step+2, (area.Bottom()-g.y0)/step+2
 	n := g.nx * g.ny
@@ -244,7 +246,7 @@ func (g *trackGrid) addBorder(a, b render.Point, sep int) {
 	}
 	r := render.Rect{X: a.X, Y: a.Y, W: b.X - a.X, H: b.Y - a.Y}
 	g.stretches(o, grown(r, sep), func(k int) { g.legs[o][k].taken |= trackWall })
-	g.priceBorder(a, b, foreignCost)
+	g.priceBorder(a, b, prices().foreign)
 }
 
 // priceBorder adds d to the price of crossing the border from a to b.
@@ -257,6 +259,7 @@ func (g *trackGrid) priceBorder(a, b render.Point, d int) {
 // none past the line's end: the box there is so small that they lead away from its
 // other side.
 func (g *trackGrid) take(pts []render.Point, point [2]bool, d int) {
+	cross := prices().cross
 	for i := 0; i+1 < len(pts); i++ {
 		a, b := pts[i], pts[i+1]
 		o := 1
@@ -271,7 +274,7 @@ func (g *trackGrid) take(pts []render.Point, point [2]bool, d int) {
 			near = upTo(near, b, a)
 		}
 		g.stretches(o, near, func(k int) { g.legs[o][k].taken += uint16(d) })
-		g.crossings(a, b, func(o, k int) { g.legs[o][k].price += uint16(d * crossCost) })
+		g.crossings(a, b, func(o, k int) { g.legs[o][k].price += uint16(d * cross) })
 	}
 }
 
@@ -323,7 +326,7 @@ func (g *trackGrid) stubCost(p routePort, onTop bool) (int, bool) {
 			if !onTop {
 				return 0, false
 			}
-			c += onTopCost
+			c += prices().onTop
 		}
 		c += int(e.price) - g.step
 	}
@@ -400,7 +403,7 @@ func (g *trackGrid) routeIn(from, to []routePort, box, window render.Rect, onTop
 			p := to[g.goal[v]-1]
 			if e, ok := g.stubCost(p, onTop); ok && !g.turnsBack(q, s, p) {
 				if p.orientation() != s&1 {
-					e += bendCost
+					e += prices().bend
 				}
 				if c := int(q.state[s].cost) + e; c < best {
 					best, bestState, bestPort = c, s, int(g.goal[v]-1)
@@ -442,7 +445,7 @@ func (g *trackGrid) left(q *trackSearch, i, j, o int) int {
 	dx, dy := max(q.box.X-x, 0, x-q.box.Right()), max(q.box.Y-y, 0, y-q.box.Bottom())
 	d := dx + dy
 	if dx > 0 && (dy > 0 || o == 1) || (dy > 0 && o == 0) {
-		d += bendCost
+		d += prices().bend
 	}
 	return d * q.greed / 4
 }
@@ -464,7 +467,8 @@ func (g *trackGrid) turnsBack(q *trackSearch, s int, p routePort) bool {
 func (g *trackGrid) advance(q *trackSearch, s int, from []routePort, onTop bool) {
 	v, o, c := s>>1, s&1, int(q.state[s].cost)
 	i, j := v%g.nx, v/g.nx
-	q.set(s^1, c+bendCost, s, g.left(q, i, j, 1-o))
+	pr := prices()
+	q.set(s^1, c+pr.bend, s, g.left(q, i, j, 1-o))
 	back := 0
 	if f := q.state[s].from; f < 0 {
 		back = g.inward(from[-f-1])
@@ -483,7 +487,7 @@ func (g *trackGrid) advance(q *trackSearch, s int, from []routePort, onTop bool)
 			if !onTop || e.taken&trackWall != 0 {
 				continue
 			}
-			w += onTopCost
+			w += pr.onTop
 		}
 		q.set(s+2*d*stride, c+w, s, g.left(q, i, j, o))
 	}
@@ -642,3 +646,8 @@ func straightened(pts []render.Point) []render.Point {
 	}
 	return out
 }
+
+// bucketAt is the cost one bucket of a search holds at UI scale u: costs grow
+// with the scale, and the ring of buckets must still cover the span between the
+// cheapest state waiting and the dearest.
+func bucketAt(u float64) int { return max(1, int(math.Round(searchBucket*u))) }

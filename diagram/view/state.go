@@ -100,7 +100,7 @@ func stateGraph(d *diagram.Doc, host Host) *graphs.Graph {
 				gn := &graphs.GraphNode{NodeID: n.ID, ParentID: p, Widget: newShapeNode(gid+"."+n.ID, drawn, nodeStyle(d, n), host, opts)}
 				byModel[n.ID] = gn
 				if w, ok := wide[n.ID]; ok {
-					gn.W, gn.H = w, gn.Widget.Measure(render.Constraints{MaxW: 1024, MaxH: 1024}).H
+					gn.W, gn.H = w, gn.Widget.Measure(render.Constraints{MaxW: uiInt(1024), MaxH: uiInt(1024)}).H
 				}
 				return gn
 			}})
@@ -121,7 +121,7 @@ func stateGraph(d *diagram.Doc, host Host) *graphs.Graph {
 			gn := &graphs.GraphNode{NodeID: r.id, ParentID: p, Phantom: true}
 			for _, id := range r.notes {
 				if n := byModel[id]; n != nil && n.Widget != nil {
-					sz := n.Widget.Measure(render.Constraints{MaxW: 1024, MaxH: 1024})
+					sz := n.Widget.Measure(render.Constraints{MaxW: uiInt(1024), MaxH: uiInt(1024)})
 					gn.W, gn.H = max(gn.W, sz.W), max(gn.H, sz.H)
 				}
 			}
@@ -343,7 +343,7 @@ func stateNodeAs(n *diagram.Node, flow flowOf) (*diagram.Node, nodeOpts) {
 // evenSize gives a group's header an even width and height, for the reason
 // nodeOpts.Even gives.
 func evenSize(gn *graphs.GraphNode) {
-	sz := gn.Widget.Measure(render.Constraints{MaxW: 1024, MaxH: 1024})
+	sz := gn.Widget.Measure(render.Constraints{MaxW: uiInt(1024), MaxH: uiInt(1024)})
 	gn.W, gn.H = sz.W+sz.W%2, sz.H+sz.H%2
 }
 
@@ -352,7 +352,7 @@ func noteWidth(d *diagram.Doc, id, gid string, host Host, flow flowOf) int {
 	for _, n := range d.Graph.Nodes {
 		if n.ID == id {
 			drawn, opts := stateNodeAs(n, flow)
-			return newShapeNode(gid+"."+id, drawn, nodeStyle(d, n), host, opts).Measure(render.Constraints{MaxW: 1024, MaxH: 1024}).W
+			return newShapeNode(gid+"."+id, drawn, nodeStyle(d, n), host, opts).Measure(render.Constraints{MaxW: uiInt(1024), MaxH: uiInt(1024)}).W
 		}
 	}
 	return 0

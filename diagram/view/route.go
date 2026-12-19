@@ -345,13 +345,14 @@ func (r *router) straighten(l *routeLine) bool {
 
 // price is the length, the bends and the crossings of l as the grid charges them.
 func (r *router) price(l *routeLine) int {
-	c := (len(l.pts)-2)*bendCost + r.borderPrice(l) + r.awayPrice(l)
+	pr := prices()
+	c := (len(l.pts)-2)*pr.bend + r.borderPrice(l) + r.awayPrice(l)
 	for k := 0; k+1 < len(l.pts); k++ {
 		c += abs(l.pts[k+1].X-l.pts[k].X) + abs(l.pts[k+1].Y-l.pts[k].Y)
 		for _, o := range r.lines {
 			for m := 0; o.n != l.n && m+1 < len(o.pts); m++ {
 				if legsCross(l.pts[k], l.pts[k+1], o.pts[m], o.pts[m+1]) {
-					c += crossCost
+					c += pr.cross
 				}
 			}
 		}
@@ -870,18 +871,18 @@ func (r *router) borderPrice(l *routeLine) (c int) {
 func (r *router) crossing(l *routeLine, it *routeBox) int {
 	switch from, to := l.from.within(it), l.to.within(it); {
 	case from && to && r.page.order != nil && l.from != it && l.to != it:
-		return outCost
+		return prices().out
 	case from || to:
-		return homeCost
+		return prices().home
 	}
-	return foreignCost
+	return prices().foreign
 }
 
 // priceHome sets the price of crossing every group that holds an end of l to what it is
 // for l (way 1), or back (way -1).
 func (r *router) priceHome(l *routeLine, way int) {
 	for _, it := range r.items {
-		if d := r.crossing(l, it) - foreignCost; it.group && d != 0 {
+		if d := r.crossing(l, it) - prices().foreign; it.group && d != 0 {
 			for _, b := range borders(it.rect) {
 				r.grid.priceBorder(b[0], b[1], way*d)
 			}

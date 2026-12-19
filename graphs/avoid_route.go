@@ -100,6 +100,9 @@ func (g *Graph) routeAvoidEdges(edges []*GraphEdge) (map[string][]pointF, map[st
 	}
 	edges = routed
 	router := avoid.NewRouter(avoid.OrthogonalRouting)
+	if u := render.UIScale(); u != 1 {
+		router.SetPenalties(scaledPenalties(router.Penalties(), u))
+	}
 	if d := cardinalityNudging(edges); d > 0 {
 		pen := router.Penalties()
 		pen.IdealNudgingDistance = math.Max(pen.IdealNudgingDistance, d)
@@ -734,15 +737,30 @@ func (g *Graph) spineEndpoints(shapeBy map[string]*avoid.Shape, edges []*GraphEd
 	return out
 }
 
+// scaledPenalties is p, which the router tunes for UI scale 1, at scale u: the
+// distances grow with u and so do the costs of a bend and a crossing, which are
+// priced in lengths. The price of running near a shape is per length and per
+// distance short, so it falls by u to keep the routes the same shape.
+func scaledPenalties(p avoid.Penalties, u float64) avoid.Penalties {
+	p.Bend *= u
+	p.CrossingPenalty *= u
+	p.ShapeBufferDistance *= u
+	p.SegmentProximityPenalty /= u
+	p.IdealChannelHalfWidth *= u
+	p.IdealNudgingDistance *= u
+	return p
+}
+
 // spreadAlong returns the k-th of n ports centered on center over an edge of
 // length span: single ports sit on the centre, splits spread equally around it
-// with a 28px pitch clamped to an 8px inset so ports never touch a corner.
+// with a 28px pitch clamped to an 8px inset so ports never touch a corner, both
+// at UI scale 1.
 func spreadAlong(center, span, n, k int) int {
 	if n <= 1 {
 		return center
 	}
-	const pitch = 28
-	const inset = 8 // conformance:ignore custom-spacing world-unit port-routing inset, not theme spacing
+	pitch := uiInt(28)
+	inset := uiInt(8) // conformance:ignore custom-spacing world-unit port-routing inset, not theme spacing
 	want := pitch * (n - 1)
 	maxSpread := span - 2*inset
 	if maxSpread < 0 {
@@ -791,8 +809,8 @@ func (g *Graph) isSpineLink(fromID, toID string) bool {
 // side). centerSep clears arrowhead width with margin (see the clearance
 // test), and the result stays inside the edge insets.
 func branchSlot(center, span, m, k int, sideRight bool) int {
-	const inset = 8 // conformance:ignore custom-spacing world-unit port-routing inset, not theme spacing
-	const centerSep = 14
+	inset := uiInt(8) // conformance:ignore custom-spacing world-unit port-routing inset, not theme spacing
+	centerSep := uiInt(14)
 	x := spreadAlong(center, span, m, k)
 	switch d := x - center; {
 	case d >= 0 && d < centerSep:

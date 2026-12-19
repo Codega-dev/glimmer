@@ -86,7 +86,7 @@ func (g *Graph) swapPorts(a, b *GraphEdge, node string, bx laneBoxes) {
 		if vert {
 			at, lo, hi = p.X, r.X, r.Right()
 		}
-		if at < float64(lo)+portGap || at > float64(hi)-portGap {
+		if at < float64(lo)+uiPx(portGap) || at > float64(hi)-uiPx(portGap) {
 			return
 		}
 	}

@@ -14,18 +14,19 @@ import (
 const edgeScaleFloor = 0.6
 
 // edgeScale is the scale edge labels, arrowheads and line widths are drawn at:
-// the zoom, so they shrink with the nodes they join, kept between
-// edgeScaleFloor and 1. Above zoom 1 they stay at screen size, as they always
-// have.
+// the UI scale, since the nodes they join are drawn at it, times the zoom, so
+// they shrink with those nodes, the zoom kept between edgeScaleFloor and 1.
+// Above zoom 1 they stay at screen size, as they always have.
 //
-// **Ensures:** 1 at zoom 1 and above, which draws exactly as before; never
-// below edgeScaleFloor.
+// **Ensures:** the UI scale at zoom 1 and above (1 on a screen at scale 1,
+// which draws exactly as before); never below edgeScaleFloor times the UI
+// scale.
 func (g *Graph) edgeScale() float64 {
 	z := g.Zoom
 	if z <= 0 || z >= 1 {
-		return 1
+		return render.UIScale()
 	}
-	return math.Max(z, edgeScaleFloor)
+	return math.Max(z, edgeScaleFloor) * render.UIScale()
 }
 
 // scaledEdgeWidth is a line width of w drawn at scale k: w at scale 1, never
@@ -288,7 +289,8 @@ func routeMeetsBox(pts []pointF, box render.Rect) bool {
 }
 
 // sharedSegmentTol is how close two parallel segments must lie to count as one
-// line, in pixels: a stroke is wider than this, so the two draw as one.
+// line, in pixels at UI scale 1: a stroke is wider than this, so the two draw
+// as one.
 const sharedSegmentTol = 1.0
 
 // routesShareSegment reports whether a and b have a stretch of positive
@@ -307,11 +309,12 @@ func routesShareSegment(a, b []pointF) bool {
 // segsOverlapOnLine reports whether two axis-parallel segments lie on one line
 // (within sharedSegmentTol) and overlap by more than sharedSegmentTol.
 func segsOverlapOnLine(p1, p2, p3, p4 pointF) bool {
+	tol := uiPx(sharedSegmentTol)
 	switch {
 	case p1.Y == p2.Y && p3.Y == p4.Y:
-		return math.Abs(p1.Y-p3.Y) <= sharedSegmentTol && overlapLen(p1.X, p2.X, p3.X, p4.X) > sharedSegmentTol
+		return math.Abs(p1.Y-p3.Y) <= tol && overlapLen(p1.X, p2.X, p3.X, p4.X) > tol
 	case p1.X == p2.X && p3.X == p4.X:
-		return math.Abs(p1.X-p3.X) <= sharedSegmentTol && overlapLen(p1.Y, p2.Y, p3.Y, p4.Y) > sharedSegmentTol
+		return math.Abs(p1.X-p3.X) <= tol && overlapLen(p1.Y, p2.Y, p3.Y, p4.Y) > tol
 	}
 	return false
 }
@@ -351,7 +354,7 @@ func labelOnOwnEnds(r routeItem, box render.Rect, k float64) bool {
 	return covers(r.pts[0], r.pts[1]) || covers(r.pts[n-2], r.pts[n-1])
 }
 
-// Tolerances of routesOverlap, in pixels.
+// Tolerances of routesOverlap, in pixels at UI scale 1.
 const (
 	overlapTol = 3.0
 	overlapMin = 4.0
@@ -360,16 +363,17 @@ const (
 // routesOverlap reports whether two routes run alongside each other, within
 // overlapTol, for more than overlapMin pixels.
 func routesOverlap(a, b routeItem) bool {
+	tol, least := uiPx(overlapTol), uiPx(overlapMin)
 	for i := 0; i+1 < len(a.pts); i++ {
 		for j := 0; j+1 < len(b.pts); j++ {
 			p1, p2, p3, p4 := a.pts[i], a.pts[i+1], b.pts[j], b.pts[j+1]
 			switch {
 			case p1.Y == p2.Y && p3.Y == p4.Y:
-				if math.Abs(p1.Y-p3.Y) <= overlapTol && overlapLen(p1.X, p2.X, p3.X, p4.X) > overlapMin {
+				if math.Abs(p1.Y-p3.Y) <= tol && overlapLen(p1.X, p2.X, p3.X, p4.X) > least {
 					return true
 				}
 			case p1.X == p2.X && p3.X == p4.X:
-				if math.Abs(p1.X-p3.X) <= overlapTol && overlapLen(p1.Y, p2.Y, p3.Y, p4.Y) > overlapMin {
+				if math.Abs(p1.X-p3.X) <= tol && overlapLen(p1.Y, p2.Y, p3.Y, p4.Y) > least {
 					return true
 				}
 			}

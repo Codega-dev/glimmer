@@ -21,8 +21,9 @@ type look struct {
 	bold, italic bool
 }
 
-// defaultStrokeW is a diagram's hairline: Mermaid draws node outlines 1 px
-// wide, and a literal 1 is the allowed hairline.
+// defaultStrokeW is a diagram's hairline at UI scale 1: Mermaid draws node
+// outlines 1 px wide, and a literal 1 is the allowed hairline. A look holds it
+// at the UI scale it is resolved at.
 const defaultStrokeW = 1.0
 
 // resolveLook turns a node's resolved style into colours.
@@ -39,7 +40,7 @@ func resolveLook(st diagram.Style, tk theme.Tokens) look {
 		fill:    tk.SurfaceHigh,
 		stroke:  tk.Outline,
 		text:    tk.OnSurface,
-		strokeW: defaultStrokeW,
+		strokeW: ui(defaultStrokeW),
 	}
 	if st.Fill != nil {
 		lk.fill = st.Fill.Resolve(tk)
@@ -48,9 +49,9 @@ func resolveLook(st diagram.Style, tk theme.Tokens) look {
 		lk.stroke = st.Stroke.Resolve(tk)
 	}
 	if st.StrokeWidth != nil && *st.StrokeWidth >= 0 {
-		lk.strokeW = *st.StrokeWidth
+		lk.strokeW = ui(*st.StrokeWidth)
 	}
-	lk.dash = st.Dash
+	lk.dash = uiDash(st.Dash)
 	lk.solid = tk.OnSurface
 	if st.Stroke != nil {
 		lk.solid = lk.stroke
