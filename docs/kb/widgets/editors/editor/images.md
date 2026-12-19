@@ -15,3 +15,7 @@ The supported formats are the riki wiki's upload set: png, jpg, jpeg, gif, webp,
 A picked or pasted image larger than 64 MiB is refused before `OnInsertImage` sees it; the host applies its own lower limit. When `OnInsertImage` is nil the picker embeds the picked path directly and a pasted data address is pasted as text. Other pasted image markdown — a web address, a non-base64 data address, or an unsupported media type — is pasted as text.
 
 When a host saves an image under a different name than the address it first returned, `ReplaceImageAddress(old, new)` rewrites every image whose `url` is exactly `old` to `new` in one undo group.
+
+## Images from another site
+
+`ImageImporter` is the host seam for an image whose address lives on another site: glimmer never fetches it, it hands the address to the host and embeds the stored address the host answers with. A pasted markdown image (`![alt](https://… "title")`) whose address starts with `http://` or `https://` (any case) is imported this way when `ImageImporter` is non-nil; the image appears only after the host answers with a non-empty stored address. A failed import, or an empty answer, inserts nothing and leaves the document and selection as they were. With no importer, or for a bare URL pasted as text, the markdown pastes as text. The import runs asynchronously and does not block the UI goroutine.

@@ -2,6 +2,7 @@ package editors
 
 import (
 	"encoding/base64"
+	"errors"
 	"strings"
 	"testing"
 
@@ -198,5 +199,152 @@ func TestPasteUnknownDataTypePastesText(t *testing.T) {
 	}
 	if got := e.Source(); got != uri {
 		t.Fatalf("text paste Source = %q, want %q", got, uri)
+	}
+}
+
+// fakeImageImporter records the source it is asked to import and lets a test
+// answer later, mirroring a host that fetches on another goroutine.
+type fakeImageImporter struct {
+	src  string
+	done func(string, error)
+}
+
+func (f *fakeImageImporter) ImportImage(src string, done func(string, error)) {
+	f.src = src
+	f.done = done
+}
+
+// TestPasteRemoteImageImportsThenInserts: a pasted markdown image whose
+// address is on another site is handed to the importer; nothing changes
+// until the importer answers, then the stored address is inserted after the
+// caret's block.
+func TestPasteRemoteImageImportsThenInserts(t *testing.T) {
+	e := NewEditorFromSource("e", "hello", MarkdownFlavor{})
+	defer e.Close()
+	e.SetEditable(true)
+	e.Layout(render.Rect{X: 0, Y: 0, W: 600, H: 400})
+	e.focused = true
+
+	leaf := LeavesInOrder(e.Doc)[0]
+	end := Position{NodeID: leaf.NodeID(), Offset: leaf.RuneCount()}
+	e.Selection = Range{Anchor: end, Focus: end}
+
+	e.OnClipboardImage = func() ([]byte, string, bool) { return nil, "", false }
+	imp := &fakeImageImporter{}
+	e.ImageImporter = imp
+
+	paste(e, `![Logo](https://x.test/a.png)`)
+
+	if imp.src != "https://x.test/a.png" {
+		t.Fatalf("importer got src %q, want %q", imp.src, "https://x.test/a.png")
+	}
+	if got := e.Source(); got != "hello" {
+		t.Fatalf("before answer Source = %q, want %q", got, "hello")
+	}
+	if imp.done == nil {
+		t.Fatal("importer was not given a done callback")
+	}
+	imp.done("images/a.png", nil)
+
+	if got := e.Source(); got != "hello\n\n![Logo](images/a.png)" {
+		t.Fatalf("after answer Source = %q, want %q", got, "hello\n\n![Logo](images/a.png)")
+	}
+}
+
+// TestPasteRemoteImageFailureInsertsNothing: an importer failure leaves the
+// document exactly as it was.
+func TestPasteRemoteImageFailureInsertsNothing(t *testing.T) {
+	e := NewEditorFromSource("e", "hello", MarkdownFlavor{})
+	defer e.Close()
+	e.SetEditable(true)
+	e.Layout(render.Rect{X: 0, Y: 0, W: 600, H: 400})
+	e.focused = true
+
+	leaf := LeavesInOrder(e.Doc)[0]
+	end := Position{NodeID: leaf.NodeID(), Offset: leaf.RuneCount()}
+	e.Selection = Range{Anchor: end, Focus: end}
+
+	e.OnClipboardImage = func() ([]byte, string, bool) { return nil, "", false }
+	imp := &fakeImageImporter{}
+	e.ImageImporter = imp
+
+	paste(e, `![Logo](https://x.test/a.png)`)
+	imp.done("", errors.New("boom"))
+
+	if got := e.Source(); got != "hello" {
+		t.Fatalf("after failed import Source = %q, want %q", got, "hello")
+	}
+}
+
+// TestPasteRemoteImageWithoutImporterPastesText: with no importer the markdown
+// pastes as ordinary text, as before.
+func TestPasteRemoteImageWithoutImporterPastesText(t *testing.T) {
+	e := NewEditorFromSource("e", "", MarkdownFlavor{})
+	defer e.Close()
+	e.SetEditable(true)
+	e.Layout(render.Rect{X: 0, Y: 0, W: 600, H: 400})
+	e.focused = true
+	e.Selection = Range{Anchor: FirstPosition(e.Doc), Focus: FirstPosition(e.Doc)}
+
+	e.OnClipboardImage = func() ([]byte, string, bool) { return nil, "", false }
+	paste(e, `![Logo](https://x.test/a.png)`)
+
+	if got := e.Source(); got != `![Logo](https://x.test/a.png)` {
+		t.Fatalf("text paste Source = %q, want %q", got, `![Logo](https://x.test/a.png)`)
+	}
+}
+
+// TestPasteBareURLIsText: a bare remote URL is text and never reaches the
+// importer.
+func TestPasteBareURLIsText(t *testing.T) {
+	e := NewEditorFromSource("e", "", MarkdownFlavor{})
+	defer e.Close()
+	e.SetEditable(true)
+	e.Layout(render.Rect{X: 0, Y: 0, W: 600, H: 400})
+	e.focused = true
+	e.Selection = Range{Anchor: FirstPosition(e.Doc), Focus: FirstPosition(e.Doc)}
+
+	imp := &fakeImageImporter{}
+	e.ImageImporter = imp
+	e.OnClipboardImage = func() ([]byte, string, bool) { return nil, "", false }
+
+	paste(e, "https://x.test/a.png")
+
+	if imp.src != "" || imp.done != nil {
+		t.Error("bare URL must not call the importer")
+	}
+	if got := e.Source(); got != "https://x.test/a.png" {
+		t.Fatalf("text paste Source = %q, want %q", got, "https://x.test/a.png")
+	}
+}
+
+// TestPasteRemoteImageUndoIsOneStep: the imported image inserts as a single
+// undo entry.
+func TestPasteRemoteImageUndoIsOneStep(t *testing.T) {
+	e := NewEditorFromSource("e", "", MarkdownFlavor{})
+	defer e.Close()
+	e.SetEditable(true)
+	e.Layout(render.Rect{X: 0, Y: 0, W: 600, H: 400})
+	e.focused = true
+	e.Selection = Range{Anchor: FirstPosition(e.Doc), Focus: FirstPosition(e.Doc)}
+
+	e.OnClipboardImage = func() ([]byte, string, bool) { return nil, "", false }
+	imp := &fakeImageImporter{}
+	e.ImageImporter = imp
+
+	paste(e, `![Logo](https://x.test/a.png)`)
+	if imp.done == nil {
+		t.Fatal("importer was not given a done callback")
+	}
+	imp.done("images/a.png", nil)
+
+	if n := len(e.History.undos[e.Author]); n != 1 {
+		t.Fatalf("imported image should be ONE undo entry, got %d", n)
+	}
+	if !e.Undo() {
+		t.Fatal("Undo should report removing the imported image")
+	}
+	if got := e.Source(); got != "" {
+		t.Fatalf("after Undo Source = %q, want empty", got)
 	}
 }

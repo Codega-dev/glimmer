@@ -363,6 +363,12 @@ type Editor struct {
 	// disables image paste / add (the editor falls back to text paste).
 	OnInsertImage func(data []byte, ext string) (url string, err error)
 
+	// ImageImporter, when non-nil, imports an image whose address lives on
+	// another site: glimmer hands the address to the host and embeds the
+	// stored address the host answers with. nil means a pasted image from
+	// another site pastes as text.
+	ImageImporter ImageImporter
+
 	// OnClipboardImage returns the image currently on the OS clipboard
 	// (encoded bytes + extension) and true, or (nil, "", false) when the
 	// clipboard holds no image. The editor consults it on paste BEFORE

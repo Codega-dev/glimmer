@@ -341,6 +341,24 @@ func (e *Editor) pasteImageSource(text string) bool {
 	} else {
 		return false
 	}
+	if isRemoteImageURL(url) && e.ImageImporter != nil {
+		blockID := caretTopLevelBlockID(e)
+		pastedAlt, pastedTitle := alt, title
+		e.ImageImporter.ImportImage(url, func(storedURL string, err error) {
+			if err != nil || storedURL == "" || !e.editable {
+				return
+			}
+			e.beginUndoGroup()
+			blockIdx := e.indexAfterCaretBlock()
+			if i, ok := topLevelBlockIndex(e, blockID); ok {
+				blockIdx = i + 1
+			}
+			e.insertImageBlockAfter(blockIdx, storedURL, pastedAlt, pastedTitle)
+			e.endUndoGroup()
+		})
+		return true
+	}
+
 	data, ext, ok := parseImageDataURI(url)
 	if !ok || e.OnInsertImage == nil {
 		return false
