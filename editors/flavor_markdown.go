@@ -240,7 +240,7 @@ func (MarkdownFlavor) Commands() []Command {
 		{
 			Label: "Image",
 			Icon:  theme.IconImage,
-			Apply: func(e *Editor) { e.openInsertImageDialog() },
+			Apply: func(e *Editor) { e.openImageCommand() },
 		},
 		{
 			// An action button, not a toggle: IsActive would join the
