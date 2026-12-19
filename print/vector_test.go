@@ -2,7 +2,9 @@ package print_test
 
 import (
 	"bytes"
+	"compress/zlib"
 	"fmt"
+	"io"
 	"strings"
 	"testing"
 
@@ -15,22 +17,57 @@ import (
 	"github.com/ricochet2200/glimmer/themes"
 )
 
+// inflatePDF returns raw with every Flate stream replaced by its text, the
+// form the assertions below read.
+func inflatePDF(t *testing.T, raw []byte) string {
+	t.Helper()
+	var out strings.Builder
+	for {
+		i := bytes.Index(raw, []byte("stream\n"))
+		if i < 0 {
+			out.Write(raw)
+			return out.String()
+		}
+		i += len("stream\n")
+		end := i + bytes.Index(raw[i:], []byte("\nendstream"))
+		out.Write(raw[:i])
+		body := raw[i:end]
+		if r, err := zlib.NewReader(bytes.NewReader(body)); err == nil {
+			if plain, err := io.ReadAll(r); err == nil {
+				body = plain
+			}
+		}
+		out.Write(body)
+		out.WriteString("\nendstream")
+		raw = raw[end+len("\nendstream"):]
+	}
+}
+
 // vectorText extracts shown strings through the document's ToUnicode map.
 func vectorText(t *testing.T, raw []byte) string {
 	t.Helper()
-	s := string(raw)
-	uni := map[string]rune{}
+	s := inflatePDF(t, raw)
+	// One ToUnicode table per font, in the order the fonts are named.
+	var tables []map[string]rune
 	for _, line := range strings.Split(s, "\n") {
+		if strings.HasSuffix(line, "begincmap") {
+			tables = append(tables, map[string]rune{})
+		}
 		var cid, u string
-		if n, _ := fmt.Sscanf(strings.TrimSpace(line), "<%4s> <%4s>", &cid, &u); n == 2 {
+		if n, _ := fmt.Sscanf(strings.TrimSpace(line), "<%4s> <%4s>", &cid, &u); n == 2 && len(tables) > 0 {
 			var r rune
 			fmt.Sscanf(u, "%04X", &r)
-			uni[cid] = r
+			tables[len(tables)-1][cid] = r
 		}
 	}
+	// Shown runs: hex groups inside TJ lines, in the font last selected.
 	var out strings.Builder
+	font := 0
 	for _, line := range strings.Split(s, "\n") {
-		if !strings.Contains(line, "TJ") && !strings.Contains(line, "Tj") {
+		if strings.HasSuffix(line, " Tf") {
+			fmt.Sscanf(line, "/F%d", &font)
+		}
+		if !strings.HasSuffix(line, "TJ") || font < 1 || font > len(tables) {
 			continue
 		}
 		for len(line) > 0 {
@@ -42,7 +79,7 @@ func vectorText(t *testing.T, raw []byte) string {
 			hex := line[i+1 : j]
 			line = line[j+1:]
 			for k := 0; k+4 <= len(hex); k += 4 {
-				if r, ok := uni[hex[k:k+4]]; ok {
+				if r, ok := tables[font-1][hex[k:k+4]]; ok {
 					out.WriteRune(r)
 				}
 			}

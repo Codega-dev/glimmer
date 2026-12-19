@@ -1,6 +1,7 @@
 package canvas
 
 import (
+	"bytes"
 	"image"
 	"image/color"
 	"strings"
@@ -88,10 +89,11 @@ func TestHaloPDFHasOneTextOp(t *testing.T) {
 	s.Stroke(TextPath(face, "Halo", dot), 6, color.RGBA{255, 255, 255, 255})
 	s.DrawText("Halo", face, dot, color.RGBA{A: 0xff})
 
-	k := pdfPtPerInch / float64(96)
-	ser := &pdfSerializer{doc: doc, k: k, pw: 200 * k, ph: 100 * k}
-	page := ser.serializePage(s)
-	content := string(page.content)
+	var buf bytes.Buffer
+	if err := doc.Write(&buf); err != nil {
+		t.Fatal(err)
+	}
+	content := inflatePDF(t, buf.Bytes())
 	if n := strings.Count(content, "TJ\n"); n != 1 {
 		t.Errorf("text-show operators = %d, want 1", n)
 	}

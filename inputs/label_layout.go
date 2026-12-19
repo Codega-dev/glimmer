@@ -109,7 +109,7 @@ func (l *Label) Measure(c render.Constraints) render.Size {
 	textW := render.MeasureUITextWidth(displayText)
 	if attr := l.effectiveAttr(); attr != nil {
 		ea := render.EnsureAttrDefaults(*attr)
-		scale := float64(ea.FontSize) / float64(render.BasicTextHeight)
+		scale := float64(ea.FontSize) * render.UIScale() / float64(render.BasicTextHeight)
 		if scale <= 0 {
 			scale = 1
 		}

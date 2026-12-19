@@ -310,11 +310,7 @@ func (f *goTextFace) shapeGlyphs(s string, outlines bool, fn func(glyphInstance)
 
 	f.src.mu.Lock()
 	defer f.src.mu.Unlock()
-	vars := []font.Variation{{Tag: wghtTag, Value: float32(f.weight)}}
-	if f.slant != 0 {
-		vars = append(vars, font.Variation{Tag: slntTag, Value: f.slant})
-	}
-	f.src.face.SetVariations(vars)
+	f.src.face.SetVariations(f.src.variations(f.weight, f.slant))
 
 	input := shaping.Input{
 		Text:         runes,
@@ -384,14 +380,18 @@ type pdfGlyph struct {
 }
 
 // shapePDF shapes s at this face's size and weight without outlines,
-// returning one entry per glyph in visual order.
+// returning one entry per glyph in visual order. When several glyphs draw one
+// cluster (a letter and its accent) the first carries the runes, so the text
+// reads once.
 func (f *goTextFace) shapePDF(s string) []pdfGlyph {
 	var out []pdfGlyph
+	last := -1 // where the cluster before began
 	f.shapeGlyphs(s, false, func(g glyphInstance) {
 		var rs []rune
-		if g.startByte < g.endByte && g.startByte >= 0 && g.endByte <= len(s) {
+		if g.startByte != last && g.startByte < g.endByte && g.startByte >= 0 && g.endByte <= len(s) {
 			rs = []rune(s[g.startByte:g.endByte])
 		}
+		last = g.startByte
 		out = append(out, pdfGlyph{
 			gid:   uint32(g.gid),
 			xAdv:  fixToF64(g.xAdv),

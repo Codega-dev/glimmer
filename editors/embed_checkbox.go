@@ -1,6 +1,8 @@
 package editors
 
 import (
+	"math"
+
 	"github.com/ricochet2200/glimmer/canvas"
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/render"
@@ -21,6 +23,9 @@ const (
 	// shape, instead of a checkbox).
 	checkboxIndicatorRadius = 2
 )
+
+// checkboxBoxPx is the box edge at the current UI scale.
+func checkboxBoxPx() int { return int(math.Round(checkboxBoxSize * render.UIScale())) }
 
 // CheckboxEmbedRenderer renders a single Material 3 checkbox indicator inline within
 // a paragraph. Paint draws the static box; Widget returns a thin hit target
@@ -54,12 +59,13 @@ func (r *CheckboxEmbedRenderer) Kind() string { return "checkbox" }
 func (r *CheckboxEmbedRenderer) syncChecked(v bool) { r.checked = v }
 
 func (r *CheckboxEmbedRenderer) Measure() render.Size {
-	return render.Size{W: checkboxEmbedW, H: render.BasicTextHeight}
+	return render.Size{W: checkboxEmbedW * checkboxBoxPx() / checkboxBoxSize, H: render.BasicTextHeight}
 }
 
 func (r *CheckboxEmbedRenderer) Paint(layer canvas.Surface, origin render.Point) {
-	pad := (render.BasicTextHeight - checkboxBoxSize) / 2
-	box := render.Rect{X: origin.X + 2, Y: origin.Y + pad, W: checkboxBoxSize, H: checkboxBoxSize}
+	size := checkboxBoxPx()
+	pad := (render.BasicTextHeight - size) / 2
+	box := render.Rect{X: origin.X + 2, Y: origin.Y + pad, W: size, H: size}
 	paintCheckboxIndicator(layer, box, r.checked)
 }
 

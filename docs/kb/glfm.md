@@ -59,8 +59,9 @@ What normalization does:
 Some normalizations lose information rather than reshaping it, so producers must not
 rely on them:
 
-- **A hard line break becomes a space.** There is no way to force a line break inside
-  a paragraph. Use separate paragraphs or a list.
+- **A hard line break becomes a space**, unless the surface sets
+  `MarkdownFlavor.HardBreaks`, which keeps it and writes it as a backslash.
+  Without the switch, use separate paragraphs or a list.
 - **Link reference definitions are inlined.** `[text][ref]` plus a `[ref]: url`
   definition becomes `[text](url)`; the definition block disappears.
 - **A fenced block cannot contain a fence.** The writer always emits three backticks,

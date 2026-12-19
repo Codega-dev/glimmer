@@ -227,6 +227,10 @@ func (n *ListNode) Paint(layer canvas.Surface, origin render.Point, ctx *RenderC
 	gap := n.itemGap(ctx)
 	m := metricsFor(ctx.Flavor)
 	col := ctxTheme(ctx).Tokens.OnSurface
+	markerScale := 1.0
+	if ctx.Print {
+		markerScale = m.docScale()
+	}
 
 	y := origin.Y
 	for i, ch := range n.kids {
@@ -239,20 +243,23 @@ func (n *ListNode) Paint(layer canvas.Surface, origin render.Point, ctx *RenderC
 		// top (lineTextTop, the same split ParagraphNode.Paint uses), so
 		// the marker shifts by the same amount to stay on the glyphs.
 		shift := firstLineTextShift(ch, childCtx, m)
-		if li, ok := ch.(*ListItemNode); ok && li.Task() != "" {
+		if continued, _ := ch.Attr(continuedAttr).(bool); continued {
+			// The rest of an item whose marker is on the sheet before.
+		} else if li, ok := ch.(*ListItemNode); ok && li.Task() != "" {
 			// Task item: a real Material 3 checkbox indicator drawn with vector
 			// primitives, vertically centred on the first line. Not a font
 			// glyph — the bundled faces don't carry U+2610/U+2611.
-			boxY := y + shift + (m.lineHeight(1.0)-checkboxBoxSize)/2
-			box := render.Rect{X: origin.X + 2, Y: boxY, W: checkboxBoxSize, H: checkboxBoxSize}
+			size := checkboxBoxPx()
+			boxY := y + shift + (m.lineHeight(markerScale)-size)/2
+			box := render.Rect{X: origin.X + 2, Y: boxY, W: size, H: size}
 			paintCheckboxIndicator(layer, box, li.Task() == "checked")
 			if ctx.OnPaintTaskMarker != nil {
 				ctx.OnPaintTaskMarker(li.NodeID(), box)
 			}
 		} else if marker := n.markerFor(i, ch); marker != "" {
-			attr := render.TextAttr{FontSize: render.BasicTextHeight, Proportional: m.proportional}
+			attr := render.TextAttr{EmPx: render.BaseEm() * markerScale, Proportional: m.proportional}
 			render.DrawRichStyledText(layer, marker,
-				origin.X, y+shift+m.baseline(1.0), col, attr)
+				origin.X, y+shift+m.baseline(markerScale), col, attr)
 		}
 		// A checked GFM task item flags its child paragraph to paint struck +
 		// dimmed (the completed-task treatment), when the flavor opts in. The
@@ -359,22 +366,27 @@ func (n *ListItemNode) Type() string { return "list_item" }
 func (n *ListItemNode) Task() string { s, _ := n.Attr("task").(string); return s }
 
 func (n *ListItemNode) Measure(c render.Constraints, ctx *RenderCtx) render.Size {
+	if sz, ok := ctx.itemSizeAt(n, c.MaxW); ok {
+		return sz
+	}
 	childCtx := withMaxW(ctx, c.MaxW)
 	width, height := 0, 0
-	for _, ch := range n.kids {
+	for i, ch := range n.kids {
 		sz := ch.Measure(render.Constraints{MaxW: c.MaxW}, childCtx)
 		if sz.W > width {
 			width = sz.W
 		}
-		height += sz.H
+		height += printGap(n.kids, i, ctx) + sz.H
 	}
+	ctx.keepItemSize(n, c.MaxW, render.Size{W: width, H: height})
 	return render.Size{W: width, H: height}
 }
 
 func (n *ListItemNode) Paint(layer canvas.Surface, origin render.Point, ctx *RenderCtx) {
 	childCtx := withMaxW(ctx, ctx.MaxW)
 	y := origin.Y
-	for _, ch := range n.kids {
+	for i, ch := range n.kids {
+		y += printGap(n.kids, i, ctx)
 		sz := ch.Measure(render.Constraints{MaxW: ctx.MaxW}, childCtx)
 		ch.Paint(layer, render.Point{X: origin.X, Y: y}, childCtx)
 		y += sz.H

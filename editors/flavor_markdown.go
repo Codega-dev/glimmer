@@ -3,6 +3,7 @@ package editors
 import (
 	"context"
 	"image"
+	"math"
 	"strings"
 
 	"github.com/ricochet2200/glimmer/canvas"
@@ -54,6 +55,12 @@ type MarkdownFlavor struct {
 	// thematic break serializes as "***" so it is never re-read as front
 	// matter. GlimmerDocFlavor and DocxFlavor inherit the switch by embedding.
 	FrontMatter bool
+
+	// HardBreaks, when true, reads a markdown hard line break (a backslash or
+	// two spaces at the end of a line) as a break in the paragraph, drawn as
+	// one and written back as a backslash. Off by default: a break becomes a
+	// space, as it always has.
+	HardBreaks bool
 
 	// IconLookup, when non-nil, lets the unknown-icon rule see the host's icon
 	// sets: an image whose address it calls an icon address that no set knows
@@ -463,7 +470,7 @@ func (blockquoteChrome) Paint(layer canvas.Surface, bounds render.Rect) {
 	if col.A == 0 {
 		col = theme.Active().Tokens.OutlineVariant
 	}
-	fillRect(layer, float64(bounds.X), float64(bounds.Y), 3, float64(bounds.H), col)
+	fillRect(layer, float64(bounds.X), float64(bounds.Y), float64(theme.Active().Tokens.Space(0.75)), float64(bounds.H), col)
 }
 
 // newImageEmbed constructs an EmbedNode for a parsed ![alt](url). url
@@ -492,6 +499,36 @@ type imageEmbedRenderer struct {
 
 	img      image.Image
 	resolved bool
+
+	// Set for paper (see readyLeaf and fitNode): the width the author asked for, the box
+	// the picture must stay inside, all in device pixels; zero is no limit.
+	// onPaper also sizes a picture at the UI scale, as text is.
+	onPaper           bool
+	wantW, maxW, maxH int
+}
+
+// iconScheme marks an image address that names a glyph of the theme's icon
+// set: ![Menu](icon:menu).
+const iconScheme = "icon:"
+
+// iconName is the glyph an icon address names, "" for any other address and
+// for one the host's loader has a picture for.
+func (r *imageEmbedRenderer) iconName() string {
+	name, ok := strings.CutPrefix(r.url, iconScheme)
+	if !ok {
+		return ""
+	}
+	if r.resolve(); r.img != nil {
+		return ""
+	}
+	return name
+}
+
+// iconEdge is an icon's box beside document text: the paragraph's em with a
+// little air, so a line holding one keeps its height.
+func iconEdge() int {
+	const overEm = 1.2
+	return int(math.Round(render.BaseEm() * editorDocScale() * overEm))
 }
 
 func (r *imageEmbedRenderer) Kind() string { return "image" }
@@ -507,6 +544,9 @@ func (r *imageEmbedRenderer) resolve() {
 }
 
 func (r *imageEmbedRenderer) Measure() render.Size {
+	if r.iconName() != "" {
+		return render.Size{W: iconEdge(), H: iconEdge()}
+	}
 	r.resolve()
 	if r.img == nil {
 		// Placeholder slot — square, one row tall by default so layout
@@ -514,10 +554,31 @@ func (r *imageEmbedRenderer) Measure() render.Size {
 		return render.Size{W: render.BasicTextHeight * 2, H: render.BasicTextHeight * 2}
 	}
 	b := r.img.Bounds()
-	return render.Size{W: b.Dx(), H: b.Dy()}
+	if !r.onPaper {
+		return render.Size{W: b.Dx(), H: b.Dy()}
+	}
+	w := float64(r.wantW)
+	if w <= 0 {
+		w = float64(b.Dx()) * render.UIScale()
+	}
+	if r.maxW > 0 {
+		w = min(w, float64(r.maxW))
+	}
+	if r.maxH > 0 {
+		w = min(w, float64(r.maxH)*float64(b.Dx())/float64(max(1, b.Dy())))
+	}
+	return render.Size{W: max(1, int(w)), H: max(1, int(w*float64(b.Dy())/float64(max(1, b.Dx()))))}
 }
 
 func (r *imageEmbedRenderer) Paint(layer canvas.Surface, origin render.Point) {
+	if name := r.iconName(); name != "" {
+		// The glyph is a mask at twice its box, so paper shows a clean edge.
+		edge := iconEdge()
+		if img := theme.Active().ResolveIcon(name, 2*edge); img != nil {
+			layer.DrawImageRectTinted(img, image.Rect(origin.X, origin.Y, origin.X+edge, origin.Y+edge), theme.Active().Tokens.OnSurface)
+		}
+		return
+	}
 	r.resolve()
 	if r.img == nil {
 		sz := r.Measure()
@@ -528,8 +589,8 @@ func (r *imageEmbedRenderer) Paint(layer canvas.Surface, origin render.Point) {
 		fillRect(layer, float64(origin.X+sz.W-1), float64(origin.Y), 1, float64(sz.H), col)
 		return
 	}
-	b := r.img.Bounds()
-	layer.DrawImageRect(r.img, image.Rect(origin.X, origin.Y, origin.X+b.Dx(), origin.Y+b.Dy()))
+	sz := r.Measure()
+	layer.DrawImageRect(r.img, image.Rect(origin.X, origin.Y, origin.X+sz.W, origin.Y+sz.H))
 }
 
 // Serialize renders the document tree back to CommonMark + GFM markdown
