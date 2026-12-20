@@ -142,6 +142,16 @@ The durable state lives in the document tree as attributes (`kind="fence"`, `inf
 **a document containing a fence embed round-trips byte-for-byte even in a process where no builder is registered.**
 It renders as a placeholder there, and the text is intact.
 
+Three rules govern fence embeds. First, the host builder runs lazily: parsing a
+closed fence does not call it, and it is invoked the first time the embed is
+measured, painted, or otherwise used. Second, `Editor.SetSource` reuses a
+previous fence embed's renderer when both the `info` and `body` attributes are
+unchanged, so a widget inside a streaming transcript keeps its state across
+chunks; a changed body rebuilds it. Third, a fence that runs to the end of the
+source with no closing fence line is not an embed at all — it stays a plain
+code block even when a builder is registered, and only becomes an embed once
+the closing fence arrives.
+
 Mint a new fence kind when a block needs to *become a widget* — something
 interactive, live, or bound to data. Do not mint one for text that only needs
 formatting; a heading and a list are readable everywhere, and every new kind is a
