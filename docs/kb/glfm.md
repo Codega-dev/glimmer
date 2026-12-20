@@ -157,6 +157,10 @@ interactive, live, or bound to data. Do not mint one for text that only needs
 formatting; a heading and a list are readable everywhere, and every new kind is a
 thing each renderer must learn.
 
+Hosts that only need a read-only widget view of a fence body can register one
+with `editors.RegisterWidgetFence(info, build)`: `build` receives the body and
+returns the widget, and the resulting fence never commits its body.
+
 ## Diagram fences
 
 A fence whose info string is `mermaid`, or `graph` (the native name for the same
