@@ -84,6 +84,19 @@ type ChatMessageView interface {
 	SetSource(markdown string)
 }
 
+// ChatLinkView is optionally implemented by a ChatMessageView whose body can
+// follow inline links (the read-only markdown editor). A view that does not
+// implement it (the plain-text fallback) is left alone: links in its body do
+// nothing beyond what the view itself does.
+//
+// A card that creates such a view subscribes to it once and forwards each
+// followed target to the owning Chat's SubscribeLinkActivated subscribers,
+// tagged with that card's message ID. In-document anchors never reach that
+// signal — the view resolves them itself.
+type ChatLinkView interface {
+	SubscribeLinkActivated(fn func(core.LinkTarget)) func()
+}
+
 // chatMessageViewFactory builds the per-message body widget. nil until a
 // richer renderer registers itself (editors does in its init).
 var chatMessageViewFactory func(id, markdown string) ChatMessageView
@@ -121,7 +134,14 @@ func newPlainMessageView(id, markdown string) *plainMessageView {
 }
 func (v *plainMessageView) SetSource(markdown string) { v.SetText(markdown) }
 
-// Chat is a chat transcript with a message composer: a scrollable message
+// chatLinkEvent is the internal payload carried by Chat's linkActivated
+// publisher: a followed link's target tagged with the message ID of the row
+// whose body carried it.
+type chatLinkEvent struct {
+	messageID string
+	target    core.LinkTarget
+}
+
 // list (user bubbles right, assistant bubbles left, reasoning in a
 // collapsible "Thinking" section, tool rows as compact chips, system rows
 // as subdued centered notices) above the composer: one outlined box holding
@@ -289,6 +309,11 @@ type Chat struct {
 
 	send    core.Publisher[ChatSubmission]
 	keyDown core.Publisher[*core.KeyEvent]
+	// linkActivated publishes a followed link's target tagged with the message
+	// ID of the row whose body carried it. Anchors never reach it — the view
+	// resolves those itself. Hosts resolve external targets via browser.OpenURL
+	// and everything else via their own navigation.
+	linkActivated core.Publisher[chatLinkEvent]
 	// approvalDecided publishes clicks on source-fed approval rows: the
 	// row is not decided locally — the host's source update flips it, so
 	// the transcript stays the single record. AwaitApproval rows never
@@ -429,12 +454,15 @@ func (c *Chat) wire() {
 // blank box. It satisfies core.Previewable: idempotent (a no-op once the chat
 // holds messages or is bound to a source) and only ever called by preview
 // harnesses, never the live app.
-func (c *Chat) Preview() {
-	if len(c.messages) > 0 || c.source != nil {
-		return
-	}
-	c.SetPlaceholder("Ask about the project…")
-	c.AppendMessage(ChatRoleUser, "How do I add a new widget to the catalog?")
-	c.AppendMessage(ChatRoleAssistant, "Register it in the catalog and give it a sourcetrip constructor, then regenerate the widget schema. Want the exact steps?")
-	c.AppendMessage(ChatRoleUser, "Yes, please walk me through it.")
+// SubscribeLinkActivated registers fn to be called with the message ID of the
+// row whose body carried a followed link and the classified target, whenever
+// a link is followed in any message body. The view resolves in-document
+// anchors itself, so anchors never reach subscribers. With no subscriber a
+// followed link still does nothing — Chat opens nothing itself; the host
+// resolves the target (external targets via browser.OpenURL, everything else
+// via its own navigation). Returns an unsubscribe handle.
+func (c *Chat) SubscribeLinkActivated(fn func(messageID string, target core.LinkTarget)) func() {
+	return c.linkActivated.Subscribe(func(e chatLinkEvent) {
+		fn(e.messageID, e.target)
+	})
 }

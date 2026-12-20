@@ -349,6 +349,20 @@ place for the key that says a row has one.
 
 **Use when:** a conversational transcript with a send composer.
 
+## Links
+
+A message body is a read-only editor, so inline links follow the same
+signal the editor publishes. `Chat.SubscribeLinkActivated(fn)` registers
+`fn(messageID string, target core.LinkTarget)` and returns an unsubscribe
+handle; it fires whenever a link is followed in any message body, tagged
+with that row's message ID. With no subscriber a followed link does
+nothing — Chat opens nothing itself. In-document anchors (`#section`) are
+resolved by the view (scroll to the heading) and never reach this signal;
+app URLs (`#/…`) and every other target are classified and published.
+The host resolves the target: external targets (well-known web schemes)
+go to `browser.OpenURL`, everything else (internal slugs, custom schemes,
+app URLs) to the host's own navigation.
+
 ## Variants
 
 - [Bubbles](bubbles.md) - default look, distinct incoming and outgoing bubbles.

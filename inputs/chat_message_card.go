@@ -71,6 +71,20 @@ func (c *chatMessageCard) refreshFill() {
 // setAttachments installs the chips a sent message shows, hiding the strip
 // while there are none. They carry no delete affordance — a sent attachment
 // is a record, not something the reader can still take back.
+func (c *chatMessageCard) attach(owner *Chat, msgID string) {
+	c.chatCardBase.attach(owner, msgID)
+	if owner == nil {
+		return
+	}
+	if v, ok := c.view.(ChatLinkView); ok {
+		v.SubscribeLinkActivated(func(t core.LinkTarget) {
+			if c.owner != nil {
+				c.owner.linkActivated.Publish(chatLinkEvent{messageID: c.msgID, target: t})
+			}
+		})
+	}
+}
+
 func (c *chatMessageCard) setAttachments(atts []ChatAttachment) {
 	c.strip.setAttachments(atts)
 	c.strip.SetVisible(len(atts) > 0)
