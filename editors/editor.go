@@ -185,6 +185,7 @@ type Editor struct {
 	// imageDialog is the open image dialog (OpenImageDialog), or nil, with
 	// the same screen-level-modal lifetime as linkDialog.
 	imageDialog *ImageDialog
+
 	// offsetY is the editor's vertical scroll offset in pixels. 0 means
 	// the document's first line is at the top of the viewport; larger
 	// values reveal lines further down. Mouse wheel and scrollbar drag

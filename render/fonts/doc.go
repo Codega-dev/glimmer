@@ -30,6 +30,7 @@
 //	  --output-file=InterFallback-<style>.ttf Inter-<style>.ttf
 //
 // Inter has no glyph for some code points in those ranges, such as ∇ ∈ ∪ ✔.
+//
 // **invariant:** the embedded bytes are immutable; callers must treat them as
 // read-only.
 package fonts
