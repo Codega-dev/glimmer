@@ -20,6 +20,8 @@
 // `python3 tools/add_key_symbols.py subset` then `... merge` (fontTools
 // required) only when the symbols change.
 //
+<<<<<<< 5ce589e16fb1a2b05b19d09eaae64607a67c1455
+=======
 // InterFallback-*.ttf is the fallback font: Greek and common technical signs for
 // text whose own face lacks them (canvas.SplitFallback). It is Inter 4.001 under
 // OFL 1.1 (OFL-Inter.txt), in Medium, SemiBold, Bold and Medium Italic, each file
@@ -31,6 +33,7 @@
 //
 // Inter has no glyph for some code points in those ranges, such as ∇ ∈ ∪ ✔.
 //
+>>>>>>> 97d8f12b2dbd4f2e5ff61172727a818d388046de
 // **invariant:** the embedded bytes are immutable; callers must treat them as
 // read-only.
 package fonts
