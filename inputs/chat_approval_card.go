@@ -111,8 +111,13 @@ func (c *chatApprovalCard) syncDecision(text, decision, outcome string) {
 
 // syncDetail draws a pending row's Detail in the .detail host: the message
 // view is mounted on the first non-empty Detail and re-sourced after, and an
-// empty Detail hides the host again.
+// empty Detail hides the host again. A decided card keeps its Detail as it is:
+// a denial hid it (setDecided), and an approved card kept visible by its
+// outcome leaves it untouched, so a later sync never re-shows it.
 func (c *chatApprovalCard) syncDetail(detail string) {
+	if c.decided {
+		return
+	}
 	if detail == "" {
 		if c.detail.IsVisible() {
 			c.detail.SetVisible(false)
@@ -138,7 +143,7 @@ func (c *chatApprovalCard) setText(s string) {
 }
 
 // setDecided renders the verdict and hides the buttons: a decided card
-// offers no affordance to re-decide.
+// offers no affordance to re-decide. The Detail host hides with them.
 func (c *chatApprovalCard) setDecided(verdict string) {
 	if c.decided {
 		return
@@ -147,6 +152,9 @@ func (c *chatApprovalCard) setDecided(verdict string) {
 	c.summary.SetText(verdict)
 	c.approve.SetVisible(false)
 	c.deny.SetVisible(false)
+	if c.detail.IsVisible() {
+		c.detail.SetVisible(false)
+	}
 	c.Repaint()
 }
 

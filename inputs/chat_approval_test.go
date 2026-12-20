@@ -450,6 +450,41 @@ func TestApprovalCardShowsDetailWhilePending(t *testing.T) {
 	}
 }
 
+// A denied card hides its Detail: the verdict line is the whole card, and a
+// later sync of the same row never re-shows the host.
+func TestDeniedCardHidesDetail(t *testing.T) {
+	installChatTheme(t)
+	c := NewChat("chat")
+	msg := ChatMessage{
+		ID:     "ap6",
+		Role:   ChatRoleApproval,
+		Text:   "go_run: ./cmd/x",
+		Detail: "```diff\n- old\n+ new\n```",
+	}
+	src := NewChatSliceSource(msg)
+	c.SetSource(src)
+
+	row := c.cards[0].(*chatApprovalCard)
+	if !detailHost(row).IsVisible() {
+		t.Fatal("pending row with a Detail should show .detail")
+	}
+
+	msg.Meta = map[string]string{"decision": "deny"}
+	src.SetAll([]ChatMessage{msg})
+	row = c.cards[0].(*chatApprovalCard)
+	if detailHost(row).IsVisible() {
+		t.Error("denied card should hide .detail")
+	}
+	if got := row.summary.Text; got != "Denied: go_run: ./cmd/x" {
+		t.Errorf("verdict = %q, want Denied line", got)
+	}
+
+	src.SetAll([]ChatMessage{msg})
+	if detailHost(c.cards[0].(*chatApprovalCard)).IsVisible() {
+		t.Error("a later sync of a denied card re-showed .detail")
+	}
+}
+
 // An AwaitApproval row draws its proposal's Detail, and the transcript is
 // re-laid out for it right away.
 func TestAwaitApprovalShowsProposalDetail(t *testing.T) {
