@@ -138,7 +138,8 @@ func (n *CodeBlockNode) CloneFresh() Node {
 // ListNode is a list group: an ordered or bullet list whose children are
 // ListItemNodes. It owns marker rendering, ordered numbering (Start +
 // item index), and the per-level indent — the item itself is a plain
-// block container. Nested lists arise when a ListItemNode's children
+// block container. An ordered list is marked 1, A, i by the number of ordered
+// lists around it, on screen and on paper; the source keeps plain numbers. Nested lists arise when a ListItemNode's children
 // include another ListNode; the indent compounds naturally because each
 // level paints its children offset by one indent step.
 //
@@ -192,12 +193,12 @@ func (n *ListNode) itemGap(ctx *RenderCtx) int {
 }
 
 func (n *ListNode) Measure(c render.Constraints, ctx *RenderCtx) render.Size {
-	indent := themedListIndent()
+	indent := n.gutter(ctx)
 	childMaxW := c.MaxW - indent
 	if childMaxW < 1 {
 		childMaxW = 1
 	}
-	childCtx := withMaxW(ctx, childMaxW)
+	childCtx := n.itemsCtx(ctx, childMaxW)
 	gap := n.itemGap(ctx)
 	width, height := 0, 0
 	for i, ch := range n.kids {
@@ -214,12 +215,12 @@ func (n *ListNode) Measure(c render.Constraints, ctx *RenderCtx) render.Size {
 }
 
 func (n *ListNode) Paint(layer canvas.Surface, origin render.Point, ctx *RenderCtx) {
-	indent := themedListIndent()
+	indent := n.gutter(ctx)
 	childMaxW := ctx.MaxW - indent
 	if childMaxW < 1 {
 		childMaxW = 1
 	}
-	childCtx := withMaxW(ctx, childMaxW)
+	childCtx := n.itemsCtx(ctx, childMaxW)
 	// A list's items own their own task state, so a completed-task flag from an
 	// enclosing item must not bleed into this list's (possibly unchecked) items;
 	// clear it and let each checked item below re-set it for its own subtree.
@@ -227,6 +228,10 @@ func (n *ListNode) Paint(layer canvas.Surface, origin render.Point, ctx *RenderC
 	gap := n.itemGap(ctx)
 	m := metricsFor(ctx.Flavor)
 	col := ctxTheme(ctx).Tokens.OnSurface
+	markerScale := 1.0
+	if ctx.Print {
+		markerScale = m.docScale()
+	}
 
 	y := origin.Y
 	for i, ch := range n.kids {
@@ -239,20 +244,23 @@ func (n *ListNode) Paint(layer canvas.Surface, origin render.Point, ctx *RenderC
 		// top (lineTextTop, the same split ParagraphNode.Paint uses), so
 		// the marker shifts by the same amount to stay on the glyphs.
 		shift := firstLineTextShift(ch, childCtx, m)
-		if li, ok := ch.(*ListItemNode); ok && li.Task() != "" {
+		if continued, _ := ch.Attr(continuedAttr).(bool); continued {
+			// The rest of an item whose marker is on the sheet before.
+		} else if li, ok := ch.(*ListItemNode); ok && li.Task() != "" {
 			// Task item: a real Material 3 checkbox indicator drawn with vector
 			// primitives, vertically centred on the first line. Not a font
 			// glyph — the bundled faces don't carry U+2610/U+2611.
-			boxY := y + shift + (m.lineHeight(1.0)-checkboxBoxSize)/2
-			box := render.Rect{X: origin.X + 2, Y: boxY, W: checkboxBoxSize, H: checkboxBoxSize}
+			size := checkboxBoxPx()
+			boxY := y + shift + (m.lineHeight(markerScale)-size)/2
+			box := render.Rect{X: origin.X + 2, Y: boxY, W: size, H: size}
 			paintCheckboxIndicator(layer, box, li.Task() == "checked")
 			if ctx.OnPaintTaskMarker != nil {
 				ctx.OnPaintTaskMarker(li.NodeID(), box)
 			}
-		} else if marker := n.markerFor(i, ch); marker != "" {
-			attr := render.TextAttr{FontSize: render.BasicTextHeight, Proportional: m.proportional}
+		} else if marker := n.markerAt(i, ctx.listDepthOf()); marker != "" {
+			attr := n.markerAttr(ctx)
 			render.DrawRichStyledText(layer, marker,
-				origin.X, y+shift+m.baseline(1.0), col, attr)
+				origin.X, y+shift+m.baseline(markerScale), col, attr)
 		}
 		// A checked GFM task item flags its child paragraph to paint struck +
 		// dimmed (the completed-task treatment), when the flavor opts in. The
@@ -315,11 +323,100 @@ func firstLineTextShift(item Node, ctx *RenderCtx, m textMetrics) int {
 // markerFor returns the text marker for item i: ordered lists count from
 // Start, bullets show "•". Task items are not handled here — their checkbox
 // indicator is painted directly (see ListNode.Paint), not rendered as a glyph.
-func (n *ListNode) markerFor(i int, item Node) string {
+func (n *ListNode) markerFor(i int, item Node) string { return n.markerAt(i, 0) }
+
+// markerAt is markerFor for a list inside depth ordered lists.
+func (n *ListNode) markerAt(i, depth int) string {
 	if n.Ordered() {
-		return fmt.Sprintf("%d.", n.Start()+i)
+		return orderedMarker(n.Start()+i, depth)
 	}
 	return "•" // •
+}
+
+// orderedMarker is the text of an ordered item numbered num inside depth
+// ordered lists: "1." for none, "A." for one, "i." for two, then the cycle
+// starts again. The source keeps writing plain numbers.
+func orderedMarker(num, depth int) string {
+	switch depth % 3 {
+	case 1:
+		if num > 0 {
+			return alphaNumeral(num) + "."
+		}
+	case 2:
+		if num > 0 && num < 4000 {
+			return romanNumeral(num) + "."
+		}
+	}
+	return fmt.Sprintf("%d.", num)
+}
+
+// alphaNumeral writes num >= 1 as A..Z, then AA, AB, and so on.
+func alphaNumeral(num int) string {
+	var out []byte
+	for ; num > 0; num = (num - 1) / 26 {
+		out = append([]byte{byte('A' + (num-1)%26)}, out...)
+	}
+	return string(out)
+}
+
+// romanNumeral writes 1 <= num < 4000 as lower-case roman digits.
+func romanNumeral(num int) string {
+	vals := []int{1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1}
+	syms := []string{"m", "cm", "d", "cd", "c", "xc", "l", "xl", "x", "ix", "v", "iv", "i"}
+	var b strings.Builder
+	for i, v := range vals {
+		for ; num >= v; num -= v {
+			b.WriteString(syms[i])
+		}
+	}
+	return b.String()
+}
+
+// listDepthOf is the number of ordered lists around the node being drawn.
+func (c *RenderCtx) listDepthOf() int {
+	if c == nil {
+		return 0
+	}
+	return c.listDepth
+}
+
+// markerAttr is the text attribute a list marker is drawn and measured with.
+func (n *ListNode) markerAttr(ctx *RenderCtx) render.TextAttr {
+	var fl Flavor
+	scale := 1.0
+	if ctx != nil {
+		fl = ctx.Flavor
+		if ctx.Print {
+			scale = metricsFor(fl).docScale()
+		}
+	}
+	return render.TextAttr{EmPx: render.BaseEm() * scale, Proportional: metricsFor(fl).proportional}
+}
+
+// gutter is the width the list reserves left of its items: the theme's list
+// indent, widened when the widest marker of this list needs more.
+func (n *ListNode) gutter(ctx *RenderCtx) int {
+	indent := themedListIndent()
+	if !n.Ordered() {
+		return indent
+	}
+	attr := n.markerAttr(ctx)
+	depth := ctx.listDepthOf()
+	widest := 0
+	for i := range n.kids {
+		widest = max(widest, render.MeasureRichText(orderedMarker(n.Start()+i, depth), attr))
+	}
+	return max(indent, widest+indent/4)
+}
+
+// itemsCtx is the context the list's items draw in, maxW wide: one ordered
+// list deeper when this list is ordered.
+func (n *ListNode) itemsCtx(ctx *RenderCtx, maxW int) *RenderCtx {
+	c := withMaxW(ctx, maxW)
+	if c != nil && n.Ordered() {
+		c.listDepth++
+	}
+	return c
 }
 
 func (n *ListNode) Clone() Node {
@@ -359,22 +456,27 @@ func (n *ListItemNode) Type() string { return "list_item" }
 func (n *ListItemNode) Task() string { s, _ := n.Attr("task").(string); return s }
 
 func (n *ListItemNode) Measure(c render.Constraints, ctx *RenderCtx) render.Size {
+	if sz, ok := ctx.itemSizeAt(n, c.MaxW); ok {
+		return sz
+	}
 	childCtx := withMaxW(ctx, c.MaxW)
 	width, height := 0, 0
-	for _, ch := range n.kids {
+	for i, ch := range n.kids {
 		sz := ch.Measure(render.Constraints{MaxW: c.MaxW}, childCtx)
 		if sz.W > width {
 			width = sz.W
 		}
-		height += sz.H
+		height += printGap(n.kids, i, ctx) + sz.H
 	}
+	ctx.keepItemSize(n, c.MaxW, render.Size{W: width, H: height})
 	return render.Size{W: width, H: height}
 }
 
 func (n *ListItemNode) Paint(layer canvas.Surface, origin render.Point, ctx *RenderCtx) {
 	childCtx := withMaxW(ctx, ctx.MaxW)
 	y := origin.Y
-	for _, ch := range n.kids {
+	for i, ch := range n.kids {
+		y += printGap(n.kids, i, ctx)
 		sz := ch.Measure(render.Constraints{MaxW: ctx.MaxW}, childCtx)
 		ch.Paint(layer, render.Point{X: origin.X, Y: y}, childCtx)
 		y += sz.H

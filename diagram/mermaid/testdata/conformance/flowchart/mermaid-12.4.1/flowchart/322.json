@@ -1,0 +1,112 @@
+{
+ "ok": true,
+ "type": "flowchart-v2",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "vertices": [
+  {
+   "id": "A",
+   "text": "h",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "B",
+   "text": "test",
+   "type": "square",
+   "styles": [],
+   "classes": [
+    "exClass"
+   ],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "C",
+   "text": "C",
+   "type": null,
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "D",
+   "text": "D",
+   "type": null,
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  }
+ ],
+ "subgraphVertices": [],
+ "edges": [
+  {
+   "start": "A",
+   "end": "B",
+   "text": "hello",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "A",
+   "end": "C",
+   "text": "hello",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "B",
+   "end": "D",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "C",
+   "end": "D",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  }
+ ],
+ "subgraphs": [],
+ "classes": [
+  {
+   "id": "exClass",
+   "styles": [
+    "background:#bbb",
+    "border:1px solid red"
+   ]
+  }
+ ]
+}

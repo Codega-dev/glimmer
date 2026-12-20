@@ -1,0 +1,24 @@
+{
+ "ok": true,
+ "type": "pie",
+ "title": "Default text position: Animal adoption",
+ "showData": false,
+ "accTitle": "simple pie char demo",
+ "accDescr": "pie chart with 3 sections: dogs, cats, rats. Most are dogs.",
+ "sections": [
+  {
+   "label": "dogs",
+   "value": 0
+  },
+  {
+   "label": "rats",
+   "value": 40.12
+  }
+ ],
+ "config": {
+  "textPosition": 0.75,
+  "donutHole": 0,
+  "legendPosition": "right",
+  "highlightSlice": ""
+ }
+}

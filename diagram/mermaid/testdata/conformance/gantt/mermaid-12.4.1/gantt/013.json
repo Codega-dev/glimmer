@@ -1,0 +1,27 @@
+{
+ "ok": true,
+ "type": "gantt",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "dateFormat": "yyyy-mm-dd",
+ "axisFormat": "",
+ "tickInterval": null,
+ "todayMarker": "",
+ "excludes": [],
+ "includes": [],
+ "weekday": "sunday",
+ "inclusiveEndDates": true,
+ "topAxis": false,
+ "displayMode": "",
+ "sections": [],
+ "links": [],
+ "tasks": [],
+ "config": {
+  "displayMode": "",
+  "topAxis": false,
+  "numberSectionStyles": 4,
+  "axisFormat": "%Y-%m-%d",
+  "tickInterval": null
+ }
+}

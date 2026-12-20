@@ -1,0 +1,365 @@
+{
+ "ok": true,
+ "type": "flowchart-v2",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "vertices": [
+  {
+   "id": "Dukilipafajek",
+   "text": "Dukilipafajek",
+   "type": "round",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "Kubejodakokag",
+   "text": "zodiluwikegohupa",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "_Sarabiduzimebepi",
+   "text": "Saru viw Wurasa oi kab bomepat",
+   "type": "inv_trapezoid",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "Nomapuvitetawoti",
+   "text": "te.nomapuvitetawoti",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "_Jipufozukakule",
+   "text": "rimul la na jif lipusaz \\n wefiwon gih kab",
+   "type": "hexagon",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "Setapekozev",
+   "text": "Zuzerunu Kab",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "Pusazezi",
+   "text": "Beruk kab sizadov Huduf",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "Zolarowehive",
+   "text": "Zolarowehive",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "Tatehagujakopi",
+   "text": "te.tatehagujakopi",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "Bowokudab",
+   "text": "kimaka.Bowokudab",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "Romori",
+   "text": "kimaka.Romori",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "_Bovirugilapitajer",
+   "text": "Juz zo kupe oijo Bakajaf Bomepat",
+   "type": "inv_trapezoid",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "Josokazotut",
+   "text": "josokazotut",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "Harelutamitegun",
+   "text": "bakajaf ri nibibe fe zewami Tuzod",
+   "type": "square",
+   "styles": [],
+   "classes": [
+    "clickable"
+   ],
+   "link": ".#section-12",
+   "linkTarget": "_self",
+   "tooltip": "Ho kigi zo ouhuleji"
+  },
+  {
+   "id": "newe",
+   "text": "Ho Fe",
+   "type": "round",
+   "styles": [],
+   "classes": [
+    "clickable"
+   ],
+   "link": ".#section-12",
+   "linkTarget": "_self",
+   "tooltip": "Ho kigi zo ouhuleji"
+  }
+ ],
+ "subgraphVertices": [],
+ "edges": [
+  {
+   "start": "Dukilipafajek",
+   "end": "Kubejodakokag",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "Dukilipafajek",
+   "end": "_Sarabiduzimebepi",
+   "text": "danole",
+   "type": "arrow_point",
+   "stroke": "dotted",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "_Sarabiduzimebepi",
+   "end": "Nomapuvitetawoti",
+   "text": "kab pek hawidudi",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "Nomapuvitetawoti",
+   "end": "_Jipufozukakule",
+   "text": "Sija & Foful gih kab bi \\n saruw fi.surifadigohes beruk",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "_Jipufozukakule",
+   "end": "Setapekozev",
+   "text": "tinu",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "_Jipufozukakule",
+   "end": "Pusazezi",
+   "text": "zopal",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "Pusazezi",
+   "end": "Zolarowehive",
+   "text": "danole",
+   "type": "arrow_point",
+   "stroke": "dotted",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "Zolarowehive",
+   "end": "Tatehagujakopi",
+   "text": "Lukonota wo guvaw/befarivif pumuhu",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "Tatehagujakopi",
+   "end": "Bowokudab",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "Bowokudab",
+   "end": "Romori",
+   "text": "Lukonota na loja gih kibi viw morikeh",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "Romori",
+   "end": "_Bovirugilapitajer",
+   "text": "danole",
+   "type": "arrow_point",
+   "stroke": "dotted",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "_Bovirugilapitajer",
+   "end": "Josokazotut",
+   "text": "Timasivifetimek",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "_Bovirugilapitajer",
+   "end": "Harelutamitegun",
+   "text": "Jategululeru",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  }
+ ],
+ "subgraphs": [
+  {
+   "id": "Wutipovima",
+   "title": "Wutipovima",
+   "nodes": [
+    "Kubejodakokag",
+    "Dukilipafajek",
+    "_Sarabiduzimebepi",
+    "Nomapuvitetawoti",
+    "_Jipufozukakule",
+    "Setapekozev",
+    "Pusazezi",
+    "Zolarowehive",
+    "Tatehagujakopi",
+    "Bowokudab",
+    "Romori",
+    "_Bovirugilapitajer",
+    "Josokazotut",
+    "Harelutamitegun"
+   ],
+   "dir": null,
+   "classes": []
+  },
+  {
+   "id": "kudanafomu",
+   "title": "kudanafomu",
+   "nodes": [
+    "newe"
+   ],
+   "dir": null,
+   "classes": []
+  }
+ ],
+ "classes": [
+  {
+   "id": "clickable",
+   "styles": [
+    "fill:blue",
+    "stroke:#333",
+    "stroke-width:4px"
+   ]
+  }
+ ]
+}

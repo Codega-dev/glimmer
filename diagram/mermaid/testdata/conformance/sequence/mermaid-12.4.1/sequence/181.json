@@ -1,0 +1,104 @@
+{
+ "ok": true,
+ "type": "sequence",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "actors": [
+  {
+   "id": "User",
+   "name": "User",
+   "description": "User",
+   "wrap": false,
+   "type": "actor",
+   "box": null,
+   "links": {},
+   "properties": {}
+  },
+  {
+   "id": "Plain",
+   "name": "Plain",
+   "description": "Plain",
+   "wrap": false,
+   "type": "participant",
+   "box": null,
+   "links": {},
+   "properties": {}
+  },
+  {
+   "id": "B",
+   "name": "B",
+   "description": "Bound",
+   "wrap": false,
+   "type": "boundary",
+   "box": null,
+   "links": {},
+   "properties": {}
+  },
+  {
+   "id": "C",
+   "name": "C",
+   "description": "Ctrl",
+   "wrap": false,
+   "type": "control",
+   "box": null,
+   "links": {},
+   "properties": {}
+  },
+  {
+   "id": "E",
+   "name": "E",
+   "description": "Ent",
+   "wrap": false,
+   "type": "entity",
+   "box": null,
+   "links": {},
+   "properties": {}
+  },
+  {
+   "id": "DB",
+   "name": "DB",
+   "description": "Database",
+   "wrap": false,
+   "type": "database",
+   "box": null,
+   "links": {},
+   "properties": {}
+  },
+  {
+   "id": "Q",
+   "name": "Q",
+   "description": "Que",
+   "wrap": false,
+   "type": "queue",
+   "box": null,
+   "links": {},
+   "properties": {}
+  },
+  {
+   "id": "Co",
+   "name": "Co",
+   "description": "Coll",
+   "wrap": false,
+   "type": "collections",
+   "box": null,
+   "links": {},
+   "properties": {}
+  }
+ ],
+ "boxes": [],
+ "messages": [
+  {
+   "type": 0,
+   "from": "User",
+   "to": "DB",
+   "message": "query",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  }
+ ],
+ "created": [],
+ "destroyed": []
+}

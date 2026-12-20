@@ -1,0 +1,123 @@
+{
+ "ok": true,
+ "type": "block",
+ "columns": -1,
+ "blocks": [
+  {
+   "id": "endpoint",
+   "type": "na",
+   "label": "endpoint",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": []
+  },
+  {
+   "id": "space1",
+   "type": "na",
+   "label": "space1",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": []
+  },
+  {
+   "id": "spacer",
+   "type": "na",
+   "label": "spacer",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": []
+  },
+  {
+   "id": "classy",
+   "type": "na",
+   "label": "classy",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": []
+  },
+  {
+   "id": "style1",
+   "type": "na",
+   "label": "style1",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": []
+  },
+  {
+   "id": "columnsX",
+   "type": "na",
+   "label": "columnsX",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": []
+  },
+  {
+   "id": "blockx",
+   "type": "na",
+   "label": "blockx",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": []
+  },
+  {
+   "id": "defaulty",
+   "type": "na",
+   "label": "defaulty",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": []
+  },
+  {
+   "id": "linkStyler",
+   "type": "na",
+   "label": "linkStyler",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": []
+  },
+  {
+   "id": "interpolated",
+   "type": "na",
+   "label": "interpolated",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": []
+  }
+ ],
+ "hidden": [],
+ "edges": [],
+ "classes": [],
+ "config": {
+  "padding": 8
+ }
+}

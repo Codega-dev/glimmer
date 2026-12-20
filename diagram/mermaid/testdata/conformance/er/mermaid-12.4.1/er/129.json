@@ -1,0 +1,39 @@
+{
+ "ok": true,
+ "type": "er",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "entities": [
+  {
+   "name": "2.5",
+   "alias": "",
+   "attributes": [
+    {
+     "type": "string",
+     "name": "name",
+     "keys": [],
+     "comment": ""
+    },
+    {
+     "type": "int",
+     "name": "id",
+     "keys": [],
+     "comment": ""
+    }
+   ],
+   "classes": [],
+   "styles": []
+  }
+ ],
+ "relationships": [],
+ "subgraphs": [],
+ "nodes": [
+  {
+   "name": "2.5",
+   "isGroup": false,
+   "parentId": null
+  }
+ ],
+ "classes": []
+}

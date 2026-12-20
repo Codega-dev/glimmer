@@ -3,9 +3,11 @@ package inputs
 import (
 	"image"
 	"image/color"
+	"math"
 
 	"github.com/ricochet2200/glimmer/canvas"
 	"github.com/ricochet2200/glimmer/render"
+	"github.com/ricochet2200/glimmer/theme"
 )
 
 // emptyLabelW is the width a label with nothing to show still asks for, so a
@@ -25,6 +27,9 @@ const emptyLabelW = 80
 // "wrap to multiple lines", and reading it here is what makes that true. Before,
 // every caller had to notice the field did nothing and set Wrap itself.
 func (l *Label) wrapActive() bool {
+	if len(l.Runs) > 0 {
+		return true
+	}
 	wrap := l.Wrap || l.Truncate == TruncateWrap
 	return wrap && l.Icon == nil && l.IconName == "" &&
 		l.EndIcon == nil && l.EndIconName == ""
@@ -51,7 +56,7 @@ func (l *Label) textWidth(s string) int {
 func (l *Label) lineMetrics() (lineH int, measure func(string) int, offsets func(string) []int) {
 	if attr := l.effectiveAttr(); attr != nil {
 		ea := render.EnsureAttrDefaults(*attr)
-		scale := float64(ea.FontSize) / float64(render.BasicTextHeight)
+		scale := float64(ea.FontSize) * render.UIScale() / float64(render.BasicTextHeight)
 		if scale <= 0 {
 			scale = 1
 		}
@@ -70,101 +75,40 @@ func (l *Label) lineMetrics() (lineH int, measure func(string) int, offsets func
 	return render.UITextHeight, render.MeasureUITextWidth, render.UITextPrefixOffsets
 }
 
-// wrapRunes splits runes into display lines: hard breaks at '\n' always, plus
-// greedy word-wrapping to maxW when maxW > 0. With maxW <= 0 (no width
-// constraint) only the hard breaks apply. Soft breaks happen at the last space
-// that fits; that break space is consumed between the two lines. A word wider
-// than maxW hard-breaks mid-word.
-//
-// Every other rune is preserved and starts[i] is the source rune offset where
-// line i begins, so a (line, column) pair maps back to an exact index in the
-// text. Both the in-place editor's caret and read-only selection need that
-// mapping, and both must wrap exactly as Draw paints or the caret / highlight
-// drifts off its glyphs — which is why the read-only path shares this wrapper
-// instead of a whitespace-collapsing one of its own.
-// wrapEstimateSlack is the half-width of the band around the wrap width in
-// which a prefix-offset estimate is not trusted to decide a line break on its
-// own. Two cumulative offsets are each rounded to a whole pixel independently,
-// and shaping a span in isolation can kern its edges differently than the same
-// span inside its paragraph — so the estimate can sit a pixel or two either
-// side of the true advance. Outside the band that cannot flip the comparison;
-// inside it, the break is decided by a real measurement. The band makes the
-// fast path exact rather than merely close, which is what lets a wrapped line
-// stay a fixed point of its own measured width.
-const wrapEstimateSlack = 8
+// wrapLineHeight is the wrapped path's per-line height and the lead its glyphs
+// sit at: lineMetrics' natural height, spaced by the label's text role's
+// LineSpacing when one applies. Spacing applies only without an explicit
+// TextAttr — a label carrying its own face keeps natural spacing — and only
+// when the role asks for more room than natural: Typography, Inherit
+// resolving to Body, with LineSpacing > 1.0 (0 means unset → 1.0, and a value
+// below 1.0 acts as 1.0 so glyphs never clip). lineH is round(natural ×
+// LineSpacing); the lead is (lineH − natural) / 2 in integer division, so the
+// odd pixel falls below the glyphs. lineMetrics itself is unchanged — it keeps
+// returning the natural height, which the single-line path and the ascent
+// scaling still read.
+func (l *Label) wrapLineHeight() (lineH, lead int) {
+	natural, _, _ := l.lineMetrics()
+	if l.TextAttr != nil {
+		return natural, 0
+	}
+	v := l.Typography
+	if v == theme.UITextStyleInherit {
+		v = theme.UITextStyleBody
+	}
+	if ls := theme.Active().Tokens.UITextStyles[v].LineSpacing; ls > 1.0 {
+		lineH = int(math.Round(float64(natural) * ls))
+		lead = (lineH - natural) / 2
+		return lineH, lead
+	}
+	return natural, 0
+}
 
-// offsets, when non-nil, supplies cumulative prefix widths for a whole
-// paragraph from one shaping pass, and every width question below is answered
-// by subtracting two of them. Without it each question re-shapes a fresh
-// substring, which makes wrapping quadratic in the paragraph length — the cost
-// that made a 100-row dropdown of two-line list items take seconds to open. It
-// is an optimisation only: the fallback measures exactly the same spans, and
-// wrapEquivalence_test asserts the two agree line for line.
+// wrapRunes splits runes into display lines. The breaking rules live in
+// render.WrapRunes (one exported breaker shared by Label/TextInput and, later,
+// the styled-run layout); this wrapper keeps the unexported name inputs callers
+// and tests use.
 func wrapRunes(runes []rune, maxW int, measure func(string) int, offsets func(string) []int) (lines []string, starts []int) {
-	flush := func(lo, hi int) {
-		lines = append(lines, string(runes[lo:hi]))
-		starts = append(starts, lo)
-	}
-	emitPara := func(pStart, pEnd int) {
-		if maxW <= 0 || pEnd <= pStart {
-			flush(pStart, pEnd)
-			return
-		}
-		exactWidth := func(lo, hi int) int { return measure(string(runes[lo:hi])) }
-		widthOf := exactWidth
-		if offsets != nil {
-			// A face that normalises (tab expansion, line collapsing) returns a
-			// different rune count than it was handed; its offsets can't be
-			// indexed by our rune positions, so fall back rather than mis-wrap.
-			if off := offsets(string(runes[pStart:pEnd])); len(off) == pEnd-pStart+1 {
-				widthOf = func(lo, hi int) int {
-					est := off[hi-pStart] - off[lo-pStart]
-					if est > maxW-wrapEstimateSlack && est < maxW+wrapEstimateSlack {
-						return exactWidth(lo, hi)
-					}
-					return est
-				}
-			}
-		}
-		lineBegin := pStart
-		lastSpace := -1
-		for j := pStart; j < pEnd; {
-			// A break space is consumed between the two lines, so it must not
-			// be what pushes the line over: charging the line for a space it
-			// will never paint makes the emitted width smaller than the width
-			// it was tested at. That gap matters because the natural width
-			// Measure reports is the widest emitted line — a caller that lays
-			// the label out at that width (shrink-to-fit, as Tree does for a
-			// cell) would re-wrap one word earlier and paint more lines than
-			// the height it was given accounts for. Skipping the test on a
-			// space makes the reported width a fixed point of the wrap.
-			if j > lineBegin && runes[j] != ' ' && widthOf(lineBegin, j+1) > maxW {
-				if lastSpace > lineBegin {
-					flush(lineBegin, lastSpace) // drop the break space from the line
-					lineBegin = lastSpace + 1
-					lastSpace = -1
-					continue // retest j against the new line start
-				}
-				flush(lineBegin, j) // unbreakable word: hard break
-				lineBegin = j
-				lastSpace = -1
-				continue
-			}
-			if runes[j] == ' ' {
-				lastSpace = j
-			}
-			j++
-		}
-		flush(lineBegin, pEnd)
-	}
-	paraStart := 0
-	for i := 0; i <= len(runes); i++ {
-		if i == len(runes) || runes[i] == '\n' {
-			emitPara(paraStart, i)
-			paraStart = i + 1
-		}
-	}
-	return lines, starts
+	return render.WrapRunes(runes, maxW, measure, offsets)
 }
 
 // wrapEditLines wraps the live edit buffer for the in-place wrapped editor.
@@ -272,9 +216,16 @@ func caretLineCol(starts []int, lines []string, cursor int) (line, col int) {
 // editing it wraps the live buffer (wrapEditLines) and paints the caret /
 // select-all highlight on the correct line; read-only it paints the
 // click-drag selection highlight, which Draw's single-line path never reaches
-// because wrapActive short-circuits to here.
+// because wrapActive short-circuits to here. Lines sit at wrapLineHeight's
+// spaced height; a line's glyphs start lead below its top, so spacing widens
+// the band without dragging the baseline down with it.
 func (l *Label) drawWrapped(layer canvas.Surface, st *render.Style) {
-	lineH, measure, offsets := l.lineMetrics()
+	if len(l.Runs) > 0 {
+		l.drawWrappedRuns(layer, st)
+		return
+	}
+	natural, measure, offsets := l.lineMetrics()
+	lineH, lead := l.wrapLineHeight()
 	innerW := l.wrapInnerW(st)
 	lines, starts := l.wrapLayoutLines(innerW, measure, offsets)
 	col := l.resolvedTextColor(st)
@@ -282,10 +233,11 @@ func (l *Label) drawWrapped(layer canvas.Surface, st *render.Style) {
 	// Baseline within each line, scaled with the font: the draw helpers place
 	// the baseline at y, so a large (scaled) face needs a proportionally
 	// larger ascent or its glyph tops clip above the line box. Reduces to the
-	// UI baseline for unscaled text.
+	// UI baseline for unscaled text. The scale reads the natural height, not
+	// the spaced lineH — the lead already centres the glyphs in the band.
 	ascent := render.UITextBaseline
-	if lineH > render.UITextHeight {
-		ascent = lineH * render.UITextBaseline / render.UITextHeight
+	if natural > render.UITextHeight {
+		ascent = natural * render.UITextBaseline / render.UITextHeight
 	}
 	selA, selB := 0, 0
 	if l.Selectable && !l.editing {
@@ -305,7 +257,7 @@ func (l *Label) drawWrapped(layer canvas.Surface, st *render.Style) {
 		if selA < selB {
 			l.drawWrapSelectionLine(layer, ln, starts[i], x, lineTop, lineH, measure, selA, selB)
 		}
-		y := lineTop + ascent
+		y := lineTop + lead + ascent
 		if attr != nil {
 			render.DrawRichStyledText(layer, ln, x, y, col, render.EnsureAttrDefaults(*attr))
 		} else {

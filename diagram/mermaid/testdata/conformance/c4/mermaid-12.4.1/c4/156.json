@@ -1,0 +1,68 @@
+{
+ "ok": true,
+ "type": "c4",
+ "c4Type": "C4Context",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "shapeInRow": 4,
+ "boundaryInRow": 2,
+ "shapes": [
+  {
+   "alias": "a",
+   "label": "A",
+   "typeC4Shape": "person",
+   "descr": "",
+   "techn": null,
+   "type": null,
+   "sprite": null,
+   "tags": null,
+   "link": null,
+   "parentBoundary": "global",
+   "bgColor": null,
+   "fontColor": null,
+   "borderColor": null,
+   "shadowing": null,
+   "shape": null,
+   "legendText": null,
+   "legendSprite": null
+  },
+  {
+   "alias": "b",
+   "label": "B",
+   "typeC4Shape": "person",
+   "descr": "",
+   "techn": null,
+   "type": null,
+   "sprite": null,
+   "tags": null,
+   "link": null,
+   "parentBoundary": "global",
+   "bgColor": null,
+   "fontColor": null,
+   "borderColor": null,
+   "shadowing": null,
+   "shape": null,
+   "legendText": null,
+   "legendSprite": null
+  }
+ ],
+ "boundaries": [],
+ "rels": [
+  {
+   "type": "rel",
+   "from": "a",
+   "to": "b",
+   "label": "uses",
+   "techn": "V",
+   "descr": "",
+   "sprite": null,
+   "tags": null,
+   "link": null,
+   "textColor": null,
+   "lineColor": null,
+   "offsetX": null,
+   "offsetY": null
+  }
+ ]
+}

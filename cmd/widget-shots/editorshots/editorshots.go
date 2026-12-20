@@ -3,10 +3,16 @@
 package editorshots
 
 import (
+	"image"
+	"strings"
+
 	"github.com/ricochet2200/glimmer/canvas"
 	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/dialogs"
+	"github.com/ricochet2200/glimmer/dispatch"
 	"github.com/ricochet2200/glimmer/editors"
 	"github.com/ricochet2200/glimmer/inputs"
+	"github.com/ricochet2200/glimmer/overlay"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
 )
@@ -74,7 +80,7 @@ func tableIn(e *editors.Editor) *inputs.Tree {
 
 // All returns every Editor shot in stable order.
 func All() []Shot {
-	return []Shot{
+	return append([]Shot{
 		shotPlainText(),
 		shotMarkdownBody(),
 		shotH1Heading(),
@@ -100,7 +106,8 @@ func All() []Shot {
 		shotMultilineSelection(),
 		shotBlockSpacing(),
 		shotViewOnlyVsEdit(),
-	}
+		shotLinkDialog(),
+	}, append(metaPanelShots(), diagnosticsPillShots()...)...)
 }
 
 // shotViewOnlyVsEdit contrasts the editor's two chrome variants, both read-only
@@ -462,14 +469,14 @@ func shotTableCellEditing() Shot {
 
 func shotToolbar() Shot {
 	return Shot{
-		Name: "editor-toolbar", W: 760, H: 560,
+		Name: "editor-toolbar", W: 800, H: 560,
 		Desc:   "The current editor toolbar — markdown flavor commands as rendered today (analysis baseline)",
-		Expect: "A row of buttons covering Save / Undo / Redo / Bold / Italic / Underline / Code / Strike / Normal text / Bullet list / Numbered list / Checkbox / Quote / Code block / Horizontal rule / Image / Table.",
+		Expect: "A row of buttons covering Save / Undo / Redo / Bold / Italic / Underline / Code / Strike / Normal text / Bullet list / Numbered list / Checkbox / Quote / Code block / Horizontal rule / Image / Link / Table.",
 		Make: func() core.Widget {
 			e := editors.NewEditorFromSource("e", "hello", editors.MarkdownFlavor{})
 			e.OnSave = func(string, string) {} // surface the Save button
 			t := editors.NewEditorToolbar(e)
-			t.Layout(render.Rect{X: 0, Y: 0, W: 740, H: 28})
+			t.Layout(render.Rect{X: 0, Y: 0, W: 780, H: 28})
 			return t
 		},
 	}
@@ -481,7 +488,7 @@ func shotToolbar() Shot {
 // behind the glyph — while every other command stays flat and transparent.
 func shotToolbarActive() Shot {
 	return Shot{
-		Name: "editor-toolbar-active", W: 760, H: 560,
+		Name: "editor-toolbar-active", W: 800, H: 560,
 		Desc:   "The redesigned editor toolbar with a live selected toggle — the caret sits in a bold run so Bold shows the filled Primary-container pill; the rest stay flat/transparent.",
 		Expect: "Flat, boxless icon buttons on a raised bar. The Bold button is filled with a rounded neutral selected-surface pill with its glyph in OnSurface — the selected state. The block-type control is an inset outlined box on the lighter Surface tone (label reflects the caret's block, e.g. Normal text). Save/Undo/Redo read disabled.",
 		Make: func() core.Widget {
@@ -496,7 +503,7 @@ func shotToolbarActive() Shot {
 				}
 			}
 			t := editors.NewEditorToolbar(e)
-			t.Layout(render.Rect{X: 0, Y: 0, W: 740, H: 28})
+			t.Layout(render.Rect{X: 0, Y: 0, W: 780, H: 28})
 			t.Update() // poll IsActive → Bold flips to the checked pill
 			return t
 		},
@@ -555,6 +562,119 @@ func shotMultilineSelection() Shot {
 				}
 			}
 			return e
+		},
+	}
+}
+
+// linkDialogScene draws an editor with its link dialog open above it. It is
+// deliberately not an overlay.Overlay: the dialog is drawn once here, after
+// the editor, the way newPickerScene stages a modal against the full canvas.
+type linkDialogScene struct {
+	*core.BaseWidget
+	editor *editors.Editor
+	dialog *dialogs.Dialog
+	w, h   int
+}
+
+func (s *linkDialogScene) Measure(render.Constraints) render.Size {
+	return render.Size{W: s.w - 2*shotInset, H: s.h - 2*shotInset}
+}
+
+// Layout opens the dialog on the inset area rather than the full canvas: a
+// modal scrim sized to the canvas would reach its edge, and this scene has no
+// edge-backlog entry to excuse that.
+func (s *linkDialogScene) Layout(render.Rect) {
+	iw, ih := s.w-2*shotInset, s.h-2*shotInset
+	s.editor.Layout(render.Rect{X: shotInset, Y: shotInset, W: iw, H: ih})
+	// OpenLinkDialog sized the modal from the editor's root bounds; re-show it
+	// at the inset size so it matches the layer Draw blits it from.
+	s.dialog.Show(iw, ih)
+}
+
+func (s *linkDialogScene) Draw(screen canvas.Surface) {
+	s.editor.Draw(screen)
+	// The modal paints into a layer the size of the inset area, then lands at
+	// the inset like any other subject. The harness has no dispatcher, so the
+	// dialog is drawn by hand.
+	iw, ih := s.w-2*shotInset, s.h-2*shotInset
+	layer := screen.NewLayer(iw, ih)
+	s.dialog.DrawOverlay(layer)
+	screen.DrawSurface(layer, image.Pt(shotInset, shotInset))
+}
+
+// fakeLinkSource is the shot's host: it offers two pages and flags the
+// document's own target (which is not among them) as missing, so both the
+// suggestions and the notice show.
+type fakeLinkSource struct{ targets []editors.LinkSuggestion }
+
+func (f fakeLinkSource) SuggestLinks(query string, limit int) []editors.LinkSuggestion {
+	var out []editors.LinkSuggestion
+	for _, s := range f.targets {
+		if len(out) >= limit {
+			break
+		}
+		if query == "" || strings.Contains(s.Target, query) || strings.Contains(s.Title, query) {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+func (f fakeLinkSource) CheckLink(target string) string {
+	for _, s := range f.targets {
+		if s.Target == target {
+			return ""
+		}
+	}
+	return "No page at " + target
+}
+
+// shotLinkDialog shows the link dialog on a caret inside a link, with the
+// host flagging the target as broken.
+func shotLinkDialog() Shot {
+	const w, h = 760, 560
+	return Shot{
+		Name: "editor-link-dialog", W: w, H: h,
+		Desc:   "The link dialog open on a caret inside a markdown link: Text and Link to fields prefilled, a broken-target notice, and the Remove / Open / Cancel / Apply buttons.",
+		Expect: "A centred modal over the editor with Text 'setup guide' and Link to '/guides/setup/', a warning notice reading 'No page at /guides/setup/', and Apply enabled despite it (a broken target never blocks Apply). The editor behind shows 'See the setup guide first.' with the link underlined.",
+		Make: func() core.Widget {
+			src := fakeLinkSource{targets: []editors.LinkSuggestion{
+				{Target: "/guides/install/", Title: "Install"},
+				{Target: "/guides/deploy/", Title: "Deploy"},
+			}}
+			e := editors.NewEditorFromSource("e", "See the [setup guide](/guides/setup/) first.", editors.MarkdownFlavor{Links: src})
+			// CanLink refuses a read-only editor, so the dialog would never open.
+			e.SetEditable(true)
+			e.Layout(render.Rect{X: shotInset, Y: shotInset, W: w - 2*shotInset, H: h - 2*shotInset})
+			for _, leaf := range editors.LeavesInOrder(e.Doc) {
+				if u, _ := leaf.Attr("linkURL").(string); u != "" {
+					p := editors.Position{NodeID: leaf.NodeID(), Offset: 1}
+					e.Selection = editors.Range{Anchor: p, Focus: p}
+					break
+				}
+			}
+			// The harness has no dispatcher, so PushOverlay would drop the
+			// dialog; give Make a throwaway one with an overlay layer to catch it.
+			d := dispatch.NewDispatcher()
+			d.AttachOverlayLayer(overlay.NewLayer())
+			prev := dispatch.SetActiveDispatcher(d)
+			opened := e.OpenLinkDialog()
+			var modal *dialogs.Dialog
+			for _, o := range overlay.Widgets() {
+				if dlg, ok := o.(*dialogs.Dialog); ok {
+					modal = dlg
+				}
+			}
+			dispatch.SetActiveDispatcher(prev)
+			if !opened || modal == nil {
+				panic("editor-link-dialog: the link dialog did not open on the caret inside the link")
+			}
+			return &linkDialogScene{
+				BaseWidget: core.NewBaseWidget("editor-link-dialog_scene"),
+				editor:     e,
+				dialog:     modal,
+				w:          w, h: h,
+			}
 		},
 	}
 }

@@ -1,0 +1,193 @@
+{
+ "ok": true,
+ "type": "architecture",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "groups": [],
+ "services": [
+  {
+   "id": "db",
+   "icon": "database",
+   "iconText": null,
+   "title": "Database",
+   "in": null
+  },
+  {
+   "id": "s3",
+   "icon": "disk",
+   "iconText": null,
+   "title": "Storage",
+   "in": null
+  },
+  {
+   "id": "serv1",
+   "icon": "server",
+   "iconText": null,
+   "title": "Server 1",
+   "in": null
+  },
+  {
+   "id": "serv2",
+   "icon": "server",
+   "iconText": null,
+   "title": "Server 2",
+   "in": null
+  },
+  {
+   "id": "disk",
+   "icon": "disk",
+   "iconText": null,
+   "title": "Disk",
+   "in": null
+  }
+ ],
+ "junctions": [],
+ "edges": [
+  {
+   "lhsId": "db",
+   "lhsDir": "L",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "s3",
+   "rhsDir": "R",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "serv1",
+   "lhsDir": "L",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "s3",
+   "rhsDir": "T",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "serv2",
+   "lhsDir": "L",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "s3",
+   "rhsDir": "B",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "serv1",
+   "lhsDir": "T",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "disk",
+   "rhsDir": "B",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  }
+ ],
+ "hints": [],
+ "adj": [
+  [
+   "db",
+   [
+    [
+     "LR",
+     "s3"
+    ]
+   ]
+  ],
+  [
+   "s3",
+   [
+    [
+     "RL",
+     "db"
+    ],
+    [
+     "TL",
+     "serv1"
+    ],
+    [
+     "BL",
+     "serv2"
+    ]
+   ]
+  ],
+  [
+   "serv1",
+   [
+    [
+     "LT",
+     "s3"
+    ],
+    [
+     "TB",
+     "disk"
+    ]
+   ]
+  ],
+  [
+   "serv2",
+   [
+    [
+     "LB",
+     "s3"
+    ]
+   ]
+  ],
+  [
+   "disk",
+   [
+    [
+     "BT",
+     "serv1"
+    ]
+   ]
+  ]
+ ],
+ "maps": [
+  [
+   [
+    "db",
+    0,
+    0
+   ],
+   [
+    "s3",
+    -1,
+    0
+   ],
+   [
+    "serv1",
+    0,
+    1
+   ],
+   [
+    "serv2",
+    0,
+    -1
+   ],
+   [
+    "disk",
+    0,
+    2
+   ]
+  ]
+ ],
+ "groupAlignments": [],
+ "config": {
+  "iconSize": 80,
+  "padding": 40,
+  "fontSize": 16,
+  "randomize": false,
+  "nodeSeparation": 75,
+  "idealEdgeLengthMultiplier": 1.5,
+  "edgeElasticity": 0.45,
+  "numIter": 2500,
+  "seed": 1
+ }
+}

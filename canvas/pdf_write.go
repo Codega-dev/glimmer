@@ -1,37 +1,51 @@
 package canvas
 
 import (
-	"bytes"
+	"bufio"
+	"crypto/sha256"
 	"fmt"
 	"image"
 	"io"
 	"math"
 	"sort"
+	"strconv"
+	"strings"
 )
 
 // This file assembles recorded PDFSurfaces into a finished document:
-// content streams (flipped into PDF user space), Type0/Identity-H fonts
-// with ToUnicode maps and full-file embedding, JPEG image XObjects,
-// ExtGState transparency, and the cross-reference table.
+// compressed content streams (flipped into PDF user space), Type0/Identity-H
+// fonts cut to the glyphs shown, with ToUnicode maps, shared image XObjects,
+// ExtGState transparency, links, named places and the outline, and the
+// cross-reference table.
 //
 // Recording is in device pixels, y-down; everything scales by k = 72/dpi
 // and flips (y' = pageH − y) on the way out, so text baselines, rects,
 // paths, and images land where the raster backends paint them.
 
 // PDFDocument is a multi-sheet vector document. AddPage returns a fresh
-// recording sheet; Write serializes every sheet plus shared fonts and
-// transparency states.
+// recording sheet; Write serializes every sheet plus shared fonts, images
+// and transparency states.
 //
 // **invariant:** Write shapes every text run through the same go-text
 // shaper the raster backends draw with, so vector glyphs sit exactly
 // where pixels would.
+// **invariant:** each font cut and each distinct image is written once,
+// however many sheets use it.
 type PDFDocument struct {
 	pageWpx, pageHpx int
 	dpi              int
 	pages            []*PDFSurface
+	done             []*pdfPage // finished sheets; nil while still recording
 	faceKeys         map[*goTextFace]pdfFontKey
 	fonts            []*pdfFont
-	fontByName       map[string]*pdfFont
+	fontByCut        map[pdfCut]*pdfFont
+	images           []*pdfImage
+	imageByKey       map[[sha256.Size]byte]int
+	tints            map[tintKey]*image.RGBA
+	shared           map[*image.RGBA]int // tints' images → index, -1 before the first is written
+	dests            map[string]pdfPlace
+	outline          []pdfBookmark
+	info             PDFInfo
 }
 
 // NewPDFDocument returns an empty vector document for pageWpx×pageHpx
@@ -43,7 +57,11 @@ func NewPDFDocument(pageWpx, pageHpx, dpi int) *PDFDocument {
 	return &PDFDocument{
 		pageWpx: pageWpx, pageHpx: pageHpx, dpi: dpi,
 		faceKeys:   map[*goTextFace]pdfFontKey{},
-		fontByName: map[string]*pdfFont{},
+		fontByCut:  map[pdfCut]*pdfFont{},
+		imageByKey: map[[sha256.Size]byte]int{},
+		tints:      map[tintKey]*image.RGBA{},
+		shared:     map[*image.RGBA]int{},
+		dests:      map[string]pdfPlace{},
 	}
 }
 
@@ -53,302 +71,324 @@ func (d *PDFDocument) AddPage() *PDFSurface {
 	s := &PDFSurface{doc: d, w: d.pageWpx, h: d.pageHpx,
 		clip: image.Rect(0, 0, d.pageWpx, d.pageHpx), ops: &ops, owned: true}
 	d.pages = append(d.pages, s)
+	d.done = append(d.done, nil)
 	return s
+}
+
+// FinishPages serializes every sheet drawn so far and drops its recording, so
+// a long document holds one sheet's draws and pictures at a time. Draws on a
+// finished sheet are lost. Write finishes whatever is left.
+func (d *PDFDocument) FinishPages() {
+	k := pdfPtPerInch / float64(d.dpi)
+	ser := &pdfSerializer{doc: d, k: k}
+	for i, p := range d.pages {
+		if d.done[i] == nil {
+			d.done[i] = ser.serializePage(p, i)
+			p.ops = &[]pdfOp{}
+		}
+	}
 }
 
 // registerFace binds a NewFace-built face to its bundled font key for the
 // serializer. Faces the surface did not create resolve through
 // customFontKey at write time.
 func (d *PDFDocument) registerFace(f *goTextFace, key pdfFontKey) {
-	if f == nil || len(key.ttf) == 0 {
-		return
+	if f != nil {
+		d.faceKeys[f] = key
 	}
-	d.faceKeys[f] = key
 }
 
 // fontFor resolves a text face to its document font, creating it on first
-// use. Metrics come from the face's own source.
+// use.
 func (d *PDFDocument) fontFor(face *goTextFace) *pdfFont {
 	key, ok := d.faceKeys[face]
-	if !ok || len(key.ttf) == 0 {
+	if !ok {
 		key = customFontKey(face)
+		d.faceKeys[face] = key
 	}
-	if f, ok := d.fontByName[key.name]; ok {
+	cut := pdfCut{name: key.name, weight: face.weight, slant: face.slant}
+	if f, ok := d.fontByCut[cut]; ok {
 		return f
 	}
-	f := newPDFFont(key, face.src)
+	f := newPDFFont(cut, key.italic, face.src)
 	d.fonts = append(d.fonts, f)
-	d.fontByName[key.name] = f
+	d.fontByCut[cut] = f
 	return f
 }
 
-// pdfPage holds a serialized sheet: its content stream plus the resource
-// names it uses.
+// pdfPage holds a serialized sheet: its compressed content stream plus the
+// document resources it names and its links.
 type pdfPage struct {
 	content []byte
-	// fontObjs maps document font index → local resource name (F1-based).
-	fontObjs map[int]string
-	images   [][]byte // JPEG bytes in op order
-	masks    [][]byte // soft-mask JPEG bytes (nil per opaque image)
-	bounds   []image.Rectangle
-	alphas   []float64
+	// fontObjs maps document font index → resource name (F1-based).
+	fontObjs  map[int]string
+	imageObjs map[int]bool // document image indexes, named Im<index>
+	alphas    []float64
+	links     []pdfLink
 }
 
 const pdfPtPerInch = 72.0
 
+// pdfFile writes numbered objects and remembers where each starts.
+//
+// **invariant:** err is the first write error; every later write is dropped.
+type pdfFile struct {
+	w       *bufio.Writer
+	n       int
+	offsets map[int]int
+	err     error
+}
+
+func (f *pdfFile) print(format string, args ...any) {
+	if f.err == nil {
+		var n int
+		n, f.err = fmt.Fprintf(f.w, format, args...)
+		f.n += n
+	}
+}
+
+// object writes one indirect object whose body ends in a newline.
+func (f *pdfFile) object(id int, body string) {
+	f.offsets[id] = f.n
+	f.print("%d 0 obj\n%sendobj\n", id, body)
+}
+
+// stream writes one stream object; dict is its dictionary without /Length.
+func (f *pdfFile) stream(id int, dict string, data []byte) {
+	f.offsets[id] = f.n
+	f.print("%d 0 obj\n<< %s /Length %d >>\nstream\n", id, dict, len(data))
+	if f.err == nil {
+		var n int
+		n, f.err = f.w.Write(data)
+		f.n += n
+	}
+	f.print("\nendstream\nendobj\n")
+}
+
+const flateFilter = "/Filter /FlateDecode"
+
 // Write serializes the document: one content stream per sheet, shared
-// fonts, per-sheet images, and the xref table. Errors when the document
-// holds no sheets.
+// fonts and images, links and outline, and the xref table. The same draws give
+// the same bytes. Errors when the document holds no sheets or they have no
+// area, and when w does.
 func (d *PDFDocument) Write(w io.Writer) error {
 	if len(d.pages) == 0 {
 		return fmt.Errorf("canvas PDFDocument.Write: no pages")
 	}
+	if d.pageWpx <= 0 || d.pageHpx <= 0 {
+		return fmt.Errorf("canvas PDFDocument.Write: a sheet of %d by %d pixels has no area", d.pageWpx, d.pageHpx)
+	}
+	d.FinishPages()
 	k := pdfPtPerInch / float64(d.dpi)
 	pw, ph := float64(d.pageWpx)*k, float64(d.pageHpx)*k
+	sheets := d.done
 
-	// Phase 1: serialize every sheet (shapes all text, interning glyphs).
-	ser := &pdfSerializer{doc: d, k: k, pw: pw, ph: ph}
-	sheets := make([]*pdfPage, len(d.pages))
-	for i, p := range d.pages {
-		sheets[i] = ser.serializePage(p)
-	}
-
-	// Phase 2: assign object IDs — catalog, page tree, then per sheet
-	// (sheet, content), per font (type0, cid, tounicode, descriptor),
-	// per image, per alpha state.
+	// Object ids: catalog, page tree, then two per sheet, one per link, five
+	// per font, one or two per image, one per alpha state, then names, outline
+	// and metadata when the document has them.
 	nextID := 3
+	take := func(n int) int { id := nextID; nextID += n; return id }
 	pageIDs := make([]int, len(sheets))
 	for i := range pageIDs {
-		pageIDs[i] = nextID
-		nextID += 2
+		pageIDs[i] = take(2)
 	}
-	type fontIDs struct{ type0, cid, touni, desc, file int }
-	fids := make([]fontIDs, len(d.fonts))
-	for i := range fids {
-		fids[i] = fontIDs{nextID, nextID + 1, nextID + 2, nextID + 3, nextID + 4}
-		nextID += 5
-	}
-	imgIDs := make([][]imgRef, len(sheets))
+	links := make([][]string, len(sheets))
+	linkIDs := make([]int, len(sheets)) // the first of each sheet's
 	for i, sh := range sheets {
-		for j := range sh.images {
-			ref := imgRef{id: nextID}
-			nextID++
-			if sh.masks[j] != nil {
-				ref.mask = nextID
-				nextID++
-			}
-			imgIDs[i] = append(imgIDs[i], ref)
+		links[i] = d.linkObjects(sh)
+		linkIDs[i] = take(len(links[i]))
+	}
+	fontIDs := make([]int, len(d.fonts))
+	for i := range fontIDs {
+		fontIDs[i] = take(5)
+	}
+	imageIDs := make([]int, len(d.images))
+	maskIDs := make([]int, len(d.images))
+	for i, im := range d.images {
+		imageIDs[i] = take(1)
+		if im.mask != nil {
+			maskIDs[i] = take(1)
 		}
 	}
 	// Alpha states are document-global (identical dicts dedupe by value).
-	alphaVals := []float64{}
-	alphaSeen := map[float64]bool{}
+	alphaIDs := map[float64]int{}
+	var alphaVals []float64
 	for _, sh := range sheets {
 		for _, a := range sh.alphas {
-			if !alphaSeen[a] {
-				alphaSeen[a] = true
+			if _, ok := alphaIDs[a]; !ok {
+				alphaIDs[a] = 0
 				alphaVals = append(alphaVals, a)
 			}
 		}
 	}
 	sort.Float64s(alphaVals)
-	alphaIDs := map[float64]int{}
 	for _, a := range alphaVals {
-		alphaIDs[a] = nextID
-		nextID++
+		alphaIDs[a] = take(1)
+	}
+	catalog := ""
+	namesID, outlineID, infoID, xmpID := 0, 0, 0, 0
+	if len(d.dests) > 0 {
+		namesID = take(1)
+		catalog += fmt.Sprintf(" /Names %d 0 R", namesID)
+	}
+	var marks []outlineNode
+	if len(d.outline) > 0 {
+		marks = d.outlineTree()
+		outlineID = take(len(marks))
+		catalog += fmt.Sprintf(" /Outlines %d 0 R /PageMode /UseOutlines", outlineID)
+	}
+	if !d.info.IsZero() {
+		infoID, xmpID = take(1), take(1)
+		catalog += fmt.Sprintf(" /Metadata %d 0 R", xmpID)
 	}
 
-	var buf bytes.Buffer
-	fmt.Fprint(&buf, "%PDF-1.4\n")
-	offsets := []int{0}
-	writeObj := func(id int, body func()) {
-		offsets = append(offsets, buf.Len())
-		fmt.Fprintf(&buf, "%d 0 obj\n", id)
-		body()
-		fmt.Fprint(&buf, "endobj\n")
+	f := &pdfFile{w: bufio.NewWriter(w), offsets: make(map[int]int, nextID)}
+	// The comment's bytes above 127 tell a transfer program the file is binary.
+	f.print("%%PDF-1.4\n%%%s\n", []byte{0xE2, 0xE3, 0xCF, 0xD3})
+	f.object(1, "<< /Type /Catalog /Pages 2 0 R"+catalog+" >>\n")
+	var kids strings.Builder
+	for _, id := range pageIDs {
+		fmt.Fprintf(&kids, "%d 0 R ", id)
 	}
-	writeStream := func(id int, dict string, data []byte) {
-		writeObj(id, func() {
-			fmt.Fprintf(&buf, "<< /Length %d %s>>\nstream\n", len(data), dict)
-			buf.Write(data)
-			fmt.Fprint(&buf, "\nendstream\n")
-		})
-	}
-
-	writeObj(1, func() {
-		fmt.Fprint(&buf, "<< /Type /Catalog /Pages 2 0 R >>\n")
-	})
-	writeObj(2, func() {
-		fmt.Fprint(&buf, "<< /Type /Pages /Kids [")
-		for _, id := range pageIDs {
-			fmt.Fprintf(&buf, "%d 0 R ", id)
-		}
-		fmt.Fprintf(&buf, "] /Count %d >>\n", len(sheets))
-	})
+	f.object(2, fmt.Sprintf("<< /Type /Pages /Kids [%s] /Count %d >>\n", kids.String(), len(sheets)))
 
 	for i, sh := range sheets {
-		pid := pageIDs[i]
-		writeObj(pid, func() {
-			fmt.Fprintf(&buf, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %s %s] /Resources << /Font << ",
-				pdfNum(pw), pdfNum(ph))
-			for fi, name := range sh.fontObjs {
-				fmt.Fprintf(&buf, "/%s %d 0 R ", name, fids[fi].type0)
+		var res strings.Builder
+		res.WriteString("/Font << ")
+		for _, fi := range sortedKeys(sh.fontObjs) {
+			fmt.Fprintf(&res, "/%s %d 0 R ", sh.fontObjs[fi], fontIDs[fi])
+		}
+		res.WriteString(">> /XObject << ")
+		for _, im := range sortedKeys(sh.imageObjs) {
+			fmt.Fprintf(&res, "/Im%d %d 0 R ", im, imageIDs[im])
+		}
+		res.WriteString(">> /ExtGState << ")
+		for _, a := range sh.alphas {
+			fmt.Fprintf(&res, "/%s %d 0 R ", alphaName(a), alphaIDs[a])
+		}
+		res.WriteString(">>")
+		annots := ""
+		if len(links[i]) > 0 {
+			var refs strings.Builder
+			for j := range links[i] {
+				fmt.Fprintf(&refs, "%d 0 R ", linkIDs[i]+j)
 			}
-			fmt.Fprint(&buf, ">> /XObject << ")
-			for j, ref := range imgIDs[i] {
-				fmt.Fprintf(&buf, "/Im%d %d 0 R ", j, ref.id)
-			}
-			fmt.Fprint(&buf, ">> /ExtGState << ")
-			for _, a := range sh.alphas {
-				fmt.Fprintf(&buf, "/%s %d 0 R ", alphaName(a), alphaIDs[a])
-			}
-			fmt.Fprintf(&buf, ">> >> /Contents %d 0 R >>\n", pid+1)
-		})
-		writeStream(pid+1, "", sh.content)
+			annots = "/Annots [" + refs.String() + "] "
+		}
+		f.object(pageIDs[i], fmt.Sprintf("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %s %s] /Resources << %s >> %s/Contents %d 0 R >>\n",
+			pdfNum(pw), pdfNum(ph), res.String(), annots, pageIDs[i]+1))
+		f.stream(pageIDs[i]+1, flateFilter, sh.content)
+		for j, l := range links[i] {
+			f.object(linkIDs[i]+j, l)
+		}
 	}
-
-	for fi, f := range d.fonts {
-		ids := fids[fi]
-		resName := fmt.Sprintf("F%d", fi+1)
-		_ = resName
-		writeObj(ids.type0, func() {
-			fmt.Fprintf(&buf, "<< /Type /Font /Subtype /Type0 /BaseFont /%s /Encoding /Identity-H /DescendantFonts [%d 0 R] /ToUnicode %d 0 R >>\n",
-				f.key.name, ids.cid, ids.touni)
-		})
-		writeObj(ids.cid, func() {
-			fmt.Fprintf(&buf, "<< /Type /Font /Subtype /CIDFontType2 /BaseFont /%s /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /DW 1000 /W [0 [%s]] /FontDescriptor %d 0 R >>\n",
-				f.key.name, pdfWidths(f), ids.desc)
-		})
-		writeStream(ids.touni, "", pdfToUnicode(f))
-		writeObj(ids.desc, func() {
-			fmt.Fprintf(&buf, "<< /Type /FontDescriptor /FontName /%s /Flags 32 /FontBBox [0 %s 1000 %s] /ItalicAngle %d /Ascent %s /Descent %s /CapHeight %s /StemV 80 /FontFile2 %d 0 R >>\n",
-				f.key.name, pdfEm(f, -f.descent), pdfEm(f, f.ascent),
-				italicAngle(f.key.italic), pdfEm(f, f.ascent), pdfEm(f, -f.descent), pdfEm(f, f.cap), ids.file)
-		})
-		// FontFile2 carries the full file; readers use its default instance.
-		writeStream(ids.file, "", f.key.ttf)
+	for i, font := range d.fonts {
+		f.font(font, fontIDs[i])
 	}
-	for i, ids := range imgIDs {
-		for j, ref := range ids {
-			data := sheets[i].images[j]
-			b := sheets[i].bounds[j]
-			maskRef := ""
-			if ref.mask != 0 {
-				maskRef = fmt.Sprintf("/SMask %d 0 R ", ref.mask)
-			}
-			writeObj(ref.id, func() {
-				fmt.Fprintf(&buf, "<< /Type /XObject /Subtype /Image /Width %d /Height %d /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode %s/Length %d >>\nstream\n",
-					b.Dx(), b.Dy(), maskRef, len(data))
-				buf.Write(data)
-				fmt.Fprint(&buf, "\nendstream\n")
-			})
-			if ref.mask != 0 {
-				mdata := sheets[i].masks[j]
-				writeObj(ref.mask, func() {
-					fmt.Fprintf(&buf, "<< /Type /XObject /Subtype /Image /Width %d /Height %d /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /DCTDecode /Length %d >>\nstream\n",
-						b.Dx(), b.Dy(), len(mdata))
-					buf.Write(mdata)
-					fmt.Fprint(&buf, "\nendstream\n")
-				})
-			}
+	for i, im := range d.images {
+		f.stream(imageIDs[i], im.dict(maskIDs[i]), im.data)
+		if im.mask != nil {
+			f.stream(maskIDs[i], im.mask.dict(0), im.mask.data)
 		}
 	}
 	for _, a := range alphaVals {
-		writeObj(alphaIDs[a], func() {
-			fmt.Fprintf(&buf, "<< /CA %s /ca %s >>\n", pdfNum(a), pdfNum(a))
-		})
+		f.object(alphaIDs[a], fmt.Sprintf("<< /CA %s /ca %s >>\n", pdfNum(a), pdfNum(a)))
+	}
+	if namesID != 0 {
+		f.object(namesID, d.namesObject(pageIDs))
+	}
+	if outlineID != 0 {
+		d.writeOutline(marks, outlineID, pageIDs, f.object)
+	}
+	trailerInfo := ""
+	if infoID != 0 {
+		infoDict, _, xmp := d.info.PDFInfoObjects()
+		f.object(infoID, infoDict)
+		f.stream(xmpID, "/Type /Metadata /Subtype /XML", xmp)
+		trailerInfo = fmt.Sprintf(" /Info %d 0 R", infoID)
 	}
 
-	xrefAt := buf.Len()
-	fmt.Fprintf(&buf, "xref\n0 %d\n", len(offsets))
-	fmt.Fprint(&buf, "0000000000 65535 f \n")
-	for _, off := range offsets[1:] {
-		fmt.Fprintf(&buf, "%010d 00000 n \n", off)
+	xrefAt := f.n
+	f.print("xref\n0 %d\n0000000000 65535 f \n", nextID)
+	for id := 1; id < nextID; id++ {
+		f.print("%010d 00000 n \n", f.offsets[id])
 	}
-	fmt.Fprintf(&buf, "trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF", len(offsets), xrefAt)
-	_, err := w.Write(buf.Bytes())
-	return err
+	f.print("trailer\n<< /Size %d /Root 1 0 R%s >>\nstartxref\n%d\n%%%%EOF\n", nextID, trailerInfo, xrefAt)
+	if f.err != nil {
+		return f.err
+	}
+	return f.w.Flush()
 }
 
-// imgRef addresses one image XObject and its optional soft mask.
-type imgRef struct {
-	id   int
-	mask int // 0 = opaque, no mask object
+// font writes the five objects of one embedded cut, the Type0 font at id.
+func (f *pdfFile) font(font *pdfFont, id int) {
+	name := font.resourceName()
+	file, box := font.src.cutFont(font.order, font.cut.weight, font.cut.slant)
+	em := func(v float64) int { return int(math.Round(v * 1000 / font.src.upem)) }
+	widths := make([]string, len(font.widths))
+	for i, w := range font.widths {
+		widths[i] = fmt.Sprint(w)
+	}
+	angle := 0
+	flags := 4 // symbolic: the glyphs are addressed by id, not by a standard encoding
+	if font.italic || font.cut.slant != 0 {
+		angle, flags = -12, flags|1<<6
+	}
+	f.object(id, fmt.Sprintf("<< /Type /Font /Subtype /Type0 /BaseFont /%s /Encoding /Identity-H /DescendantFonts [%d 0 R] /ToUnicode %d 0 R >>\n", name, id+1, id+2))
+	f.object(id+1, fmt.Sprintf("<< /Type /Font /Subtype /CIDFontType2 /BaseFont /%s /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /DW 1000 /W [0 [%s]] /CIDToGIDMap /Identity /FontDescriptor %d 0 R >>\n",
+		name, strings.Join(widths, " "), id+3))
+	f.stream(id+2, flateFilter, deflate(font.toUnicode()))
+	f.object(id+3, fmt.Sprintf("<< /Type /FontDescriptor /FontName /%s /Flags %d /FontBBox [%d %d %d %d] /ItalicAngle %d /Ascent %d /Descent %d /CapHeight %d /StemV %d /FontFile2 %d 0 R >>\n",
+		name, flags, em(float64(box.x0)), em(float64(box.y0)), em(float64(box.x1)), em(float64(box.y1)), angle, em(font.src.ascentU), em(-font.src.descentU), em(font.src.capU), font.cut.weight/5, id+4))
+	f.stream(id+4, fmt.Sprintf("%s /Length1 %d", flateFilter, len(file)), deflate(file))
 }
 
-// pdfSerializer carries per-write state: scale and sheet size.
+// sortedKeys returns a resource map's keys in order, so a document's bytes
+// do not depend on map order.
+func sortedKeys[V any](m map[int]V) []int {
+	out := make([]int, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Ints(out)
+	return out
+}
+
+// pdfSerializer carries per-write state: the document and its scale.
 type pdfSerializer struct {
 	doc *PDFDocument
 	k   float64 // device px → points
-	pw  float64
-	ph  float64
 }
 
 func (s *pdfSerializer) X(x float64) float64 { return x * s.k }
 func (s *pdfSerializer) Y(y float64) float64 { return (float64(s.doc.pageHpx) - y) * s.k }
 
+// pdfCoordMax bounds a written number, in points: far off any sheet, and inside
+// what every reader can hold.
+const pdfCoordMax = 1e6
+
+// pdfFinite makes f a number the format can express: it has no infinity and no
+// not-a-number, and a drawing computed from odd data can hold either.
+func pdfFinite(f float64) float64 {
+	if math.IsNaN(f) {
+		return 0
+	}
+	return max(-pdfCoordMax, min(pdfCoordMax, f))
+}
+
+// pdfNum writes a coordinate in points: a hundredth is finer than any printer.
 func pdfNum(f float64) string {
-	if f == math.Trunc(f) && math.Abs(f) < 1e9 {
+	f = pdfFinite(f)
+	if f == math.Trunc(f) {
 		return fmt.Sprintf("%.0f", f)
 	}
 	return fmt.Sprintf("%.2f", f)
 }
 
-func pdfEm(f *pdfFont, v float64) string {
-	return fmt.Sprintf("%.0f", v*1000/f.upem)
-}
-
-func italicAngle(italic bool) int {
-	if italic {
-		return -12
-	}
-	return 0
+// pdfFine writes a number that multiplies others, so a hundredth would show: a
+// font size scales a whole line, and a colour step is 1/255.
+func pdfFine(f float64) string {
+	return strconv.FormatFloat(math.Round(pdfFinite(f)*1e4)/1e4, 'f', -1, 64)
 }
 
 func alphaName(a float64) string { return fmt.Sprintf("GS%d", int(a*1000+0.5)) }
-
-// pdfWidths renders the CID widths array for cids 0..n-1 in 1/1000 em.
-func pdfWidths(f *pdfFont) string {
-	var b bytes.Buffer
-	for i, gid := range f.order {
-		if i > 0 {
-			b.WriteByte(' ')
-		}
-		fmt.Fprintf(&b, "%.0f", f.widths[gid]*1000)
-	}
-	return b.String()
-}
-
-// pdfToUnicode builds the ToUnicode CMap mapping each used CID to its
-// rune cluster (array form for multi-rune clusters).
-func pdfToUnicode(f *pdfFont) []byte {
-	var b bytes.Buffer
-	b.WriteString("/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n")
-	type entry struct {
-		cid   uint16
-		runes []rune
-	}
-	var entries []entry
-	for i, gid := range f.order {
-		rs := f.unicodes[gid]
-		if len(rs) == 0 {
-			continue
-		}
-		entries = append(entries, entry{cid: uint16(i), runes: rs})
-	}
-	fmt.Fprintf(&b, "%d beginbfchar\n", len(entries))
-	for _, e := range entries {
-		fmt.Fprintf(&b, "<%04X> ", e.cid)
-		if len(e.runes) == 1 {
-			fmt.Fprintf(&b, "<%04X>\n", e.runes[0])
-		} else {
-			b.WriteString("[")
-			for _, r := range e.runes {
-				fmt.Fprintf(&b, "<%04X> ", r)
-			}
-			b.WriteString("]\n")
-		}
-	}
-	b.WriteString("endbfchar\nendcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n")
-	return b.Bytes()
-}

@@ -1,0 +1,243 @@
+{
+ "ok": true,
+ "type": "architecture",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "groups": [
+  {
+   "id": "frontend",
+   "icon": "cloud",
+   "title": "Frontend",
+   "in": null
+  },
+  {
+   "id": "backend",
+   "icon": "cloud",
+   "title": "Backend",
+   "in": null
+  }
+ ],
+ "services": [
+  {
+   "id": "web",
+   "icon": "internet",
+   "iconText": null,
+   "title": "Website",
+   "in": "frontend"
+  },
+  {
+   "id": "mobile",
+   "icon": "internet",
+   "iconText": null,
+   "title": "Mobile App",
+   "in": "frontend"
+  },
+  {
+   "id": "api",
+   "icon": "server",
+   "iconText": null,
+   "title": "API Server",
+   "in": "backend"
+  },
+  {
+   "id": "auth",
+   "icon": "server",
+   "iconText": null,
+   "title": "Auth Service",
+   "in": "backend"
+  },
+  {
+   "id": "db",
+   "icon": "database",
+   "iconText": null,
+   "title": "Database",
+   "in": "backend"
+  },
+  {
+   "id": "files",
+   "icon": "disk",
+   "iconText": null,
+   "title": "File Storage",
+   "in": "backend"
+  }
+ ],
+ "junctions": [],
+ "edges": [
+  {
+   "lhsId": "web",
+   "lhsDir": "R",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "api",
+   "rhsDir": "L",
+   "rhsInto": true,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "mobile",
+   "lhsDir": "R",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "api",
+   "rhsDir": "L",
+   "rhsInto": true,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "api",
+   "lhsDir": "R",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "auth",
+   "rhsDir": "L",
+   "rhsInto": true,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "api",
+   "lhsDir": "B",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "db",
+   "rhsDir": "T",
+   "rhsInto": true,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "db",
+   "lhsDir": "R",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "files",
+   "rhsDir": "L",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  }
+ ],
+ "hints": [],
+ "adj": [
+  [
+   "web",
+   [
+    [
+     "RL",
+     "api"
+    ]
+   ]
+  ],
+  [
+   "mobile",
+   [
+    [
+     "RL",
+     "api"
+    ]
+   ]
+  ],
+  [
+   "api",
+   [
+    [
+     "LR",
+     "mobile"
+    ],
+    [
+     "RL",
+     "auth"
+    ],
+    [
+     "BT",
+     "db"
+    ]
+   ]
+  ],
+  [
+   "auth",
+   [
+    [
+     "LR",
+     "api"
+    ]
+   ]
+  ],
+  [
+   "db",
+   [
+    [
+     "TB",
+     "api"
+    ],
+    [
+     "RL",
+     "files"
+    ]
+   ]
+  ],
+  [
+   "files",
+   [
+    [
+     "LR",
+     "db"
+    ]
+   ]
+  ]
+ ],
+ "maps": [
+  [
+   [
+    "web",
+    0,
+    0
+   ],
+   [
+    "api",
+    1,
+    0
+   ],
+   [
+    "mobile",
+    0,
+    0
+   ],
+   [
+    "auth",
+    2,
+    0
+   ],
+   [
+    "db",
+    1,
+    -1
+   ],
+   [
+    "files",
+    2,
+    -1
+   ]
+  ]
+ ],
+ "groupAlignments": [
+  [
+   "\"backend\"-\"frontend\"",
+   "horizontal"
+  ]
+ ],
+ "config": {
+  "iconSize": 80,
+  "padding": 40,
+  "fontSize": 16,
+  "randomize": false,
+  "nodeSeparation": 75,
+  "idealEdgeLengthMultiplier": 1.5,
+  "edgeElasticity": 0.45,
+  "numIter": 2500,
+  "seed": 1
+ }
+}

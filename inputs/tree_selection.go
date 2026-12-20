@@ -1171,7 +1171,7 @@ func (tt *Tree) handleMouseDown(ev *core.MouseEvent) {
 // handleDoubleClick autofits divider double-clicks, renames header
 // double-clicks, and expands/activates row double-clicks.
 func (tt *Tree) handleDoubleClick(ev *core.MouseEvent) {
-	if ev.Button != core.MouseButtonLeft {
+	if ev.Button != core.MouseButtonLeft || tt.ReadOnly {
 		return
 	}
 	inHeader := !tt.SuppressHeader &&

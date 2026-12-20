@@ -1,0 +1,103 @@
+{
+ "ok": true,
+ "type": "mindmap",
+ "root": {
+  "id": "This is a mindmap",
+  "descr": "This is a mindmap",
+  "type": 3,
+  "icon": null,
+  "class": null,
+  "level": 0,
+  "children": [
+   {
+    "id": "child1",
+    "descr": "child1",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": [
+     {
+      "id": "grandchild 1",
+      "descr": "grandchild 1",
+      "type": 0,
+      "icon": null,
+      "class": null,
+      "level": 4,
+      "children": []
+     },
+     {
+      "id": "grandchild 2",
+      "descr": "grandchild 2",
+      "type": 0,
+      "icon": null,
+      "class": null,
+      "level": 4,
+      "children": []
+     }
+    ]
+   },
+   {
+    "id": "child2",
+    "descr": "child2",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": [
+     {
+      "id": "grandchild 3",
+      "descr": "grandchild 3",
+      "type": 0,
+      "icon": null,
+      "class": null,
+      "level": 4,
+      "children": []
+     },
+     {
+      "id": "grandchild 4",
+      "descr": "grandchild 4",
+      "type": 0,
+      "icon": null,
+      "class": null,
+      "level": 4,
+      "children": []
+     }
+    ]
+   },
+   {
+    "id": "child3",
+    "descr": "child3",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": [
+     {
+      "id": "grandchild 5",
+      "descr": "grandchild 5",
+      "type": 0,
+      "icon": null,
+      "class": null,
+      "level": 4,
+      "children": []
+     },
+     {
+      "id": "grandchild 6",
+      "descr": "grandchild 6",
+      "type": 0,
+      "icon": null,
+      "class": null,
+      "level": 4,
+      "children": []
+     }
+    ]
+   }
+  ]
+ },
+ "config": {
+  "colorBy": "branch",
+  "padding": 10,
+  "maxNodeWidth": 200
+ }
+}

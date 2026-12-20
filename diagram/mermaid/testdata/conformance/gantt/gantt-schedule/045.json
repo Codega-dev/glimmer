@@ -1,0 +1,32 @@
+{
+ "ok": true,
+ "type": "gantt",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "dateFormat": "YYYY-MM-DD wo",
+ "axisFormat": "",
+ "tickInterval": null,
+ "todayMarker": "",
+ "excludes": [
+  "weekends"
+ ],
+ "includes": [],
+ "weekday": "sunday",
+ "inclusiveEndDates": false,
+ "topAxis": false,
+ "displayMode": "",
+ "sections": [
+  "U"
+ ],
+ "links": [],
+ "scheduleError": "t.week is not a function",
+ "tasks": [],
+ "config": {
+  "displayMode": "",
+  "topAxis": false,
+  "numberSectionStyles": 4,
+  "axisFormat": "%Y-%m-%d",
+  "tickInterval": null
+ }
+}

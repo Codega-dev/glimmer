@@ -59,8 +59,9 @@ What normalization does:
 Some normalizations lose information rather than reshaping it, so producers must not
 rely on them:
 
-- **A hard line break becomes a space.** There is no way to force a line break inside
-  a paragraph. Use separate paragraphs or a list.
+- **A hard line break becomes a space**, unless the surface sets
+  `MarkdownFlavor.HardBreaks`, which keeps it and writes it as a backslash.
+  Without the switch, use separate paragraphs or a list.
 - **Link reference definitions are inlined.** `[text][ref]` plus a `[ref]: url`
   definition becomes `[text](url)`; the definition block disappears.
 - **A fenced block cannot contain a fence.** The writer always emits three backticks,
@@ -84,6 +85,51 @@ A cell's durable value is its source — the exact bytes between the pipes:
 - A line inside a cell is `<br>`, read in any spelling and case and written
   `<br>`.
 
+## Ordered list markers
+
+An ordered list is marked by how many ordered lists are around it: `1.` for
+none, `A.` for one, `i.` for two, and then the cycle starts again.
+
+```markdown
+1. Prepare the vessel
+   1. Check the hull
+      1. Look for leaks
+2. Cast off
+```
+
+The first list shows 1 and 2, the one inside it A, and the one inside that i.
+The same markers show on screen and on paper. The source keeps writing plain
+numbers: the text above is already canonical, and a round trip changes
+nothing.
+
+- A list that starts at another number goes on from it: a list starting at 3
+  that sits inside one is marked `C.`, and at the third depth `iii.`.
+- Past `Z.` the letters go on as `AA.`, `AB.`. Roman numerals stop at 3999; a
+  larger number shows as digits.
+- A bullet list in between does not count: an ordered list inside a bullet
+  list inside an ordered list is marked `A.`.
+- The space left of the items grows when the widest marker needs more than the
+  theme's list indent.
+
+## Icons
+
+An image whose address starts with `icon:` draws a glyph of the theme's icon
+set, as high as the text: `![Notes](icon:notes)`. It is drawn in the text
+colour. A `color` query draws it in a colour of the theme:
+
+```markdown
+![Notes](icon:notes?color=info)
+```
+
+The colours are `primary`, `info`, `success`, `warning` and `error`, and the
+names of the [categorical palette](categorical-palette.md): Indigo, Teal,
+Orange, Pink, Purple, Brown, Lime, Red, Cyan and Green. A name is read in any
+case. The colour is the theme's tone of that name, moved toward the text colour
+only as far as it must be to stay readable on the page, so it holds up on paper
+too. An absent or unknown name, and a raw colour value such as `#ff0000`, draw
+the text colour. The address, query included, is written back as it was
+written.
+
 ## Fence embeds
 
 A fenced code block whose info string names a **registered** builder renders as a live
@@ -100,6 +146,52 @@ Mint a new fence kind when a block needs to *become a widget* — something
 interactive, live, or bound to data. Do not mint one for text that only needs
 formatting; a heading and a list are readable everywhere, and every new kind is a
 thing each renderer must learn.
+
+## Diagram fences
+
+A fence whose info string is `mermaid`, or `graph` (the native name for the same
+syntax), draws a diagram:
+
+````text
+```mermaid
+flowchart TD
+    A[Start] --> B{Ready?}
+    B -->|yes| C[Go]
+```
+````
+
+The body is Mermaid source, read by `diagram/mermaid` and drawn by `diagram/view`
+(see [Diagrams](diagrams/index.md), [Flowcharts](diagrams/flowchart.md), [State diagrams](diagrams/state-view.md), [Entity relationship diagrams](diagrams/er-view.md), [Class diagrams](diagrams/class-view.md), [C4 diagrams](diagrams/c4-view.md), [Sequence diagrams](diagrams/sequence-view.md), [Pie, XY and sankey charts](diagrams/chart-view.md), [Gantt charts](diagrams/gantt-view.md), [Mindmaps](diagrams/mindmap-view.md), [Block diagrams](diagrams/block-view.md) and [Architecture diagrams](diagrams/architecture-view.md)). The
+embed only reads the body; it never writes it. The fence guarantee above holds
+for every body, readable or not, byte for byte.
+
+- A **flowchart**, a **state diagram** (see [The state view](diagrams/state-view.md)),
+  an **entity relationship diagram** (see [The entity relationship view](diagrams/er-view.md)),
+  a **class diagram** (see [The class view](diagrams/class-view.md)),
+  a **C4 diagram** (see [The C4 view](diagrams/c4-view.md)),
+  a **sequence diagram** (see [The sequence view](diagrams/sequence-view.md)),
+  a **pie chart**, an **XY chart** or a **sankey diagram** (see
+  [The pie, XY and sankey chart views](diagrams/chart-view.md)), a **Gantt chart** (see
+  [The Gantt view](diagrams/gantt-view.md)), a **mindmap** (see
+  [The mindmap view](diagrams/mindmap-view.md)), a **block diagram** (see
+  [The block view](diagrams/block-view.md)) or an **architecture diagram** (see
+  [The architecture view](diagrams/architecture-view.md))
+  is drawn: read-only, fitted to the page width, never scaled up, at its full
+  height. A click on a node with a link (a sequence diagram's participant) follows the
+  link the way a clicked text link is followed. A chart has no natural width: it takes at
+  most 640 (a pie), 700 (an XY chart) or 640 to 960 (a sankey diagram, wider the more columns
+  it has) and the height that goes with the width it has. A mindmap takes the width its tree needs and,
+  when the room is less, shrinks to fit down to half and pans sideways for the rest, as do a block diagram and an architecture diagram. A sankey diagram answers the
+  pointer's hover only: a node shows a card with its full name and flow; a click or a scroll
+  goes to the page. A Gantt chart takes the whole width it is given; a click on a task with an
+  address follows it, a scroll goes to the page.
+- A diagram of **any other kind** (timeline, journey, ...) shows its
+  source as a code block, under a muted note: "journey diagrams aren't drawn
+  yet. The source is kept as written." Every kind the Mermaid codec reads is
+  drawn, so these are the kinds it does not read. A kind graduates from this
+  list when `diagram/view` registers a drawing for it.
+- A drawn diagram with lines the reader could not take draws the rest, and a
+  muted line under it counts the lines left out.
 
 ## The omni-table block
 
@@ -128,9 +220,59 @@ the MCP server both use it, which is what keeps the two surfaces from drifting.
 (Markdown plus sentinel expansion). An unrecognized kind stays literal text, so
 nothing is lost when a document moves between surfaces.
 
-A wiki page may open with a `---`-delimited YAML **front matter** block carrying
-`title`, `weight`/`order`, and `description`. It is metadata for the page tree, not
-content, and only the wiki plugin reads it.
+### Front matter
+
+A document may open with a **front matter** block: YAML between two lines that
+are exactly `---` (TOML between `+++` lines is held as raw text). It is metadata
+for the document, not content. This section is normative.
+
+- **A per-surface switch, off by default.** `MarkdownFlavor.FrontMatter` turns
+  reading on. Wiki pages and documents set it; chat message bodies, ticket bodies
+  and every other markdown surface leave it off, and there a leading `---` block
+  is ordinary markdown (a thematic break, then text, or a setext heading), exactly
+  as before. `GlimmerDocFlavor` and `DocxFlavor` inherit the switch from the
+  markdown flavor they embed.
+- **Where the block ends.** The first line (after an optional BOM) is exactly
+  `---`, and the block ends at the next line that is exactly `---`, with or
+  without a final newline. The blank lines after it are the **gap**. Without a
+  closing line there is no front matter and the text stays markdown.
+- **It is not part of the body.** Parse takes the block out before the body is
+  parsed, so `---\ntitle: x\n---` never becomes a thematic break plus a heading.
+  The block lives on the document root (`editors.MetaOf`), and a copy of the
+  document keeps it.
+- **Round trip.** Serialize writes the block, then the gap, then the body, and the
+  block comes back byte for byte (comments, quoting, key order, unknown keys).
+  The body is written in canonical form, like any markdown. A document with no
+  front matter writes none.
+- **Leading thematic break.** With the switch on and no front matter, a thematic
+  break that opens the document is written `***`, so the file is never read back
+  as front matter. With the switch off it stays `---`.
+
+## Format rules
+
+`MarkdownFlavor.Validate` carries three rules about the format itself. They run
+only where the per-surface `FrontMatter` switch is on (pages and documents), so
+chat and ticket bodies, plain-text and code flavors never report them. Each
+finding has a `Source` of `FormatRuleSource` and quick fixes that edit through
+the OpLog, so one undo reverts a fix.
+
+| Rule | Severity | Message | Fix |
+| --- | --- | --- | --- |
+| Hidden HTML | warning | `<tag> looks like an HTML tag, so the page does not show it` | Show as text: the tag becomes inline code |
+| Paragraph-ending backslash | warning | `the paragraph ends with a backslash, which the page prints` (a paragraph holding only one: `a line holding only a backslash prints a stray \ on the page`) | Remove backslash (a spacer paragraph is removed whole) |
+| Unknown icon address | error | `<address> is not an icon any icon set knows` | Use `<address>`, up to three suggestions |
+
+Hidden HTML is a raw-HTML leaf holding a tag whose name is not a real HTML
+element, or one that draws nothing (`link`, `meta`, `script`). Real elements
+such as `<br>` and `<kbd>`, comments, escaped `\<`, code spans and code blocks
+are never reported. The fix is offered when the source is one line. A backslash
+before a line break inside a paragraph is a line break and is left alone, as is
+an escaped `\\`.
+
+The unknown-icon rule is off until the host sets `MarkdownFlavor.IconLookup`,
+because glimmer holds no icon-set registry of its own. The lookup answers, for an
+image address, whether it is an icon address, whether a set knows it, and up to
+three replacement addresses.
 
 ## Mentions
 
@@ -200,7 +342,7 @@ func (e *Editor) Source() string {
 - `example.com/omni/omnitable` — the shared omni-table fence parser.
 - The omni **search plugin** — the only producer of sources sections and code
   citations.
-- The omni **wiki plugin** — front matter and page serving.
+- The omni **wiki plugin** — page serving; it turns the front-matter switch on.
 - **mci** tools — pass search output through to models unchanged.
 - **A host app** — renders chat messages and wiki pages through the editor, and
   registers the omni-table builder.

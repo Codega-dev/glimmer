@@ -1,0 +1,74 @@
+{
+ "ok": true,
+ "type": "classDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "classes": [
+  {
+   "id": "Class1",
+   "generic": "",
+   "label": "Class1",
+   "text": "Class1",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [
+    {
+     "type": "attribute",
+     "id": "int testMember",
+     "visibility": "",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "int testMember",
+     "css": ""
+    },
+    {
+     "type": "attribute",
+     "id": "string fooMember",
+     "visibility": "",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "string fooMember",
+     "css": ""
+    }
+   ],
+   "methods": [
+    {
+     "type": "method",
+     "id": "test",
+     "visibility": "",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "test()",
+     "css": ""
+    },
+    {
+     "type": "method",
+     "id": "foo",
+     "visibility": "",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "foo()",
+     "css": ""
+    }
+   ],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  }
+ ],
+ "relations": [],
+ "notes": [],
+ "interfaces": [],
+ "namespaces": [],
+ "classDefs": []
+}

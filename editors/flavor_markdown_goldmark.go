@@ -248,6 +248,13 @@ func (f MarkdownFlavor) mapInline(para *ParagraphNode, n gast.Node, src []byte, 
 		// A soft line break renders as a space (HTML-renderer convention);
 		// hard breaks likewise collapse to a space in the single-paragraph
 		// model. Round-trip fidelity for breaks is a serializer concern.
+		if v.HardLineBreak() && f.HardBreaks {
+			if txt != "" {
+				para.AppendChild(runWithMarks(txt, marks))
+			}
+			para.AppendChild(NewTextRunNode("\n"))
+			return
+		}
 		if v.SoftLineBreak() || v.HardLineBreak() {
 			txt += " "
 		}

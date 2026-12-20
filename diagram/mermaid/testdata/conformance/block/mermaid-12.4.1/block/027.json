@@ -1,0 +1,146 @@
+{
+ "ok": true,
+ "type": "block",
+ "columns": 3,
+ "blocks": [
+  {
+   "id": "Start",
+   "type": "circle",
+   "label": "Start",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [
+    "fill:#969"
+   ],
+   "children": []
+  },
+  {
+   "space": 2
+  },
+  {
+   "id": "down",
+   "type": "block_arrow",
+   "label": " ",
+   "span": 1,
+   "columns": null,
+   "directions": [
+    "down"
+   ],
+   "classes": [],
+   "styles": [],
+   "children": []
+  },
+  {
+   "space": 2
+  },
+  {
+   "id": "Decision",
+   "type": "hexagon",
+   "label": "Make Decision",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": []
+  },
+  {
+   "id": "right",
+   "type": "block_arrow",
+   "label": "Yes",
+   "span": 1,
+   "columns": null,
+   "directions": [
+    "right"
+   ],
+   "classes": [],
+   "styles": [],
+   "children": []
+  },
+  {
+   "id": "Process1",
+   "type": "square",
+   "label": "Process A",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": []
+  },
+  {
+   "id": "downAgain",
+   "type": "block_arrow",
+   "label": "No",
+   "span": 1,
+   "columns": null,
+   "directions": [
+    "down"
+   ],
+   "classes": [],
+   "styles": [],
+   "children": []
+  },
+  {
+   "space": 1
+  },
+  {
+   "id": "r3",
+   "type": "block_arrow",
+   "label": "Done",
+   "span": 1,
+   "columns": null,
+   "directions": [
+    "down"
+   ],
+   "classes": [],
+   "styles": [],
+   "children": []
+  },
+  {
+   "id": "Process2",
+   "type": "square",
+   "label": "Process B",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": []
+  },
+  {
+   "id": "r2",
+   "type": "block_arrow",
+   "label": "Done",
+   "span": 1,
+   "columns": null,
+   "directions": [
+    "right"
+   ],
+   "classes": [],
+   "styles": [],
+   "children": []
+  },
+  {
+   "id": "End",
+   "type": "circle",
+   "label": "End",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [
+    "fill:#696"
+   ],
+   "children": []
+  }
+ ],
+ "hidden": [],
+ "edges": [],
+ "classes": [],
+ "config": {
+  "padding": 8
+ }
+}

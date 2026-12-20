@@ -47,15 +47,15 @@ import (
 	_ "github.com/ricochet2200/glimmer/datetime"
 	_ "github.com/ricochet2200/glimmer/dialogs"
 	_ "github.com/ricochet2200/glimmer/dock"
-	_ "github.com/ricochet2200/glimmer/editors"
+	"github.com/ricochet2200/glimmer/editors"
 	_ "github.com/ricochet2200/glimmer/editors/docx"
 	_ "github.com/ricochet2200/glimmer/editors/golang"
 	_ "github.com/ricochet2200/glimmer/editors/lsp"
 	_ "github.com/ricochet2200/glimmer/files"
-	_ "github.com/ricochet2200/glimmer/graphs"
+	"github.com/ricochet2200/glimmer/graphs"
 	"github.com/ricochet2200/glimmer/inputs"
 	_ "github.com/ricochet2200/glimmer/menus"
-	_ "github.com/ricochet2200/glimmer/uml"
+	"github.com/ricochet2200/glimmer/uml"
 )
 
 const (
@@ -333,9 +333,16 @@ func renderCombo(p *page, c combo, outPath string) (err error) {
 	}
 	seedText(p.widget, w)
 	seedKanban(w)
+	seedFigure(w)
+	seedDiagnosticsPill(w)
 	if c.field != "" {
 		if !setField(p.widget, w, c.field, c.value) {
 			return fmt.Errorf("set %s=%v failed", c.field, c.value)
+		}
+		// A field combo that turns ReadOnly on makes an empty class diagram a
+		// figure only now, after the seed above skipped it.
+		if d, ok := w.(*uml.Diagram); ok {
+			seedClassFigure(d)
 		}
 	}
 	if c.state != catalog.ShotNormal {
@@ -368,6 +375,48 @@ func renderCombo(p *page, c combo, outPath string) (err error) {
 	return png.Encode(f, surf.Image())
 }
 
+// seedFigure gives an empty read-only Graph (the Figure variant) a three-node
+// diagram, since a figure measures to its content and would otherwise render
+// blank. The editable variants keep their empty canvas. The seed is part of
+// every combo's config, like seedText.
+func seedFigure(w core.Widget) {
+	if d, ok := w.(*uml.Diagram); ok {
+		seedClassFigure(d)
+		return
+	}
+	g, ok := w.(*graphs.Graph)
+	if !ok || !g.ReadOnly || len(g.Nodes()) > 0 {
+		return
+	}
+	for i, label := range []string{"Start", "Check", "Done"} {
+		c := inputs.NewCard("seed-" + label)
+		c.CardVariant = inputs.CardFilled
+		c.SetHeadline(label)
+		_ = g.AddNode(&graphs.GraphNode{NodeID: label, X: i * 120, Y: (i % 2) * 70, Widget: c})
+	}
+	_ = g.AddEdge(&graphs.GraphEdge{FromID: "Start", ToID: "Check", Style: graphs.EdgeOrthogonal, TargetMarker: graphs.MarkerArrow})
+	_ = g.AddEdge(&graphs.GraphEdge{FromID: "Check", ToID: "Done", Style: graphs.EdgeOrthogonal, TargetMarker: graphs.MarkerArrow})
+}
+
+// seedClassFigure gives an empty read-only uml.Diagram (the Figure variant) two
+// classes and a relation between them, for the same reason as seedFigure.
+func seedClassFigure(d *uml.Diagram) {
+	if !d.ReadOnly || len(d.Graph().Nodes()) > 0 {
+		return
+	}
+	_ = d.AddClass(uml.ClassNode{
+		NodeID: "Animal", Name: "Animal",
+		Fields:  []uml.Field{{Visibility: uml.VisProtected, Name: "name", Type: "string"}},
+		Methods: []uml.Method{{Visibility: uml.VisPublic, Name: "speak", Classifier: uml.ClassifierAbstract}},
+	})
+	_ = d.AddClass(uml.ClassNode{
+		NodeID: "Dog", Name: "Dog",
+		Methods: []uml.Method{{Visibility: uml.VisPublic, Name: "speak"}},
+	})
+	d.Graph().Node("Dog").X, d.Graph().Node("Dog").Y = 190, 0
+	_ = d.AddRelation(uml.Relation{From: "Dog", To: "Animal", ToEnd: uml.EndInheritance})
+}
+
 // seedKanban gives a Kanban with no columns a small board — three lanes and
 // five cards, one with an icon and an icon label, one with label chips, an
 // assignee and two card-field values (a Changed text and a Steps bar), one
@@ -396,6 +445,21 @@ func seedKanban(w core.Widget) {
 		}},
 		{Key: "4", Column: "doing", Title: "Lane limit", Values: []inputs.KanbanCardValue{{Key: "changed", Text: "3h"}}},
 		{Key: "5", Column: "done", Title: "Split kanban.go"},
+	})
+}
+
+// seedDiagnosticsPill gives a DiagnosticsPill two errors and a warning, since a
+// pill with no problems is hidden and would render blank. It is part of every
+// combo's config, like seedText.
+func seedDiagnosticsPill(w core.Widget) {
+	p, ok := w.(*editors.DiagnosticsPill)
+	if !ok || len(p.Entries()) > 0 {
+		return
+	}
+	p.SetDiagnostics([]editors.Diagnostic{
+		{Severity: editors.SeverityError, Message: "Title is required.", MetaKey: "title"},
+		{Severity: editors.SeverityError, Message: "Link is broken."},
+		{Severity: editors.SeverityWarning, Message: "Image has no description."},
 	})
 }
 

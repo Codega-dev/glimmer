@@ -1,0 +1,136 @@
+{
+ "ok": true,
+ "type": "block",
+ "columns": 10,
+ "blocks": [
+  {
+   "id": "arrow",
+   "type": "block_arrow",
+   "label": "span 10",
+   "span": 10,
+   "columns": null,
+   "directions": [
+    "x"
+   ],
+   "classes": [],
+   "styles": [],
+   "children": []
+  },
+  {
+   "id": "A",
+   "type": "na",
+   "label": "A",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": []
+  },
+  {
+   "id": "B",
+   "type": "na",
+   "label": "B",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": []
+  },
+  {
+   "id": "C",
+   "type": "na",
+   "label": "C",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": []
+  },
+  {
+   "id": "D",
+   "type": "na",
+   "label": "D",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": []
+  },
+  {
+   "id": "E",
+   "type": "na",
+   "label": "E",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": []
+  },
+  {
+   "id": "F",
+   "type": "na",
+   "label": "F",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": []
+  },
+  {
+   "id": "G",
+   "type": "na",
+   "label": "G",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": []
+  },
+  {
+   "id": "H",
+   "type": "na",
+   "label": "H",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": []
+  },
+  {
+   "id": "I",
+   "type": "na",
+   "label": "I",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": []
+  },
+  {
+   "id": "J",
+   "type": "na",
+   "label": "J",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": []
+  }
+ ],
+ "hidden": [],
+ "edges": [],
+ "classes": [],
+ "config": {
+  "padding": 8
+ }
+}

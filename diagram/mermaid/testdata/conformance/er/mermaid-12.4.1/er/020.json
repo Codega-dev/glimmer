@@ -1,0 +1,197 @@
+{
+ "ok": true,
+ "type": "er",
+ "direction": "LR",
+ "accTitle": "",
+ "accDescr": "",
+ "entities": [
+  {
+   "name": "I1",
+   "alias": "",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  },
+  {
+   "name": "F1",
+   "alias": "",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  },
+  {
+   "name": "I2",
+   "alias": "",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  },
+  {
+   "name": "F2",
+   "alias": "",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  },
+  {
+   "name": "A",
+   "alias": "",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  },
+  {
+   "name": "TOP",
+   "alias": "",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  },
+  {
+   "name": "B",
+   "alias": "",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  },
+  {
+   "name": "B1",
+   "alias": "",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  },
+  {
+   "name": "B2",
+   "alias": "",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  }
+ ],
+ "relationships": [
+  {
+   "a": "I1",
+   "role": "links",
+   "b": "F1",
+   "cardA": "ONLY_ONE",
+   "cardB": "ONLY_ONE",
+   "relType": "IDENTIFYING"
+  },
+  {
+   "a": "I2",
+   "role": "links",
+   "b": "F2",
+   "cardA": "ONLY_ONE",
+   "cardB": "ONLY_ONE",
+   "relType": "IDENTIFYING"
+  },
+  {
+   "a": "A",
+   "role": "links",
+   "b": "TOP",
+   "cardA": "ONLY_ONE",
+   "cardB": "ONLY_ONE",
+   "relType": "IDENTIFYING"
+  },
+  {
+   "a": "TOP",
+   "role": "links",
+   "b": "B",
+   "cardA": "ONLY_ONE",
+   "cardB": "ONLY_ONE",
+   "relType": "IDENTIFYING"
+  },
+  {
+   "a": "B1",
+   "role": "links",
+   "b": "B2",
+   "cardA": "ONLY_ONE",
+   "cardB": "ONLY_ONE",
+   "relType": "IDENTIFYING"
+  }
+ ],
+ "subgraphs": [
+  {
+   "id": "B1",
+   "title": "B1",
+   "nodes": [
+    "I1",
+    "F1"
+   ],
+   "dir": "RL",
+   "classes": [],
+   "styles": []
+  },
+  {
+   "id": "B2",
+   "title": "B2",
+   "nodes": [
+    "I2",
+    "F2"
+   ],
+   "dir": "BT",
+   "classes": [],
+   "styles": []
+  },
+  {
+   "id": "TOP",
+   "title": "TOP",
+   "nodes": [
+    "B1",
+    "B2"
+   ],
+   "dir": "TB",
+   "classes": [],
+   "styles": []
+  }
+ ],
+ "nodes": [
+  {
+   "name": "TOP",
+   "isGroup": true,
+   "parentId": null
+  },
+  {
+   "name": "B2",
+   "isGroup": true,
+   "parentId": "TOP"
+  },
+  {
+   "name": "B1",
+   "isGroup": true,
+   "parentId": "TOP"
+  },
+  {
+   "name": "I1",
+   "isGroup": false,
+   "parentId": "B1"
+  },
+  {
+   "name": "F1",
+   "isGroup": false,
+   "parentId": "B1"
+  },
+  {
+   "name": "I2",
+   "isGroup": false,
+   "parentId": "B2"
+  },
+  {
+   "name": "F2",
+   "isGroup": false,
+   "parentId": "B2"
+  },
+  {
+   "name": "A",
+   "isGroup": false,
+   "parentId": null
+  },
+  {
+   "name": "B",
+   "isGroup": false,
+   "parentId": null
+  }
+ ],
+ "classes": []
+}

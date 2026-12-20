@@ -38,6 +38,9 @@ type series struct {
 	// cats holds the category label per sample for a band-scaled layer.
 	cats []string
 
+	// labels holds the text to write over each sample (Layer.LabelBy), or nil.
+	labels []string
+
 	// sankey carries the resolved flow diagram for a Sankey layer, which
 	// paints from the plot rect rather than projecting samples. Nil for
 	// every other mark.
@@ -286,6 +289,14 @@ func buildSeries(fr data.Frame, l Layer, xf, yf data.Field, rows []int) series {
 		s.ys[i] = yf.Num(r)
 		if s.cats != nil {
 			s.cats[i] = xf.Str(r)
+		}
+	}
+	if l.LabelBy != "" {
+		if lf, ok := fr.Field(l.LabelBy); ok {
+			s.labels = make([]string, len(idx))
+			for i, r := range idx {
+				s.labels[i] = lf.Str(r)
+			}
 		}
 	}
 

@@ -1,0 +1,173 @@
+{
+ "ok": true,
+ "type": "architecture",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "groups": [],
+ "services": [
+  {
+   "id": "rowspan",
+   "icon": null,
+   "iconText": null,
+   "title": null,
+   "in": null
+  },
+  {
+   "id": "columnar",
+   "icon": null,
+   "iconText": null,
+   "title": null,
+   "in": null
+  },
+  {
+   "id": "group2",
+   "icon": null,
+   "iconText": null,
+   "title": null,
+   "in": null
+  },
+  {
+   "id": "service1",
+   "icon": null,
+   "iconText": null,
+   "title": null,
+   "in": null
+  },
+  {
+   "id": "inner",
+   "icon": null,
+   "iconText": null,
+   "title": null,
+   "in": null
+  },
+  {
+   "id": "align_x",
+   "icon": null,
+   "iconText": null,
+   "title": null,
+   "in": null
+  },
+  {
+   "id": "junction-1",
+   "icon": null,
+   "iconText": null,
+   "title": null,
+   "in": null
+  },
+  {
+   "id": "architecture-beta-x",
+   "icon": null,
+   "iconText": null,
+   "title": null,
+   "in": null
+  }
+ ],
+ "junctions": [],
+ "edges": [],
+ "hints": [],
+ "adj": [
+  [
+   "rowspan",
+   []
+  ],
+  [
+   "columnar",
+   []
+  ],
+  [
+   "group2",
+   []
+  ],
+  [
+   "service1",
+   []
+  ],
+  [
+   "inner",
+   []
+  ],
+  [
+   "align_x",
+   []
+  ],
+  [
+   "junction-1",
+   []
+  ],
+  [
+   "architecture-beta-x",
+   []
+  ]
+ ],
+ "maps": [
+  [
+   [
+    "rowspan",
+    0,
+    0
+   ]
+  ],
+  [
+   [
+    "columnar",
+    0,
+    0
+   ]
+  ],
+  [
+   [
+    "group2",
+    0,
+    0
+   ]
+  ],
+  [
+   [
+    "service1",
+    0,
+    0
+   ]
+  ],
+  [
+   [
+    "inner",
+    0,
+    0
+   ]
+  ],
+  [
+   [
+    "align_x",
+    0,
+    0
+   ]
+  ],
+  [
+   [
+    "junction-1",
+    0,
+    0
+   ]
+  ],
+  [
+   [
+    "architecture-beta-x",
+    0,
+    0
+   ]
+  ]
+ ],
+ "groupAlignments": [],
+ "config": {
+  "iconSize": 80,
+  "padding": 40,
+  "fontSize": 16,
+  "randomize": false,
+  "nodeSeparation": 75,
+  "idealEdgeLengthMultiplier": 1.5,
+  "edgeElasticity": 0.45,
+  "numIter": 2500,
+  "seed": 1
+ }
+}

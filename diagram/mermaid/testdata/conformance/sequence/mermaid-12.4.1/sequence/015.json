@@ -1,0 +1,54 @@
+{
+ "ok": true,
+ "type": "sequence",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "actors": [
+  {
+   "id": "API",
+   "name": "API",
+   "description": "External Name",
+   "wrap": false,
+   "type": "boundary",
+   "box": null,
+   "links": {},
+   "properties": {}
+  },
+  {
+   "id": "DB",
+   "name": "DB",
+   "description": "External DB",
+   "wrap": false,
+   "type": "database",
+   "box": null,
+   "links": {},
+   "properties": {}
+  }
+ ],
+ "boxes": [],
+ "messages": [
+  {
+   "type": 0,
+   "from": "API",
+   "to": "DB",
+   "message": "Query",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 1,
+   "from": "DB",
+   "to": "API",
+   "message": "Result",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  }
+ ],
+ "created": [],
+ "destroyed": []
+}

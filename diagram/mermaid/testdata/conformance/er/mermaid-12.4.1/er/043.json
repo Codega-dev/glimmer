@@ -1,0 +1,33 @@
+{
+ "ok": true,
+ "type": "er",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "entities": [
+  {
+   "name": "PERSON",
+   "alias": "",
+   "attributes": [
+    {
+     "type": "string?",
+     "name": "alias",
+     "keys": [],
+     "comment": ""
+    }
+   ],
+   "classes": [],
+   "styles": []
+  }
+ ],
+ "relationships": [],
+ "subgraphs": [],
+ "nodes": [
+  {
+   "name": "PERSON",
+   "isGroup": false,
+   "parentId": null
+  }
+ ],
+ "classes": []
+}

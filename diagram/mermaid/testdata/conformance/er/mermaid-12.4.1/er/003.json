@@ -1,0 +1,139 @@
+{
+ "ok": true,
+ "type": "er",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "entities": [
+  {
+   "name": "CUSTOMER",
+   "alias": "",
+   "attributes": [
+    {
+     "type": "string",
+     "name": "name",
+     "keys": [],
+     "comment": ""
+    },
+    {
+     "type": "string",
+     "name": "email",
+     "keys": [],
+     "comment": ""
+    }
+   ],
+   "classes": [],
+   "styles": []
+  },
+  {
+   "name": "ORDER",
+   "alias": "",
+   "attributes": [
+    {
+     "type": "int",
+     "name": "id",
+     "keys": [],
+     "comment": ""
+    },
+    {
+     "type": "date",
+     "name": "placedAt",
+     "keys": [],
+     "comment": ""
+    }
+   ],
+   "classes": [],
+   "styles": []
+  },
+  {
+   "name": "LINE_ITEM",
+   "alias": "",
+   "attributes": [
+    {
+     "type": "int",
+     "name": "quantity",
+     "keys": [],
+     "comment": ""
+    },
+    {
+     "type": "float",
+     "name": "price",
+     "keys": [],
+     "comment": ""
+    }
+   ],
+   "classes": [],
+   "styles": []
+  },
+  {
+   "name": "PRODUCT",
+   "alias": "",
+   "attributes": [
+    {
+     "type": "string",
+     "name": "sku",
+     "keys": [],
+     "comment": ""
+    },
+    {
+     "type": "string",
+     "name": "title",
+     "keys": [],
+     "comment": ""
+    }
+   ],
+   "classes": [],
+   "styles": []
+  }
+ ],
+ "relationships": [
+  {
+   "a": "CUSTOMER",
+   "role": "places",
+   "b": "ORDER",
+   "cardA": "ZERO_OR_MORE",
+   "cardB": "ONLY_ONE",
+   "relType": "IDENTIFYING"
+  },
+  {
+   "a": "ORDER",
+   "role": "contains",
+   "b": "LINE_ITEM",
+   "cardA": "ONE_OR_MORE",
+   "cardB": "ONLY_ONE",
+   "relType": "IDENTIFYING"
+  },
+  {
+   "a": "PRODUCT",
+   "role": "appears in",
+   "b": "LINE_ITEM",
+   "cardA": "ZERO_OR_MORE",
+   "cardB": "ONLY_ONE",
+   "relType": "IDENTIFYING"
+  }
+ ],
+ "subgraphs": [],
+ "nodes": [
+  {
+   "name": "CUSTOMER",
+   "isGroup": false,
+   "parentId": null
+  },
+  {
+   "name": "ORDER",
+   "isGroup": false,
+   "parentId": null
+  },
+  {
+   "name": "LINE_ITEM",
+   "isGroup": false,
+   "parentId": null
+  },
+  {
+   "name": "PRODUCT",
+   "isGroup": false,
+   "parentId": null
+  }
+ ],
+ "classes": []
+}

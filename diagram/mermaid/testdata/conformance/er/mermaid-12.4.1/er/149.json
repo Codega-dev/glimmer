@@ -1,0 +1,55 @@
+{
+ "ok": true,
+ "type": "er",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "entities": [
+  {
+   "name": "A",
+   "alias": "",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  },
+  {
+   "name": "B",
+   "alias": "",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  }
+ ],
+ "relationships": [],
+ "subgraphs": [
+  {
+   "id": "WithRL",
+   "title": "WithRL",
+   "nodes": [
+    "A",
+    "B"
+   ],
+   "dir": "RL",
+   "classes": [],
+   "styles": []
+  }
+ ],
+ "nodes": [
+  {
+   "name": "WithRL",
+   "isGroup": true,
+   "parentId": null
+  },
+  {
+   "name": "A",
+   "isGroup": false,
+   "parentId": "WithRL"
+  },
+  {
+   "name": "B",
+   "isGroup": false,
+   "parentId": "WithRL"
+  }
+ ],
+ "classes": []
+}

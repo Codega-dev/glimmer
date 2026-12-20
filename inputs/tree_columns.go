@@ -379,7 +379,7 @@ func (tt *Tree) columnResizable(c int) bool {
 		return false
 	}
 	// A folded or floating action column has no width of its own to drag.
-	if tt.cellFolded(c) || tt.actionColumnFloats(c) {
+	if tt.ReadOnly || tt.cellFolded(c) || tt.actionColumnFloats(c) {
 		return false
 	}
 	return tt.ResizableColumns || tt.columns[c].Resizable
@@ -684,6 +684,11 @@ func composeColPerm(existing, move []int) []int {
 func (tt *Tree) handleHeaderPress(pos render.Point) bool {
 	if !(!tt.SuppressHeader && pos.Y >= tt.headerTop() && pos.Y < tt.headerTop()+tt.headerH()) {
 		return false
+	}
+	if tt.ReadOnly {
+		// A figure's header is a caption: nothing in it sorts, filters, resizes
+		// or reorders, but a press on it is still not a press on a row.
+		return true
 	}
 	// Header strip hit-test: column-divider drag (Resizable),
 	// "+ Add column" affordance, the funnel + "⋮" affordances, and a

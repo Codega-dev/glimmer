@@ -1,0 +1,114 @@
+{
+ "ok": true,
+ "type": "stateDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "nodes": [
+  {
+   "id": "Configuring",
+   "label": "Configuring",
+   "description": [],
+   "shape": "roundedWithTitle",
+   "isGroup": true,
+   "parentId": null,
+   "dir": "TB",
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Configuring_start",
+   "label": "Configuring_start",
+   "description": [],
+   "shape": "stateStart",
+   "isGroup": false,
+   "parentId": "Configuring",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "NewValueSelection",
+   "label": "NewValueSelection",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": "Configuring",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "NewValuePreview",
+   "label": "NewValuePreview",
+   "description": [],
+   "shape": "roundedWithTitle",
+   "isGroup": true,
+   "parentId": "Configuring",
+   "dir": "TB",
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "State1",
+   "label": "State1",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": "NewValuePreview",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "State2",
+   "label": "State2",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": "NewValuePreview",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  }
+ ],
+ "edges": [
+  {
+   "start": "Configuring_start",
+   "end": "NewValueSelection",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "NewValueSelection",
+   "end": "NewValuePreview",
+   "label": "EvNewValue",
+   "note": false
+  },
+  {
+   "start": "NewValuePreview",
+   "end": "NewValueSelection",
+   "label": "EvNewValueRejected",
+   "note": false
+  },
+  {
+   "start": "NewValuePreview",
+   "end": "NewValueSelection",
+   "label": "EvNewValueSaved",
+   "note": false
+  },
+  {
+   "start": "State1",
+   "end": "State2",
+   "label": "",
+   "note": false
+  }
+ ],
+ "classes": []
+}

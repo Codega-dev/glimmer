@@ -1,0 +1,30 @@
+{
+ "ok": true,
+ "type": "xychart",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "orientation": "vertical",
+ "xAxis": {
+  "type": "band",
+  "title": "xAxisName",
+  "categories": [
+   "cat1  with space",
+   "cat2",
+   "cat3"
+  ]
+ },
+ "yAxis": {
+  "type": "linear",
+  "title": "",
+  "min": null,
+  "max": null
+ },
+ "plots": [],
+ "config": {
+  "showDataLabel": false,
+  "showDataLabelOutsideBar": false,
+  "showLegend": true,
+  "showTitle": true
+ }
+}

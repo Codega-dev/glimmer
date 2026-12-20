@@ -1,6 +1,7 @@
 package inputs
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
@@ -125,21 +126,68 @@ func TestNotificationList_ToastsMeasureZeroAndOnlyShowPostMountArrivals(t *testi
 	}
 }
 
-func TestNotificationList_ToastsQueuePastMaxVisible(t *testing.T) {
-	n := NewNotificationList("toasts-queue")
-	n.SetLayout(NotificationListLayoutToasts) // mounts with nothing posted yet
-	n.MaxVisible = 2
-
-	n.Post(NoticeData{Body: "a"})
-	n.Post(NoticeData{Body: "b"})
-	n.Post(NoticeData{Body: "c"})
-
-	if got := len(n.stackHost.Children()); got != 2 {
-		t.Fatalf("active toasts = %d, want 2 (MaxVisible)", got)
-	}
-	if got := len(n.toasts.queue); got != 1 {
-		t.Fatalf("queued toasts = %d, want 1", got)
-	}
+func TestNotificationList_ToastsNewestFirstFoldAndTimedOverflow(t *testing.T) {
+	t.Run("persistent folds with footer", func(t *testing.T) {
+		for _, anchor := range []NoticeAnchor{NoticeAnchorBottomCenter, NoticeAnchorTopCenter} {
+			n := NewNotificationList("toasts-fold")
+			n.SetLayout(NotificationListLayoutToasts)
+			n.MaxVisible = 3
+			n.Anchor = anchor
+			for i := 1; i <= 5; i++ {
+				n.Put(fmt.Sprintf("k%d", i), NoticeData{Body: fmt.Sprintf("t%d", i), Persistent: true})
+			}
+			notices := toastNoticeWidgets(n)
+			if len(notices) != 3 {
+				t.Fatalf("anchor %v: shown toasts = %d, want 3", anchor, len(notices))
+			}
+			want := []string{"t5", "t4", "t3"}
+			for i, w := range want {
+				if notices[i].Body != w {
+					t.Errorf("anchor %v: order[%d] = %q, want %q", anchor, i, notices[i].Body, w)
+				}
+			}
+			footer := toastFooterOf(n)
+			if footer == nil {
+				t.Fatalf("anchor %v: no footer for two folded persistent toasts", anchor)
+			}
+			if len(footer.Children()) != 1 || footer.Children()[0].(*Button).Text != "+2 more" {
+				t.Errorf("anchor %v: footer buttons = %v, want one '+2 more'", anchor, footer.Children())
+			}
+			last := n.stackHost.Children()[len(n.stackHost.Children())-1]
+			if last != core.Widget(footer) {
+				t.Errorf("anchor %v: footer is not the last row", anchor)
+			}
+			geo := n.layoutToastGeometry(render.Rect{W: 480, H: 320})
+			if geo.footer.Y < notices[2].Bounds().Y+notices[2].Bounds().H {
+				t.Errorf("anchor %v: footer y=%d not below last toast bottom=%d", anchor, geo.footer.Y, notices[2].Bounds().Y+notices[2].Bounds().H)
+			}
+		}
+	})
+	t.Run("timed overflow drops oldest without footer", func(t *testing.T) {
+		n := NewNotificationList("toasts-timed-overflow")
+		n.SetLayout(NotificationListLayoutToasts)
+		n.MaxVisible = 3
+		n.AutoHideDuration = 100
+		for i := 1; i <= 5; i++ {
+			n.Post(NoticeData{Body: fmt.Sprintf("t%d", i)})
+		}
+		notices := toastNoticeWidgets(n)
+		if len(notices) != 3 {
+			t.Fatalf("shown toasts = %d, want 3", len(notices))
+		}
+		want := []string{"t5", "t4", "t3"}
+		for i, w := range want {
+			if notices[i].Body != w {
+				t.Errorf("order[%d] = %q, want %q", i, notices[i].Body, w)
+			}
+		}
+		if toastFooterOf(n) != nil {
+			t.Error("timed overflow must not show a footer")
+		}
+		if len(n.postedItems) != 3 {
+			t.Errorf("posted items after timed push-out = %d, want 3", len(n.postedItems))
+		}
+	})
 }
 
 func TestNotificationList_ToastsExpireWithoutWritingToSource(t *testing.T) {

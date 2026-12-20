@@ -1,0 +1,153 @@
+{
+ "ok": true,
+ "type": "classDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "classes": [
+  {
+   "id": "Class1",
+   "generic": "",
+   "label": "Class1",
+   "text": "Class1",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  },
+  {
+   "id": "Class02",
+   "generic": "",
+   "label": "Class02",
+   "text": "Class02",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  },
+  {
+   "id": "Class03",
+   "generic": "",
+   "label": "Class03",
+   "text": "Class03",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  },
+  {
+   "id": "Class04",
+   "generic": "",
+   "label": "Class04",
+   "text": "Class04",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  },
+  {
+   "id": "Class05",
+   "generic": "",
+   "label": "Class05",
+   "text": "Class05",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  },
+  {
+   "id": "Class06",
+   "generic": "",
+   "label": "Class06",
+   "text": "Class06",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  }
+ ],
+ "relations": [
+  {
+   "id1": "Class1",
+   "id2": "Class02",
+   "title1": "1",
+   "title2": "many",
+   "title": "contains",
+   "type1": 2,
+   "type2": "none",
+   "line": 0
+  },
+  {
+   "id1": "Class03",
+   "id2": "Class04",
+   "title1": "none",
+   "title2": "none",
+   "title": "aggregation",
+   "type1": 0,
+   "type2": "none",
+   "line": 0
+  },
+  {
+   "id1": "Class05",
+   "id2": "Class06",
+   "title1": "none",
+   "title2": "1",
+   "title": null,
+   "type1": "none",
+   "type2": 3,
+   "line": 0
+  }
+ ],
+ "notes": [],
+ "interfaces": [],
+ "namespaces": [],
+ "classDefs": []
+}

@@ -1,0 +1,204 @@
+{
+ "ok": true,
+ "type": "sequence",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "actors": [
+  {
+   "id": "Alice",
+   "name": "Alice",
+   "description": "Alice",
+   "wrap": false,
+   "type": "participant",
+   "box": null,
+   "links": {},
+   "properties": {}
+  },
+  {
+   "id": "John",
+   "name": "John",
+   "description": "John",
+   "wrap": false,
+   "type": "participant",
+   "box": null,
+   "links": {},
+   "properties": {}
+  }
+ ],
+ "boxes": [],
+ "messages": [
+  {
+   "type": 22,
+   "from": null,
+   "to": null,
+   "message": "rgb(191, 223, 255)",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 2,
+   "from": "Alice",
+   "to": "Alice",
+   "message": "Alice calls John.",
+   "wrap": false,
+   "activate": null,
+   "placement": 1,
+   "central": null
+  },
+  {
+   "type": 0,
+   "from": "Alice",
+   "to": "John",
+   "message": "Hello John, how are you?",
+   "wrap": false,
+   "activate": true,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 17,
+   "from": "John",
+   "to": null,
+   "message": "",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 22,
+   "from": null,
+   "to": null,
+   "message": "rgb(200, 150, 255)",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 0,
+   "from": "Alice",
+   "to": "John",
+   "message": "John, can you hear me?",
+   "wrap": false,
+   "activate": true,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 17,
+   "from": "John",
+   "to": null,
+   "message": "",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 1,
+   "from": "John",
+   "to": "Alice",
+   "message": "Hi Alice, I can hear you!",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 18,
+   "from": "John",
+   "to": null,
+   "message": "",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 23,
+   "from": null,
+   "to": null,
+   "message": "",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 1,
+   "from": "John",
+   "to": "Alice",
+   "message": "I feel great!",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 18,
+   "from": "John",
+   "to": null,
+   "message": "",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 23,
+   "from": null,
+   "to": null,
+   "message": "",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 0,
+   "from": "Alice",
+   "to": "John",
+   "message": "Did you want to go to the game tonight?",
+   "wrap": false,
+   "activate": true,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 17,
+   "from": "John",
+   "to": null,
+   "message": "",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 1,
+   "from": "John",
+   "to": "Alice",
+   "message": "Yeah! See you there.",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 18,
+   "from": "John",
+   "to": null,
+   "message": "",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  }
+ ],
+ "created": [],
+ "destroyed": []
+}

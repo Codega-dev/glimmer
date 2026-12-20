@@ -1,0 +1,44 @@
+{
+ "ok": true,
+ "type": "flowchart-v2",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "vertices": [
+  {
+   "id": "Jomomarum",
+   "text": "Rimoginap febe zo fubiminipa",
+   "type": "square",
+   "styles": [],
+   "classes": [
+    "clickable"
+   ],
+   "link": ".#section-1",
+   "linkTarget": "_self",
+   "tooltip": "Ho kigi zo rij pedohe"
+  }
+ ],
+ "subgraphVertices": [],
+ "edges": [],
+ "subgraphs": [
+  {
+   "id": "subGraph0",
+   "title": "clickable lidujes",
+   "nodes": [
+    "Jomomarum"
+   ],
+   "dir": null,
+   "classes": []
+  }
+ ],
+ "classes": [
+  {
+   "id": "clickable",
+   "styles": [
+    "fill:blue",
+    "stroke:#333",
+    "stroke-width:4px"
+   ]
+  }
+ ]
+}

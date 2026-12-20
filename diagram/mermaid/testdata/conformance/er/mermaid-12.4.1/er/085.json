@@ -1,0 +1,47 @@
+{
+ "ok": true,
+ "type": "er",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "entities": [
+  {
+   "name": "A",
+   "alias": "",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  },
+  {
+   "name": "B",
+   "alias": "",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  }
+ ],
+ "relationships": [
+  {
+   "a": "A",
+   "role": "has",
+   "b": "B",
+   "cardA": "ZERO_OR_ONE",
+   "cardB": "ONE_OR_MORE",
+   "relType": "NON_IDENTIFYING"
+  }
+ ],
+ "subgraphs": [],
+ "nodes": [
+  {
+   "name": "A",
+   "isGroup": false,
+   "parentId": null
+  },
+  {
+   "name": "B",
+   "isGroup": false,
+   "parentId": null
+  }
+ ],
+ "classes": []
+}

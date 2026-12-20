@@ -1,6 +1,6 @@
 # Editor — Word Document
 
-Word .docx on a chrome-free surface. Binary side channel: OpenDocx in, SaveDocx out. Pins FlavorKind and Variant because the behavior and chrome are the shape.
+Word .docx on a chrome-free surface. Binary side channel: OpenDocx in, SaveDocx out. The document's Meta is written to and read from Word's document properties (File > Properties). Pins FlavorKind and Variant because the behavior and chrome are the shape.
 
 Widget overview: [index.md](index.md).
 
@@ -12,7 +12,7 @@ Widget overview: [index.md](index.md).
 
 **Config:** Word Document variant defaults (FlavorKind=5, Variant=1).
 
-**Expect:** Word .docx on a chrome-free surface. Binary side channel: OpenDocx in, SaveDocx out. Pins FlavorKind and Variant because the behavior and chrome are the shape.
+**Expect:** Word .docx on a chrome-free surface. Binary side channel: OpenDocx in, SaveDocx out. The document's Meta is written to and read from Word's document properties (File > Properties). Pins FlavorKind and Variant because the behavior and chrome are the shape.
 
 ## editable-false
 

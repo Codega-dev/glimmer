@@ -1,0 +1,47 @@
+{
+ "ok": true,
+ "type": "er",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "entities": [
+  {
+   "name": "1.5",
+   "alias": "",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  },
+  {
+   "name": "ORDER",
+   "alias": "",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  }
+ ],
+ "relationships": [
+  {
+   "a": "1.5",
+   "role": "places",
+   "b": "ORDER",
+   "cardA": "ONLY_ONE",
+   "cardB": "ONLY_ONE",
+   "relType": "IDENTIFYING"
+  }
+ ],
+ "subgraphs": [],
+ "nodes": [
+  {
+   "name": "1.5",
+   "isGroup": false,
+   "parentId": null
+  },
+  {
+   "name": "ORDER",
+   "isGroup": false,
+   "parentId": null
+  }
+ ],
+ "classes": []
+}

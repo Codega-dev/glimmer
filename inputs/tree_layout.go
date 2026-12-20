@@ -60,13 +60,6 @@ func (tt *Tree) Children() []core.Widget {
 	if tt.emptyStateShown() {
 		out = append(out, tt.emptyStateFor())
 	}
-	if tt.ActionsReveal == ActionsRevealAlways && tt.Deletable && tt.hot != nil && !tt.hot.IsSubheader && !tt.hot.NoDelete && tt.hot != tt.draftNode {
-		if tt.indexOf(tt.hot) >= 0 {
-			if btn := tt.deleteBtnFor(tt.hot); rowWidgetReachableFrom(btn, bodyTop) {
-				out = append(out, btn)
-			}
-		}
-	}
 	if tt.addColBtn != nil && !tt.addColumnRect().IsEmpty() {
 		out = append(out, tt.addColBtn)
 	}
@@ -85,6 +78,18 @@ func (tt *Tree) Children() []core.Widget {
 	}
 	if tt.trailingGroup != nil && !tt.trailingGroupRect().IsEmpty() {
 		out = append(out, tt.trailingGroup)
+	}
+	// The trailing trash slots of the rows that show one (rowShowsTrash: the hot
+	// row, or — when hover is unavailable — a selected row), built on first use
+	// so the dispatcher routes a press into the button instead of the row: a
+	// touch tap on a selected row's trash must not be a dead control.
+	for row := range tt.visible {
+		if !tt.rowShowsTrash(row) {
+			continue
+		}
+		if btn := tt.deleteBtnFor(tt.visible[row]); rowWidgetReachableFrom(btn, bodyTop) {
+			out = append(out, btn)
+		}
 	}
 	tt.childBuf = out
 	// Capped so a caller's append reallocates instead of writing into the
@@ -265,6 +270,12 @@ func (tt *Tree) measure(c render.Constraints) render.Size {
 	// A shown empty state is never narrower than its block, so the height
 	// measured above (the hint wraps by width) is the height it lays out at.
 	w = max(w, emptyW)
+	// A fitted timeline has no natural width of its own (its bars measure
+	// against a scale that is refitted at Layout): the Tree takes the width it
+	// is offered, never less than its columns' floors.
+	if tt.TimelineFit != nil {
+		w = tt.fittedNaturalW(c.MaxW)
+	}
 	// Floor the natural width at what the top band's contents need. The band's
 	// height is already reserved above, but a Tree whose columns are narrower
 	// than its own chrome would hand the band too little room and elide the
@@ -336,7 +347,9 @@ func (tt *Tree) measure(c render.Constraints) render.Size {
 	//
 	// OverflowVisible restores the natural extent, which is the historical
 	// contract every existing caller relies on.
-	if !tt.OverflowX.absorbs() && natural.W > result.W {
+	// A fitted timeline has no sideways overflow to restore: its width is the
+	// one offered, held to the Tree's own hints.
+	if !tt.OverflowX.absorbs() && tt.TimelineFit == nil && natural.W > result.W {
 		result.W = natural.W
 	}
 	if !tt.OverflowY.absorbs() && natural.H > result.H {
@@ -347,6 +360,7 @@ func (tt *Tree) measure(c render.Constraints) render.Size {
 
 func (tt *Tree) Layout(r render.Rect) {
 	tt.SetBounds(r)
+	tt.fitTimeline()
 	// Repaint only when layout flips visible chrome: the fold decision and
 	// scrollbar visibility. An unconditional repaint here re-rasterised the
 	// whole tree at the frame rate; steady-state passes change neither.
@@ -395,6 +409,13 @@ func (tt *Tree) Layout(r render.Rect) {
 				lead := tt.col0LeadOffset(node, checkboxLead, indentCol0) + tt.kindBadgeFull(node)
 				rect.X += lead
 				rect.W -= lead
+			}
+			// The timeline cell is the whole column: a bar sits at its date's
+			// offset from the column's left edge, so the cell may be neither
+			// inset nor shrunk to the bar's own width.
+			if tt.timelineActiveFor(col) {
+				cell.Layout(rect)
+				continue
 			}
 			pad := tt.cellPad()
 			align := ColumnAlignLeft
@@ -561,29 +582,27 @@ func (tt *Tree) trailingGroupFor() *ButtonGroup {
 	return g
 }
 
-// layoutDeleteBtn positions the trailing "✕" icon button for the current
-// hot row, centered within the affordance strip so the icon sits on the
-// row's midline. Called from both Layout (initial / structural changes)
-// and OnMouseMove (when hot shifts between rows) — the button is
+// layoutDeleteBtn positions the trailing trash icon buttons of the rows that
+// show one (rowShowsTrash: the hot row, or — when hover is unavailable — a
+// selected row), each centred within its affordance slot so the icon sits on
+// the row's midline. Called from both Layout (initial / structural changes)
+// and OnMouseMove (when hot shifts between rows) — the buttons are
 // per-node, so a hot-row transition needs to position the NEW row's
 // button before the next paint, otherwise it would draw at stale or
-// zero bounds.
+// zero bounds. A selection change without hover repositions the rows the
+// selection revealed the same way (Layout calls it; on touch a tap that
+// selects a row re-layouts before its trash can be tapped).
 //
 // Under ActionsRevealOnHover the trash has no slot of its own (rowDeleteRect is
 // empty) and layoutRowActions places it with the row's other actions.
 func (tt *Tree) layoutDeleteBtn() {
-	if !tt.Deletable || tt.hot == nil || tt.hot.IsSubheader || tt.hot.NoDelete {
-		return
+	for row := range tt.visible {
+		if !tt.rowShowsTrash(row) {
+			continue
+		}
+		n := tt.visible[row]
+		tt.layoutTrash(tt.deleteBtnFor(n), tt.rowDeleteRect(row))
 	}
-	row := tt.indexOf(tt.hot)
-	if row < 0 {
-		return
-	}
-	dr := tt.rowDeleteRect(row)
-	if dr.IsEmpty() {
-		return
-	}
-	tt.layoutTrash(tt.deleteBtnFor(tt.hot), dr)
 }
 
 // layoutTrash centres the trash button btn in its slot dr, clamped to it.

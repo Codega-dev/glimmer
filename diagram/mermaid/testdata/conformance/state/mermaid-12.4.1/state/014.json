@@ -1,0 +1,96 @@
+{
+ "ok": true,
+ "type": "stateDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "nodes": [
+  {
+   "id": "if_state",
+   "label": "if_state",
+   "description": [],
+   "shape": "choice",
+   "isGroup": false,
+   "parentId": null,
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "root_start",
+   "label": "root_start",
+   "description": [],
+   "shape": "stateStart",
+   "isGroup": false,
+   "parentId": null,
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "IsPositive",
+   "label": "IsPositive",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": null,
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "False",
+   "label": "False",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": null,
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "True",
+   "label": "True",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": null,
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  }
+ ],
+ "edges": [
+  {
+   "start": "root_start",
+   "end": "IsPositive",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "IsPositive",
+   "end": "if_state",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "if_state",
+   "end": "False",
+   "label": "if n &lt; 0",
+   "note": false
+  },
+  {
+   "start": "if_state",
+   "end": "True",
+   "label": "if n >= 0",
+   "note": false
+  }
+ ],
+ "classes": []
+}

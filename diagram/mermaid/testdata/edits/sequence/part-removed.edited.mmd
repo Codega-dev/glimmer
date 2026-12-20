@@ -1,0 +1,13 @@
+sequenceDiagram
+    title Order flow
+    participant C as Customer
+    participant S as Shop
+    C->>S: Place order
+    activate S
+    S-->>C: Confirmation
+    alt in stock
+    else out of stock
+        S-->>C: Sorry
+    end
+    Note over C,S: Thanks
+    deactivate S

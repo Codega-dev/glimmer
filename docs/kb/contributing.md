@@ -216,7 +216,7 @@ are Advisory:
   icon-only button sets `Tooltip` to the verb it stands for. Use an icon only
   where the glyph is universally recognised and keep the label otherwise. See
      [Choosing a variant](widgets/inputs/button/index.md#choosing-a-variant).
-- **No text glyph used as an icon.** If the glyph is not in Geist it draws a box; use the icon set (the runtime check is `canvas.MissingUIGlyphs`).
+- **No text glyph used as an icon.** If the glyph is not in Geist it draws in the fallback font or as a box; use the icon set (`canvas.MissingUIGlyphs` reports the boxes at run time).
 - **An icon name must exist in the bundled set** (docs/kb/icons.md): an unknown name shows the missing-icon glyph, and the gates below fail on it.
 - **A widget draws an icon through `theme.Active().ResolveIcon`, never `IconProvider.Get`** (TestIconsResolveThroughTheSeam).
 - **A widget that paints text reports it** (`TestTextPaintersReportTheirText`): implement `core.TextPainter` so page checks can judge it.
@@ -224,6 +224,7 @@ are Advisory:
   But when one control of a set can act and its sibling can't (a stepper's + at the maximum while −
   still works), the inactive one stays and dims as a state signal; when none of the set can act (the
   field is read-only or disabled) the set hides. Document the show / hide / dim rule on the constructor.
+- **Nothing is reachable only by hovering.** A control or read-out shown on hover also has a touch path (selection, a tap, or a long-press) when `core.HoverAvailable()` is false, and the widget's doc comment says which.
 - **Collections never own their rows.** Tree/Table/List, Chat, Timeline,
   stamped Containers and Chart expose a `SetSource` seam over
   `data.PagedSource[T]`, ship a synchronous in-memory slice source for tests

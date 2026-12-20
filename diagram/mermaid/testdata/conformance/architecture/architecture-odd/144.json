@@ -1,0 +1,413 @@
+{
+ "ok": true,
+ "type": "architecture",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "groups": [],
+ "services": [
+  {
+   "id": "g0",
+   "icon": null,
+   "iconText": null,
+   "title": null,
+   "in": null
+  },
+  {
+   "id": "g1",
+   "icon": null,
+   "iconText": null,
+   "title": null,
+   "in": null
+  },
+  {
+   "id": "g2",
+   "icon": null,
+   "iconText": null,
+   "title": null,
+   "in": null
+  },
+  {
+   "id": "g3",
+   "icon": null,
+   "iconText": null,
+   "title": null,
+   "in": null
+  },
+  {
+   "id": "g4",
+   "icon": null,
+   "iconText": null,
+   "title": null,
+   "in": null
+  },
+  {
+   "id": "g5",
+   "icon": null,
+   "iconText": null,
+   "title": null,
+   "in": null
+  },
+  {
+   "id": "g6",
+   "icon": null,
+   "iconText": null,
+   "title": null,
+   "in": null
+  },
+  {
+   "id": "g7",
+   "icon": null,
+   "iconText": null,
+   "title": null,
+   "in": null
+  },
+  {
+   "id": "g8",
+   "icon": null,
+   "iconText": null,
+   "title": null,
+   "in": null
+  }
+ ],
+ "junctions": [],
+ "edges": [
+  {
+   "lhsId": "g0",
+   "lhsDir": "R",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "g1",
+   "rhsDir": "L",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "g1",
+   "lhsDir": "R",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "g2",
+   "rhsDir": "L",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "g3",
+   "lhsDir": "R",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "g4",
+   "rhsDir": "L",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "g4",
+   "lhsDir": "R",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "g5",
+   "rhsDir": "L",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "g6",
+   "lhsDir": "R",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "g7",
+   "rhsDir": "L",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "g7",
+   "lhsDir": "R",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "g8",
+   "rhsDir": "L",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "g0",
+   "lhsDir": "B",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "g3",
+   "rhsDir": "T",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "g1",
+   "lhsDir": "B",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "g4",
+   "rhsDir": "T",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "g2",
+   "lhsDir": "B",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "g5",
+   "rhsDir": "T",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "g3",
+   "lhsDir": "B",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "g6",
+   "rhsDir": "T",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "g4",
+   "lhsDir": "B",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "g7",
+   "rhsDir": "T",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "g5",
+   "lhsDir": "B",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "g8",
+   "rhsDir": "T",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  }
+ ],
+ "hints": [],
+ "adj": [
+  [
+   "g0",
+   [
+    [
+     "RL",
+     "g1"
+    ],
+    [
+     "BT",
+     "g3"
+    ]
+   ]
+  ],
+  [
+   "g1",
+   [
+    [
+     "LR",
+     "g0"
+    ],
+    [
+     "RL",
+     "g2"
+    ],
+    [
+     "BT",
+     "g4"
+    ]
+   ]
+  ],
+  [
+   "g2",
+   [
+    [
+     "LR",
+     "g1"
+    ],
+    [
+     "BT",
+     "g5"
+    ]
+   ]
+  ],
+  [
+   "g3",
+   [
+    [
+     "RL",
+     "g4"
+    ],
+    [
+     "TB",
+     "g0"
+    ],
+    [
+     "BT",
+     "g6"
+    ]
+   ]
+  ],
+  [
+   "g4",
+   [
+    [
+     "LR",
+     "g3"
+    ],
+    [
+     "RL",
+     "g5"
+    ],
+    [
+     "TB",
+     "g1"
+    ],
+    [
+     "BT",
+     "g7"
+    ]
+   ]
+  ],
+  [
+   "g5",
+   [
+    [
+     "LR",
+     "g4"
+    ],
+    [
+     "TB",
+     "g2"
+    ],
+    [
+     "BT",
+     "g8"
+    ]
+   ]
+  ],
+  [
+   "g6",
+   [
+    [
+     "RL",
+     "g7"
+    ],
+    [
+     "TB",
+     "g3"
+    ]
+   ]
+  ],
+  [
+   "g7",
+   [
+    [
+     "LR",
+     "g6"
+    ],
+    [
+     "RL",
+     "g8"
+    ],
+    [
+     "TB",
+     "g4"
+    ]
+   ]
+  ],
+  [
+   "g8",
+   [
+    [
+     "LR",
+     "g7"
+    ],
+    [
+     "TB",
+     "g5"
+    ]
+   ]
+  ]
+ ],
+ "maps": [
+  [
+   [
+    "g0",
+    0,
+    0
+   ],
+   [
+    "g1",
+    1,
+    0
+   ],
+   [
+    "g3",
+    0,
+    -1
+   ],
+   [
+    "g2",
+    2,
+    0
+   ],
+   [
+    "g4",
+    1,
+    -1
+   ],
+   [
+    "g6",
+    0,
+    -2
+   ],
+   [
+    "g5",
+    2,
+    -1
+   ],
+   [
+    "g7",
+    1,
+    -2
+   ],
+   [
+    "g8",
+    2,
+    -2
+   ]
+  ]
+ ],
+ "groupAlignments": [],
+ "config": {
+  "iconSize": 80,
+  "padding": 40,
+  "fontSize": 16,
+  "randomize": false,
+  "nodeSeparation": 75,
+  "idealEdgeLengthMultiplier": 1.5,
+  "edgeElasticity": 0.45,
+  "numIter": 2500,
+  "seed": 1
+ }
+}

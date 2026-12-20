@@ -2,9 +2,11 @@ package canvas
 
 import (
 	"bytes"
+	"compress/zlib"
 	"fmt"
 	"image"
 	"image/color"
+	"io"
 	"strings"
 	"testing"
 )
@@ -26,11 +28,37 @@ func TestPDFSurfaceRecordsOps(t *testing.T) {
 	if err := doc.Write(&buf); err != nil {
 		t.Fatalf("Write: %v", err)
 	}
-	raw := buf.String()
-	for _, want := range []string{"re f", "\nS\n", "Tj", "Do", "/Type0", "/ToUnicode", "FontFile2"} {
+	raw := inflatePDF(t, buf.Bytes())
+	for _, want := range []string{"re f", "\nS\n", "TJ", "Do", "/Type0", "/ToUnicode", "FontFile2"} {
 		if !strings.Contains(raw, want) {
 			t.Errorf("document missing %q", want)
 		}
+	}
+}
+
+// inflatePDF returns raw with every Flate stream replaced by its text, the
+// form the assertions below read.
+func inflatePDF(t *testing.T, raw []byte) string {
+	t.Helper()
+	var out strings.Builder
+	for {
+		i := bytes.Index(raw, []byte("stream\n"))
+		if i < 0 {
+			out.Write(raw)
+			return out.String()
+		}
+		i += len("stream\n")
+		end := i + bytes.Index(raw[i:], []byte("\nendstream"))
+		out.Write(raw[:i])
+		body := raw[i:end]
+		if r, err := zlib.NewReader(bytes.NewReader(body)); err == nil {
+			if plain, err := io.ReadAll(r); err == nil {
+				body = plain
+			}
+		}
+		out.Write(body)
+		out.WriteString("\nendstream")
+		raw = raw[end+len("\nendstream"):]
 	}
 }
 
@@ -38,21 +66,28 @@ func TestPDFSurfaceRecordsOps(t *testing.T) {
 // map, then decode every TJ-shown hex run back to a string.
 func extractPDFText(t *testing.T, raw []byte) string {
 	t.Helper()
-	s := string(raw)
-	// ToUnicode table: <cid> <uni> pairs (single-rune form).
-	uni := map[string]rune{}
+	s := inflatePDF(t, raw)
+	// One ToUnicode table per font, in the order the fonts are named.
+	var tables []map[string]rune
 	for _, line := range strings.Split(s, "\n") {
+		if strings.HasSuffix(line, "begincmap") {
+			tables = append(tables, map[string]rune{})
+		}
 		var cid, u string
-		if n, _ := fmt.Sscanf(strings.TrimSpace(line), "<%4s> <%4s>", &cid, &u); n == 2 {
+		if n, _ := fmt.Sscanf(strings.TrimSpace(line), "<%4s> <%4s>", &cid, &u); n == 2 && len(tables) > 0 {
 			var r rune
 			fmt.Sscanf(u, "%04X", &r)
-			uni[cid] = r
+			tables[len(tables)-1][cid] = r
 		}
 	}
-	// Shown runs: hex groups inside TJ lines.
+	// Shown runs: hex groups inside TJ lines, in the font last selected.
 	var out strings.Builder
+	font := 0
 	for _, line := range strings.Split(s, "\n") {
-		if !strings.Contains(line, "TJ") && !strings.Contains(line, "Tj") {
+		if strings.HasSuffix(line, " Tf") {
+			fmt.Sscanf(line, "/F%d", &font)
+		}
+		if !strings.HasSuffix(line, "TJ") || font < 1 || font > len(tables) {
 			continue
 		}
 		for len(line) > 0 {
@@ -64,7 +99,7 @@ func extractPDFText(t *testing.T, raw []byte) string {
 			hex := line[i+1 : j]
 			line = line[j+1:]
 			for k := 0; k+4 <= len(hex); k += 4 {
-				if r, ok := uni[hex[k:k+4]]; ok {
+				if r, ok := tables[font-1][hex[k:k+4]]; ok {
 					out.WriteRune(r)
 				}
 			}
@@ -90,13 +125,18 @@ func TestPDFTextExtractable(t *testing.T) {
 	if got := extractPDFText(t, buf.Bytes()); got != "Hello PDFBold" {
 		t.Errorf("extracted %q, want %q", got, "Hello PDFBold")
 	}
-	raw := buf.String()
-	if !strings.Contains(raw, "2 Tr") {
-		t.Error("bold run missing synthetic-bold rendering mode (2 Tr)")
+	raw := inflatePDF(t, buf.Bytes())
+	// Each weight is its own cut, so bold is the typeface's bold and no
+	// stroke fakes it.
+	if n := strings.Count(raw, "/Subtype /Type0"); n != 2 {
+		t.Errorf("Type0 fonts = %d, want 2 (one cut per weight)", n)
 	}
-	// One font object for both weights: the variable file embeds once.
-	if n := strings.Count(raw, "/Subtype /Type0"); n != 1 {
-		t.Errorf("Type0 fonts = %d, want 1 (weights share the file)", n)
+	if strings.Contains(raw, " Tr") {
+		t.Error("bold run sets a text rendering mode, want a real bold cut")
+	}
+	// A TJ array holds hex strings, never a literal string around one.
+	if strings.Contains(raw, "(<") {
+		t.Error("text is shown as literal strings, which no reader can decode")
 	}
 }
 
@@ -117,7 +157,7 @@ func TestPDFObliqueSkewedMatrix(t *testing.T) {
 	if err := doc.Write(&buf); err != nil {
 		t.Fatalf("Write: %v", err)
 	}
-	raw := buf.String()
+	raw := inflatePDF(t, buf.Bytes())
 	if got := extractPDFText(t, buf.Bytes()); got != "plainslanted" {
 		t.Errorf("extracted %q, want %q", got, "plainslanted")
 	}
@@ -125,8 +165,8 @@ func TestPDFObliqueSkewedMatrix(t *testing.T) {
 	if !strings.Contains(raw, " Tm\n") {
 		t.Error("oblique run missing skewed text matrix (Tm)")
 	}
-	if !strings.Contains(raw, pdfNum(ObliqueSkew)) {
-		t.Errorf("skew factor %s missing from stream", pdfNum(ObliqueSkew))
+	if !strings.Contains(raw, pdfFine(ObliqueSkew)) {
+		t.Errorf("skew factor %s missing from stream", pdfFine(ObliqueSkew))
 	}
 	// Exactly one Tm: the upright run still emits a plain Td.
 	if n := strings.Count(raw, " Tm\n"); n != 1 {
@@ -149,7 +189,7 @@ func TestPDFAxisSlantNeedsNoMatrix(t *testing.T) {
 	if err := doc.Write(&buf); err != nil {
 		t.Fatalf("Write: %v", err)
 	}
-	raw := buf.String()
+	raw := inflatePDF(t, buf.Bytes())
 	if got := extractPDFText(t, buf.Bytes()); got != "slanted" {
 		t.Errorf("extracted %q, want %q", got, "slanted")
 	}
@@ -170,7 +210,7 @@ func TestPDFYFlip(t *testing.T) {
 	}
 	// Rect y=10..30 (h=20) on a 100px sheet: the flipped top is
 	// (100−30)×0.75 = 52.50pt, height 20×0.75 = 15pt.
-	if !strings.Contains(buf.String(), "0 52.50 15 15 re f") {
+	if !strings.Contains(inflatePDF(t, buf.Bytes()), "0 52.50 15 15 re f") {
 		t.Errorf("flipped rect missing;\n%s", buf.String())
 	}
 }
@@ -187,7 +227,7 @@ func TestPDFClipAndAlpha(t *testing.T) {
 	if err := doc.Write(&buf); err != nil {
 		t.Fatalf("Write: %v", err)
 	}
-	raw := buf.String()
+	raw := inflatePDF(t, buf.Bytes())
 	if !strings.Contains(raw, "W n") {
 		t.Error("subview clip (W n) missing")
 	}

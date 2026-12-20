@@ -3,6 +3,7 @@ package graphs
 import (
 	"image/color"
 	"math"
+	"strings"
 
 	"github.com/ricochet2200/glimmer/canvas"
 	"github.com/ricochet2200/glimmer/render"
@@ -312,9 +313,42 @@ func markerDims(kind EdgeMarker, strokeW int) (length, half float64) {
 		// midline, so total length is 2*length; pick a smaller
 		// length per side. 8×6 per-side at width=1.
 		return 6.5 + 1.5*sw, 4.5 + sw
+	case MarkerOpenArrow:
+		// Same footprint as the filled arrow, so switching a head between
+		// filled and open never moves the edge.
+		return 7.5 + 1.5*sw, 3.75 + 0.75*sw
+	case MarkerCross:
+		// A square X: length is the side, half the half-side.
+		side := 7 + 1.5*sw
+		return side, side / 2
+	case MarkerCircle, MarkerLollipop:
+		r := 3.5 + 0.75*sw
+		return 2 * r, r
+	case MarkerOne:
+		return erBarB + 1, erHalf + 0.5*sw
+	case MarkerZeroOrOne:
+		return erZeroRingAt + erRing + 0.5, erHalf + 0.5*sw
+	case MarkerOneOrMore:
+		return erFoot + erBarGap + 1, erHalf + 0.5*sw
+	case MarkerZeroOrMore:
+		return erFoot + erMoreRingAt + erRing + 0.5, erHalf + 0.5*sw
 	}
 	return 0, 0
 }
+
+// ER marker geometry, in pixels along the edge measured back from the tip.
+// The bars, ring and foot are fixed in size: only the foot's spread and the
+// stroke follow the edge width, so cardinalities stay legible side by side.
+const (
+	erBarA       = 2.0  // nearer bar of the "exactly one" pair, and the lone bar of zero-or-one
+	erBarB       = 6.0  // farther bar of the "exactly one" pair
+	erHalf       = 5.0  // base half-width of a bar or the foot's spread
+	erRing       = 3.5  // radius of the "zero" ring
+	erZeroRingAt = 9.0  // zero-or-one: ring centre
+	erFoot       = 10.0 // crow's foot: apex distance from the tip
+	erBarGap     = 3.0  // one-or-more: bar distance past the foot's apex
+	erMoreRingAt = 5.0  // zero-or-more: ring centre past the foot's apex
+)
 
 // drawArrowhead paints a filled triangle at tip pointing along dir. Uses
 // the AA filled-triangle primitive in render so the slanted edges
@@ -394,12 +428,23 @@ func drawDiamond(target canvas.Surface, tip, dir pointF, length, half float64, s
 }
 
 // drawEdgeMarker dispatches by EdgeMarker kind to the right shape painter.
-// Marker dimensions come from markerDims so heads scale with stroke width.
+// Marker dimensions come from markerDims so heads scale with stroke width, and
+// are drawn at the UI scale.
 func drawEdgeMarker(target canvas.Surface, tip, dir pointF, kind EdgeMarker, strokeW int, c color.RGBA) {
+	u := render.UIScale()
+	drawEdgeMarkerScaled(target, tip, dir, kind, strokeW, scaledEdgeWidth(strokeW, u), u, c)
+}
+
+// drawEdgeMarkerScaled is drawEdgeMarker at scale k (an edge scale, which
+// includes the UI scale): the head is k times the size it has for an edge of
+// width w at UI scale 1, and its own strokes are drawn strokeW wide (w scaled,
+// never under a pixel).
+func drawEdgeMarkerScaled(target canvas.Surface, tip, dir pointF, kind EdgeMarker, w, strokeW int, k float64, c color.RGBA) {
 	if kind == MarkerNone {
 		return
 	}
-	length, half := markerDims(kind, strokeW)
+	length, half := markerDims(kind, w)
+	length, half = length*k, half*k
 	switch kind {
 	case MarkerArrow:
 		drawArrowhead(target, tip, dir, length, half, c)
@@ -411,6 +456,96 @@ func drawEdgeMarker(target canvas.Surface, tip, dir pointF, kind EdgeMarker, str
 		drawDiamond(target, tip, dir, length, half, strokeW, false, c)
 	case MarkerFilledDiamond:
 		drawDiamond(target, tip, dir, length, half, strokeW, true, c)
+	case MarkerOpenArrow, MarkerCross, MarkerCircle, MarkerLollipop,
+		MarkerOne, MarkerZeroOrOne, MarkerOneOrMore, MarkerZeroOrMore:
+		length, half = length/k, half/k
+		drawStrokeMarker(target, tip, dir, kind, length, half, strokeW, k, markerInset(kind, w), c)
+	}
+}
+
+// drawStrokeMarker paints the markers built from strokes and rings. Each one
+// also draws the stretch of line the router cut away (the inset), because a
+// hollow ring or an open head would otherwise leave a gap between the route
+// and the marker. Everything lands between tip-inset and tip along dir, and
+// within half of the edge's axis.
+//
+// length, half and inset are at scale 1, and k scales every distance along and
+// across the axis and every ring radius; strokeW is the stroke as drawn.
+func drawStrokeMarker(target canvas.Surface, tip, dir pointF, kind EdgeMarker, length, half float64, strokeW int, k float64, inset float64, c color.RGBA) {
+	mag := math.Sqrt(dir.X*dir.X + dir.Y*dir.Y)
+	if mag == 0 {
+		return
+	}
+	ux, uy := dir.X/mag, dir.Y/mag
+	px, py := -uy, ux
+	sw := float64(strokeW)
+	if sw < 1 {
+		sw = 1
+	}
+	// at returns the point d pixels back from the tip and o to the side.
+	at := func(d, o float64) pointF {
+		d, o = d*k, o*k
+		return pointF{X: tip.X - ux*d + px*o, Y: tip.Y - uy*d + py*o}
+	}
+	// stem draws the axis between two distances back from the tip.
+	stem := func(from, to float64) {
+		if from == to {
+			return
+		}
+		render.DrawAALine(target, at(from, 0).X, at(from, 0).Y, at(to, 0).X, at(to, 0).Y, sw, c)
+	}
+	bar := func(d, h float64) {
+		a, b := at(d, -h), at(d, h)
+		render.DrawAALine(target, a.X, a.Y, b.X, b.Y, sw, c)
+	}
+	ring := func(d float64) {
+		ctr := at(d, 0)
+		render.DrawCircleOutline(target, ctr.X, ctr.Y, erRing*k-sw/2, sw, c)
+	}
+	foot := func() {
+		apex := at(erFoot, 0)
+		for _, o := range []float64{-half, half} {
+			p := at(0, o)
+			render.DrawAALine(target, apex.X, apex.Y, p.X, p.Y, sw, c)
+		}
+	}
+	switch kind {
+	case MarkerOpenArrow:
+		stem(inset, 0)
+		l, r := at(length, half), at(length, -half)
+		drawPolyline(target, []pointF{l, tip, r}, strokeW, c)
+	case MarkerCross:
+		stem(inset, length/2)
+		for _, o := range []float64{-half, half} {
+			a, b := at(0, o), at(length, -o)
+			render.DrawAALine(target, a.X, a.Y, b.X, b.Y, sw, c)
+		}
+	case MarkerCircle:
+		stem(inset, length)
+		ctr := at(half, 0)
+		render.DrawFilledCircle(target, ctr.X, ctr.Y, half*k, c)
+	case MarkerLollipop:
+		stem(inset, length)
+		ctr := at(half, 0)
+		render.DrawCircleOutline(target, ctr.X, ctr.Y, half*k-sw/2, sw, c)
+	case MarkerOne:
+		stem(inset, 0)
+		bar(erBarA, half)
+		bar(erBarB, half)
+	case MarkerZeroOrOne:
+		stem(erZeroRingAt-erRing, 0)
+		stem(inset, erZeroRingAt+erRing)
+		bar(erBarA, half)
+		ring(erZeroRingAt)
+	case MarkerOneOrMore:
+		stem(inset, 0)
+		foot()
+		bar(erFoot+erBarGap, half)
+	case MarkerZeroOrMore:
+		stem(erFoot+erMoreRingAt-erRing, 0)
+		stem(inset, erFoot+erMoreRingAt+erRing)
+		foot()
+		ring(erFoot + erMoreRingAt)
 	}
 }
 
@@ -478,8 +613,8 @@ func shortenEndpoint(pts []pointF, idx int, inset float64) (tip pointF, dir poin
 	return tip, pointF{X: dx, Y: dy}
 }
 
-// dashPattern returns the (dash, gap) lengths in screen pixels for a given
-// LineStyle. For solid we return (0, 0) which the caller treats as "draw the
+// dashPattern returns the (dash, gap) lengths in screen pixels at UI scale 1
+// for a given LineStyle. For solid we return (0, 0) which the caller treats as "draw the
 // whole line continuously".
 func dashPattern(style LineStyle) (dash, gap float64) {
 	switch style {
@@ -506,6 +641,7 @@ func drawPolylineStyled(target canvas.Surface, pts []pointF, w int, style LineSt
 		drawPolyline(target, pts, w, c)
 		return
 	}
+	dash, gap = uiPx(dash), uiPx(gap)
 	period := dash + gap
 	cumulative := 0.0
 	for i := 1; i < len(pts); i++ {
@@ -616,25 +752,89 @@ func edgeTipDirection(pts []pointF) pointF {
 }
 
 // drawEdgeMidLabel renders s near the polyline's midpoint by arc length.
-// The text sits a few pixels offset perpendicular to the local segment so
-// it doesn't overlap the line itself.
-func drawEdgeMidLabel(target canvas.Surface, pts []pointF, s string, c color.RGBA) {
+// LabelAbove sits the text a few pixels above the line so it doesn't overlap
+// it; LabelOnLine centres it on the line over a backing rectangle in
+// backing's colour (the canvas), so the line appears to pass behind the text.
+// s may hold several lines separated by "\n"; each is centred on the
+// midpoint and the block grows upward (above) or both ways (on line).
+func drawEdgeMidLabel(target canvas.Surface, pts []pointF, s string, placement EdgeLabelPlacement, c, backing color.RGBA) {
 	if s == "" || len(pts) < 2 {
 		return
 	}
-	total := polylineLength(pts)
-	at, _ := pointAtArcLength(pts, total/2)
-	textW := render.MeasureUITextWidth(s)
-	x := int(at.X) - textW/2
-	y := int(at.Y) - 4 // a touch above the line
-	render.DrawUIText(target, s, x, y, c)
+	at, _ := pointAtArcLength(pts, polylineLength(pts)/2)
+	drawEdgeLabelAt(target, at, s, placement, c, backing)
 }
+
+// drawEdgeLabelAt draws a mid label centred on at; see drawEdgeMidLabel.
+func drawEdgeLabelAt(target canvas.Surface, at pointF, s string, placement EdgeLabelPlacement, c, backing color.RGBA) {
+	drawEdgeLabelScaled(target, at, s, placement, c, backing, render.UIScale(), false)
+}
+
+// drawEdgeLabelScaled is drawEdgeLabelAt at scale k. forceBacking lays the
+// backing under a LabelAbove label too, for a label that has to sit over
+// another line: the text stays readable and the line stops short of it.
+// backing's alpha of 0 draws none either way.
+func drawEdgeLabelScaled(target canvas.Surface, at pointF, s string, placement EdgeLabelPlacement, c, backing color.RGBA, k float64, forceBacking bool) {
+	if s == "" {
+		return
+	}
+	lines := strings.Split(s, "\n")
+	f := labelFontAt(k)
+	lh, ascent := f.lh, f.ascent
+	pad := max(1, f.scaled(labelBackingPad))
+	clear := f.clearance()
+	switch {
+	case placement == LabelOnLine:
+		blockW := 0
+		for _, ln := range lines {
+			blockW = max(blockW, f.width(ln))
+		}
+		blockH := lh * len(lines)
+		top := int(math.Round(at.Y)) - blockH/2
+		left := int(math.Round(at.X)) - blockW/2
+		if backing.A != 0 {
+			render.DrawFilledRects(target, []render.Rect{{
+				X: left - pad, Y: top - pad,
+				W: blockW + 2*pad, H: blockH + 2*pad,
+			}}, backing)
+		}
+		for i, ln := range lines {
+			x := int(math.Round(at.X)) - f.width(ln)/2
+			render.DrawUITextZoomed(target, ln, x, top+i*lh+ascent, c, f.k)
+		}
+	default:
+		// The last line keeps the single-line position (4 px above the
+		// midpoint) so one-line labels draw exactly as before.
+		if forceBacking && backing.A != 0 {
+			box := edgeLabelBoxK(at, s, placement, k)
+			render.DrawFilledRects(target, []render.Rect{{
+				X: box.X + clear - pad, Y: box.Y + clear - pad,
+				W: box.W - 2*clear + 2*pad, H: box.H - 2*clear + 2*pad,
+			}}, backing)
+		}
+		for i, ln := range lines {
+			x := int(at.X) - f.width(ln)/2
+			y := int(at.Y) - f.scaled(4) - (len(lines)-1-i)*lh
+			render.DrawUITextZoomed(target, ln, x, y, c, f.k)
+		}
+	}
+}
+
+// labelBackingPad is the margin of canvas colour around an on-line label, so
+// the line stops visibly short of the glyphs.
+const labelBackingPad = 3 // conformance:ignore custom-spacing world-unit margin around label glyphs, not theme spacing
 
 // drawEdgeEndLabel renders an endpoint label (e.g. multiplicity) near pts[end].
 // atStart=true places the label near pts[0], otherwise near pts[len-1]. The
 // label is offset perpendicular to the local segment so it doesn't sit on
 // top of any marker.
 func drawEdgeEndLabel(target canvas.Surface, pts []pointF, s string, atStart bool, c color.RGBA) {
+	drawEdgeEndLabelScaled(target, pts, s, atStart, c, render.UIScale())
+}
+
+// drawEdgeEndLabelScaled is drawEdgeEndLabel at edge scale k: the text and both
+// offsets shrink together.
+func drawEdgeEndLabelScaled(target canvas.Surface, pts []pointF, s string, atStart bool, c color.RGBA, k float64) {
 	if s == "" || len(pts) < 2 {
 		return
 	}
@@ -655,16 +855,216 @@ func drawEdgeEndLabel(target canvas.Surface, pts []pointF, s string, atStart boo
 	// Step inward 14 px from the endpoint along the segment so we sit clear
 	// of any marker, then nudge perpendicular by 8 px so we sit beside the
 	// line instead of on it.
-	var inward float64 = 14
+	inward := 14 * k
 	if atStart {
 		anchor = pointF{X: anchor.X + ux*inward, Y: anchor.Y + uy*inward}
 	} else {
 		anchor = pointF{X: anchor.X - ux*inward, Y: anchor.Y - uy*inward}
 	}
 	px, py := -uy, ux
-	off := 8.0
-	textW := render.MeasureUITextWidth(s)
+	off := 8 * k
+	zoom := textZoom(k)
+	textW := render.MeasureUITextZoomed(s, zoom)
 	x := int(anchor.X+px*off) - textW/2
 	y := int(anchor.Y + py*off)
-	render.DrawUIText(target, s, x, y, c)
+	render.DrawUITextZoomed(target, s, x, y, c, zoom)
+}
+
+// selfLoopOut is how far a self-loop reaches out of its node, in world units
+// at UI scale 1, and selfLoopMinSpan the least gap between its two ends, so a
+// loop whose anchors coincide (or that has none and sits on a tiny node) still
+// reads as a loop.
+const (
+	selfLoopOut     = 30
+	selfLoopMinSpan = 14
+)
+
+// SelfLoopReach is how far a self-loop reaches out of its node, in world
+// units at UI scale 1; SelfLoopExtent is the same at the current UI scale.
+const SelfLoopReach = selfLoopOut
+
+// SelfLoopExtent is how far a self-loop reaches out of its node, in world
+// units at the current UI scale, so a layout can leave room beside the node
+// for it.
+//
+// **Ensures:** SelfLoopReach at UI scale 1.
+func SelfLoopExtent() float64 { return uiPx(selfLoopOut) }
+
+// isDirectEdge reports whether e is drawn from a line the graph computes
+// itself instead of one the avoid router solved: EdgeStraight edges (the
+// author's explicit choice of no obstacle avoidance), self-loops, which no
+// router can solve between a node and itself, and edges whose host gave them
+// their route.
+func isDirectEdge(e *GraphEdge) bool {
+	return e.Style == EdgeStraight || e.FromID == e.ToID || hostRouted(e)
+}
+
+// hostRouted reports whether e draws the route its host gave it.
+func hostRouted(e *GraphEdge) bool { return len(e.Route) >= 2 }
+
+// anchorResolves reports whether n's widget resolves anchorID, the cheap
+// test behind resolveAnchorWorldY that allocates nothing.
+func anchorResolves(n *GraphNode, anchorID string) bool {
+	if anchorID == "" || n == nil || n.Widget == nil {
+		return false
+	}
+	a, ok := n.Widget.(RowAnchorer)
+	if !ok {
+		return false
+	}
+	_, ok = a.AnchorY(anchorID)
+	return ok
+}
+
+// usesLegacyLine reports whether e is a plain straight edge: no self-loop,
+// no resolved anchor, no named side, no outline on either end. Those draw
+// from the screen-space centre-to-centre line exactly as they always have;
+// every other direct edge draws from its cached world route (or, while the
+// router is paused for a drag, one computed on the spot).
+func (g *Graph) usesLegacyLine(e *GraphEdge) bool {
+	if e.Style != EdgeStraight || hostRouted(e) || e.FromID == e.ToID || e.FromSide != EdgeSideAuto || e.ToSide != EdgeSideAuto {
+		return false
+	}
+	a, b := g.nodeIdx[e.FromID], g.nodeIdx[e.ToID]
+	if anchorResolves(a, e.FromAnchor) || anchorResolves(b, e.ToAnchor) {
+		return false
+	}
+	return !hasOutliner(a) && !hasOutliner(b)
+}
+
+// appendDirectRoute appends to dst the world-space polyline of a direct edge
+// (see isDirectEdge) between nodes a and b:
+//
+//   - an edge with a Route draws it;
+//   - a self-loop leaves its node through one side and comes back, spanning
+//     the two anchor rows when anchors are set;
+//   - otherwise the edge is a single segment. Without anchors or sides it runs
+//     centre to centre, clipped to each node's box. With anchors it runs from
+//     the anchor row on the side facing the other node, like the routed
+//     anchored edges, so a sequence message stays level; a named side pins
+//     that end to the side's midpoint (or the anchor's row on left and right).
+//
+// An end on a node with an Outliner finishes on the outline, not the box.
+func (g *Graph) appendDirectRoute(dst []pointF, e *GraphEdge, a, b *GraphNode) []pointF {
+	ar := g.endpointRect(a)
+	if hostRouted(e) {
+		start := len(dst)
+		for _, p := range e.Route {
+			dst = append(dst, pointF{X: float64(p.X), Y: float64(p.Y)})
+		}
+		snapRouteToOutlines(dst[start:], nodeOutline(a, ar), nodeOutline(b, g.endpointRect(b)))
+		return dst
+	}
+	if e.FromID == e.ToID {
+		return g.appendSelfLoop(dst, e, a, ar)
+	}
+	br := g.endpointRect(b)
+	oa, ob := nodeOutline(a, ar), nodeOutline(b, br)
+	ay := g.resolveAnchorWorldY(a, e.FromAnchor, ar)
+	by := g.resolveAnchorWorldY(b, e.ToAnchor, br)
+	start := len(dst)
+	if ay == nil && by == nil && e.FromSide == EdgeSideAuto && e.ToSide == EdgeSideAuto {
+		dst = appendStraightPath(dst, ar, br)
+	} else {
+		cA := pointF{X: float64(ar.X) + float64(ar.W)/2, Y: float64(ar.Y) + float64(ar.H)/2}
+		cB := pointF{X: float64(br.X) + float64(br.W)/2, Y: float64(br.Y) + float64(br.H)/2}
+		facesRight := cB.X >= cA.X
+		// One anchored end makes the other face it at its midpoint, as the
+		// routed anchored edges do.
+		if ay != nil && by == nil {
+			m := br.Y + br.H/2
+			by = &m
+		} else if by != nil && ay == nil {
+			m := ar.Y + ar.H/2
+			ay = &m
+		}
+		p0, ok0 := directEnd(ar, e.FromSide, ay, facesRight)
+		p1, ok1 := directEnd(br, e.ToSide, by, !facesRight)
+		switch {
+		case !ok0 && !ok1:
+			p0, p1 = rectExit(ar, cA, cB), rectExit(br, cB, cA)
+		case !ok0:
+			p0 = rectExit(ar, cA, p1)
+		case !ok1:
+			p1 = rectExit(br, cB, p0)
+		}
+		dst = append(dst, p0, p1)
+	}
+	pts := dst[start:]
+	snapRouteToOutlines(pts, oa, ob)
+	return dst
+}
+
+// directEnd returns the point where a straight edge meets rect: the named
+// side's midpoint (with the anchor's row on left and right), or, with no
+// side but an anchor, the anchor's row on the facing side (right when
+// facesRight). ok is false when neither is set and the caller must clip the
+// centre line instead.
+func directEnd(rect render.Rect, side EdgeSide, anchorY *int, facesRight bool) (pointF, bool) {
+	if s, ok := side.rectSide(); ok {
+		p := sideMidpoint(rect, s)
+		if anchorY != nil && (s == sideLeft || s == sideRight) {
+			p.Y = float64(*anchorY)
+		}
+		return p, true
+	}
+	if anchorY == nil {
+		return pointF{}, false
+	}
+	x := float64(rect.X)
+	if facesRight {
+		x = float64(rect.Right())
+	}
+	return pointF{X: x, Y: float64(*anchorY)}, true
+}
+
+// appendSelfLoop appends the four-point rectangular loop of a self-edge:
+// out of the node through FromSide (right by default), selfLoopOut units
+// away, and back through the same side. On the left and right sides the
+// loop's two ends sit on FromAnchor's and ToAnchor's rows when they resolve
+// (a sequence diagram's self-message spans its row), otherwise a quarter of
+// the node's height above and below the centre. On the top and bottom they
+// sit a quarter of the width either side of the centre.
+func (g *Graph) appendSelfLoop(dst []pointF, e *GraphEdge, n *GraphNode, rect render.Rect) []pointF {
+	side, ok := e.FromSide.rectSide()
+	if !ok {
+		side = sideRight
+	}
+	cx := float64(rect.X) + float64(rect.W)/2
+	cy := float64(rect.Y) + float64(rect.H)/2
+	reach := SelfLoopExtent()
+	var pts [4]pointF
+	switch side {
+	case sideLeft, sideRight:
+		y0, y1 := cy-float64(rect.H)/4, cy+float64(rect.H)/4
+		if ay := g.resolveAnchorWorldY(n, e.FromAnchor, rect); ay != nil {
+			y0 = float64(*ay)
+		}
+		if by := g.resolveAnchorWorldY(n, e.ToAnchor, rect); by != nil {
+			y1 = float64(*by)
+		}
+		if math.Abs(y1-y0) < uiPx(selfLoopMinSpan) {
+			y1 = y0 + uiPx(selfLoopMinSpan)
+		}
+		x, out := float64(rect.Right()), float64(rect.Right())+reach
+		if side == sideLeft {
+			x, out = float64(rect.X), float64(rect.X)-reach
+		}
+		pts = [4]pointF{{X: x, Y: y0}, {X: out, Y: y0}, {X: out, Y: y1}, {X: x, Y: y1}}
+	default:
+		x0, x1 := cx-float64(rect.W)/4, cx+float64(rect.W)/4
+		y, out := float64(rect.Bottom()), float64(rect.Bottom())+reach
+		if side == sideTop {
+			y, out = float64(rect.Y), float64(rect.Y)-reach
+		}
+		pts = [4]pointF{{X: x0, Y: y}, {X: x0, Y: out}, {X: x1, Y: out}, {X: x1, Y: y}}
+	}
+	if poly := nodeOutline(n, rect); poly != nil {
+		// Each end slides inward from its side onto the outline; the loop's
+		// outer legs stay where they were.
+		in := pointF{X: -(pts[1].X - pts[0].X), Y: -(pts[1].Y - pts[0].Y)}
+		pts[0] = snapToOutline(poly, pts[0], in)
+		pts[3] = snapToOutline(poly, pts[3], in)
+	}
+	return append(dst, pts[:]...)
 }

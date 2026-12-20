@@ -1,0 +1,95 @@
+{
+ "ok": true,
+ "type": "mindmap",
+ "root": {
+  "id": "root",
+  "descr": "Root",
+  "type": 3,
+  "icon": null,
+  "class": null,
+  "level": 0,
+  "children": [
+   {
+    "id": "added",
+    "descr": "Added",
+    "type": 2,
+    "icon": null,
+    "class": null,
+    "level": 6,
+    "children": []
+   },
+   {
+    "id": "ownerA",
+    "descr": "Owner A",
+    "type": 6,
+    "icon": null,
+    "class": null,
+    "level": 6,
+    "children": [
+     {
+      "id": "repoA",
+      "descr": "Repo A",
+      "type": 2,
+      "icon": null,
+      "class": null,
+      "level": 8,
+      "children": [
+       {
+        "id": "leafA",
+        "descr": "Leaf A",
+        "type": 2,
+        "icon": null,
+        "class": null,
+        "level": 12,
+        "children": []
+       },
+       {
+        "id": "leafB",
+        "descr": "Leaf B",
+        "type": 2,
+        "icon": null,
+        "class": null,
+        "level": 10,
+        "children": []
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "ownerB",
+    "descr": "Owner B",
+    "type": 6,
+    "icon": null,
+    "class": null,
+    "level": 6,
+    "children": [
+     {
+      "id": "repoB",
+      "descr": "Repo B",
+      "type": 2,
+      "icon": null,
+      "class": null,
+      "level": 10,
+      "children": [
+       {
+        "id": "leafC",
+        "descr": "Leaf C",
+        "type": 2,
+        "icon": null,
+        "class": null,
+        "level": 12,
+        "children": []
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "config": {
+  "colorBy": "branch",
+  "padding": 10,
+  "maxNodeWidth": 200
+ }
+}

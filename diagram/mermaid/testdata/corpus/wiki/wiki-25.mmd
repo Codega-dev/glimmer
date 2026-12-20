@@ -1,0 +1,34 @@
+%%{init: { 'logLevel': 'debug', 'theme': 'dark', 'startOnLoad': true, 'securityLevel': 'loose' } }%%
+flowchart TD
+
+    subgraph Vefinoka
+        Vefinoka.Galuf[Vefinoka.Galuf]
+        end
+
+    subgraph Jiveve
+        kuwirimade{{Vo jiveve?}} --zeb-->hezuwinugazafajekogebi
+        hezuwinugazafajekogebi --> vihibimatubofi{{Pak oolorok zozop?}}
+        subgraph sulukomawogilis
+            zezepiwas(Nusek Saru rar Jiveve) --wusedu buvovez-->Bolenevas1[Bolenevas]
+            Bolenevas1 --> nerepukuri{{Lejumuzaj ou 'Vupema viw Zavate'?}}
+            nerepukuri --Lejumuzaj-->fepobeniketew
+            nerepukuri --Vupema viw Zavate-->muhofagitiragafof
+            fepobeniketew & muhofagitiragafof --> Bolenevas2[Bolenevas]
+            Bolenevas2-->Volujanutim(Wahovupe Kab)
+            end
+        vihibimatubofi -.zeb, danole.-> sulukomawogilis
+        vihibimatubofi --wo-->sulukomawogilis
+        kuwirimade --wo-->volujanutim
+        end
+    Vefinoka --> Jiveve
+
+
+    subgraph kudanafomu
+        newe(Ho Fe)
+        end
+
+    click Vefinoka.Galuf href ".#section-6" "Ho zo Jil Ludu Luva" _self
+    click newe href ".#section-12" "Ho kigi zo ouhuleji" _self
+
+    classDef clickable fill:blue,stroke:#333,stroke-width:4px;
+

@@ -51,12 +51,22 @@ func (c *Chart) paintSankey(p painter, g geom, s series, col color.RGBA) {
 // the placed links, or -1. paintSeries passes the chart's hover state;
 // tests paint cold diagrams through paintSankey.
 func (c *Chart) paintSankeyAt(p painter, g geom, s series, col color.RGBA, hot int) {
+	c.paintSankeyAtNode(p, g, s, col, hot, -1)
+}
+
+// paintSankeyAtNode is paintSankeyAt with a hot node as well: a general
+// flow lights the node's ribbons (the workflow flow has no node hover).
+func (c *Chart) paintSankeyAtNode(p painter, g geom, s series, col color.RGBA, hot, node int) {
 	flow := s.sankey
 	placed, ok := sankeyPlacedFor(s, g)
 	if !ok {
 		return
 	}
 	_ = col
+	if flow.general {
+		c.paintSankeyGeneral(p, g, s, placed, hot, node)
+		return
+	}
 	tk := theme.Active().Tokens
 	gap := tk.Space(1)
 	lineH := render.UITextHeightSmall

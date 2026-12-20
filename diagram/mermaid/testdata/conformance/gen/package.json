@@ -1,0 +1,14 @@
+{
+  "name": "glimmer-mermaid-conformance",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Generates the Mermaid 12.4.1 conformance fixtures. Run by hand when the pin moves; never part of the Go gate.",
+  "type": "module",
+  "scripts": {
+    "gen": "node gen.mjs"
+  },
+  "dependencies": {
+    "jsdom": "29.1.1",
+    "mermaid": "12.4.1"
+  }
+}

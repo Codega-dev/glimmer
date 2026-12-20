@@ -1,0 +1,64 @@
+{
+ "ok": true,
+ "type": "sequence",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "actors": [
+  {
+   "id": "A",
+   "name": "A",
+   "description": "Service A",
+   "wrap": false,
+   "type": "boundary",
+   "box": null,
+   "links": {},
+   "properties": {}
+  },
+  {
+   "id": "B",
+   "name": "B",
+   "description": "Service B",
+   "wrap": false,
+   "type": "control",
+   "box": null,
+   "links": {},
+   "properties": {}
+  },
+  {
+   "id": "C",
+   "name": "C",
+   "description": "C",
+   "wrap": false,
+   "type": "database",
+   "box": null,
+   "links": {},
+   "properties": {}
+  }
+ ],
+ "boxes": [],
+ "messages": [
+  {
+   "type": 0,
+   "from": "A",
+   "to": "B",
+   "message": "Request",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 0,
+   "from": "B",
+   "to": "C",
+   "message": "Query",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  }
+ ],
+ "created": [],
+ "destroyed": []
+}

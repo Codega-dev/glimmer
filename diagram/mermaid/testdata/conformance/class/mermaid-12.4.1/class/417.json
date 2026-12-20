@@ -1,0 +1,104 @@
+{
+ "ok": true,
+ "type": "classDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "classes": [
+  {
+   "id": "Class1",
+   "generic": "",
+   "label": "Class1",
+   "text": "Class1",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [
+    {
+     "type": "attribute",
+     "id": "int : test",
+     "visibility": "",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "int : test",
+     "css": ""
+    },
+    {
+     "type": "attribute",
+     "id": "string : foo",
+     "visibility": "",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "string : foo",
+     "css": ""
+    }
+   ],
+   "methods": [
+    {
+     "type": "method",
+     "id": "test",
+     "visibility": "",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "test()",
+     "css": ""
+    },
+    {
+     "type": "method",
+     "id": "foo",
+     "visibility": "",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "foo()",
+     "css": ""
+    }
+   ],
+   "parent": "Namespace1",
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  },
+  {
+   "id": "Class2",
+   "generic": "",
+   "label": "Class2",
+   "text": "Class2",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": "Namespace1",
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  }
+ ],
+ "relations": [],
+ "notes": [],
+ "interfaces": [],
+ "namespaces": [
+  {
+   "id": "Namespace1",
+   "label": "Namespace1",
+   "parent": null,
+   "explicit": true,
+   "classes": [
+    "Class1",
+    "Class2"
+   ],
+   "notes": []
+  }
+ ],
+ "classDefs": []
+}

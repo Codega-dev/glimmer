@@ -152,8 +152,8 @@ func (l *Label) endIconSlot() int {
 func (l *Label) inlineTextMetrics() (textH, baseline int) {
 	textH, baseline = render.UITextHeight, render.UITextBaseline
 	if attr := l.effectiveAttr(); attr != nil {
-		if ea := render.EnsureAttrDefaults(*attr); ea.FontSize > render.BasicTextHeight {
-			scale := float64(ea.FontSize) / float64(render.BasicTextHeight)
+		scale := float64(render.EnsureAttrDefaults(*attr).FontSize) * render.UIScale() / float64(render.BasicTextHeight)
+		if scale > 1 {
 			textH = int(float64(render.BasicTextHeight) * scale)
 			baseline = textH * render.UITextBaseline / render.UITextHeight
 		}

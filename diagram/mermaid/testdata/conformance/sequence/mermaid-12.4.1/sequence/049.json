@@ -1,0 +1,124 @@
+{
+ "ok": true,
+ "type": "sequence",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "actors": [
+  {
+   "id": "Alice",
+   "name": "Alice",
+   "description": "Alice",
+   "wrap": false,
+   "type": "participant",
+   "box": null,
+   "links": {},
+   "properties": {}
+  },
+  {
+   "id": "Bob",
+   "name": "Bob",
+   "description": "Bob",
+   "wrap": false,
+   "type": "participant",
+   "box": null,
+   "links": {},
+   "properties": {}
+  },
+  {
+   "id": "Charlie",
+   "name": "Charlie",
+   "description": "Charlie",
+   "wrap": false,
+   "type": "participant",
+   "box": null,
+   "links": {},
+   "properties": {}
+  }
+ ],
+ "boxes": [],
+ "messages": [
+  {
+   "type": 0,
+   "from": "Alice",
+   "to": "Bob",
+   "message": "Message 1",
+   "wrap": false,
+   "activate": true,
+   "placement": null,
+   "central": 61
+  },
+  {
+   "type": 59,
+   "from": "Bob",
+   "to": null,
+   "message": "",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 60,
+   "from": "Alice",
+   "to": null,
+   "message": "",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 1,
+   "from": "Bob",
+   "to": "Charlie",
+   "message": "Message 2",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 60
+  },
+  {
+   "type": 60,
+   "from": "Bob",
+   "to": null,
+   "message": "",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 34,
+   "from": "Charlie",
+   "to": "Alice",
+   "message": "Message 3",
+   "wrap": false,
+   "activate": true,
+   "placement": null,
+   "central": 61
+  },
+  {
+   "type": 59,
+   "from": "Alice",
+   "to": null,
+   "message": "",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 60,
+   "from": "Charlie",
+   "to": null,
+   "message": "",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  }
+ ],
+ "created": [],
+ "destroyed": []
+}

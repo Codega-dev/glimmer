@@ -21,9 +21,9 @@ func init() {
 		Constructor: "NewChart",
 		Qualifier:   "charts",
 		DataShape:   catalog.DataShapeSeries,
-		Fields:      chartDataFields(),
-		Features:    chartFeatureFields(),
-		Style:       chartStyleFields(),
+		Fields:      append(chartDataFields(), flowValueTextFields()...),
+		Features:    append(chartFeatureFields(), flowAlignField()),
+		Style:       append(chartStyleFields(), flowLinkStyleFields()...),
 		Signals: []catalog.SignalEntry{
 			{
 				Name:      "RangeSelected",

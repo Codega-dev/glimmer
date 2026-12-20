@@ -1,0 +1,260 @@
+{
+ "ok": true,
+ "type": "architecture",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "groups": [],
+ "services": [
+  {
+   "id": "left_disk",
+   "icon": "disk",
+   "iconText": null,
+   "title": "Disk",
+   "in": null
+  },
+  {
+   "id": "top_disk",
+   "icon": "disk",
+   "iconText": null,
+   "title": "Disk",
+   "in": null
+  },
+  {
+   "id": "bottom_disk",
+   "icon": "disk",
+   "iconText": null,
+   "title": "Disk",
+   "in": null
+  },
+  {
+   "id": "top_gateway",
+   "icon": "internet",
+   "iconText": null,
+   "title": "Gateway",
+   "in": null
+  },
+  {
+   "id": "bottom_gateway",
+   "icon": "internet",
+   "iconText": null,
+   "title": "Gateway",
+   "in": null
+  }
+ ],
+ "junctions": [
+  {
+   "id": "junctionCenter",
+   "in": null
+  },
+  {
+   "id": "junctionRight",
+   "in": null
+  }
+ ],
+ "edges": [
+  {
+   "lhsId": "left_disk",
+   "lhsDir": "R",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "junctionCenter",
+   "rhsDir": "L",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "top_disk",
+   "lhsDir": "B",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "junctionCenter",
+   "rhsDir": "T",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "bottom_disk",
+   "lhsDir": "T",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "junctionCenter",
+   "rhsDir": "B",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "junctionCenter",
+   "lhsDir": "R",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "junctionRight",
+   "rhsDir": "L",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "top_gateway",
+   "lhsDir": "B",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "junctionRight",
+   "rhsDir": "T",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "bottom_gateway",
+   "lhsDir": "T",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "junctionRight",
+   "rhsDir": "B",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  }
+ ],
+ "hints": [],
+ "adj": [
+  [
+   "left_disk",
+   [
+    [
+     "RL",
+     "junctionCenter"
+    ]
+   ]
+  ],
+  [
+   "top_disk",
+   [
+    [
+     "BT",
+     "junctionCenter"
+    ]
+   ]
+  ],
+  [
+   "bottom_disk",
+   [
+    [
+     "TB",
+     "junctionCenter"
+    ]
+   ]
+  ],
+  [
+   "top_gateway",
+   [
+    [
+     "BT",
+     "junctionRight"
+    ]
+   ]
+  ],
+  [
+   "bottom_gateway",
+   [
+    [
+     "TB",
+     "junctionRight"
+    ]
+   ]
+  ],
+  [
+   "junctionCenter",
+   [
+    [
+     "LR",
+     "left_disk"
+    ],
+    [
+     "TB",
+     "top_disk"
+    ],
+    [
+     "BT",
+     "bottom_disk"
+    ],
+    [
+     "RL",
+     "junctionRight"
+    ]
+   ]
+  ],
+  [
+   "junctionRight",
+   [
+    [
+     "LR",
+     "junctionCenter"
+    ],
+    [
+     "TB",
+     "top_gateway"
+    ],
+    [
+     "BT",
+     "bottom_gateway"
+    ]
+   ]
+  ]
+ ],
+ "maps": [
+  [
+   [
+    "left_disk",
+    0,
+    0
+   ],
+   [
+    "junctionCenter",
+    1,
+    0
+   ],
+   [
+    "top_disk",
+    1,
+    1
+   ],
+   [
+    "bottom_disk",
+    1,
+    -1
+   ],
+   [
+    "junctionRight",
+    2,
+    0
+   ],
+   [
+    "top_gateway",
+    2,
+    1
+   ],
+   [
+    "bottom_gateway",
+    2,
+    -1
+   ]
+  ]
+ ],
+ "groupAlignments": [],
+ "config": {
+  "iconSize": 80,
+  "padding": 40,
+  "fontSize": 16,
+  "randomize": false,
+  "nodeSeparation": 75,
+  "idealEdgeLengthMultiplier": 1.5,
+  "edgeElasticity": 0.45,
+  "numIter": 2500,
+  "seed": 1
+ }
+}

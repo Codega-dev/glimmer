@@ -1,0 +1,378 @@
+{
+ "ok": true,
+ "type": "architecture",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "groups": [
+  {
+   "id": "sources",
+   "icon": "cloud",
+   "title": "Sources",
+   "in": null
+  },
+  {
+   "id": "storage",
+   "icon": "database",
+   "title": "Storage",
+   "in": null
+  },
+  {
+   "id": "output",
+   "icon": "disk",
+   "title": "Output",
+   "in": null
+  }
+ ],
+ "services": [
+  {
+   "id": "src_a",
+   "icon": "server",
+   "iconText": null,
+   "title": "Source A",
+   "in": "sources"
+  },
+  {
+   "id": "src_b",
+   "icon": "server",
+   "iconText": null,
+   "title": "Source B",
+   "in": "sources"
+  },
+  {
+   "id": "src_c",
+   "icon": "server",
+   "iconText": null,
+   "title": "Source C",
+   "in": "sources"
+  },
+  {
+   "id": "db_one",
+   "icon": "database",
+   "iconText": null,
+   "title": "DB One",
+   "in": "storage"
+  },
+  {
+   "id": "db_two",
+   "icon": "database",
+   "iconText": null,
+   "title": "DB Two",
+   "in": "storage"
+  },
+  {
+   "id": "db_three",
+   "icon": "database",
+   "iconText": null,
+   "title": "DB Three",
+   "in": "storage"
+  },
+  {
+   "id": "brief",
+   "icon": "disk",
+   "iconText": null,
+   "title": "Brief",
+   "in": "output"
+  },
+  {
+   "id": "analyst",
+   "icon": "server",
+   "iconText": null,
+   "title": "Analyst",
+   "in": "output"
+  },
+  {
+   "id": "delivery",
+   "icon": "cloud",
+   "iconText": null,
+   "title": "Delivery",
+   "in": "output"
+  }
+ ],
+ "junctions": [],
+ "edges": [
+  {
+   "lhsId": "src_a",
+   "lhsDir": "B",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "db_one",
+   "rhsDir": "T",
+   "rhsInto": true,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "src_b",
+   "lhsDir": "B",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "db_two",
+   "rhsDir": "T",
+   "rhsInto": true,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "src_c",
+   "lhsDir": "B",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "db_three",
+   "rhsDir": "T",
+   "rhsInto": true,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "db_two",
+   "lhsDir": "B",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "brief",
+   "rhsDir": "T",
+   "rhsInto": true,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "brief",
+   "lhsDir": "R",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "analyst",
+   "rhsDir": "L",
+   "rhsInto": true,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "analyst",
+   "lhsDir": "R",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "delivery",
+   "rhsDir": "L",
+   "rhsInto": true,
+   "rhsGroup": false,
+   "title": null
+  }
+ ],
+ "hints": [
+  {
+   "direction": "row",
+   "members": [
+    "src_a",
+    "src_b",
+    "src_c"
+   ]
+  },
+  {
+   "direction": "row",
+   "members": [
+    "db_one",
+    "db_two",
+    "db_three"
+   ]
+  },
+  {
+   "direction": "row",
+   "members": [
+    "brief",
+    "analyst",
+    "delivery"
+   ]
+  },
+  {
+   "direction": "column",
+   "members": [
+    "src_a",
+    "db_one"
+   ]
+  },
+  {
+   "direction": "column",
+   "members": [
+    "src_b",
+    "db_two",
+    "brief"
+   ]
+  },
+  {
+   "direction": "column",
+   "members": [
+    "src_c",
+    "db_three"
+   ]
+  }
+ ],
+ "adj": [
+  [
+   "src_a",
+   [
+    [
+     "BT",
+     "db_one"
+    ]
+   ]
+  ],
+  [
+   "src_b",
+   [
+    [
+     "BT",
+     "db_two"
+    ]
+   ]
+  ],
+  [
+   "src_c",
+   [
+    [
+     "BT",
+     "db_three"
+    ]
+   ]
+  ],
+  [
+   "db_one",
+   [
+    [
+     "TB",
+     "src_a"
+    ]
+   ]
+  ],
+  [
+   "db_two",
+   [
+    [
+     "TB",
+     "src_b"
+    ],
+    [
+     "BT",
+     "brief"
+    ]
+   ]
+  ],
+  [
+   "db_three",
+   [
+    [
+     "TB",
+     "src_c"
+    ]
+   ]
+  ],
+  [
+   "brief",
+   [
+    [
+     "TB",
+     "db_two"
+    ],
+    [
+     "RL",
+     "analyst"
+    ]
+   ]
+  ],
+  [
+   "analyst",
+   [
+    [
+     "LR",
+     "brief"
+    ],
+    [
+     "RL",
+     "delivery"
+    ]
+   ]
+  ],
+  [
+   "delivery",
+   [
+    [
+     "LR",
+     "analyst"
+    ]
+   ]
+  ]
+ ],
+ "maps": [
+  [
+   [
+    "src_a",
+    0,
+    0
+   ],
+   [
+    "db_one",
+    0,
+    -1
+   ]
+  ],
+  [
+   [
+    "src_b",
+    0,
+    0
+   ],
+   [
+    "db_two",
+    0,
+    -1
+   ],
+   [
+    "brief",
+    0,
+    -2
+   ],
+   [
+    "analyst",
+    1,
+    -2
+   ],
+   [
+    "delivery",
+    2,
+    -2
+   ]
+  ],
+  [
+   [
+    "src_c",
+    0,
+    0
+   ],
+   [
+    "db_three",
+    0,
+    -1
+   ]
+  ]
+ ],
+ "groupAlignments": [
+  [
+   "\"sources\"-\"storage\"",
+   "vertical"
+  ],
+  [
+   "\"output\"-\"storage\"",
+   "vertical"
+  ]
+ ],
+ "config": {
+  "iconSize": 80,
+  "padding": 40,
+  "fontSize": 16,
+  "randomize": false,
+  "nodeSeparation": 75,
+  "idealEdgeLengthMultiplier": 1.5,
+  "edgeElasticity": 0.45,
+  "numIter": 2500,
+  "seed": 1
+ }
+}

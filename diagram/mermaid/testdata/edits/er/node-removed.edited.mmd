@@ -1,0 +1,12 @@
+erDiagram
+    direction LR
+    CUSTOMER ||--o{ ORDER : places
+    CUSTOMER {
+        string name PK
+        string email "contact"
+        int age
+    }
+    ORDER {
+        int id PK
+    }
+    c[Cart] {}

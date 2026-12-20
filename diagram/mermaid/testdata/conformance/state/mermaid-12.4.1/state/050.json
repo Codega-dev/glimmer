@@ -1,0 +1,60 @@
+{
+ "ok": true,
+ "type": "stateDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "a simple description of the diagram",
+ "nodes": [
+  {
+   "id": "State1",
+   "label": "this is another string",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": null,
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "root_start",
+   "label": "root_start",
+   "description": [],
+   "shape": "stateStart",
+   "isGroup": false,
+   "parentId": null,
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "root_end",
+   "label": "root_end",
+   "description": [],
+   "shape": "stateEnd",
+   "isGroup": false,
+   "parentId": null,
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  }
+ ],
+ "edges": [
+  {
+   "start": "root_start",
+   "end": "State1",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "State1",
+   "end": "root_end",
+   "label": "",
+   "note": false
+  }
+ ],
+ "classes": []
+}

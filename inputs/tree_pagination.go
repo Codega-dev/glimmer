@@ -52,7 +52,7 @@ func (tt *Tree) paginationH() int {
 // footerH() alone reads this instead, so rows stop above every band and no
 // band bleeds under another.
 func (tt *Tree) bottomChromeH() int {
-	return tt.footerH() + tt.paginationH() + tt.totalsH()
+	return tt.footerH() + tt.paginationH() + tt.totalsH() + tt.axisFooterH()
 }
 
 // paginationRect is the sticky page band: full width, directly above the

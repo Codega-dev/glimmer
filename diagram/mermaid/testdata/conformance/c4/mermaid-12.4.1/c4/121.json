@@ -1,0 +1,33 @@
+{
+ "ok": true,
+ "type": "c4",
+ "c4Type": "C4Context",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "shapeInRow": 4,
+ "boundaryInRow": 2,
+ "shapes": [
+  {
+   "alias": "s",
+   "label": "S",
+   "typeC4Shape": "system",
+   "descr": "a description",
+   "techn": null,
+   "type": null,
+   "sprite": null,
+   "tags": null,
+   "link": null,
+   "parentBoundary": "global",
+   "bgColor": null,
+   "fontColor": null,
+   "borderColor": null,
+   "shadowing": null,
+   "shape": null,
+   "legendText": null,
+   "legendSprite": null
+  }
+ ],
+ "boundaries": [],
+ "rels": []
+}

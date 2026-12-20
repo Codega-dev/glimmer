@@ -40,6 +40,9 @@ const waypointHandlePx = 10
 // Slightly generous over the drawn box: dense routes need forgiveness.
 const waypointGrabPx = 9
 
+// waypointGrab is waypointGrabPx at the current UI scale.
+func waypointGrab() int { return uiInt(waypointGrabPx) }
+
 // copyWaypoints snapshots pts so publishers and subscribers never share
 // backing arrays with the live edge.
 func copyWaypoints(pts []render.Point) []render.Point {
@@ -167,12 +170,7 @@ func worldStraightRoute(g *Graph, e *GraphEdge) []pointF {
 	if a == nil || b == nil {
 		return nil
 	}
-	aw, ah := nodeSize(a)
-	bw, bh := nodeSize(b)
-	return straightPath(
-		render.Rect{X: a.X, Y: a.Y, W: aw, H: ah},
-		render.Rect{X: b.X, Y: b.Y, W: bw, H: bh},
-	)
+	return straightPath(g.endpointRect(a), g.endpointRect(b))
 }
 
 // waypointInsertIndex returns the waypoint-list position for a click at pt
@@ -224,10 +222,10 @@ func projectArcLength(p pointF, route []pointF) float64 {
 
 // waypointHandleAt hit-tests the waypoint handles in ev.Pos space (the
 // same space updateEdgeHover uses): nearest handle within grab range
-// (waypointGrabPx, as a strict upper bound) wins. Returns the edge,
+// (waypointGrab, as a strict upper bound) wins. Returns the edge,
 // waypoint index, and true on a hit.
 func (g *Graph) waypointHandleAt(screenPos render.Point) (string, int, bool) {
-	bestEdge, bestIdx, bestD := "", -1, float64(waypointGrabPx+1)
+	bestEdge, bestIdx, bestD := "", -1, float64(waypointGrab()+1)
 	for _, e := range g.edges {
 		if len(e.Waypoints) == 0 {
 			continue
@@ -261,7 +259,7 @@ func (g *Graph) addWaypointAt(screenPos render.Point) bool {
 	if zoom == 0 {
 		zoom = 1
 	}
-	tol := 8.0 / zoom
+	tol := uiPx(8) / zoom
 	wp := g.ScreenToWorld(screenPos)
 	cur := pointF{X: float64(wp.X), Y: float64(wp.Y)}
 	bestEdge, bestDist := "", tol
@@ -304,7 +302,7 @@ func (g *Graph) startWaypointDrag(edgeID string, idx int, ev *core.MouseEvent) {
 // publishing nodeActivated — so no hit-test scoping beyond the handles is
 // needed.
 func (g *Graph) handleGraphDoubleClick(ev *core.MouseEvent) {
-	if ev.Handled || ev.Button != core.MouseButtonLeft || !g.WaypointsEditable {
+	if ev.Handled || ev.Button != core.MouseButtonLeft || !g.WaypointsEditable || g.ReadOnly {
 		return
 	}
 	if edgeID, idx, ok := g.waypointHandleAt(ev.Pos); ok {
@@ -318,6 +316,9 @@ func (g *Graph) handleGraphDoubleClick(ev *core.MouseEvent) {
 // so handles sit above every edge halo. Handles are user artifacts (few
 // by construction); the per-point WorldToScreen walk is negligible.
 func (g *Graph) drawWaypointHandles(s canvas.Surface) {
+	if g.ReadOnly {
+		return
+	}
 	any := false
 	for _, e := range g.edges {
 		if len(e.Waypoints) > 0 {
@@ -332,11 +333,12 @@ func (g *Graph) drawWaypointHandles(s canvas.Surface) {
 	if col.A == 0 {
 		col = theme.Active().Tokens.OnSurface
 	}
-	half := waypointHandlePx / 2
+	side := uiInt(waypointHandlePx)
+	half := side / 2
 	for _, e := range g.edges {
 		for _, w := range e.Waypoints {
 			sp := g.WorldToScreen(w)
-			s.FillRect(image.Rect(sp.X-half, sp.Y-half, sp.X-half+waypointHandlePx, sp.Y-half+waypointHandlePx), col)
+			s.FillRect(image.Rect(sp.X-half, sp.Y-half, sp.X-half+side, sp.Y-half+side), col)
 		}
 	}
 }

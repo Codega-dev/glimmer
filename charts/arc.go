@@ -27,6 +27,9 @@ type arcSector struct {
 	value        float64
 	pct          int
 	start, sweep float64 // radians, screen space (0 = +x, clockwise)
+	// slot is the palette slot the sector paints in: its position among the
+	// drawn sectors, or among all the parts under ArcOptions.KeepParts.
+	slot int
 }
 
 // arcMinRingMult is the Space multiple under which the legend moves below
@@ -95,6 +98,16 @@ func (c *Chart) arcCaption() string {
 	return ""
 }
 
+// arcOpts is the ArcOptions of the first arc layer.
+func (c *Chart) arcOpts() ArcOptions {
+	for _, l := range c.Layers {
+		if l.Mark == MarkArc {
+			return l.Arc
+		}
+	}
+	return ArcOptions{}
+}
+
 // arcInner is the clamped hole fraction of the first arc layer.
 func (c *Chart) arcInner() float64 {
 	for _, l := range c.Layers {
@@ -105,13 +118,16 @@ func (c *Chart) arcInner() float64 {
 	return 0
 }
 
-// arcSectors builds the sector list by the rule documented on MarkArc.
-func (c *Chart) arcSectors() ([]arcSector, float64) {
-	type part struct {
-		label string
-		v     float64
-	}
-	var parts []part
+// arcPart is one value of an arc chart before any is left out.
+type arcPart struct {
+	label string
+	v     float64
+}
+
+// arcParts lists the parts in the order they were given: one per row of the
+// layer's category column, else one per series.
+func (c *Chart) arcParts() []arcPart {
+	var parts []arcPart
 	var cats *series
 	for i := range c.resolved {
 		s := &c.resolved[i]
@@ -122,48 +138,129 @@ func (c *Chart) arcSectors() ([]arcSector, float64) {
 	}
 	if cats != nil {
 		for i, v := range cats.ys {
-			parts = append(parts, part{cats.cats[i], v})
+			parts = append(parts, arcPart{cats.cats[i], v})
 		}
-	} else {
-		for _, s := range c.resolved {
-			if s.layer.Mark != MarkArc || s.len() == 0 {
-				continue
-			}
-			sum := 0.0
-			for _, v := range s.ys {
-				if !math.IsNaN(v) && !math.IsInf(v, 0) {
-					sum += v
-				}
-			}
-			parts = append(parts, part{s.label, sum})
-		}
+		return parts
 	}
-	var out []arcSector
-	total := 0.0
-	for _, p := range parts {
-		if math.IsNaN(p.v) || math.IsInf(p.v, 0) || p.v <= 0 {
+	for _, s := range c.resolved {
+		if s.layer.Mark != MarkArc || s.len() == 0 {
 			continue
 		}
-		out = append(out, arcSector{label: p.label, value: p.v})
-		total += p.v
+		sum := 0.0
+		for _, v := range s.ys {
+			if !math.IsNaN(v) && !math.IsInf(v, 0) {
+				sum += v
+			}
+		}
+		parts = append(parts, arcPart{s.label, sum})
 	}
-	if total <= 0 {
-		return nil, 0
+	return parts
+}
+
+// arcItem is one entry of an arc chart's legend: a part, drawn as a sector or
+// not.
+type arcItem struct {
+	label  string
+	value  float64
+	pct    int
+	slot   int
+	sector int // index into the sectors, or -1 when the part draws none
+}
+
+// arcModel is what an arc chart shows: the sectors drawn, the legend's items
+// and the total of the parts that count.
+type arcModel struct {
+	sectors []arcSector
+	items   []arcItem
+	total   float64
+}
+
+// arcBuild builds the model by the rule documented on MarkArc and ArcOptions.
+//
+// **Ensures:** every sector's value is positive and finite, sectors run
+// clockwise from 12 o'clock and their sweeps sum to a full turn; the percents
+// are shares of the whole total. Without KeepParts the items are the sectors.
+func (c *Chart) arcBuild() arcModel {
+	opt := c.arcOpts()
+	parts := c.arcParts()
+	var m arcModel
+	valid := func(p arcPart) bool { return !math.IsNaN(p.v) && !math.IsInf(p.v, 0) && p.v > 0 }
+	for _, p := range parts {
+		if valid(p) {
+			m.total += p.v
+		}
 	}
-	pcts := make([]float64, len(out))
-	for i := range out {
-		pcts[i] = out[i].value / total * 100
+	if m.total <= 0 {
+		if opt.KeepParts {
+			for i, p := range parts {
+				m.items = append(m.items, arcItem{label: p.label, value: finiteOrZero(p.v), slot: i, sector: -1})
+			}
+		}
+		return m
 	}
-	for i, p := range roundPercents(pcts) {
-		out[i].pct = p
+	// Percents are shares of the whole, rounded over the parts that count.
+	var counted []int
+	var shares []float64
+	for i, p := range parts {
+		if valid(p) {
+			counted = append(counted, i)
+			shares = append(shares, p.v/m.total*100)
+		}
+	}
+	pcts := make([]int, len(shares))
+	if opt.RoundEach {
+		for i, sh := range shares {
+			pcts[i] = int(math.Round(sh))
+		}
+	} else {
+		pcts = roundPercents(shares)
+	}
+	pctOf := map[int]int{}
+	for k, i := range counted {
+		pctOf[i] = pcts[k]
+	}
+	drawn := 0.0
+	for i, p := range parts {
+		sec := -1
+		if valid(p) && !(opt.MinShare > 0 && p.v/m.total*100 < opt.MinShare*100) {
+			slot := len(m.sectors)
+			if opt.KeepParts {
+				slot = i
+			}
+			sec = len(m.sectors)
+			m.sectors = append(m.sectors, arcSector{label: p.label, value: p.v, pct: pctOf[i], slot: slot})
+			drawn += p.v
+		}
+		if opt.KeepParts {
+			slot := i
+			m.items = append(m.items, arcItem{label: p.label, value: finiteOrZero(p.v), pct: pctOf[i], slot: slot, sector: sec})
+		}
 	}
 	a := arcStartAngle
-	for i := range out {
-		out[i].start = a
-		out[i].sweep = out[i].value / total * 2 * math.Pi
-		a += out[i].sweep
+	for i := range m.sectors {
+		m.sectors[i].start = a
+		m.sectors[i].sweep = m.sectors[i].value / drawn * 2 * math.Pi
+		a += m.sectors[i].sweep
 	}
-	return out, total
+	if !opt.KeepParts {
+		for i, s := range m.sectors {
+			m.items = append(m.items, arcItem{label: s.label, value: s.value, pct: s.pct, slot: s.slot, sector: i})
+		}
+	}
+	return m
+}
+
+func finiteOrZero(v float64) float64 {
+	if math.IsNaN(v) || math.IsInf(v, 0) {
+		return 0
+	}
+	return v
+}
+
+// arcSectors builds the sector list by the rule documented on MarkArc.
+func (c *Chart) arcSectors() ([]arcSector, float64) {
+	m := c.arcBuild()
+	return m.sectors, m.total
 }
 
 // roundPercents rounds shares (summing to 100) to whole numbers by largest
@@ -233,15 +330,105 @@ func (c *Chart) formatArcValue(v float64) string { return c.arcFormatValue(v) }
 func (c *Chart) arcValue(v float64) string       { return c.arcFormatValue(v) }
 func (c *Chart) arcFormatText(v float64) string  { return c.arcFormatValue(v) }
 
+// arcCols is the text and widths of an arc legend's columns.
+type arcCols struct {
+	showVal, showPct bool
+	vals, pcts       []string
+	lw, vw, pw       int
+}
+
+// arcLegendCols formats the value and percent columns of a legend and measures
+// the three columns in the body face.
+func (c *Chart) arcLegendCols(items []arcItem) arcCols {
+	opt := c.arcOpts()
+	body := theme.UIText(theme.UITextStyleBody)
+	cols := arcCols{
+		showVal: opt.Legend != ArcLegendNames,
+		showPct: opt.Legend == ArcLegendValuePercent,
+		vals:    make([]string, len(items)),
+		pcts:    make([]string, len(items)),
+	}
+	for i, it := range items {
+		cols.lw = max(cols.lw, render.MeasureRichText(it.label, body))
+		if cols.showVal {
+			cols.vals[i] = c.arcFormatValue(it.value)
+			cols.vw = max(cols.vw, render.MeasureRichText(cols.vals[i], body))
+		}
+		if cols.showPct {
+			cols.pcts[i] = fmt.Sprintf("%d%%", it.pct)
+			cols.pw = max(cols.pw, render.MeasureRichText(cols.pcts[i], body))
+		}
+	}
+	return cols
+}
+
+// arcRingMult is the Space multiple of the natural diameter of an arc chart's
+// ring when HeightForWidth is asked for the height that shows it whole.
+const arcRingMult = 80
+
+// HeightForWidth is the height at which the chart shows everything it has at
+// width w.
+//
+// For an arc chart that is the height of a whole ring at its natural diameter
+// (or the width, when that is less) and, when the legend cannot sit beside the
+// ring at w or is placed above or below it, the legend's rows as well. Any
+// other chart reports its preferred height.
+func (c *Chart) HeightForWidth(w int) int {
+	tk := theme.Active().Tokens
+	if !c.arcOnly() {
+		if h := c.Hints.Preferred.H; h > 0 {
+			return h
+		}
+		return chartNaturalHeight
+	}
+	inset := spaceOr(tk, c.PlotInsetMult, 3)
+	top := inset
+	if c.Title != "" {
+		top += render.UITextHeight + spaceOr(tk, c.AxisGapMult, 2)
+	}
+	ring := min(w-2*inset, tk.Space(arcRingMult))
+	h := top + ring + inset
+	m := c.arcBuild()
+	if !c.ShowLegend || len(m.items) == 0 {
+		return h
+	}
+	opt := c.arcOpts()
+	dot, gap2, gap4, gap8 := tk.Space(1), tk.Space(2), tk.Space(4), tk.Space(arcLegendGapMult)
+	bh, _ := theme.UITextMetrics(theme.UITextStyleBody)
+	legendH := len(m.items)*(bh+gap2) - gap2
+	cols := c.arcLegendCols(m.items)
+	legendW := dot*2 + gap2 + cols.lw
+	if cols.showVal {
+		legendW += gap4 + cols.vw
+	}
+	if cols.showPct {
+		legendW += gap4 + cols.pw
+	}
+	switch opt.Side {
+	case LegendCenter:
+		return max(h, top+legendH+2*gap2+inset)
+	case LegendTop, LegendBottom:
+		return h + gap8 + legendH
+	}
+	if min(ring, w-2*inset-gap8-legendW) >= tk.Space(arcMinRingMult) {
+		return max(h, top+legendH+inset)
+	}
+	return h + gap8 + legendH
+}
+
 // arcRow is one legend row: its hit rect and the right edges of its columns.
 type arcRow struct {
-	rect       render.Rect
-	label      string
+	rect  render.Rect
+	label string
+	// value and pct are "" for a column the legend does not show.
 	value      string
 	pct        string
 	labelX     int
 	valueRight int
 	pctRight   int
+	// slot is the row's palette slot and sector the sector it stands for, -1
+	// when its part draws none.
+	slot, sector int
 }
 
 // arcLayout is the resolved placement of an arc chart.
@@ -253,6 +440,10 @@ type arcLayout struct {
 	rows     []arcRow
 	legend   render.Rect
 	showText bool
+	// panel says the legend sits over the ring and wants a ground of its own.
+	panel bool
+	// parts is true when the chart has parts to show even with no sector.
+	parts bool
 }
 
 // arcLayoutFor places the ring and the legend inside the plot rect. Painting,
@@ -260,8 +451,11 @@ type arcLayout struct {
 func (c *Chart) arcLayoutFor(g geom) arcLayout {
 	tk := theme.Active().Tokens
 	var l arcLayout
-	l.sectors, l.total = c.arcSectors()
-	if len(l.sectors) == 0 || !rectValid(g.plot) {
+	m := c.arcBuild()
+	l.sectors, l.total = m.sectors, m.total
+	l.parts = len(m.items) > 0
+	opt := c.arcOpts()
+	if (len(l.sectors) == 0 && !l.parts && !opt.Outline) || !rectValid(g.plot) {
 		return l
 	}
 	P := g.plot
@@ -273,43 +467,121 @@ func (c *Chart) arcLayoutFor(g geom) arcLayout {
 	body := theme.UIText(theme.UITextStyleBody)
 	rowH := bh + gap2
 
-	var legendW, legendH int
-	if c.ShowLegend {
-		lw, vw, pw := 0, 0, 0
-		for _, s := range l.sectors {
-			lw = max(lw, render.MeasureRichText(s.label, body))
-			vw = max(vw, render.MeasureRichText(c.arcFormatValue(s.value), body))
-			pw = max(pw, render.MeasureRichText(fmt.Sprintf("%d%%", s.pct), body))
+	if c.ShowLegend && len(m.items) > 0 {
+		cols := c.arcLegendCols(m.items)
+		showVal, showPct := cols.showVal, cols.showPct
+		labels := make([]string, len(m.items))
+		for i, it := range m.items {
+			labels[i] = it.label
 		}
-		legendW = dot*2 + gap2 + lw + gap4 + vw + gap4 + pw
-		legendH = len(l.sectors)*rowH - gap2
+		vals, pcts := cols.vals, cols.pcts
+		lw, vw, pw := cols.lw, cols.vw, cols.pw
+		// measure is the legend's width for a label column of width lw.
+		measure := func(lw int) int {
+			w := dot*2 + gap2 + lw
+			if showVal {
+				w += gap4 + vw
+			}
+			if showPct {
+				w += gap4 + pw
+			}
+			return w
+		}
+		legendW := measure(lw)
+		legendH := len(m.items)*rowH - gap2
 		var d, ringX, ringY, legX, legY int
-		d = min(P.H, P.W-gap8-legendW)
-		if d >= tk.Space(arcMinRingMult) {
-			ringX, ringY = P.X, P.Y+(P.H-d)/2
-			legX, legY = ringX+d+gap8, P.Y+(P.H-legendH)/2
-		} else {
-			d = min(P.W, P.H-gap8-legendH)
-			d = max(d, 0)
-			ringX, ringY = P.X+(P.W-d)/2, P.Y
-			legX, legY = P.X+(P.W-legendW)/2, ringY+d+gap8
+		side := opt.Side
+		stacked := func(legendFirst bool) {
+			// A legend wider than the room is cut to fit, so no row runs past
+			// the chart's edge.
+			if legendW > P.W {
+				lw = max(lw-(legendW-P.W), render.MeasureRichText("…", body))
+				for i := range labels {
+					labels[i] = render.FitRichTextWithEllipsis(m.items[i].label, lw, body)
+				}
+				legendW = measure(lw)
+			}
+			d = max(min(P.W, P.H-gap8-legendH), 0)
+			ringX = P.X + (P.W-d)/2
+			legX = P.X + (P.W-legendW)/2
+			if legendFirst {
+				legY = P.Y
+				ringY = legY + legendH + gap8
+			} else {
+				ringY = P.Y
+				legY = ringY + d + gap8
+			}
+		}
+		switch side {
+		case LegendCenter:
+			d = min(P.W, P.H)
+			ringX, ringY = P.X+(P.W-d)/2, P.Y+(P.H-d)/2
+			if legendW > d {
+				lw = max(lw-(legendW-d), render.MeasureRichText("…", body))
+				for i := range labels {
+					labels[i] = render.FitRichTextWithEllipsis(m.items[i].label, lw, body)
+				}
+				legendW = measure(lw)
+			}
+			legX, legY = ringX+(d-legendW)/2, ringY+(d-legendH)/2
+			l.panel = true
+		case LegendTop:
+			stacked(true)
+		case LegendBottom:
+			stacked(false)
+		default:
+			// The legend may take no more than the room that leaves the ring half
+			// the width (or its whole height), cutting long names to fit; a
+			// legend that would still leave less than a ring goes below.
+			if room := P.W - gap8 - min(P.H, P.W/2); legendW > room {
+				if cut := lw - (legendW - room); cut >= render.MeasureRichText("…", body)*3 {
+					lw = cut
+					for i := range labels {
+						labels[i] = render.FitRichTextWithEllipsis(m.items[i].label, lw, body)
+					}
+					legendW = measure(lw)
+				}
+			}
+			d = min(P.H, P.W-gap8-legendW)
+			if d >= tk.Space(arcMinRingMult) {
+				ringY = P.Y + (P.H-d)/2
+				if side == LegendLeft {
+					legX = P.X
+					ringX = legX + legendW + gap8
+				} else {
+					ringX = P.X
+					legX = ringX + d + gap8
+				}
+				legY = P.Y + (P.H-legendH)/2
+			} else {
+				stacked(false)
+			}
 		}
 		l.cx, l.cy = float64(ringX)+float64(d)/2, float64(ringY)+float64(d)/2
 		l.ro = float64(d) / 2
 		l.legend = render.Rect{X: legX, Y: legY, W: legendW, H: legendH}
 		labelX := legX + dot*2 + gap2
-		valueRight := labelX + lw + gap4 + vw
-		pctRight := valueRight + gap4 + pw
-		for i, s := range l.sectors {
-			l.rows = append(l.rows, arcRow{
+		valueRight := labelX + lw
+		if showVal {
+			valueRight += gap4 + vw
+		}
+		pctRight := valueRight
+		if showPct {
+			pctRight += gap4 + pw
+		}
+		for i, it := range m.items {
+			row := arcRow{
 				rect:       render.Rect{X: legX, Y: legY + i*rowH, W: legendW, H: rowH},
-				label:      s.label,
-				value:      c.arcFormatValue(s.value),
-				pct:        fmt.Sprintf("%d%%", s.pct),
+				label:      labels[i],
+				value:      vals[i],
+				pct:        pcts[i],
 				labelX:     labelX,
 				valueRight: valueRight,
 				pctRight:   pctRight,
-			})
+				slot:       it.slot,
+				sector:     it.sector,
+			}
+			l.rows = append(l.rows, row)
 		}
 	} else {
 		d := min(P.W, P.H)
@@ -318,6 +590,37 @@ func (c *Chart) arcLayoutFor(g geom) arcLayout {
 	}
 	l.ri = l.ro * c.arcInner()
 	return l
+}
+
+// arcFill is the colour of palette slot slot: the Strong tone for the first
+// cycle of the palette and a deeper shade of it (arcDeep) for the second, so
+// that the eleventh part is not the first again. A third cycle repeats the
+// first; a chart with that many parts asks for ArcOptions.NameRepeats.
+func arcFill(slot int) color.RGBA {
+	tone := theme.Active().CategoricalTone(slot)
+	if slot >= theme.CategoricalCount && slot < 2*theme.CategoricalCount {
+		return arcDeep(tone.Strong, theme.Active().Tokens.Surface)
+	}
+	return tone.Strong
+}
+
+// arcDeepShade is how far the second cycle's tones lie toward black.
+const arcDeepShade = 0.35
+
+// arcDeep is the second cycle's shade of a Strong tone: the same hue taken
+// toward black, less far on a dark page, where the shade must still hold a
+// mark's contrast. The palette's Soft tones are fills for text, too close to the
+// page and to one another to tell ten sectors or legend dots apart.
+//
+// **Ensures:** the shade holds render.MarkContrastMin against page whenever
+// strong does.
+func arcDeep(strong, page color.RGBA) color.RGBA {
+	for t := arcDeepShade; t > 0; t -= 0.01 {
+		if c := render.Darken(strong, t); render.ContrastRatio(c, page) >= render.MarkContrastMin {
+			return c
+		}
+	}
+	return strong
 }
 
 // arcPolar returns the point at angle a and radius r from (cx, cy).
@@ -374,10 +677,12 @@ func arcPath(p painter, cx, cy, ro, ri, a0, sweep, gap float64, alone bool) (*ca
 	return path, true
 }
 
-// paintArc paints an arc chart's content: ring, centre text and legend.
+// paintArc paints an arc chart's content: ring, sector labels, centre text and
+// legend.
 func (c *Chart) paintArc(p painter, g geom, st chartPalette, tok theme.Tokens) {
 	l := c.arcLayoutFor(g)
-	if len(l.sectors) == 0 {
+	opt := c.arcOpts()
+	if len(l.sectors) == 0 && !l.parts && !opt.Outline {
 		c.paintEmpty(p, g, tok)
 		return
 	}
@@ -388,15 +693,107 @@ func (c *Chart) paintArc(p painter, g geom, st chartPalette, tok theme.Tokens) {
 		if i == c.arcHot {
 			ro += grow
 		}
+		if opt.Highlight != "" && s.label == opt.Highlight {
+			// A highlighted sector stands out by a twentieth of the radius, which
+			// reads at any size where a fixed step vanishes on a large ring.
+			ro += math.Max(grow, l.ro*0.05)
+		}
 		if path, ok := arcPath(p, l.cx, l.cy, ro, l.ri, s.start, s.sweep, gap, len(l.sectors) == 1); ok {
-			p.s.Fill(path, theme.SeriesColor(i))
+			p.s.Fill(path, arcFill(s.slot))
 		}
 	}
-	if c.arcInner() >= 0.5 {
+	if opt.Outline && l.ro > 0 {
+		p.ring(l.cx, l.cy, l.ro+gap/2, gap, tok.Outline)
+	}
+	if opt.SectorLabels {
+		c.paintArcLabels(p, l, tok)
+	}
+	if c.arcInner() >= 0.5 && len(l.sectors) > 0 && !opt.HideTotal {
 		c.paintArcCentre(p, l, tok)
 	}
 	if c.ShowLegend {
 		c.paintArcLegend(p, l, tok)
+	}
+}
+
+// arcLabel is one sector's share written on it.
+type arcLabel struct {
+	text   string
+	rect   render.Rect
+	sector int
+}
+
+// arcLabelsFor places each sector's percent at LabelAt of the outer radius
+// along the sector's middle, and drops any label whose box would meet a
+// label already placed. Sectors are tried widest first, so the one that
+// loses its label is the one least able to carry it.
+//
+// **Ensures:** no two returned rects intersect; the result is in sector order.
+func (c *Chart) arcLabelsFor(l arcLayout, tk theme.Tokens) []arcLabel {
+	at := c.arcOpts().LabelAt
+	if at <= 0 {
+		at = 0.75
+	}
+	body := theme.UIText(theme.UITextStyleBody)
+	bh, _ := theme.UITextMetrics(theme.UITextStyleBody)
+	pad := tk.Space(0.5)
+	order := make([]int, len(l.sectors))
+	for i := range order {
+		order[i] = i
+	}
+	sort.SliceStable(order, func(a, b int) bool { return l.sectors[order[a]].sweep > l.sectors[order[b]].sweep })
+	placed := make([]*arcLabel, len(l.sectors))
+	var kept []render.Rect
+	for _, i := range order {
+		s := l.sectors[i]
+		text := fmt.Sprintf("%d%%", s.pct)
+		tw := render.MeasureRichText(text, body)
+		fits := func(w int) bool { return s.sweep >= math.Pi || 2*l.ro*at*math.Sin(s.sweep/2) >= float64(w) }
+		// A part whose colour repeats an earlier one is told apart by its name, when
+		// the name fits the sector.
+		if c.arcOpts().NameRepeats && s.slot >= 2*theme.CategoricalCount {
+			if named := s.label + " " + text; fits(render.MeasureRichText(named, body)) {
+				text, tw = named, render.MeasureRichText(named, body)
+			}
+		}
+		// A sector too narrow at the label's radius for its text carries none.
+		if !fits(tw) {
+			continue
+		}
+		x, y := arcPolar(l.cx, l.cy, l.ro*at, s.start+s.sweep/2)
+		r := render.Rect{X: int(math.Round(x)) - tw/2, Y: int(math.Round(y)) - bh/2, W: tw, H: bh}
+		grown := render.Rect{X: r.X - pad, Y: r.Y - pad, W: r.W + 2*pad, H: r.H + 2*pad}
+		clash := false
+		for _, k := range kept {
+			if grown.Overlaps(k) {
+				clash = true
+				break
+			}
+		}
+		if clash {
+			continue
+		}
+		kept = append(kept, r)
+		placed[i] = &arcLabel{text: text, rect: r, sector: i}
+	}
+	var out []arcLabel
+	for _, pl := range placed {
+		if pl != nil {
+			out = append(out, *pl)
+		}
+	}
+	return out
+}
+
+// paintArcLabels writes the percents on the sectors, in the ink that reads on
+// each sector's colour.
+func (c *Chart) paintArcLabels(p painter, l arcLayout, tok theme.Tokens) {
+	body := theme.UIText(theme.UITextStyleBody)
+	_, ba := theme.UITextMetrics(theme.UITextStyleBody)
+	for _, lb := range c.arcLabelsFor(l, tok) {
+		fill := arcFill(l.sectors[lb.sector].slot)
+		ink := render.BestInk(fill, tok.Surface, tok.OnSurface)
+		render.DrawRichStyledText(p.s, lb.text, lb.rect.X+int(p.dx), lb.rect.Y+ba+int(p.dy), ink, body)
 	}
 }
 
@@ -428,27 +825,36 @@ func (c *Chart) paintArcCentre(p painter, l arcLayout, tok theme.Tokens) {
 	}
 }
 
-// paintArcLegend draws one row per sector: swatch, label, right-aligned value
-// and right-aligned muted percent. Rows only hover; they do not toggle.
+// paintArcLegend draws one row per item: swatch, label, and the right-aligned
+// value and muted percent the legend shows.
 func (c *Chart) paintArcLegend(p painter, l arcLayout, tok theme.Tokens) {
 	dot := tok.Space(1)
 	bh, ba := theme.UITextMetrics(theme.UITextStyleBody)
 	body := theme.UIText(theme.UITextStyleBody)
 	surface := c.Fill.Or(chartSurfaceFill(tok))
-	for i, r := range l.rows {
-		if i == c.arcHot {
+	if l.panel && len(l.rows) > 0 {
+		pad := tok.Space(2)
+		r := render.Rect{X: l.legend.X - pad, Y: l.legend.Y - pad, W: l.legend.W + 2*pad, H: l.legend.H + 2*pad}
+		p.roundedRect(r, tok.Space(1), render.WithAlpha(surface, 0xe0))
+	}
+	for _, r := range l.rows {
+		if r.sector >= 0 && r.sector == c.arcHot {
 			hot := render.ApplyStateLayer(surface, tok.OnSurface, render.StateHoverOpacity)
 			pill := render.Rect{X: r.rect.X - dot, Y: r.rect.Y, W: r.rect.W + 2*dot, H: bh}
 			p.roundedRect(pill, pill.H/2, hot)
 		}
-		p.circle(float64(r.rect.X+dot), float64(r.rect.Y+bh/2), float64(dot), theme.SeriesColor(i))
+		p.circle(float64(r.rect.X+dot), float64(r.rect.Y+bh/2), float64(dot), arcFill(r.slot))
 		base := r.rect.Y + ba
 		draw := func(v string, x int, col color.RGBA) {
 			render.DrawRichStyledText(p.s, v, x+int(p.dx), base+int(p.dy), col, body)
 		}
 		draw(r.label, r.labelX, tok.OnSurface)
-		draw(r.value, r.valueRight-render.MeasureRichText(r.value, body), tok.OnSurface)
-		draw(r.pct, r.pctRight-render.MeasureRichText(r.pct, body), tok.OnSurfaceVariant)
+		if r.value != "" {
+			draw(r.value, r.valueRight-render.MeasureRichText(r.value, body), tok.OnSurface)
+		}
+		if r.pct != "" {
+			draw(r.pct, r.pctRight-render.MeasureRichText(r.pct, body), tok.OnSurfaceVariant)
+		}
 	}
 }
 
@@ -456,9 +862,9 @@ func (c *Chart) paintArcLegend(p painter, l arcLayout, tok theme.Tokens) {
 // radius) or its legend row, or -1.
 func (c *Chart) arcHitAt(g geom, px, py int) int {
 	l := c.arcLayoutFor(g)
-	for i, r := range l.rows {
+	for _, r := range l.rows {
 		if localIn(r.rect, render.Point{X: px, Y: py}) {
-			return i
+			return r.sector
 		}
 	}
 	dx, dy := float64(px)-l.cx, float64(py)-l.cy
@@ -545,7 +951,7 @@ func (c *Chart) arcReadoutRow(l arcLayout) (row readoutRow, mid float64, ok bool
 	return readoutRow{
 		label: s.label,
 		value: fmt.Sprintf("%s · %d%%", c.arcFormatValue(s.value), s.pct),
-		col:   theme.SeriesColor(c.arcHot),
+		col:   arcFill(s.slot),
 	}, s.start + s.sweep/2, true
 }
 
@@ -564,13 +970,14 @@ func (c *Chart) paintArcReadout(p painter, g geom, st chartPalette, tok theme.To
 	c.paintReadoutAt(p, g, []readoutRow{row}, "", ax, st, tok)
 }
 
-// TextSummary is the text a host gives assistive output or a caption: for an
-// arc chart "Visits: total 1,289. Direct 420 (33%), Search 315 (24%)."; "" for
+// TextSummary is the text a host gives assistive output or a caption: for a
+// general flow every node and every link by full name (see generalFlowSummary);
+// for an arc chart "Visits: total 1,289. Direct 420 (33%), Search 315 (24%)."; "" for
 // every other mark. glimmer has no accessibility API yet, so the chart only
 // produces the text.
 func (c *Chart) TextSummary() string {
 	if !c.arcOnly() {
-		return ""
+		return c.generalFlowSummary()
 	}
 	secs, total := c.arcSectors()
 	if len(secs) == 0 {

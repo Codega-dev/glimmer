@@ -1,0 +1,254 @@
+[
+  {
+    "name": "empty",
+    "src": "",
+    "ok": false,
+    "bom": "",
+    "block": "",
+    "gap": "",
+    "body": ""
+  },
+  {
+    "name": "no front matter",
+    "src": "# Title\n\nbody\n",
+    "ok": false,
+    "bom": "",
+    "block": "",
+    "gap": "",
+    "body": "# Title\n\nbody\n"
+  },
+  {
+    "name": "simple",
+    "src": "---\ntitle: A\n---\nbody\n",
+    "ok": true,
+    "bom": "",
+    "block": "---\ntitle: A\n---\n",
+    "gap": "",
+    "body": "body\n"
+  },
+  {
+    "name": "gap one blank",
+    "src": "---\ntitle: A\n---\n\nbody\n",
+    "ok": true,
+    "bom": "",
+    "block": "---\ntitle: A\n---\n",
+    "gap": "\n",
+    "body": "body\n"
+  },
+  {
+    "name": "gap several blanks incl whitespace",
+    "src": "---\ntitle: A\n---\n\n  \n\t\nbody\n",
+    "ok": true,
+    "bom": "",
+    "block": "---\ntitle: A\n---\n",
+    "gap": "\n  \n\t\n",
+    "body": "body\n"
+  },
+  {
+    "name": "gap at eof",
+    "src": "---\ntitle: A\n---\n\n\n",
+    "ok": true,
+    "bom": "",
+    "block": "---\ntitle: A\n---\n",
+    "gap": "\n\n",
+    "body": ""
+  },
+  {
+    "name": "closer at eof without newline",
+    "src": "---\ntitle: A\n---",
+    "ok": true,
+    "bom": "",
+    "block": "---\ntitle: A\n---",
+    "gap": "",
+    "body": ""
+  },
+  {
+    "name": "empty block",
+    "src": "---\n---\nbody",
+    "ok": true,
+    "bom": "",
+    "block": "---\n---\n",
+    "gap": "",
+    "body": "body"
+  },
+  {
+    "name": "opener only",
+    "src": "---\n",
+    "ok": false,
+    "bom": "",
+    "block": "",
+    "gap": "",
+    "body": "---\n"
+  },
+  {
+    "name": "opener only no newline",
+    "src": "---",
+    "ok": false,
+    "bom": "",
+    "block": "",
+    "gap": "",
+    "body": "---"
+  },
+  {
+    "name": "unclosed",
+    "src": "---\ntitle: A\nbody\n",
+    "ok": false,
+    "bom": "",
+    "block": "",
+    "gap": "",
+    "body": "---\ntitle: A\nbody\n"
+  },
+  {
+    "name": "bom",
+    "src": "﻿---\ntitle: A\n---\nbody\n",
+    "ok": true,
+    "bom": "﻿",
+    "block": "---\ntitle: A\n---\n",
+    "gap": "",
+    "body": "body\n"
+  },
+  {
+    "name": "bom without block",
+    "src": "﻿# hi\n",
+    "ok": false,
+    "bom": "﻿",
+    "block": "",
+    "gap": "",
+    "body": "# hi\n"
+  },
+  {
+    "name": "bom only",
+    "src": "﻿",
+    "ok": false,
+    "bom": "﻿",
+    "block": "",
+    "gap": "",
+    "body": ""
+  },
+  {
+    "name": "bom unclosed",
+    "src": "﻿---\ntitle: A\n",
+    "ok": false,
+    "bom": "﻿",
+    "block": "",
+    "gap": "",
+    "body": "---\ntitle: A\n"
+  },
+  {
+    "name": "crlf",
+    "src": "---\r\ntitle: A\r\n---\r\n\r\nbody\r\n",
+    "ok": true,
+    "bom": "",
+    "block": "---\r\ntitle: A\r\n---\r\n",
+    "gap": "\r\n",
+    "body": "body\r\n"
+  },
+  {
+    "name": "crlf closer at eof",
+    "src": "---\r\ntitle: A\r\n---\r",
+    "ok": true,
+    "bom": "",
+    "block": "---\r\ntitle: A\r\n---\r",
+    "gap": "",
+    "body": ""
+  },
+  {
+    "name": "mixed endings",
+    "src": "---\r\ntitle: A\n---\r\nbody\n",
+    "ok": true,
+    "bom": "",
+    "block": "---\r\ntitle: A\n---\r\n",
+    "gap": "",
+    "body": "body\n"
+  },
+  {
+    "name": "opener with trailing space",
+    "src": "--- \ntitle: A\n---\nbody\n",
+    "ok": false,
+    "bom": "",
+    "block": "",
+    "gap": "",
+    "body": "--- \ntitle: A\n---\nbody\n"
+  },
+  {
+    "name": "closer with trailing space is not a closer",
+    "src": "---\ntitle: A\n--- \nbody\n---\nrest\n",
+    "ok": true,
+    "bom": "",
+    "block": "---\ntitle: A\n--- \nbody\n---\n",
+    "gap": "",
+    "body": "rest\n"
+  },
+  {
+    "name": "four dashes",
+    "src": "----\ntitle: A\n----\n",
+    "ok": false,
+    "bom": "",
+    "block": "",
+    "gap": "",
+    "body": "----\ntitle: A\n----\n"
+  },
+  {
+    "name": "leading blank line",
+    "src": "\n---\ntitle: A\n---\nbody\n",
+    "ok": false,
+    "bom": "",
+    "block": "",
+    "gap": "",
+    "body": "\n---\ntitle: A\n---\nbody\n"
+  },
+  {
+    "name": "leading space",
+    "src": " ---\ntitle: A\n---\nbody\n",
+    "ok": false,
+    "bom": "",
+    "block": "",
+    "gap": "",
+    "body": " ---\ntitle: A\n---\nbody\n"
+  },
+  {
+    "name": "body starts with a rule",
+    "src": "---\ntitle: A\n---\n---\nbody\n",
+    "ok": true,
+    "bom": "",
+    "block": "---\ntitle: A\n---\n",
+    "gap": "",
+    "body": "---\nbody\n"
+  },
+  {
+    "name": "later rule is body",
+    "src": "---\na: 1\n---\ntext\n\n---\n\nmore\n",
+    "ok": true,
+    "bom": "",
+    "block": "---\na: 1\n---\n",
+    "gap": "",
+    "body": "text\n\n---\n\nmore\n"
+  },
+  {
+    "name": "first closer wins",
+    "src": "---\na: 1\n---\nb: 2\n---\n",
+    "ok": true,
+    "bom": "",
+    "block": "---\na: 1\n---\n",
+    "gap": "",
+    "body": "b: 2\n---\n"
+  },
+  {
+    "name": "comments and blanks inside",
+    "src": "---\n# note\n\na: 1\n\n---\nbody\n",
+    "ok": true,
+    "bom": "",
+    "block": "---\n# note\n\na: 1\n\n---\n",
+    "gap": "",
+    "body": "body\n"
+  },
+  {
+    "name": "lone CR opener",
+    "src": "---\r\n---\r\nx",
+    "ok": true,
+    "bom": "",
+    "block": "---\r\n---\r\n",
+    "gap": "",
+    "body": "x"
+  }
+]

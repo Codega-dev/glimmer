@@ -1,0 +1,46 @@
+{
+ "ok": true,
+ "type": "xychart",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "orientation": "vertical",
+ "xAxis": {
+  "type": "linear",
+  "title": "xAxisName",
+  "min": 1,
+  "max": 2
+ },
+ "yAxis": {
+  "type": "linear",
+  "title": "yAxisName",
+  "min": 10,
+  "max": 20
+ },
+ "plots": [
+  {
+   "type": "line",
+   "title": "My Line",
+   "data": [
+    [
+     "1",
+     10
+    ],
+    [
+     "2",
+     20
+    ]
+   ],
+   "pointLabels": [
+    "A",
+    "B"
+   ]
+  }
+ ],
+ "config": {
+  "showDataLabel": false,
+  "showDataLabelOutsideBar": false,
+  "showLegend": true,
+  "showTitle": true
+ }
+}

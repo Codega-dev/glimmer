@@ -104,6 +104,9 @@ func (h *EditorHistory) appendGroup(author string, group undoGroup) {
 // nil. Matches the inverses pushed for consecutive OpInsertText runs typed
 // at the caret.
 func coalesceTypingRun(prev, next Op) Op {
+	if merged := coalesceMetaRun(prev, next); merged != nil {
+		return merged
+	}
 	a, ok := prev.(*OpDeleteRange)
 	if !ok {
 		return nil

@@ -1,0 +1,151 @@
+{
+ "ok": true,
+ "type": "mindmap",
+ "root": {
+  "id": "root",
+  "descr": "mindmap",
+  "type": 3,
+  "icon": null,
+  "class": null,
+  "level": 0,
+  "children": [
+   {
+    "id": "Origins",
+    "descr": "Origins",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": [
+     {
+      "id": "Long history",
+      "descr": "Long history",
+      "type": 0,
+      "icon": "fa fa-book",
+      "class": null,
+      "level": 4,
+      "children": []
+     },
+     {
+      "id": "Popularisation",
+      "descr": "Popularisation",
+      "type": 0,
+      "icon": null,
+      "class": null,
+      "level": 4,
+      "children": [
+       {
+        "id": "British popular psychology author Tony Buzan",
+        "descr": "British popular psychology author Tony Buzan",
+        "type": 0,
+        "icon": null,
+        "class": null,
+        "level": 6,
+        "children": []
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Research",
+    "descr": "Research",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": [
+     {
+      "id": "On effectiveness<br>and features",
+      "descr": "On effectiveness<br>and features",
+      "type": 0,
+      "icon": null,
+      "class": null,
+      "level": 4,
+      "children": []
+     },
+     {
+      "id": "On Automatic creation",
+      "descr": "On Automatic creation",
+      "type": 0,
+      "icon": null,
+      "class": null,
+      "level": 4,
+      "children": [
+       {
+        "id": "Uses",
+        "descr": "Uses",
+        "type": 0,
+        "icon": null,
+        "class": null,
+        "level": 6,
+        "children": [
+         {
+          "id": "Creative techniques",
+          "descr": "Creative techniques",
+          "type": 0,
+          "icon": null,
+          "class": null,
+          "level": 10,
+          "children": []
+         },
+         {
+          "id": "Strategic planning",
+          "descr": "Strategic planning",
+          "type": 0,
+          "icon": null,
+          "class": null,
+          "level": 10,
+          "children": []
+         },
+         {
+          "id": "Argument mapping",
+          "descr": "Argument mapping",
+          "type": 0,
+          "icon": null,
+          "class": null,
+          "level": 10,
+          "children": []
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Tools",
+    "descr": "Tools",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": [
+     {
+      "id": "Pen and paper",
+      "descr": "Pen and paper",
+      "type": 0,
+      "icon": null,
+      "class": null,
+      "level": 4,
+      "children": []
+     },
+     {
+      "id": "Mermaid",
+      "descr": "Mermaid",
+      "type": 0,
+      "icon": null,
+      "class": null,
+      "level": 4,
+      "children": []
+     }
+    ]
+   }
+  ]
+ },
+ "config": {
+  "colorBy": "branch",
+  "padding": 10,
+  "maxNodeWidth": 200
+ }
+}

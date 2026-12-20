@@ -1,0 +1,408 @@
+{
+ "ok": true,
+ "type": "mindmap",
+ "root": {
+  "id": "n0",
+  "descr": "n0",
+  "type": 0,
+  "icon": null,
+  "class": null,
+  "level": 0,
+  "children": [
+   {
+    "id": "n1",
+    "descr": "n1",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": [
+     {
+      "id": "n2",
+      "descr": "n2",
+      "type": 0,
+      "icon": null,
+      "class": null,
+      "level": 4,
+      "children": [
+       {
+        "id": "n3",
+        "descr": "n3",
+        "type": 0,
+        "icon": null,
+        "class": null,
+        "level": 6,
+        "children": [
+         {
+          "id": "n4",
+          "descr": "n4",
+          "type": 0,
+          "icon": null,
+          "class": null,
+          "level": 8,
+          "children": [
+           {
+            "id": "n5",
+            "descr": "n5",
+            "type": 0,
+            "icon": null,
+            "class": null,
+            "level": 10,
+            "children": [
+             {
+              "id": "n6",
+              "descr": "n6",
+              "type": 0,
+              "icon": null,
+              "class": null,
+              "level": 12,
+              "children": [
+               {
+                "id": "n7",
+                "descr": "n7",
+                "type": 0,
+                "icon": null,
+                "class": null,
+                "level": 14,
+                "children": [
+                 {
+                  "id": "n8",
+                  "descr": "n8",
+                  "type": 0,
+                  "icon": null,
+                  "class": null,
+                  "level": 16,
+                  "children": [
+                   {
+                    "id": "n9",
+                    "descr": "n9",
+                    "type": 0,
+                    "icon": null,
+                    "class": null,
+                    "level": 18,
+                    "children": [
+                     {
+                      "id": "n10",
+                      "descr": "n10",
+                      "type": 0,
+                      "icon": null,
+                      "class": null,
+                      "level": 20,
+                      "children": [
+                       {
+                        "id": "n11",
+                        "descr": "n11",
+                        "type": 0,
+                        "icon": null,
+                        "class": null,
+                        "level": 22,
+                        "children": [
+                         {
+                          "id": "n12",
+                          "descr": "n12",
+                          "type": 0,
+                          "icon": null,
+                          "class": null,
+                          "level": 24,
+                          "children": [
+                           {
+                            "id": "n13",
+                            "descr": "n13",
+                            "type": 0,
+                            "icon": null,
+                            "class": null,
+                            "level": 26,
+                            "children": [
+                             {
+                              "id": "n14",
+                              "descr": "n14",
+                              "type": 0,
+                              "icon": null,
+                              "class": null,
+                              "level": 28,
+                              "children": [
+                               {
+                                "id": "n15",
+                                "descr": "n15",
+                                "type": 0,
+                                "icon": null,
+                                "class": null,
+                                "level": 30,
+                                "children": [
+                                 {
+                                  "id": "n16",
+                                  "descr": "n16",
+                                  "type": 0,
+                                  "icon": null,
+                                  "class": null,
+                                  "level": 32,
+                                  "children": [
+                                   {
+                                    "id": "n17",
+                                    "descr": "n17",
+                                    "type": 0,
+                                    "icon": null,
+                                    "class": null,
+                                    "level": 34,
+                                    "children": [
+                                     {
+                                      "id": "n18",
+                                      "descr": "n18",
+                                      "type": 0,
+                                      "icon": null,
+                                      "class": null,
+                                      "level": 36,
+                                      "children": [
+                                       {
+                                        "id": "n19",
+                                        "descr": "n19",
+                                        "type": 0,
+                                        "icon": null,
+                                        "class": null,
+                                        "level": 38,
+                                        "children": [
+                                         {
+                                          "id": "n20",
+                                          "descr": "n20",
+                                          "type": 0,
+                                          "icon": null,
+                                          "class": null,
+                                          "level": 40,
+                                          "children": [
+                                           {
+                                            "id": "n21",
+                                            "descr": "n21",
+                                            "type": 0,
+                                            "icon": null,
+                                            "class": null,
+                                            "level": 42,
+                                            "children": [
+                                             {
+                                              "id": "n22",
+                                              "descr": "n22",
+                                              "type": 0,
+                                              "icon": null,
+                                              "class": null,
+                                              "level": 44,
+                                              "children": [
+                                               {
+                                                "id": "n23",
+                                                "descr": "n23",
+                                                "type": 0,
+                                                "icon": null,
+                                                "class": null,
+                                                "level": 46,
+                                                "children": [
+                                                 {
+                                                  "id": "n24",
+                                                  "descr": "n24",
+                                                  "type": 0,
+                                                  "icon": null,
+                                                  "class": null,
+                                                  "level": 48,
+                                                  "children": [
+                                                   {
+                                                    "id": "n25",
+                                                    "descr": "n25",
+                                                    "type": 0,
+                                                    "icon": null,
+                                                    "class": null,
+                                                    "level": 50,
+                                                    "children": [
+                                                     {
+                                                      "id": "n26",
+                                                      "descr": "n26",
+                                                      "type": 0,
+                                                      "icon": null,
+                                                      "class": null,
+                                                      "level": 52,
+                                                      "children": [
+                                                       {
+                                                        "id": "n27",
+                                                        "descr": "n27",
+                                                        "type": 0,
+                                                        "icon": null,
+                                                        "class": null,
+                                                        "level": 54,
+                                                        "children": [
+                                                         {
+                                                          "id": "n28",
+                                                          "descr": "n28",
+                                                          "type": 0,
+                                                          "icon": null,
+                                                          "class": null,
+                                                          "level": 56,
+                                                          "children": [
+                                                           {
+                                                            "id": "n29",
+                                                            "descr": "n29",
+                                                            "type": 0,
+                                                            "icon": null,
+                                                            "class": null,
+                                                            "level": 58,
+                                                            "children": [
+                                                             {
+                                                              "id": "n30",
+                                                              "descr": "n30",
+                                                              "type": 0,
+                                                              "icon": null,
+                                                              "class": null,
+                                                              "level": 60,
+                                                              "children": [
+                                                               {
+                                                                "id": "n31",
+                                                                "descr": "n31",
+                                                                "type": 0,
+                                                                "icon": null,
+                                                                "class": null,
+                                                                "level": 62,
+                                                                "children": [
+                                                                 {
+                                                                  "id": "n32",
+                                                                  "descr": "n32",
+                                                                  "type": 0,
+                                                                  "icon": null,
+                                                                  "class": null,
+                                                                  "level": 64,
+                                                                  "children": [
+                                                                   {
+                                                                    "id": "n33",
+                                                                    "descr": "n33",
+                                                                    "type": 0,
+                                                                    "icon": null,
+                                                                    "class": null,
+                                                                    "level": 66,
+                                                                    "children": [
+                                                                     {
+                                                                      "id": "n34",
+                                                                      "descr": "n34",
+                                                                      "type": 0,
+                                                                      "icon": null,
+                                                                      "class": null,
+                                                                      "level": 68,
+                                                                      "children": [
+                                                                       {
+                                                                        "id": "n35",
+                                                                        "descr": "n35",
+                                                                        "type": 0,
+                                                                        "icon": null,
+                                                                        "class": null,
+                                                                        "level": 70,
+                                                                        "children": [
+                                                                         {
+                                                                          "id": "n36",
+                                                                          "descr": "n36",
+                                                                          "type": 0,
+                                                                          "icon": null,
+                                                                          "class": null,
+                                                                          "level": 72,
+                                                                          "children": [
+                                                                           {
+                                                                            "id": "n37",
+                                                                            "descr": "n37",
+                                                                            "type": 0,
+                                                                            "icon": null,
+                                                                            "class": null,
+                                                                            "level": 74,
+                                                                            "children": [
+                                                                             {
+                                                                              "id": "n38",
+                                                                              "descr": "n38",
+                                                                              "type": 0,
+                                                                              "icon": null,
+                                                                              "class": null,
+                                                                              "level": 76,
+                                                                              "children": [
+                                                                               {
+                                                                                "id": "n39",
+                                                                                "descr": "n39",
+                                                                                "type": 0,
+                                                                                "icon": null,
+                                                                                "class": null,
+                                                                                "level": 78,
+                                                                                "children": []
+                                                                               }
+                                                                              ]
+                                                                             }
+                                                                            ]
+                                                                           }
+                                                                          ]
+                                                                         }
+                                                                        ]
+                                                                       }
+                                                                      ]
+                                                                     }
+                                                                    ]
+                                                                   }
+                                                                  ]
+                                                                 }
+                                                                ]
+                                                               }
+                                                              ]
+                                                             }
+                                                            ]
+                                                           }
+                                                          ]
+                                                         }
+                                                        ]
+                                                       }
+                                                      ]
+                                                     }
+                                                    ]
+                                                   }
+                                                  ]
+                                                 }
+                                                ]
+                                               }
+                                              ]
+                                             }
+                                            ]
+                                           }
+                                          ]
+                                         }
+                                        ]
+                                       }
+                                      ]
+                                     }
+                                    ]
+                                   }
+                                  ]
+                                 }
+                                ]
+                               }
+                              ]
+                             }
+                            ]
+                           }
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "config": {
+  "colorBy": "branch",
+  "padding": 10,
+  "maxNodeWidth": 200
+ }
+}

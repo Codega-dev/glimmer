@@ -1,0 +1,99 @@
+{
+ "ok": true,
+ "type": "flowchart-v2",
+ "direction": "LR",
+ "accTitle": "",
+ "accDescr": "",
+ "vertices": [
+  {
+   "id": "a",
+   "text": "The **cat**\n  in the hat",
+   "type": "round",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "b",
+   "text": "The **dog** in the hog",
+   "type": "hexagon",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "c",
+   "text": "The **cat**\n  in the hat",
+   "type": "round",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "d",
+   "text": "The dog in the hog",
+   "type": "round",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  }
+ ],
+ "subgraphVertices": [],
+ "edges": [
+  {
+   "start": "a",
+   "end": "b",
+   "text": "1o",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "c",
+   "end": "d",
+   "text": "1o **ipa**",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  }
+ ],
+ "subgraphs": [
+  {
+   "id": "One",
+   "title": "One",
+   "nodes": [
+    "b",
+    "a"
+   ],
+   "dir": null,
+   "classes": []
+  },
+  {
+   "id": "**Two**",
+   "title": "**Two**",
+   "nodes": [
+    "d",
+    "c"
+   ],
+   "dir": null,
+   "classes": []
+  }
+ ],
+ "classes": []
+}

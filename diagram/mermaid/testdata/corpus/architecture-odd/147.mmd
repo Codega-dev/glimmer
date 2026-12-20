@@ -1,0 +1,7 @@
+architecture-beta
+    group g
+    group h
+    service a in g
+    service b in h
+    a{group}:R -- L:b
+    a:B -- T:b{group}

@@ -1,0 +1,78 @@
+{
+ "ok": true,
+ "type": "stateDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "nodes": [
+  {
+   "id": "root_start",
+   "label": "root_start",
+   "description": [],
+   "shape": "stateStart",
+   "isGroup": false,
+   "parentId": null,
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Active",
+   "label": "Active",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": null,
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Idle",
+   "label": "Idle",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": null,
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Active----note-2",
+   "label": "A note",
+   "description": [],
+   "shape": "note",
+   "isGroup": false,
+   "parentId": "Active----parent",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": "right of"
+  }
+ ],
+ "edges": [
+  {
+   "start": "root_start",
+   "end": "Active",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "Active",
+   "end": "Idle",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "Active",
+   "end": "Active----note-2",
+   "label": "",
+   "note": true
+  }
+ ],
+ "classes": []
+}

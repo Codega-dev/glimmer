@@ -1,0 +1,32 @@
+{
+ "ok": true,
+ "type": "gantt",
+ "title": "Adding gantt diagram functionality to mermaid",
+ "accTitle": "",
+ "accDescr": "",
+ "dateFormat": "yyyy-mm-dd",
+ "axisFormat": "",
+ "tickInterval": null,
+ "todayMarker": "",
+ "excludes": [
+  "weekdays",
+  "2019-02-01"
+ ],
+ "includes": [],
+ "weekday": "sunday",
+ "inclusiveEndDates": false,
+ "topAxis": false,
+ "displayMode": "",
+ "sections": [
+  "Line1<br>Line2<br/>Line3</br />Line4<br\t/>Line5"
+ ],
+ "links": [],
+ "tasks": [],
+ "config": {
+  "displayMode": "",
+  "topAxis": false,
+  "numberSectionStyles": 4,
+  "axisFormat": "%Y-%m-%d",
+  "tickInterval": null
+ }
+}

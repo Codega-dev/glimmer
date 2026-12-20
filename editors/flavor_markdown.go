@@ -3,6 +3,9 @@ package editors
 import (
 	"context"
 	"image"
+	"image/color"
+	"math"
+	"slices"
 	"strings"
 
 	"github.com/ricochet2200/glimmer/canvas"
@@ -34,18 +37,48 @@ type MarkdownFlavor struct {
 	// as a placeholder outline.
 	OnLoadImage func(url string) image.Image
 
+	// Links, when non-nil, supplies page suggestions while the user types a
+	// markdown link's destination; nil means no link suggestions.
+	Links LinkSource
+
 	// StrikeCompletedTasks, when true, renders a checked task-list item's
 	// text struck-through and in the disabled-content tone (the Material 3 "done"
 	// treatment). It is a pure render choice: the document model is never
 	// mutated, so a checked item still serializes to `- [x] text` with no
 	// literal `~~`. Off by default.
 	StrikeCompletedTasks bool
+
+	// FrontMatter, when true, makes Parse read a leading ---/+++ metadata
+	// block into the document root's Meta (see MetaOf) and Serialize write it
+	// back, byte for byte, ahead of the body. It is a per-surface switch, off
+	// by default: wiki pages and documents turn it on; chat messages, ticket
+	// bodies and every other markdown surface leave it off, where a leading
+	// "---" block stays ordinary text exactly as before. When on, a leading
+	// thematic break serializes as "***" so it is never re-read as front
+	// matter. GlimmerDocFlavor and DocxFlavor inherit the switch by embedding.
+	FrontMatter bool
+
+	// HardBreaks, when true, reads a markdown hard line break (a backslash or
+	// two spaces at the end of a line) as a break in the paragraph, drawn as
+	// one and written back as a backslash. Off by default: a break becomes a
+	// space, as it always has.
+	HardBreaks bool
+
+	// IconLookup, when non-nil, lets the unknown-icon rule see the host's icon
+	// sets: an image whose address it calls an icon address that no set knows
+	// is an error, with up to three nearest names as fixes. Nil, the default,
+	// turns the rule off, since glimmer itself holds no icon-set registry.
+	// Like the other format rules it runs only where FrontMatter is on.
+	IconLookup IconLookup
 }
 
 // strikesCompletedTasks reports the flavor's completed-task render choice. It
 // backs the strikeCompletedTasksFlavor seam so the editor can read the toggle
 // through the Flavor interface (and GlimmerDocFlavor inherits it by embedding).
 func (f MarkdownFlavor) strikesCompletedTasks() bool { return f.StrikeCompletedTasks }
+
+// readsFrontMatter backs the frontMatterFlavor seam (inherited by embedding).
+func (f MarkdownFlavor) readsFrontMatter() bool { return f.FrontMatter }
 
 func (MarkdownFlavor) Name() string     { return "markdown" }
 func (MarkdownFlavor) Mode() FlavorMode { return ModeProportional }
@@ -137,16 +170,20 @@ func (f MarkdownFlavor) EmbedFactory(kind string, attrs map[string]any) EmbedRen
 func (MarkdownFlavor) Commands() []Command {
 	return []Command{
 		{
-			Label:    "Bold",
-			Icon:     theme.IconFormatBold,
-			Apply:    func(e *Editor) { e.ToggleMark("bold") },
-			IsActive: func(e *Editor) bool { return markActiveAtCaret(e, "bold") },
+			Label:        "Bold",
+			Icon:         theme.IconFormatBold,
+			ShortcutKey:  core.KeyB,
+			ShortcutMods: core.ModPrimary,
+			Apply:        func(e *Editor) { e.ToggleMark("bold") },
+			IsActive:     func(e *Editor) bool { return markActiveAtCaret(e, "bold") },
 		},
 		{
-			Label:    "Italic",
-			Icon:     theme.IconFormatItalic,
-			Apply:    func(e *Editor) { e.ToggleMark("italic") },
-			IsActive: func(e *Editor) bool { return markActiveAtCaret(e, "italic") },
+			Label:        "Italic",
+			Icon:         theme.IconFormatItalic,
+			ShortcutKey:  core.KeyI,
+			ShortcutMods: core.ModPrimary,
+			Apply:        func(e *Editor) { e.ToggleMark("italic") },
+			IsActive:     func(e *Editor) bool { return markActiveAtCaret(e, "italic") },
 		},
 		{
 			Label:    "Underline",
@@ -155,16 +192,20 @@ func (MarkdownFlavor) Commands() []Command {
 			IsActive: func(e *Editor) bool { return markActiveAtCaret(e, "underline") },
 		},
 		{
-			Label:    "Code",
-			Icon:     theme.IconCode,
-			Apply:    func(e *Editor) { e.ToggleMark("code") },
-			IsActive: func(e *Editor) bool { return markActiveAtCaret(e, "code") },
+			Label:        "Code",
+			Icon:         theme.IconCode,
+			ShortcutKey:  core.KeyE,
+			ShortcutMods: core.ModPrimary,
+			Apply:        func(e *Editor) { e.ToggleMark("code") },
+			IsActive:     func(e *Editor) bool { return markActiveAtCaret(e, "code") },
 		},
 		{
-			Label:    "Strike",
-			Icon:     theme.IconStrikethroughS,
-			Apply:    func(e *Editor) { e.ToggleMark("strike") },
-			IsActive: func(e *Editor) bool { return markActiveAtCaret(e, "strike") },
+			Label:        "Strike",
+			Icon:         theme.IconStrikethroughS,
+			ShortcutKey:  core.KeyX,
+			ShortcutMods: core.ModPrimary | core.ModShift,
+			Apply:        func(e *Editor) { e.ToggleMark("strike") },
+			IsActive:     func(e *Editor) bool { return markActiveAtCaret(e, "strike") },
 		},
 		{Separator: true},
 		{
@@ -231,6 +272,15 @@ func (MarkdownFlavor) Commands() []Command {
 			Apply: func(e *Editor) { e.openInsertImageDialog() },
 		},
 		{
+			// An action button, not a toggle: IsActive would join the
+			// marks' toggle rail and read as a mark. Availability is
+			// CanLink on the current selection.
+			Label:     "Link",
+			Icon:      theme.IconLink,
+			Apply:     func(e *Editor) { e.OpenLinkDialog() },
+			IsEnabled: func(e *Editor) bool { return e.CanLink(e.Selection) },
+		},
+		{
 			Label: "Table",
 			Icon:  theme.IconTable,
 			Apply: func(e *Editor) { e.InsertTableBlock() },
@@ -246,8 +296,9 @@ func (MarkdownFlavor) Commands() []Command {
 // conversion instead of deleting; its false return lets the default
 // Backspace run for every other case. Enter runs the Enter triggers
 // documented on OnTextInput, falling through to the default Enter when they
-// do not fire. Strike takes Ctrl+Shift+X: Ctrl+Shift+S is already the host's
-// save-all, so X-for-cross-out avoids the collision.
+// do not fire. Strike takes Primary+Shift+X: Primary+Shift+S is already the
+// host's save-all, so X-for-cross-out avoids the collision. Primary is Cmd
+// on a Mac and Ctrl elsewhere.
 //
 // Tab / Shift+Tab nest / un-nest a list item (the sub-bullet gesture). They
 // return false when the caret isn't in an indentable list item, so the key
@@ -257,10 +308,15 @@ func (MarkdownFlavor) Keymap() Keymap {
 	return Keymap{
 		{Key: core.KeyBackspace, Run: (*Editor).revertArmedShortcut},
 		{Key: core.KeyEnter, Run: (*Editor).applyEnterShortcut},
-		{Key: core.KeyB, Mods: core.ModCtrl, Run: func(e *Editor) bool { e.ToggleMark("bold"); return true }},
-		{Key: core.KeyI, Mods: core.ModCtrl, Run: func(e *Editor) bool { e.ToggleMark("italic"); return true }},
-		{Key: core.KeyE, Mods: core.ModCtrl, Run: func(e *Editor) bool { e.ToggleMark("code"); return true }},
-		{Key: core.KeyX, Mods: core.ModCtrl | core.ModShift, Run: func(e *Editor) bool { e.ToggleMark("strike"); return true }},
+		{Key: core.KeyB, Mods: core.ModPrimary, Run: func(e *Editor) bool { e.ToggleMark("bold"); return true }},
+		{Key: core.KeyI, Mods: core.ModPrimary, Run: func(e *Editor) bool { e.ToggleMark("italic"); return true }},
+		{Key: core.KeyE, Mods: core.ModPrimary, Run: func(e *Editor) bool { e.ToggleMark("code"); return true }},
+		{Key: core.KeyX, Mods: core.ModPrimary | core.ModShift, Run: func(e *Editor) bool { e.ToggleMark("strike"); return true }},
+		// Ctrl+K always opens (or refuses) the link dialog and is always
+		// consumed, so K never types into the document. Cmd+K follows with
+		// the Mac-keys Epic (not yet filed), which lands a Ctrl-or-Cmd
+		// modifier; this binding stays Ctrl-only until then.
+		{Key: core.KeyK, Mods: core.ModCtrl, Run: func(e *Editor) bool { e.OpenLinkDialog(); return true }},
 		{Key: core.KeyTab, Run: (*Editor).indentListItemAtCaret},
 		{Key: core.KeyTab, Mods: core.ModShift, Run: (*Editor).outdentListItemAtCaret},
 	}
@@ -339,7 +395,14 @@ func isCheckboxBlockAtCaret(e *Editor) bool {
 // editor's node tree (including ListNode/CodeBlockNode and the table /
 // image embeds) is produced by the AST mapper.
 func (f MarkdownFlavor) Parse(src string) Node {
+	var meta *Meta
+	if f.FrontMatter {
+		meta, src = ParseFrontMatter(src)
+	}
 	doc := f.parseGoldmark(src)
+	if d, ok := doc.(*DocNode); ok {
+		d.meta = meta
+	}
 	// Color fenced code blocks whose language has a registered highlighter
 	// (Go is built in) so an opened / reloaded document shows syntax colors
 	// without any per-keystroke work.
@@ -409,7 +472,7 @@ func (blockquoteChrome) Paint(layer canvas.Surface, bounds render.Rect) {
 	if col.A == 0 {
 		col = theme.Active().Tokens.OutlineVariant
 	}
-	fillRect(layer, float64(bounds.X), float64(bounds.Y), 3, float64(bounds.H), col)
+	fillRect(layer, float64(bounds.X), float64(bounds.Y), float64(theme.Active().Tokens.Space(0.75)), float64(bounds.H), col)
 }
 
 // newImageEmbed constructs an EmbedNode for a parsed ![alt](url). url
@@ -438,6 +501,83 @@ type imageEmbedRenderer struct {
 
 	img      image.Image
 	resolved bool
+
+	// Set for paper (see readyLeaf and fitNode): the width the author asked for, the box
+	// the picture must stay inside, all in device pixels; zero is no limit.
+	// onPaper also sizes a picture at the UI scale, as text is.
+	onPaper           bool
+	wantW, maxW, maxH int
+}
+
+// iconScheme marks an image address that names a glyph of the theme's icon
+// set: ![Menu](icon:menu), optionally with a colour: ![Menu](icon:menu?color=info).
+const iconScheme = "icon:"
+
+// iconName is the glyph an icon address names, "" for any other address and
+// for one the host's loader has a picture for. An optional query
+// (`?color=info`) is not part of the name.
+func (r *imageEmbedRenderer) iconName() string {
+	name, _, ok := r.iconAddress()
+	if !ok {
+		return ""
+	}
+	if r.resolve(); r.img != nil {
+		return ""
+	}
+	return name
+}
+
+// iconAddress splits an icon address into the glyph name and the colour name
+// of its `color=` query ("" when there is none). ok is false for any other
+// address.
+func (r *imageEmbedRenderer) iconAddress() (name, colour string, ok bool) {
+	rest, ok := strings.CutPrefix(r.url, iconScheme)
+	if !ok {
+		return "", "", false
+	}
+	name, query, _ := strings.Cut(rest, "?")
+	for _, pair := range strings.Split(query, "&") {
+		if k, v, found := strings.Cut(pair, "="); found && k == "color" {
+			colour = v
+		}
+	}
+	return name, colour, true
+}
+
+// iconColor is the colour an icon is drawn in: the theme's tone of the colour
+// its address names (`primary`, `info`, `success`, `warning`, `error`, or a
+// categorical palette name in any case), moved toward the text colour only as
+// far as it takes to stay readable on the page, so it holds up on paper. An
+// absent or unknown name — a raw colour value included — gives the text colour.
+func iconColor(th *theme.Theme, colour string) color.RGBA {
+	tok := th.Tokens
+	var c color.RGBA
+	switch name := strings.ToLower(colour); name {
+	case "primary":
+		c = tok.Primary
+	case "info":
+		c = tok.Info
+	case "success":
+		c = tok.Success
+	case "warning":
+		c = tok.Warning
+	case "error":
+		c = tok.Error
+	default:
+		slot := slices.IndexFunc(theme.CategoricalNames[:], func(n string) bool { return strings.ToLower(n) == name })
+		if name == "" || slot < 0 {
+			return tok.OnSurface
+		}
+		return th.CategoricalTone(slot).Strong
+	}
+	return render.TowardContrast(c, tok.OnSurface, render.MarkContrastMin, tok.Surface)
+}
+
+// iconEdge is an icon's box beside document text: the paragraph's em with a
+// little air, so a line holding one keeps its height.
+func iconEdge() int {
+	const overEm = 1.2
+	return int(math.Round(render.BaseEm() * editorDocScale() * overEm))
 }
 
 func (r *imageEmbedRenderer) Kind() string { return "image" }
@@ -453,6 +593,9 @@ func (r *imageEmbedRenderer) resolve() {
 }
 
 func (r *imageEmbedRenderer) Measure() render.Size {
+	if r.iconName() != "" {
+		return render.Size{W: iconEdge(), H: iconEdge()}
+	}
 	r.resolve()
 	if r.img == nil {
 		// Placeholder slot — square, one row tall by default so layout
@@ -460,10 +603,32 @@ func (r *imageEmbedRenderer) Measure() render.Size {
 		return render.Size{W: render.BasicTextHeight * 2, H: render.BasicTextHeight * 2}
 	}
 	b := r.img.Bounds()
-	return render.Size{W: b.Dx(), H: b.Dy()}
+	if !r.onPaper {
+		return render.Size{W: b.Dx(), H: b.Dy()}
+	}
+	w := float64(r.wantW)
+	if w <= 0 {
+		w = float64(b.Dx()) * render.UIScale()
+	}
+	if r.maxW > 0 {
+		w = min(w, float64(r.maxW))
+	}
+	if r.maxH > 0 {
+		w = min(w, float64(r.maxH)*float64(b.Dx())/float64(max(1, b.Dy())))
+	}
+	return render.Size{W: max(1, int(w)), H: max(1, int(w*float64(b.Dy())/float64(max(1, b.Dx()))))}
 }
 
 func (r *imageEmbedRenderer) Paint(layer canvas.Surface, origin render.Point) {
+	if name := r.iconName(); name != "" {
+		// The glyph is a mask at twice its box, so paper shows a clean edge.
+		edge := iconEdge()
+		_, colour, _ := r.iconAddress()
+		if img := theme.Active().ResolveIcon(name, 2*edge); img != nil {
+			layer.DrawImageRectTinted(img, image.Rect(origin.X, origin.Y, origin.X+edge, origin.Y+edge), iconColor(theme.Active(), colour))
+		}
+		return
+	}
 	r.resolve()
 	if r.img == nil {
 		sz := r.Measure()
@@ -474,8 +639,8 @@ func (r *imageEmbedRenderer) Paint(layer canvas.Surface, origin render.Point) {
 		fillRect(layer, float64(origin.X+sz.W-1), float64(origin.Y), 1, float64(sz.H), col)
 		return
 	}
-	b := r.img.Bounds()
-	layer.DrawImageRect(r.img, image.Rect(origin.X, origin.Y, origin.X+b.Dx(), origin.Y+b.Dy()))
+	sz := r.Measure()
+	layer.DrawImageRect(r.img, image.Rect(origin.X, origin.Y, origin.X+sz.W, origin.Y+sz.H))
 }
 
 // Serialize renders the document tree back to CommonMark + GFM markdown
@@ -483,14 +648,25 @@ func (r *imageEmbedRenderer) Paint(layer canvas.Surface, origin render.Point) {
 // blank line (CommonMark paragraph separation) so the output re-parses
 // to the same tree, and the nested model (ListNode, CodeBlockNode,
 // nested blockquotes) round-trips.
-func (MarkdownFlavor) Serialize(root Node) string {
-	return serializeGLFM(root)
+//
+// With FrontMatter on, the root's Meta block (delimiters, text and gap) is
+// written first, unchanged, then the body. Without it, the body only.
+func (f MarkdownFlavor) Serialize(root Node) string {
+	if !f.FrontMatter {
+		return serializeGLFM(root)
+	}
+	meta := MetaOf(root)
+	body := serializeGLFMLead(root, meta == nil)
+	return meta.Block() + body
 }
 
 // Validate produces diagnostics for common markdown problems. Reports
 // unmatched emphasis markers (**, *, _, `), trailing whitespace, and
-// lines that mix bullet styles (an info hint, not a hard error).
-func (MarkdownFlavor) Validate(ctx context.Context, root Node) []Diagnostic {
+// lines that mix bullet styles (an info hint, not a hard error). With
+// FrontMatter on it also runs the format rules (see formatRuleDiagnostics):
+// hidden HTML, a paragraph-ending backslash and, when IconLookup is set, an
+// unknown icon address.
+func (f MarkdownFlavor) Validate(ctx context.Context, root Node) []Diagnostic {
 	_ = ctx
 	var out []Diagnostic
 	// Unmatched-emphasis check operates on the serialized source so it
@@ -543,6 +719,9 @@ func (MarkdownFlavor) Validate(ctx context.Context, root Node) []Diagnostic {
 				})
 			}
 		}
+	}
+	if f.FrontMatter {
+		out = append(out, f.formatRuleDiagnostics(root)...)
 	}
 	return out
 }

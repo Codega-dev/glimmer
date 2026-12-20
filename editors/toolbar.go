@@ -211,8 +211,10 @@ func (t *EditorToolbar) Refresh() {
 	}
 	if t.Editor.OnSave != nil {
 		cmds = append(cmds, Command{
-			Label: "Save",
-			Icon:  theme.IconSave,
+			Label:        "Save",
+			Icon:         theme.IconSave,
+			ShortcutKey:  core.KeyS,
+			ShortcutMods: core.ModPrimary,
 			Apply: func(e *Editor) {
 				if e.OnSave != nil && e.IsDirty() {
 					e.OnSave(e.Path, e.Source())
@@ -223,16 +225,20 @@ func (t *EditorToolbar) Refresh() {
 	}
 	cmds = append(cmds,
 		Command{
-			Label:     "Undo",
-			Icon:      theme.IconUndo,
-			Apply:     func(e *Editor) { e.Undo() },
-			IsEnabled: func(e *Editor) bool { return e.History != nil && e.History.CanUndo(e.Author) },
+			Label:        "Undo",
+			Icon:         theme.IconUndo,
+			ShortcutKey:  core.KeyZ,
+			ShortcutMods: core.ModPrimary,
+			Apply:        func(e *Editor) { e.Undo() },
+			IsEnabled:    func(e *Editor) bool { return e.History != nil && e.History.CanUndo(e.Author) },
 		},
 		Command{
-			Label:     "Redo",
-			Icon:      theme.IconRedo,
-			Apply:     func(e *Editor) { e.Redo() },
-			IsEnabled: func(e *Editor) bool { return e.History != nil && e.History.CanRedo(e.Author) },
+			Label:        "Redo",
+			Icon:         theme.IconRedo,
+			ShortcutKey:  core.KeyY,
+			ShortcutMods: core.ModPrimary,
+			Apply:        func(e *Editor) { e.Redo() },
+			IsEnabled:    func(e *Editor) bool { return e.History != nil && e.History.CanRedo(e.Author) },
 		},
 	)
 	cmds = append(cmds, Command{Separator: true}) // history | flavor
@@ -423,6 +429,7 @@ func (t *EditorToolbar) buildRailButton(rail *inputs.ButtonGroup, cmd Command) *
 		b.SubscribeClicked(func() {
 			t.openMenu(b, menu)
 		})
+		b.SetTooltip(cmd.Label)
 		return b
 	}
 	label := ""
@@ -440,6 +447,11 @@ func (t *EditorToolbar) buildRailButton(rail *inputs.ButtonGroup, cmd Command) *
 	applyToolbarFill(b)
 	b.SetFixedSize(s.ButtonSize, s.ButtonSize) // explicit slot size wins over icon auto-sizing
 	b.SubscribeClicked(apply)
+	tooltip := cmd.Label
+	if cmd.ShortcutKey != core.KeyNone {
+		tooltip = cmd.Label + " (" + core.ChordText(cmd.ShortcutKey, cmd.ShortcutMods) + ")"
+	}
+	b.SetTooltip(tooltip)
 	return b
 }
 

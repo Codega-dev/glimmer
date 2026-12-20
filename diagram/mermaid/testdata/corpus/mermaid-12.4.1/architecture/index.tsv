@@ -1,0 +1,89 @@
+001.mmd	docs architecture.md:15 (mermaid-example)
+002.mmd	docs architecture.md:154 (mermaid-example)
+003.mmd	docs architecture.md:169 (mermaid-example)
+004.mmd	docs architecture.md:189 (mermaid-example)
+005.mmd	docs architecture.md:236 (mermaid-example)
+006.mmd	docs architecture.md:328 (mermaid-example)
+007.mmd	spec architecture.spec.ts:16
+008.mmd	spec architecture.spec.ts:21
+009.mmd	spec architecture.spec.ts:30
+010.mmd	spec architecture.spec.ts:36
+011.mmd	spec architecture.spec.ts:44
+012.mmd	spec architecture.spec.ts:54
+013.mmd	spec architecture.spec.ts:118
+014.mmd	spec architecture.spec.ts:199
+015.mmd	spec architecture.spec.ts:209
+016.mmd	spec architecture.spec.ts:219
+017.mmd	spec architecture.spec.ts:234
+018.mmd	spec architecture.spec.ts:245
+019.mmd	spec architecture.spec.ts:259
+020.mmd	spec architecture.spec.ts:271
+021.mmd	spec architecture.spec.ts:279
+022.mmd	spec architecture.spec.ts:298
+023.mmd	spec architecture.spec.ts:314 [align]
+024.mmd	spec architecture.spec.ts:314 [row]
+025.mmd	spec architecture.spec.ts:314 [column]
+026.mmd	spec architecture.spec.ts:358
+027.mmd	spec svgDraw.spec.ts:16
+028.mmd	parser architecture.test.ts:10
+029.mmd	parser architecture.test.ts:11
+030.mmd	parser architecture.test.ts:12
+031.mmd	parser architecture.test.ts:24
+032.mmd	parser architecture.test.ts:25
+033.mmd	parser architecture.test.ts:26
+034.mmd	parser architecture.test.ts:27
+035.mmd	parser architecture.test.ts:40
+036.mmd	parser architecture.test.ts:42
+037.mmd	parser architecture.test.ts:55
+038.mmd	parser architecture.test.ts:71
+039.mmd	parser architecture.test.ts:91
+040.mmd	parser architecture.test.ts:104
+041.mmd	parser architecture.test.ts:117
+042.mmd	parser architecture.test.ts:130
+043.mmd	parser architecture.test.ts:142
+044.mmd	parser architecture.test.ts:155
+045.mmd	parser architecture.test.ts:179 [采集器]
+046.mmd	parser architecture.test.ts:179 [Hello 世界]
+047.mmd	parser architecture.test.ts:179 [Сервер]
+048.mmd	parser architecture.test.ts:179 [Café]
+049.mmd	parser architecture.test.ts:179 [Structure + Src]
+050.mmd	parser architecture.test.ts:179 [Multi-Agent]
+051.mmd	parser architecture.test.ts:179 [A, B, C]
+052.mmd	parser architecture.test.ts:179 [TCP/IP: v6]
+053.mmd	parser architecture.test.ts:192
+054.mmd	e2e diagrams/architecture/nightly-check/should-align-siblings-in-a-row-when-their-edges-feed-a-common-downstream-node.mmd
+055.mmd	e2e diagrams/architecture/nightly-check/should-render-a-grid-via-combined-row-column-alignments.mmd
+056.mmd	e2e diagrams/architecture/nightly-check/should-render-a-simple-architecture-diagram-with-titleandaccessibilities.mmd
+057.mmd	e2e diagrams/architecture/nightly-check/should-render-an-architecture-diagram-with-directional-arrows.mmd
+058.mmd	e2e diagrams/architecture/nightly-check/should-render-an-architecture-diagram-with-simple-junction-edges.mmd
+059.mmd	e2e diagrams/architecture/nightly-check/should-render-an-architecture-diagram-with-the-fallback-icon.mmd
+060.mmd	e2e diagrams/architecture/nightly-check/should-render-edges-at-correct-length.mmd
+061.mmd	e2e diagrams/architecture/nightly-check/should-stack-three-same-port-databases-in-a-column-without-overlap.mmd
+062.mmd	e2e diagrams/architecture/pr-check/should-render-a-deterministic-layout-for-a-complex-deeply-nested-diagram.mmd
+063.mmd	e2e diagrams/architecture/pr-check/should-render-a-deterministic-layout-with-an-explicit-seed-override.mmd
+064.mmd	e2e diagrams/architecture/pr-check/should-render-a-simple-architecture-diagram-with-groups.mmd
+065.mmd	e2e diagrams/architecture/pr-check/should-render-an-architecture-diagram-with-a-reasonable-height.mmd
+066.mmd	e2e diagrams/architecture/pr-check/should-render-an-architecture-diagram-with-complex-junction-edges.mmd
+067.mmd	e2e diagrams/architecture/pr-check/should-render-an-architecture-diagram-with-edge-labels.mmd
+068.mmd	e2e diagrams/architecture/pr-check/should-render-an-architecture-diagram-with-group-edges.mmd
+069.mmd	e2e diagrams/architecture/pr-check/should-render-an-architecture-diagram-with-groups-within-groups.mmd
+070.mmd	e2e diagrams/architecture/pr-check/should-render-an-architecture-diagram-with-split-directioning.mmd
+071.mmd	e2e diagrams/architecture/pr-check/should-render-with-randomize-true-without-errors.mmd
+072.mmd	e2e diagrams/architecture/visual-check/should-render-a-linear-chain-with-an-increased-idealedgelengthmultiplier.mmd
+073.mmd	e2e diagrams/architecture/visual-check/should-render-a-linear-chain-with-default-fcose-knobs.mmd
+074.mmd	demo architecture.html #1
+075.mmd	demo architecture.html #2
+076.mmd	demo architecture.html #3
+077.mmd	demo architecture.html #4
+078.mmd	demo architecture.html #5
+079.mmd	demo architecture.html #6
+080.mmd	demo architecture.html #7
+081.mmd	demo architecture.html #8
+082.mmd	demo architecture.html #9
+083.mmd	demo architecture.html #10
+084.mmd	demo architecture.html #11
+085.mmd	demo architecture-randomize.html #1
+086.mmd	demo architecture-randomize.html #2
+087.mmd	examples architecture.ts #1
+088.mmd	examples architecture.ts #2
+089.mmd	examples architecture.ts #3

@@ -1,0 +1,59 @@
+{
+ "ok": true,
+ "type": "er",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "entities": [
+  {
+   "name": "BOOK",
+   "alias": "",
+   "attributes": [
+    {
+     "type": "int",
+     "name": "fk_title",
+     "keys": [
+      "FK"
+     ],
+     "comment": ""
+    },
+    {
+     "type": "string",
+     "name": "pk_author",
+     "keys": [
+      "PK"
+     ],
+     "comment": ""
+    },
+    {
+     "type": "string",
+     "name": "uk_address",
+     "keys": [
+      "UK"
+     ],
+     "comment": ""
+    },
+    {
+     "type": "float",
+     "name": "pk_price",
+     "keys": [
+      "PK"
+     ],
+     "comment": "comment"
+    }
+   ],
+   "classes": [],
+   "styles": []
+  }
+ ],
+ "relationships": [],
+ "subgraphs": [],
+ "nodes": [
+  {
+   "name": "BOOK",
+   "isGroup": false,
+   "parentId": null
+  }
+ ],
+ "classes": []
+}

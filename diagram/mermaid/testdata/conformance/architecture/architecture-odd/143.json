@@ -1,0 +1,445 @@
+{
+ "ok": true,
+ "type": "architecture",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "groups": [],
+ "services": [
+  {
+   "id": "n0",
+   "icon": null,
+   "iconText": null,
+   "title": null,
+   "in": null
+  },
+  {
+   "id": "n1",
+   "icon": null,
+   "iconText": null,
+   "title": null,
+   "in": null
+  },
+  {
+   "id": "n2",
+   "icon": null,
+   "iconText": null,
+   "title": null,
+   "in": null
+  },
+  {
+   "id": "n3",
+   "icon": null,
+   "iconText": null,
+   "title": null,
+   "in": null
+  },
+  {
+   "id": "n4",
+   "icon": null,
+   "iconText": null,
+   "title": null,
+   "in": null
+  },
+  {
+   "id": "n5",
+   "icon": null,
+   "iconText": null,
+   "title": null,
+   "in": null
+  },
+  {
+   "id": "n6",
+   "icon": null,
+   "iconText": null,
+   "title": null,
+   "in": null
+  },
+  {
+   "id": "n7",
+   "icon": null,
+   "iconText": null,
+   "title": null,
+   "in": null
+  },
+  {
+   "id": "n8",
+   "icon": null,
+   "iconText": null,
+   "title": null,
+   "in": null
+  },
+  {
+   "id": "n9",
+   "icon": null,
+   "iconText": null,
+   "title": null,
+   "in": null
+  },
+  {
+   "id": "n10",
+   "icon": null,
+   "iconText": null,
+   "title": null,
+   "in": null
+  },
+  {
+   "id": "n11",
+   "icon": null,
+   "iconText": null,
+   "title": null,
+   "in": null
+  }
+ ],
+ "junctions": [],
+ "edges": [
+  {
+   "lhsId": "n0",
+   "lhsDir": "R",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "n1",
+   "rhsDir": "L",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "n1",
+   "lhsDir": "R",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "n2",
+   "rhsDir": "L",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "n2",
+   "lhsDir": "R",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "n3",
+   "rhsDir": "L",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "n3",
+   "lhsDir": "R",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "n4",
+   "rhsDir": "L",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "n4",
+   "lhsDir": "R",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "n5",
+   "rhsDir": "L",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "n5",
+   "lhsDir": "R",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "n6",
+   "rhsDir": "L",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "n6",
+   "lhsDir": "R",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "n7",
+   "rhsDir": "L",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "n7",
+   "lhsDir": "R",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "n8",
+   "rhsDir": "L",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "n8",
+   "lhsDir": "R",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "n9",
+   "rhsDir": "L",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "n9",
+   "lhsDir": "R",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "n10",
+   "rhsDir": "L",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "n10",
+   "lhsDir": "R",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "n11",
+   "rhsDir": "L",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  }
+ ],
+ "hints": [],
+ "adj": [
+  [
+   "n0",
+   [
+    [
+     "RL",
+     "n1"
+    ]
+   ]
+  ],
+  [
+   "n1",
+   [
+    [
+     "LR",
+     "n0"
+    ],
+    [
+     "RL",
+     "n2"
+    ]
+   ]
+  ],
+  [
+   "n2",
+   [
+    [
+     "LR",
+     "n1"
+    ],
+    [
+     "RL",
+     "n3"
+    ]
+   ]
+  ],
+  [
+   "n3",
+   [
+    [
+     "LR",
+     "n2"
+    ],
+    [
+     "RL",
+     "n4"
+    ]
+   ]
+  ],
+  [
+   "n4",
+   [
+    [
+     "LR",
+     "n3"
+    ],
+    [
+     "RL",
+     "n5"
+    ]
+   ]
+  ],
+  [
+   "n5",
+   [
+    [
+     "LR",
+     "n4"
+    ],
+    [
+     "RL",
+     "n6"
+    ]
+   ]
+  ],
+  [
+   "n6",
+   [
+    [
+     "LR",
+     "n5"
+    ],
+    [
+     "RL",
+     "n7"
+    ]
+   ]
+  ],
+  [
+   "n7",
+   [
+    [
+     "LR",
+     "n6"
+    ],
+    [
+     "RL",
+     "n8"
+    ]
+   ]
+  ],
+  [
+   "n8",
+   [
+    [
+     "LR",
+     "n7"
+    ],
+    [
+     "RL",
+     "n9"
+    ]
+   ]
+  ],
+  [
+   "n9",
+   [
+    [
+     "LR",
+     "n8"
+    ],
+    [
+     "RL",
+     "n10"
+    ]
+   ]
+  ],
+  [
+   "n10",
+   [
+    [
+     "LR",
+     "n9"
+    ],
+    [
+     "RL",
+     "n11"
+    ]
+   ]
+  ],
+  [
+   "n11",
+   [
+    [
+     "LR",
+     "n10"
+    ]
+   ]
+  ]
+ ],
+ "maps": [
+  [
+   [
+    "n0",
+    0,
+    0
+   ],
+   [
+    "n1",
+    1,
+    0
+   ],
+   [
+    "n2",
+    2,
+    0
+   ],
+   [
+    "n3",
+    3,
+    0
+   ],
+   [
+    "n4",
+    4,
+    0
+   ],
+   [
+    "n5",
+    5,
+    0
+   ],
+   [
+    "n6",
+    6,
+    0
+   ],
+   [
+    "n7",
+    7,
+    0
+   ],
+   [
+    "n8",
+    8,
+    0
+   ],
+   [
+    "n9",
+    9,
+    0
+   ],
+   [
+    "n10",
+    10,
+    0
+   ],
+   [
+    "n11",
+    11,
+    0
+   ]
+  ]
+ ],
+ "groupAlignments": [],
+ "config": {
+  "iconSize": 80,
+  "padding": 40,
+  "fontSize": 16,
+  "randomize": false,
+  "nodeSeparation": 75,
+  "idealEdgeLengthMultiplier": 1.5,
+  "edgeElasticity": 0.45,
+  "numIter": 2500,
+  "seed": 1
+ }
+}

@@ -1,0 +1,101 @@
+{
+ "ok": true,
+ "type": "architecture",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "groups": [],
+ "services": [
+  {
+   "id": "s3",
+   "icon": "logos:aws-s3",
+   "iconText": null,
+   "title": "Cloud Store",
+   "in": null
+  },
+  {
+   "id": "ec2",
+   "icon": "logos:aws-ec2",
+   "iconText": null,
+   "title": "Server",
+   "in": null
+  },
+  {
+   "id": "api",
+   "icon": "logos:aws-api-gateway",
+   "iconText": null,
+   "title": "Api Gateway",
+   "in": null
+  },
+  {
+   "id": "fa",
+   "icon": "fa:image",
+   "iconText": null,
+   "title": "Font Awesome Icon",
+   "in": null
+  }
+ ],
+ "junctions": [],
+ "edges": [],
+ "hints": [],
+ "adj": [
+  [
+   "s3",
+   []
+  ],
+  [
+   "ec2",
+   []
+  ],
+  [
+   "api",
+   []
+  ],
+  [
+   "fa",
+   []
+  ]
+ ],
+ "maps": [
+  [
+   [
+    "s3",
+    0,
+    0
+   ]
+  ],
+  [
+   [
+    "ec2",
+    0,
+    0
+   ]
+  ],
+  [
+   [
+    "api",
+    0,
+    0
+   ]
+  ],
+  [
+   [
+    "fa",
+    0,
+    0
+   ]
+  ]
+ ],
+ "groupAlignments": [],
+ "config": {
+  "iconSize": 80,
+  "padding": 40,
+  "fontSize": 16,
+  "randomize": false,
+  "nodeSeparation": 75,
+  "idealEdgeLengthMultiplier": 1.5,
+  "edgeElasticity": 0.45,
+  "numIter": 2500,
+  "seed": 1
+ }
+}

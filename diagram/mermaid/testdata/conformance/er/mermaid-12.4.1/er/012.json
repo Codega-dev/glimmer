@@ -1,0 +1,168 @@
+{
+ "ok": true,
+ "type": "er",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "entities": [
+  {
+   "name": "CAR",
+   "alias": "",
+   "attributes": [
+    {
+     "type": "string",
+     "name": "registrationNumber",
+     "keys": [
+      "PK"
+     ],
+     "comment": ""
+    },
+    {
+     "type": "string",
+     "name": "make",
+     "keys": [],
+     "comment": ""
+    },
+    {
+     "type": "string",
+     "name": "model",
+     "keys": [],
+     "comment": ""
+    },
+    {
+     "type": "string[]",
+     "name": "parts",
+     "keys": [],
+     "comment": ""
+    }
+   ],
+   "classes": [],
+   "styles": []
+  },
+  {
+   "name": "NAMED-DRIVER",
+   "alias": "",
+   "attributes": [
+    {
+     "type": "string",
+     "name": "carRegistrationNumber",
+     "keys": [
+      "PK",
+      "FK"
+     ],
+     "comment": ""
+    },
+    {
+     "type": "string",
+     "name": "driverLicence",
+     "keys": [
+      "PK",
+      "FK"
+     ],
+     "comment": ""
+    }
+   ],
+   "classes": [],
+   "styles": []
+  },
+  {
+   "name": "PERSON",
+   "alias": "",
+   "attributes": [
+    {
+     "type": "string",
+     "name": "driversLicense",
+     "keys": [
+      "PK"
+     ],
+     "comment": "The license #"
+    },
+    {
+     "type": "string(99)",
+     "name": "firstName",
+     "keys": [],
+     "comment": "Only 99 characters are allowed"
+    },
+    {
+     "type": "string",
+     "name": "lastName",
+     "keys": [],
+     "comment": ""
+    },
+    {
+     "type": "string",
+     "name": "phone",
+     "keys": [
+      "UK"
+     ],
+     "comment": ""
+    },
+    {
+     "type": "int",
+     "name": "age",
+     "keys": [],
+     "comment": ""
+    }
+   ],
+   "classes": [],
+   "styles": []
+  },
+  {
+   "name": "MANUFACTURER",
+   "alias": "",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  }
+ ],
+ "relationships": [
+  {
+   "a": "CAR",
+   "role": "allows",
+   "b": "NAMED-DRIVER",
+   "cardA": "ZERO_OR_MORE",
+   "cardB": "ONLY_ONE",
+   "relType": "IDENTIFYING"
+  },
+  {
+   "a": "PERSON",
+   "role": "is",
+   "b": "NAMED-DRIVER",
+   "cardA": "ZERO_OR_MORE",
+   "cardB": "ONLY_ONE",
+   "relType": "IDENTIFYING"
+  },
+  {
+   "a": "MANUFACTURER",
+   "role": "makes",
+   "b": "CAR",
+   "cardA": "ZERO_OR_MORE",
+   "cardB": "ONLY_ONE",
+   "relType": "IDENTIFYING"
+  }
+ ],
+ "subgraphs": [],
+ "nodes": [
+  {
+   "name": "CAR",
+   "isGroup": false,
+   "parentId": null
+  },
+  {
+   "name": "NAMED-DRIVER",
+   "isGroup": false,
+   "parentId": null
+  },
+  {
+   "name": "PERSON",
+   "isGroup": false,
+   "parentId": null
+  },
+  {
+   "name": "MANUFACTURER",
+   "isGroup": false,
+   "parentId": null
+  }
+ ],
+ "classes": []
+}

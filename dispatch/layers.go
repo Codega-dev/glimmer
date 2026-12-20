@@ -23,11 +23,15 @@ type PopupLayer interface {
 
 // OverlayLayer is implemented by the overlay subsystem and plugged into the
 // Dispatcher by mainwindow. The dispatcher calls Draw once per frame after
-// the main tree to paint registered overlays.
+// the main tree to paint registered overlays, and HitTest to route input to
+// hit-testable overlays.
 //
-// **invariant:** none — see individual exported symbols.
+// **invariant:** HitTest returns nil when no registered HitTestable overlay
+// has content under the cursor, allowing the dispatcher to fall through to
+// the next layer.
 type OverlayLayer interface {
 	Draw(s canvas.Surface)
+	HitTest(cursor render.ScreenPoint) core.Widget
 }
 
 // DragLayer is implemented by the dnd subsystem and plugged into the
@@ -89,3 +93,42 @@ func (d *Dispatcher) PopupLayer() PopupLayer { return d.popupLayer }
 // package's helpers resolve their live layer through this getter on the
 // active dispatcher, so the dispatcher is the one place that layer lives.
 func (d *Dispatcher) OverlayLayer() OverlayLayer { return d.overlayLayer }
+
+// overlayIsRegistered reports whether w is a registered overlay, if the
+// attached layer can answer; false otherwise.
+func (d *Dispatcher) overlayIsRegistered(w core.Widget) bool {
+	type ext interface {
+		IsRegistered(core.Widget) bool
+	}
+	if e, ok := d.overlayLayer.(ext); ok {
+		return e.IsRegistered(w)
+	}
+	return false
+}
+
+// overlayHitTestAfter asks the layer for overlays pushed after `after`, if it
+// supports that; otherwise falls back to the full HitTest.
+func (d *Dispatcher) overlayHitTestAfter(cursor render.ScreenPoint, after core.Widget) core.Widget {
+	type ext interface {
+		HitTestAfter(render.ScreenPoint, core.Widget) core.Widget
+	}
+	if e, ok := d.overlayLayer.(ext); ok {
+		return e.HitTestAfter(cursor, after)
+	}
+	return nil
+}
+
+// overlayStopSet snapshots the set of registered HitTestable overlay widgets
+// once, for use as the bubble-stop set during a single dispatch.
+func (d *Dispatcher) overlayStopSet() map[core.Widget]bool {
+	set := map[core.Widget]bool{}
+	type ext interface {
+		HitTestableWidgets() []core.Widget
+	}
+	if e, ok := d.overlayLayer.(ext); ok {
+		for _, w := range e.HitTestableWidgets() {
+			set[w] = true
+		}
+	}
+	return set
+}

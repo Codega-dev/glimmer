@@ -1,0 +1,213 @@
+{
+ "ok": true,
+ "type": "classDiagram",
+ "direction": "LR",
+ "accTitle": "",
+ "accDescr": "",
+ "classes": [
+  {
+   "id": "Vopowiritonowe",
+   "generic": "",
+   "label": "Vopowiritonowe",
+   "text": "Vopowiritonowe",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  },
+  {
+   "id": "Gemepebak",
+   "generic": "",
+   "label": "Gemepebak",
+   "text": "Gemepebak",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  },
+  {
+   "id": "Henabiwahohoni",
+   "generic": "",
+   "label": "Henabiwahohoni",
+   "text": "Henabiwahohoni",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  },
+  {
+   "id": "Minodesabokabu",
+   "generic": "",
+   "label": "Minodesabokabu",
+   "text": "Minodesabokabu",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  },
+  {
+   "id": "Soviwiriheve",
+   "generic": "",
+   "label": "Soviwiriheve",
+   "text": "Soviwiriheve",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  },
+  {
+   "id": "Kuloresos",
+   "generic": "",
+   "label": "Kuloresos",
+   "text": "Kuloresos",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  }
+ ],
+ "relations": [
+  {
+   "id1": "Gemepebak",
+   "id2": "Vopowiritonowe",
+   "title1": "none",
+   "title2": "none",
+   "title": null,
+   "type1": "none",
+   "type2": 3,
+   "line": 1
+  },
+  {
+   "id1": "Henabiwahohoni",
+   "id2": "Vopowiritonowe",
+   "title1": "none",
+   "title2": "none",
+   "title": null,
+   "type1": "none",
+   "type2": 3,
+   "line": 1
+  },
+  {
+   "id1": "Minodesabokabu",
+   "id2": "Vopowiritonowe",
+   "title1": "none",
+   "title2": "none",
+   "title": null,
+   "type1": "none",
+   "type2": 3,
+   "line": 1
+  },
+  {
+   "id1": "Kuloresos",
+   "id2": "Henabiwahohoni",
+   "title1": "none",
+   "title2": "none",
+   "title": null,
+   "type1": "none",
+   "type2": 3,
+   "line": 0
+  },
+  {
+   "id1": "Kuloresos",
+   "id2": "Minodesabokabu",
+   "title1": "none",
+   "title2": "none",
+   "title": null,
+   "type1": "none",
+   "type2": 3,
+   "line": 0
+  },
+  {
+   "id1": "Kuloresos",
+   "id2": "Soviwiriheve",
+   "title1": "none",
+   "title2": "none",
+   "title": null,
+   "type1": "none",
+   "type2": 3,
+   "line": 0
+  },
+  {
+   "id1": "Gemepebak",
+   "id2": "Henabiwahohoni",
+   "title1": "none",
+   "title2": "none",
+   "title": null,
+   "type1": "none",
+   "type2": 3,
+   "line": 0
+  },
+  {
+   "id1": "Gemepebak",
+   "id2": "Minodesabokabu",
+   "title1": "none",
+   "title2": "none",
+   "title": null,
+   "type1": "none",
+   "type2": 3,
+   "line": 0
+  },
+  {
+   "id1": "Gemepebak",
+   "id2": "Soviwiriheve",
+   "title1": "none",
+   "title2": "none",
+   "title": null,
+   "type1": "none",
+   "type2": 3,
+   "line": 0
+  }
+ ],
+ "notes": [],
+ "interfaces": [],
+ "namespaces": [],
+ "classDefs": []
+}

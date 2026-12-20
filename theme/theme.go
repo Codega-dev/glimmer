@@ -410,8 +410,8 @@ type Tokens struct {
 
 	// UITextStyles presets — one TextStyle per UI variant. Indexed by
 	// the UITextStyleVariant constants. Optimized for dialogs, forms, menus,
-	// buttons, notifications, plus the display-size Display and Headline
-	// roles. themes/build.go populates the MUI v2 defaults; a saved theme
+	// buttons, notifications, plus the display-size Display Small and
+	// Headline roles. themes/build.go populates the MUI v2 defaults; a saved theme
 	// written before a role was appended loads with that role zero, which the
 	// builder fills with its default. Consumers override individual variants
 	// by writing into UITextStyles[variant] before calling SetTheme.
@@ -429,8 +429,10 @@ type Tokens struct {
 // buttons, menus, notifications). Inspired by MUI v2 / Material Design 2 which
 // uses a pragmatic, flat hierarchy optimized for interface chrome.
 // Inherit (the zero value) means "no override — use the field's regular UI text rendering."
-// The scale runs Display (big dashboard numbers), Headline (page titles,
-// headline values), Title (dialogs, section headers), then the smaller roles.
+// The scale runs Display Large and Display Medium (hero and section headings
+// on display pages), Display Small (big dashboard numbers), Headline (page
+// titles, headline values), Title (dialogs, section headers), then the smaller
+// roles.
 // Values are persisted in glimmer files and saved themes, so a new role is
 // appended before the count and no existing value ever changes meaning.
 type UITextStyleVariant int
@@ -463,11 +465,11 @@ const (
 	// UITextStylePlaceholder is for input placeholder text (Rem 0.875, dimmed;
 	// FontSize 16 at the default base (≈12 px em)).
 	UITextStylePlaceholder
-	// UITextStyleDisplay is for big dashboard numbers — KPI figures, funnel
-	// and flow counts (Rem 2.0, weight 500; FontSize 36 at the default base
-	// (27 px em)). Appended after Placeholder so every older value keeps its
-	// number: glimmer files and saved themes store these values.
-	UITextStyleDisplay
+	// UITextStyleDisplaySmall is for big dashboard numbers — KPI figures,
+	// funnel and flow counts (Rem 2.0, weight 500; FontSize 36 at the default
+	// base (27 px em)). Appended after Placeholder so every older value keeps
+	// its number: glimmer files and saved themes store these values.
+	UITextStyleDisplaySmall
 	// UITextStyleHeadline is for page titles and headline values — the
 	// date-time picker's headline (Rem 1.5, weight 600; FontSize 27 at the
 	// default base (≈20.25 px em)). Dialogs use Title, not Headline.
@@ -475,8 +477,20 @@ const (
 	// UITextStyleStrong is emphasised text at Body size, such as totals and
 	// the strong part of a line (Rem 0.875, weight 700).
 	UITextStyleStrong
+	// UITextStyleDisplayLarge is for a display page's hero heading (Rem 4.0,
+	// weight 300; FontSize 72 at the default base (54 px em)). Appended after
+	// Strong so every older value keeps its number: glimmer files and saved
+	// themes store these values. Owner decision, 2026-12-17.
+	UITextStyleDisplayLarge
+	// UITextStyleDisplayMedium is for section headings on a display page
+	// (Rem 3.125, weight 300; FontSize 56 at the default base (42 px em)).
+	// Owner decision, 2026-12-17.
+	UITextStyleDisplayMedium
 	uiTextStyleVariantCount
 )
+
+// Deprecated: use UITextStyleDisplaySmall. Kept so code that spells the old name keeps compiling; removed in a later change.
+const UITextStyleDisplay = UITextStyleDisplaySmall
 
 // EditorTextStyleVariant selects a text style for document/editor content
 // (markdown, code, rich text). Uses a document-centric hierarchy (H1-H6) suitable
@@ -515,7 +529,9 @@ type UITextStyleOption struct {
 func UITextStyleVariants() []UITextStyleOption {
 	return []UITextStyleOption{
 		{UITextStyleInherit, "Inherit"},
-		{UITextStyleDisplay, "Display"},
+		{UITextStyleDisplayLarge, "Display Large"},
+		{UITextStyleDisplayMedium, "Display Medium"},
+		{UITextStyleDisplaySmall, "Display Small"},
 		{UITextStyleHeadline, "Headline"},
 		{UITextStyleTitle, "Title"},
 		{UITextStyleSubtitle, "Subtitle"},
@@ -572,8 +588,12 @@ type TextStyle struct {
 	// LineSpacing is the role's line height as a multiple of its natural
 	// (font-metric) line height — the CSS line-height model (1.0 = natural,
 	// 1.5 = roomy). 0 means unset → treated as 1.0. The editor multiplies its
-	// per-line height by this for the role; the Theme page's font card edits it
-	// alongside size / weight. Distinct from inter-block paragraph spacing.
+	// per-line height by this for the role, and a wrapping Label lays its lines
+	// at its role's multiple too: values below 1.0 act as 1.0, a label with an
+	// explicit TextAttr keeps natural spacing, and single-line labels are
+	// unchanged. A Label reads LineSpacing, never LineHeight. The Theme page's
+	// font card edits it alongside size / weight. Distinct from inter-block
+	// paragraph spacing.
 	LineSpacing float64
 	// SpaceBefore / SpaceAfter are the editor's block air (dp) above and below
 	// a block of this role — a body paragraph, a heading (H1–H6), a code block.

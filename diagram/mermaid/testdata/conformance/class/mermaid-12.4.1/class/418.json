@@ -1,0 +1,174 @@
+{
+ "ok": true,
+ "type": "classDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "classes": [
+  {
+   "id": "A1",
+   "generic": "",
+   "label": "A1",
+   "text": "A1",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [
+    {
+     "type": "attribute",
+     "id": "foo : string",
+     "visibility": "+",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "+foo : string",
+     "css": ""
+    }
+   ],
+   "methods": [],
+   "parent": "A",
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  },
+  {
+   "id": "B1",
+   "generic": "",
+   "label": "B1",
+   "text": "B1",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [
+    {
+     "type": "attribute",
+     "id": "foo : bool",
+     "visibility": "+",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "+foo : bool",
+     "css": ""
+    }
+   ],
+   "methods": [],
+   "parent": "B",
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  },
+  {
+   "id": "A2",
+   "generic": "",
+   "label": "A2",
+   "text": "A2",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [
+    {
+     "type": "attribute",
+     "id": "bar : int",
+     "visibility": "+",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "+bar : int",
+     "css": ""
+    }
+   ],
+   "methods": [],
+   "parent": "A",
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  },
+  {
+   "id": "B2",
+   "generic": "",
+   "label": "B2",
+   "text": "B2",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [
+    {
+     "type": "attribute",
+     "id": "bar : float",
+     "visibility": "+",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "+bar : float",
+     "css": ""
+    }
+   ],
+   "methods": [],
+   "parent": "B",
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  }
+ ],
+ "relations": [
+  {
+   "id1": "A1",
+   "id2": "B1",
+   "title1": "none",
+   "title2": "none",
+   "title": null,
+   "type1": "none",
+   "type2": 3,
+   "line": 0
+  },
+  {
+   "id1": "A2",
+   "id2": "B2",
+   "title1": "none",
+   "title2": "none",
+   "title": null,
+   "type1": "none",
+   "type2": 3,
+   "line": 0
+  }
+ ],
+ "notes": [],
+ "interfaces": [],
+ "namespaces": [
+  {
+   "id": "A",
+   "label": "A",
+   "parent": null,
+   "explicit": true,
+   "classes": [
+    "A1",
+    "A2"
+   ],
+   "notes": []
+  },
+  {
+   "id": "B",
+   "label": "B",
+   "parent": null,
+   "explicit": true,
+   "classes": [
+    "B1",
+    "B2"
+   ],
+   "notes": []
+  }
+ ],
+ "classDefs": []
+}

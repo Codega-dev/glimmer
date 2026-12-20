@@ -99,6 +99,19 @@ func clampSpan(leaf Node, a, b, n int) []suggestSpan {
 // returns the range mapped into the post-split tree (splits retire leaf
 // IDs), so callers can re-anchor carets and follow-up edits.
 func (e *Editor) stampSuggestionRange(r Range, kind string) (Position, Position) {
+	return e.stampSuggestionRangeAs(r, kind, e.Author)
+}
+
+// stampSuggestionRangeAs is stampSuggestionRange with the provenance's author
+// named, for a suggestion that someone other than the editing user made (an
+// incoming change). The undo group still belongs to e.Author.
+func (e *Editor) stampSuggestionRangeAs(r Range, kind, by string) (Position, Position) {
+	return e.stampSuggestionRangeWith(r, kind, by, nil)
+}
+
+// stampSuggestionRangeWith is stampSuggestionRangeAs that also sets extra on
+// every run it marks.
+func (e *Editor) stampSuggestionRangeWith(r Range, kind, by string, extra map[string]any) (Position, Position) {
 	start, end := r.Start(e.Doc), r.End(e.Doc)
 	spans := leavesInRange(e.Doc, r)
 	if !e.editable || len(spans) == 0 {
@@ -118,11 +131,15 @@ func (e *Editor) stampSuggestionRange(r Range, kind string) (Position, Position)
 			mappedEnd = Position{NodeID: sp.leaf.NodeID(), Offset: sp.b}
 			continue
 		}
-		midID := e.splitLeafForAttrs(sp.leaf, sp.a, sp.b, map[string]any{
+		over := map[string]any{
 			suggestAttr:   kind,
-			suggestByAttr: e.Author,
+			suggestByAttr: by,
 			suggestAtAttr: now,
-		})
+		}
+		for k, v := range extra {
+			over[k] = v
+		}
+		midID := e.splitLeafForAttrs(sp.leaf, sp.a, sp.b, over)
 		if midID == "" {
 			continue
 		}
@@ -268,6 +285,7 @@ func (e *Editor) clearSuggestAttrsSingle(sp suggestSpan) {
 		suggestAttr:   nil,
 		suggestByAttr: nil,
 		suggestAtAttr: nil,
+		clashAttr:     nil,
 	})
 }
 

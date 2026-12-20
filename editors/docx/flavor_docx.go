@@ -36,6 +36,12 @@ import (
 // materializes live again, so the host always pulls the latest data while
 // Word shows the save-time pixels. Nil renders code alone.
 //
+// Document properties: the document's Meta (see editors.MetaOf) is written
+// to docProps/core.xml and docProps/custom.xml through the export policy and
+// read back from them, so metadata survives a markdown to docx to markdown
+// round trip. The two parts are modeled, never carried; a carried
+// docProps/app.xml is kept and referenced. With no Meta nothing is written.
+//
 // Scope: view-first. Headers, footers, footnotes, and tracked
 // revisions do not round-trip — revisions are accepted (insertions kept,
 // deletions dropped), the rest is dropped with body text kept. Comments
@@ -72,6 +78,20 @@ type DocxFlavor struct {
 	// Panics and unusable images degrade to code alone, never a
 	// failed save.
 	Snapshot func(info, body string) image.Image
+	// MetaSchema is the host's metadata schema. It decides which keys
+	// supply Word's standard properties and which never leave (the export
+	// policy, editors.MetaExport), and which key a read property lands
+	// under. Nil is the default policy: well-known keys standard, every
+	// other key custom.
+	MetaSchema *editors.MetaSchema
+}
+
+// metaSchema returns the host schema, or the empty one.
+func (f DocxFlavor) metaSchema() editors.MetaSchema {
+	if f.MetaSchema == nil {
+		return editors.MetaSchema{}
+	}
+	return *f.MetaSchema
 }
 
 // Name reports "docx" so FlavorKindFromFlavor maps back to FlavorKindDocx.

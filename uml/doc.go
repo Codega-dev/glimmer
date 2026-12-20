@@ -14,12 +14,19 @@
 // primitive used by figma-style boards. Auto-reparent on drag keeps
 // ClassNode.TenantID synchronised with the underlying graph state.
 //
+// A Diagram can also be a read-only figure (SetReadOnly, or the Figure
+// variant): no editing controls, every method shown, sized to its content at
+// the width it is given, with notes, lollipop interfaces and every relation end.
+// A figure's classes follow their Href through SubscribeLinkFollowed.
+//
 // Card is the editable counterpart of the read-only classNodeWidget:
 // it owns a slice of Field rows and broadcasts add/remove/reorder/change
 // events via core.Publisher so consumers (notably a host) can mirror the
 // edits into their own persisted document without holding pointers into
 // the card's internal state.
 //
+// **invariant:** a ReadOnly Diagram never changes its model in response to
+// input: no gesture adds, moves, selects, resizes or removes anything in it.
 // **invariant:** every event a Card publishes carries a copy of the
 // affected field (or a stable index), never a pointer into the card's
 // internal slice — subscribers can rely on the value living past the

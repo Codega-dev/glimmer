@@ -1,0 +1,22 @@
+architecture-beta
+    service g0
+    service g1
+    service g2
+    service g3
+    service g4
+    service g5
+    service g6
+    service g7
+    service g8
+    g0:R -- L:g1
+    g1:R -- L:g2
+    g3:R -- L:g4
+    g4:R -- L:g5
+    g6:R -- L:g7
+    g7:R -- L:g8
+    g0:B -- T:g3
+    g1:B -- T:g4
+    g2:B -- T:g5
+    g3:B -- T:g6
+    g4:B -- T:g7
+    g5:B -- T:g8

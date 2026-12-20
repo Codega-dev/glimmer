@@ -1,0 +1,60 @@
+{
+ "ok": true,
+ "type": "stateDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "nodes": [
+  {
+   "id": "Active",
+   "label": "Active",
+   "description": [],
+   "shape": "roundedWithTitle",
+   "isGroup": true,
+   "parentId": null,
+   "dir": "TB",
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Idle",
+   "label": "Idle",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": "Active",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Inactive",
+   "label": "Inactive",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": null,
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  }
+ ],
+ "edges": [
+  {
+   "start": "Inactive",
+   "end": "Idle",
+   "label": "ACT",
+   "note": false
+  },
+  {
+   "start": "Active",
+   "end": "Active",
+   "label": "LOG",
+   "note": false
+  }
+ ],
+ "classes": []
+}

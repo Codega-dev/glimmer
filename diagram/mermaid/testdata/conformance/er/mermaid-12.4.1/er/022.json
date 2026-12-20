@@ -1,0 +1,101 @@
+{
+ "ok": true,
+ "type": "er",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "entities": [
+  {
+   "name": "CAR",
+   "alias": "",
+   "attributes": [
+    {
+     "type": "string",
+     "name": "registrationNumber",
+     "keys": [],
+     "comment": ""
+    },
+    {
+     "type": "string",
+     "name": "make",
+     "keys": [],
+     "comment": ""
+    },
+    {
+     "type": "string",
+     "name": "model",
+     "keys": [],
+     "comment": ""
+    }
+   ],
+   "classes": [
+    "someclass"
+   ],
+   "styles": []
+  },
+  {
+   "name": "PERSON",
+   "alias": "",
+   "attributes": [
+    {
+     "type": "string",
+     "name": "firstName",
+     "keys": [],
+     "comment": ""
+    },
+    {
+     "type": "string",
+     "name": "lastName",
+     "keys": [],
+     "comment": ""
+    },
+    {
+     "type": "int",
+     "name": "age",
+     "keys": [],
+     "comment": ""
+    }
+   ],
+   "classes": [
+    "someclass"
+   ],
+   "styles": []
+  },
+  {
+   "name": "HOUSE",
+   "alias": "",
+   "attributes": [],
+   "classes": [
+    "someclass"
+   ],
+   "styles": []
+  }
+ ],
+ "relationships": [],
+ "subgraphs": [],
+ "nodes": [
+  {
+   "name": "CAR",
+   "isGroup": false,
+   "parentId": null
+  },
+  {
+   "name": "PERSON",
+   "isGroup": false,
+   "parentId": null
+  },
+  {
+   "name": "HOUSE",
+   "isGroup": false,
+   "parentId": null
+  }
+ ],
+ "classes": [
+  {
+   "id": "someclass",
+   "styles": [
+    "fill:#f96"
+   ]
+  }
+ ]
+}

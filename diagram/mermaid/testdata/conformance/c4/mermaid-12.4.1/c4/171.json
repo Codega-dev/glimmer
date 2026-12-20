@@ -1,0 +1,68 @@
+{
+ "ok": true,
+ "type": "c4",
+ "c4Type": "C4Context",
+ "title": "Person elements",
+ "accTitle": "",
+ "accDescr": "",
+ "shapeInRow": 4,
+ "boundaryInRow": 2,
+ "shapes": [
+  {
+   "alias": "p",
+   "label": "Internal Person",
+   "typeC4Shape": "person",
+   "descr": "An authenticated user",
+   "techn": null,
+   "type": null,
+   "sprite": null,
+   "tags": null,
+   "link": null,
+   "parentBoundary": "global",
+   "bgColor": null,
+   "fontColor": null,
+   "borderColor": null,
+   "shadowing": null,
+   "shape": null,
+   "legendText": null,
+   "legendSprite": null
+  },
+  {
+   "alias": "pe",
+   "label": "External Person",
+   "typeC4Shape": "external_person",
+   "descr": "An anonymous visitor",
+   "techn": null,
+   "type": null,
+   "sprite": null,
+   "tags": null,
+   "link": null,
+   "parentBoundary": "global",
+   "bgColor": null,
+   "fontColor": null,
+   "borderColor": null,
+   "shadowing": null,
+   "shape": null,
+   "legendText": null,
+   "legendSprite": null
+  }
+ ],
+ "boundaries": [],
+ "rels": [
+  {
+   "type": "rel",
+   "from": "pe",
+   "to": "p",
+   "label": "Contacts",
+   "techn": "",
+   "descr": "",
+   "sprite": null,
+   "tags": null,
+   "link": null,
+   "textColor": null,
+   "lineColor": null,
+   "offsetX": null,
+   "offsetY": null
+  }
+ ]
+}

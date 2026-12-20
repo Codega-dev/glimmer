@@ -1,0 +1,28 @@
+{
+ "ok": true,
+ "type": "block",
+ "columns": 1,
+ "blocks": [
+  {
+   "id": "B",
+   "type": "square",
+   "label": "A wide one in the middle",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [
+    "fill:#f9F",
+    "stroke:#333",
+    "stroke-width:4px"
+   ],
+   "children": []
+  }
+ ],
+ "hidden": [],
+ "edges": [],
+ "classes": [],
+ "config": {
+  "padding": 8
+ }
+}

@@ -17,6 +17,12 @@ type BreakHint struct {
 	// Splitter is available. Clear it only on a block whose widget
 	// implements Splitter to declare it eligible for division.
 	KeepTogether bool
+	// KeepWithNext holds the block on the sheet where the next block starts:
+	// a heading never ends a sheet. A run of such blocks moves as one.
+	KeepWithNext bool
+	// SpaceBefore is the gap above the block in pixels, dropped at the top of
+	// a sheet, where the margin already separates it.
+	SpaceBefore int
 }
 
 // HintFunc resolves a block's BreakHint at pagination time. Pass DefaultHint
@@ -69,4 +75,28 @@ func DefaultHint(w core.Widget) BreakHint {
 type Splitter interface {
 	core.Widget
 	SplitPrint(availW, availH int) (head, tail core.Widget, ok bool)
+}
+
+// Fitter is implemented by a block that can make itself smaller for paper: an
+// image or a diagram taller than a sheet. The paginator asks only when the
+// block declined to split and does not fit a whole sheet, or the rest of one
+// under the headings that introduce it.
+//
+// **invariant:** FitPrint does not change the receiver. What it returns fits
+// availW x availH or splits there; it returns nil when it has no such form,
+// and anything else is ignored.
+type Fitter interface {
+	core.Widget
+	FitPrint(availW, availH int) core.Widget
+}
+
+// Anchored is implemented by a block that names places on the sheet it lands
+// on, so a contents list can give their page numbers (see Section.Build). The
+// names are the ones it passes to canvas.Annotator.Dest when it draws.
+//
+// **invariant:** PrintAnchors is pure, and a split block names a place on one
+// half only.
+type Anchored interface {
+	core.Widget
+	PrintAnchors() []string
 }

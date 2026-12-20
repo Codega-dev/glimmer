@@ -1,0 +1,59 @@
+{
+ "ok": true,
+ "type": "er",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "entities": [
+  {
+   "name": "CUSTOMER",
+   "alias": "",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  },
+  {
+   "name": "DELIVERY-ADDRESS",
+   "alias": "",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  },
+  {
+   "name": "0.1",
+   "alias": "",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  }
+ ],
+ "relationships": [
+  {
+   "a": "CUSTOMER",
+   "role": "has",
+   "b": "DELIVERY-ADDRESS",
+   "cardA": "ONE_OR_MORE",
+   "cardB": "ONE_OR_MORE",
+   "relType": "NON_IDENTIFYING"
+  }
+ ],
+ "subgraphs": [],
+ "nodes": [
+  {
+   "name": "CUSTOMER",
+   "isGroup": false,
+   "parentId": null
+  },
+  {
+   "name": "DELIVERY-ADDRESS",
+   "isGroup": false,
+   "parentId": null
+  },
+  {
+   "name": "0.1",
+   "isGroup": false,
+   "parentId": null
+  }
+ ],
+ "classes": []
+}

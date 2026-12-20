@@ -100,6 +100,17 @@ func (l *MergeOpLog) transform(op Op, hist []Op) (Op, bool) {
 			return op, true
 		}
 		return op, false
+	case *OpSetMeta, *OpSetMetaBlock:
+		// Last writer wins: an op outranked by an unseen one is recorded
+		// but not applied. The document root is never retired, so there
+		// is nothing to remap. A new key is placed in stamp order.
+		if metaLoses(op, hist) {
+			return op, true
+		}
+		if k, ok := op.(*OpSetMeta); ok {
+			return l.metaPlace(k), false
+		}
+		return op, false
 	case *OpSetAttr:
 		id, ok := l.remapID(o.NodeID, o.Base())
 		if !ok {
@@ -442,6 +453,8 @@ func (l *MergeOpLog) absorbed(op Op) bool {
 		return l.retired(o.NodeID)
 	case *OpSetAttr:
 		return l.retired(o.NodeID)
+	case *OpSetMeta, *OpSetMetaBlock:
+		return false
 	}
 	return true
 }

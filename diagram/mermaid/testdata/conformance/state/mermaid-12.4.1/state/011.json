@@ -1,0 +1,156 @@
+{
+ "ok": true,
+ "type": "stateDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "nodes": [
+  {
+   "id": "root_start",
+   "label": "root_start",
+   "description": [],
+   "shape": "stateStart",
+   "isGroup": false,
+   "parentId": null,
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "First",
+   "label": "First",
+   "description": [],
+   "shape": "roundedWithTitle",
+   "isGroup": true,
+   "parentId": null,
+   "dir": "TB",
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "First_start",
+   "label": "First_start",
+   "description": [],
+   "shape": "stateStart",
+   "isGroup": false,
+   "parentId": "First",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "second",
+   "label": "second",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": "First",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "First_end",
+   "label": "First_end",
+   "description": [],
+   "shape": "stateEnd",
+   "isGroup": false,
+   "parentId": "First",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "NamedComposite",
+   "label": "Another Composite",
+   "description": [],
+   "shape": "roundedWithTitle",
+   "isGroup": true,
+   "parentId": null,
+   "dir": "TB",
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "NamedComposite_start",
+   "label": "NamedComposite_start",
+   "description": [],
+   "shape": "stateStart",
+   "isGroup": false,
+   "parentId": "NamedComposite",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "namedSimple",
+   "label": "Another simple",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": "NamedComposite",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "NamedComposite_end",
+   "label": "NamedComposite_end",
+   "description": [],
+   "shape": "stateEnd",
+   "isGroup": false,
+   "parentId": "NamedComposite",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  }
+ ],
+ "edges": [
+  {
+   "start": "root_start",
+   "end": "First",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "First_start",
+   "end": "second",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "second",
+   "end": "First_end",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "root_start",
+   "end": "NamedComposite",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "NamedComposite_start",
+   "end": "namedSimple",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "namedSimple",
+   "end": "NamedComposite_end",
+   "label": "",
+   "note": false
+  }
+ ],
+ "classes": []
+}

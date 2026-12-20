@@ -292,6 +292,93 @@ func All() []Shot {
 			Expect: "Y ticks at 1, 10, 100, 1000 (with 2× and 5× intermediates) evenly spaced; the curve reads as near-straight.",
 		},
 		{
+			Name: "chart-flow-general-basic", W: 460, H: 420,
+			Make: func() core.Widget { return generalFlow("chart-flow-general-basic", siteFlowFrame(), nil) },
+			Desc: "General flow of site visits: sources into a landing page, then browsing, sign-up, the cart and the exits, ribbons coloured by source.",
+			Expect: "Four source nodes on the left feed Landing; sinks such as Bounce and Purchase sit in the last " +
+				"column however short their path; each node's name sits beside it with its flow underneath, " +
+				"left of the first column and right of the last; ribbons are translucent in the source's colour " +
+				"and every ribbon end tiles its node.",
+		},
+		{
+			Name: "chart-flow-general-alignments", W: 460, H: 420,
+			Make: func() core.Widget { return flowGrid("chart-flow-general-alignments", alignmentPanels()) },
+			Desc: "The same four-column graph under the four alignments.",
+			Expect: "Justify: the nodes nothing leaves (D, F, G) in the last column, E in the first. Left: every node at " +
+				"its longest path from a source, so F and G sit early and E stays first. Right: every node as close to the " +
+				"end as its targets allow, so E sits beside D. Center: E, which nothing feeds, sits one column before D.",
+		},
+		{
+			Name: "chart-flow-general-colours", W: 460, H: 420,
+			Make: func() core.Widget { return flowGrid("chart-flow-general-colours", colourPanels()) },
+			Desc: "The four ribbon colourings: source, target, gradient and one given colour.",
+			Expect: "Source and target panels use the nodes' palette colours at the same strength; the gradient " +
+				"panel blends each ribbon from its source's colour to its target's with no seams; the fixed panel " +
+				"draws every ribbon in the theme's primary colour.",
+		},
+		{
+			Name: "chart-flow-general-values", W: 460, H: 420,
+			Make: func() core.Widget {
+				return generalFlow("chart-flow-general-values", thousands(siteFlowFrame()), func(c *charts.Chart) {
+					c.Layers[0].LinkColor = charts.LinkColorGradient
+					c.Layers[0].ValuePrefix = "$"
+					c.Layers[0].ValueSuffix = "k"
+				})
+			},
+			Desc:   "Values with a prefix and a suffix, ribbons as gradients.",
+			Expect: "Each name has its flow under it written like $10.2k; ribbons blend between node colours.",
+		},
+		{
+			Name: "chart-flow-general-hover", W: 460, H: 420,
+			Make: func() core.Widget {
+				c := generalFlow("chart-flow-general-hover", siteFlowFrame(), nil)
+				c.SelectFlow(5)
+				return c
+			},
+			Desc:   "One ribbon pinned: it lights up, ribbons and nodes it does not touch fade.",
+			Expect: "The pinned ribbon is strong in its source colour; its two nodes keep their colour; everything else is a quiet tint.",
+		},
+		{
+			Name: "chart-flow-general-node-hover", W: 460, H: 420,
+			Make: func() core.Widget {
+				c := generalFlow("chart-flow-general-node-hover", siteFlowFrame(), nil)
+				c.HoverFlowNode(8)
+				return c
+			},
+			Desc: "The pointer on the Cart node: its ribbons light up, the rest fade, and a card names the node with its flow, what enters and what leaves.",
+			Expect: "Cart's three ribbons are strong, the nodes at their far ends keep their colour, everything else is a quiet tint; " +
+				"a card to the right of Cart reads Cart, Flow 3,300, In 3,300, Out 3,300.",
+		},
+		{
+			Name: "chart-flow-general-dense", W: 460, H: 420,
+			Make: func() core.Widget {
+				return generalFlow("chart-flow-general-dense", denseFlowFrame(), func(c *charts.Chart) {
+					c.Layers[0].ShowValues = false
+					c.SetFixedSize(430, 390)
+				})
+			},
+			Desc: "A generated graph of twenty-odd nodes and fifty links in five columns.",
+			Expect: "Every node and ribbon stays inside the panel; no two nodes overlap; captions that cannot fit beside " +
+				"their node without touching another are left out rather than drawn over it.",
+		},
+		{
+			Name: "chart-flow-general-narrow", W: 460, H: 420,
+			Make: func() core.Widget {
+				c := generalFlow("chart-flow-general-narrow", siteFlowFrame(), nil)
+				c.SetFixedSize(220, 0)
+				return c
+			},
+			Desc:   "The site flow at 220px: label margins shrink and long names shorten with an ellipsis.",
+			Expect: "All ribbons and nodes still fit; names are shortened to the room beside their node; nothing leaves the panel.",
+		},
+		{
+			Name: "chart-flow-general-cycle", W: 460, H: 420,
+			Make: func() core.Widget { return generalFlow("chart-flow-general-cycle", cycleFlowFrame(), nil) },
+			Desc: "A flow with a return link and a self-link.",
+			Expect: "Links that close a cycle, and the link from Review to itself, loop under the nodes " +
+				"from the right edge of their source into the left edge of their target; the rest reads left to right.",
+		},
+		{
 			Name: "chart-empty-state", W: 460, H: 420,
 			Make: func() core.Widget {
 				return emptyResultChart("chart-empty-state")
@@ -480,4 +567,176 @@ func pluginFrames() []data.Frame {
 		data.NewFrame("mci", data.TimeField("time", times), data.NumberField("avg", small)),
 		data.NewFrame("search", data.TimeField("time", times), data.NumberField("avg", big)),
 	}
+}
+
+// generalFlow builds a FlowGeneral chart over one frame of source, target
+// and value rows; tune adjusts the layer.
+func generalFlow(id string, fr data.Frame, tune func(*charts.Chart)) *charts.Chart {
+	c := charts.NewChart(id)
+	charts.ApplyChartVariant(c, "FlowGeneral")
+	if tune != nil {
+		tune(c)
+	}
+	c.SetFrames(fr)
+	return c
+}
+
+// flowGrid lays four titled panels out two by two.
+func flowGrid(id string, panels []*charts.Chart) core.Widget {
+	sp := theme.Active().Tokens.Space(2)
+	box := inputs.NewContainer(id)
+	box.SetLayout(layout.NewVerticalLayout(sp))
+	for r := 0; r < len(panels); r += 2 {
+		row := inputs.NewContainer(id + "-row")
+		row.SetLayout(layout.NewHorizontalLayout(sp))
+		for _, c := range panels[r : r+2] {
+			c.SetFixedSize(190, 148)
+			row.AddChild(c)
+		}
+		box.AddChild(row)
+	}
+	return box
+}
+
+// alignmentPanels is one graph under each alignment.
+func alignmentPanels() []*charts.Chart {
+	var out []*charts.Chart
+	for _, a := range []struct {
+		name  string
+		align charts.FlowAlign
+	}{
+		{"Justify", charts.FlowAlignJustify}, {"Left", charts.FlowAlignLeft},
+		{"Right", charts.FlowAlignRight}, {"Center", charts.FlowAlignCenter},
+	} {
+		a := a
+		c := generalFlow("align-"+a.name, alignFlowFrame(), func(c *charts.Chart) {
+			c.Layers[0].FlowAlign = a.align
+			c.Layers[0].ShowValues = false
+			c.Title = a.name
+		})
+		out = append(out, c)
+	}
+	return out
+}
+
+// colourPanels is one graph under each ribbon colouring.
+func colourPanels() []*charts.Chart {
+	var out []*charts.Chart
+	tk := theme.Active().Tokens
+	for _, m := range []struct {
+		name string
+		mode charts.LinkColorMode
+	}{
+		{"Source", charts.LinkColorSource}, {"Target", charts.LinkColorTarget},
+		{"Gradient", charts.LinkColorGradient}, {"Fixed", charts.LinkColorFixed},
+	} {
+		m := m
+		out = append(out, generalFlow("colour-"+m.name, energyFlowFrame(), func(c *charts.Chart) {
+			c.Layers[0].LinkColor = m.mode
+			c.Layers[0].LinkFill = theme.ColorValueForColor(tk.Primary)
+			c.Layers[0].ShowValues = false
+			c.Title = m.name
+		}))
+	}
+	return out
+}
+
+// energyFlowFrame is a small three-tier graph with a skip link and a
+// storage node that feeds back into the grid's customers.
+func energyFlowFrame() data.Frame {
+	return data.NewFrame("energy",
+		data.StringField("source", []string{
+			"Sun", "Wind", "Gas", "Sun", "Wind", "Gas", "Grid", "Grid", "Store", "Gas",
+		}),
+		data.StringField("target", []string{
+			"Grid", "Grid", "Grid", "Store", "Store", "Heat", "Home", "Mill", "Home", "Mill",
+		}),
+		data.NumberField("value", []float64{40, 55, 30, 15, 10, 25, 70, 55, 20, 12}),
+	)
+}
+
+// siteFlowFrame is a conserving funnel with leaks: sources into a landing
+// page, then browsing, sign-up and the cart, with a link that skips straight
+// to an exit.
+func siteFlowFrame() data.Frame {
+	rows := []struct {
+		s, t string
+		v    float64
+	}{
+		{"Search", "Landing", 4200}, {"Social", "Landing", 2600}, {"Email", "Landing", 1500}, {"Direct", "Landing", 1900},
+		{"Landing", "Browse", 6000}, {"Landing", "Sign-up", 1700}, {"Landing", "Bounce", 2500},
+		{"Browse", "Cart", 2400}, {"Browse", "Sign-up", 800}, {"Browse", "Bounce", 2800},
+		{"Sign-up", "Cart", 900}, {"Sign-up", "Bounce", 1600},
+		{"Cart", "Purchase", 1800}, {"Cart", "Bounce", 1500},
+	}
+	var s, t []string
+	var v []float64
+	for _, r := range rows {
+		s, t, v = append(s, r.s), append(t, r.t), append(v, r.v)
+	}
+	return data.NewFrame("site", data.StringField("source", s), data.StringField("target", t), data.NumberField("value", v))
+}
+
+// cycleFlowFrame is a review loop: work returns from review to drafting,
+// and review also re-queues itself.
+func cycleFlowFrame() data.Frame {
+	return data.NewFrame("review",
+		data.StringField("source", []string{"Intake", "Intake", "Draft", "Review", "Review", "Review", "Review", "Publish", "Publish"}),
+		data.StringField("target", []string{"Draft", "Spam", "Review", "Publish", "Draft", "Review", "Reject", "Archive", "Notify"}),
+		data.NumberField("value", []float64{100, 140, 120, 80, 30, 12, 15, 60, 20}),
+	)
+}
+
+// denseFlowFrame is a deterministic layered graph: six columns of seven
+// nodes, each node linked forward to two or three others.
+func denseFlowFrame() data.Frame {
+	const cols, per = 5, 5
+	state := uint32(20260101)
+	next := func(n int) int {
+		state = state*1664525 + 1013904223
+		return int(state>>16) % n
+	}
+	var s, t []string
+	var v []float64
+	name := func(c, i int) string { return string(rune('A'+c)) + string(rune('1'+i)) }
+	for c := 0; c < cols-1; c++ {
+		for i := 0; i < per; i++ {
+			for k := 0; k < 2+next(2); k++ {
+				hop := 1
+				if next(5) == 0 {
+					hop = 2
+				}
+				if c+hop >= cols {
+					hop = 1
+				}
+				s = append(s, name(c, i))
+				t = append(t, name(c+hop, next(per)))
+				v = append(v, float64(5+next(40)))
+			}
+		}
+	}
+	return data.NewFrame("dense", data.StringField("source", s), data.StringField("target", t), data.NumberField("value", v))
+}
+
+// alignFlowFrame is a graph whose nodes are reached by paths of different
+// lengths, so each alignment puts something somewhere different: a chain
+// A to D, a source E that feeds only the end of it, and two short branches.
+func alignFlowFrame() data.Frame {
+	return data.NewFrame("align",
+		data.StringField("source", []string{"A", "B", "C", "E", "A", "B"}),
+		data.StringField("target", []string{"B", "C", "D", "D", "F", "G"}),
+		data.NumberField("value", []float64{10, 8, 6, 4, 3, 2}),
+	)
+}
+
+// thousands is fr with its values divided by a thousand.
+func thousands(fr data.Frame) data.Frame {
+	v, _ := fr.Field("value")
+	out := make([]float64, len(v.Nums))
+	for i, x := range v.Nums {
+		out[i] = x / 1000
+	}
+	s, _ := fr.Field("source")
+	t, _ := fr.Field("target")
+	return data.NewFrame(fr.Name, s, t, data.NumberField("value", out))
 }

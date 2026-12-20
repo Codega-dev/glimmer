@@ -1,0 +1,153 @@
+{
+ "ok": true,
+ "type": "classDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "classes": [
+  {
+   "id": "Customer",
+   "generic": "",
+   "label": "Customer",
+   "text": "Customer",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  },
+  {
+   "id": "Ticket",
+   "generic": "",
+   "label": "Ticket",
+   "text": "Ticket",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  },
+  {
+   "id": "Student",
+   "generic": "",
+   "label": "Student",
+   "text": "Student",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  },
+  {
+   "id": "Course",
+   "generic": "",
+   "label": "Course",
+   "text": "Course",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  },
+  {
+   "id": "Galaxy",
+   "generic": "",
+   "label": "Galaxy",
+   "text": "Galaxy",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  },
+  {
+   "id": "Star",
+   "generic": "",
+   "label": "Star",
+   "text": "Star",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  }
+ ],
+ "relations": [
+  {
+   "id1": "Customer",
+   "id2": "Ticket",
+   "title1": "1",
+   "title2": "*",
+   "title": null,
+   "type1": "none",
+   "type2": 3,
+   "line": 0
+  },
+  {
+   "id1": "Student",
+   "id2": "Course",
+   "title1": "1",
+   "title2": "1..*",
+   "title": null,
+   "type1": "none",
+   "type2": 3,
+   "line": 0
+  },
+  {
+   "id1": "Galaxy",
+   "id2": "Star",
+   "title1": "none",
+   "title2": "many",
+   "title": "Contains",
+   "type1": "none",
+   "type2": 3,
+   "line": 0
+  }
+ ],
+ "notes": [],
+ "interfaces": [],
+ "namespaces": [],
+ "classDefs": []
+}

@@ -1,0 +1,114 @@
+{
+ "ok": true,
+ "type": "stateDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "nodes": [
+  {
+   "id": "root_start",
+   "label": "root_start",
+   "description": [],
+   "shape": "stateStart",
+   "isGroup": false,
+   "parentId": null,
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "NotShooting",
+   "label": "Not Shooting State",
+   "description": [],
+   "shape": "roundedWithTitle",
+   "isGroup": true,
+   "parentId": null,
+   "dir": "TB",
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Idle",
+   "label": "Idle mode",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": "NotShooting",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Configuring",
+   "label": "Configuring mode",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": "NotShooting",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "NotShooting_start",
+   "label": "NotShooting_start",
+   "description": [],
+   "shape": "stateStart",
+   "isGroup": false,
+   "parentId": "NotShooting",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "NotShooting----note-4",
+   "label": "This is a note on a composite state",
+   "description": [],
+   "shape": "note",
+   "isGroup": false,
+   "parentId": "NotShooting----parent",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": "right of"
+  }
+ ],
+ "edges": [
+  {
+   "start": "root_start",
+   "end": "NotShooting",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "NotShooting_start",
+   "end": "Idle",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "Idle",
+   "end": "Configuring",
+   "label": "EvConfig",
+   "note": false
+  },
+  {
+   "start": "Configuring",
+   "end": "Idle",
+   "label": "EvConfig",
+   "note": false
+  },
+  {
+   "start": "NotShooting",
+   "end": "NotShooting----note-4",
+   "label": "",
+   "note": true
+  }
+ ],
+ "classes": []
+}

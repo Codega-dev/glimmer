@@ -12,8 +12,8 @@ import (
 
 // useDisplayRoleTheme installs a hand-built theme carrying the default type
 // roles the flow header reads, as themes.Build materializes them at base 18
-// (the themes package would close an import cycle here): Display FontSize 36
-// weight 500, Body 16, Label 15.
+// (the themes package would close an import cycle here): Display Small
+// FontSize 36 weight 500, Body 16, Label 15.
 func useDisplayRoleTheme(t *testing.T) theme.Tokens {
 	t.Helper()
 	prev := theme.Active()
@@ -27,7 +27,7 @@ func useDisplayRoleTheme(t *testing.T) theme.Tokens {
 		OnPrimary: opaque(255, 255, 255), OnError: opaque(255, 255, 255),
 		OnSurface: opaque(28, 27, 31), OnSurfaceVariant: opaque(73, 69, 79),
 	}
-	tk.UITextStyles[theme.UITextStyleDisplay] = theme.TextStyle{Rem: 2.0, FontSize: 36, LineHeight: 45, Weight: 500}
+	tk.UITextStyles[theme.UITextStyleDisplaySmall] = theme.TextStyle{Rem: 2.0, FontSize: 36, LineHeight: 45, Weight: 500}
 	tk.UITextStyles[theme.UITextStyleBody] = theme.TextStyle{Rem: 0.875, FontSize: 16, LineHeight: 20}
 	tk.UITextStyles[theme.UITextStyleLabel] = theme.TextStyle{Rem: 0.8125, FontSize: 15, LineHeight: 19}
 	theme.SetTheme(&theme.Theme{Tokens: tk})
@@ -35,25 +35,25 @@ func useDisplayRoleTheme(t *testing.T) theme.Tokens {
 }
 
 // TestFlowCountsAreDisplayRole pins the flow header numerals to the Display
-// text role (Plan 655): their line and width are the role's, and painted over
+// Small text role (Plan 655): their line and width are the role's, and painted over
 // the sankey fixture they stay inside the chart — inside the plot and above
 // the band the header reserves.
 func TestFlowCountsAreDisplayRole(t *testing.T) {
 	useDisplayRoleTheme(t)
-	display := theme.UIText(theme.UITextStyleDisplay)
+	display := theme.UIText(theme.UITextStyleDisplaySmall)
 	lineH, ascent := render.RichTextMetrics(display)
 	if got := flowCountHeight(); got != lineH {
-		t.Errorf("flowCountHeight() = %d, want the Display line height %d", got, lineH)
+		t.Errorf("flowCountHeight() = %d, want the Display Small line height %d", got, lineH)
 	}
 	if got := flowCountBaseline(); got != ascent {
-		t.Errorf("flowCountBaseline() = %d, want the Display ascent %d", got, ascent)
+		t.Errorf("flowCountBaseline() = %d, want the Display Small ascent %d", got, ascent)
 	}
 	want := render.MeasureRichText("1,000", display)
 	if got := flowCountWidth("1,000"); got != want {
-		t.Errorf("flowCountWidth(\"1,000\") = %d, want MeasureRichText in Display %d", got, want)
+		t.Errorf("flowCountWidth(\"1,000\") = %d, want MeasureRichText in Display Small %d", got, want)
 	}
 	if want != 72 {
-		t.Errorf("\"1,000\" in Display measures %d, want 72 at the default", want)
+		t.Errorf("\"1,000\" in Display Small measures %d, want 72 at the default", want)
 	}
 
 	// Paint the fixture into a plot inset in a larger surface: ink in the
