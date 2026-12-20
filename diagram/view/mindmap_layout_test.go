@@ -6,6 +6,7 @@ import (
 	"math/rand"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"testing"
 	"time"
@@ -407,6 +408,9 @@ func TestMindLayout_Linear(t *testing.T) {
 		in := randomTree(r, n, 40)
 		best := time.Hour
 		for k := 0; k < 5; k++ {
+			// Collect first, so garbage an earlier test left is not
+			// collected inside the timed layout.
+			runtime.GC()
 			start := time.Now()
 			layoutMindmap(in, mindOpt)
 			best = min(best, time.Since(start))
