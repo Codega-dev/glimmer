@@ -20,6 +20,10 @@ When a host saves an image under a different name than the address it first retu
 
 A drop of image files onto the editor inserts each as its own image block after the block under the pointer, in the order the files arrived, as one undo step. A file that is not an image, carries an error, or is refused by the host is skipped. A drop with no usable image file is left unhandled so it can bubble up to an ancestor. Requires `OnInsertImage` to be wired and an editable editor.
 
+## Auto-open after one image lands
+
+When a paste or a drop leaves exactly one new image in the document — a clipboard image paste, a file picked in the Insert Image picker, or a drop that inserted exactly one image — the [image dialog](image-dialog.md) opens on it, so the writer can name the file and fill the alt text right away. A paste or drop carrying several images opens nothing. The dialog only opens when the editor is part of a page: a bare editor with no parent opens nothing.
+
 ## Images from another site
 
 `ImageImporter` is the host seam for an image whose address lives on another site: glimmer never fetches it, it hands the address to the host and embeds the stored address the host answers with. A pasted markdown image (`![alt](https://… "title")`) whose address starts with `http://` or `https://` (any case) is imported this way when `ImageImporter` is non-nil; the image appears only after the host answers with a non-empty stored address. A failed import, or an empty answer, inserts nothing and leaves the document and selection as they were. With no importer, or for a bare URL pasted as text, the markdown pastes as text. The import runs asynchronously and does not block the UI goroutine.

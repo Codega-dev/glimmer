@@ -24,7 +24,7 @@ what tests drive.
 
 | Field | Id suffix | Rules |
 |---|---|---|
-| Notice | `.notice` | Hidden unless the host reports the image missing; then `NoticeError` with body `No image at <url>.` |
+| Notice | `.notice` | Hidden unless the image needs fixing; then the first applicable case's severity and body (see [Fixing an image](#fixing-an-image)) |
 | Address | `.address` | Hidden unless the address has a scheme. Shows the address; a `data:` address as its first 40 characters plus `…`. |
 | Alt text | `.alt` | Free text. |
 | File name | `.name` | Hidden when the address has a scheme. Must be non-empty, contain no `/`, `\` or NUL, not be `.` or `..`, and keep the image's current extension (compared lower-cased). Enabled only when the host is set and says the image is renamable. |
@@ -81,3 +81,20 @@ The image redraws through `OnLoadImage` after Apply, undo and redo alike:
 and drops its cached picture.
 
 Cancel, Escape and a click on the scrim close it with no change.
+
+## Fixing an image
+
+The notice takes the first case that applies to the image's address, and its
+action button is offered only when the seam that performs the repair is wired.
+Each repair is one undo step that sets the `url` attr, publishes
+`ImageAddressChangedEvent` and refills the dialog's fields from the new
+address.
+
+| Address | Severity | Body | Action (`ActionLabel`) |
+|---|---|---|---|
+| a `data:` address `parseImageDataURI` accepts | `NoticeInfo` | `This image is stored inside the page.` | `Store as a file` when `OnInsertImage` is set — it calls `OnInsertImage(data, ext)`; an error turns the body into `Couldn't store the image: <err>` with `Severity` `NoticeError` |
+| an `http://` or `https://` address | `NoticeWarning` | `This image is on another site, so it may not show for other readers.` | `Import a copy` when `ImageImporter` is set — it calls `ImportImage(url, done)`; the import is asynchronous, so the stored address is applied only while the image still exists in the document, and an error turns the body into `Couldn't import the image: <err>` |
+| the host's `ImageMissing(url)` true | `NoticeError` | `No image at <url>.` | `Replace…` when `OnInsertImage` is set — it opens the same file picker as the Insert Image command, and the picked file's bytes go to `OnInsertImage`; the answered address replaces the image's |
+
+A failed repair stays visible: the notice body turns into the error and the
+action button drops, so the failed repair cannot be repeated from the dialog.
