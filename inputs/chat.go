@@ -223,6 +223,9 @@ type Chat struct {
 	compactBtn  *Button
 	strip       *chatAttachmentStrip
 	optBar      *Container
+	// composerBarAccessorySlot is the bar's host slot, resolved by
+	// wireComposer (chat_composer.go) from chat.glimmer.go's declaration.
+	composerBarAccessorySlot *Container
 	// optCombos maps dropdown ID to its live combo; empty means the
 	// option bar is hidden.
 	optCombos map[string]*ComboBox
@@ -321,10 +324,12 @@ type Chat struct {
 	compactSubs int
 
 	// composerAccessory is the host widget docked between the transcript
-	// and the composer; rowAccessories supplies host widgets beneath rows.
-	// Both are placed, never owned (chat_accessory.go).
-	composerAccessory core.Widget
-	rowAccessories    ChatRowAccessories
+	// and the composer, composerBarAccessory the host widget mounted in the
+	// composer bar's slot; rowAccessories supplies host widgets beneath
+	// rows. All are placed, never owned (chat_accessory.go).
+	composerAccessory    core.Widget
+	composerBarAccessory core.Widget
+	rowAccessories       ChatRowAccessories
 }
 
 // NewChat constructs an empty chat widget from Build() (the

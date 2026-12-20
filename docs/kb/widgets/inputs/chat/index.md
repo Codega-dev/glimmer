@@ -68,7 +68,9 @@ edit every gap; Go keeps behaviour and data only.
   the input (`.composer.input`, Bare, Small) and the bar (`.composer.bar`), a
   horizontal `Space(1)` row centred on its cross axis of the + button, the
   dropdowns (`.composer.options`, hidden while there are none), a spacer,
-  Compact, the busy spinner, Stop and Send. Send's and Stop's Primary fill
+  the composer bar accessory slot (`.composer.bar.accessory`, hidden while
+  no visible host widget is mounted; it does not stretch and takes no height
+  of its own), Compact, the busy spinner, Stop and Send. Send's and Stop's Primary fill
   are declared there too; the four icons are runtime chrome, set in `wire()` with their tooltips (Add, Compact, Stop, Send) set there too. Every Chat spacing value is
   edited in `chat.glimmer.go`. Run-time values stay in `wire()`
   (`wireComposer` in `chat_composer.go`): `MaxRows` from `ChatInputMaxRows`,
@@ -311,7 +313,7 @@ for declaration, scopes, resolution and `ParseArgs`.
 
 ## Accessories
 
-A host can place its own widgets in two spots. Chat lays them out but
+A host can place its own widgets in three spots. Chat lays them out but
 never owns them: the host builds, caches and updates them.
 
 - **Composer accessory (the drawer).** `SetComposerAccessory(w)` docks `w`
@@ -323,6 +325,13 @@ never owns them: the host builds, caches and updates them.
   space above the composer; past the cap the panel scrolls.
   A widget hidden with `SetVisible(false)` takes no space, so hide it
   rather than detach it when it has nothing to show.
+- **Composer bar accessory.** `SetComposerBarAccessory(w)` mounts `w` inside
+  the composer bar, between the spacer and Compact, at its own measured width
+  centred on the bar's cross axis — a context-usage meter or a microphone
+  button. The slot does not stretch, and it never makes the bar taller: a
+  widget taller than the bar is laid out at the bar's height. It shows only
+  while a visible widget is mounted, so hide `w` with `SetVisible(false)`
+  rather than detaching it; `nil` clears it.
 - **Row accessories.** `SetRowAccessories(p)` installs a
   `ChatRowAccessories` provider. Chat asks `p.AccessoryFor(message)` when a
   row is built, when its message changes, and on

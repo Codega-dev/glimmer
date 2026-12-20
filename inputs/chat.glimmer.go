@@ -47,7 +47,10 @@ import (
 // the + button, the dropdowns (.composer.options, hidden until SetDropdowns
 // gives it some; it stretches horizontally, so it is the bar's one child that
 // gives up width when the bar is narrow, and Layout caps it at its content
-// width), a spacer that pushes the rest to the right edge, the
+// width), a spacer that pushes the rest to the right edge, the composer-bar
+// accessory slot (.composer.bar.accessory, hidden while no visible host widget
+// is mounted; the host widget mounted with SetComposerBarAccessory is its only
+// child, centred on the bar's cross axis at its own measured width), the
 // Compact button (hidden until a compact handler exists and the chat is
 // idle), and the trailing slot, where exactly one of the busy spinner, the
 // Stop button and the Send button shows (refreshTrailing). Send and Stop are
@@ -126,6 +129,12 @@ func (chat *Chat) Build() {
 	_composer_bar.AddChild(_composer_options)
 	_composer_spacer := NewSpacer(chat.ID() + ".composer.spacer")
 	_composer_bar.AddChild(_composer_spacer)
+	_composer_bar_accessory := NewContainer(chat.ID() + ".composer.bar.accessory")
+	catalog.ApplyVariant(_composer_bar_accessory, "Container", "Plain")
+	_composer_bar_accessory.SetLayout(layout.NewHorizontalLayout(theme.Active().Tokens.Space(0)))
+	_composer_bar_accessory.SetLayoutCrossAlign(core.AlignCenter)
+	_composer_bar_accessory.SetVisible(false)
+	_composer_bar.AddChild(_composer_bar_accessory)
 	_composer_compact := NewButton(chat.ID()+".composer.compact", "")
 	catalog.ApplyVariant(_composer_compact, "Button", "Icon")
 	_composer_compact.SetVisible(false)

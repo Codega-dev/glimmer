@@ -80,6 +80,95 @@ func TestChat_ComposerAccessoryIsCapped(t *testing.T) {
 	}
 }
 
+// indexOf reports w's index among parent's children, or -1.
+func indexOf(parent core.Widget, w core.Widget) int {
+	for i, ch := range parent.Children() {
+		if ch == w {
+			return i
+		}
+	}
+	return -1
+}
+
+// The composer bar accessory mounts in the bar's slot between the spacer and
+// Compact: the slot shows, holds exactly the host's widget, and sits in that
+// order.
+func TestComposerBarAccessoryMountsBetweenSpacerAndCompact(t *testing.T) {
+	installChatTheme(t)
+	c := NewChat("chat")
+	bar := core.FindByID(c, "chat.composer.bar")
+	w := newAccessoryBox("meter", 40, 16)
+	c.SetComposerBarAccessory(w)
+
+	if !c.composerBarAccessorySlot.IsVisible() {
+		t.Error("the slot is hidden with a visible widget mounted")
+	}
+	if kids := c.composerBarAccessorySlot.Children(); len(kids) != 1 || kids[0] != core.Widget(w) {
+		t.Errorf("slot children = %v, want exactly the host widget", kids)
+	}
+	spacer, compact := core.FindByID(c, "chat.composer.spacer"), core.FindByID(c, "chat.composer.compact")
+	si, ai, ci := indexOf(bar, spacer), indexOf(bar, c.composerBarAccessorySlot), indexOf(bar, compact)
+	if si < 0 || ci < 0 || ai < 0 || !(si < ai && ai < ci) {
+		t.Errorf("bar order: spacer %d, accessory %d, compact %d; want spacer < accessory < compact", si, ai, ci)
+	}
+	if c.ComposerBarAccessory() != core.Widget(w) {
+		t.Error("ComposerBarAccessory did not return the mounted widget")
+	}
+}
+
+// A hidden accessory takes no space: the slot is hidden, and Send's laid-out
+// rectangle is the one it has with no accessory at all.
+func TestComposerBarAccessoryHiddenTakesNoSpace(t *testing.T) {
+	installChatTheme(t)
+	c := NewChat("chat")
+	r := render.Rect{W: 600, H: 400}
+	c.Layout(r)
+	plain := c.sendBtn.Bounds()
+
+	w := newAccessoryBox("meter", 40, 16)
+	c.SetComposerBarAccessory(w)
+	c.Layout(r)
+	w.SetVisible(false)
+	c.syncAccessories()
+	c.Layout(r)
+	if c.composerBarAccessorySlot.IsVisible() {
+		t.Error("the slot is visible while its widget is hidden")
+	}
+	if got := c.sendBtn.Bounds(); got != plain {
+		t.Errorf("Send %v with a hidden accessory, want %v as with none", got, plain)
+	}
+
+	w.SetVisible(true)
+	c.Layout(r)
+	c.SetComposerBarAccessory(nil)
+	c.Layout(r)
+	if c.composerBarAccessorySlot.IsVisible() || c.ComposerBarAccessory() != nil {
+		t.Error("SetComposerBarAccessory(nil) left the slot visible or the widget mounted")
+	}
+	if got := c.sendBtn.Bounds(); got != plain {
+		t.Errorf("Send %v after nil, want %v as with none", got, plain)
+	}
+}
+
+// The bar never grows for its accessory: with a 20-high widget mounted the
+// idle composer is exactly as tall as it is with none.
+func TestComposerBarAccessoryKeepsComposerHeight(t *testing.T) {
+	installChatTheme(t)
+	c := NewChat("chat")
+	r := render.Rect{W: 600, H: 400}
+	c.Layout(r)
+	idle := c.composerBox.Bounds().H
+
+	c.SetComposerBarAccessory(newAccessoryBox("mic", 24, 20))
+	c.Layout(r)
+	if got := c.composerBox.Bounds().H; got != idle {
+		t.Errorf("composer H = %d with a 20-high bar accessory, want the idle %d", got, idle)
+	}
+	if c.composerBarAccessorySlot.Bounds().H > idle {
+		t.Errorf("slot H = %d, taller than the composer %d", c.composerBarAccessorySlot.Bounds().H, idle)
+	}
+}
+
 // accessoryHost hands out one accessory per message whose Meta asks.
 type accessoryHost struct {
 	boxes map[string]*accessoryBox
