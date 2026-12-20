@@ -295,7 +295,22 @@ func (e *Editor) insertPickedImage(entry files.FileEntry) {
 	if err != nil || len(data) > maxImageFileBytes {
 		return
 	}
-	_, _ = e.insertImageBytes(data, ext, "", "", e.indexAfterCaretBlock())
+	eb, err := e.insertImageBytes(data, ext, "", "", e.indexAfterCaretBlock())
+	if err == nil && eb != nil {
+		// The dialog follows the pick so the writer can name the file and
+		// fill the alt text right away.
+		e.maybeAutoOpenImageDialog(eb.NodeID())
+	}
+}
+
+// maybeAutoOpenImageDialog opens the image dialog on nodeID when the editor is
+// part of a page: a bare editor (no parent) is a test or an embedding that
+// has no page to open a screen-level modal against, so it opens nothing.
+func (e *Editor) maybeAutoOpenImageDialog(nodeID string) {
+	if nodeID == "" || core.RootOf(e) == e {
+		return
+	}
+	e.OpenImageDialog(nodeID)
 }
 
 // pasteImageSource handles a clipboard text that is a base64 image data
@@ -400,8 +415,15 @@ func (e *Editor) pasteClipboardImage() bool {
 	if err != nil || url == "" {
 		return false
 	}
-	e.InsertImageBlock(url, "")
-	return true
+	e.beginUndoGroup()
+	eb := e.insertImageBlockAfter(e.indexAfterCaretBlock(), url, "", "")
+	e.endUndoGroup()
+	if eb != nil {
+		// One image just landed from the clipboard: open the dialog so the
+		// writer names the file and fills the alt text right away.
+		e.maybeAutoOpenImageDialog(eb.NodeID())
+	}
+	return eb != nil
 }
 
 // openInsertImageDialog opens a file picker to insert an image at the

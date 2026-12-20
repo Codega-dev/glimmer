@@ -1,10 +1,12 @@
 package editors
 
 import (
+	"path/filepath"
 	"strings"
 
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/dialogs"
+	"github.com/ricochet2200/glimmer/files"
 	"github.com/ricochet2200/glimmer/inputs"
 )
 
@@ -44,7 +46,10 @@ type ImageAddressChangedEvent struct {
 
 // ImageDialog edits one image embed's alt text, file name, location and
 // width, applying them as one undo step. Hosts open it with
-// Editor.OpenImageDialog.
+// Editor.OpenImageDialog. Its notice offers the repair for the image's
+// condition — an inline image stored as a file, a remote image imported as a
+// copy, or a missing image replaced by an upload — each repair one undo step
+// on the url attr.
 //
 // **invariant:** it edits exactly the image it was opened for (nodeID),
 // reading the fields' live values only at Apply time; every op Apply records
@@ -110,6 +115,7 @@ func (d *ImageDialog) wire() {
 	d.apply = d.child(".apply").(*inputs.Button)
 	d.apply.SubscribeClicked(d.applyImage)
 	d.cancel.SubscribeClicked(d.Close)
+	d.notice.SubscribeActionTapped(d.repairNotice)
 	d.name.SubscribeChanged(func(string) { d.refresh() })
 	d.width.SubscribeChanged(func(string) { d.refresh() })
 	d.folder.SubscribeChanged(func(inputs.ComboChangeEvent) { d.refresh() })
@@ -232,12 +238,50 @@ func (d *ImageDialog) fill(eb *EmbedNode) {
 		d.width.SetHelperText("This image's title is hover text, so it has no width.")
 	}
 
-	if host != nil && host.ImageMissing(d.oldURL) {
+	d.setupNotice()
+	d.refresh()
+}
+
+// setupNotice picks the notice's first applicable case for the image's current
+// address and offers its repair as the action. The action is only offered when
+// the host seam that performs the repair is wired (OnInsertImage for the
+// inline-store and the replacement, ImageImporter for a remote copy).
+func (d *ImageDialog) setupNotice() {
+	e := d.editor
+	url := d.oldURL
+	d.notice.ActionLabel = ""
+	d.notice.SetVisible(false)
+	host := e.ImageDialogHost
+	switch {
+	case parseImageDataURIAccepts(url):
+		d.notice.SetSeverity(inputs.NoticeInfo)
+		d.notice.SetBody("This image is stored inside the page.")
+		if e.OnInsertImage != nil {
+			d.notice.ActionLabel = "Store as a file"
+		}
+		d.notice.SetVisible(true)
+	case isRemoteImageURL(url):
+		d.notice.SetSeverity(inputs.NoticeWarning)
+		d.notice.SetBody("This image is on another site, so it may not show for other readers.")
+		if e.ImageImporter != nil {
+			d.notice.ActionLabel = "Import a copy"
+		}
+		d.notice.SetVisible(true)
+	case host != nil && host.ImageMissing(url):
 		d.notice.SetSeverity(inputs.NoticeError)
-		d.notice.SetBody("No image at " + d.oldURL + ".")
+		d.notice.SetBody("No image at " + url + ".")
+		if e.OnInsertImage != nil {
+			d.notice.ActionLabel = "Replace…"
+		}
 		d.notice.SetVisible(true)
 	}
-	d.refresh()
+}
+
+// parseImageDataURIAccepts reports whether url is a base64 image data address
+// parseImageDataURI accepts.
+func parseImageDataURIAccepts(url string) bool {
+	_, _, ok := parseImageDataURI(url)
+	return ok
 }
 
 // fillFolders lists the host's locations plus, when the image's folder is one
@@ -376,6 +420,114 @@ func (d *ImageDialog) applyImage() {
 		e.imageAddressChanged.Publish(ImageAddressChangedEvent{NodeID: d.nodeID, Old: d.oldURL, New: url})
 	}
 	d.Close()
+}
+
+// repairNotice runs the notice's action: the repair that fixes the condition
+// the notice reports (inline image → file, remote image → stored copy,
+// missing image → uploaded replacement). A failed repair stays visible: the
+// notice body turns into the error and the action drops, so a second tap has
+// nothing to repeat.
+func (d *ImageDialog) repairNotice() {
+	e := d.editor
+	if e == nil {
+		return
+	}
+	url := d.oldURL
+	switch {
+	case parseImageDataURIAccepts(url):
+		data, ext, _ := parseImageDataURI(url)
+		stored, err := e.OnInsertImage(data, ext)
+		if err != nil {
+			d.repairFailed("Couldn't store the image: " + err.Error())
+			return
+		}
+		d.applyNewAddress(stored)
+	case isRemoteImageURL(url):
+		d.notice.ActionLabel = ""
+		e.ImageImporter.ImportImage(url, func(storedURL string, err error) {
+			if err != nil {
+				d.repairFailed("Couldn't import the image: " + err.Error())
+				return
+			}
+			// The import is asynchronous: the dialog (and its image) may
+			// be gone by the time the host answers.
+			if FindNode(e.Doc, d.nodeID) == nil {
+				return
+			}
+			d.applyNewAddress(storedURL)
+		})
+	case e.ImageDialogHost != nil && e.ImageDialogHost.ImageMissing(url):
+		d.openReplacePicker(url)
+	}
+}
+
+// repairFailed turns the notice into the failure body: no action button, so
+// the failed repair cannot be retried from the dialog.
+func (d *ImageDialog) repairFailed(body string) {
+	d.notice.ActionLabel = ""
+	d.notice.SetSeverity(inputs.NoticeError)
+	d.notice.SetBody(body)
+}
+
+// applyNewAddress replaces the image's address in one undo step, publishes the
+// change for the host, and refills the dialog's fields from the new address.
+func (d *ImageDialog) applyNewAddress(newURL string) {
+	e := d.editor
+	if newURL == "" || newURL == d.oldURL {
+		return
+	}
+	e.beginUndoGroup()
+	if err := e.SetEmbedAttr(d.nodeID, "url", newURL); err != nil {
+		e.endUndoGroup()
+		return
+	}
+	e.endUndoGroup()
+	e.imageAddressChanged.Publish(ImageAddressChangedEvent{NodeID: d.nodeID, Old: d.oldURL, New: newURL})
+	if eb, ok := FindNode(e.Doc, d.nodeID).(*EmbedNode); ok {
+		d.fill(eb)
+	}
+}
+
+// openReplacePicker opens the same file picker as the Insert Image command and
+// replaces the missing image with the picked file: its bytes go through
+// OnInsertImage and the answered address replaces the image's.
+func (d *ImageDialog) openReplacePicker(missingURL string) {
+	e := d.editor
+	nodeID := d.nodeID
+	dlg := files.NewOpenFileDialog("replace-image-dlg")
+	dlg.Title = "Insert Image"
+	dlg.Filters = []files.FileFilter{
+		{Label: "Images", Patterns: []string{"*.png", "*.jpg", "*.jpeg", "*.gif", "*.webp", "*.bmp", "*.svg", "*.avif", "*.ico"}},
+		{Label: "All Files", Patterns: []string{"*"}},
+	}
+	dlg.OnAccept = func(entries []files.FileEntry) {
+		defer dlg.Dispose() // stop the fsnotify watcher goroutine
+		if len(entries) == 0 {
+			return
+		}
+		entry := entries[0]
+		ext := strings.TrimPrefix(filepath.Ext(entry.Path), ".")
+		if !isImageFileExt(ext) || entry.Size > maxImageFileBytes {
+			return
+		}
+		// Read the same way insertPickedImage reads a pick, so a replacement
+		// honours the same size limits.
+		data, err := files.DefaultReadFile(entry.Path)
+		if err != nil || len(data) > maxImageFileBytes {
+			return
+		}
+		stored, err := e.OnInsertImage(data, ext)
+		if err != nil || stored == "" {
+			return
+		}
+		if FindNode(e.Doc, nodeID) == nil {
+			return
+		}
+		d.applyNewAddress(stored)
+	}
+	dlg.OnCancel = func() { dlg.Dispose() }
+	w, h := e.rootSize()
+	dlg.Show(w, h)
 }
 
 // splitImageAddress splits a url into its folder (up to and including the last

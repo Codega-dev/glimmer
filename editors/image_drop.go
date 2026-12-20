@@ -55,6 +55,8 @@ func (e *Editor) DropFiles(ev *core.FileDropEvent) {
 	}
 
 	e.beginUndoGroup()
+	inserted := ""
+	insertCount := 0
 	for _, f := range ev.Files {
 		if f.Err != nil || len(f.Data) == 0 {
 			continue
@@ -63,11 +65,18 @@ func (e *Editor) DropFiles(ev *core.FileDropEvent) {
 		if !isImageFileExt(ext) {
 			continue
 		}
-		if _, err := e.insertImageBytes(f.Data, ext, "", "", insertIdx); err == nil {
+		if eb, err := e.insertImageBytes(f.Data, ext, "", "", insertIdx); err == nil && eb != nil {
+			insertCount++
+			inserted = eb.NodeID()
 			insertIdx++
 		}
 	}
 	e.endUndoGroup()
+	// Exactly one image landed from the drop: open the dialog so the writer
+	// names the file and fills the alt text. Several images open nothing.
+	if insertCount == 1 {
+		e.maybeAutoOpenImageDialog(inserted)
+	}
 	ev.Handled = true
 }
 
