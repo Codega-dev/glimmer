@@ -2,6 +2,7 @@ package inputs
 
 import (
 	"strconv"
+	"sync"
 
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/menus"
@@ -50,6 +51,8 @@ type ChatTabs struct {
 
 	factory func(id string) (core.Widget, *Chat)
 
+	closeConfirm func(c *Chat, proceed func())
+
 	newSession      core.Publisher[*Chat]
 	closed          core.Publisher[ChatTabsClosed]
 	activeChanged   core.Publisher[*Chat]
@@ -86,7 +89,7 @@ func NewChatTabs(id string) *ChatTabs {
 // NewChatTabs.
 func (ct *ChatTabs) wire() {
 	ct.tabs = core.FindByID(ct, ct.ID()+".tabs").(*TabView)
-	ct.tabs.SubscribeTabClose(ct.closeSession)
+	ct.tabs.SubscribeTabClose(ct.requestClose)
 	ct.tabs.SubscribeAddTab(func() { ct.NewSession("") })
 	ct.tabs.SubscribeTabChanged(func(i int) {
 		ct.active = i
@@ -200,8 +203,21 @@ func (ct *ChatTabs) OpenSession(key, title string) (*Chat, bool) {
 	return c, false
 }
 
+// SetCloseConfirm installs fn to ask the host before a tab's own close button
+// closes it. While fn is set, clicking a tab's close button does not close
+// the tab: ChatTabs calls fn with that tab's chat and a proceed callback.
+// Calling proceed — at once or later, for example from a confirmation dialog —
+// closes the tab through the same path as before; never calling it keeps the
+// tab open. proceed closes at most once and does nothing when that session is
+// already closed. The programmatic CloseSession never asks. A nil fn restores
+// immediate closing. ChatTabs shows no dialog of its own.
+func (ct *ChatTabs) SetCloseConfirm(fn func(c *Chat, proceed func())) {
+	ct.closeConfirm = fn
+}
+
 // CloseSession closes c's tab through the same path as the tab's own close
-// button. No-op when c is not one of this workspace's sessions.
+// button, without asking SetCloseConfirm. No-op when c is not one of this
+// workspace's sessions.
 func (ct *ChatTabs) CloseSession(c *Chat) {
 	for i, s := range ct.sessions {
 		if s.chat == c {
@@ -340,7 +356,36 @@ func (ct *ChatTabs) sessionOf(c *Chat) *chatSession {
 	return nil
 }
 
-// closeSession removes the tab and its session (subscribed to TabView.SubscribeTabClose).
+// requestClose handles the tab's own close button (subscribed to
+// TabView.SubscribeTabClose): when SetCloseConfirm is set it asks the host
+// with the tab's chat and a proceed callback, otherwise it closes at once.
+func (ct *ChatTabs) requestClose(idx int) {
+	if idx < 0 || idx >= len(ct.sessions) {
+		return
+	}
+	if ct.closeConfirm == nil {
+		ct.closeSession(idx)
+		return
+	}
+	closing := ct.sessions[idx]
+	var once sync.Once
+	ct.closeConfirm(closing.chat, func() {
+		once.Do(func() { ct.closeSessionOf(closing) })
+	})
+}
+
+// closeSessionOf closes s's tab when it is still open; a no-op once the
+// session has already closed.
+func (ct *ChatTabs) closeSessionOf(s *chatSession) {
+	for i, cur := range ct.sessions {
+		if cur == s {
+			ct.closeSession(i)
+			return
+		}
+	}
+}
+
+// closeSession removes the tab and its session.
 // It publishes ChatTabsClosed once per closed tab, after the tab is removed,
 // then publishes the active change when the active chat changed.
 func (ct *ChatTabs) closeSession(idx int) {
