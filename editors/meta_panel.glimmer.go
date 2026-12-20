@@ -21,15 +21,13 @@ import (
 // cannot declare. Ids are prefixed with the panel's own id so several
 // panels coexist.
 func (metaPanel *MetaPanel) Build() {
-	tok := theme.Active().Tokens
 	metaPanel.SetVariant(theme.ContainerOutlined)
 	metaPanel.SetStretch(1, 0)
-	metaPanel.SetLayout(layout.NewVerticalLayout(tok.Space(theme.GapUnitDefault)))
+	metaPanel.SetLayout(layout.NewVerticalLayout(theme.Active().Tokens.Space(theme.GapUnitDefault)))
 
 	head := inputs.NewContainer(metaPanel.ID() + "-head")
 	head.SetVariant(theme.ContainerPlain)
-	row := layout.NewHorizontalLayout(tok.Space(theme.GapUnitDefault))
-	head.SetLayout(row)
+	head.SetLayout(layout.NewHorizontalLayout(theme.Active().Tokens.Space(theme.GapUnitDefault)))
 	head.SetStretch(1, 0)
 	metaPanel.AddChild(head)
 
@@ -81,7 +79,7 @@ func (metaPanel *MetaPanel) Build() {
 	rows := inputs.NewContainer(metaPanel.ID() + "-rows")
 	rows.SetVariant(theme.ContainerPlain)
 	rows.SetStretch(1, 0)
-	rows.SetLayout(layout.NewVerticalLayout(tok.Space(theme.GapUnitTight)))
+	rows.SetLayout(layout.NewVerticalLayout(theme.Active().Tokens.Space(theme.GapUnitTight)))
 	rows.SetVisible(false)
 	metaPanel.AddChild(rows)
 }
