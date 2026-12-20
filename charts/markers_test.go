@@ -90,7 +90,7 @@ func TestScatterKeepsDots(t *testing.T) {
 					continue
 				}
 				got := img.RGBAAt(px, py)
-				if near(got, col) {
+				if nearColor(got, col) {
 					found = true
 				}
 			}
@@ -102,7 +102,7 @@ func TestScatterKeepsDots(t *testing.T) {
 }
 
 // near reports whether got reads as col rather than as the panel behind it.
-func near(got, col color.RGBA) bool {
+func nearColor(got, col color.RGBA) bool {
 	const slack = 16
 	d := func(a, b uint8) int {
 		if a > b {
