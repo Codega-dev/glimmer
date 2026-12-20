@@ -99,7 +99,7 @@ the content.
 | message (user, assistant) | `chat_message_card.glimmer.go` | `.row` > `.bubble` (`Container`, Plain, Soft shape) > `.bubble.attachments` (hidden while empty), `.view`; `.accessory` | `Space(1)` bubble padding, `Space(1)` strip-to-text gap, `Space(1)` bubble-to-accessory gap |
 | thinking | `chat_thinking_card.glimmer.go` | `.thinking` (Accordion, Bare variant: a one-line muted header at the body text's size with the chevron beside the word, flush body) > `.view` (plain, subdued, selectable label); `.accessory` | `Space(1)` section-to-accessory gap |
 | tool | `chat_tool_card.glimmer.go` | `.chips` > `.chip`; `.detail` (Accordion, hidden until a Detail arrives); `.accessory` | `Space(1)` between the visible section and the accessory |
-| approval | `chat_approval_card.glimmer.go` | `.approval` > `.summary`, `.approve`, `.deny`; `.accessory` | `Space(1)` between summary and buttons, `Space(1)` to the accessory |
+| approval | `chat_approval_card.glimmer.go` | `.approval` > `.summary`, `.approve`, `.deny`; `.detail` (plain host, hidden until a Detail arrives); `.accessory` | `Space(1)` between summary and buttons, `Space(1)` to the detail, `Space(1)` to the accessory |
 | notice (system) | `chat_notice_card.glimmer.go` | `.notice` (wrapping, centred, subdued, selectable); `.accessory` | `Space(1)` notice-to-accessory gap |
 
 Behaviour, all by visibility rather than by adding and removing children:
@@ -115,7 +115,8 @@ Behaviour, all by visibility rather than by adding and removing children:
   time a `Detail` arrives, not in `Build()`.
 - The **approval card** hides its buttons once decided (the verdict shows in
   the summary) and hides whole when approved: zero height, no row gap, no
-  accessory.
+  accessory. An approved source-fed row whose `Meta["outcome"]` is not blank
+  stays visible with its buttons hidden and the outcome as its label instead.
 - Folding a thinking or tool section reflows the cards below it: the Chat
   subscribes to each card's fold once, at insert, and re-lays the container
   (a Container does not re-lay itself when a child's size changes).
@@ -233,6 +234,24 @@ as the host sent it) and any other non-empty value renders `Denied: <text>`. Cli
 nothing locally — the host's source update flips the row, so the transcript
 stays the single record. Hosts using `AwaitApproval` are unaffected (those
 rows resolve through the approvals map and never publish here).
+
+### Detail and outcome
+
+The card's `.detail` host draws the proposal's Detail while it is pending: a
+`ChatToolProposal.Detail` on an `AwaitApproval` row, or a `ChatMessage.Detail`
+on a source-fed one. It mounts one message view the first time a non-empty
+Detail arrives (`newChatMessageView`, never in `Build()` — each view holds an
+editor), re-sources that view on later changes, and hides again when the
+Detail goes. A denied card hides it; a hidden (approved) card hides it with
+the rest.
+
+An approved source-fed row may stay visible instead of hiding: when
+`Meta["outcome"]` is not blank, the buttons hide, `.detail` stays as it is,
+and the summary label shows the outcome text (`"Saving…"`, then
+`"Confirmed."`). A later sync with a different non-blank outcome updates that
+label — the one case where a decided card's text changes. With a blank or
+absent `Meta["outcome"]` the behaviour is as above, `AwaitApproval` rows
+included.
 
 ## Composer menu and stop
 
