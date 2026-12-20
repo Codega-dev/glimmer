@@ -1,0 +1,10 @@
+sequenceDiagram
+    title Order flow
+    participant C as Customer
+    participant S as Shop
+    actor W as Warehouse
+    C->>S: Place order
+    activate S
+    S-->>C: Confirmation
+    Note over C,S: Thanks
+    deactivate S

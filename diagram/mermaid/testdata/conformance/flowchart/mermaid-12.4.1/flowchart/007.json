@@ -1,0 +1,177 @@
+{
+ "ok": true,
+ "type": "flowchart-v2",
+ "direction": "LR",
+ "accTitle": "",
+ "accDescr": "",
+ "vertices": [
+  {
+   "id": "UI",
+   "text": "Web app",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "Cache",
+   "text": "Local cache",
+   "type": "cylinder",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "API",
+   "text": "API gateway",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "Auth",
+   "text": "Auth service",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "Orders",
+   "text": "Order service",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "DB",
+   "text": "Orders DB",
+   "type": "cylinder",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  }
+ ],
+ "subgraphVertices": [],
+ "edges": [
+  {
+   "start": "UI",
+   "end": "API",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "UI",
+   "end": "Cache",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "API",
+   "end": "Auth",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "API",
+   "end": "Orders",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "Orders",
+   "end": "DB",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "Auth",
+   "end": "UI",
+   "text": "token",
+   "type": "arrow_point",
+   "stroke": "dotted",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  }
+ ],
+ "subgraphs": [
+  {
+   "id": "Client",
+   "title": "Client",
+   "nodes": [
+    "UI",
+    "Cache"
+   ],
+   "dir": null,
+   "classes": []
+  },
+  {
+   "id": "Services",
+   "title": "Services",
+   "nodes": [
+    "API",
+    "Auth",
+    "Orders"
+   ],
+   "dir": null,
+   "classes": []
+  },
+  {
+   "id": "Storage",
+   "title": "Storage",
+   "nodes": [
+    "DB"
+   ],
+   "dir": null,
+   "classes": []
+  }
+ ],
+ "classes": []
+}

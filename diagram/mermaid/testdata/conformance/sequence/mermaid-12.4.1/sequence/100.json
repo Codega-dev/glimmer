@@ -1,0 +1,134 @@
+{
+ "ok": true,
+ "type": "sequence",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "actors": [
+  {
+   "id": "Alice",
+   "name": "Alice",
+   "description": "Alice",
+   "wrap": false,
+   "type": "participant",
+   "box": null,
+   "links": {},
+   "properties": {}
+  },
+  {
+   "id": "Bob",
+   "name": "Bob",
+   "description": "Bob",
+   "wrap": false,
+   "type": "participant",
+   "box": null,
+   "links": {},
+   "properties": {}
+  }
+ ],
+ "boxes": [],
+ "messages": [
+  {
+   "type": 19,
+   "from": null,
+   "to": null,
+   "message": "Parallel one",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 0,
+   "from": "Alice",
+   "to": "Bob",
+   "message": "Hello Bob, how are you?",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 1,
+   "from": "Bob",
+   "to": "Alice",
+   "message": "I am good thanks!",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 20,
+   "from": null,
+   "to": null,
+   "message": "Parallel two",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 0,
+   "from": "Alice",
+   "to": "Bob",
+   "message": "Are you OK?",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 1,
+   "from": "Bob",
+   "to": "Alice",
+   "message": "Fine!",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 20,
+   "from": null,
+   "to": null,
+   "message": "Parallel three",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 0,
+   "from": "Alice",
+   "to": "Bob",
+   "message": "What do you think about it?",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 1,
+   "from": "Bob",
+   "to": "Alice",
+   "message": "It's good!",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 21,
+   "from": null,
+   "to": null,
+   "message": "",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  }
+ ],
+ "created": [],
+ "destroyed": []
+}

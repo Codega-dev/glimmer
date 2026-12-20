@@ -1,0 +1,127 @@
+{
+ "ok": true,
+ "type": "classDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "classes": [
+  {
+   "id": "Shape",
+   "generic": "",
+   "label": "Shape",
+   "text": "Shape",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [
+    "interface"
+   ],
+   "members": [
+    {
+     "type": "attribute",
+     "id": "noOfVertices",
+     "visibility": "",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "noOfVertices",
+     "css": ""
+    }
+   ],
+   "methods": [
+    {
+     "type": "method",
+     "id": "draw",
+     "visibility": "",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "draw()",
+     "css": ""
+    }
+   ],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  },
+  {
+   "id": "Color",
+   "generic": "",
+   "label": "Color",
+   "text": "Color",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [
+    "enumeration"
+   ],
+   "members": [
+    {
+     "type": "attribute",
+     "id": "RED",
+     "visibility": "",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "RED",
+     "css": ""
+    },
+    {
+     "type": "attribute",
+     "id": "BLUE",
+     "visibility": "",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "BLUE",
+     "css": ""
+    },
+    {
+     "type": "attribute",
+     "id": "GREEN",
+     "visibility": "",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "GREEN",
+     "css": ""
+    },
+    {
+     "type": "attribute",
+     "id": "WHITE",
+     "visibility": "",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "WHITE",
+     "css": ""
+    },
+    {
+     "type": "attribute",
+     "id": "BLACK",
+     "visibility": "",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "BLACK",
+     "css": ""
+    }
+   ],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  }
+ ],
+ "relations": [],
+ "notes": [],
+ "interfaces": [],
+ "namespaces": [],
+ "classDefs": []
+}

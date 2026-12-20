@@ -1,0 +1,96 @@
+{
+ "ok": true,
+ "type": "stateDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "nodes": [
+  {
+   "id": "First",
+   "label": "First",
+   "description": [],
+   "shape": "roundedWithTitle",
+   "isGroup": true,
+   "parentId": null,
+   "dir": "TB",
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "First_start",
+   "label": "First_start",
+   "description": [],
+   "shape": "stateStart",
+   "isGroup": false,
+   "parentId": "First",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "A",
+   "label": "A",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": "First",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Second",
+   "label": "Second",
+   "description": [],
+   "shape": "roundedWithTitle",
+   "isGroup": true,
+   "parentId": null,
+   "dir": "TB",
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Second_start",
+   "label": "Second_start",
+   "description": [],
+   "shape": "stateStart",
+   "isGroup": false,
+   "parentId": "Second",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "B",
+   "label": "B",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": "Second",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  }
+ ],
+ "edges": [
+  {
+   "start": "First_start",
+   "end": "A",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "Second_start",
+   "end": "B",
+   "label": "",
+   "note": false
+  }
+ ],
+ "classes": []
+}

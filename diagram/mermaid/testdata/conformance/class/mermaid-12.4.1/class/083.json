@@ -1,0 +1,68 @@
+{
+ "ok": true,
+ "type": "classDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "classes": [
+  {
+   "id": "C1",
+   "generic": "",
+   "label": "Class with text label",
+   "text": "Class with text label",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  },
+  {
+   "id": "C2",
+   "generic": "",
+   "label": "Class with text label",
+   "text": "Class with text label",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  },
+  {
+   "id": "C3",
+   "generic": "",
+   "label": "Class with text label",
+   "text": "Class with text label",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  }
+ ],
+ "relations": [],
+ "notes": [],
+ "interfaces": [],
+ "namespaces": [],
+ "classDefs": []
+}

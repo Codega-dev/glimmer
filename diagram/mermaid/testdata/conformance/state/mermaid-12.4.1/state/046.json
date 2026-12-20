@@ -1,0 +1,39 @@
+{
+ "ok": true,
+ "type": "stateDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "nodes": [
+  {
+   "id": "id1",
+   "label": "id1",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": null,
+   "dir": null,
+   "classes": [],
+   "styles": [
+    "background:#bbb"
+   ],
+   "position": null
+  },
+  {
+   "id": "id2",
+   "label": "id2",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": null,
+   "dir": null,
+   "classes": [],
+   "styles": [
+    "background:#bbb"
+   ],
+   "position": null
+  }
+ ],
+ "edges": [],
+ "classes": []
+}

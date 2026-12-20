@@ -1,0 +1,54 @@
+{
+ "ok": true,
+ "type": "sequence",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "actors": [
+  {
+   "id": "Alice",
+   "name": "Alice",
+   "description": "Alice",
+   "wrap": false,
+   "type": "participant",
+   "box": null,
+   "links": {},
+   "properties": {}
+  },
+  {
+   "id": "John",
+   "name": "John",
+   "description": "John",
+   "wrap": false,
+   "type": "participant",
+   "box": null,
+   "links": {},
+   "properties": {}
+  }
+ ],
+ "boxes": [],
+ "messages": [
+  {
+   "type": 5,
+   "from": "Alice",
+   "to": "John",
+   "message": "Hello John,<br/>how are you?",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 2,
+   "from": "Alice",
+   "to": "John",
+   "message": "A typical interaction<br/>But now in two lines",
+   "wrap": false,
+   "activate": null,
+   "placement": 2,
+   "central": null
+  }
+ ],
+ "created": [],
+ "destroyed": []
+}

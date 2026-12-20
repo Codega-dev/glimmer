@@ -1,0 +1,93 @@
+{
+ "ok": true,
+ "type": "classDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "classes": [
+  {
+   "id": "Foo",
+   "generic": "",
+   "label": "Foo",
+   "text": "Foo",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [
+    {
+     "type": "method",
+     "id": "bar",
+     "visibility": "+",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "+bar()",
+     "css": ""
+    }
+   ],
+   "parent": "Outer.Inner",
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  },
+  {
+   "id": "Baz",
+   "generic": "",
+   "label": "Baz",
+   "text": "Baz",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [
+    {
+     "type": "method",
+     "id": "qux",
+     "visibility": "+",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "+qux()",
+     "css": ""
+    }
+   ],
+   "parent": "Outer",
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  }
+ ],
+ "relations": [],
+ "notes": [],
+ "interfaces": [],
+ "namespaces": [
+  {
+   "id": "Outer",
+   "label": "Outer",
+   "parent": null,
+   "explicit": true,
+   "classes": [
+    "Baz"
+   ],
+   "notes": []
+  },
+  {
+   "id": "Outer.Inner",
+   "label": "Inner",
+   "parent": "Outer",
+   "explicit": true,
+   "classes": [
+    "Foo"
+   ],
+   "notes": []
+  }
+ ],
+ "classDefs": []
+}

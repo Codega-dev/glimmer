@@ -1,0 +1,90 @@
+{
+ "ok": true,
+ "type": "classDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "classes": [
+  {
+   "id": "Class01",
+   "generic": "",
+   "label": "Class01",
+   "text": "Class01",
+   "cssClasses": [
+    "default",
+    "clickable"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": true,
+   "tooltip": "Callback tooltip",
+   "ownStyles": []
+  },
+  {
+   "id": "Class02",
+   "generic": "",
+   "label": "Class02",
+   "text": "Class02",
+   "cssClasses": [
+    "default",
+    "clickable"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": "https://www.github.com/",
+   "linkTarget": "_blank",
+   "haveCallback": false,
+   "tooltip": "This is a link",
+   "ownStyles": []
+  },
+  {
+   "id": "Class03",
+   "generic": "",
+   "label": "Class03",
+   "text": "Class03",
+   "cssClasses": [
+    "default",
+    "clickable"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": true,
+   "tooltip": "Callback tooltip",
+   "ownStyles": []
+  },
+  {
+   "id": "Class04",
+   "generic": "",
+   "label": "Class04",
+   "text": "Class04",
+   "cssClasses": [
+    "default",
+    "clickable"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": "https://www.github.com/",
+   "linkTarget": "_blank",
+   "haveCallback": false,
+   "tooltip": "This is a link",
+   "ownStyles": []
+  }
+ ],
+ "relations": [],
+ "notes": [],
+ "interfaces": [],
+ "namespaces": [],
+ "classDefs": []
+}

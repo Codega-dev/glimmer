@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/ricochet2200/glimmer/stats"
+	"github.com/ricochet2200/glimmer/theme"
 )
 
 // Mark is the geometry a layer draws. Nine marks cover the whole chart
@@ -480,7 +481,18 @@ type Layer struct {
 	Stroke StrokeStyle
 	// InnerRadius is a MarkArc's hole as a fraction of the outer radius,
 	// clamped to [0, 0.9]; 0 is a pie. Read only by MarkArc.
-	InnerRadius  float64
+	InnerRadius float64
+	// Arc is how a MarkArc layer reads and draws its sectors; the zero value
+	// is the plain pie or donut. Read only by MarkArc.
+	Arc ArcOptions
+	// Values writes each sample's value on its mark: at the end of a bar, over
+	// a line's or dot's point. LabelBy, when set, names a text column whose
+	// strings are written over the points instead (a sample with an empty
+	// string has no label).
+	Values  ValueLabels
+	LabelBy string
+	// NoLegend leaves the layer's series out of the legend.
+	NoLegend     bool
 	Nulls        NullPolicy
 	ConnectUnder time.Duration
 	Stack        StackMode
@@ -539,6 +551,37 @@ type Layer struct {
 	// percentage and count sit inside the band; thinner bands move their
 	// numbers to the target state's caption.
 	InsideLabelOver float64
+
+	// FlowMode selects what a MarkSankey layer reads: the workflow funnel's
+	// two frames (the zero value) or one frame of general flows, source,
+	// target and value per row. See sankey_general.go.
+	FlowMode FlowMode
+	// Target names the column holding each link's target in a general
+	// flow; empty reads "target", else the first string column that is not
+	// the source. X names the source column and Y the value column, as
+	// everywhere else.
+	Target string
+	// FlowAlign picks how a general flow assigns columns: justify (sinks
+	// reach the last column), left, right or center.
+	FlowAlign FlowAlign
+	// LinkColor picks how a general flow colours its ribbons: by source
+	// (the zero value), by target, as a gradient between the two, or in
+	// the one colour LinkFill gives.
+	LinkColor LinkColorMode
+	// LinkFill is the ribbon colour for LinkColorFixed; zero reads the
+	// theme's outline.
+	LinkFill theme.ColorValue
+	// NodeFills sets the fill of general-flow nodes by name; a node it does
+	// not name takes the categorical palette, and ribbons that follow a node's
+	// colour follow this one. Nil (the default) colours every node from the
+	// palette. The set is held by pointer so a Layer stays comparable (the
+	// layout cache compares layers); replace it, never edit it in place.
+	NodeFills *FlowNodeFills
+	// ShowValues adds each node's flow under its name in a general flow.
+	ShowValues bool
+	// ValuePrefix and ValueSuffix wrap the value a general flow prints
+	// ("$" and "k", say).
+	ValuePrefix, ValueSuffix string
 }
 
 // level returns the confidence level to use, defaulting to the conventional

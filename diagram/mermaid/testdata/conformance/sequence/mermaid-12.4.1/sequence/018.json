@@ -1,0 +1,104 @@
+{
+ "ok": true,
+ "type": "sequence",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "actors": [
+  {
+   "id": "Alice",
+   "name": "Alice",
+   "description": "Alice",
+   "wrap": false,
+   "type": "participant",
+   "box": null,
+   "links": {},
+   "properties": {}
+  },
+  {
+   "id": "John",
+   "name": "John",
+   "description": "John",
+   "wrap": false,
+   "type": "participant",
+   "box": null,
+   "links": {},
+   "properties": {}
+  }
+ ],
+ "boxes": [],
+ "messages": [
+  {
+   "type": 0,
+   "from": "Alice",
+   "to": "John",
+   "message": "Hello John",
+   "wrap": false,
+   "activate": true,
+   "placement": null,
+   "central": 59
+  },
+  {
+   "type": 59,
+   "from": "John",
+   "to": null,
+   "message": "",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 0,
+   "from": "Alice",
+   "to": "John",
+   "message": "How are you?",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 60
+  },
+  {
+   "type": 60,
+   "from": "Alice",
+   "to": null,
+   "message": "",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 0,
+   "from": "John",
+   "to": "Alice",
+   "message": "Great!",
+   "wrap": false,
+   "activate": true,
+   "placement": null,
+   "central": 61
+  },
+  {
+   "type": 59,
+   "from": "Alice",
+   "to": null,
+   "message": "",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 60,
+   "from": "John",
+   "to": null,
+   "message": "",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  }
+ ],
+ "created": [],
+ "destroyed": []
+}

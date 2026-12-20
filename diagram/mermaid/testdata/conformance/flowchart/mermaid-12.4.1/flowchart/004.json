@@ -1,0 +1,46 @@
+{
+ "ok": true,
+ "type": "flowchart-v2",
+ "direction": "LR",
+ "accTitle": "",
+ "accDescr": "",
+ "vertices": [
+  {
+   "id": "markdown",
+   "text": "This **is** _Markdown_",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "newLines",
+   "text": "Line1\n    Line 2\n    Line 3",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  }
+ ],
+ "subgraphVertices": [],
+ "edges": [
+  {
+   "start": "markdown",
+   "end": "newLines",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  }
+ ],
+ "subgraphs": [],
+ "classes": []
+}

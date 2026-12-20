@@ -1,0 +1,30 @@
+{
+ "ok": true,
+ "type": "block",
+ "columns": 3,
+ "blocks": [
+  {
+   "space": 1
+  },
+  {
+   "id": "middle",
+   "type": "square",
+   "label": "In the middle",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": []
+  },
+  {
+   "space": 1
+  }
+ ],
+ "hidden": [],
+ "edges": [],
+ "classes": [],
+ "config": {
+  "padding": 8
+ }
+}

@@ -1,0 +1,40 @@
+{
+ "ok": true,
+ "type": "classDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "classes": [
+  {
+   "id": "Class01",
+   "generic": "",
+   "label": "Class01",
+   "text": "Class01",
+   "cssClasses": [
+    "default",
+    "pink"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  }
+ ],
+ "relations": [],
+ "notes": [],
+ "interfaces": [],
+ "namespaces": [],
+ "classDefs": [
+  {
+   "id": "pink",
+   "styles": [
+    "fill:#f9f"
+   ]
+  }
+ ]
+}

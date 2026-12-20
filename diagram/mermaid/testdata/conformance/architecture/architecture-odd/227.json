@@ -1,0 +1,109 @@
+{
+ "ok": true,
+ "type": "architecture",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "groups": [
+  {
+   "id": "a",
+   "icon": "cloud",
+   "title": "A",
+   "in": null
+  },
+  {
+   "id": "b",
+   "icon": "cloud",
+   "title": "B",
+   "in": "a"
+  },
+  {
+   "id": "c",
+   "icon": "cloud",
+   "title": "C",
+   "in": null
+  }
+ ],
+ "services": [
+  {
+   "id": "s1",
+   "icon": null,
+   "iconText": null,
+   "title": null,
+   "in": "b"
+  },
+  {
+   "id": "s2",
+   "icon": null,
+   "iconText": null,
+   "title": null,
+   "in": "c"
+  }
+ ],
+ "junctions": [],
+ "edges": [
+  {
+   "lhsId": "s1",
+   "lhsDir": "R",
+   "lhsInto": false,
+   "lhsGroup": true,
+   "rhsId": "s2",
+   "rhsDir": "L",
+   "rhsInto": false,
+   "rhsGroup": true,
+   "title": null
+  }
+ ],
+ "hints": [],
+ "adj": [
+  [
+   "s1",
+   [
+    [
+     "RL",
+     "s2"
+    ]
+   ]
+  ],
+  [
+   "s2",
+   [
+    [
+     "LR",
+     "s1"
+    ]
+   ]
+  ]
+ ],
+ "maps": [
+  [
+   [
+    "s1",
+    0,
+    0
+   ],
+   [
+    "s2",
+    1,
+    0
+   ]
+  ]
+ ],
+ "groupAlignments": [
+  [
+   "\"b\"-\"c\"",
+   "horizontal"
+  ]
+ ],
+ "config": {
+  "iconSize": 80,
+  "padding": 40,
+  "fontSize": 16,
+  "randomize": false,
+  "nodeSeparation": 75,
+  "idealEdgeLengthMultiplier": 1.5,
+  "edgeElasticity": 0.45,
+  "numIter": 2500,
+  "seed": 1
+ }
+}

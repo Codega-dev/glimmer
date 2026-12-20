@@ -1,0 +1,67 @@
+{
+ "ok": true,
+ "type": "er",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "entities": [
+  {
+   "name": "CUSTOMER",
+   "alias": "",
+   "attributes": [
+    {
+     "type": "int",
+     "name": "customer_number",
+     "keys": [
+      "PK",
+      "FK"
+     ],
+     "comment": "comment1"
+    },
+    {
+     "type": "datetime",
+     "name": "customer_status_start_datetime",
+     "keys": [
+      "PK",
+      "UK",
+      "FK"
+     ],
+     "comment": ""
+    },
+    {
+     "type": "datetime",
+     "name": "customer_status_end_datetime",
+     "keys": [
+      "PK",
+      "UK"
+     ],
+     "comment": "comment3"
+    },
+    {
+     "type": "string",
+     "name": "customer_firstname",
+     "keys": [],
+     "comment": ""
+    },
+    {
+     "type": "string",
+     "name": "customer_lastname",
+     "keys": [],
+     "comment": "comment5"
+    }
+   ],
+   "classes": [],
+   "styles": []
+  }
+ ],
+ "relationships": [],
+ "subgraphs": [],
+ "nodes": [
+  {
+   "name": "CUSTOMER",
+   "isGroup": false,
+   "parentId": null
+  }
+ ],
+ "classes": []
+}

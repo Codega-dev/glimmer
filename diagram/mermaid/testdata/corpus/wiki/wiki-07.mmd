@@ -1,0 +1,16 @@
+flowchart
+    subgraph me[Kab Depinara]
+        j1["ZUT-1 (ludu)"] --- j2["ZUT-2"] --- j3["ZUT-1 (kevep)"] --- j4["ZUT-3"] --- j5["ZUT-4"] --- j6["ZUT-5"]
+    end
+    subgraph va[Kab Doval]
+        me1([P1]) -.- va1j1["ZUT-1 (ludu)"] --- va1j2["ZUT-1 (kevep)"] --- va1j3["ZUT-4"]
+        me2([P2]) -.- va2j1["ZUT-2"] --- va2j2["ZUT-5"]
+        me3([P3]) -.- va3j1["ZUT-3"]
+    end
+    
+    subgraph se[Nalatile Kuhuw]
+        se1([Nalatile 1]) -.- se1j1["ZUT-1 (ludu)"] --- se1j2["ZUT-1 (kevep)"] --- se1j3["ZUT-4"]
+        se2([Nalatile 2]) -.- se2j1["ZUT-2"] --- se2j2["ZUT-3"] --- se2j3["ZUT-5"]
+    end
+    me --> va
+    va --> se

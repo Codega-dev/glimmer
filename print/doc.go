@@ -5,8 +5,9 @@
 // a canvas.Surface) with one extra stage: before drawing, the print engine
 // flows the root's top-level children across pages of PageSpec.ContentH(),
 // honouring each block's BreakHint. Every block is atomic unless its widget
-// implements Splitter — a block taller than one page lands alone with
-// Placed.Overflow set so the caller can shrink, scale, or warn.
+// implements Splitter — a block taller than one page is asked to shrink
+// (Fitter) or lands alone with Placed.Overflow set so the caller can shrink,
+// scale, or warn.
 //
 // Print-specific presentation follows the variant convention, not a parallel
 // widget set: a widget that wants a printer-friendly look registers a

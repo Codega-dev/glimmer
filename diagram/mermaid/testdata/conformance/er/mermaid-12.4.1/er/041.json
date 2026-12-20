@@ -1,0 +1,35 @@
+{
+ "ok": true,
+ "type": "er",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "entities": [
+  {
+   "name": "HOTEL",
+   "alias": "",
+   "attributes": [
+    {
+     "type": "string",
+     "name": "geo.accuracy",
+     "keys": [
+      "PK"
+     ],
+     "comment": "the comment"
+    }
+   ],
+   "classes": [],
+   "styles": []
+  }
+ ],
+ "relationships": [],
+ "subgraphs": [],
+ "nodes": [
+  {
+   "name": "HOTEL",
+   "isGroup": false,
+   "parentId": null
+  }
+ ],
+ "classes": []
+}

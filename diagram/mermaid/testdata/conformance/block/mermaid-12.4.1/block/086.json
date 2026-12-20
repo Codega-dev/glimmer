@@ -1,0 +1,58 @@
+{
+ "ok": true,
+ "type": "block",
+ "columns": -1,
+ "blocks": [
+  {
+   "id": "<block>",
+   "type": "composite",
+   "label": "",
+   "span": null,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": [
+    {
+     "id": "D",
+     "type": "na",
+     "label": "D",
+     "span": 1,
+     "columns": null,
+     "directions": null,
+     "classes": [],
+     "styles": [],
+     "children": []
+    },
+    {
+     "id": "E",
+     "type": "na",
+     "label": "E",
+     "span": 1,
+     "columns": null,
+     "directions": null,
+     "classes": [],
+     "styles": [],
+     "children": []
+    }
+   ]
+  },
+  {
+   "id": "db",
+   "type": "round",
+   "label": "This is the text in the box",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": []
+  }
+ ],
+ "hidden": [],
+ "edges": [],
+ "classes": [],
+ "config": {
+  "padding": 8
+ }
+}

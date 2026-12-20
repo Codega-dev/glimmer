@@ -1,0 +1,15 @@
+classDiagram
+    namespace Shop.Orders {
+        class Order
+        class Line {
+            +int qty
+        }
+    }
+    namespace Billing {
+        class Invoice
+        note for Invoice "monthly"
+    }
+    Order --> Invoice
+    namespace Stock {
+        class Crate
+    }

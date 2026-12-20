@@ -1,0 +1,55 @@
+{
+ "ok": true,
+ "type": "xychart",
+ "title": "Revenue Report",
+ "accTitle": "Sales Overview",
+ "accDescr": "Revenue report for Q1-Q4",
+ "orientation": "vertical",
+ "xAxis": {
+  "type": "band",
+  "title": "",
+  "categories": [
+   "Q1",
+   "Q2",
+   "Q3",
+   "Q4"
+  ]
+ },
+ "yAxis": {
+  "type": "linear",
+  "title": "",
+  "min": 45,
+  "max": 89
+ },
+ "plots": [
+  {
+   "type": "line",
+   "title": "",
+   "data": [
+    [
+     "Q1",
+     45
+    ],
+    [
+     "Q2",
+     67
+    ],
+    [
+     "Q3",
+     89
+    ],
+    [
+     "Q4",
+     55
+    ]
+   ],
+   "pointLabels": null
+  }
+ ],
+ "config": {
+  "showDataLabel": false,
+  "showDataLabelOutsideBar": false,
+  "showLegend": true,
+  "showTitle": true
+ }
+}

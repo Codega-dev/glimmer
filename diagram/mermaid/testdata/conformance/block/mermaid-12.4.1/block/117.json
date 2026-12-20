@@ -1,0 +1,57 @@
+{
+ "ok": true,
+ "type": "block",
+ "columns": 5,
+ "blocks": [
+  {
+   "id": "PA",
+   "type": "square",
+   "label": "Paid proceeds (actual) $613",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": []
+  },
+  {
+   "id": "DEF",
+   "type": "square",
+   "label": "Deficit $5,155",
+   "span": 4,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": []
+  },
+  {
+   "id": "CA",
+   "type": "square",
+   "label": "Cash back (actual) $128",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": []
+  },
+  {
+   "id": "SPO",
+   "type": "square",
+   "label": "Spoilage (35 unsold) $5,640",
+   "span": 4,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": []
+  }
+ ],
+ "hidden": [],
+ "edges": [],
+ "classes": [],
+ "config": {
+  "padding": 8
+ }
+}

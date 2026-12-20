@@ -1,0 +1,62 @@
+{
+ "ok": true,
+ "type": "sequence",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "actors": [
+  {
+   "id": "a",
+   "name": "a",
+   "description": "Alice",
+   "wrap": false,
+   "type": "participant",
+   "box": 0,
+   "links": {
+    "Repo": "https://repo.contoso.com/",
+    "Dashboard": "https://dashboard.contoso.com/",
+    "On-Call": "https://oncall.contoso.com/?svc=alice",
+    "Endpoint": "https://alice.contoso.com",
+    "Swagger": "https://swagger.contoso.com",
+    "Tests": "https://tests.contoso.com/?svc=alice@contoso.com"
+   },
+   "properties": {}
+  },
+  {
+   "id": "b",
+   "name": "b",
+   "description": "Bob",
+   "wrap": false,
+   "type": "participant",
+   "box": 0,
+   "links": {
+    "Dashboard": "https://dashboard.contoso.com/"
+   },
+   "properties": {}
+  },
+  {
+   "id": "c",
+   "name": "c",
+   "description": "Charlie",
+   "wrap": false,
+   "type": "participant",
+   "box": null,
+   "links": {},
+   "properties": {}
+  }
+ ],
+ "boxes": [
+  {
+   "name": "",
+   "wrap": false,
+   "fill": "aqua",
+   "actorKeys": [
+    "a",
+    "b"
+   ]
+  }
+ ],
+ "messages": [],
+ "created": [],
+ "destroyed": []
+}

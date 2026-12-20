@@ -1,0 +1,148 @@
+{
+ "ok": true,
+ "type": "mindmap",
+ "root": {
+  "id": "Root",
+  "descr": "Root",
+  "type": 0,
+  "icon": null,
+  "class": null,
+  "level": 0,
+  "children": [
+   {
+    "id": "Node 1",
+    "descr": "Node 1",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": [
+     {
+      "id": "Node 2",
+      "descr": "Node 2",
+      "type": 0,
+      "icon": null,
+      "class": null,
+      "level": 4,
+      "children": [
+       {
+        "id": "Node 3",
+        "descr": "Node 3",
+        "type": 0,
+        "icon": null,
+        "class": null,
+        "level": 6,
+        "children": [
+         {
+          "id": "Node 4",
+          "descr": "Node 4",
+          "type": 0,
+          "icon": null,
+          "class": null,
+          "level": 8,
+          "children": [
+           {
+            "id": "Node 5",
+            "descr": "Node 5",
+            "type": 0,
+            "icon": null,
+            "class": null,
+            "level": 10,
+            "children": [
+             {
+              "id": "Node 6",
+              "descr": "Node 6",
+              "type": 0,
+              "icon": null,
+              "class": null,
+              "level": 12,
+              "children": [
+               {
+                "id": "Node 7",
+                "descr": "Node 7",
+                "type": 0,
+                "icon": null,
+                "class": null,
+                "level": 14,
+                "children": [
+                 {
+                  "id": "Node 8",
+                  "descr": "Node 8",
+                  "type": 0,
+                  "icon": null,
+                  "class": null,
+                  "level": 16,
+                  "children": [
+                   {
+                    "id": "Node 9",
+                    "descr": "Node 9",
+                    "type": 0,
+                    "icon": null,
+                    "class": null,
+                    "level": 18,
+                    "children": [
+                     {
+                      "id": "Node 10",
+                      "descr": "Node 10",
+                      "type": 0,
+                      "icon": null,
+                      "class": null,
+                      "level": 20,
+                      "children": [
+                       {
+                        "id": "Node 11",
+                        "descr": "Node 11",
+                        "type": 0,
+                        "icon": null,
+                        "class": null,
+                        "level": 22,
+                        "children": [
+                         {
+                          "id": "Node 12",
+                          "descr": "Node 12",
+                          "type": 0,
+                          "icon": null,
+                          "class": null,
+                          "level": 24,
+                          "children": [
+                           {
+                            "id": "Node 13",
+                            "descr": "Node 13",
+                            "type": 0,
+                            "icon": null,
+                            "class": null,
+                            "level": 26,
+                            "children": []
+                           }
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "config": {
+  "colorBy": "branch",
+  "padding": 10,
+  "maxNodeWidth": 200
+ }
+}

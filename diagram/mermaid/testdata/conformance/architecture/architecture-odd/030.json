@@ -1,0 +1,4 @@
+{
+ "ok": false,
+ "error": "Parsing failed: Lexer error on line 2, column 16: unexpected character: ->é<- at offset: 33, skipped 1 characters. "
+}

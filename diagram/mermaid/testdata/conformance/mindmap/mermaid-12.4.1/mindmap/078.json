@@ -1,0 +1,73 @@
+{
+ "ok": true,
+ "type": "mindmap",
+ "root": {
+  "id": "root",
+  "descr": "Cell",
+  "type": 3,
+  "icon": null,
+  "class": null,
+  "level": 0,
+  "children": [
+   {
+    "id": "a",
+    "descr": "Square",
+    "type": 2,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "b",
+    "descr": "Rounded",
+    "type": 1,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "c",
+    "descr": "Hexagon",
+    "type": 6,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "d",
+    "descr": "Cloud",
+    "type": 4,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "e",
+    "descr": "Bang",
+    "type": 5,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "Default",
+    "descr": "Default",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   }
+  ]
+ },
+ "config": {
+  "colorBy": "branch",
+  "padding": 10,
+  "maxNodeWidth": 200
+ }
+}

@@ -14,6 +14,14 @@ import (
 type sankeyFlow struct {
 	nodes []sankeyNode
 	links []sankeyLink
+	// general marks a flow read by resolveGeneralSankey: laid out by
+	// sankeyGeneralLayout and painted by paintSankeyGeneral, not by the
+	// workflow funnel's pipeline.
+	general bool
+	// cache is the general layout last computed and the inputs it was
+	// computed for.
+	cache    *sankeyPlaced
+	cacheKey sankeyGenKey
 }
 
 // resolveSankey binds a Sankey layer against the stages and links frames
@@ -23,6 +31,9 @@ type sankeyFlow struct {
 // from the plot rect.
 
 func resolveSankey(frames []data.Frame, l Layer) []series {
+	if l.FlowMode == FlowGeneral {
+		return resolveGeneralSankey(frames, l)
+	}
 	var stages, links *data.Frame
 	for i := range frames {
 		switch frames[i].Name {

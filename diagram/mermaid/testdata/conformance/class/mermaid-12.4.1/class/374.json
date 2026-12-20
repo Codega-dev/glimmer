@@ -1,0 +1,43 @@
+{
+ "ok": true,
+ "type": "classDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "classes": [
+  {
+   "id": "Car",
+   "generic": "",
+   "label": "Car",
+   "text": "Car",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [
+    {
+     "type": "attribute",
+     "id": "List~Wheel~ wheels",
+     "visibility": "-",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "-List<Wheel> wheels",
+     "css": ""
+    }
+   ],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  }
+ ],
+ "relations": [],
+ "notes": [],
+ "interfaces": [],
+ "namespaces": [],
+ "classDefs": []
+}

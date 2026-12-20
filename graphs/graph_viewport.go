@@ -143,6 +143,18 @@ func (g *Graph) ScrollBy(dx, dy int) (restX, restY int) {
 	if dx == 0 && dy == 0 {
 		return 0, 0
 	}
+	if g.ReadOnly {
+		// A figure pans horizontally only, and only when it overflows;
+		// everything else is left to the page.
+		if dx == 0 || !g.canPanHorizontally() {
+			return dx, dy
+		}
+		before := g.PanX
+		g.PanX += float64(dx) / math.Max(g.Zoom, 1e-9)
+		g.relayout()
+		moved := int(math.Round((g.PanX - before) * g.Zoom))
+		return dx - moved, dy
+	}
 	zoom := g.Zoom
 	if zoom == 0 {
 		zoom = 1
@@ -158,6 +170,9 @@ func (g *Graph) ScrollBy(dx, dy int) (restX, restY int) {
 func (g *Graph) CanScroll(_ render.Point, dx, dy int) bool {
 	if dx == 0 && dy == 0 {
 		return false
+	}
+	if g.ReadOnly {
+		return dx != 0 && g.canPanHorizontally()
 	}
 	return true
 }
@@ -193,3 +208,12 @@ func (g *Graph) screenToWorldF(p pointF) pointF {
 		Y: (p.Y-float64(g.Bounds().Y))/zoom + g.PanY,
 	}
 }
+
+// ScrollsX and ScrollsY report that the canvas pans its content on both axes
+// and clips node frames to its viewport, so a frame outside the bounds is
+// scrolled out of view, not cut off by mistake. testutil.ClippedContent reads
+// them to tell a panned figure from a clipped layout.
+func (g *Graph) ScrollsX() bool { return true }
+
+// ScrollsY is the vertical counterpart of ScrollsX.
+func (g *Graph) ScrollsY() bool { return true }

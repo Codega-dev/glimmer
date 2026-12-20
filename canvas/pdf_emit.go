@@ -2,39 +2,57 @@ package canvas
 
 import (
 	"bytes"
+	"compress/zlib"
 	"fmt"
-	"image"
 	"image/color"
-	"image/jpeg"
+	"io"
 	"math"
+	"sync"
 )
 
 // This file turns recorded pdfOps into PDF content streams: flipped,
 // scaled coordinates, grouped clip/alpha runs, shaped text with TJ
-// kerning, and JPEG images (with soft masks when they carry alpha).
+// kerning, and references to the document's images.
 
 // serializePage renders one sheet's ops into a pdfPage. Text runs shape
-// through the document fonts (interning glyphs); images JPEG-encode now.
-func (s *pdfSerializer) serializePage(p *PDFSurface) *pdfPage {
-	out := &pdfPage{fontObjs: map[int]string{}}
+// through the document fonts (interning glyphs), images encode into the
+// document's image list, and annotations are filed beside the content.
+func (s *pdfSerializer) serializePage(p *PDFSurface, page int) *pdfPage {
+	out := &pdfPage{fontObjs: map[int]string{}, imageObjs: map[int]bool{}}
 	var buf bytes.Buffer
 	buf.WriteString("1 J 1 j\n") // round caps/joins, like the raster strokes
-	ops := *p.ops
-	runStart := 0
-	flush := func(upto int) {
-		if upto <= runStart {
-			return
+	var ops []pdfOp
+	for _, op := range *p.ops {
+		if op.kind.annotates() {
+			s.annotate(out, page, op)
+			continue
 		}
-		s.emitRun(&buf, out, ops[runStart:upto])
-		runStart = upto
+		ops = append(ops, op)
 	}
+	runStart := 0
 	for i := 1; i <= len(ops); i++ {
 		if i == len(ops) || !sameRun(ops[i-1], ops[i]) {
-			flush(i)
+			s.emitRun(&buf, out, ops[runStart:i])
+			runStart = i
 		}
 	}
-	out.content = buf.Bytes()
+	out.content = deflate(buf.Bytes())
 	return out
+}
+
+// deflater is a reusable zlib writer: its tables are far larger than a page's
+// content, and a document has a stream per page.
+var deflater = sync.Pool{New: func() any { return zlib.NewWriter(io.Discard) }}
+
+// deflate compresses a stream for /FlateDecode.
+func deflate(data []byte) []byte {
+	var b bytes.Buffer
+	w := deflater.Get().(*zlib.Writer)
+	defer deflater.Put(w)
+	w.Reset(&b)
+	_, _ = w.Write(data) // a bytes.Buffer never fails
+	_ = w.Close()
+	return b.Bytes()
 }
 
 // sameRun reports whether two consecutive ops share one graphics-state
@@ -84,7 +102,7 @@ func (s *pdfSerializer) emitRun(buf *bytes.Buffer, out *pdfPage, ops []pdfOp) {
 		fmt.Fprintf(buf, "/%s gs\n", name)
 	}
 	for _, op := range ops {
-		s.emitOp(buf, out, op, alpha)
+		s.emitOp(buf, out, op)
 	}
 	buf.WriteString("Q\n")
 }
@@ -122,7 +140,7 @@ func (s *pdfSerializer) emitClip(buf *bytes.Buffer, c pdfClipAtom) {
 	buf.WriteString("W n\n")
 }
 
-func (s *pdfSerializer) emitOp(buf *bytes.Buffer, out *pdfPage, op pdfOp, alpha float64) {
+func (s *pdfSerializer) emitOp(buf *bytes.Buffer, out *pdfPage, op pdfOp) {
 	switch op.kind {
 	case opRectFill:
 		s.emitColor(buf, op.col)
@@ -140,18 +158,18 @@ func (s *pdfSerializer) emitOp(buf *bytes.Buffer, out *pdfPage, op pdfOp, alpha 
 		s.emitSegs(buf, op.path)
 		buf.WriteString("S\n")
 	case opText:
-		s.emitText(buf, out, op, alpha)
+		s.emitText(buf, out, op)
 	case opImage:
 		s.emitImage(buf, out, op)
 	}
 }
 
 func (s *pdfSerializer) emitColor(buf *bytes.Buffer, c color.RGBA) {
-	fmt.Fprintf(buf, "%s %s %s rg\n", pdfNum(float64(c.R)/255), pdfNum(float64(c.G)/255), pdfNum(float64(c.B)/255))
+	fmt.Fprintf(buf, "%s %s %s rg\n", pdfFine(float64(c.R)/255), pdfFine(float64(c.G)/255), pdfFine(float64(c.B)/255))
 }
 
 func (s *pdfSerializer) emitColorStroke(buf *bytes.Buffer, c color.RGBA) {
-	fmt.Fprintf(buf, "%s %s %s RG\n", pdfNum(float64(c.R)/255), pdfNum(float64(c.G)/255), pdfNum(float64(c.B)/255))
+	fmt.Fprintf(buf, "%s %s %s RG\n", pdfFine(float64(c.R)/255), pdfFine(float64(c.G)/255), pdfFine(float64(c.B)/255))
 }
 
 // emitSegs writes path segments flipped into user space, converting
@@ -191,101 +209,56 @@ func (s *pdfSerializer) emitSegs(buf *bytes.Buffer, segs []pdfSeg) {
 	}
 }
 
-// emitText shapes op.text and writes one BT…ET block with TJ kerning.
-// Bold faces (weight ≥ 600) paint fill + thin stroke (rendering mode 2),
-// the standard artificial-bold treatment over a regular embedded cut.
-// Oblique faces (faux italic over upright bytes) set a skewed text matrix
-// (x slants by ObliqueSkew per unit of height), the vector analogue of
-// the raster shear — advances come from the un-sheared shaper on every
-// backend, so vector glyphs sit exactly where pixels would.
-func (s *pdfSerializer) emitText(buf *bytes.Buffer, out *pdfPage, op pdfOp, alpha float64) {
-	font := s.doc.fontFor(op.face)
-	glyphs := font.shape(op.face, op.text)
-	if len(glyphs) == 0 {
-		return
+// emitText shapes op.text and writes one BT…ET block. The font is the cut of
+// the face's own weight, so bold is the typeface's bold. Oblique faces (faux
+// italic over upright bytes) set a skewed text matrix (x slants by ObliqueSkew
+// per unit of height), the vector analogue of the raster shear — advances come
+// from the un-sheared shaper on every backend, so vector glyphs sit exactly
+// where pixels would. A line the fallback font has a part in writes one block
+// per font; a glyph narrowed to a cell sets the horizontal scale (Tz).
+func (s *pdfSerializer) emitText(buf *bytes.Buffer, out *pdfPage, op pdfOp) {
+	for i, show := range s.doc.shapeText(op.face, op.text) {
+		if i == 0 {
+			s.emitColor(buf, op.col)
+		}
+		s.emitShow(buf, out, op, show)
 	}
-	fi := fontIndex(s.doc, font)
+}
+
+// emitShow writes the BT…ET block of one show of op's line.
+func (s *pdfSerializer) emitShow(buf *bytes.Buffer, out *pdfPage, op pdfOp, show pdfTextShow) {
+	fi := fontIndex(s.doc, show.font)
 	name, ok := out.fontObjs[fi]
 	if !ok {
 		name = fmt.Sprintf("F%d", fi+1)
 		out.fontObjs[fi] = name
 	}
 	sizePt := op.face.sizePx * float64(op.textScale) * s.k
-	x := s.X(float64(op.at.X)) + glyphs[0].xOffEm*op.face.sizePx*float64(op.textScale)*s.k
-	y := s.Y(float64(op.at.Y))
-	buf.WriteString("BT\n")
-	fmt.Fprintf(buf, "/%s %s Tf\n", name, pdfNum(sizePt))
-	if op.face.weight >= 600 {
-		fmt.Fprintf(buf, "2 Tr %s w\n", pdfNum(0.03*sizePt))
-		s.emitColorStroke(buf, op.col)
+	x := s.X(op.atX) + show.glyphs[0].xEm*sizePt
+	y := s.Y(op.atY)
+	fmt.Fprintf(buf, "BT\n/%s %s Tf\n", name, pdfFine(sizePt))
+	if show.squeeze != 1 {
+		fmt.Fprintf(buf, "%s Tz\n", pdfFine(show.squeeze*100))
 	}
-	s.emitColor(buf, op.col)
-	if op.face.oblique {
-		fmt.Fprintf(buf, "1 0 %s 1 %s %s Tm\n", pdfNum(ObliqueSkew), pdfNum(x), pdfNum(y))
+	if show.face.oblique {
+		fmt.Fprintf(buf, "1 0 %s 1 %s %s Tm\n", pdfFine(ObliqueSkew), pdfNum(x), pdfNum(y))
 	} else {
 		fmt.Fprintf(buf, "%s %s Td\n", pdfNum(x), pdfNum(y))
 	}
-	s.emitTJ(buf, font, glyphs)
+	show.font.showText(buf, show.glyphs, show.squeeze)
+	if show.squeeze != 1 {
+		buf.WriteString("100 Tz\n")
+	}
 	buf.WriteString("ET\n")
 }
 
-// emitTJ writes the positioned glyphs as TJ kerned runs, folding
-// negligible adjustments into continuous hex strings.
-func (s *pdfSerializer) emitTJ(buf *bytes.Buffer, font *pdfFont, glyphs []pdfShapedGlyph) {
-	var chunk bytes.Buffer
-	flush := func(kern float64, last bool) {
-		if chunk.Len() > 0 {
-			fmt.Fprintf(buf, "(<%s>) ", chunk.String())
-			chunk.Reset()
-		}
-		if !last {
-			fmt.Fprintf(buf, "%s ", pdfNum(kern))
-		}
-	}
-	for i, g := range glyphs {
-		fmt.Fprintf(&chunk, "%04X", g.cid)
-		last := i == len(glyphs)-1
-		var kern float64
-		if !last {
-			n := glyphs[i+1]
-			kern = (font.widthEm(gidOf(font, g)) - g.xAdvEm - (n.xOffEm - g.xOffEm)) * 1000
-		}
-		if last || kern >= 1 || kern <= -1 {
-			flush(kern, last)
-		}
-	}
-	if chunk.Len() > 0 {
-		fmt.Fprintf(buf, "(<%s>) ", chunk.String())
-	}
-	buf.WriteString("TJ\n")
-}
-
-// gidOf recovers the glyph ID behind a shaped glyph's CID.
-func gidOf(font *pdfFont, g pdfShapedGlyph) uint32 {
-	if int(g.cid) < len(font.order) {
-		return font.order[g.cid]
-	}
-	return 0
-}
-
-// emitImage JPEG-encodes the image now (with a soft-mask stream when it
-// carries alpha) and paints it into the flipped dst rect.
+// emitImage paints the op's image into the flipped dst rect.
 func (s *pdfSerializer) emitImage(buf *bytes.Buffer, out *pdfPage, op pdfOp) {
-	var jpg bytes.Buffer
-	if err := jpeg.Encode(&jpg, op.img, &jpeg.Options{Quality: 85}); err != nil {
+	idx, ok := s.doc.imageIndex(op.img)
+	if !ok {
 		return
 	}
-	idx := len(out.images)
-	out.images = append(out.images, jpg.Bytes())
-	out.bounds = append(out.bounds, op.img.Bounds())
-	var mask []byte
-	if imageHasAlpha(op.img) {
-		var m bytes.Buffer
-		if err := jpeg.Encode(&m, alphaGray(op.img), &jpeg.Options{Quality: 85}); err == nil {
-			mask = m.Bytes()
-		}
-	}
-	out.masks = append(out.masks, mask)
+	out.imageObjs[idx] = true
 	r := op.rect
 	fmt.Fprintf(buf, "q %s 0 0 %s %s %s cm /Im%d Do Q\n",
 		pdfNum(float64(r.Dx())*s.k), pdfNum(float64(r.Dy())*s.k),
@@ -300,33 +273,4 @@ func fontIndex(d *PDFDocument, font *pdfFont) int {
 		}
 	}
 	return -1
-}
-
-// imageHasAlpha reports whether any pixel is non-opaque.
-func imageHasAlpha(img image.Image) bool {
-	b := img.Bounds()
-	// Sample sparsely: alpha is almost always uniform across icons.
-	for y := b.Min.Y; y < b.Max.Y; y += 4 {
-		for x := b.Min.X; x < b.Max.X; x += 4 {
-			_, _, _, a := img.At(x, y).RGBA()
-			if a != 0xffff {
-				return true
-			}
-		}
-	}
-	return false
-}
-
-// alphaGray flattens an image's alpha channel into a gray image for the
-// PDF soft mask.
-func alphaGray(img image.Image) *image.Gray {
-	b := img.Bounds()
-	out := image.NewGray(image.Rect(0, 0, b.Dx(), b.Dy()))
-	for y := 0; y < b.Dy(); y++ {
-		for x := 0; x < b.Dx(); x++ {
-			_, _, _, a := img.At(b.Min.X+x, b.Min.Y+y).RGBA()
-			out.SetGray(x, y, color.Gray{Y: uint8(a >> 8)})
-		}
-	}
-	return out
 }

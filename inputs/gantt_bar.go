@@ -1,8 +1,8 @@
 package inputs
 
 import (
-	"github.com/ricochet2200/glimmer/clock"
 	"image"
+	"image/color"
 	"strconv"
 	"time"
 
@@ -22,13 +22,24 @@ const (
 	GanttBarMilestone
 	GanttBarSummary
 	GanttBarEmpty
+	// GanttBarUnplaced is a row whose task has no dates: no bar, but a visible
+	// mark, with the reason on hover.
+	GanttBarUnplaced
 )
 
 // GanttBar is the per-row timeline cell: one dated bar, milestone
 // diamond, or summary bracket positioned against a shared GanttTimescale.
-// It is a leaf — it keeps no children — so a Tree hosts one per
+// It keeps no children but its tooltip — so a Tree hosts one per
 // (node, timeline-col) through GanttCellFor and the Tree's own cell cache
 // owns its lifetime.
+//
+// The cell is as wide as the timeline column, so a bar sits at its scale
+// position from the cell's left edge: when the Tree scrolls the column, the
+// cell moves with it and the bar goes along.
+//
+// A bar or milestone narrower than a pixel stays visible (a short mark
+// centred on its time) and can be hit within Space(3) of it, so a task that is
+// an instant at this zoom can still be seen and clicked.
 //
 // Interaction is commit-through-signals: body drags, edge resizes, and
 // progress drags mutate the bar live and publish day deltas / percents on
@@ -41,6 +52,7 @@ const (
 // recomputed every Draw from Start/End, never cached across scale edits.
 // **invariant:** a zero-value time or Scheduled == false paints Empty
 // regardless of Kind — dateless rows never fabricate a bar.
+// **invariant:** a bar with no tooltip text has no children.
 type GanttBar struct {
 	*core.BaseWidget
 	Scale     *GanttTimescale
@@ -50,9 +62,14 @@ type GanttBar struct {
 	Progress  int
 	Kind      GanttBarKind
 	LabelText string
-	Blocked   bool
-	Critical  bool
-	Late      bool
+	// LabelOutside keeps the label beside the bar, never on it, where it reads
+	// on any fill. False writes it inside the bar when it fits.
+	LabelOutside bool
+	Blocked      bool
+	Critical     bool
+	Late         bool
+	// Look dresses a task bar or milestone: see GanttLook.
+	Look GanttLook
 
 	// Style slots: zero means "derive from tokens at draw time".
 	Fill           theme.ColorValue
@@ -61,6 +78,9 @@ type GanttBar struct {
 	SummaryFill    theme.ColorValue
 	TextColor      theme.ColorValue
 	BarHeightUnits float64
+
+	// Tip is the tooltip text; empty shows none. Set it through SetTip.
+	tip *ToolTip
 
 	// Editable arms the drag handles. GanttCellFor sets it only when the
 	// host Tree carries a RowMutator, so a source-backed tree without a
@@ -73,6 +93,10 @@ type GanttBar struct {
 	movePub     core.Publisher[int]
 	resizePub   core.Publisher[GanttResizeEvent]
 	progressPub core.Publisher[int]
+	clickPub    core.Publisher[struct{}]
+
+	// pressedOnBar is set by a press inside HitRect, cleared by the release.
+	pressedOnBar bool
 
 	dragEdge  GanttBarEdge
 	dragging  bool
@@ -108,6 +132,37 @@ func (b *GanttBar) SubscribeResize(fn func(GanttResizeEvent)) func() {
 // commit. Returns a handle that unsubscribes fn when called.
 func (b *GanttBar) SubscribeProgress(fn func(percent int)) func() {
 	return b.progressPub.Subscribe(fn)
+}
+
+// SubscribeClicked registers fn to fire when a press and its release both land
+// on the bar (HitRect), however narrow it draws, and the press was not a drag.
+// A press elsewhere in the cell does not fire it. Returns a handle that
+// unsubscribes fn when called.
+func (b *GanttBar) SubscribeClicked(fn func()) func() {
+	return b.clickPub.Subscribe(func(struct{}) { fn() })
+}
+
+// SetTip sets the tooltip shown while the pointer is over the bar's cell; empty
+// text removes it. The tooltip is the bar's only child.
+func (b *GanttBar) SetTip(text string) {
+	switch {
+	case text == "" && b.tip != nil:
+		b.RemoveChild(b.tip)
+		b.tip = nil
+	case text != "" && b.tip == nil:
+		b.tip = AttachToolTip(b, text)
+		b.AddChild(b.tip)
+	case text != "":
+		b.tip.Text = text
+	}
+}
+
+// Tip returns the tooltip text, empty when there is none.
+func (b *GanttBar) Tip() string {
+	if b.tip == nil {
+		return ""
+	}
+	return b.tip.Text
 }
 
 const (
@@ -185,10 +240,18 @@ func (b *GanttBar) Layout(r render.Rect) { b.SetBounds(r) }
 // tokens (or the style-field override) — never a literal.
 func (b *GanttBar) Draw(s canvas.Surface) {
 	r := b.Bounds()
-	if r.W <= 0 || r.H <= 0 || b.Scale == nil || !b.Scheduled {
+	if r.W <= 0 || r.H <= 0 || b.Scale == nil {
 		return
 	}
 	tk := theme.Active().Tokens
+	b.drawExcluded(s, tk, r)
+	if b.Kind == GanttBarUnplaced {
+		b.drawUnplaced(s, tk, r)
+		return
+	}
+	if !b.Scheduled {
+		return
+	}
 	start, end := b.Start, b.End
 	if b.dragging {
 		start, end = b.liveStart, b.liveEnd
@@ -211,12 +274,58 @@ func (b *GanttBar) Draw(s canvas.Surface) {
 	}
 }
 
-func (b *GanttBar) drawTask(s canvas.Surface, tk theme.Tokens, r render.Rect, start, end time.Time, cy, barH, prog int) {
-	x0 := b.Scale.XFor(start)
-	x1 := b.Scale.XFor(end)
-	if x1 <= x0 {
-		x1 = x0 + 1
+// drawExcluded shades the days the scale excludes behind the bar, across the
+// whole cell, so the bands read as one column of the timeline.
+func (b *GanttBar) drawExcluded(s canvas.Surface, tk theme.Tokens, r render.Rect) {
+	ex := b.Scale.Exclude
+	if ex == nil {
+		return
 	}
+	fill := ex.Fill.Or(render.WithOpacity(tk.OnSurface, render.StateHoverOpacity))
+	for _, sp := range b.Scale.ExcludedSpans(-r.X, r.W) {
+		x0, x1 := r.X+sp.X, r.X+sp.X+sp.W
+		if x0 < r.X {
+			x0 = r.X
+		}
+		if x1 > r.X+r.W {
+			x1 = r.X + r.W
+		}
+		if x1 > x0 {
+			s.FillRect(image.Rect(x0, r.Y, x1, r.Y+r.H), fill)
+		}
+	}
+}
+
+// span places the bar's [start, end) in x, as a rect-less pair of ends from
+// the cell's left edge. A span narrower than a pixel is widened to a short mark
+// centred on its time, so it does not vanish or flicker as the zoom moves. A
+// summary bracket is never narrower than a milestone's diamond: the bracket of a
+// group that is all one instant spans the diamonds below it, where a mark of a
+// pixel or two would say nothing.
+func (b *GanttBar) span(r render.Rect, start, end time.Time) (x0, x1 int) {
+	f0, f1 := b.Scale.XFloat(start), b.Scale.XFloat(end)
+	mark := max(theme.Active().Tokens.Space(ganttMinMarkUnits), 2)
+	least := 1.0
+	if b.Kind == GanttBarSummary {
+		mark = b.barHeight()
+		least = float64(mark)
+	}
+	if f1-f0 >= least {
+		return r.X + int(f0), r.X + int(f1)
+	}
+	x0 = r.X + int((f0+f1)/2) - mark/2
+	return x0, x0 + mark
+}
+
+// ganttMinMarkUnits is the width, in Space units, of the mark a bar narrower
+// than a pixel draws, and ganttHitUnits the width of its click target.
+const (
+	ganttMinMarkUnits = 0.5
+	ganttHitUnits     = 3
+)
+
+func (b *GanttBar) drawTask(s canvas.Surface, tk theme.Tokens, r render.Rect, start, end time.Time, cy, barH, prog int) {
+	x0, x1 := b.span(r, start, end)
 	y := cy - barH/2
 	bar := render.Rect{X: x0, Y: y, W: x1 - x0, H: barH}.Intersect(r)
 	if bar.IsEmpty() {
@@ -224,76 +333,175 @@ func (b *GanttBar) drawTask(s canvas.Surface, tk theme.Tokens, r render.Rect, st
 	}
 	radius := theme.ShapeRadius(b.Shape(), bar.W, bar.H)
 	track := b.Fill.Or(tk.SurfaceHighest)
+	if b.Critical && b.Fill.IsZero() {
+		// A critical task shows it before any of it is done.
+		track = ganttCriticalTrack(tk)
+	}
 	render.DrawRoundedFilled(s, bar, radius, track)
-	if prog > 0 {
-		pw := bar.W * prog / 100
-		if pw > 0 {
-			fill := b.ProgressFill.Or(tk.Primary)
-			if b.Critical {
-				fill = theme.TokenColor(theme.ColorError).Resolve(tk)
-			}
-			frect := render.Rect{X: bar.X, Y: bar.Y, W: pw, H: bar.H}
-			render.DrawRoundedFilled(s, frect, radius, fill)
-		}
+	pw := 0
+	fill := b.ProgressFill.Or(tk.Primary)
+	if b.Critical {
+		fill = theme.TokenColor(theme.ColorError).Resolve(tk)
+	}
+	if b.Look == GanttLookDone && b.ProgressFill.IsZero() {
+		fill = ganttLookInk(tk, b.Critical)
+	}
+	if pw = b.progressWidth(bar, prog); pw > 0 {
+		frect := render.Rect{X: bar.X, Y: bar.Y, W: pw, H: bar.H}
+		render.DrawRoundedFilled(s, frect, radius, fill)
 	}
 	if b.Blocked || b.Late {
 		edge := theme.TokenColor(theme.ColorError).Resolve(tk)
 		s.FillRect(image.Rect(bar.X, bar.Y, bar.X+2, bar.Y+bar.H), edge)
 	}
-	b.drawLabel(s, tk, r, bar)
+	switch b.Look {
+	case GanttLookActive:
+		render.DrawRoundedOutline(s, bar, radius, ganttRingWidth, ganttRingInk(tk, b.Critical))
+	case GanttLookDone:
+		drawCheck(s, bar, render.BestInk(fill, tk.OnSurface, tk.Surface))
+	}
+	b.drawLabel(s, tk, r, bar, pw, track, fill)
 }
 
-func (b *GanttBar) drawLabel(s canvas.Surface, tk theme.Tokens, cell, bar render.Rect) {
+// progressWidth is how much of bar the progress fill covers. Done reads as the
+// whole bar filled, whatever the progress says.
+func (b *GanttBar) progressWidth(bar render.Rect, prog int) int {
+	if b.Look == GanttLookDone {
+		prog = 100
+	}
+	return bar.W * max(prog, 0) / 100
+}
+
+// ganttLabelSpot is where a bar's label goes: on the track, on the progress
+// fill, beside the bar, or nowhere.
+type ganttLabelSpot int
+
+const (
+	ganttLabelNowhere ganttLabelSpot = iota
+	ganttLabelOnTrack
+	ganttLabelOnProgress
+	ganttLabelBeside
+)
+
+// labelSpot places the label: on the bar when all of it lies over one fill, and
+// beside the bar when it would straddle the progress edge or does not fit. pw is
+// the progress fill's width; box is the text's.
+func (b *GanttBar) labelSpot(cell, bar render.Rect, pw int) (box render.Rect, spot ganttLabelSpot) {
 	if b.LabelText == "" {
-		return
+		return render.Rect{}, ganttLabelNowhere
 	}
-	tw := render.MeasureUITextWidth(b.LabelText)
-	ty := bar.Y + (bar.H-render.UITextHeight)/2
-	inside := b.TextColor.Or(tk.OnPrimary)
-	outside := b.TextColor.Or(tk.OnSurface)
-	if tw+6 <= bar.W {
-		tx := bar.X + (bar.W-tw)/2
-		render.DrawUIText(s, b.LabelText, tx, ty, inside)
-		return
+	gap := theme.Active().Tokens.Space(1)
+	box = render.Rect{Y: bar.Y + (bar.H-render.UITextHeight)/2, W: render.MeasureUITextWidth(b.LabelText), H: render.UITextHeight}
+	if !b.LabelOutside && box.W+6 <= bar.W {
+		box.X = bar.X + (bar.W-box.W)/2
+		switch {
+		case pw == 0 || box.X >= bar.X+pw:
+			return box, ganttLabelOnTrack
+		case box.Right() <= bar.X+pw:
+			return box, ganttLabelOnProgress
+		}
 	}
-	tx := bar.X + bar.W + tk.Space(1)
-	if tx+tw > cell.X+cell.W {
-		return
+	box.X = bar.Right() + gap
+	if box.Right() > cell.Right() {
+		// No room after the bar: read before it instead.
+		box.X = bar.X - gap - box.W
+		if !b.LabelOutside || box.X < cell.X {
+			return render.Rect{}, ganttLabelNowhere
+		}
 	}
-	render.DrawUIText(s, b.LabelText, tx, ty, outside)
+	return box, ganttLabelBeside
+}
+
+// drawLabel writes the label where labelSpot puts it, in the ink that reads on
+// what is under it.
+func (b *GanttBar) drawLabel(s canvas.Surface, tk theme.Tokens, cell, bar render.Rect, pw int, track, progress color.RGBA) {
+	box, spot := b.labelSpot(cell, bar, pw)
+	ink := tk.OnSurface
+	switch spot {
+	case ganttLabelNowhere:
+		return
+	case ganttLabelOnTrack:
+		ink = render.BestInk(track, tk.OnSurface, tk.OnPrimary)
+	case ganttLabelOnProgress:
+		ink = render.BestInk(progress, tk.OnSurface, tk.OnPrimary)
+	}
+	render.DrawUIText(s, b.LabelText, box.X, box.Y+render.UITextBaseline, b.TextColor.Or(ink))
+}
+
+// inkIn is what the bar draws in cell, for chrome that must keep off it: the box
+// of its shape and the box of a label beside it. Either is empty when the bar
+// draws none.
+func (b *GanttBar) inkIn(cell render.Rect) (shape, label render.Rect) {
+	if b.Scale == nil || !b.Scheduled || b.Kind == GanttBarEmpty || b.Kind == GanttBarUnplaced {
+		return render.Rect{}, render.Rect{}
+	}
+	barH := b.barHeight()
+	cy := cell.Y + cell.H/2
+	if b.Kind == GanttBarMilestone {
+		h := milestoneHalf(barH)
+		x := cell.X + b.Scale.XFor(b.Start)
+		return render.Rect{X: x - h, Y: cy - h, W: 2 * h, H: 2 * h}.Intersect(cell), b.milestoneLabel(cell, x, cy, h)
+	}
+	x0, x1 := b.span(cell, b.Start, b.End)
+	shape = render.Rect{X: x0, Y: cy - barH/2, W: x1 - x0, H: barH}.Intersect(cell)
+	if b.Kind == GanttBarTask && !shape.IsEmpty() {
+		if box, spot := b.labelSpot(cell, shape, b.progressWidth(shape, b.Progress)); spot == ganttLabelBeside {
+			label = box
+		}
+	}
+	return shape, label
+}
+
+// milestoneHalf is half the width of a milestone's diamond on a bar barH thick.
+func milestoneHalf(barH int) int { return max(barH/2, 5) }
+
+// milestoneLabel is the box of a milestone's label, to the right of its diamond
+// at (x, cy) reaching h each way; empty when there is none or no room for it.
+func (b *GanttBar) milestoneLabel(cell render.Rect, x, cy, h int) render.Rect {
+	if b.LabelText == "" {
+		return render.Rect{}
+	}
+	box := render.Rect{X: x + h + theme.Active().Tokens.Space(1), Y: cy - render.UITextHeight/2, W: render.MeasureUITextWidth(b.LabelText), H: render.UITextHeight}
+	if box.W <= 0 || box.Right() > cell.Right() {
+		return render.Rect{}
+	}
+	return box
 }
 
 func (b *GanttBar) drawMilestone(s canvas.Surface, tk theme.Tokens, r render.Rect, cy, barH int) {
-	x := b.Scale.XFor(b.Start)
-	h := barH / 2
-	if h < 5 {
-		h = 5
-	}
+	x := r.X + b.Scale.XFor(b.Start)
+	h := milestoneHalf(barH)
 	c := float64(x)
 	y := float64(cy)
 	diamond := [][2]float64{{c, y - float64(h)}, {c + float64(h), y}, {c, y + float64(h)}, {c - float64(h), y}}
 	fill := b.MilestoneFill.Or(tk.Primary)
-	render.DrawAAFilledQuad(s,
-		[2]float64{diamond[0][0], diamond[0][1]},
-		[2]float64{diamond[1][0], diamond[1][1]},
-		[2]float64{diamond[2][0], diamond[2][1]},
-		[2]float64{diamond[3][0], diamond[3][1]},
-		fill)
-	if b.LabelText != "" {
-		tx := x + h + tk.Space(1)
-		tw := render.MeasureUITextWidth(b.LabelText)
-		if tw > 0 && tx+tw <= r.X+r.W {
-			render.DrawUIText(s, b.LabelText, tx, cy-render.UITextHeight/2, b.TextColor.Or(tk.OnSurface))
-		}
+	if b.Critical && b.MilestoneFill.IsZero() {
+		fill = theme.TokenColor(theme.ColorError).Resolve(tk)
+	}
+	if b.Look == GanttLookDone && b.MilestoneFill.IsZero() {
+		fill = ganttLookInk(tk, b.Critical)
+	}
+	if b.Look == GanttLookActive {
+		// Hollow: the outline of the diamond, inside its footprint.
+		in := float64(h) - ganttRingWidth/2.0
+		render.DrawAAPolyline(s, [][2]float64{
+			{c, y - in}, {c + in, y}, {c, y + in}, {c - in, y}, {c, y - in},
+		}, ganttRingWidth, fill)
+	} else {
+		render.DrawAAFilledQuad(s,
+			[2]float64{diamond[0][0], diamond[0][1]},
+			[2]float64{diamond[1][0], diamond[1][1]},
+			[2]float64{diamond[2][0], diamond[2][1]},
+			[2]float64{diamond[3][0], diamond[3][1]},
+			fill)
+	}
+	if box := b.milestoneLabel(r, x, cy, h); !box.IsEmpty() {
+		render.DrawUIText(s, b.LabelText, box.X, box.Y+render.UITextBaseline, b.TextColor.Or(tk.OnSurface))
 	}
 }
 
 func (b *GanttBar) drawSummary(s canvas.Surface, tk theme.Tokens, r render.Rect, start, end time.Time, cy, barH int) {
-	x0 := b.Scale.XFor(start)
-	x1 := b.Scale.XFor(end)
-	if x1 <= x0 {
-		x1 = x0 + 1
-	}
+	x0, x1 := b.span(r, start, end)
 	fill := b.SummaryFill.Or(tk.OnSurfaceVariant)
 	top := barH / 3
 	if top < 3 {
@@ -307,7 +515,7 @@ func (b *GanttBar) drawSummary(s canvas.Surface, tk theme.Tokens, r render.Rect,
 		tw := render.MeasureUITextWidth(b.LabelText)
 		ty := y + barH + 1
 		if ty+render.UITextHeight <= r.Y+r.H && x0+tw <= r.X+r.W {
-			render.DrawUIText(s, b.LabelText, x0, ty, b.TextColor.Or(tk.OnSurface))
+			render.DrawUIText(s, b.LabelText, x0, ty+render.UITextBaseline, b.TextColor.Or(tk.OnSurface))
 		}
 	}
 }
@@ -318,15 +526,36 @@ func (b *GanttBar) barRect() render.Rect {
 	r := b.Bounds()
 	barH := b.barHeight()
 	cy := r.Y + r.H/2
-	x0 := b.Scale.XFor(b.Start)
-	x1 := b.Scale.XFor(b.End)
-	if x1 <= x0 {
-		x1 = x0 + 1
-	}
+	x0, x1 := b.span(r, b.Start, b.End)
 	return render.Rect{X: x0, Y: cy - barH/2, W: x1 - x0, H: barH}
 }
 
+// HitRect is where a press counts as on the bar: its drawn rect, widened to
+// Space(3) when it is narrower, so an instant at this zoom can still be hit.
+// Empty for a bar that draws nothing.
+func (b *GanttBar) HitRect() render.Rect {
+	if b.Scale == nil || !b.Scheduled || b.Kind == GanttBarEmpty {
+		return render.Rect{}
+	}
+	r := b.Bounds()
+	barH := b.barHeight()
+	hit := theme.Active().Tokens.Space(ganttHitUnits)
+	if b.Kind == GanttBarMilestone {
+		x := r.X + b.Scale.XFor(b.Start)
+		return render.Rect{X: x - hit/2, Y: r.Y + r.H/2 - barH/2, W: hit, H: barH}
+	}
+	bar := b.barRect()
+	if bar.W < hit {
+		bar.X -= (hit - bar.W) / 2
+		bar.W = hit
+	}
+	return bar
+}
+
 func (b *GanttBar) onMouseDown(ev *core.MouseEvent) {
+	if ev.Button == core.MouseButtonLeft {
+		b.pressedOnBar = b.HitRect().ContainsPoint(ev.Pos)
+	}
 	if !b.Editable || b.Scale == nil || !b.Scheduled || b.Kind != GanttBarTask {
 		return
 	}
@@ -414,37 +643,45 @@ func (b *GanttBar) onMouseMove(ev *core.MouseMoveEvent) {
 }
 
 func (b *GanttBar) onMouseUp(ev *core.MouseEvent) {
-	if !b.dragging {
-		return
+	clicked := b.pressedOnBar && b.HitRect().ContainsPoint(ev.Pos)
+	b.pressedOnBar = false
+	if b.dragging {
+		b.dragging = false
+		if b.commitDrag() {
+			clicked = false
+		}
+		b.dragEdge = GanttBarEdgeNone
+		ev.Handled = true
 	}
-	b.dragging = false
-	dayPx := b.Scale.PixelsPerDay
+	if clicked {
+		b.clickPub.Publish(struct{}{})
+	}
+}
+
+// commitDrag publishes what the drag changed and reports whether it changed
+// anything, so a press and release in place still counts as a click.
+func (b *GanttBar) commitDrag() bool {
 	switch b.dragEdge {
 	case GanttBarEdgeProgress:
 		b.progressPub.Publish(b.liveProg)
-	case GanttBarEdgeLeft, GanttBarEdgeRight, GanttBarEdgeBody:
-		if dayPx > 0 {
-			switch b.dragEdge {
-			case GanttBarEdgeLeft:
-				days := int(b.liveStart.Sub(b.Start).Hours() / 24)
-				if days != 0 {
-					b.resizePub.Publish(GanttResizeEvent{Edge: GanttBarEdgeLeft, Days: days})
-				}
-			case GanttBarEdgeRight:
-				days := int(b.liveEnd.Sub(b.End).Hours() / 24)
-				if days != 0 {
-					b.resizePub.Publish(GanttResizeEvent{Edge: GanttBarEdgeRight, Days: days})
-				}
-			default:
-				days := int(b.liveStart.Sub(b.Start).Hours() / 24)
-				if days != 0 {
-					b.movePub.Publish(days)
-				}
-			}
+		return b.liveProg != b.Progress
+	case GanttBarEdgeLeft:
+		if days := int(b.liveStart.Sub(b.Start).Hours() / 24); days != 0 {
+			b.resizePub.Publish(GanttResizeEvent{Edge: GanttBarEdgeLeft, Days: days})
+			return true
+		}
+	case GanttBarEdgeRight:
+		if days := int(b.liveEnd.Sub(b.End).Hours() / 24); days != 0 {
+			b.resizePub.Publish(GanttResizeEvent{Edge: GanttBarEdgeRight, Days: days})
+			return true
+		}
+	case GanttBarEdgeBody:
+		if days := int(b.liveStart.Sub(b.Start).Hours() / 24); days != 0 {
+			b.movePub.Publish(days)
+			return true
 		}
 	}
-	b.dragEdge = GanttBarEdgeNone
-	ev.Handled = true
+	return false
 }
 
 // --- Tree binding ---------------------------------------------------------
@@ -476,7 +713,7 @@ func (tt *Tree) SetupGantt(scale *GanttTimescale, rows []Row, padDays int, width
 		if col == tt.TimelineCol {
 			return GanttCellFor(tt, node)
 		}
-		return nil
+		return tt.defaultCellFor(node, col)
 	}
 	return gridCols
 }
@@ -535,23 +772,51 @@ func GanttCellFor(tt *Tree, node *TreeNode) core.Widget {
 		return nil
 	}
 	bar := NewGanttBar(node.Label+".gantt", scale)
-	bar.LabelText = node.Label
+	cfg := tt.GanttOverlay
 	rec := node.Record
 	start, end, scheduled := GanttDatesOf(rec)
 	bar.Scheduled = scheduled
 	bar.Start, bar.End = start, end
+	switch {
+	case cfg == nil || cfg.Labels == GanttLabelName:
+		bar.LabelText = node.Label
+	case cfg.Labels == GanttLabelTimes && scheduled && GanttTaskHasTime(start, end):
+		bar.LabelText = ganttTimesLabel(start, end)
+		bar.LabelOutside = true
+	}
+	bar.Look = ganttLookOf(rec)
 	bar.Progress = GanttProgressOf(rec)
 	bar.Blocked = len(GanttBlockedByOf(rec)) > 0
-	if lateDays, late := GanttLateBy(rec, clock.Now()); late && lateDays >= 0 {
-		bar.Late = true
+	bar.Critical = cfg.isCritical(tt.ganttKeyOf(node), rec)
+	if tt.ReadOnly && !bar.Critical {
+		// A figure has no hover or selection to tint a row, so its bars carry
+		// their own: the track a tint of the accent, not the page's white.
+		bar.Fill = theme.TokenColor(theme.ColorInversePrimary)
+	}
+	if cfg == nil || !cfg.HideLate {
+		if lateDays, late := GanttLateBy(rec, ganttNow(cfg)); late && lateDays >= 0 {
+			bar.Late = true
+		}
+	}
+	if cfg != nil && cfg.Tips && scheduled {
+		bar.SetTip(GanttTipText(node.Label, start, end))
+	}
+	commit := func(t time.Time) string { return ganttCommitText(t, GanttTaskHasTime(start, end)) }
+	if why := ganttUnplacedOf(rec); why != "" {
+		bar.Kind = GanttBarUnplaced
+		bar.LabelText = ""
+		bar.SetTip("Not placed: " + why)
+		return bar
 	}
 	switch {
 	case !scheduled:
 		bar.Kind = GanttBarEmpty
+	case node.HasUnloadedChildren || len(node.Children) > 0 || node.hasKids:
+		// A parent is a bracket even when its children all fall on one day: a
+		// diamond is a task of no length, not a group of them.
+		bar.Kind = GanttBarSummary
 	case GanttIsMilestone(rec):
 		bar.Kind = GanttBarMilestone
-	case node.HasUnloadedChildren || len(node.Children) > 0 || node.hasKids:
-		bar.Kind = GanttBarSummary
 	default:
 		bar.Kind = GanttBarTask
 	}
@@ -559,8 +824,8 @@ func GanttCellFor(tt *Tree, node *TreeNode) core.Widget {
 		bar.Editable = true
 		startCol, endCol := ganttDateColumns(tt)
 		bar.SubscribeMove(func(days int) {
-			ns := start.AddDate(0, 0, days).Format("2006-01-02")
-			ne := end.AddDate(0, 0, days).Format("2006-01-02")
+			ns := commit(start.AddDate(0, 0, days))
+			ne := commit(end.AddDate(0, 0, days))
 			if startCol >= 0 {
 				m.UpdateCell(node, startCol, ns)
 			}
@@ -571,10 +836,10 @@ func GanttCellFor(tt *Tree, node *TreeNode) core.Widget {
 		bar.SubscribeResize(func(ev GanttResizeEvent) {
 			edge, days := ev.Edge, ev.Days
 			if edge == GanttBarEdgeLeft && startCol >= 0 {
-				m.UpdateCell(node, startCol, start.AddDate(0, 0, days).Format("2006-01-02"))
+				m.UpdateCell(node, startCol, commit(start.AddDate(0, 0, days)))
 			}
 			if edge == GanttBarEdgeRight && endCol >= 0 {
-				m.UpdateCell(node, endCol, end.AddDate(0, 0, days).Format("2006-01-02"))
+				m.UpdateCell(node, endCol, commit(end.AddDate(0, 0, days)))
 			}
 		})
 		bar.SubscribeProgress(func(percent int) {
@@ -584,6 +849,28 @@ func GanttCellFor(tt *Tree, node *TreeNode) core.Widget {
 		})
 	}
 	return bar
+}
+
+// ganttCommitText is the date cell text an edit writes: the day, plus the time
+// of day for a task that has one, so a move never drops its hours.
+func ganttCommitText(t time.Time, withTime bool) string {
+	if withTime {
+		return t.Format("2006-01-02 15:04")
+	}
+	return t.Format("2006-01-02")
+}
+
+// ganttTimesLabel is the bar label of a task with times: "09:00 – 11:30", "09:00"
+// for an instant, and the dates too when it crosses midnight.
+func ganttTimesLabel(start, end time.Time) string {
+	if sameClockMoment(start, end) {
+		return start.Format("15:04")
+	}
+	sy, sm, sd := start.Date()
+	if ey, em, ed := end.Date(); sy == ey && sm == em && sd == ed {
+		return start.Format("15:04") + " – " + end.Format("15:04")
+	}
+	return start.Format("Jan 2 15:04") + " – " + end.Format("Jan 2 15:04")
 }
 
 func ganttDateColumns(tt *Tree) (startCol, endCol int) {
@@ -630,6 +917,9 @@ func (tt *Tree) paintTimelineHeader(target canvas.Surface, core render.Rect, hea
 	}
 	sub := target.SubSurface(clip)
 	upper, lower := scale.HeaderTiers(0, colW)
+	if scale.NoHeader {
+		upper, lower = nil, nil
+	}
 	upperH := headerH / 2
 	lowerH := headerH - upperH
 	upperY := core.Y
@@ -639,11 +929,26 @@ func (tt *Tree) paintTimelineHeader(target canvas.Surface, core render.Rect, hea
 		upperFill = tok.Surface
 	}
 	sub.FillRect(image.Rect(clip.Min.X, upperY, clip.Max.X, upperY+upperH), upperFill)
-	for _, t := range upper {
-		tx := x + t.X + 4
-		if t.W > 8 && tx < clip.Max.X {
-			render.DrawUITextSmall(sub, t.Label, tx, upperY+(upperH-render.UITextHeight)/2, tok.OnSurfaceVariant)
+	// A group label stays at the left edge of the visible timeline when its
+	// group began scrolled out of it; a cell label belongs to its tick line, so
+	// it is drawn only when that line is in view. Either is drawn only if the
+	// visible part of its cell holds it: two labels never overlap.
+	paint := func(t GanttTick, y int, col color.RGBA, stick bool) {
+		x0, x1 := x+t.X, min(x+t.X+t.W, clip.Max.X)
+		if x0 < clip.Min.X {
+			if !stick {
+				return
+			}
+			x0 = clip.Min.X
 		}
+		if (GanttTick{W: x1 - x0}).Fits(render.MeasureUITextWidthSmall(t.Label)) {
+			render.DrawUITextSmall(sub, t.Label, x0+ganttLabelPad(), y, col)
+		}
+	}
+	upperBase := upperY + (upperH-render.UITextHeightSmall)/2 + render.UITextBaselineSmall
+	lowerBase := lowerY + (lowerH-render.UITextHeightSmall)/2 + render.UITextBaselineSmall
+	for _, t := range upper {
+		paint(t, upperBase, tok.OnSurfaceVariant, true)
 	}
 	grid := tok.OutlineVariant
 	for _, t := range lower {
@@ -651,9 +956,7 @@ func (tt *Tree) paintTimelineHeader(target canvas.Surface, core render.Rect, hea
 		if grid.A > 0 {
 			sub.FillRect(image.Rect(lx, lowerY, lx+1, lowerY+lowerH), grid)
 		}
-		if t.W > 24 && lx+t.W > clip.Min.X && lx < clip.Max.X {
-			render.DrawUITextSmall(sub, t.Label, lx+4, lowerY+(lowerH-render.UITextHeight)/2, tok.OnSurface)
-		}
+		paint(t, lowerBase, tok.OnSurface, false)
 		if t.Major && grid.A > 0 {
 			sub.FillRect(image.Rect(lx, core.Y, lx+1, core.Y+headerH), grid)
 		}

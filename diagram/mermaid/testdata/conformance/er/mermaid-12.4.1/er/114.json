@@ -1,0 +1,29 @@
+{
+ "ok": true,
+ "type": "er",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "entities": [
+  {
+   "name": "CUSTOMER",
+   "alias": "",
+   "attributes": [],
+   "classes": [
+    "firstClass",
+    "secondClass"
+   ],
+   "styles": []
+  }
+ ],
+ "relationships": [],
+ "subgraphs": [],
+ "nodes": [
+  {
+   "name": "CUSTOMER",
+   "isGroup": false,
+   "parentId": null
+  }
+ ],
+ "classes": []
+}

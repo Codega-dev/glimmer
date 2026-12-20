@@ -1,0 +1,126 @@
+{
+ "ok": true,
+ "type": "stateDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "nodes": [
+  {
+   "id": "root_start",
+   "label": "root_start",
+   "description": [],
+   "shape": "stateStart",
+   "isGroup": false,
+   "parentId": null,
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Loop",
+   "label": "Loop",
+   "description": [],
+   "shape": "roundedWithTitle",
+   "isGroup": true,
+   "parentId": null,
+   "dir": "TB",
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Loop_start",
+   "label": "Loop_start",
+   "description": [],
+   "shape": "stateStart",
+   "isGroup": false,
+   "parentId": "Loop",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Spin",
+   "label": "Spin",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": "Loop",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Exit",
+   "label": "Exit",
+   "description": [],
+   "shape": "roundedWithTitle",
+   "isGroup": true,
+   "parentId": null,
+   "dir": "TB",
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Exit_start",
+   "label": "Exit_start",
+   "description": [],
+   "shape": "stateStart",
+   "isGroup": false,
+   "parentId": "Exit",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Bye",
+   "label": "Bye",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": "Exit",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  }
+ ],
+ "edges": [
+  {
+   "start": "root_start",
+   "end": "Loop",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "Loop_start",
+   "end": "Spin",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "Loop",
+   "end": "Loop",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "Loop",
+   "end": "Exit",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "Exit_start",
+   "end": "Bye",
+   "label": "",
+   "note": false
+  }
+ ],
+ "classes": []
+}

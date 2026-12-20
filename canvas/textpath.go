@@ -56,7 +56,7 @@ func TextPath(face Face, s string, dot image.Point) *Path {
 			pt := func(arg fot.SegmentPoint) (float32, float32) {
 				x := gx + float64(arg.X)
 				y := gy + float64(arg.Y)
-				if cf.oblique {
+				if g.face.oblique {
 					x += ObliqueSkew * (float64(dot.Y) - y)
 				}
 				return float32(x), float32(y)

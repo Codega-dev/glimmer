@@ -1,0 +1,164 @@
+{
+ "ok": true,
+ "type": "architecture",
+ "title": "Simple Architecture Diagram",
+ "accTitle": "Accessibility Title",
+ "accDescr": "Accessibility Description",
+ "groups": [
+  {
+   "id": "api",
+   "icon": "cloud",
+   "title": "API",
+   "in": null
+  }
+ ],
+ "services": [
+  {
+   "id": "db",
+   "icon": "database",
+   "iconText": null,
+   "title": "Database",
+   "in": "api"
+  },
+  {
+   "id": "disk1",
+   "icon": "disk",
+   "iconText": null,
+   "title": "Storage",
+   "in": "api"
+  },
+  {
+   "id": "disk2",
+   "icon": "disk",
+   "iconText": null,
+   "title": "Storage",
+   "in": "api"
+  },
+  {
+   "id": "server",
+   "icon": "server",
+   "iconText": null,
+   "title": "Server",
+   "in": "api"
+  }
+ ],
+ "junctions": [],
+ "edges": [
+  {
+   "lhsId": "db",
+   "lhsDir": "L",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "server",
+   "rhsDir": "R",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "disk1",
+   "lhsDir": "T",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "server",
+   "rhsDir": "B",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "disk2",
+   "lhsDir": "T",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "db",
+   "rhsDir": "B",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  }
+ ],
+ "hints": [],
+ "adj": [
+  [
+   "db",
+   [
+    [
+     "LR",
+     "server"
+    ],
+    [
+     "BT",
+     "disk2"
+    ]
+   ]
+  ],
+  [
+   "disk1",
+   [
+    [
+     "TB",
+     "server"
+    ]
+   ]
+  ],
+  [
+   "disk2",
+   [
+    [
+     "TB",
+     "db"
+    ]
+   ]
+  ],
+  [
+   "server",
+   [
+    [
+     "RL",
+     "db"
+    ],
+    [
+     "BT",
+     "disk1"
+    ]
+   ]
+  ]
+ ],
+ "maps": [
+  [
+   [
+    "db",
+    0,
+    0
+   ],
+   [
+    "server",
+    -1,
+    0
+   ],
+   [
+    "disk2",
+    0,
+    -1
+   ],
+   [
+    "disk1",
+    -1,
+    -1
+   ]
+  ]
+ ],
+ "groupAlignments": [],
+ "config": {
+  "iconSize": 80,
+  "padding": 40,
+  "fontSize": 16,
+  "randomize": false,
+  "nodeSeparation": 75,
+  "idealEdgeLengthMultiplier": 1.5,
+  "edgeElasticity": 0.45,
+  "numIter": 2500,
+  "seed": 1
+ }
+}

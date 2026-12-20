@@ -17,44 +17,76 @@ import (
 // the parent surface at the widget's own origin. Both use the same geometry,
 // so rather than computing two sets of coordinates — and getting one of them
 // wrong — the offset lives here and every draw goes through it.
+//
+// A swapped painter draws marks of a horizontal chart: every geometry call
+// passes its coordinates as (position, value) and the painter puts the
+// position on the vertical axis and the value on the horizontal one, so the
+// scales and the mark painters are written once for both orientations. Text and
+// the chrome around the plot are never drawn through a swapped painter.
 type painter struct {
 	s      canvas.Surface
 	dx, dy float64
+	swap   bool
 }
 
 func (p painter) x(v float64) float64 { return v + p.dx }
 func (p painter) y(v float64) float64 { return v + p.dy }
 
+// pt maps a mark coordinate pair to the surface: swapped when the painter
+// draws a horizontal chart, then offset.
+func (p painter) pt(x, y float64) (float64, float64) {
+	if p.swap {
+		x, y = y, x
+	}
+	return x + p.dx, y + p.dy
+}
+
+// markRect maps a mark rectangle to the surface the way pt maps a point.
+func (p painter) markRect(r render.Rect) render.Rect {
+	if p.swap {
+		r = render.Rect{X: r.Y, Y: r.X, W: r.H, H: r.W}
+	}
+	return p.offsetRect(r)
+}
+
 func (p painter) line(x0, y0, x1, y1, w float64, c color.RGBA) {
-	render.DrawAALine(p.s, p.x(x0), p.y(y0), p.x(x1), p.y(y1), w, c)
+	ax, ay := p.pt(x0, y0)
+	bx, by := p.pt(x1, y1)
+	render.DrawAALine(p.s, ax, ay, bx, by, w, c)
 }
 
 // dashedLine strokes an annotation-weight line: thresholds and fitted trends
 // use it so they never read as measured data.
 func (p painter) dashedLine(x0, y0, x1, y1, w, dash, gap float64, c color.RGBA) {
-	render.DrawDashedLine(p.s, p.x(x0), p.y(y0), p.x(x1), p.y(y1), w, dash, gap, c)
+	ax, ay := p.pt(x0, y0)
+	bx, by := p.pt(x1, y1)
+	render.DrawDashedLine(p.s, ax, ay, bx, by, w, dash, gap, c)
 }
 
 func (p painter) polyline(pts [][2]float64, w float64, c color.RGBA) {
 	if len(pts) < 2 {
 		if len(pts) == 1 {
-			render.DrawFilledCircle(p.s, p.x(pts[0][0]), p.y(pts[0][1]), w/2, c)
+			x, y := p.pt(pts[0][0], pts[0][1])
+			render.DrawFilledCircle(p.s, x, y, w/2, c)
 		}
 		return
 	}
 	moved := make([][2]float64, len(pts))
 	for i, q := range pts {
-		moved[i] = [2]float64{p.x(q[0]), p.y(q[1])}
+		x, y := p.pt(q[0], q[1])
+		moved[i] = [2]float64{x, y}
 	}
 	render.DrawAAPolyline(p.s, moved, w, c)
 }
 
 func (p painter) circle(cx, cy, r float64, c color.RGBA) {
-	render.DrawFilledCircle(p.s, p.x(cx), p.y(cy), r, c)
+	x, y := p.pt(cx, cy)
+	render.DrawFilledCircle(p.s, x, y, r, c)
 }
 
 func (p painter) ring(cx, cy, r, w float64, c color.RGBA) {
-	render.DrawCircleOutline(p.s, p.x(cx), p.y(cy), r, w, c)
+	x, y := p.pt(cx, cy)
+	render.DrawCircleOutline(p.s, x, y, r, w, c)
 }
 
 func (p painter) roundedRect(r render.Rect, radius int, c color.RGBA) {
@@ -64,7 +96,7 @@ func (p painter) roundedRect(r render.Rect, radius int, c color.RGBA) {
 func (p painter) rects(rs []render.Rect, c color.RGBA) {
 	out := make([]render.Rect, len(rs))
 	for i, r := range rs {
-		out[i] = p.offsetRect(r)
+		out[i] = p.markRect(r)
 	}
 	render.DrawFilledRects(p.s, out, c)
 }
@@ -148,9 +180,11 @@ func (p painter) fillPolygon(pts [][2]float64, c color.RGBA) {
 		return
 	}
 	var path canvas.Path
-	path.MoveTo(float32(p.x(pts[0][0])), float32(p.y(pts[0][1])))
+	x0, y0 := p.pt(pts[0][0], pts[0][1])
+	path.MoveTo(float32(x0), float32(y0))
 	for _, q := range pts[1:] {
-		path.LineTo(float32(p.x(q[0])), float32(p.y(q[1])))
+		x, y := p.pt(q[0], q[1])
+		path.LineTo(float32(x), float32(y))
 	}
 	path.Close()
 	p.s.Fill(&path, c)
@@ -162,7 +196,7 @@ func (p painter) clip(r render.Rect) painter {
 	abs := p.offsetRect(r)
 	return painter{
 		s:  p.s.SubSurface(image.Rect(abs.X, abs.Y, abs.X+abs.W, abs.Y+abs.H)),
-		dx: p.dx, dy: p.dy,
+		dx: p.dx, dy: p.dy, swap: p.swap,
 	}
 }
 
@@ -359,7 +393,8 @@ func (p painter) paintLine(pr projected, width float64, style StrokeStyle, col c
 		}
 		moved := make([][2]float64, len(run))
 		for i, q := range run {
-			moved[i] = [2]float64{p.x(q[0]), p.y(q[1])}
+			x, y := p.pt(q[0], q[1])
+			moved[i] = [2]float64{x, y}
 		}
 		canvas.DrawAADashedPolyline(p.s, moved, width, pat, col)
 	}
@@ -387,6 +422,15 @@ func (p painter) paintBars(rects []render.Rect, col color.RGBA) {
 // A stacked bar always spans its whole slot: it shares nothing with grouped
 // singles, so it takes no group sub-slot whatever the caller passes.
 func barRects(s series, xs, ys scale, groupIdx, groupCount int, pad float64) []render.Rect {
+	rects, _ := barRectsIdx(s, xs, ys, groupIdx, groupCount, pad)
+	return rects
+}
+
+// barRectsIdx is barRects with, for each rectangle, the index of the sample it
+// stands for: a sample with no position or no value has none, so the two lists
+// are not index for index.
+func barRectsIdx(s series, xs, ys scale, groupIdx, groupCount int, pad float64) ([]render.Rect, []int) {
+	var idx []int
 	if s.layer.Stack != StackNone {
 		groupIdx, groupCount = 0, 1
 	} else if groupCount < 1 {
@@ -421,8 +465,18 @@ func barRects(s series, xs, ys scale, groupIdx, groupCount int, pad float64) []r
 		// Grouped bars split the slot between the series sharing it.
 		if groupCount > 1 {
 			slot := (hi - lo) / float64(groupCount)
-			lo = lo + slot*float64(groupIdx)
-			hi = lo + slot
+			if minW := float64(theme.Active().Tokens.Space(0.75)); slot >= minW {
+				lo = lo + slot*float64(groupIdx)
+				hi = lo + slot
+			} else {
+				// Too many series for the slot: each bar keeps the least width and
+				// the bars are spread over the slot, overlapping one another inside
+				// their own category and nothing outside it.
+				w := math.Min(minW, hi-lo)
+				step := (hi - lo - w) / float64(groupCount-1)
+				lo = lo + step*float64(groupIdx)
+				hi = lo + w
+			}
 		}
 		top := ys.project(s.ys[i])
 		if math.IsNaN(top) {
@@ -446,8 +500,9 @@ func barRects(s series, xs, ys scale, groupIdx, groupCount int, pad float64) []r
 			r.H = 1
 		}
 		out = append(out, r)
+		idx = append(idx, i)
 	}
-	return out
+	return out, idx
 }
 
 // neighbourWidth estimates a bar's slot from the gap to its neighbours.

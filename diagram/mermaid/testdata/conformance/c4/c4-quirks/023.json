@@ -1,0 +1,53 @@
+{
+ "ok": true,
+ "type": "c4",
+ "c4Type": "C4Context",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "shapeInRow": 4,
+ "boundaryInRow": 2,
+ "shapes": [
+  {
+   "alias": "x",
+   "label": "P",
+   "typeC4Shape": "person",
+   "descr": "",
+   "techn": null,
+   "type": null,
+   "sprite": null,
+   "tags": null,
+   "link": null,
+   "parentBoundary": "a",
+   "bgColor": null,
+   "fontColor": null,
+   "borderColor": null,
+   "shadowing": null,
+   "shape": null,
+   "legendText": null,
+   "legendSprite": null
+  }
+ ],
+ "boundaries": [
+  {
+   "alias": "a",
+   "label": "B",
+   "type": "system",
+   "descr": null,
+   "techn": null,
+   "tags": null,
+   "link": null,
+   "sprite": null,
+   "nodeType": null,
+   "parentBoundary": "a",
+   "bgColor": null,
+   "fontColor": null,
+   "borderColor": null,
+   "shadowing": null,
+   "shape": null,
+   "legendText": null,
+   "legendSprite": null
+  }
+ ],
+ "rels": []
+}

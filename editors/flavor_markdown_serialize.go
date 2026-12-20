@@ -36,6 +36,27 @@ func serializeGLFM(root Node) string {
 	return serializeBlocksGLFM(root.Children())
 }
 
+// serializeGLFMLead is serializeGLFM, except that when starSafe is true a
+// leading thematic break is written "***" rather than "---": a document that
+// opens with "---" could be read back as front matter. A "***" break is the
+// same node, so the tree is unchanged.
+func serializeGLFMLead(root Node, starSafe bool) string {
+	if root == nil {
+		return ""
+	}
+	blocks := root.Children()
+	if starSafe && len(blocks) > 0 {
+		if _, ok := blocks[0].(*ThematicBreakNode); ok {
+			rest := serializeBlocksGLFM(blocks[1:])
+			if rest == "" {
+				return "***"
+			}
+			return "***\n\n" + rest
+		}
+	}
+	return serializeBlocksGLFM(blocks)
+}
+
 // serializeBlocksGLFM joins top-level blocks with a blank line.
 func serializeBlocksGLFM(blocks []Node) string {
 	return serializeBlocksSep(blocks, "\n\n")
@@ -547,6 +568,9 @@ func serializeInlineLeaves(children []Node, b *strings.Builder) {
 				} else {
 					txt = ""
 				}
+			}
+			if txt == "\n" { // a hard break (MarkdownFlavor.HardBreaks)
+				txt, raw = "\\\n", true
 			}
 			runs = append(runs, emphRun{marks: m, text: txt, raw: raw})
 		}

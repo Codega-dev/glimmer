@@ -1,0 +1,96 @@
+{
+ "ok": true,
+ "type": "architecture",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "groups": [],
+ "services": [
+  {
+   "id": "a",
+   "icon": null,
+   "iconText": null,
+   "title": null,
+   "in": null
+  },
+  {
+   "id": "b",
+   "icon": null,
+   "iconText": null,
+   "title": null,
+   "in": null
+  }
+ ],
+ "junctions": [],
+ "edges": [
+  {
+   "lhsId": "a",
+   "lhsDir": "R",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "b",
+   "rhsDir": "L",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "b",
+   "lhsDir": "L",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "a",
+   "rhsDir": "R",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  }
+ ],
+ "hints": [],
+ "adj": [
+  [
+   "a",
+   [
+    [
+     "RL",
+     "b"
+    ]
+   ]
+  ],
+  [
+   "b",
+   [
+    [
+     "LR",
+     "a"
+    ]
+   ]
+  ]
+ ],
+ "maps": [
+  [
+   [
+    "a",
+    0,
+    0
+   ],
+   [
+    "b",
+    1,
+    0
+   ]
+  ]
+ ],
+ "groupAlignments": [],
+ "config": {
+  "iconSize": 80,
+  "padding": 40,
+  "fontSize": 16,
+  "randomize": false,
+  "nodeSeparation": 75,
+  "idealEdgeLengthMultiplier": 1.5,
+  "edgeElasticity": 0.45,
+  "numIter": 2500,
+  "seed": 1
+ }
+}

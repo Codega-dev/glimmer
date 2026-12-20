@@ -1,0 +1,73 @@
+{
+ "ok": true,
+ "type": "classDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "classes": [
+  {
+   "id": "actual",
+   "generic": "",
+   "label": "actual",
+   "text": "actual",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [
+    {
+     "type": "attribute",
+     "id": "int privateMember",
+     "visibility": "-",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "-int privateMember",
+     "css": ""
+    },
+    {
+     "type": "attribute",
+     "id": "int publicMember",
+     "visibility": "+",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "+int publicMember",
+     "css": ""
+    },
+    {
+     "type": "attribute",
+     "id": "int protectedMember",
+     "visibility": "#",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "#int protectedMember",
+     "css": ""
+    },
+    {
+     "type": "attribute",
+     "id": "int privatePackage",
+     "visibility": "~",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "~int privatePackage",
+     "css": ""
+    }
+   ],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  }
+ ],
+ "relations": [],
+ "notes": [],
+ "interfaces": [],
+ "namespaces": [],
+ "classDefs": []
+}

@@ -1,0 +1,20 @@
+{
+ "ok": true,
+ "type": "classDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "classes": [],
+ "relations": [],
+ "notes": [
+  {
+   "id": "note0",
+   "class": null,
+   "text": "function()",
+   "parent": null
+  }
+ ],
+ "interfaces": [],
+ "namespaces": [],
+ "classDefs": []
+}

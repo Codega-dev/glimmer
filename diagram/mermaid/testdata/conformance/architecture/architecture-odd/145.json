@@ -1,0 +1,193 @@
+{
+ "ok": true,
+ "type": "architecture",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "groups": [],
+ "services": [
+  {
+   "id": "hub",
+   "icon": null,
+   "iconText": null,
+   "title": null,
+   "in": null
+  },
+  {
+   "id": "n",
+   "icon": null,
+   "iconText": null,
+   "title": null,
+   "in": null
+  },
+  {
+   "id": "e",
+   "icon": null,
+   "iconText": null,
+   "title": null,
+   "in": null
+  },
+  {
+   "id": "s",
+   "icon": null,
+   "iconText": null,
+   "title": null,
+   "in": null
+  },
+  {
+   "id": "w",
+   "icon": null,
+   "iconText": null,
+   "title": null,
+   "in": null
+  }
+ ],
+ "junctions": [],
+ "edges": [
+  {
+   "lhsId": "hub",
+   "lhsDir": "T",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "n",
+   "rhsDir": "B",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "hub",
+   "lhsDir": "R",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "e",
+   "rhsDir": "L",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "hub",
+   "lhsDir": "B",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "s",
+   "rhsDir": "T",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "hub",
+   "lhsDir": "L",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "w",
+   "rhsDir": "R",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  }
+ ],
+ "hints": [],
+ "adj": [
+  [
+   "hub",
+   [
+    [
+     "TB",
+     "n"
+    ],
+    [
+     "RL",
+     "e"
+    ],
+    [
+     "BT",
+     "s"
+    ],
+    [
+     "LR",
+     "w"
+    ]
+   ]
+  ],
+  [
+   "n",
+   [
+    [
+     "BT",
+     "hub"
+    ]
+   ]
+  ],
+  [
+   "e",
+   [
+    [
+     "LR",
+     "hub"
+    ]
+   ]
+  ],
+  [
+   "s",
+   [
+    [
+     "TB",
+     "hub"
+    ]
+   ]
+  ],
+  [
+   "w",
+   [
+    [
+     "RL",
+     "hub"
+    ]
+   ]
+  ]
+ ],
+ "maps": [
+  [
+   [
+    "hub",
+    0,
+    0
+   ],
+   [
+    "n",
+    0,
+    1
+   ],
+   [
+    "e",
+    1,
+    0
+   ],
+   [
+    "s",
+    0,
+    -1
+   ],
+   [
+    "w",
+    -1,
+    0
+   ]
+  ]
+ ],
+ "groupAlignments": [],
+ "config": {
+  "iconSize": 80,
+  "padding": 40,
+  "fontSize": 16,
+  "randomize": false,
+  "nodeSeparation": 75,
+  "idealEdgeLengthMultiplier": 1.5,
+  "edgeElasticity": 0.45,
+  "numIter": 2500,
+  "seed": 1
+ }
+}

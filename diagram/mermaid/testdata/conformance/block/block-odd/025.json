@@ -1,0 +1,39 @@
+{
+ "ok": true,
+ "type": "block",
+ "columns": -1,
+ "blocks": [
+  {
+   "id": "A",
+   "type": "block_arrow",
+   "label": "x",
+   "span": 1,
+   "columns": null,
+   "directions": [
+    "down"
+   ],
+   "classes": [],
+   "styles": [],
+   "children": []
+  },
+  {
+   "id": "B",
+   "type": "block_arrow",
+   "label": "y",
+   "span": 1,
+   "columns": null,
+   "directions": [
+    "left"
+   ],
+   "classes": [],
+   "styles": [],
+   "children": []
+  }
+ ],
+ "hidden": [],
+ "edges": [],
+ "classes": [],
+ "config": {
+  "padding": 8
+ }
+}

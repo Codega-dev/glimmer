@@ -1,0 +1,43 @@
+{
+ "ok": true,
+ "type": "classDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "classes": [
+  {
+   "id": "IPC::Sender",
+   "generic": "",
+   "label": "IPC::Sender",
+   "text": "IPC::Sender",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": "A::B",
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  }
+ ],
+ "relations": [],
+ "notes": [],
+ "interfaces": [],
+ "namespaces": [
+  {
+   "id": "A::B",
+   "label": "A::B",
+   "parent": null,
+   "explicit": true,
+   "classes": [
+    "IPC::Sender"
+   ],
+   "notes": []
+  }
+ ],
+ "classDefs": []
+}

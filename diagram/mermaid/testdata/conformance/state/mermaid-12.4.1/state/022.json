@@ -1,0 +1,113 @@
+{
+ "ok": true,
+ "type": "stateDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "nodes": [
+  {
+   "id": "yswsii",
+   "label": "Your state with spaces in it",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": null,
+   "dir": null,
+   "classes": [
+    "yourState"
+   ],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "root_start",
+   "label": "root_start",
+   "description": [],
+   "shape": "stateStart",
+   "isGroup": false,
+   "parentId": null,
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "SomeOtherState",
+   "label": "SomeOtherState",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": null,
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "YetAnotherState",
+   "label": "YetAnotherState",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": null,
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "root_end",
+   "label": "root_end",
+   "description": [],
+   "shape": "stateEnd",
+   "isGroup": false,
+   "parentId": null,
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  }
+ ],
+ "edges": [
+  {
+   "start": "root_start",
+   "end": "yswsii",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "root_start",
+   "end": "SomeOtherState",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "SomeOtherState",
+   "end": "YetAnotherState",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "yswsii",
+   "end": "YetAnotherState",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "YetAnotherState",
+   "end": "root_end",
+   "label": "",
+   "note": false
+  }
+ ],
+ "classes": [
+  {
+   "id": "yourState",
+   "styles": [
+    "font-style:italic",
+    "font-weight:bold",
+    "fill:white"
+   ]
+  }
+ ]
+}

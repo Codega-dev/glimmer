@@ -1,0 +1,75 @@
+{
+ "ok": true,
+ "type": "gantt",
+ "title": "A Gantt Diagram",
+ "accTitle": "",
+ "accDescr": "",
+ "dateFormat": " YYYY-MM-DD",
+ "axisFormat": "",
+ "tickInterval": null,
+ "todayMarker": "",
+ "excludes": [],
+ "includes": [],
+ "weekday": "sunday",
+ "inclusiveEndDates": false,
+ "topAxis": false,
+ "displayMode": "",
+ "sections": [
+  "Section"
+ ],
+ "links": [],
+ "tasks": [
+  {
+   "id": "a1",
+   "name": "A task           ",
+   "section": "Section",
+   "active": false,
+   "done": false,
+   "crit": false,
+   "milestone": false,
+   "vert": false,
+   "classes": [],
+   "start": "2014-01-01T00:00:00.000Z",
+   "end": "2014-01-31T00:00:00.000Z",
+   "renderEnd": null,
+   "manualEnd": false
+  },
+  {
+   "id": "a2",
+   "name": "Another task     ",
+   "section": "Section",
+   "active": false,
+   "done": false,
+   "crit": false,
+   "milestone": false,
+   "vert": false,
+   "classes": [],
+   "start": "2014-01-20T00:00:00.000Z",
+   "end": "2014-02-14T00:00:00.000Z",
+   "renderEnd": null,
+   "manualEnd": false
+  },
+  {
+   "id": "a3",
+   "name": "Another one      ",
+   "section": "Section",
+   "active": false,
+   "done": false,
+   "crit": false,
+   "milestone": false,
+   "vert": false,
+   "classes": [],
+   "start": "2014-02-10T00:00:00.000Z",
+   "end": "2014-03-02T00:00:00.000Z",
+   "renderEnd": null,
+   "manualEnd": false
+  }
+ ],
+ "config": {
+  "displayMode": "compact",
+  "topAxis": false,
+  "numberSectionStyles": 4,
+  "axisFormat": "%Y-%m-%d",
+  "tickInterval": null
+ }
+}

@@ -1,0 +1,395 @@
+{
+ "ok": true,
+ "type": "flowchart-v2",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "vertices": [
+  {
+   "id": "Fuvebige.Galuf",
+   "text": "Fuvebige.Galuf",
+   "type": "square",
+   "styles": [],
+   "classes": [
+    "clickable"
+   ],
+   "link": ".#section-9",
+   "linkTarget": "_self",
+   "tooltip": "Ho zo Jil Ludu Luva"
+  },
+  {
+   "id": "fohalihazetuw",
+   "text": "Nusek Hupi Ludu",
+   "type": "round",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "rivudulabutiges",
+   "text": "rivudulabutiges",
+   "type": null,
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "godafewukifibomogutef",
+   "text": "Wusedu Kab siji Minugive",
+   "type": "square",
+   "styles": [],
+   "classes": [
+    "clickable"
+   ],
+   "link": ".#section-13",
+   "linkTarget": "_self",
+   "tooltip": "Zef Jewoji"
+  },
+  {
+   "id": "lakukowunubukul",
+   "text": "Mutina ludu la kab sebifes",
+   "type": "square",
+   "styles": [],
+   "classes": [
+    "clickable"
+   ],
+   "link": ".#section-13",
+   "linkTarget": "_self",
+   "tooltip": "Zef Jewoji"
+  },
+  {
+   "id": "Nugegavuvore",
+   "text": "bomosigute?",
+   "type": "hexagon",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "fajukiwegisiw",
+   "text": "fajukiwegisiw\\sewuve 3 perim",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "bomosigute",
+   "text": "bomosigute",
+   "type": null,
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "Zokawovuwijofewi",
+   "text": "kevep nezom ludu?",
+   "type": "hexagon",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "Hizuremame.hudewijahulu",
+   "text": "Vefinoka.hudewijahulu",
+   "type": "square",
+   "styles": [],
+   "classes": [
+    "clickable"
+   ],
+   "link": ".#section-8",
+   "linkTarget": "_self",
+   "tooltip": "Ho zo Jiveve Ludu"
+  },
+  {
+   "id": "newe",
+   "text": "Ho Fe",
+   "type": "round",
+   "styles": [],
+   "classes": [
+    "clickable"
+   ],
+   "link": ".#section-12",
+   "linkTarget": "_self",
+   "tooltip": "Ho kigi zo ouhuleji"
+  }
+ ],
+ "subgraphVertices": [
+  {
+   "id": "wutiwiti1",
+   "text": "wutiwiti1",
+   "type": null,
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "wutiwiti2",
+   "text": "wutiwiti2",
+   "type": null,
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "jewoji",
+   "text": "jewoji",
+   "type": null,
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "Fuvebige",
+   "text": "Fuvebige",
+   "type": null,
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "Vefinoka",
+   "text": "Vefinoka",
+   "type": null,
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "Hizuremame",
+   "text": "Hizuremame",
+   "type": null,
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  }
+ ],
+ "edges": [
+  {
+   "start": "fohalihazetuw",
+   "end": "rivudulabutiges",
+   "text": "woju jewoji",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "wutiwiti1",
+   "end": "wutiwiti2",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "rivudulabutiges",
+   "end": "jewoji",
+   "text": "danole Saru rar bidu vowa nazudiru",
+   "type": "arrow_point",
+   "stroke": "dotted",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "rivudulabutiges",
+   "end": "Nugegavuvore",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "Nugegavuvore",
+   "end": "fajukiwegisiw",
+   "text": "zeb",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "fajukiwegisiw",
+   "end": "bomosigute",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "Nugegavuvore",
+   "end": "Zokawovuwijofewi",
+   "text": "w",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 2,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "bomosigute",
+   "end": "Zokawovuwijofewi",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "Fuvebige",
+   "end": "Vefinoka",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "Vefinoka",
+   "end": "Hizuremame",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  }
+ ],
+ "subgraphs": [
+  {
+   "id": "Fuvebige",
+   "title": "Fuvebige",
+   "nodes": [
+    "Fuvebige.Galuf"
+   ],
+   "dir": null,
+   "classes": []
+  },
+  {
+   "id": "wutiwiti1",
+   "title": "wutiwiti1",
+   "nodes": [
+    "godafewukifibomogutef"
+   ],
+   "dir": null,
+   "classes": []
+  },
+  {
+   "id": "wutiwiti2",
+   "title": "wutiwiti2",
+   "nodes": [
+    "lakukowunubukul"
+   ],
+   "dir": null,
+   "classes": []
+  },
+  {
+   "id": "jewoji",
+   "title": "jewoji",
+   "nodes": [
+    "wutiwiti1",
+    "wutiwiti2"
+   ],
+   "dir": null,
+   "classes": []
+  },
+  {
+   "id": "Vefinoka",
+   "title": "Vefinoka",
+   "nodes": [
+    "rivudulabutiges",
+    "fohalihazetuw",
+    "jewoji",
+    "Nugegavuvore",
+    "bomosigute",
+    "fajukiwegisiw",
+    "Zokawovuwijofewi"
+   ],
+   "dir": null,
+   "classes": []
+  },
+  {
+   "id": "Hizuremame",
+   "title": "Hizuremame",
+   "nodes": [
+    "Hizuremame.hudewijahulu"
+   ],
+   "dir": null,
+   "classes": []
+  },
+  {
+   "id": "kudanafomu",
+   "title": "kudanafomu",
+   "nodes": [
+    "newe"
+   ],
+   "dir": null,
+   "classes": []
+  }
+ ],
+ "classes": [
+  {
+   "id": "clickable",
+   "styles": [
+    "fill:blue",
+    "stroke:#333",
+    "stroke-width:4px"
+   ]
+  }
+ ]
+}

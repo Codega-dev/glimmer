@@ -1,0 +1,126 @@
+{
+ "ok": true,
+ "type": "stateDiagram",
+ "direction": "LR",
+ "accTitle": "",
+ "accDescr": "",
+ "nodes": [
+  {
+   "id": "root_start",
+   "label": "root_start",
+   "description": [],
+   "shape": "stateStart",
+   "isGroup": false,
+   "parentId": null,
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "A",
+   "label": "A",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": null,
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "B",
+   "label": "B",
+   "description": [],
+   "shape": "roundedWithTitle",
+   "isGroup": true,
+   "parentId": null,
+   "dir": "LR",
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "C",
+   "label": "C",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": null,
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "a",
+   "label": "a",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": "B",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "b",
+   "label": "b",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": "B",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "D",
+   "label": "D",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": null,
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  }
+ ],
+ "edges": [
+  {
+   "start": "root_start",
+   "end": "A",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "A",
+   "end": "B",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "B",
+   "end": "C",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "a",
+   "end": "b",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "B",
+   "end": "D",
+   "label": "",
+   "note": false
+  }
+ ],
+ "classes": []
+}

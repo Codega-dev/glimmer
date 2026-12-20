@@ -1,0 +1,27 @@
+{
+ "ok": true,
+ "type": "er",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "entities": [],
+ "relationships": [],
+ "subgraphs": [
+  {
+   "id": "empty",
+   "title": "empty",
+   "nodes": [],
+   "dir": null,
+   "classes": [],
+   "styles": []
+  }
+ ],
+ "nodes": [
+  {
+   "name": "empty",
+   "isGroup": true,
+   "parentId": null
+  }
+ ],
+ "classes": []
+}

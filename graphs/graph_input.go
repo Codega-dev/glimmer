@@ -32,6 +32,15 @@ func (g *Graph) handleGraphMouseDown(ev *core.MouseEvent) {
 		g.startPan(ev)
 		ev.Handled = true
 	case core.MouseButtonLeft:
+		if g.ReadOnly {
+			// Edge-widget badges still own their press.
+			if g.pressOnEdgeWidget(ev) {
+				ev.Handled = true
+				return
+			}
+			g.startReadOnlyPan(ev)
+			return
+		}
 		// Edge-widget badges own their gesture first: a press landing
 		// inside one is a badge click or a dnd tear-off (the dnd
 		// DragLayer sees the press independently of Handled). Starting a
@@ -39,16 +48,9 @@ func (g *Graph) handleGraphMouseDown(ev *core.MouseEvent) {
 		// drag, so bow out before touching the selection. Frames live in
 		// screen space, so compare against ScreenPos like the ghost pills
 		// above; check topmost-first (reverse paint order).
-		ids := g.edgeWidgetOrder()
-		for i := len(ids) - 1; i >= 0; i-- {
-			f := g.edgeFrames[ids[i]]
-			if f == nil {
-				continue
-			}
-			if b := f.Bounds(); !(render.Rect{} == b) && b.ContainsPoint(ev.ScreenPos) {
-				ev.Handled = true
-				return
-			}
+		if g.pressOnEdgeWidget(ev) {
+			ev.Handled = true
+			return
 		}
 		// Waypoint gestures run before selection/rubber-band: a press on
 		// a handle starts a waypoint drag (Alt+click on one deletes
@@ -80,6 +82,34 @@ func (g *Graph) handleGraphMouseDown(ev *core.MouseEvent) {
 	}
 }
 
+// pressOnEdgeWidget reports whether the press landed inside an edge-widget
+// badge, topmost first (reverse paint order). Frames live in screen space,
+// so the comparison uses ScreenPos.
+func (g *Graph) pressOnEdgeWidget(ev *core.MouseEvent) bool {
+	ids := g.edgeWidgetOrder()
+	for i := len(ids) - 1; i >= 0; i-- {
+		f := g.edgeFrames[ids[i]]
+		if f == nil {
+			continue
+		}
+		if b := f.Bounds(); !(render.Rect{} == b) && b.ContainsPoint(ev.ScreenPos) {
+			return true
+		}
+	}
+	return false
+}
+
+// startReadOnlyPan starts a left-drag pan on a ReadOnly graph, but only
+// when there is something to pan to: a figure that fits its embed leaves
+// the press unhandled so it never swallows a page gesture.
+func (g *Graph) startReadOnlyPan(ev *core.MouseEvent) {
+	if !g.canPanHorizontally() {
+		return
+	}
+	g.startPan(ev)
+	ev.Handled = true
+}
+
 // HandleNodeMouseDown is called by graphNodeFrame when the frame's
 // OnMouseDown fires. Exported only on the package level (lowercase 'h' kept
 // for internal use); the frame is package-private.
@@ -95,6 +125,12 @@ func (g *Graph) handleNodeMouseDown(nodeID string, ev *core.MouseEvent) {
 	case core.MouseButtonLeft:
 		// fall through
 	default:
+		return
+	}
+	if g.ReadOnly {
+		// A figure's nodes are not selectable, draggable or connectable;
+		// a left press on one pans an overflowing figure like the canvas.
+		g.startReadOnlyPan(ev)
 		return
 	}
 	f := g.frames[nodeID]
@@ -136,6 +172,7 @@ func (g *Graph) handleNodeMouseDown(nodeID string, ev *core.MouseEvent) {
 
 func (g *Graph) startPan(ev *core.MouseEvent) {
 	g.interaction = isPanning
+	g.panButton = ev.Button
 	g.panStartScreen = ev.Pos
 	g.panOriginX, g.panOriginY = g.PanX, g.PanY
 	dispatch.CaptureMouse(g)
@@ -154,8 +191,12 @@ func (g *Graph) startRubberBand(ev *core.MouseEvent) {
 // the gesture is a click: nodes stay put, routes stay cached, and
 // mouse-up publishes no moves — without this, trackpad jitter between
 // down and up nudges the node a pixel and re-routes its edges under it.
-// Mirrors dnd.dragThreshold.
+// Written for UI scale 1; nodeDragThreshold is it at the current scale, as
+// dispatch scales its click radii.
 const nodeDragThresholdPx = 8
+
+// nodeDragThreshold is nodeDragThresholdPx at the current UI scale.
+func nodeDragThreshold() int { return uiInt(nodeDragThresholdPx) }
 
 func (g *Graph) startNodeDrag(ev *core.MouseEvent) {
 	g.interaction = isDraggingNodes
@@ -225,8 +266,8 @@ func (g *Graph) handleMouseMove(ev *core.MouseMoveEvent) {
 	case isDraggingNodes:
 		// Click-vs-drag: sub-threshold jitter (a press that never
 		// really moves) must not touch positions or routes.
-		if render.AbsInt(ev.Pos.X-g.dragStartScreen.X) <= nodeDragThresholdPx &&
-			render.AbsInt(ev.Pos.Y-g.dragStartScreen.Y) <= nodeDragThresholdPx {
+		if render.AbsInt(ev.Pos.X-g.dragStartScreen.X) <= nodeDragThreshold() &&
+			render.AbsInt(ev.Pos.Y-g.dragStartScreen.Y) <= nodeDragThreshold() {
 			break
 		}
 		g.dragMoved = true
@@ -252,8 +293,8 @@ func (g *Graph) handleMouseMove(ev *core.MouseMoveEvent) {
 	case isDraggingWaypoint:
 		// Click-vs-drag, same threshold as nodes: a press that never
 		// travels must not publish (subscribers persist these).
-		if render.AbsInt(ev.Pos.X-g.dragStartScreen.X) <= nodeDragThresholdPx &&
-			render.AbsInt(ev.Pos.Y-g.dragStartScreen.Y) <= nodeDragThresholdPx {
+		if render.AbsInt(ev.Pos.X-g.dragStartScreen.X) <= nodeDragThreshold() &&
+			render.AbsInt(ev.Pos.Y-g.dragStartScreen.Y) <= nodeDragThreshold() {
 			break
 		}
 		g.waypointMoved = true
@@ -278,8 +319,8 @@ func (g *Graph) handleMouseMove(ev *core.MouseMoveEvent) {
 		}
 		dx := int(math.Round(float64(ev.Pos.X-g.resizeStartScreen.X) / zoom))
 		dy := int(math.Round(float64(ev.Pos.Y-g.resizeStartScreen.Y) / zoom))
-		n.W = max(60, g.resizeNodeOrigW+dx)
-		n.H = max(40, g.resizeNodeOrigH+dy)
+		n.W = max(uiInt(60), g.resizeNodeOrigW+dx)
+		n.H = max(uiInt(40), g.resizeNodeOrigH+dy)
 		g.invalidateRoutesFor([]string{g.resizeNodeID})
 		g.relayout()
 	}
@@ -288,7 +329,7 @@ func (g *Graph) handleMouseMove(ev *core.MouseMoveEvent) {
 	// drawEdges can highlight it. Skipped during drags/pans so
 	// we don't waste cycles or flicker the highlight while the
 	// user is focused on something else.
-	if g.interaction == isIdle {
+	if g.interaction == isIdle && !g.ReadOnly {
 		g.updateEdgeHover(ev.Pos)
 	}
 }
@@ -310,7 +351,7 @@ func (g *Graph) updateEdgeHover(screenPos render.Point) {
 		// 8px-worth of slack in screen space, expressed in world
 		// units. Wide enough to grab the line easily, tight enough
 		// that nearby edges don't fight for the hover.
-		tol := 8.0 / zoom
+		tol := uiPx(8) / zoom
 		wp := g.ScreenToWorld(screenPos)
 		cur := pointF{X: float64(wp.X), Y: float64(wp.Y)}
 		bestDist := tol
@@ -413,7 +454,7 @@ func (g *Graph) handleMouseUp(ev *core.MouseEvent) {
 	}
 	switch g.interaction {
 	case isPanning:
-		if ev.Button != core.MouseButtonMiddle {
+		if ev.Button != g.panButton {
 			return
 		}
 		g.interaction = isIdle
@@ -554,7 +595,9 @@ func (g *Graph) handleMouseUp(ev *core.MouseEvent) {
 }
 
 func (g *Graph) handleWheel(ev *core.WheelEvent) {
-	if ev.DY == 0 {
+	// A figure does not take the wheel: leaving the event unhandled lets
+	// the page scroll.
+	if g.ReadOnly || ev.DY == 0 {
 		return
 	}
 	cursor := pointF{X: float64(ev.Pos.X), Y: float64(ev.Pos.Y)}

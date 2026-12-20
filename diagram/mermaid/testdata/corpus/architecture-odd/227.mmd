@@ -1,0 +1,7 @@
+architecture-beta
+    group a(cloud)[A]
+    group b(cloud)[B] in a
+    group c(cloud)[C]
+    service s1 in b
+    service s2 in c
+    s1{group}:R -- L:s2{group}

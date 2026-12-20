@@ -1,0 +1,80 @@
+{
+ "ok": true,
+ "type": "classDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "classes": [
+  {
+   "id": "GenericClass",
+   "generic": "T",
+   "label": "GenericClass",
+   "text": "GenericClass&lt;T&gt;",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [
+    {
+     "type": "method",
+     "id": "addItem",
+     "visibility": "+",
+     "parameters": "item: T",
+     "returnType": "",
+     "classifier": "",
+     "display": "+addItem(item: T)",
+     "css": ""
+    },
+    {
+     "type": "method",
+     "id": "getItem",
+     "visibility": "+",
+     "parameters": "",
+     "returnType": "T",
+     "classifier": "",
+     "display": "+getItem() : T",
+     "css": ""
+    }
+   ],
+   "parent": "Company.Project.Module",
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  }
+ ],
+ "relations": [],
+ "notes": [],
+ "interfaces": [],
+ "namespaces": [
+  {
+   "id": "Company",
+   "label": "Company",
+   "parent": null,
+   "explicit": false,
+   "classes": [],
+   "notes": []
+  },
+  {
+   "id": "Company.Project",
+   "label": "Project",
+   "parent": "Company",
+   "explicit": false,
+   "classes": [],
+   "notes": []
+  },
+  {
+   "id": "Company.Project.Module",
+   "label": "Module",
+   "parent": "Company.Project",
+   "explicit": true,
+   "classes": [
+    "GenericClass"
+   ],
+   "notes": []
+  }
+ ],
+ "classDefs": []
+}

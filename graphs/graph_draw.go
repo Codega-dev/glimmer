@@ -16,6 +16,12 @@ func (g *Graph) Draw(s canvas.Surface) {
 	}
 	surface := g.ResolveStyle(g.surfaceChrome())
 	render.DrawBackgroundBorder(s, surface, g.Bounds())
+	if g.ReadOnly {
+		// A figure that overflows its embed (the 0.5 floor) must not bleed
+		// onto the page around it; the editable canvas is left as it was.
+		b := g.Bounds()
+		s = s.SubSurface(image.Rect(b.X, b.Y, b.X+b.W, b.Y+b.H))
+	}
 
 	if g.ShowGrid {
 		g.drawGrid(s)
@@ -77,10 +83,11 @@ func (g *Graph) drawGrid(s canvas.Surface) {
 	startX := render.FloorDiv(int64(tl.X), int64(spacing)) * spacing
 	startY := render.FloorDiv(int64(tl.Y), int64(spacing)) * spacing
 	dots := g.gridDots[:0]
+	dot := uiInt(2)
 	for wy := startY; wy <= br.Y; wy += spacing {
 		for wx := startX; wx <= br.X; wx += spacing {
 			sp := g.WorldToScreen(render.Point{X: wx, Y: wy})
-			dots = append(dots, render.Rect{X: sp.X, Y: sp.Y, W: 2, H: 2})
+			dots = append(dots, render.Rect{X: sp.X, Y: sp.Y, W: dot, H: dot})
 		}
 	}
 	g.gridDots = dots // retain capacity
@@ -96,10 +103,21 @@ func (g *Graph) drawGrid(s canvas.Surface) {
 // edges draw sequentially and each consumes its points before the next
 // overwrites them.
 func (g *Graph) routeScreenPts(e *GraphEdge, avoidRoutes map[string][]pointF) []pointF {
-	if e.Style == EdgeStraight {
+	if g.usesLegacyLine(e) {
 		return nil
 	}
 	route, ok := avoidRoutes[e.EdgeID]
+	if (!ok || len(route) < 2) && isDirectEdge(e) {
+		// The router is paused for a node drag, but a direct edge costs one
+		// line: compute it live so a self-loop or an anchored message follows
+		// the node instead of collapsing to a centre line.
+		a, b := g.nodeIdx[e.FromID], g.nodeIdx[e.ToID]
+		if a == nil || b == nil {
+			return nil
+		}
+		g.directScratch = g.appendDirectRoute(g.directScratch[:0], e, a, b)
+		route, ok = g.directScratch, true
+	}
 	if !ok || len(route) < 2 {
 		return nil
 	}
@@ -152,30 +170,46 @@ func (g *Graph) drawEdges(s canvas.Surface) {
 	if !dragging {
 		avoidRoutes = g.avoidEdgeRoutes()
 	}
+	// Mid labels are placed together, clear of every other edge and label.
+	// While nodes drag the routes are paused, so each label keeps to the
+	// nodes alone and the placement waits for the drop.
+	g.labelSpots = nil
+	if !dragging && g.anyMidLabel() {
+		g.labelSpots = g.edgeLabelSpots(avoidRoutes)
+	}
+	g.endSpots = nil
+	if !dragging && g.anyClearEndLabel() {
+		g.endSpots = g.endLabelSpots(avoidRoutes)
+	}
 
-	// Two-pass draw: every non-hovered edge first, then the
-	// hovered edge on top. Without this, a hovered edge's halo
-	// is painted under any sibling edge drawn later, so in dense
+	// Passes: every non-hovered edge's line, then every label, then every
+	// marker, then the hovered edge on top. Were it not last, its halo
+	// would be painted under any sibling edge drawn later: in dense
 	// routing zones the halo only shows in the narrow gaps
 	// BETWEEN the lines that overpaint it — visually that reads
 	// as "several adjacent edges are lit up" rather than one
 	// thick halo. Drawing the hovered edge last keeps the halo
 	// uninterrupted over every neighbour in the same lane.
 	var hoveredEdge *GraphEdge
-	for _, e := range g.edges {
-		if g.hoverEdgeID != "" && e.EdgeID == g.hoverEdgeID {
-			hoveredEdge = e
-			continue
-		}
-		if fromH, toH := g.hiddenEndpoints(e); fromH || toH {
-			// A stub for a half-hidden edge, or nothing when both ends
-			// are hidden — there is no visible endpoint to attach to.
-			if !fromH || !toH {
-				g.drawGhostStub(s, e, avoidRoutes, defaultCol, defaultWidth, arrowCol)
+	for _, phase := range [3]edgePhase{phaseLines, phaseLabels, phaseMarkers} {
+		for _, e := range g.edges {
+			if e.Hidden {
+				continue
 			}
-			continue
+			if g.hoverEdgeID != "" && e.EdgeID == g.hoverEdgeID {
+				hoveredEdge = e
+				continue
+			}
+			if fromH, toH := g.hiddenEndpoints(e); fromH || toH {
+				// A stub for a half-hidden edge, or nothing when both ends
+				// are hidden — there is no visible endpoint to attach to.
+				if phase == phaseLines && (!fromH || !toH) {
+					g.drawGhostStub(s, e, avoidRoutes, defaultCol, defaultWidth, arrowCol)
+				}
+				continue
+			}
+			g.drawOneEdge(s, e, avoidRoutes, defaultCol, defaultWidth, arrowCol, labelCol, false, dragging, phase)
 		}
-		g.drawOneEdge(s, e, avoidRoutes, defaultCol, defaultWidth, arrowCol, labelCol, false, dragging)
 	}
 	if hoveredEdge != nil {
 		// A hover that survived its edge's hiding (same-frame hide between
@@ -185,11 +219,24 @@ func (g *Graph) drawEdges(s canvas.Surface) {
 				g.drawGhostStub(s, hoveredEdge, avoidRoutes, defaultCol, defaultWidth, arrowCol)
 			}
 		} else {
-			g.drawOneEdge(s, hoveredEdge, avoidRoutes, defaultCol, defaultWidth, arrowCol, labelCol, true, dragging)
+			g.drawOneEdge(s, hoveredEdge, avoidRoutes, defaultCol, defaultWidth, arrowCol, labelCol, true, dragging, phaseAll)
 		}
 	}
 	g.drawWaypointHandles(s)
 }
+
+// edgePhase says which parts of an edge drawOneEdge paints. The graph paints
+// every edge's lines, then every edge's labels, then every edge's markers, so a
+// later edge's line or label backing never paints over an earlier label's text
+// or an earlier head.
+type edgePhase int
+
+const (
+	phaseLines edgePhase = 1 << iota
+	phaseLabels
+	phaseMarkers
+	phaseAll = phaseLines | phaseLabels | phaseMarkers
+)
 
 // drawOneEdge paints a single edge — polyline, optional hover
 // halo, markers, and any labels. Extracted from drawEdges so the
@@ -201,20 +248,24 @@ func (g *Graph) drawEdges(s canvas.Surface) {
 // deliberately skipped for the frame (node drag in progress), so a
 // legacy polyline keeps its authored line style instead of reading
 // as an unsolved-route dashed fallback.
-func (g *Graph) drawOneEdge(s canvas.Surface, e *GraphEdge, avoidRoutes map[string][]pointF, defaultCol color.RGBA, defaultWidth int, arrowCol, labelCol color.RGBA, highlight, dragPreview bool) {
+func (g *Graph) drawOneEdge(s canvas.Surface, e *GraphEdge, avoidRoutes map[string][]pointF, defaultCol color.RGBA, defaultWidth int, arrowCol, labelCol color.RGBA, highlight, dragPreview bool, phase edgePhase) {
+	if e.Hidden {
+		return
+	}
 	fa := g.frames[e.FromID]
 	fb := g.frames[e.ToID]
 	if fa == nil || fb == nil {
 		return
 	}
-	col := defaultCol
-	if e.Color != nil {
-		col = *e.Color
-	}
+	col, arrowCol := edgeInks(e, defaultCol, arrowCol)
 	w := defaultWidth
 	if e.Width > 0 {
 		w = e.Width
 	}
+	// Line width, arrowheads and labels follow the zoom (down to a floor), so
+	// zoomed out they stay in proportion to the nodes instead of crowding them.
+	k := g.edgeScale()
+	drawW := scaledEdgeWidth(w, k)
 	// Early O(1) cull for avoid-routed edges: their world bounding box is
 	// cached, so we can reject an off-viewport edge before transforming any of
 	// its points. Edges without a cached box (straight/fallback) fall through
@@ -223,7 +274,8 @@ func (g *Graph) drawOneEdge(s canvas.Surface, e *GraphEdge, avoidRoutes map[stri
 	if wb, ok := g.cachedRouteBounds[e.EdgeID]; ok {
 		tl := g.WorldToScreen(render.Point{X: wb.X, Y: wb.Y})
 		br := g.WorldToScreen(render.Point{X: wb.Right(), Y: wb.Bottom()})
-		sb := render.Rect{X: tl.X - w - 8, Y: tl.Y - w - 8, W: br.X - tl.X + 2*(w+8), H: br.Y - tl.Y + 2*(w+8)}
+		m := uiInt(w + 8)
+		sb := render.Rect{X: tl.X - m, Y: tl.Y - m, W: br.X - tl.X + 2*m, H: br.Y - tl.Y + 2*m}
 		if !sb.Overlaps(g.Bounds()) {
 			return
 		}
@@ -249,7 +301,9 @@ func (g *Graph) drawOneEdge(s canvas.Surface, e *GraphEdge, avoidRoutes map[stri
 	pts = g.routeScreenPts(e, avoidRoutes)
 	if pts == nil {
 		pts = edgePath(e.Style, fa.Bounds(), fb.Bounds())
-		fellBackToLegacy = true
+		// A straight edge is the author's explicit choice of no routing, so
+		// its line is the intended one, not a failed route to flag.
+		fellBackToLegacy = e.Style != EdgeStraight
 	}
 	if len(pts) < 2 {
 		return
@@ -259,40 +313,71 @@ func (g *Graph) drawOneEdge(s canvas.Surface, e *GraphEdge, avoidRoutes map[stri
 	// tests the polyline's own bounding box (not the endpoint nodes). The
 	// margin covers the hover halo (w+6) and arrow markers that paint slightly
 	// outside the line. Nodes are culled separately in Graph.Draw.
-	if !polylineScreenBounds(pts, w+8).Overlaps(g.Bounds()) {
+	if !polylineScreenBounds(pts, uiInt(w+8)).Overlaps(g.Bounds()) {
 		return
+	}
+	if !highlight {
+		col, arrowCol, labelCol = g.inkInGroup(e, pts, col, arrowCol, labelCol)
 	}
 	line := e.Line
 	if fellBackToLegacy && line == LineSolid && !dragPreview {
 		line = LineDashed
 	}
-	startTip, startDir := shortenEndpoint(pts, 0, markerInset(e.SourceMarker, w))
-	endTip, endDir := shortenEndpoint(pts, len(pts)-1, markerInset(e.TargetMarker, w))
+	pts = append([]pointF(nil), pts...) // shortened below: never the cached route
+	startTip, startDir := shortenEndpoint(pts, 0, markerInset(e.SourceMarker, w)*k)
+	endTip, endDir := shortenEndpoint(pts, len(pts)-1, markerInset(e.TargetMarker, w)*k)
 	if highlight {
 		tokens := theme.Active().Tokens
-		haloCol := render.WithOpacity(tokens.Primary, render.HaloOpacity)
-		drawPolylineStyled(s, pts, w+6, LineSolid, haloCol)
+		if phase&phaseLines != 0 {
+			haloCol := render.WithOpacity(tokens.Primary, render.HaloOpacity)
+			drawPolylineStyled(s, pts, drawW+scaledEdgeWidth(6, k), LineSolid, haloCol)
+		}
 		col = tokens.Primary
 		arrowCol = tokens.Primary
 	}
-	drawPolylineStyled(s, pts, w, line, col)
-	if e.SourceMarker != MarkerNone {
-		drawEdgeMarker(s, startTip, startDir, e.SourceMarker, w, arrowCol)
+	if phase&phaseLines != 0 {
+		drawPolylineStyled(s, pts, drawW, line, col)
 	}
-	if e.TargetMarker != MarkerNone {
-		drawEdgeMarker(s, endTip, endDir, e.TargetMarker, w, arrowCol)
+	if phase&phaseLabels != 0 {
+		edgeLabelCol := e.LabelColor.Or(labelCol)
+		if e.Label != "" && g.edgeLabelsShown(e, highlight) {
+			if sp, ok := g.labelSpots[e.EdgeID]; ok {
+				backing := g.backdropAt(render.Point{X: int(sp.At.X), Y: int(sp.At.Y)})
+				drawEdgeLabelScaled(s, sp.At, e.Label, e.LabelPlacement, edgeLabelCol, backing, k, sp.Hits > 0)
+			} else {
+				at := edgeLabelAnchorK(pts, e.Label, e.LabelPlacement, g.labelObstacles(), k)
+				backing := g.backdropAt(render.Point{X: int(at.X), Y: int(at.Y)})
+				drawEdgeLabelScaled(s, at, e.Label, e.LabelPlacement, edgeLabelCol, backing, k, false)
+			}
+		}
+		if e.SourceLabel != "" && g.edgeLabelsShown(e, highlight) {
+			g.drawEndLabel(s, e, pts, e.SourceLabel, true, edgeLabelCol, k)
+		}
+		if e.TargetLabel != "" && g.edgeLabelsShown(e, highlight) {
+			g.drawEndLabel(s, e, pts, e.TargetLabel, false, edgeLabelCol, k)
+		}
 	}
-	if g.edgeLabelsShown(e, highlight) {
-		if e.Label != "" {
-			drawEdgeMidLabel(s, pts, e.Label, labelCol)
+	// The markers are painted last, over the labels: a label's backing hides
+	// the line it sits on, and on a short last stretch it would hide the head
+	// that shows which way the edge points.
+	if phase&phaseMarkers != 0 {
+		if e.SourceMarker != MarkerNone {
+			drawEdgeMarkerScaled(s, startTip, startDir, e.SourceMarker, w, drawW, k, arrowCol)
 		}
-		if e.SourceLabel != "" {
-			drawEdgeEndLabel(s, pts, e.SourceLabel, true, labelCol)
-		}
-		if e.TargetLabel != "" {
-			drawEdgeEndLabel(s, pts, e.TargetLabel, false, labelCol)
+		if e.TargetMarker != MarkerNone {
+			drawEdgeMarkerScaled(s, endTip, endDir, e.TargetMarker, w, drawW, k, arrowCol)
 		}
 	}
+}
+
+// edgeInks is the colour of e's line and of its markers: the palette's, or the
+// edge's own for both, since a head in another colour than its line reads as
+// belonging to another edge.
+func edgeInks(e *GraphEdge, line, arrow color.RGBA) (color.RGBA, color.RGBA) {
+	if e.Color != nil {
+		return *e.Color, *e.Color
+	}
+	return line, arrow
 }
 
 // edgeLabelsVisible reports whether an edge's text labels draw: always,
@@ -335,7 +420,7 @@ func (g *Graph) drawEdgePreview(s canvas.Surface) {
 	if col.A == 0 {
 		col = render.WithOpacity(theme.Active().Tokens.Primary, render.EdgePreviewOpacity)
 	}
-	drawThickLine(s, from, to, 2, col)
+	drawThickLine(s, from, to, uiInt(2), col)
 }
 
 func (g *Graph) drawRubberBand(s canvas.Surface) {
@@ -361,16 +446,17 @@ func (g *Graph) drawRubberBand(s canvas.Surface) {
 	if border.A == 0 {
 		border = theme.Active().Tokens.Primary
 	}
-	s.FillRect(image.Rect(x0, y0, x0+w, y0+1), border)
-	s.FillRect(image.Rect(x0, y1-1, x0+w, y1), border)
-	s.FillRect(image.Rect(x0, y0, x0+1, y0+h), border)
-	s.FillRect(image.Rect(x1-1, y0, x1, y0+h), border)
+	t := uiInt(1)
+	s.FillRect(image.Rect(x0, y0, x0+w, y0+t), border)
+	s.FillRect(image.Rect(x0, y1-t, x0+w, y1), border)
+	s.FillRect(image.Rect(x0, y0, x0+t, y0+h), border)
+	s.FillRect(image.Rect(x1-t, y0, x1, y0+h), border)
 }
 
 // handleRectsFor returns the four port-handle rects (top, right, bottom, left)
 // for a frame's screen bounds. Used both for drawing and hit-testing.
 func (g *Graph) handleRectsFor(b render.Rect) [4]render.Rect {
-	hs := handleSize
+	hs := uiInt(handleSize)
 	in := handleInset()
 	return [4]render.Rect{
 		{X: b.X + b.W/2 - hs/2, Y: b.Y + in - hs/2, W: hs, H: hs},        // top
@@ -406,7 +492,7 @@ func (g *Graph) drawSelectionChrome(s canvas.Surface, b render.Rect, w core.Widg
 	if col.A == 0 {
 		col = theme.Active().Tokens.Primary
 	}
-	thick := 2
+	thick := uiInt(2)
 	ring := render.Rect{X: b.X - thick, Y: b.Y - thick, W: b.W + 2*thick, H: b.H + 2*thick}
 	render.DrawRoundedOutline(s, ring, ringRadius(w, b, thick), thick, col)
 }
@@ -432,8 +518,20 @@ func ringRadius(w core.Widget, b render.Rect, offset int) int {
 // so the two read distinctly when a node is both active and selected.
 func (g *Graph) drawActiveChrome(s canvas.Surface, b render.Rect, w core.Widget) {
 	col := theme.Active().Tokens.Primary
-	thick := 3
-	off := thick + 2
+	thick := uiInt(3)
+	off := thick + uiInt(2)
 	ring := render.Rect{X: b.X - off, Y: b.Y - off, W: b.W + 2*off, H: b.H + 2*off}
 	render.DrawRoundedOutline(s, ring, ringRadius(w, b, off), thick, col)
+}
+
+// drawEndLabel draws one end label: where endLabelSpots put it for an edge that
+// asks for a clear one, else at the original fixed step from the end.
+func (g *Graph) drawEndLabel(s canvas.Surface, e *GraphEdge, pts []pointF, text string, atStart bool, c color.RGBA, k float64) {
+	if e.EndLabelsClear {
+		if sp, ok := g.endSpots[endKey(e.EdgeID, atStart)]; ok {
+			render.DrawUITextZoomed(s, text, sp.X, sp.Y, c, textZoom(k))
+			return
+		}
+	}
+	drawEdgeEndLabelScaled(s, pts, text, atStart, c, k)
 }

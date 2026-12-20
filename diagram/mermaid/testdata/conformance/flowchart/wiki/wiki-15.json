@@ -1,0 +1,370 @@
+{
+ "ok": true,
+ "type": "flowchart-v2",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "vertices": [
+  {
+   "id": "pipojibavejarikur",
+   "text": "pipojibavejarikur",
+   "type": "round",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "gir.Behiwubareki",
+   "text": "gir.Behiwubareki",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "gir.sojatavudigakizapup",
+   "text": "gir.sojatavudigakizapup",
+   "type": null,
+   "styles": [],
+   "classes": [
+    "clickable"
+   ],
+   "link": ".#section-2",
+   "linkTarget": "_self",
+   "tooltip": "Ho zo kivosefop palerajof"
+  },
+  {
+   "id": "wi.Behiwubareki",
+   "text": "wi.Behiwubareki",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "Rawewabipirebeduri",
+   "text": "Ri kukodesimivolilu tinu?",
+   "type": "hexagon",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "wi.Bopasowivudetaladeb",
+   "text": "wi.Bopasowivudetaladeb",
+   "type": null,
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "Mokahekazivid",
+   "text": "Ri gih witipahen damumi?",
+   "type": "hexagon",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "Rezafodanipefasadajejidigasosud",
+   "text": "Nutef kivosefop hutaja sizadov bomepat",
+   "type": "inv_trapezoid",
+   "styles": [],
+   "classes": [
+    "clickable"
+   ],
+   "link": ".#section-3",
+   "linkTarget": "_self",
+   "tooltip": "Zef danole"
+  },
+  {
+   "id": "kikopinehapi",
+   "text": "kikopinehapi",
+   "type": "round",
+   "styles": [],
+   "classes": [
+    "clickable"
+   ],
+   "link": ".#section-3",
+   "linkTarget": "_self",
+   "tooltip": "Zef danole"
+  },
+  {
+   "id": "bomazoreparesidum",
+   "text": "Saru rar hutaja behe",
+   "type": "inv_trapezoid",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "Fefamutulizifowupomoz",
+   "text": "Jopiz rar fofa kimaka HES zewami hutaja behe",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "Dagujolezenir",
+   "text": "Gir:Dagujolezenir",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "Sotopewupojefumeherujubumu",
+   "text": "Kozuhe kaz bakenabe kimaka HES",
+   "type": "round",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  }
+ ],
+ "subgraphVertices": [],
+ "edges": [
+  {
+   "start": "pipojibavejarikur",
+   "end": "gir.Behiwubareki",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "gir.Behiwubareki",
+   "end": "gir.sojatavudigakizapup",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "gir.sojatavudigakizapup",
+   "end": "wi.Behiwubareki",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "wi.Behiwubareki",
+   "end": "Rawewabipirebeduri",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "Rawewabipirebeduri",
+   "end": "wi.Bopasowivudetaladeb",
+   "text": "zeb",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "Rawewabipirebeduri",
+   "end": "Mokahekazivid",
+   "text": "w",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 2,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "Mokahekazivid",
+   "end": "wi.Bopasowivudetaladeb",
+   "text": "w",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 2,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "Rezafodanipefasadajejidigasosud",
+   "end": "kikopinehapi",
+   "text": "ligahor",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "wi.Bopasowivudetaladeb",
+   "end": "Rezafodanipefasadajejidigasosud",
+   "text": "zilusi sizadov funo bomepat",
+   "type": "arrow_point",
+   "stroke": "thick",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "kikopinehapi",
+   "end": "bomazoreparesidum",
+   "text": "kupe hutaja behe funo wodosema bomepat",
+   "type": "arrow_point",
+   "stroke": "thick",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "wi.Bopasowivudetaladeb",
+   "end": "bomazoreparesidum",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "Fefamutulizifowupomoz",
+   "end": "Dagujolezenir",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "Dagujolezenir",
+   "end": "Sotopewupojefumeherujubumu",
+   "text": "ladu daf sisusug firad gih fofa fewokufawu \\n ri rupog viw beruk gu",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "bomazoreparesidum",
+   "end": "Fefamutulizifowupomoz",
+   "text": "zusala kivosefop hutaja zo hutaja behe",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "Mokahekazivid",
+   "end": "Sotopewupojefumeherujubumu",
+   "text": "zeb",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  }
+ ],
+ "subgraphs": [
+  {
+   "id": "vasujujojisajekesimogojovemase",
+   "title": "vasujujojisajekesimogojovemase",
+   "nodes": [
+    "kikopinehapi",
+    "Rezafodanipefasadajejidigasosud"
+   ],
+   "dir": null,
+   "classes": []
+  },
+  {
+   "id": "Kivosefop",
+   "title": "Kivosefop",
+   "nodes": [
+    "gir.Behiwubareki",
+    "pipojibavejarikur",
+    "wi.Behiwubareki",
+    "gir.sojatavudigakizapup",
+    "Rawewabipirebeduri",
+    "wi.Bopasowivudetaladeb",
+    "Mokahekazivid",
+    "vasujujojisajekesimogojovemase",
+    "bomazoreparesidum",
+    "Dagujolezenir",
+    "Fefamutulizifowupomoz",
+    "Sotopewupojefumeherujubumu"
+   ],
+   "dir": null,
+   "classes": []
+  }
+ ],
+ "classes": [
+  {
+   "id": "clickable",
+   "styles": [
+    "fill:blue",
+    "stroke:#333",
+    "stroke-width:4px"
+   ]
+  }
+ ]
+}

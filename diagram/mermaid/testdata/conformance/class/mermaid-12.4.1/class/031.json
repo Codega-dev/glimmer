@@ -1,0 +1,52 @@
+{
+ "ok": true,
+ "type": "classDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "classes": [
+  {
+   "id": "Shape",
+   "generic": "",
+   "label": "Shape",
+   "text": "Shape",
+   "cssClasses": [
+    "default",
+    "clickable"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": true,
+   "tooltip": "This is a tooltip for a callback",
+   "ownStyles": []
+  },
+  {
+   "id": "Shape2",
+   "generic": "",
+   "label": "Shape2",
+   "text": "Shape2",
+   "cssClasses": [
+    "default",
+    "clickable"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": true,
+   "tooltip": "This is a tooltip for a callback",
+   "ownStyles": []
+  }
+ ],
+ "relations": [],
+ "notes": [],
+ "interfaces": [],
+ "namespaces": [],
+ "classDefs": []
+}

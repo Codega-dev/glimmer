@@ -1,0 +1,78 @@
+{
+ "ok": true,
+ "type": "stateDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "nodes": [
+  {
+   "id": "NotShooting",
+   "label": "Not Shooting State",
+   "description": [],
+   "shape": "roundedWithTitle",
+   "isGroup": true,
+   "parentId": null,
+   "dir": "TB",
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Idle",
+   "label": "Idle mode",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": "NotShooting",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Configuring",
+   "label": "Configuring mode",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": "NotShooting",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "NotShooting_start",
+   "label": "NotShooting_start",
+   "description": [],
+   "shape": "stateStart",
+   "isGroup": false,
+   "parentId": "NotShooting",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  }
+ ],
+ "edges": [
+  {
+   "start": "NotShooting_start",
+   "end": "Idle",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "Idle",
+   "end": "Configuring",
+   "label": "EvConfig",
+   "note": false
+  },
+  {
+   "start": "Configuring",
+   "end": "Idle",
+   "label": "EvConfig",
+   "note": false
+  }
+ ],
+ "classes": []
+}

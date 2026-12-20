@@ -2,7 +2,7 @@ package graphs
 
 import "github.com/ricochet2200/glimmer/catalog"
 
-// Graph ships Standard and Dense. Standard is the one default and shows every
+// Graph ships Standard, Dense and Figure. Standard is the one default and shows every
 // field; Dense tightens the grid and hides edge labels until hover, the two
 // knobs that clutter a graph of many nodes.
 func init() {
@@ -28,6 +28,18 @@ func registerGraphVariants() {
 			{Field: "EdgeLabelsOnHover", Value: true},
 		},
 		InspectorFields: []string{"Fill", "ShowGrid", "EdgesVisible"},
+	})
+	catalog.RegisterBuiltinVariant(catalog.Variant{
+		Base:    "Graph",
+		Name:    "Figure",
+		Summary: "A read-only diagram for display: fits the text width, never scaled up, no editing, the wheel scrolls the page.",
+		FieldOverrides: []catalog.FieldOverride{
+			{Field: "ReadOnly", Value: true},
+			{Field: "FitWidth", Value: true},
+			{Field: "ShowGrid", Value: false},
+			{Field: "EdgeLabelsOnHover", Value: false},
+		},
+		InspectorFields: []string{"Fill", "EdgesVisible"},
 	})
 }
 

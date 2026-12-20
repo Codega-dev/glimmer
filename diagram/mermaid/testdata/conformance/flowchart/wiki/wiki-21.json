@@ -1,0 +1,253 @@
+{
+ "ok": true,
+ "type": "flowchart-v2",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "vertices": [
+  {
+   "id": "Mupegoh.bizovumev",
+   "text": "Pepasozejan.bizovumev",
+   "type": "square",
+   "styles": [],
+   "classes": [
+    "clickable"
+   ],
+   "link": ".#section-11",
+   "linkTarget": "_self",
+   "tooltip": "Ho zo Fuk Ludu"
+  },
+  {
+   "id": "Pepasozejan.Galuf",
+   "text": "Pepasozejan.Galuf",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "da.sakiwigurab2",
+   "text": "da.sakiwigurab",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "bukatisilopijojetibi",
+   "text": "bukatisilopijojetibi",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "ziwezupepetopupakozopogi",
+   "text": "ziwezupepetopupakozopogi",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "bolenevas",
+   "text": "sahurohulehurikominozodedaha",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "Fuvebige.kusitazoze",
+   "text": "Fuvebige.kusitazoze",
+   "type": "square",
+   "styles": [],
+   "classes": [
+    "clickable"
+   ],
+   "link": ".#section-9",
+   "linkTarget": "_self",
+   "tooltip": "Ho zo Dogi Ludu"
+  },
+  {
+   "id": "newe",
+   "text": "Ho Fe",
+   "type": "round",
+   "styles": [],
+   "classes": [
+    "clickable"
+   ],
+   "link": ".#section-12",
+   "linkTarget": "_self",
+   "tooltip": "Ho kigi zo ouhuleji"
+  }
+ ],
+ "subgraphVertices": [
+  {
+   "id": "Mupegoh",
+   "text": "Mupegoh",
+   "type": null,
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "Pepasozejan",
+   "text": "Pepasozejan",
+   "type": null,
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "Fuvebige",
+   "text": "Fuvebige",
+   "type": null,
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  }
+ ],
+ "edges": [
+  {
+   "start": "Pepasozejan.Galuf",
+   "end": "da.sakiwigurab2",
+   "text": "Butev Kibi",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "da.sakiwigurab2",
+   "end": "bukatisilopijojetibi",
+   "text": "Zem ludu luva",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "bukatisilopijojetibi",
+   "end": "ziwezupepetopupakozopogi",
+   "text": "Zem viw botop rawatowoh",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "ziwezupepetopupakozopogi",
+   "end": "bolenevas",
+   "text": "wusedu ludu fopaf buvovez",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "Mupegoh",
+   "end": "Pepasozejan",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "Pepasozejan",
+   "end": "Fuvebige",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  }
+ ],
+ "subgraphs": [
+  {
+   "id": "Mupegoh",
+   "title": "Mupegoh",
+   "nodes": [
+    "Mupegoh.bizovumev"
+   ],
+   "dir": null,
+   "classes": []
+  },
+  {
+   "id": "Pepasozejan",
+   "title": "Pepasozejan",
+   "nodes": [
+    "da.sakiwigurab2",
+    "Pepasozejan.Galuf",
+    "bukatisilopijojetibi",
+    "ziwezupepetopupakozopogi",
+    "bolenevas"
+   ],
+   "dir": null,
+   "classes": []
+  },
+  {
+   "id": "Fuvebige",
+   "title": "Fuvebige",
+   "nodes": [
+    "Fuvebige.kusitazoze"
+   ],
+   "dir": null,
+   "classes": []
+  },
+  {
+   "id": "kudanafomu",
+   "title": "kudanafomu",
+   "nodes": [
+    "newe"
+   ],
+   "dir": null,
+   "classes": []
+  }
+ ],
+ "classes": [
+  {
+   "id": "clickable",
+   "styles": [
+    "fill:blue",
+    "stroke:#333",
+    "stroke-width:4px"
+   ]
+  }
+ ]
+}

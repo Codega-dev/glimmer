@@ -1,0 +1,103 @@
+{
+ "ok": true,
+ "type": "architecture",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "groups": [
+  {
+   "id": "__proto__",
+   "icon": "cloud",
+   "title": "P",
+   "in": null
+  },
+  {
+   "id": "myPrototypePollutionKey",
+   "icon": "cloud",
+   "title": "Real",
+   "in": null
+  }
+ ],
+ "services": [
+  {
+   "id": "a",
+   "icon": "server",
+   "iconText": null,
+   "title": "A",
+   "in": "__proto__"
+  },
+  {
+   "id": "b",
+   "icon": "server",
+   "iconText": null,
+   "title": "B",
+   "in": "myPrototypePollutionKey"
+  }
+ ],
+ "junctions": [],
+ "edges": [
+  {
+   "lhsId": "a",
+   "lhsDir": "R",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "b",
+   "rhsDir": "L",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  }
+ ],
+ "hints": [],
+ "adj": [
+  [
+   "a",
+   [
+    [
+     "RL",
+     "b"
+    ]
+   ]
+  ],
+  [
+   "b",
+   [
+    [
+     "LR",
+     "a"
+    ]
+   ]
+  ]
+ ],
+ "maps": [
+  [
+   [
+    "a",
+    0,
+    0
+   ],
+   [
+    "b",
+    1,
+    0
+   ]
+  ]
+ ],
+ "groupAlignments": [
+  [
+   "\"__proto__\"-\"myPrototypePollutionKey\"",
+   "horizontal"
+  ]
+ ],
+ "config": {
+  "iconSize": 80,
+  "padding": 40,
+  "fontSize": 16,
+  "randomize": false,
+  "nodeSeparation": 75,
+  "idealEdgeLengthMultiplier": 1.5,
+  "edgeElasticity": 0.45,
+  "numIter": 2500,
+  "seed": 1
+ }
+}

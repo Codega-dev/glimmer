@@ -1,0 +1,26 @@
+{
+ "ok": true,
+ "type": "er",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "entities": [
+  {
+   "name": "This **is** _Markdown_",
+   "alias": "",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  }
+ ],
+ "relationships": [],
+ "subgraphs": [],
+ "nodes": [
+  {
+   "name": "This **is** _Markdown_",
+   "isGroup": false,
+   "parentId": null
+  }
+ ],
+ "classes": []
+}

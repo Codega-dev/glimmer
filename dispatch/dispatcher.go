@@ -289,7 +289,6 @@ func (d *Dispatcher) DispatchFrame(root core.Widget) {
 			core.MarkFrameDirty()
 		}
 	}
-
 	if pf.secondTouchDown {
 		d.tryStartPinch(root, &pf, mods, when)
 	}

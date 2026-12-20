@@ -1,0 +1,124 @@
+{
+ "ok": true,
+ "type": "sequence",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "actors": [
+  {
+   "id": "Alice",
+   "name": "Alice",
+   "description": "Alice",
+   "wrap": false,
+   "type": "participant",
+   "box": null,
+   "links": {},
+   "properties": {}
+  },
+  {
+   "id": "Bob",
+   "name": "Bob",
+   "description": "Bob",
+   "wrap": false,
+   "type": "participant",
+   "box": null,
+   "links": {},
+   "properties": {}
+  },
+  {
+   "id": "Carol",
+   "name": "Carol",
+   "description": "Carol",
+   "wrap": false,
+   "type": "participant",
+   "box": null,
+   "links": {},
+   "properties": {}
+  }
+ ],
+ "boxes": [],
+ "messages": [
+  {
+   "type": 1,
+   "from": "Alice",
+   "to": "Bob",
+   "message": "Hello Bob, how are you?",
+   "wrap": false,
+   "activate": true,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 17,
+   "from": "Bob",
+   "to": null,
+   "message": "",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 1,
+   "from": "Bob",
+   "to": "Carol",
+   "message": "Carol, let me introduce Alice?",
+   "wrap": false,
+   "activate": true,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 17,
+   "from": "Carol",
+   "to": null,
+   "message": "",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 1,
+   "from": "Bob",
+   "to": "Alice",
+   "message": "Hello Alice, please meet Carol?",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 18,
+   "from": "Bob",
+   "to": null,
+   "message": "",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 0,
+   "from": "Carol",
+   "to": "Bob",
+   "message": "Oh Bob, I'm so happy to be here!",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 18,
+   "from": "Carol",
+   "to": null,
+   "message": "",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  }
+ ],
+ "created": [],
+ "destroyed": []
+}

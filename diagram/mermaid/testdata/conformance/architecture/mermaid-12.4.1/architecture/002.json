@@ -1,0 +1,167 @@
+{
+ "ok": true,
+ "type": "architecture",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "groups": [
+  {
+   "id": "api",
+   "icon": "cloud",
+   "title": "API",
+   "in": null
+  }
+ ],
+ "services": [
+  {
+   "id": "db1",
+   "icon": "database",
+   "iconText": null,
+   "title": "DB1",
+   "in": "api"
+  },
+  {
+   "id": "db2",
+   "icon": "database",
+   "iconText": null,
+   "title": "DB2",
+   "in": "api"
+  },
+  {
+   "id": "db3",
+   "icon": "database",
+   "iconText": null,
+   "title": "DB3",
+   "in": "api"
+  },
+  {
+   "id": "mcp",
+   "icon": "server",
+   "iconText": null,
+   "title": "MCP",
+   "in": "api"
+  }
+ ],
+ "junctions": [],
+ "edges": [
+  {
+   "lhsId": "db1",
+   "lhsDir": "R",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "mcp",
+   "rhsDir": "L",
+   "rhsInto": true,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "db2",
+   "lhsDir": "R",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "mcp",
+   "rhsDir": "L",
+   "rhsInto": true,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "db3",
+   "lhsDir": "R",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "mcp",
+   "rhsDir": "L",
+   "rhsInto": true,
+   "rhsGroup": false,
+   "title": null
+  }
+ ],
+ "hints": [
+  {
+   "direction": "column",
+   "members": [
+    "db1",
+    "db2",
+    "db3"
+   ]
+  }
+ ],
+ "adj": [
+  [
+   "db1",
+   [
+    [
+     "RL",
+     "mcp"
+    ]
+   ]
+  ],
+  [
+   "db2",
+   [
+    [
+     "RL",
+     "mcp"
+    ]
+   ]
+  ],
+  [
+   "db3",
+   [
+    [
+     "RL",
+     "mcp"
+    ]
+   ]
+  ],
+  [
+   "mcp",
+   [
+    [
+     "LR",
+     "db3"
+    ]
+   ]
+  ]
+ ],
+ "maps": [
+  [
+   [
+    "db1",
+    0,
+    0
+   ],
+   [
+    "mcp",
+    1,
+    0
+   ],
+   [
+    "db3",
+    0,
+    0
+   ]
+  ],
+  [
+   [
+    "db2",
+    0,
+    0
+   ]
+  ]
+ ],
+ "groupAlignments": [],
+ "config": {
+  "iconSize": 80,
+  "padding": 40,
+  "fontSize": 16,
+  "randomize": false,
+  "nodeSeparation": 75,
+  "idealEdgeLengthMultiplier": 1.5,
+  "edgeElasticity": 0.45,
+  "numIter": 2500,
+  "seed": 1
+ }
+}

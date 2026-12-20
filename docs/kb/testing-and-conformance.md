@@ -404,13 +404,15 @@ Rules: `drawable-glyph`.
 A sixth sibling gate, **`TestGlyphConformance`**
 (`glyph_conformance_test.go`), checks that no string literal in shipped Go
 source holds a character the bundled UI font (Geist Sans) cannot draw.
-glimmer never falls back to another font within a run, so a rune the face has
-no glyph for is drawn as the missing-glyph box ("tofu") — it has already
-shipped three times (a `"✉"` avatar, a `"▾"` menu button, `+`/`-` text where
-an icon exists), and layout-comparing tests cannot catch it. The scan parses
-every non-test `.go` file (including `.glimmer.go`) outside `cmd`, `docs`,
-`testdata`, `testutil` and `editors/docx`, and requires
-`font.Face.NominalGlyph` to report a glyph for every rune above U+007F. Fix a
+The fallback font ([rendering.md](rendering.md#text-and-fonts)) is there for
+what people write, in Greek and common signs; any other rune the face has no
+glyph for is drawn as the missing-glyph box ("tofu"), and the interface's own
+text keeps to its own typeface. The box has already shipped three times (a `"✉"`
+avatar, a `"▾"` menu button, `+`/`-` text where an icon exists), and
+layout-comparing tests cannot catch it. The scan parses every non-test `.go`
+file (including `.glimmer.go`) outside `cmd`, `docs`, `testdata`, `testutil` and
+`editors/docx`, and requires `font.Face.NominalGlyph` to report a glyph for
+every rune above U+007F. Fix a
 flagged literal with an icon (`Button.SetIconName` / `Avatar.Icon`) or with
 words. Like the gates above it is shrink-only: `glyphBacklog` maps `path:rune`
 entries to reasons, a stale entry fails the test, and entries burn down —

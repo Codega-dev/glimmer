@@ -1,0 +1,228 @@
+{
+ "ok": true,
+ "type": "flowchart-v2",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "vertices": [
+  {
+   "id": "gir.Behiwubareki",
+   "text": "gir.Behiwubareki",
+   "type": null,
+   "styles": [],
+   "classes": [
+    "clickable"
+   ],
+   "link": ".#section-4",
+   "linkTarget": "_self",
+   "tooltip": "Ho kigi zo kivosefop"
+  },
+  {
+   "id": "gir.sojatavudigakizapup",
+   "text": "gir.sojatavudigakizapup",
+   "type": null,
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "wi.Behiwubareki",
+   "text": "wi.Behiwubareki",
+   "type": null,
+   "styles": [],
+   "classes": [
+    "clickable"
+   ],
+   "link": ".#section-4",
+   "linkTarget": "_self",
+   "tooltip": "Ho kigi zo kivosefop"
+  },
+  {
+   "id": "_Hiwemupuzababedi",
+   "text": "Jale gih kogimud \\n vihav lipusaz?",
+   "type": "hexagon",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "Nuhapebavivorunakap",
+   "text": "Nuhapebavivorunakap",
+   "type": null,
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "vasujujojisajekesimogojovemase",
+   "text": "vasujujojisajekesimogojovemase",
+   "type": null,
+   "styles": [],
+   "classes": [
+    "clickable"
+   ],
+   "link": ".#section-5",
+   "linkTarget": "_self",
+   "tooltip": "Zef danole"
+  },
+  {
+   "id": "wi.japabitepawufom",
+   "text": "wi.japabitepawufom",
+   "type": null,
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "newe",
+   "text": "Ho Fe",
+   "type": "round",
+   "styles": [],
+   "classes": [
+    "clickable"
+   ],
+   "link": ".#section-4",
+   "linkTarget": "_self",
+   "tooltip": "Ho kigi zo kivosefop"
+  }
+ ],
+ "subgraphVertices": [],
+ "edges": [
+  {
+   "start": "gir.Behiwubareki",
+   "end": "gir.sojatavudigakizapup",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "_Hiwemupuzababedi",
+   "end": "wi.Behiwubareki",
+   "text": "zeb",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "_Hiwemupuzababedi",
+   "end": "Nuhapebavivorunakap",
+   "text": "w",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 2,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "Nuhapebavivorunakap",
+   "end": "vasujujojisajekesimogojovemase",
+   "text": "danole",
+   "type": "arrow_point",
+   "stroke": "dotted",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "Nuhapebavivorunakap",
+   "end": "wi.japabitepawufom",
+   "text": "danole",
+   "type": "arrow_point",
+   "stroke": "dotted",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "gir.sojatavudigakizapup",
+   "end": "_Hiwemupuzababedi",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "Nuhapebavivorunakap",
+   "end": "wi.Behiwubareki",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  }
+ ],
+ "subgraphs": [
+  {
+   "id": "Kivosefop",
+   "title": "Kivosefop",
+   "nodes": [
+    "gir.sojatavudigakizapup",
+    "gir.Behiwubareki",
+    "wi.Behiwubareki"
+   ],
+   "dir": null,
+   "classes": []
+  },
+  {
+   "id": "Riserinirofelozeka",
+   "title": "Riserinirofelozeka",
+   "nodes": [
+    "_Hiwemupuzababedi",
+    "Nuhapebavivorunakap",
+    "vasujujojisajekesimogojovemase",
+    "wi.japabitepawufom"
+   ],
+   "dir": null,
+   "classes": []
+  },
+  {
+   "id": "kudanafomu",
+   "title": "kudanafomu",
+   "nodes": [
+    "newe"
+   ],
+   "dir": null,
+   "classes": []
+  }
+ ],
+ "classes": [
+  {
+   "id": "clickable",
+   "styles": [
+    "fill:blue",
+    "stroke:#333",
+    "stroke-width:4px"
+   ]
+  }
+ ]
+}

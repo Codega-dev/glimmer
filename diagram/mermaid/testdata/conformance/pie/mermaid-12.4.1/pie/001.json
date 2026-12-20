@@ -1,0 +1,28 @@
+{
+ "ok": true,
+ "type": "pie",
+ "title": "Pets adopted by volunteers",
+ "showData": false,
+ "accTitle": "",
+ "accDescr": "",
+ "sections": [
+  {
+   "label": "Dogs",
+   "value": 386
+  },
+  {
+   "label": "Cats",
+   "value": 85
+  },
+  {
+   "label": "Rats",
+   "value": 15
+  }
+ ],
+ "config": {
+  "textPosition": 0.75,
+  "donutHole": 0,
+  "legendPosition": "right",
+  "highlightSlice": ""
+ }
+}

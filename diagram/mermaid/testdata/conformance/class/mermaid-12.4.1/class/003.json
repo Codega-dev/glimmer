@@ -1,0 +1,194 @@
+{
+ "ok": true,
+ "type": "classDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "classes": [
+  {
+   "id": "Customer",
+   "generic": "",
+   "label": "Customer",
+   "text": "Customer",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [
+    {
+     "type": "attribute",
+     "id": "String name",
+     "visibility": "+",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "+String name",
+     "css": ""
+    },
+    {
+     "type": "attribute",
+     "id": "String email",
+     "visibility": "+",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "+String email",
+     "css": ""
+    }
+   ],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  },
+  {
+   "id": "Order",
+   "generic": "",
+   "label": "Order",
+   "text": "Order",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [
+    {
+     "type": "attribute",
+     "id": "String id",
+     "visibility": "+",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "+String id",
+     "css": ""
+    },
+    {
+     "type": "attribute",
+     "id": "Date placedAt",
+     "visibility": "+",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "+Date placedAt",
+     "css": ""
+    }
+   ],
+   "methods": [
+    {
+     "type": "method",
+     "id": "total",
+     "visibility": "+",
+     "parameters": "",
+     "returnType": "Money",
+     "classifier": "",
+     "display": "+total() : Money",
+     "css": ""
+    }
+   ],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  },
+  {
+   "id": "LineItem",
+   "generic": "",
+   "label": "LineItem",
+   "text": "LineItem",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [
+    {
+     "type": "attribute",
+     "id": "int quantity",
+     "visibility": "+",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "+int quantity",
+     "css": ""
+    }
+   ],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  },
+  {
+   "id": "Payment",
+   "generic": "",
+   "label": "Payment",
+   "text": "Payment",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [
+    "interface"
+   ],
+   "members": [],
+   "methods": [
+    {
+     "type": "method",
+     "id": "authorise",
+     "visibility": "+",
+     "parameters": "",
+     "returnType": "bool",
+     "classifier": "",
+     "display": "+authorise() : bool",
+     "css": ""
+    }
+   ],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  }
+ ],
+ "relations": [
+  {
+   "id1": "Customer",
+   "id2": "Order",
+   "title1": "1",
+   "title2": "*",
+   "title": "places",
+   "type1": "none",
+   "type2": 3,
+   "line": 0
+  },
+  {
+   "id1": "Order",
+   "id2": "LineItem",
+   "title1": "1",
+   "title2": "*",
+   "title": "contains",
+   "type1": 2,
+   "type2": "none",
+   "line": 0
+  },
+  {
+   "id1": "Order",
+   "id2": "Payment",
+   "title1": "none",
+   "title2": "none",
+   "title": "settled by",
+   "type1": "none",
+   "type2": 3,
+   "line": 0
+  }
+ ],
+ "notes": [],
+ "interfaces": [],
+ "namespaces": [],
+ "classDefs": []
+}

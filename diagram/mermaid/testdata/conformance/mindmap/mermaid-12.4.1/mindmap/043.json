@@ -1,0 +1,28 @@
+{
+ "ok": true,
+ "type": "mindmap",
+ "root": {
+  "id": "Root",
+  "descr": "Root",
+  "type": 0,
+  "icon": null,
+  "class": "custom-root",
+  "level": 0,
+  "children": [
+   {
+    "id": "Child",
+    "descr": "Child",
+    "type": 2,
+    "icon": "mdi:fire",
+    "class": "custom-child",
+    "level": 2,
+    "children": []
+   }
+  ]
+ },
+ "config": {
+  "colorBy": "branch",
+  "padding": 10,
+  "maxNodeWidth": 200
+ }
+}

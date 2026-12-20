@@ -1,0 +1,56 @@
+{
+ "ok": true,
+ "type": "flowchart-v2",
+ "direction": "LR",
+ "accTitle": "",
+ "accDescr": "",
+ "vertices": [
+  {
+   "id": "id1",
+   "text": "Start",
+   "type": "round",
+   "styles": [
+    "fill:#f9f",
+    "stroke:#333",
+    "stroke-width:4px"
+   ],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "id2",
+   "text": "Stop",
+   "type": "round",
+   "styles": [
+    "fill:#bbf",
+    "stroke:#f66",
+    "stroke-width:2px",
+    "color:#fff",
+    "stroke-dasharray: 5 5"
+   ],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  }
+ ],
+ "subgraphVertices": [],
+ "edges": [
+  {
+   "start": "id1",
+   "end": "id2",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  }
+ ],
+ "subgraphs": [],
+ "classes": []
+}

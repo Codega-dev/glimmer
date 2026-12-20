@@ -1,0 +1,7 @@
+stateDiagram-v2
+    direction LR
+    [*] --> Idle
+    state "Wait; then go" as Idle
+    Idle --> Busy : start
+    Busy --> Idle : done
+    Busy --> [*]

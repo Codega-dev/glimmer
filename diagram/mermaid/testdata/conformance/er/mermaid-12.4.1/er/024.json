@@ -1,0 +1,135 @@
+{
+ "ok": true,
+ "type": "er",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "entities": [
+  {
+   "name": "CAR",
+   "alias": "",
+   "attributes": [
+    {
+     "type": "string",
+     "name": "registrationNumber",
+     "keys": [],
+     "comment": ""
+    },
+    {
+     "type": "string",
+     "name": "make",
+     "keys": [],
+     "comment": ""
+    },
+    {
+     "type": "string",
+     "name": "model",
+     "keys": [],
+     "comment": ""
+    }
+   ],
+   "classes": [],
+   "styles": []
+  },
+  {
+   "name": "PERSON",
+   "alias": "",
+   "attributes": [
+    {
+     "type": "string",
+     "name": "firstName",
+     "keys": [],
+     "comment": ""
+    },
+    {
+     "type": "string",
+     "name": "lastName",
+     "keys": [],
+     "comment": ""
+    },
+    {
+     "type": "int",
+     "name": "age",
+     "keys": [],
+     "comment": ""
+    }
+   ],
+   "classes": [
+    "foo"
+   ],
+   "styles": []
+  },
+  {
+   "name": "HOUSE",
+   "alias": "",
+   "attributes": [],
+   "classes": [
+    "bar"
+   ],
+   "styles": []
+  }
+ ],
+ "relationships": [
+  {
+   "a": "PERSON",
+   "role": "owns",
+   "b": "CAR",
+   "cardA": "ONLY_ONE",
+   "cardB": "ONLY_ONE",
+   "relType": "IDENTIFYING"
+  },
+  {
+   "a": "PERSON",
+   "role": "has",
+   "b": "HOUSE",
+   "cardA": "ONLY_ONE",
+   "cardB": "ZERO_OR_MORE",
+   "relType": "IDENTIFYING"
+  }
+ ],
+ "subgraphs": [],
+ "nodes": [
+  {
+   "name": "CAR",
+   "isGroup": false,
+   "parentId": null
+  },
+  {
+   "name": "PERSON",
+   "isGroup": false,
+   "parentId": null
+  },
+  {
+   "name": "HOUSE",
+   "isGroup": false,
+   "parentId": null
+  }
+ ],
+ "classes": [
+  {
+   "id": "default",
+   "styles": [
+    "fill:#f9f",
+    "stroke-width:4px"
+   ]
+  },
+  {
+   "id": "foo",
+   "styles": [
+    "stroke:#f00"
+   ]
+  },
+  {
+   "id": "bar",
+   "styles": [
+    "stroke:#0f0"
+   ]
+  },
+  {
+   "id": "foobar",
+   "styles": [
+    "stroke:#00f"
+   ]
+  }
+ ]
+}

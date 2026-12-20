@@ -849,9 +849,17 @@ func (e *Editor) placeEmbedWidget(w core.Widget, eb *EmbedNode, localRect render
 		W: localRect.W,
 		H: localRect.H,
 	}
-	if _, ok := eb.Renderer.(FocusableEmbed); ok {
+	fer, _ := eb.Renderer.(*fenceEmbedRenderer)
+	switch _, focusable := eb.Renderer.(FocusableEmbed); {
+	case focusable:
 		w.Layout(abs)
-	} else {
+	case fer != nil && fer.laysOut():
+		// A diagram sets its zoom and places its frames in Layout. Laying it
+		// out only when its rectangle changes keeps a reader's pan.
+		if w.Bounds() != abs {
+			w.Layout(abs)
+		}
+	default:
 		w.Base().SetBounds(abs)
 	}
 	// Make sure the widget knows the editor is its parent — needed for
@@ -898,5 +906,6 @@ func (e *Editor) wireEmbedCallbacks(eb *EmbedNode) {
 		r.host.commit = func(body string) {
 			_ = e.SetEmbedAttr(embedID, fenceBodyAttr, body)
 		}
+		r.host.follow = e.activateLink
 	}
 }
