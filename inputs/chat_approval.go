@@ -167,7 +167,16 @@ func (c *Chat) AwaitApproval(ctx context.Context, p ChatToolProposal) (bool, err
 		req.rowID = c.messages[idx].ID
 		// Button wiring comes from the approval card (its buttons route
 		// through onApprovalClicked, which finds this pending req by its
-		// rowID) — no extra subscription here.
+		// rowID) — no extra subscription here. The proposal's Detail is
+		// mounted right after the row exists, and the transcript is
+		// re-laid out so the row grows to the detail's height in this
+		// pass, not one frame late.
+		if p.Detail != "" {
+			if card, ok := c.cards[idx].(*chatApprovalCard); ok {
+				card.syncDetail(p.Detail)
+				c.relayoutTranscript()
+			}
+		}
 		created <- true
 	})
 

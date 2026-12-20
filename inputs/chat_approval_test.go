@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
 )
@@ -410,5 +411,136 @@ func TestChat_SourceFedDenyKeepsVisibleLine(t *testing.T) {
 	}
 	if h := row.Measure(render.Constraints{MaxW: 400}).H; h <= 0 {
 		t.Errorf("denied row height = %d, want > 0", h)
+	}
+}
+
+// detailHost is the card's .detail host, resolved by its declared id.
+func detailHost(card *chatApprovalCard) *core.BaseWidget {
+	return core.FindByID(card, card.ID()+".detail").Base()
+}
+
+// A source-fed approval row with a Detail shows it while pending: one
+// message view in the .detail host. Clearing the Detail hides the host again.
+func TestApprovalCardShowsDetailWhilePending(t *testing.T) {
+	installChatTheme(t)
+	c := NewChat("chat")
+	src := NewChatSliceSource(ChatMessage{
+		ID:     "ap4",
+		Role:   ChatRoleApproval,
+		Text:   "file_edit: patch button.go",
+		Detail: "```diff\n- old\n+ new\n```",
+	})
+	c.SetSource(src)
+
+	row := c.cards[0].(*chatApprovalCard)
+	host := detailHost(row)
+	if !host.IsVisible() {
+		t.Fatal("pending row with a Detail should show .detail")
+	}
+	if n := len(host.Children()); n != 1 {
+		t.Fatalf(".detail holds %d children, want one message view", n)
+	}
+	if row.decided {
+		t.Fatal("row with a Detail should still be pending")
+	}
+
+	src.SetAll([]ChatMessage{{ID: "ap4", Role: ChatRoleApproval, Text: "file_edit: patch button.go"}})
+	if detailHost(c.cards[0].(*chatApprovalCard)).IsVisible() {
+		t.Error("cleared Detail should hide .detail")
+	}
+}
+
+// An AwaitApproval row draws its proposal's Detail, and the transcript is
+// re-laid out for it right away.
+func TestAwaitApprovalShowsProposalDetail(t *testing.T) {
+	installChatTheme(t)
+	c := NewChat("chat")
+	c.Layout(render.Rect{W: 500, H: 2000})
+	out := awaitInBackground(c, ChatToolProposal{
+		ID: "t5", Name: "file_edit", Summary: "patch button.go",
+		Detail: "```diff\n- old\n+ new\n```",
+	})
+	row := findApprovalRow(t, c, "t5")
+	host := detailHost(row)
+	if !host.IsVisible() {
+		t.Fatal("AwaitApproval row should show the proposal's Detail")
+	}
+	if n := len(host.Children()); n != 1 {
+		t.Fatalf(".detail holds %d children, want one message view", n)
+	}
+	if h := row.Measure(render.Constraints{MaxW: 400}).H; h <= 0 {
+		t.Errorf("row height = %d, want > 0", h)
+	}
+	// The re-sync is followed by a relayout, so the row is laid out at the
+	// detail's height in the same pass.
+	if h := row.Bounds().H; h < row.Measure(render.Constraints{MaxW: row.Bounds().W}).H {
+		t.Errorf("laid-out row height = %d, shorter than its measured height", h)
+	}
+
+	c.decideApproval("t5", false)
+	if res := awaitOutcome(t, c, out); res.ok {
+		t.Error("cleanup deny returned true")
+	}
+}
+
+// An approved source-fed row carrying Meta["outcome"] stays visible with the
+// buttons hidden and the outcome as its label; a later sync updates the label.
+func TestApprovedCardWithOutcomeStaysVisible(t *testing.T) {
+	installChatTheme(t)
+	c := NewChat("chat")
+	src := NewChatSliceSource(ChatMessage{ID: "ap5", Role: ChatRoleApproval, Text: "file_edit: patch button.go"})
+	c.SetSource(src)
+
+	next := func(outcome string) {
+		src.SetAll([]ChatMessage{{
+			ID:   "ap5",
+			Role: ChatRoleApproval,
+			Text: "file_edit: patch button.go",
+			Meta: map[string]string{"decision": "approved", "outcome": outcome},
+		}})
+	}
+	next("Saving…")
+	row := c.cards[0].(*chatApprovalCard)
+	if !row.IsVisible() {
+		t.Fatal("approved row with an outcome should stay visible")
+	}
+	if !row.decided {
+		t.Error("row with a decision should be decided")
+	}
+	if row.approve.IsVisible() || row.deny.IsVisible() {
+		t.Error("decided row keeps a button visible")
+	}
+	if got := row.summary.Text; got != "Saving…" {
+		t.Errorf("label = %q, want Saving…", got)
+	}
+
+	next("Confirmed.")
+	row = c.cards[0].(*chatApprovalCard)
+	if got := row.summary.Text; got != "Confirmed." {
+		t.Errorf("label after update = %q, want Confirmed.", got)
+	}
+	if !row.IsVisible() {
+		t.Error("row hid on the outcome update")
+	}
+}
+
+// An approved row without Meta["outcome"] hides and measures zero high, as
+// before.
+func TestApprovedCardWithoutOutcomeStillHides(t *testing.T) {
+	installChatTheme(t)
+	c := NewChat("chat")
+	c.SetSource(NewChatSliceSource(ChatMessage{
+		ID:   "ap6",
+		Role: ChatRoleApproval,
+		Text: "file_edit: patch button.go",
+		Meta: map[string]string{"decision": "approved"},
+	}))
+
+	row := c.cards[0].(*chatApprovalCard)
+	if row.IsVisible() {
+		t.Error("approved row without an outcome should be hidden")
+	}
+	if h := row.Measure(render.Constraints{MaxW: 400}).H; h != 0 {
+		t.Errorf("hidden row height = %d, want 0", h)
 	}
 }

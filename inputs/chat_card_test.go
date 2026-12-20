@@ -193,7 +193,7 @@ func TestChatToolCard_ShowsExactlyOneOfChipAndDetail(t *testing.T) {
 func TestChatApprovalCard_BuildAndDecidedStates(t *testing.T) {
 	installChatTheme(t)
 	c := newChatApprovalCard("ap")
-	wantIDs(t, "card", c, "ap.approval", "ap.accessory")
+	wantIDs(t, "card", c, "ap.approval", "ap.detail", "ap.accessory")
 	wantIDs(t, "proposal row", c.content, "ap.summary", "ap.approve", "ap.deny")
 	if !c.summary.Wrap || !c.summary.Selectable {
 		t.Error("summary must wrap and select")
