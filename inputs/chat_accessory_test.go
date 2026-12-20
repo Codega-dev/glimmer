@@ -129,7 +129,6 @@ func TestComposerBarAccessoryHiddenTakesNoSpace(t *testing.T) {
 	c.SetComposerBarAccessory(w)
 	c.Layout(r)
 	w.SetVisible(false)
-	c.syncAccessories()
 	c.Layout(r)
 	if c.composerBarAccessorySlot.IsVisible() {
 		t.Error("the slot is visible while its widget is hidden")

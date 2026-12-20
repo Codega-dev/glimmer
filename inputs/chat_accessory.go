@@ -106,14 +106,6 @@ func (c *Chat) syncComposerBarAccessorySlot() {
 	c.composerBarAccessorySlot.SetVisible(c.visibleComposerBarAccessory() != nil)
 }
 
-// syncAccessories re-syncs every host slot before a layout pass. The host
-// toggles its widgets' visibility without telling the Chat, so the slots are
-// caught up from Measure and Layout (chat_layout.go), which call this.
-func (c *Chat) syncAccessories() {
-	c.syncAccessorySlot()
-	c.syncComposerBarAccessorySlot()
-}
-
 // visibleComposerAccessory is the accessory when it should take space.
 func (c *Chat) visibleComposerAccessory() core.Widget {
 	if c.composerAccessory == nil || !c.composerAccessory.Base().IsVisible() {
@@ -122,11 +114,11 @@ func (c *Chat) visibleComposerAccessory() core.Widget {
 	return c.composerAccessory
 }
 
-// syncAccessorySlot shows the drawer's wrapper exactly while a visible host
-// widget sits in its panel, so an empty slot — or a hidden widget — takes neither
-// space nor a gap. The host toggles its widget's visibility without telling
-// the Chat, so Measure and Layout re-sync before they delegate.
+// syncAccessorySlot re-syncs every host slot before a layout pass: the
+// drawer's wrapper and the composer bar's slot. Measure and Layout
+// (chat_layout.go) call it, so a slot's visibility is caught up there.
 func (c *Chat) syncAccessorySlot() {
+	c.syncComposerBarAccessorySlot()
 	c.accessorySlot.SetVisible(c.visibleComposerAccessory() != nil)
 }
 
