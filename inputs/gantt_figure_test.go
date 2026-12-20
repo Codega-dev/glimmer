@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/ricochet2200/glimmer/canvas"
+	"github.com/ricochet2200/glimmer/catalog"
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/render"
 )
@@ -308,5 +309,30 @@ func TestGanttFitScaleKeepsItsOtherOptions(t *testing.T) {
 	s.Fit(ganttDayAt(2024, 6, 3), ganttDayAt(2024, 6, 20), 0)
 	if s.Origin != before.Origin || s.PixelsPerDay != before.PixelsPerDay {
 		t.Error("an unfittable range moved the scale")
+	}
+}
+
+func TestGanttFigureVariantIsRegistered(t *testing.T) {
+	useLightTheme(t)
+	v, ok := catalog.LookupVariant("Tree", "GanttFigure")
+	if !ok || v.Name != "GanttFigure" {
+		t.Fatalf("catalog.LookupVariant(\"Tree\", \"GanttFigure\") = %+v, %v; variants=%v", v, ok, catalog.Variants("Tree"))
+	}
+	got := catalog.Variants("Tree")
+	found := false
+	for _, n := range got {
+		if n == "GanttFigure" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("catalog.Variants(\"Tree\") = %v, want contains GanttFigure", got)
+	}
+	tt := BuildGanttFigure("fig", ganttFigureTasks(), GanttFigureOptions{})
+	if tt.Variant() != TreeGrid {
+		t.Errorf("Variant = %v, want TreeGrid; variants=%v", tt.Variant(), catalog.Variants("Tree"))
+	}
+	if !tt.ReadOnly {
+		t.Errorf("ReadOnly = %v, want true; variants=%v", tt.ReadOnly, catalog.Variants("Tree"))
 	}
 }

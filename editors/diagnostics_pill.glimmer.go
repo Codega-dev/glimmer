@@ -16,9 +16,8 @@ import (
 // fixed ids. Ids are prefixed with the pill's own id so several pills
 // coexist.
 func (diagnosticsPill *DiagnosticsPill) Build() {
-	tok := theme.Active().Tokens
 	diagnosticsPill.SetVariant(theme.ContainerPlain)
-	diagnosticsPill.SetLayout(layout.NewHorizontalLayout(tok.Space(theme.GapUnitTight)))
+	diagnosticsPill.SetLayout(layout.NewHorizontalLayout(theme.Active().Tokens.Space(theme.GapUnitTight)))
 
 	count := inputs.NewButton(diagnosticsPill.ID()+"-count", "")
 	count.SetSize(theme.ButtonSizeSmall)
