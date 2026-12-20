@@ -93,6 +93,9 @@ type ChatMessageView interface {
 // followed target to the owning Chat's SubscribeLinkActivated subscribers,
 // tagged with that card's message ID. In-document anchors never reach that
 // signal — the view resolves them itself.
+//
+// **invariant:** a view that implements it publishes each followed target once
+// per subscriber and never publishes in-document anchors.
 type ChatLinkView interface {
 	SubscribeLinkActivated(fn func(core.LinkTarget)) func()
 }
@@ -468,8 +471,8 @@ func (c *Chat) Preview() {
 // SubscribeLinkActivated registers fn to be called with the message ID of the
 // row whose body carried a followed link and the classified target, whenever
 // a link is followed in any message body. The view resolves in-document
-// anchors itself, so anchors never reach subscribers. With no subscriber a
-// followed link still does nothing — Chat opens nothing itself; the host
+// anchors itself, so anchors never reach subscribers. Chat opens nothing
+// itself, so with no subscriber the Chat does nothing with a followed link; the host
 // resolves the target (external targets via browser.OpenURL, everything else
 // via its own navigation). Returns an unsubscribe handle.
 func (c *Chat) SubscribeLinkActivated(fn func(messageID string, target core.LinkTarget)) func() {
