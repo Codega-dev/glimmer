@@ -142,6 +142,7 @@ type chatLinkEvent struct {
 	target    core.LinkTarget
 }
 
+// Chat is a chat transcript with a message composer: a scrollable message
 // list (user bubbles right, assistant bubbles left, reasoning in a
 // collapsible "Thinking" section, tool rows as compact chips, system rows
 // as subdued centered notices) above the composer: one outlined box holding
@@ -454,6 +455,16 @@ func (c *Chat) wire() {
 // blank box. It satisfies core.Previewable: idempotent (a no-op once the chat
 // holds messages or is bound to a source) and only ever called by preview
 // harnesses, never the live app.
+func (c *Chat) Preview() {
+	if len(c.messages) > 0 || c.source != nil {
+		return
+	}
+	c.SetPlaceholder("Ask about the project…")
+	c.AppendMessage(ChatRoleUser, "How do I add a new widget to the catalog?")
+	c.AppendMessage(ChatRoleAssistant, "Register it in the catalog and give it a sourcetrip constructor, then regenerate the widget schema. Want the exact steps?")
+	c.AppendMessage(ChatRoleUser, "Yes, please walk me through it.")
+}
+
 // SubscribeLinkActivated registers fn to be called with the message ID of the
 // row whose body carried a followed link and the classified target, whenever
 // a link is followed in any message body. The view resolves in-document

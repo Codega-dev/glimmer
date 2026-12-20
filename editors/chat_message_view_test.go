@@ -41,6 +41,9 @@ func TestQuietMarkdownSkipsValidation(t *testing.T) {
 	if diags := (quietMarkdown{}).Validate(context.Background(), e.Doc); len(diags) != 0 {
 		t.Errorf("quiet flavor diagnostics = %+v, want none", diags)
 	}
+	if diags := (MarkdownFlavor{}).Validate(context.Background(), e.Doc); len(diags) == 0 {
+		t.Error("setup: MarkdownFlavor should flag markers and trailing space in this doc")
+	}
 }
 
 func findEditorInWidget(w core.Widget) *Editor {
