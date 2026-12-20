@@ -27,8 +27,7 @@ func (metaPanel *MetaPanel) Build() {
 
 	head := inputs.NewContainer(metaPanel.ID() + "-head")
 	head.SetVariant(theme.ContainerPlain)
-	row := layout.NewHorizontalLayout(theme.Active().Tokens.Space(theme.GapUnitDefault))
-	head.SetLayout(row)
+	head.SetLayout(layout.NewHorizontalLayout(theme.Active().Tokens.Space(theme.GapUnitDefault)))
 	head.SetStretch(1, 0)
 	metaPanel.AddChild(head)
 
