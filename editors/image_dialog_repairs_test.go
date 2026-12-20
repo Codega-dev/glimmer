@@ -77,16 +77,43 @@ func newPagedImageEditor(t *testing.T, e *Editor) {
 	host.Layout(render.Rect{X: 0, Y: 0, W: 600, H: 400})
 }
 
-// findOpenFileDialog returns the first file picker in the active overlay
-// layer, or nil when none is pushed.
-func findOpenFileDialog(t *testing.T) *files.OpenFileDialog {
+// captureReplacePicker subscribes to the picker the Replace… action publishes
+// and returns a function that hands the picker it captured to fn, failing when
+// the action published none. The teardown it returns disposes the picker.
+func captureReplacePicker(t *testing.T, fn func(*files.OpenFileDialog)) func() {
 	t.Helper()
-	for _, o := range overlay.Widgets() {
-		if p, ok := o.(*files.OpenFileDialog); ok {
-			return p
+	var picker *files.OpenFileDialog
+	unsub := replaceImagePicker.Subscribe(func(p *files.OpenFileDialog) { picker = p })
+	return func() {
+		unsub()
+		if picker == nil {
+			t.Fatal("the Replace… action published no file picker")
 		}
+		fn(picker)
+		picker.Dispose()
 	}
-	return nil
+}
+
+// tapReplaceOpen picks the file in the picker and presses Open: the picker is
+// walked to dir, its name field names the file, and the Open button commits.
+// It fails when the button is dead or the name unresolved (the picker refuses
+// the file), so a repair that never reached OnInsertImage is reported here and
+// not further down. The picker's own close is not the check: accept runs
+// OnAccept before it closes the frame, and this test's OnAccept disposes the
+// picker in place.
+func tapReplaceOpen(t *testing.T, picker *files.OpenFileDialog, dir, name string) {
+	t.Helper()
+	picker.Navigate(dir)
+	nameInput := core.FindByID(picker, picker.ID()+".name").(*inputs.TextInput)
+	nameInput.SetText(name)
+	openBtn := core.FindByID(picker, picker.ID()+".open").(*inputs.Button)
+	if !openBtn.Enabled {
+		t.Fatalf("the picker's Open button is dead for %s", name)
+	}
+	openBtn.TriggerClick()
+	if nameInput.ErrorText() != "" {
+		t.Fatalf("the picker refused %s: %s", name, nameInput.ErrorText())
+	}
 }
 
 // TestStoreInlineImageAsFile: the notice on a data: address offers "Store as a
@@ -256,20 +283,14 @@ func TestReplaceMissingImage(t *testing.T) {
 	if got, want := d.notice.ActionLabel, "Replace…"; got != want {
 		t.Fatalf("action label = %q, want %q", got, want)
 	}
-	tapNoticeAction(t, d)
-
 	// Drive the picker's accept with the temp png the way picking the file
-	// in the dialog does: type its name into the picker and press Open.
-	picker := findOpenFileDialog(t)
-	if picker == nil {
-		t.Fatal("the Replace… action opened no file picker")
-	}
-	defer picker.Dispose()
-	picker.Navigate(dir)
-	nameInput := core.FindByID(picker, picker.ID()+".name").(*inputs.TextInput)
-	nameInput.SetText("replacement.png")
-	openBtn := core.FindByID(picker, picker.ID()+".open").(*inputs.Button)
-	openBtn.TriggerClick()
+	// in the dialog does. The picker arrives through the publisher the repair
+	// uses to hand it over.
+	done := captureReplacePicker(t, func(picker *files.OpenFileDialog) {
+		tapReplaceOpen(t, picker, dir, "replacement.png")
+	})
+	tapNoticeAction(t, d)
+	done()
 
 	if string(storedData) != string(png) {
 		t.Fatalf("OnInsertImage got %d bytes, want the picked png (%d bytes)", len(storedData), len(png))

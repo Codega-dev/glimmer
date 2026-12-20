@@ -488,13 +488,20 @@ func (d *ImageDialog) applyNewAddress(newURL string) {
 	}
 }
 
+const replaceImageDialogID = "replace-image-dlg"
+
+// replaceImagePicker publishes the file picker the notice on a missing image
+// opens, so the picker reaches its driver without the editor holding a picker
+// field of its own: the dialog owns the picker it opens for a repair.
+var replaceImagePicker = &core.Publisher[*files.OpenFileDialog]{}
+
 // openReplacePicker opens the same file picker as the Insert Image command and
 // replaces the missing image with the picked file: its bytes go through
 // OnInsertImage and the answered address replaces the image's.
 func (d *ImageDialog) openReplacePicker(missingURL string) {
 	e := d.editor
 	nodeID := d.nodeID
-	dlg := files.NewOpenFileDialog("replace-image-dlg")
+	dlg := files.NewOpenFileDialog(replaceImageDialogID)
 	dlg.Title = "Insert Image"
 	dlg.Filters = []files.FileFilter{
 		{Label: "Images", Patterns: []string{"*.png", "*.jpg", "*.jpeg", "*.gif", "*.webp", "*.bmp", "*.svg", "*.avif", "*.ico"}},
@@ -528,6 +535,9 @@ func (d *ImageDialog) openReplacePicker(missingURL string) {
 	dlg.OnCancel = func() { dlg.Dispose() }
 	w, h := e.rootSize()
 	dlg.Show(w, h)
+	// The picker lives past this call: publish it so whoever drives the
+	// repair (a host, a test) can reach the picker the notice opened.
+	replaceImagePicker.Publish(dlg)
 }
 
 // splitImageAddress splits a url into its folder (up to and including the last
