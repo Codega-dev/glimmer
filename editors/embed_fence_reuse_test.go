@@ -3,6 +3,7 @@ package editors
 import (
 	"testing"
 
+	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/render"
 )
 
@@ -30,16 +31,54 @@ func TestFenceEmbedBuildsOnFirstUse(t *testing.T) {
 	}
 }
 
-func TestReadyForPaperUnlaidFenceEmbed(t *testing.T) {
-	rec := registerFence(t, "fence-print")
-	fl := MarkdownFlavor{}
-	doc := fl.Parse("```fence-print\nbody\n```")
-	copyNode := doc.Children()[0].Clone()
-	readyForPaper(copyNode, 400, fl, CalloutLabels{}, 0)
+func TestSetSourceKeepsUnchangedFenceEmbed(t *testing.T) {
+	rec := registerFence(t, "fence-keep")
+	e := NewEditor("e", MarkdownFlavor{})
+	src := "```fence-keep\nbody\n```\n"
+	e.SetSource(src)
+	e.Layout(render.Rect{X: 0, Y: 0, W: 600, H: 400})
+	img := core.NewOffscreenSurface(600, 400)
+	e.Draw(img)
 	if len(rec.built) != 1 {
-		t.Fatalf("paper copy builds: got %d, want 1", len(rec.built))
+		t.Fatalf("builder calls after layout: got %d, want 1", len(rec.built))
 	}
-	if rec.built[0].body != "body" {
-		t.Fatalf("paper copy body: got %q", rec.built[0].body)
+	embeds := collectFenceEmbeds(e.Doc)
+	if len(embeds) != 1 {
+		t.Fatalf("fence embeds: got %d, want 1", len(embeds))
+	}
+	oldWidget := embeds[0].Renderer.(*fenceEmbedRenderer).Widget()
+
+	e.SetSource(src + "trailing text\n")
+	e.Layout(render.Rect{X: 0, Y: 0, W: 600, H: 400})
+	e.Draw(img)
+	if len(rec.built) != 1 {
+		t.Fatalf("builder calls after SetSource: got %d, want 1", len(rec.built))
+	}
+	newEmbeds := collectFenceEmbeds(e.Doc)
+	if len(newEmbeds) != 1 {
+		t.Fatalf("fence embeds after SetSource: got %d, want 1", len(newEmbeds))
+	}
+	if newEmbeds[0].Renderer.(*fenceEmbedRenderer).Widget() != oldWidget {
+		t.Fatalf("Widget() changed across SetSource")
+	}
+}
+
+func TestSetSourceRebuildsChangedFenceBody(t *testing.T) {
+	rec := registerFence(t, "fence-rebuild")
+	e := NewEditor("e", MarkdownFlavor{})
+	src := "```fence-rebuild\nbody\n```\n"
+	e.SetSource(src)
+	e.Layout(render.Rect{X: 0, Y: 0, W: 600, H: 400})
+	img := core.NewOffscreenSurface(600, 400)
+	e.Draw(img)
+	if len(rec.built) != 1 {
+		t.Fatalf("builder calls after layout: got %d, want 1", len(rec.built))
+	}
+
+	e.SetSource("```fence-rebuild\nbody2\n```\n")
+	e.Layout(render.Rect{X: 0, Y: 0, W: 600, H: 400})
+	e.Draw(img)
+	if len(rec.built) != 2 {
+		t.Fatalf("builder calls after changed body: got %d, want 2", len(rec.built))
 	}
 }

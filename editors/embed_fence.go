@@ -317,3 +317,35 @@ func fenceEmbedOf(block Node) *fenceEmbedRenderer {
 	fer, _ := eb.Renderer.(*fenceEmbedRenderer)
 	return fer
 }
+
+// collectFenceEmbeds returns the fence embeds (*EmbedNode whose Renderer is a
+// *fenceEmbedRenderer) in e's document, in document order.
+func collectFenceEmbeds(doc Node) []*EmbedNode {
+	if doc == nil {
+		return nil
+	}
+	var out []*EmbedNode
+	for _, l := range LeavesInOrder(doc) {
+		eb, ok := l.(*EmbedNode)
+		if !ok {
+			continue
+		}
+		if _, ok := eb.Renderer.(*fenceEmbedRenderer); ok {
+			out = append(out, eb)
+		}
+	}
+	return out
+}
+
+// fenceEmbedAttrsEqual reports whether two fence embeds carry the same info
+// and body attrs.
+func fenceEmbedAttrsEqual(a, b *EmbedNode) bool {
+	if a == nil || b == nil {
+		return false
+	}
+	infoA, _ := a.Attr(fenceInfoAttr).(string)
+	infoB, _ := b.Attr(fenceInfoAttr).(string)
+	bodyA, _ := a.Attr(fenceBodyAttr).(string)
+	bodyB, _ := b.Attr(fenceBodyAttr).(string)
+	return infoA == infoB && bodyA == bodyB
+}
