@@ -441,6 +441,11 @@ func (c *Chat) wire() {
 		if c.completer.HandleKey(ev) {
 			return
 		}
+		for _, added := range c.completers {
+			if added.HandleKey(ev) {
+				return
+			}
+		}
 		if c.recallHistory(ev) {
 			return
 		}
