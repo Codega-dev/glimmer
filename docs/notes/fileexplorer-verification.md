@@ -1,12 +1,12 @@
 # FileExplorer widget — visual verification
 
-Each section pairs a PNG in `shots/` with the state the variant claims
+Each section pairs a PNG in `docs/shots/` with the state the variant claims
 to demonstrate. Skim every section and flag any whose **Expect** does
 not match the rendered image.
 
 ## fileexplorer-basic
 
-![fileexplorer-basic](shots/fileexplorer-basic.png)
+![fileexplorer-basic](../shots/fileexplorer-basic.png)
 
 **Config:** FileExplorer rooted at /project, root expanded, no IconFor hook wired. Default chrome: sticky toolbar strip on top, single hierarchical column below.
 
@@ -14,7 +14,7 @@ not match the rendered image.
 
 ## fileexplorer-icons
 
-![fileexplorer-icons](shots/fileexplorer-icons.png)
+![fileexplorer-icons](../shots/fileexplorer-icons.png)
 
 **Config:** Same /project tree with the IconFor hook wired to the theme's Material icon set — folders resolve to the folder glyph, files to the description glyph.
 
@@ -22,7 +22,7 @@ not match the rendered image.
 
 ## fileexplorer-nested
 
-![fileexplorer-nested](shots/fileexplorer-nested.png)
+![fileexplorer-nested](../shots/fileexplorer-nested.png)
 
 **Config:** /project with src/ and src/lib/ both expanded, exercising multi-level indentation in the single hierarchical column.
 
@@ -30,7 +30,7 @@ not match the rendered image.
 
 ## fileexplorer-toolbar
 
-![fileexplorer-toolbar](shots/fileexplorer-toolbar.png)
+![fileexplorer-toolbar](../shots/fileexplorer-toolbar.png)
 
 **Config:** OnNewFile and OnNewFolder hooks wired, so both toolbar IconButtons render (they are hidden entirely when their handler is nil — the no-dead-controls rule).
 
@@ -38,7 +38,7 @@ not match the rendered image.
 
 ## fileexplorer-selection
 
-![fileexplorer-selection](shots/fileexplorer-selection.png)
+![fileexplorer-selection](../shots/fileexplorer-selection.png)
 
 **Config:** /project with a single file row selected — the Tree's selection highlight fill spans the row.
 
@@ -46,7 +46,7 @@ not match the rendered image.
 
 ## fileexplorer-multi-selection
 
-![fileexplorer-multi-selection](shots/fileexplorer-multi-selection.png)
+![fileexplorer-multi-selection](../shots/fileexplorer-multi-selection.png)
 
 **Config:** /project with three rows selected at once — FileExplorer runs SelectionMulti so ctrl/shift clicks accumulate a set.
 
@@ -54,7 +54,7 @@ not match the rendered image.
 
 ## fileexplorer-scrolled
 
-![fileexplorer-scrolled](shots/fileexplorer-scrolled.png)
+![fileexplorer-scrolled](../shots/fileexplorer-scrolled.png)
 
 **Config:** A flat /pkg directory of 12 files in a short panel, scrolled down — exercises FileExplorer's own scroll math (the toolbar stays pinned) and the scrollbar track/thumb. Toolbar handlers are wired so the pinned strip is visible.
 
@@ -62,7 +62,7 @@ not match the rendered image.
 
 ## fileexplorer-empty
 
-![fileexplorer-empty](shots/fileexplorer-empty.png)
+![fileexplorer-empty](../shots/fileexplorer-empty.png)
 
 **Config:** FileExplorer rooted at an empty directory — the root expands but has no children.
 
@@ -70,7 +70,7 @@ not match the rendered image.
 
 ## fileexplorer-context-menu
 
-![fileexplorer-context-menu](shots/fileexplorer-context-menu.png)
+![fileexplorer-context-menu](../shots/fileexplorer-context-menu.png)
 
 **Config:** Right-clicking the README.md row opens the context menu — a composed menus.Menu (FileExplorer no longer hand-rolls a popup). All mutation handlers are wired so the full item set shows.
 
@@ -78,7 +78,7 @@ not match the rendered image.
 
 ## fileexplorer-rename
 
-![fileexplorer-rename](shots/fileexplorer-rename.png)
+![fileexplorer-rename](../shots/fileexplorer-rename.png)
 
 **Config:** Pressing F2 on the selected README.md row opens the rename dialog — a Material 3 modal with the name pre-filled and the stem pre-selected.
 

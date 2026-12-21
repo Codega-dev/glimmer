@@ -1,12 +1,12 @@
 # Switch variant — visual verification
 
-Each section pairs a PNG in `shots/` with the state the variant claims
+Each section pairs a PNG in `docs/shots/` with the state the variant claims
 to demonstrate. Skim every section and flag any whose **Expect** does
 not match the rendered image.
 
 ## switch-off
 
-![switch-off](shots/switch-off.png)
+![switch-off](../shots/switch-off.png)
 
 **Config:** Switch group with the Off segment selected.
 
@@ -14,7 +14,7 @@ not match the rendered image.
 
 ## switch-on
 
-![switch-on](shots/switch-on.png)
+![switch-on](../shots/switch-on.png)
 
 **Config:** Switch group with the On segment selected.
 
@@ -22,7 +22,7 @@ not match the rendered image.
 
 ## switch-none
 
-![switch-none](shots/switch-none.png)
+![switch-none](../shots/switch-none.png)
 
 **Config:** Switch group at rest with no selection (the AllowNone state).
 
@@ -30,7 +30,7 @@ not match the rendered image.
 
 ## switch-disabled
 
-![switch-disabled](shots/switch-disabled.png)
+![switch-disabled](../shots/switch-disabled.png)
 
 **Config:** Switch group with On selected and the whole rail disabled.
 

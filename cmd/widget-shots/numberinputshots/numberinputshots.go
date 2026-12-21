@@ -5,7 +5,7 @@
 //
 // Mirrors the cmd/widget-shots/treeshots layout: a single Shot struct
 // with a factory, dimensions, human-facing Desc, and Expect lines that
-// gen_review writes into docs/numberinput-verification.md.
+// gen_review writes into docs/notes/numberinput-verification.md.
 package numberinputshots
 
 import (
