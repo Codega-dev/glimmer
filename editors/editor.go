@@ -573,7 +573,27 @@ func (e *Editor) Source() string { return e.Flavor.Serialize(e.Doc) }
 // does not go through the OpLog as an edit, fires no Changed event, and
 // is not undoable.
 func (e *Editor) SetSource(src string) {
+	// Collect the old tree's fence embeds before it is dropped, so an
+	// unchanged fence (same info and body) can reuse its renderer instead
+	// of rebuilding the host widget — which would discard its state.
+	oldEmbeds := collectFenceEmbeds(e.Doc)
 	doc := e.Flavor.Parse(src)
+	// Walk the new tree's fence embeds in document order and reuse the
+	// first not-yet-taken old embed whose info and body attrs both match.
+	newEmbeds := collectFenceEmbeds(doc)
+	taken := make([]bool, len(oldEmbeds))
+	for _, ne := range newEmbeds {
+		for i, oe := range oldEmbeds {
+			if taken[i] {
+				continue
+			}
+			if fenceEmbedAttrsEqual(oe, ne) {
+				ne.Renderer = oe.Renderer
+				taken[i] = true
+				break
+			}
+		}
+	}
 	e.Doc = doc
 	if l, ok := e.OpLog.(*LocalOpLog); ok {
 		l.SetDoc(doc)

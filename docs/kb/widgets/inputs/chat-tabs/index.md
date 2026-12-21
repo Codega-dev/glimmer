@@ -42,6 +42,17 @@ creates a tab through `NewSession(title)`, sets its key, and returns its chat
 and false. `CloseSession(c)` closes `c`'s tab through the same path as the
 tab's own close button.
 
+## Closing
+
+`SetCloseConfirm(fn)` lets the host ask before a tab's own close button
+closes it: `fn(c *Chat, proceed func())` receives that tab's chat and a
+callback. While `fn` is set, clicking a tab's close button does not close the
+tab — the host calls `proceed()` at once or later (e.g. from a dialog) to
+close it through the same path as before, or never calls it to keep the tab.
+`proceed` closes at most once and does nothing when that session is already
+closed. `CloseSession(c)` never asks. `SetCloseConfirm(nil)` restores immediate
+closing. `ChatTabs` shows no dialog of its own.
+
 ## Signals
 
 `SubscribeSessionClosed` publishes one `ChatTabsClosed` (chat, key, body) per

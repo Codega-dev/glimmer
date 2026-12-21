@@ -68,6 +68,24 @@ func (c *chatMessageCard) refreshFill() {
 	}
 }
 
+// attach hands the card its Chat and message, and subscribes once to the
+// message view's link signal (when the view has one), forwarding each
+// followed target to the Chat's SubscribeLinkActivated subscribers tagged with
+// this card's message ID.
+func (c *chatMessageCard) attach(owner *Chat, msgID string) {
+	c.chatCardBase.attach(owner, msgID)
+	if owner == nil {
+		return
+	}
+	if v, ok := c.view.(ChatLinkView); ok {
+		v.SubscribeLinkActivated(func(t core.LinkTarget) {
+			if c.owner != nil {
+				c.owner.linkActivated.Publish(chatLinkEvent{messageID: c.msgID, target: t})
+			}
+		})
+	}
+}
+
 // setAttachments installs the chips a sent message shows, hiding the strip
 // while there are none. They carry no delete affordance — a sent attachment
 // is a record, not something the reader can still take back.

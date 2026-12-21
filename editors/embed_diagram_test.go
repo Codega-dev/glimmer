@@ -57,6 +57,7 @@ func TestDiagramEmbed_BothInfosParseToEmbed(t *testing.T) {
 		if !ok {
 			t.Fatalf("%s: renderer %T", info, eb.Renderer)
 		}
+		fer.ensure()
 		de, ok := fer.fe.(*diagramEmbed)
 		if !ok || de.Widget() == nil {
 			t.Fatalf("%s: wrapped renderer %T", info, fer.fe)
