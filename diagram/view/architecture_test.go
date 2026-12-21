@@ -39,7 +39,7 @@ func TestArchitectureView_Corpora(t *testing.T) {
 			}
 			things := len(d.Graph.Nodes) + len(d.Graph.Groups)
 			f := figureOf(t, d, nil)
-			for _, maxW := range shortWidths([]int{1200, 240}) {
+			for _, maxW := range []int{1200, 240} {
 				sz, ink := settle(f, maxW)
 				if sz.W < 0 || sz.H < 0 || sz.W > maxW {
 					t.Errorf("%s at %d: measured %+v", name, maxW, sz)
@@ -59,11 +59,7 @@ func TestArchitectureView_Corpora(t *testing.T) {
 			}
 		}
 	}
-	minDrawn := 800
-	if testing.Short() {
-		minDrawn = 400
-	}
-	if drawn < minDrawn {
+	if drawn < 800 {
 		t.Errorf("only %d drawings", drawn)
 	}
 }
@@ -120,7 +116,7 @@ func TestArchitectureView_GroupsHoldTheirMembers(t *testing.T) {
 			check(n, d)
 		}
 	}
-	for _, seed := range sweepSeeds(0, 150) {
+	for seed := range int64(150) {
 		rng := rand.New(rand.NewSource(seed))
 		check(fmt.Sprintf("seed %d", seed), mermaid.Parse(archRandom(rng, 3+rng.Intn(14), rng.Intn(16))))
 	}

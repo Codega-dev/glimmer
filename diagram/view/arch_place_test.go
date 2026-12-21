@@ -205,6 +205,7 @@ func TestArchPlace_Corpora(t *testing.T) {
 // TestArchPlace_RandomDiagrams: the same promises on random diagrams, whose edges
 // contradict each other, the alignments and the groups.
 func TestArchPlace_RandomDiagrams(t *testing.T) {
+	t.Parallel()
 	edges, untrue := 0, 0
 	for seed := range int64(1500) {
 		rng := rand.New(rand.NewSource(seed))

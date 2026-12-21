@@ -89,9 +89,8 @@ func sweepSeeds(first, last int64) []int64 {
 	return out
 }
 
-// shortWidths returns all widths without -short and only the first one under
-// -short, so a corpus pass that repeats its layout at a second width runs that
-// width once in full mode and skips the repeat in short mode.
+// shortWidths returns all widths, or only the first one under -short, for a
+// layout-only corpus pass that repeats itself at a second width.
 func shortWidths(all []int) []int {
 	if testing.Short() && len(all) > 1 {
 		return all[:1]

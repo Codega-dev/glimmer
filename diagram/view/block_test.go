@@ -109,7 +109,7 @@ func TestBlockView_Corpora(t *testing.T) {
 			}
 			shown += len(d.Graph.Groups)
 			f := figureOf(t, d, nil)
-			for _, maxW := range shortWidths([]int{1200, 240}) {
+			for _, maxW := range []int{1200, 240} {
 				sz, ink := settle(f, maxW)
 				if sz.W < 0 || sz.H < 0 || sz.W > maxW {
 					t.Errorf("%s at %d: measured %+v", name, maxW, sz)
@@ -132,11 +132,7 @@ func TestBlockView_Corpora(t *testing.T) {
 			}
 		}
 	}
-	minDrawn := 400
-	if testing.Short() {
-		minDrawn = 200
-	}
-	if drawn < minDrawn {
+	if drawn < 400 {
 		t.Errorf("only %d drawings", drawn)
 	}
 }

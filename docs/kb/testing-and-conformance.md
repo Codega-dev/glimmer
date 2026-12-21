@@ -681,12 +681,20 @@ The `diagram/view` random sweeps (`TestBlockView_RulesOnRandomGrids`,
 `TestArchitectureView_RulesOnRandomDiagrams`, `TestC4View_RulesOnRandomRows` and
 `TestLayeredView_RulesOnRandomDiagrams`) share the `sweepSeeds` helper: under
 `-short` with `ROUTE_SEEDS` unset they run every 4th seed (and
-`TestBlockView_RandomDiagrams` runs its first 40 trials), while without `-short`,
-or when `ROUTE_SEEDS` is set, they run the full range. `TestShortSweepsRunASubset`
-pins this behaviour. Under `-short`, corpus passes that repeat a width or a theme
-run a single width (`shortWidths`) and `TestGantt_Corpora` and `TestC4View_Corpus`
-run a single theme; `TestArchitectureView_GroupsHoldTheirMembers` strides its
-random seeds through `sweepSeeds`.
+`TestBlockView_RandomDiagrams` runs its first 40 trials, at both widths in both
+themes), while without `-short`, or when `ROUTE_SEEDS` is set, the sweeps run the
+full range. `TestShortSweepsRunASubset` pins this behaviour.
+
+Some corpus passes there are also cheaper. Under `-short`, `TestGantt_Corpora`
+and `TestC4View_Corpus` run their layout checks at one width in one theme, and
+`TestSeqView_Corpora` checks the half width in one theme. In every mode,
+`TestLabels_ClearOfLinesAndLabels` and `TestRoutes_NeverThroughAGroupTitle` read
+one shared audit (`graphAudits`), `TestArchitectureView_Corpora` and
+`TestBlockView_Corpora` build each figure once per theme and settle it at both
+widths, and the pure layout tests `TestMindLayout_Shapes`,
+`TestArchPlace_RandomDiagrams`, `TestSeqLayout_Random` and
+`TestSeqLayout_Corpus` run in parallel. A test there that builds a widget or
+touches the theme or the clock stays serial.
 
 ## What this buys you
 

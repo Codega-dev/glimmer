@@ -71,7 +71,7 @@ func TestBlockView_RandomDiagrams(t *testing.T) {
 			} else {
 				useTheme(t, darkTheme())
 			}
-			for _, w := range shortWidths([]int{900, 300}) {
+			for _, w := range []int{900, 300} {
 				f := figureOf(t, d, nil)
 				sz, _ := settle(f, w)
 				if sz.W > w || sz.H < 0 {

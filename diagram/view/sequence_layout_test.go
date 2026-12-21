@@ -556,6 +556,7 @@ func checkSeqFrames(t testing.TB, l *seqLayout, cols map[string]*seqColumn) {
 // with texts unwrapped and wrapped, on three grids; twice gives the same, and
 // the model is left alone.
 func TestSeqLayout_Corpus(t *testing.T) {
+	t.Parallel()
 	for name, s := range seqCorpus(t) {
 		t.Run(name, func(t *testing.T) {
 			before := (&diagram.Doc{Sequence: s}).Clone().Sequence
@@ -685,6 +686,7 @@ func seqRandom(r *rand.Rand, parts, items, depth int) *diagram.Sequence {
 
 // TestSeqLayout_Random holds generated diagrams to the same invariants.
 func TestSeqLayout_Random(t *testing.T) {
+	t.Parallel()
 	for seed := int64(0); seed < 1500; seed++ {
 		r := rand.New(rand.NewSource(seed))
 		s := seqRandom(r, 1+r.Intn(8), r.Intn(30), 6)

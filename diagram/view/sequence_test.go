@@ -75,7 +75,7 @@ func seqBackground() color.RGBA { return theme.Active().Tokens.SurfaceDim }
 // no wider than it is given.
 func TestSeqView_Corpora(t *testing.T) {
 	corpus := seqCorpus(t)
-	for _, th := range []*theme.Theme{lightTheme(), darkTheme()} {
+	for i, th := range []*theme.Theme{lightTheme(), darkTheme()} {
 		useTheme(t, th)
 		for name, s := range corpus {
 			d := &diagram.Doc{Kind: diagram.KindSequence, Sequence: s}
@@ -87,6 +87,10 @@ func TestSeqView_Corpora(t *testing.T) {
 			}
 			if len(s.Participants) > 0 && inkCount(img, render.Rect{W: sz.W, H: sz.H}, seqBackground()) == 0 {
 				t.Errorf("%s: painted nothing", name)
+			}
+			// The half-width check is of layout alone, so -short runs it in one theme.
+			if testing.Short() && i > 0 {
+				continue
 			}
 			half := max(1, sz.W/2)
 			g := figureOfSeq(t, d, nil)

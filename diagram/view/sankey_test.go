@@ -59,8 +59,8 @@ func TestSankey_Corpora(t *testing.T) {
 			if !Draws(d.Kind) {
 				t.Fatalf("%s: sankey is not drawn", name)
 			}
-			f := chartFigOfDoc(t, d)
-			for _, maxW := range shortWidths([]int{1200, 240}) {
+			for _, maxW := range []int{1200, 240} {
+				f := chartFigOfDoc(t, d)
 				img, sz := chartShotOf(f, maxW)
 				if sz.W < 1 || sz.W > maxW || sz.H < 1 {
 					t.Errorf("%s at %d: measured %+v", name, maxW, sz)

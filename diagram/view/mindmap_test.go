@@ -79,8 +79,8 @@ func TestMindmap_Corpora(t *testing.T) {
 			if !Draws(d.Kind) {
 				t.Fatalf("%s: a mindmap is not drawn", name)
 			}
-			f := newMindFigure("t", d, Summary(d))
-			for _, maxW := range shortWidths([]int{1200, 240}) {
+			for _, maxW := range []int{1200, 240} {
+				f := newMindFigure("t", d, Summary(d))
 				img, sz := mindShot(f, maxW)
 				if sz.W < 1 || sz.W > maxW || sz.H < 1 {
 					t.Errorf("%s at %d: measured %+v", name, maxW, sz)
@@ -108,11 +108,7 @@ func TestMindmap_Corpora(t *testing.T) {
 			}
 		}
 	}
-	minDrawn := 200
-	if testing.Short() {
-		minDrawn = 100
-	}
-	if drawn < minDrawn {
+	if drawn < 200 {
 		t.Errorf("only %d drawings", drawn)
 	}
 }
