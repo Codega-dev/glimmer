@@ -311,6 +311,19 @@ row. The busy state is never set and neither the service nor `Send` fires. A
 server-side command still reaches the consumer. See [actions](../../../actions.md)
 for declaration, scopes, resolution and `ParseArgs`.
 
+## Other trigger popups
+
+`AddCompleter(trigger)` adds another popup to the composer input — a `#` page
+search, an `@` mention — and returns its `inputs.Completer` (see the Completer
+section of [../menu/index.md](../menu/index.md)). The host owns that popup: its
+rows, supplier, query, word rule and what a pick commits, all set on the
+returned value. A commit function may return `""`, which removes the trigger
+word, and act on the pick itself, for example to navigate. Chat routes the
+composer's keys to the slash popup first, then to each added one in the order
+added, stopping at the first that consumes the key, and send and `Clear()`
+close them all. `/` stays the Chat's own: adding it, or a trigger already
+added, panics.
+
 ## Accessories
 
 A host can place its own widgets in three spots. Chat lays them out but
