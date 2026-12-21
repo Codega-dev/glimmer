@@ -7,6 +7,7 @@ package catalogsnapshot
 var Entries = []Entry{
 	{Name: "Accordion", Category: "containers", Summary: "Collapsible titled section.", SourceFile: "inputs/accordion.go"},
 	{Name: "AnalogClock", Category: "datetime", Summary: "Clock-face time selection — drag the hands to pick hours and minutes. MUI X TimeClock.", SourceFile: "datetime/analog_clock.go"},
+	{Name: "AppShell", Category: "containers", Summary: "Application frame: navigation chrome around a set of pages, one shown (Rail / Top Tabs / Drawer / Sidebar / Search Header / Top Bar).", SourceFile: "inputs/appshell.go"},
 	{Name: "Avatar", Category: "display", Summary: "Initials/icon portrait in a circular or rounded frame. MUI Avatar.", SourceFile: "inputs/avatar.go"},
 	{Name: "AvatarGroup", Category: "display", Summary: "Overlapping stack of avatars with a \"+N\" overflow circle, for assignees and watchers. MUI AvatarGroup.", SourceFile: "inputs/avatar_group.go"},
 	{Name: "Backdrop", Category: "display", Summary: "Translucent full-screen scrim. MUI Backdrop.", SourceFile: "inputs/backdrop.go"},

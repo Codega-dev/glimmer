@@ -27,11 +27,12 @@ Chart types (`TimeSeries`, `Scatter`, `ScatterRegression`, `ErrorBand`,
 
 - [Chart](charts/chart/index.md)
 
-## `containers` (9)
+## `containers` (10)
 
 Layout hosts that hold and arrange children.
 
 - [Accordion](containers/accordion/index.md) (plus `AccordionGroup`)
+- [AppShell](containers/app-shell/index.md) (the application frame and `nav.PageHost`, six `Nav` chromes)
 - [Card](containers/card/index.md)
 - [Container](containers/container/index.md) (also the scroll viewport, plus the embeddable `ScrollState`)
 - [DockArea](dock/dock-area/index.md) (implemented in `dock`)

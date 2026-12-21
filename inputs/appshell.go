@@ -1,0 +1,907 @@
+package inputs
+
+import (
+	"image"
+	"strconv"
+
+	"github.com/ricochet2200/glimmer/canvas"
+	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/layout"
+	"github.com/ricochet2200/glimmer/render"
+	"github.com/ricochet2200/glimmer/theme"
+)
+
+// ShellNav selects the AppShell's chrome: where the brand, header and actions
+// areas sit and how the destinations are shown.
+//   - ShellRail (default): a left navigation rail holding the brand at its top
+//     and the destinations below it, with a bar over the content carrying the
+//     header and actions.
+//   - ShellTopTabs: one bar of brand, header and actions above a horizontal tab
+//     strip.
+//   - ShellDrawer: one top bar of a hamburger button, brand, header and
+//     actions; the hamburger toggles a temporary drawer holding the
+//     destinations.
+//   - ShellSidebar: a permanent, labelled sidebar holding the brand at its top
+//     and the destinations below it, with the header and actions in a bar over
+//     the content.
+//   - ShellSearchHeader: brand, header and actions inside the search bar; pages
+//     switch underneath it.
+//   - ShellTopBar: brand, inline page buttons, header and actions in one bar.
+type ShellNav int
+
+const (
+	ShellRail ShellNav = iota
+	ShellTopTabs
+	ShellDrawer
+	ShellSidebar
+	ShellSearchHeader
+	ShellTopBar
+)
+
+// shellNavNames is the catalog/shot label of each chrome, indexed by value.
+var shellNavNames = []string{"Rail", "Top Tabs", "Drawer", "Sidebar", "Search Header", "Top Bar"}
+
+// String names the chrome ("Rail", "Top Tabs", …).
+func (v ShellNav) String() string {
+	if int(v) < 0 || int(v) >= len(shellNavNames) {
+		return "ShellNav(" + strconv.Itoa(int(v)) + ")"
+	}
+	return shellNavNames[v]
+}
+
+// shellPage is one destination of an AppShell: the title and icon the chrome
+// shows, and the content widget the page displays.
+type shellPage struct {
+	title   string
+	icon    string
+	content core.Widget
+}
+
+// AppShell is the application frame: a navigation chrome (rail, tab strip,
+// drawer, sidebar, search header or top bar) around a set of pages, one shown
+// at a time. It is the widget a host installs as its nav.PageHost: pages are
+// addressed by index, Select moves the active one and publishes through
+// SubscribePageChanged exactly when it changes, and PageAt returns the page
+// widget itself.
+//
+// The three areas are Containers a host fills: Brand, Header and Actions. They
+// are empty by default and an empty area takes no space. Nav places them.
+//
+// **invariant:** page indices are the caller's PageCount indices, never chrome
+// entry indices: a spacer or action entry added to the chrome does not shift
+// PageAt(i), Active() or Select(i). entries[i] is page i's chrome entry.
+// **invariant:** every page widget is reachable by core.FindByID whichever page
+// is active, so a routed widget on an inactive page resolves.
+// **invariant:** switching Nav (or applying a variant) keeps the same page
+// widget instances, the active index and the three areas' children, and
+// publishes nothing through SubscribePageChanged.
+type AppShell struct {
+	*core.BaseWidget
+
+	// Nav selects the chrome. Assigning it re-places the areas and the
+	// destinations; every page is kept. SetNav is the repainting setter.
+	Nav ShellNav
+
+	// PageBadgeCount is the active page's count badge, the bindable mirror of
+	// SetPageBadgeCount / PageBadgeCountAt: writing it sets the badge on the
+	// active page's destination and reading it returns that destination's
+	// count (0 when it has none). The count itself rides the page, so it
+	// survives a Nav switch.
+	PageBadgeCount int
+
+	brand, header, actions *Container
+	stack                  *StackedWidget
+	group                  *ButtonGroup
+	drawer                 *Drawer
+	menuBtn                *Button
+
+	pages   []shellPage
+	entries []int // entries[i] is page i's destination index in group
+	badges  []*Badge
+	active  int
+
+	inSelect bool
+	// barRect is where this Nav paints its chrome bar (empty: none), and
+	// railRect / sidebarRect where a rail or sidebar column sits. Layout
+	// fills them; Draw and the placement tests read them.
+	barRect     render.Rect
+	railRect    render.Rect
+	sidebarRect render.Rect
+	// contentRect is the page area the chrome leaves for the active page.
+	contentRect render.Rect
+
+	pageChanged core.Publisher[int]
+}
+
+// NewAppShell builds an empty shell in the Rail chrome.
+func NewAppShell(id string) *AppShell {
+	s := &AppShell{BaseWidget: core.NewBaseWidget(id)}
+	s.SetSelf(s)
+	s.Build()
+	return s
+}
+
+// Build declares the shell's fixed parts: the three area containers, the page
+// stack, the destination group, the drawer and the hamburger. Idempotent, and
+// called by the constructor; a designed subclass may call it again.
+func (s *AppShell) Build() {
+	if s.brand == nil {
+		s.brand = shellArea(s.ID() + "-brand")
+		s.brand.SetParent(s)
+	}
+	if s.header == nil {
+		s.header = shellArea(s.ID() + "-header")
+		s.header.SetParent(s)
+	}
+	if s.actions == nil {
+		s.actions = shellArea(s.ID() + "-actions")
+		s.actions.SetParent(s)
+	}
+	if s.stack == nil {
+		s.stack = NewStackedWidget(s.ID() + "-pages")
+		s.stack.SetParent(s)
+		s.stack.SubscribePageChanged(s.onStackPageChanged)
+	}
+	if s.group == nil {
+		s.group = NewButtonGroup(s.ID()+"-nav", theme.ButtonNav)
+		s.group.SetParent(s)
+		s.group.SubscribeChanged(func(i int) {
+			if p := s.pageOfEntry(i); p >= 0 {
+				s.Select(p)
+			}
+		})
+	}
+	if s.drawer == nil {
+		s.drawer = NewDrawer(s.ID() + "-drawer")
+		s.drawer.SetVariant(DrawerPermanent)
+		s.drawer.SetParent(s)
+	}
+	if s.menuBtn == nil {
+		s.menuBtn = NewButton(s.ID()+"-menu", "")
+		s.menuBtn.SetVariant(theme.ButtonIcon)
+		s.menuBtn.SetStartIcon(theme.IconMenu)
+		s.menuBtn.SetTooltip("Open navigation")
+		s.menuBtn.SubscribeClicked(s.ToggleDrawer)
+		s.menuBtn.SetParent(s)
+	}
+}
+
+// shellArea builds one empty area: a chrome-free container that arranges what
+// a host adds horizontally.
+func shellArea(id string) *Container {
+	c := NewContainer(id)
+	c.SetVariant(theme.ContainerPlain)
+	c.SetLayout(layout.NewHorizontalLayout(theme.Active().Tokens.Space(theme.GapUnitDefault)))
+	return c
+}
+
+// Brand is the shell's brand area: the logo or app name at the chrome's head.
+// Empty by default; an empty area takes no space.
+func (s *AppShell) Brand() *Container { return s.brand }
+
+// Header is the shell's header area: the title, breadcrumb or search field the
+// chrome leads with. Empty by default.
+func (s *AppShell) Header() *Container { return s.header }
+
+// Actions is the shell's actions area: account menu, notifications, the
+// trailing controls. Empty by default.
+func (s *AppShell) Actions() *Container { return s.actions }
+
+// Drawer exposes the navigation drawer: permanent outside the Drawer chrome,
+// temporary (and togglable) under it.
+func (s *AppShell) Drawer() *Drawer { return s.drawer }
+
+// DrawerOpen reports whether the navigation drawer is open.
+func (s *AppShell) DrawerOpen() bool { return s.drawer.Open }
+
+// ToggleDrawer opens or closes the navigation drawer (the hamburger's action).
+func (s *AppShell) ToggleDrawer() {
+	s.drawer.Open = !s.drawer.Open
+	s.drawer.Repaint()
+	s.Repaint()
+}
+
+// DestinationBounds returns page i's chrome entry slot, or the empty rect when
+// i is out of range or layout has not run.
+func (s *AppShell) DestinationBounds(i int) render.Rect {
+	if i < 0 || i >= len(s.entries) {
+		return render.Rect{}
+	}
+	return s.group.EntryBounds(s.entries[i])
+}
+
+// PageBadge returns the badge drawn on page i's destination, or nil.
+func (s *AppShell) PageBadge(i int) *Badge {
+	if i < 0 || i >= len(s.badges) {
+		return nil
+	}
+	return s.badges[i]
+}
+
+// pageOfEntry maps a chrome entry index back to its page index (-1 for an
+// entry that is not a destination).
+func (s *AppShell) pageOfEntry(entry int) int {
+	for p, e := range s.entries {
+		if e == entry {
+			return p
+		}
+	}
+	return -1
+}
+
+// content is the active page's widget, or nil.
+func (s *AppShell) content() core.Widget {
+	if s.active < 0 || s.active >= len(s.pages) {
+		return nil
+	}
+	return s.pages[s.active].content
+}
+
+// barHeight is the height of the chrome bar holding the areas: their tallest
+// natural height plus the bar's vertical inset, or 0 when they are all empty.
+// withBrand says whether the bar holds the brand (it sits in the rail or the
+// sidebar under Rail and Sidebar).
+func (s *AppShell) barHeight(maxW int, withBrand bool) int {
+	tk := theme.Active().Tokens
+	pad := tk.Space(theme.InsetUnitSm)
+	h := 0
+	any := false
+	areas := []*Container{s.header, s.actions}
+	if withBrand {
+		areas = append(areas, s.brand)
+	}
+	for _, a := range areas {
+		sz := a.Measure(render.Constraints{MaxW: maxW})
+		if sz.H > h {
+			h = sz.H
+		}
+		if sz.W > 0 && sz.H > 0 {
+			any = true
+		}
+	}
+	if !any {
+		return 0
+	}
+	return h + 2*pad
+}
+
+// railWidth is a rail or sidebar column's extent: the target width, grown to
+// the brand's natural width, inset on both sides. The destinations are held to
+// the same width, so a long page title ellipsises instead of widening the
+// column.
+func (s *AppShell) railWidth(maxH int, target int) int {
+	tk := theme.Active().Tokens
+	pad := tk.Space(theme.InsetUnitSm)
+	w := max(target, s.brand.Measure(render.Constraints{MaxH: maxH}).W)
+	return w + 2*pad
+}
+
+// railColumnWidth is the Rail chrome's column: the compact navigation rail.
+func (s *AppShell) railColumnWidth(maxH int) int {
+	return s.railWidth(maxH, theme.Active().Tokens.Space(20))
+}
+
+// sidebarColumnWidth is the Sidebar chrome's column: the wide labelled panel.
+func (s *AppShell) sidebarColumnWidth(maxH int) int {
+	return s.railWidth(maxH, theme.Active().Tokens.Space(40))
+}
+
+// Measure reports the shell's natural size: the active page's, grown by the
+// chrome this Nav places around it.
+func (s *AppShell) Measure(c render.Constraints) render.Size {
+	tk := theme.Active().Tokens
+	pad := tk.Space(theme.InsetUnitSm)
+	var page render.Size
+	if w := s.content(); w != nil {
+		page = w.Measure(c)
+	}
+	barH := s.barHeight(c.MaxW, s.Nav != ShellRail && s.Nav != ShellSidebar)
+	groupSz := s.group.Measure(render.Constraints{MaxW: c.MaxW, MaxH: c.MaxH})
+	menuW := 0
+	if s.Nav == ShellDrawer {
+		menuW = s.menuBtn.Measure(render.Constraints{MaxH: c.MaxH}).W
+	}
+	var extraW, extraH int
+	switch s.Nav {
+	case ShellRail:
+		extraW = s.railColumnWidth(c.MaxH)
+		extraH = barH
+	case ShellSidebar:
+		extraW = s.sidebarColumnWidth(c.MaxH)
+		extraH = barH
+	case ShellTopTabs, ShellSearchHeader:
+		extraH = barH + groupSz.H
+	case ShellDrawer:
+		extraH = barH
+		extraW = menuW
+	case ShellTopBar:
+		extraH = barH
+		extraW = groupSz.W
+	}
+	return s.ClampToHints(render.Size{W: page.W + extraW + pad, H: page.H + extraH}, c)
+}
+
+// Layout arranges the chrome and the page area within r.
+func (s *AppShell) Layout(r render.Rect) {
+	s.SetBounds(r)
+	s.syncChrome()
+	s.barRect, s.railRect, s.sidebarRect = render.Rect{}, render.Rect{}, render.Rect{}
+	switch s.Nav {
+	case ShellTopTabs:
+		s.layoutTopTabs(r)
+	case ShellDrawer:
+		s.layoutDrawerChrome(r)
+	case ShellSidebar:
+		s.layoutSidebar(r)
+	case ShellSearchHeader:
+		s.layoutSearchHeader(r)
+	case ShellTopBar:
+		s.layoutTopBarChrome(r)
+	default:
+		s.layoutRail(r)
+	}
+	s.stack.Layout(s.contentRect)
+	s.layoutBadges()
+	s.layoutDrawerWidget()
+}
+
+// syncChrome points the persistent chrome widgets at this Nav's mode: the
+// drawer's variant, anchor, size and open state, and whether the destination
+// group lives inside it.
+func (s *AppShell) syncChrome() {
+	tk := theme.Active().Tokens
+	if s.Nav == ShellDrawer {
+		s.drawer.SetVariant(DrawerTemporary)
+		s.drawer.Anchor = DrawerLeft
+		s.drawer.Size = tk.Space(60)
+		if !sameWidget(s.group.Parent(), s.drawer) {
+			// Re-parent by hand rather than through RemoveChild: the drawer's
+			// RemoveChild forwards to the page teardown, which would unmount
+			// the group. A Nav switch only moves it.
+			if sameWidget(s.group.Parent(), s) {
+				s.Base().RemoveChild(s.group)
+			}
+			s.drawer.AddChild(s.group)
+		}
+		s.group.Vertical = true
+		return
+	}
+	if !sameWidget(s.group.Parent(), s) {
+		if sameWidget(s.group.Parent(), s.drawer) {
+			s.drawer.Base().RemoveChild(s.group)
+		}
+		s.AddChild(s.group)
+	}
+	s.drawer.SetVariant(DrawerPermanent)
+	s.drawer.Anchor = DrawerLeft
+	s.drawer.Size = s.sidebarColumnWidth(max(s.Bounds().H, 1))
+	if s.drawer.Open {
+		s.drawer.Open = false
+	}
+}
+
+// layoutDrawerWidget places the navigation drawer: permanent outside the
+// Drawer chrome (the rail or sidebar column, whose destinations it holds),
+// temporary and overlaid under it.
+func (s *AppShell) layoutDrawerWidget() {
+	b := s.Bounds()
+	if s.Nav == ShellDrawer {
+		if s.drawer.Open {
+			// Inset by one unit so the modal drawer's cast shadow stays
+			// inside the shell's bounds rather than bleeding off the canvas.
+			m := theme.Active().Tokens.Space(1)
+			s.drawer.Layout(render.Rect{X: b.X + m, Y: b.Y + m, W: s.drawer.Size, H: max(0, b.H-2*m)})
+		} else {
+			s.drawer.Layout(render.Rect{})
+		}
+		return
+	}
+	r := s.sidebarRect
+	if r.IsEmpty() {
+		r = s.railRect
+	}
+	if r.IsEmpty() {
+		s.drawer.Layout(render.Rect{})
+		return
+	}
+	s.drawer.Layout(r)
+}
+
+// layoutRail places the Rail chrome: the brand atop a left rail with the
+// destinations under it, and a bar of header then actions over the content.
+func (s *AppShell) layoutRail(r render.Rect) {
+	tk := theme.Active().Tokens
+	pad := tk.Space(theme.InsetUnitSm)
+	gap := tk.Space(theme.GapUnitDefault)
+	railW := min(s.railColumnWidth(r.H), r.W)
+	s.railRect = render.Rect{X: r.X, Y: r.Y, W: railW, H: r.H}
+
+	brandSz := s.brand.Measure(render.Constraints{MaxW: railW - 2*pad, MaxH: r.H})
+	s.brand.Layout(render.Rect{X: r.X + pad, Y: r.Y + pad, W: railW - 2*pad, H: brandSz.H})
+
+	s.group.Vertical = true
+	groupSz := s.group.Measure(render.Constraints{MaxW: railW - 2*pad, MaxH: r.H})
+	groupY := r.Y + pad + brandSz.H + gap
+	s.group.Layout(render.Rect{X: r.X + pad, Y: groupY, W: railW - 2*pad, H: min(groupSz.H, max(0, r.H-pad-(groupY-r.Y)))})
+
+	contentX := r.X + railW
+	barH := s.barHeight(r.W-railW, false)
+	s.barRect = render.Rect{X: contentX, Y: r.Y, W: r.W - railW, H: barH}
+	s.layoutBar(s.barRect, pad, false, true, true)
+	s.contentRect = shellRect(contentX, r.Y+barH, r.Right()-contentX, r.H-barH)
+}
+
+// layoutTopTabs places the Top Tabs chrome: one bar of brand, header and
+// actions above a horizontal tab strip, with the pages under both.
+func (s *AppShell) layoutTopTabs(r render.Rect) {
+	tk := theme.Active().Tokens
+	pad := tk.Space(theme.InsetUnitSm)
+	barH := s.barHeight(r.W, true)
+	s.barRect = render.Rect{X: r.X, Y: r.Y, W: r.W, H: barH}
+	s.layoutBar(s.barRect, pad, true, true, true)
+
+	s.group.Vertical = false
+	groupSz := s.group.Measure(render.Constraints{MaxW: r.W - 2*pad, MaxH: r.H})
+	s.group.Layout(render.Rect{X: r.X + pad, Y: r.Y + barH, W: r.W - 2*pad, H: groupSz.H})
+
+	s.contentRect = shellRect(r.X, r.Y+barH+groupSz.H, r.W, r.H-barH-groupSz.H)
+}
+
+// layoutDrawerChrome places the Drawer chrome: one top bar of a hamburger,
+// brand, header and actions; the destinations live in the temporary drawer.
+func (s *AppShell) layoutDrawerChrome(r render.Rect) {
+	tk := theme.Active().Tokens
+	pad := tk.Space(theme.InsetUnitSm)
+	gap := tk.Space(theme.GapUnitDefault)
+	barH := s.barHeight(r.W, true)
+	if barH == 0 {
+		barH = s.menuBtn.Measure(render.Constraints{MaxW: r.W}).H + 2*pad
+	}
+	s.barRect = render.Rect{X: r.X, Y: r.Y, W: r.W, H: barH}
+
+	menuSz := s.menuBtn.Measure(render.Constraints{MaxH: barH})
+	s.menuBtn.Layout(render.Rect{X: r.X + pad, Y: r.Y + (barH-menuSz.H)/2, W: menuSz.W, H: menuSz.H})
+
+	areasX := r.X + pad + menuSz.W + gap
+	areasW := max(0, r.W-areasX-pad)
+	s.layoutBar(render.Rect{X: areasX, Y: r.Y, W: areasW, H: barH}, 0, true, true, true)
+
+	s.contentRect = shellRect(r.X, r.Y+barH, r.W, r.H-barH)
+}
+
+// layoutSidebar places the Sidebar chrome: the brand atop a permanent labelled
+// sidebar with the destinations under it, and a bar of header then actions over
+// the content.
+func (s *AppShell) layoutSidebar(r render.Rect) {
+	tk := theme.Active().Tokens
+	pad := tk.Space(theme.InsetUnitSm)
+	gap := tk.Space(theme.GapUnitDefault)
+	sideW := min(s.sidebarColumnWidth(r.H), r.W)
+	s.sidebarRect = render.Rect{X: r.X, Y: r.Y, W: sideW, H: r.H}
+
+	brandSz := s.brand.Measure(render.Constraints{MaxW: sideW - 2*pad, MaxH: r.H})
+	s.brand.Layout(render.Rect{X: r.X + pad, Y: r.Y + pad, W: sideW - 2*pad, H: brandSz.H})
+
+	s.group.Vertical = true
+	groupSz := s.group.Measure(render.Constraints{MaxW: sideW - 2*pad, MaxH: r.H})
+	groupY := r.Y + pad + brandSz.H + gap
+	s.group.Layout(render.Rect{X: r.X + pad, Y: groupY, W: sideW - 2*pad, H: min(groupSz.H, max(0, r.H-pad-(groupY-r.Y)))})
+
+	contentX := r.X + sideW
+	barH := s.barHeight(r.W-sideW, false)
+	s.barRect = render.Rect{X: contentX, Y: r.Y, W: r.W - sideW, H: barH}
+	s.layoutBar(s.barRect, pad, false, true, true)
+	s.contentRect = shellRect(contentX, r.Y+barH, r.Right()-contentX, r.H-barH)
+}
+
+// layoutSearchHeader places the Search Header chrome: brand, header and
+// actions in the search bar, the pages switching underneath.
+func (s *AppShell) layoutSearchHeader(r render.Rect) {
+	tk := theme.Active().Tokens
+	pad := tk.Space(theme.InsetUnitSm)
+	barH := s.barHeight(r.W, true)
+	s.barRect = render.Rect{X: r.X, Y: r.Y, W: r.W, H: barH}
+	s.layoutBar(s.barRect, pad, true, true, true)
+
+	s.group.Vertical = false
+	groupSz := s.group.Measure(render.Constraints{MaxW: r.W - 2*pad, MaxH: r.H})
+	s.group.Layout(render.Rect{X: r.X + pad, Y: r.Y + barH, W: r.W - 2*pad, H: groupSz.H})
+
+	s.contentRect = shellRect(r.X, r.Y+barH+groupSz.H, r.W, r.H-barH-groupSz.H)
+}
+
+// layoutTopBarChrome places the Top Bar chrome: brand, the inline page
+// buttons, header and actions in one bar.
+func (s *AppShell) layoutTopBarChrome(r render.Rect) {
+	tk := theme.Active().Tokens
+	pad := tk.Space(theme.InsetUnitSm)
+	gap := tk.Space(theme.GapUnitDefault)
+	barH := s.barHeight(r.W, true)
+	s.barRect = render.Rect{X: r.X, Y: r.Y, W: r.W, H: barH}
+
+	brandSz := s.brand.Measure(render.Constraints{MaxH: barH})
+	s.brand.Layout(render.Rect{X: r.X + pad, Y: r.Y + (barH-brandSz.H)/2, W: brandSz.W, H: brandSz.H})
+
+	s.group.Vertical = false
+	groupSz := s.group.Measure(render.Constraints{MaxH: barH})
+	groupX := r.X + pad + brandSz.W + gap
+	s.group.Layout(render.Rect{X: groupX, Y: r.Y + (barH-groupSz.H)/2, W: groupSz.W, H: groupSz.H})
+
+	areasX := groupX + groupSz.W + gap
+	areasW := max(0, r.W-areasX-pad)
+	s.layoutBar(render.Rect{X: areasX, Y: r.Y, W: areasW, H: barH}, 0, false, true, true)
+
+	s.contentRect = shellRect(r.X, r.Y+barH, r.W, r.H-barH)
+}
+
+// layoutBar places the enabled areas in one row inside bar, inset by pad:
+// the brand at the left, the actions pinned right, the header between.
+func (s *AppShell) layoutBar(bar render.Rect, pad int, withBrand, withHeader, withActions bool) {
+	tk := theme.Active().Tokens
+	gap := tk.Space(theme.GapUnitDefault)
+	if pad > 0 {
+		bar = render.Rect{X: bar.X + pad, Y: bar.Y + pad, W: max(0, bar.W-2*pad), H: max(0, bar.H-2*pad)}
+	}
+	if bar.W <= 0 || bar.H <= 0 {
+		return
+	}
+	x := bar.X
+	if withBrand {
+		sz := s.brand.Measure(render.Constraints{MaxW: bar.W, MaxH: bar.H})
+		s.brand.Layout(render.Rect{X: x, Y: bar.Y, W: sz.W, H: bar.H})
+		x += sz.W + gap
+	}
+	right := bar.Right()
+	if withActions {
+		sz := s.actions.Measure(render.Constraints{MaxW: bar.W, MaxH: bar.H})
+		right -= sz.W
+		s.actions.Layout(render.Rect{X: right, Y: bar.Y, W: sz.W, H: bar.H})
+		right -= gap
+	}
+	if withHeader {
+		w := max(0, right-x)
+		s.header.Layout(render.Rect{X: x, Y: bar.Y, W: w, H: bar.H})
+	}
+}
+
+// layoutBadges positions each page's badge at the right end of its destination,
+// vertically centred, so the badge reads as a subscript on the entry.
+func (s *AppShell) layoutBadges() {
+	for i, b := range s.badges {
+		if b == nil {
+			continue
+		}
+		sz := b.NaturalSize()
+		if sz.W <= 0 || sz.H <= 0 {
+			continue
+		}
+		bb := s.DestinationBounds(i)
+		if bb.IsEmpty() {
+			continue
+		}
+		b.Layout(render.Rect{
+			X: bb.Right() - sz.W,
+			Y: bb.Y + (bb.H-sz.H)/2,
+			W: sz.W, H: sz.H,
+		})
+	}
+}
+
+// Draw paints the chrome (rail or sidebar column, bar, destinations, drawer),
+// then the active page.
+func (s *AppShell) Draw(surf canvas.Surface) {
+	s.paintChrome(surf)
+	if w := s.content(); w != nil {
+		w.Draw(surf)
+	}
+	if s.Nav == ShellDrawer && s.drawer.Open {
+		s.drawer.Draw(surf)
+	}
+	for _, b := range s.badges {
+		if b != nil {
+			b.Draw(surf)
+		}
+	}
+}
+
+// paintChrome fills the rail/sidebar column and the bar, then draws the
+// widgets that live in them.
+func (s *AppShell) paintChrome(surf canvas.Surface) {
+	tok := theme.Active().Tokens
+	for _, r := range []render.Rect{s.railRect, s.sidebarRect, s.barRect} {
+		if r.IsEmpty() {
+			continue
+		}
+		surf.FillRect(rectToImage(r), tok.SurfaceLow)
+	}
+	if s.Nav != ShellDrawer {
+		s.group.Draw(surf)
+	}
+	s.brand.Draw(surf)
+	s.header.Draw(surf)
+	s.actions.Draw(surf)
+	if s.Nav == ShellDrawer {
+		s.menuBtn.Draw(surf)
+	}
+}
+
+// Children exposes the chrome's live widgets plus the active page, so the
+// dispatcher routes events to what is on screen.
+func (s *AppShell) Children() []core.Widget {
+	out := []core.Widget{s.brand, s.header, s.actions}
+	switch s.Nav {
+	case ShellDrawer:
+		out = append(out, s.menuBtn, s.group)
+	default:
+		out = append(out, s.group)
+	}
+	if w := s.content(); w != nil {
+		out = append(out, w)
+	}
+	return out
+}
+
+// AllChildren returns every child the shell owns, inactive pages and the
+// closed drawer's contents included, so core.FindByID resolves a widget on a
+// page that is not shown.
+func (s *AppShell) AllChildren() []core.Widget {
+	out := []core.Widget{s.brand, s.header, s.actions, s.group, s.menuBtn, s.drawer, s.stack}
+	return out
+}
+
+// syncEntries rebuilds the destination group from the pages: one button per
+// page, labelled and iconed. It is the single place the chrome learns the page
+// list, so a title or icon change reuses it.
+func (s *AppShell) syncEntries() {
+	for i, p := range s.pages {
+		if i < len(s.entries) {
+			if btn := s.group.Button(s.entries[i]); btn != nil {
+				btn.Text = p.title
+				if p.icon != "" {
+					btn.SetStartIcon(p.icon)
+				}
+				continue
+			}
+		}
+		btn := s.group.AddButton(s.ID()+"-dest-"+strconv.Itoa(i), p.title)
+		if btn != nil && p.icon != "" {
+			btn.SetStartIcon(p.icon)
+		}
+		s.entries = append(s.entries, s.group.Len()-1)
+	}
+}
+
+// AddPage appends a page and returns its index. The chrome gains a destination
+// entry labelled title (with icon) in the same call. The first page added
+// becomes active.
+func (s *AppShell) AddPage(title, icon string, content core.Widget) int {
+	s.pages = append(s.pages, shellPage{title: title, icon: icon, content: content})
+	s.badges = append(s.badges, nil)
+	idx := len(s.pages) - 1
+	s.syncEntries()
+	s.stack.AddPage(content)
+	if idx == 0 {
+		s.active = 0
+		s.group.Select(s.entries[0])
+		if content != nil {
+			core.FireAppear(content)
+		}
+	}
+	s.relayout()
+	s.Repaint()
+	return idx
+}
+
+// PageCount returns the number of pages.
+func (s *AppShell) PageCount() int { return len(s.pages) }
+
+// PageAt returns the content widget of page i, or nil when i is out of range.
+func (s *AppShell) PageAt(i int) core.Widget {
+	if i < 0 || i >= len(s.pages) {
+		return nil
+	}
+	return s.pages[i].content
+}
+
+// Active returns the index of the shown page, or -1 when there are none.
+func (s *AppShell) Active() int {
+	if len(s.pages) == 0 {
+		return -1
+	}
+	return s.active
+}
+
+// Select shows page i, publishing through SubscribePageChanged once when it
+// actually changes. Out of range and the already-active index are no-ops.
+func (s *AppShell) Select(i int) {
+	if i < 0 || i >= len(s.pages) || i == s.active {
+		return
+	}
+	s.inSelect = true
+	s.stack.Select(i)
+	s.inSelect = false
+	s.showPage(i)
+	s.pageChanged.Publish(i)
+}
+
+// onStackPageChanged keeps the shell's index in step when the page stack is
+// switched directly (a Reveal reaching the stack). A select the shell itself
+// drove is already reported by Select, so it is skipped.
+func (s *AppShell) onStackPageChanged(i int) {
+	if s.inSelect || i == s.active {
+		return
+	}
+	s.showPage(i)
+	s.pageChanged.Publish(i)
+}
+
+// showPage points the chrome, the badge field and the paint state at page i.
+func (s *AppShell) showPage(i int) {
+	s.active = i
+	if i < len(s.entries) {
+		s.group.Select(s.entries[i])
+	}
+	s.PageBadgeCount = s.PageBadgeCountAt(i)
+	s.Repaint()
+}
+
+// SetPageTitle renames page i's destination. Out of range is a no-op.
+func (s *AppShell) SetPageTitle(i int, title string) {
+	if i < 0 || i >= len(s.pages) {
+		return
+	}
+	s.pages[i].title = title
+	if btn := s.group.Button(s.entries[i]); btn != nil {
+		btn.Text = title
+		btn.Repaint()
+	}
+	s.Repaint()
+}
+
+// SetPageIcon sets page i's destination icon. Out of range is a no-op.
+func (s *AppShell) SetPageIcon(i int, icon string) {
+	if i < 0 || i >= len(s.pages) {
+		return
+	}
+	s.pages[i].icon = icon
+	if btn := s.group.Button(s.entries[i]); btn != nil {
+		btn.SetStartIcon(icon)
+	}
+	s.Repaint()
+}
+
+// SubscribePageChanged registers fn for active-page changes and returns its
+// unsubscribe handle.
+func (s *AppShell) SubscribePageChanged(fn func(int)) func() {
+	return s.pageChanged.Subscribe(fn)
+}
+
+// SetPageBadgeCount shows a count badge on page i's destination (n > 0) or
+// removes it (n <= 0), mirroring TabView.SetTabBadgeCount: an existing count
+// badge updates in place, and an out-of-range index is a no-op. The badge
+// rides the page, so it survives a Nav switch.
+func (s *AppShell) SetPageBadgeCount(i, n int) {
+	if i < 0 || i >= len(s.pages) {
+		return
+	}
+	if n <= 0 {
+		s.badges[i] = nil
+	} else if b := s.badges[i]; b != nil && b.Variant == BadgeCount {
+		b.SetCount(n)
+	} else {
+		b := NewBadge(s.ID() + "-badge-" + strconv.Itoa(i))
+		b.SetCount(n)
+		s.badges[i] = b
+	}
+	if i == s.active {
+		s.PageBadgeCount = s.PageBadgeCountAt(i)
+	}
+	s.layoutBadges()
+	s.Repaint()
+}
+
+// PageBadgeCountAt returns page i's destination count, 0 when it has no badge
+// or i is out of range.
+func (s *AppShell) PageBadgeCountAt(i int) int {
+	b := s.PageBadge(i)
+	if b == nil || b.Variant != BadgeCount {
+		return 0
+	}
+	return b.Count
+}
+
+// SetPageBadgeCountField is the save access for the PageBadgeCount field: it
+// writes the count onto the active page's destination, like SetPageBadgeCount,
+// and keeps the field in step.
+func (s *AppShell) SetPageBadgeCountField(n int) {
+	s.PageBadgeCount = n
+	if len(s.pages) > 0 {
+		s.SetPageBadgeCount(s.active, n)
+		s.PageBadgeCount = n
+	}
+	s.Repaint()
+}
+
+// RevealChild implements core.Revealer: it selects the page holding child and,
+// under Drawer, opens the drawer. It reports false when child belongs to no
+// page.
+func (s *AppShell) RevealChild(child core.Widget) bool {
+	if child == nil {
+		return false
+	}
+	for i, p := range s.pages {
+		if p.content == nil {
+			continue
+		}
+		if isWithin(child, p.content) {
+			s.Select(i)
+			s.revealChrome()
+			return true
+		}
+	}
+	// The page stack is on the path: the stack selects the page itself, so
+	// the shell only has to open whatever chrome keeps shut.
+	if child == core.Widget(s.stack) || isWithin(child, s.stack) {
+		s.revealChrome()
+		return true
+	}
+	return false
+}
+
+// revealChrome opens the navigation drawer under the Drawer chrome.
+func (s *AppShell) revealChrome() {
+	if s.Nav != ShellDrawer {
+		return
+	}
+	s.drawer.RevealChild(s.group)
+}
+
+// isWithin reports whether w is root or sits in root's subtree.
+func isWithin(w, root core.Widget) bool {
+	if w == nil || root == nil {
+		return false
+	}
+	for cur := w; cur != nil; cur = cur.Parent() {
+		if cur == root {
+			return true
+		}
+	}
+	return false
+}
+
+// relayout runs Layout again at the current bounds, so a structural change
+// shows at once.
+func (s *AppShell) relayout() {
+	if b := s.Bounds(); !b.IsEmpty() {
+		s.Layout(b)
+	}
+}
+
+// SetNav switches the chrome, keeping every page (same widget instances), the
+// active index and the three areas' contents. It publishes nothing through
+// SubscribePageChanged.
+func (s *AppShell) SetNav(v ShellNav) {
+	if v == s.Nav {
+		return
+	}
+	s.Nav = v
+	s.relayout()
+	s.Repaint()
+}
+
+// NavOf reports the chrome the shell shows.
+func (s *AppShell) NavOf() ShellNav { return s.Nav }
+
+var _ core.Revealer = (*AppShell)(nil)
+
+// rectToImage converts a render.Rect to the image.Rectangle the surface fill
+// takes.
+func rectToImage(r render.Rect) image.Rectangle {
+	return image.Rect(r.X, r.Y, r.Right(), r.Bottom())
+}
+
+// shellRect clamps a rect to non-negative extents, so a shell squeezed smaller
+// than its chrome reports empty slots instead of negative ones.
+func shellRect(x, y, w, h int) render.Rect {
+	return render.Rect{X: x, Y: y, W: max(0, w), H: max(0, h)}
+}

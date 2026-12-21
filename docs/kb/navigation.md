@@ -50,7 +50,7 @@ type PageHost interface {
 }
 ```
 
-A host `AppShell` satisfies this with no adapter.
+A host `AppShell` (the [AppShell](widgets/containers/app-shell/index.md) widget, `inputs.AppShell`) satisfies this with no adapter.
 
 - `Go(url)` selects the page, finds the widget within it with
   `core.FindByID` (which already walks `AllChildren`, so inactive tabs are

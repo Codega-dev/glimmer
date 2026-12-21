@@ -269,6 +269,14 @@ var (
 		{Value: TabSecondary, Label: "Secondary"},
 		{Value: TabPrimary, Label: "Primary"},
 	}
+	shellNavOptions = []catalog.FieldOption{
+		{Value: ShellRail, Label: "Rail"},
+		{Value: ShellTopTabs, Label: "Top Tabs"},
+		{Value: ShellDrawer, Label: "Drawer"},
+		{Value: ShellSidebar, Label: "Sidebar"},
+		{Value: ShellSearchHeader, Label: "Search Header"},
+		{Value: ShellTopBar, Label: "Top Bar"},
+	}
 	drawerAnchorOptions = []catalog.FieldOption{
 		{Value: DrawerLeft, Label: "Left"},
 		{Value: DrawerRight, Label: "Right"},

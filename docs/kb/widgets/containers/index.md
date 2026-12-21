@@ -158,6 +158,30 @@ horizontal strips and a left-edge vertical rail (the navigation-rail shape).
 Implements `core.Revealer`: navigation selects the tab whose page holds a
 routed widget.
 
+## AppShell
+
+The application frame: a navigation chrome around a set of pages, one shown at
+a time, plus three host-fillable areas (brand, header, actions). It is the
+widget a host installs as its `nav.PageHost`.
+
+**Variants:** `Nav` (a `ShellNav` enum, one built-in variant per value):
+`ShellRail` (default) / `ShellTopTabs` / `ShellDrawer` / `ShellSidebar` /
+`ShellSearchHeader` / `ShellTopBar` — each placing the areas differently (rail
+with the brand on top, a bar of tabs, a drawer behind a hamburger, a permanent
+sidebar, a search bar, or one top bar).
+
+**Key API:** `NewAppShell(id)`; `AddPage(title, icon, content) int` /
+`PageCount` / `PageAt` / `Active` / `Select` / `SubscribePageChanged` (the
+`nav.PageHost` set); `SetPageTitle` / `SetPageIcon` /
+`SetPageBadgeCount` / `PageBadgeCountAt`; `Brand()` / `Header()` / `Actions()`;
+`SetNav`.
+
+**Use when:** you are building an application shell with navigation between
+pages.
+
+Implements `core.Revealer`: navigation selects the page holding a routed
+widget and opens the drawer under the Drawer variant.
+
 ## See also
 
 - [Navigation](../../navigation.md) — every widget's URL and the `Revealer` walk.
