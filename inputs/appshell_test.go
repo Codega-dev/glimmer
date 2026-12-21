@@ -305,12 +305,28 @@ func TestAppShellRevealOpensDrawer(t *testing.T) {
 
 // TestAppShellPageBadgeCount: a page's badge set through the setter and
 // through the PageBadgeCount field shows on that page's destination under
-// every variant, and survives a variant switch.
+// every variant, stays inside it across a variant switch, and (under Drawer)
+// follows the drawer open and closed.
 func TestAppShellPageBadgeCount(t *testing.T) {
 	for _, v := range allShellNavs {
 		t.Run(v.String(), func(t *testing.T) {
 			sh := newThreePageShell(t, v)
+			// The field writes the active page's destination, so page 1 must be
+			// active for both writes to land on the same badge.
 			sh.Select(1)
+
+			// check asserts the badge sits inside its destination's slot.
+			check := func(when string) {
+				t.Helper()
+				db := sh.DestinationBounds(1)
+				if db.IsEmpty() {
+					t.Fatalf("%s: destination 1 has no bounds", when)
+				}
+				bb := sh.PageBadge(1).Bounds()
+				if bb.IsEmpty() || !db.ContainsRect(bb) {
+					t.Errorf("%s: badge %v not inside destination 1 %v", when, bb, db)
+				}
+			}
 
 			sh.SetPageBadgeCount(1, 7)
 			if got := sh.PageBadgeCountAt(1); got != 7 {
@@ -322,6 +338,7 @@ func TestAppShellPageBadgeCount(t *testing.T) {
 			if got := sh.PageBadgeCount; got != 7 {
 				t.Errorf("PageBadgeCount field = %d, want 7 (the active page's)", got)
 			}
+			check("after SetPageBadgeCount")
 
 			// Through the field's save access (what a binding writes).
 			sh.SetPageBadgeCountField(4)
@@ -331,18 +348,36 @@ func TestAppShellPageBadgeCount(t *testing.T) {
 			if got := sh.PageBadgeCount; got != 4 {
 				t.Errorf("PageBadgeCount = %d after the field write, want 4", got)
 			}
+			check("after the field write")
 
-			// A Nav switch keeps the count with its page.
+			// A Nav switch keeps the count with its page, and re-places the
+			// badge inside the new chrome's destination.
 			sh.SetNav(inputs.ShellTopTabs)
 			sh.Layout(render.Rect{X: 0, Y: 0, W: 720, H: 460})
 			if got := sh.PageBadgeCountAt(1); got != 4 {
 				t.Errorf("PageBadgeCountAt(1) = %d after the Nav switch, want 4", got)
 			}
-			// And the badge is on destination 1's slot, not another's.
-			bb := sh.PageBadge(1).Bounds()
-			db := sh.DestinationBounds(1)
-			if bb.IsEmpty() || !db.ContainsRect(bb) {
-				t.Errorf("badge %v not inside destination 1 %v", bb, db)
+			check("after the Nav switch")
+
+			if v == inputs.ShellDrawer {
+				// Back under Drawer (the switch above may have closed it).
+				sh.SetNav(inputs.ShellDrawer)
+				if !sh.DrawerOpen() {
+					sh.ToggleDrawer()
+				}
+				sh.Layout(render.Rect{X: 0, Y: 0, W: 720, H: 460})
+				check("with the drawer open")
+				// With the drawer closed its destinations are off screen, so
+				// the badge must not stay laid out over the page.
+				sh.ToggleDrawer()
+				sh.Layout(render.Rect{X: 0, Y: 0, W: 720, H: 460})
+				if bb := sh.PageBadge(1).Bounds(); !bb.IsEmpty() {
+					t.Errorf("badge %v still laid out with the drawer closed", bb)
+				}
+				// Re-opening it places the badge again in one Layout.
+				sh.ToggleDrawer()
+				sh.Layout(render.Rect{X: 0, Y: 0, W: 720, H: 460})
+				check("after re-opening the drawer")
 			}
 
 			// n <= 0 clears it.
@@ -509,65 +544,4 @@ func isWithinID(w core.Widget, id string) bool {
 		w = w.Parent()
 	}
 	return false
-}
-
-// TestAppShellPageBadgeTracksDestination: a page's badge sits inside that
-// page's destination under every variant, is laid out once the drawer opens,
-// and is parked off the page again when the drawer closes.
-func TestAppShellPageBadgeTracksDestination(t *testing.T) {
-	for _, v := range allShellNavs {
-		t.Run(v.String(), func(t *testing.T) {
-			sh := newThreePageShell(t, v)
-			// The field writes the active page's destination, so page 1 must be
-			// the active one for both writes to land on the same badge.
-			sh.Select(1)
-			sh.SetPageBadgeCount(1, 3)
-			sh.Layout(render.Rect{X: 0, Y: 0, W: 720, H: 460})
-
-			check := func(when string) {
-				t.Helper()
-				db := sh.DestinationBounds(1)
-				if db.IsEmpty() {
-					t.Fatalf("%s: destination 1 has no bounds", when)
-				}
-				bb := sh.PageBadge(1).Bounds()
-				if bb.IsEmpty() || !db.ContainsRect(bb) {
-					t.Errorf("%s: badge %v not inside destination 1 %v", when, bb, db)
-				}
-			}
-			check("initial")
-			// Through the field as well: it writes the active page's destination.
-			sh.SetPageBadgeCountField(5)
-			sh.Layout(render.Rect{X: 0, Y: 0, W: 720, H: 460})
-			if got := sh.PageBadgeCountAt(1); got != 5 {
-				t.Errorf("PageBadgeCountAt(1) = %d after the field write, want 5", got)
-			}
-			check("after the field write")
-
-			if v == inputs.ShellDrawer {
-				// Close the drawer: its destinations leave the screen, so the
-				// badge must not stay painted over the page.
-				sh.ToggleDrawer()
-				sh.Layout(render.Rect{X: 0, Y: 0, W: 720, H: 460})
-				if !sh.PageBadge(1).Bounds().IsEmpty() {
-					t.Errorf("badge %v still laid out with the drawer closed", sh.PageBadge(1).Bounds())
-				}
-				// Re-open it: one Layout must place the badge again.
-				sh.ToggleDrawer()
-				sh.Layout(render.Rect{X: 0, Y: 0, W: 720, H: 460})
-				check("after re-opening the drawer")
-			}
-
-			// A variant switch keeps the count and re-places the badge.
-			sh.SetNav(inputs.ShellRail)
-			if v == inputs.ShellRail {
-				sh.SetNav(inputs.ShellTopBar)
-			}
-			sh.Layout(render.Rect{X: 0, Y: 0, W: 720, H: 460})
-			if got := sh.PageBadgeCountAt(1); got != 5 {
-				t.Errorf("PageBadgeCountAt(1) = %d after the Nav switch, want 5", got)
-			}
-			check("after the Nav switch")
-		})
-	}
 }
