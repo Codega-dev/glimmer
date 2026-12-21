@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/numfmt"
 	"github.com/ricochet2200/glimmer/timefmt"
 )
 
@@ -124,6 +125,10 @@ type RowFrameSpec struct {
 	TimeColumn string
 	// Units maps a column name to its display unit ("ms", "%").
 	Units map[string]string
+	// Formats maps a column name to the structured number format written
+	// around its numbers. A column with no entry, or an entry whose Kind is
+	// KindAuto, keeps the zero Format and formats by Unit as before.
+	Formats map[string]numfmt.Format
 }
 
 const defaultRowFrameLimit = 5000
@@ -158,6 +163,9 @@ func FrameFromRows(rows []Row, spec RowFrameSpec) Frame {
 		f := buildField(rows, c, kind)
 		if u := spec.Units[c]; u != "" {
 			f = f.WithUnit(u)
+		}
+		if nf := spec.Formats[c]; nf.Kind != numfmt.KindAuto {
+			f = f.WithFormat(nf)
 		}
 		fr.AddField(f)
 	}

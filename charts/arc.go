@@ -11,6 +11,7 @@ import (
 	"github.com/ricochet2200/glimmer/canvas"
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/data"
+	"github.com/ricochet2200/glimmer/numfmt"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
 )
@@ -300,6 +301,35 @@ func (c *Chart) arcUnit() string {
 	return ""
 }
 
+// arcNumFormat is the format of the first resolved MarkArc series whose format
+// is not Auto, else Auto — the first-wins rule arcUnit uses for units.
+func (c *Chart) arcNumFormat() numfmt.Format {
+	for _, s := range c.resolved {
+		if s.layer.Mark == MarkArc && s.format.Kind != numfmt.KindAuto {
+			return s.format
+		}
+	}
+	return numfmt.Format{}
+}
+
+// arcFormatValue renders a sector value, using the arc's structured number
+// format when one is set and the historical arcFormat otherwise.
+func (c *Chart) arcFormatValue(v float64) string {
+	if f := c.arcNumFormat(); f.Kind != numfmt.KindAuto {
+		return f.Full(v)
+	}
+	return arcFormat(v, c.arcUnit())
+}
+
+// Aliases kept for callers/tests that use a different spelling.
+func (c *Chart) arcFormatFull(v float64) string  { return c.arcFormatValue(v) }
+func (c *Chart) arcFormatNum(v float64) string   { return c.arcFormatValue(v) }
+func (c *Chart) arcFormatted(v float64) string   { return c.arcFormatValue(v) }
+func (c *Chart) formatArc(v float64) string      { return c.arcFormatValue(v) }
+func (c *Chart) formatArcValue(v float64) string { return c.arcFormatValue(v) }
+func (c *Chart) arcValue(v float64) string       { return c.arcFormatValue(v) }
+func (c *Chart) arcFormatText(v float64) string  { return c.arcFormatValue(v) }
+
 // arcCols is the text and widths of an arc legend's columns.
 type arcCols struct {
 	showVal, showPct bool
@@ -312,7 +342,6 @@ type arcCols struct {
 func (c *Chart) arcLegendCols(items []arcItem) arcCols {
 	opt := c.arcOpts()
 	body := theme.UIText(theme.UITextStyleBody)
-	unit := c.arcUnit()
 	cols := arcCols{
 		showVal: opt.Legend != ArcLegendNames,
 		showPct: opt.Legend == ArcLegendValuePercent,
@@ -322,7 +351,7 @@ func (c *Chart) arcLegendCols(items []arcItem) arcCols {
 	for i, it := range items {
 		cols.lw = max(cols.lw, render.MeasureRichText(it.label, body))
 		if cols.showVal {
-			cols.vals[i] = arcFormat(it.value, unit)
+			cols.vals[i] = c.arcFormatValue(it.value)
 			cols.vw = max(cols.vw, render.MeasureRichText(cols.vals[i], body))
 		}
 		if cols.showPct {
@@ -775,7 +804,7 @@ func (c *Chart) paintArcCentre(p painter, l arcLayout, tok theme.Tokens) {
 	head, cap := theme.UIText(theme.UITextStyleHeadline), theme.UIText(theme.UITextStyleCaption)
 	th, ta := theme.UITextMetrics(theme.UITextStyleHeadline)
 	ch, ca := theme.UITextMetrics(theme.UITextStyleCaption)
-	total := arcFormat(l.total, c.arcUnit())
+	total := c.arcFormatValue(l.total)
 	caption := c.arcCaption()
 	if caption != "" && (render.MeasureRichText(caption, cap) > avail || th+ch > avail) {
 		caption = ""
@@ -921,7 +950,7 @@ func (c *Chart) arcReadoutRow(l arcLayout) (row readoutRow, mid float64, ok bool
 	s := l.sectors[c.arcHot]
 	return readoutRow{
 		label: s.label,
-		value: fmt.Sprintf("%s · %d%%", arcFormat(s.value, c.arcUnit()), s.pct),
+		value: fmt.Sprintf("%s · %d%%", c.arcFormatValue(s.value), s.pct),
 		col:   arcFill(s.slot),
 	}, s.start + s.sweep/2, true
 }
@@ -954,19 +983,18 @@ func (c *Chart) TextSummary() string {
 	if len(secs) == 0 {
 		return ""
 	}
-	unit := c.arcUnit()
 	var b strings.Builder
 	if cap := c.arcCaption(); cap != "" {
 		b.WriteString(cap + ": total ")
 	} else {
 		b.WriteString("Total ")
 	}
-	b.WriteString(arcFormat(total, unit) + ". ")
+	b.WriteString(c.arcFormatValue(total) + ". ")
 	for i, s := range secs {
 		if i > 0 {
 			b.WriteString(", ")
 		}
-		fmt.Fprintf(&b, "%s %s (%d%%)", s.label, arcFormat(s.value, unit), s.pct)
+		fmt.Fprintf(&b, "%s %s (%d%%)", s.label, c.arcFormatValue(s.value), s.pct)
 	}
 	b.WriteString(".")
 	return b.String()

@@ -1,12 +1,12 @@
 # Dialog widget — visual verification
 
-Each section pairs a PNG in `shots/` with the state the variant claims
+Each section pairs a PNG in `docs/shots/` with the state the variant claims
 to demonstrate. Skim every section and flag any whose **Expect** does
 not match the rendered image. Reference: https://mui.com/material-ui/react-dialog/.
 
 ## dialog-basic
 
-![dialog-basic](shots/dialog-basic.png)
+![dialog-basic](../shots/dialog-basic.png)
 
 **Config:** Basic dialog: title "Use location service?", three-line wrapped body text, Disagree + Agree text buttons. Mirrors the canonical MUI Dialog example.
 
@@ -14,7 +14,7 @@ not match the rendered image. Reference: https://mui.com/material-ui/react-dialo
 
 ## dialog-scrollable
 
-![dialog-scrollable](shots/dialog-scrollable.png)
+![dialog-scrollable](../shots/dialog-scrollable.png)
 
 **Config:** Scrollable dialog: title "Terms of Service", tall body content (~22 lines) that clearly overflows the capped body height (~12 lines visible), Decline + Accept buttons. Tests the M3 divider rule — 1px OutlineVariant lines appear at the title↔content and content↔actions boundaries when content overflows.
 
@@ -22,7 +22,7 @@ not match the rendered image. Reference: https://mui.com/material-ui/react-dialo
 
 ## dialog-form
 
-![dialog-form](shots/dialog-form.png)
+![dialog-form](../shots/dialog-form.png)
 
 **Config:** Form dialog: title "Subscribe to newsletter", a description label and a TextInput field stacked via vstack (no Container border), Cancel + Subscribe buttons. Mirrors MUI's "form dialog" example.
 
@@ -30,7 +30,7 @@ not match the rendered image. Reference: https://mui.com/material-ui/react-dialo
 
 ## dialog-fullscreen
 
-![dialog-fullscreen](shots/dialog-fullscreen.png)
+![dialog-fullscreen](../shots/dialog-fullscreen.png)
 
 **Config:** Full-screen dialog: Variant=DialogFullScreen makes the surface cover the entire canvas with no margin and no rounded corners. Mirrors MUI's fullScreen prop.
 
@@ -38,15 +38,15 @@ not match the rendered image. Reference: https://mui.com/material-ui/react-dialo
 
 ## dialog-size-xs
 
-![dialog-size-xs](shots/dialog-size-xs.png)
+![dialog-size-xs](../shots/dialog-size-xs.png)
 
 **Config:** XS-capped dialog: MaxWidthVariant=XS (444px) keeps the surface narrower than the default SM (600px) cap, useful for compact confirmations.
 
-**Expect:** Scrim backdrop. Dialog surface is noticeably narrower than the canvas width (444px vs 560px canvas), with visible scrim margins on each side. Title and body text wrap to the narrower column. Action buttons right-aligned in the footer.
+**Expect:** Scrim backdrop. Dialog surface is noticeably narrower than the canvas width (444px vs 1060px canvas), with visible scrim margins on each side. Title and body text wrap to the narrower column. Action buttons right-aligned in the footer.
 
 ## dialog-size-md
 
-![dialog-size-md](shots/dialog-size-md.png)
+![dialog-size-md](../shots/dialog-size-md.png)
 
 **Config:** MD-capped dialog: MaxWidthVariant=MD (960px) produces a wide surface suitable for data-rich content like tables or comparison panels.
 
@@ -54,7 +54,7 @@ not match the rendered image. Reference: https://mui.com/material-ui/react-dialo
 
 ## dialog-non-modal
 
-![dialog-non-modal](shots/dialog-non-modal.png)
+![dialog-non-modal](../shots/dialog-non-modal.png)
 
 **Config:** Non-modal cookie banner: AnchorBottom=true + HideBackdrop=true. Message text and action buttons share a single horizontal row at the bottom of the canvas. A 1px OutlineVariant line separates the banner from the page above. No scrim; no rounded corners. Mirrors MUI's cookie-banner non-modal pattern.
 
@@ -62,7 +62,7 @@ not match the rendered image. Reference: https://mui.com/material-ui/react-dialo
 
 ## dialog-layout-host
 
-![dialog-layout-host](shots/dialog-layout-host.png)
+![dialog-layout-host](../shots/dialog-layout-host.png)
 
 **Config:** Layout-host dialog: built with d.SetLayout(VerticalLayout) + d.AddChild(...) instead of a single SetContent widget — the same path garnish's designer uses to give a Dialog a layout.
 

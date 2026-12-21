@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ricochet2200/glimmer/numfmt"
 	"github.com/ricochet2200/glimmer/render"
 )
 
@@ -316,6 +317,84 @@ func sortTicks(ts []tick) {
 }
 
 // ── Value formatting ────────────────────────────────────────────────────────
+
+// formatFull renders a value using the field's structured format when one is
+// set, falling back to the unit-aware formatter otherwise. Auto (the zero
+// value) keeps the historical unit-based output byte-identical.
+func formatFull(f numfmt.Format, v float64, unit string) string {
+	if f.Kind == numfmt.KindAuto {
+		return FormatValue(v, unit)
+	}
+	return f.Full(v)
+}
+
+// formatTick renders a value for an axis tick using the field's structured
+// format when one is set, falling back to the unit-aware formatter otherwise.
+func formatTick(f numfmt.Format, v float64, unit string) string {
+	if f.Kind == numfmt.KindAuto {
+		return FormatValue(v, unit)
+	}
+	return f.Compact(v)
+}
+
+// relabelTicks rewrites an axis' tick labels in place using a field's structured
+// format. Auto (the zero value) leaves ts untouched.
+//
+// Ticks gain decimals when the tick step needs them: d is the smallest number
+// of decimals 0..6 for which every gap between consecutive written values is a
+// whole number at that scale. When compact labels would collide under a k/M/B/T
+// suffix, every label falls back to the full grouped figure. Known limit:
+// written tick steps below 1e-6 can still repeat labels.
+func relabelTicks(ts []tick, f numfmt.Format) {
+	if f.Kind == numfmt.KindAuto {
+		return
+	}
+	written := make([]float64, len(ts))
+	for i, t := range ts {
+		if f.Kind == numfmt.KindPercent && f.FromFraction {
+			written[i] = t.value * 100
+		} else {
+			written[i] = t.value
+		}
+	}
+	d := 0
+	if len(ts) >= 2 {
+		d = 6
+		for cand := 0; cand <= 6; cand++ {
+			ok := true
+			for i := 0; i+1 < len(ts); i++ {
+				g := written[i+1] - written[i]
+				scaled := g * math.Pow(10, float64(cand))
+				rounded := math.Round(scaled)
+				if math.Abs(scaled-rounded) > 1e-6*math.Max(1, math.Abs(scaled)) {
+					ok = false
+					break
+				}
+			}
+			if ok {
+				d = cand
+				break
+			}
+		}
+	}
+	f2 := f
+	if f.Decimals > d {
+		f2.Decimals = f.Decimals
+	} else {
+		f2.Decimals = d
+	}
+	for i := range ts {
+		ts[i].label = f2.Compact(ts[i].value)
+	}
+	for i := 0; i+1 < len(ts); i++ {
+		if ts[i].label == ts[i+1].label {
+			for j := range ts {
+				ts[j].label = f2.Full(ts[j].value)
+			}
+			return
+		}
+	}
+}
 
 // FormatValue renders a number for an axis label or tooltip, honouring the
 // field's unit. Unit-aware formatting is a small feature with a large payoff:

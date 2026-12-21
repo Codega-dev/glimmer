@@ -1,6 +1,6 @@
 # Color picker — visual verification
 
-Each section pairs a PNG in `shots/` with the state the variant claims
+Each section pairs a PNG in `docs/shots/` with the state the variant claims
 to demonstrate. Skim every section and flag any whose **Expect** does
 not match the rendered image.
 
@@ -12,7 +12,7 @@ and the whole strip are omitted rather than shown inert.
 
 ## colorwheel
 
-![colorwheel](shots/colorwheel.png)
+![colorwheel](../shots/colorwheel.png)
 
 **Config:** Bare ColorWheel selection surface seeded to a saturated violet (#6750A4).
 
@@ -20,7 +20,7 @@ and the whole strip are omitted rather than shown inert.
 
 ## colorwheel-neutral
 
-![colorwheel-neutral](shots/colorwheel-neutral.png)
+![colorwheel-neutral](../shots/colorwheel-neutral.png)
 
 **Config:** ColorWheel seeded to mid gray — the case the old 90° wedge could not address.
 
@@ -28,7 +28,7 @@ and the whole strip are omitted rather than shown inert.
 
 ## colorwheel-chooser
 
-![colorwheel-chooser](shots/colorwheel-chooser.png)
+![colorwheel-chooser](../shots/colorwheel-chooser.png)
 
 **Config:** The picker's Custom tab: ColorWheelChooser with the alpha row shown, at 62% alpha.
 
@@ -36,7 +36,7 @@ and the whole strip are omitted rather than shown inert.
 
 ## colorwheel-chooser-noalpha
 
-![colorwheel-chooser-noalpha](shots/colorwheel-chooser-noalpha.png)
+![colorwheel-chooser-noalpha](../shots/colorwheel-chooser-noalpha.png)
 
 **Config:** ColorWheelChooser with ShowAlpha=false — the opaque-only configuration.
 
@@ -44,7 +44,7 @@ and the whole strip are omitted rather than shown inert.
 
 ## colorpicker-theme-swatches
 
-![colorpicker-theme-swatches](shots/colorpicker-theme-swatches.png)
+![colorpicker-theme-swatches](../shots/colorpicker-theme-swatches.png)
 
 **Config:** The picker's Themes tab body: SwatchPicker fed theme.RolePalette(), grouped by role.
 
@@ -52,7 +52,7 @@ and the whole strip are omitted rather than shown inert.
 
 ## colorpicker-dialog-custom
 
-![colorpicker-dialog-custom](shots/colorpicker-dialog-custom.png)
+![colorpicker-dialog-custom](../shots/colorpicker-dialog-custom.png)
 
 **Config:** ColorPickerDialog opened on a literal (#6750A4FF), so it rests on the Custom tab.
 
@@ -60,7 +60,7 @@ and the whole strip are omitted rather than shown inert.
 
 ## colorpicker-dialog-themes
 
-![colorpicker-dialog-themes](shots/colorpicker-dialog-themes.png)
+![colorpicker-dialog-themes](../shots/colorpicker-dialog-themes.png)
 
 **Config:** ColorPickerDialog opened on the token ref token:Theme/Primary, so it rests on the Themes tab.
 
@@ -68,7 +68,7 @@ and the whole strip are omitted rather than shown inert.
 
 ## colorpicker-dialog-nolink
 
-![colorpicker-dialog-nolink](shots/colorpicker-dialog-nolink.png)
+![colorpicker-dialog-nolink](../shots/colorpicker-dialog-nolink.png)
 
 **Config:** ColorPickerDialog with AllowLink=false — the configuration GradientEditor uses for literal-only stops.
 

@@ -198,7 +198,7 @@ func chartFeatureFields() []catalog.FieldSpec {
 		{
 			Name: "MaxDots", Label: "Max dot markers", Type: catalog.FieldInt,
 			Default: 400,
-			Doc:     "Sample count above which per-point markers are dropped and the line carries the series alone (0 = never draw markers).",
+			Doc:     "Sample count above which per-point markers are dropped and the line carries the series alone (0 = never draw markers). Markers are dropped for a second reason too: samples sitting closer than three marker diameters (six times the Point radius) merge into a band, so that series draws its line alone as well.",
 			Get:     func(w core.Widget) any { return ch(w).MaxDots },
 			Set: func(w core.Widget, v any) {
 				if c := ch(w); c != nil {

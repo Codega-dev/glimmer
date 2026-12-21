@@ -5,6 +5,7 @@ import (
 	"sort"
 
 	"github.com/ricochet2200/glimmer/data"
+	"github.com/ricochet2200/glimmer/numfmt"
 	"github.com/ricochet2200/glimmer/stats"
 )
 
@@ -53,9 +54,10 @@ type series struct {
 	// layer is unstacked, in which case the mark falls to the axis zero.
 	baseline []float64
 
-	yAxis int
-	unit  string
-	xUnit string
+	yAxis  int
+	unit   string
+	format numfmt.Format
+	xUnit  string
 
 	colorIdx int
 	hidden   bool
@@ -271,10 +273,11 @@ func buildSeries(fr data.Frame, l Layer, xf, yf data.Field, rows []int) series {
 	}
 
 	s := series{
-		layer: l,
-		yAxis: l.YAxis,
-		unit:  yf.Unit,
-		xUnit: xf.Unit,
+		layer:  l,
+		yAxis:  l.YAxis,
+		unit:   yf.Unit,
+		format: yf.Format,
+		xUnit:  xf.Unit,
 	}
 	s.xs = make([]float64, len(idx))
 	s.ys = make([]float64, len(idx))
@@ -452,12 +455,13 @@ func applyBins(s *series, l Layer) {
 	for i, b := range bins {
 		xs[i] = (b.Lo + b.Hi) / 2
 		ys[i] = float64(b.Count)
-		cats[i] = FormatValue(b.Lo, s.unit) + "–" + FormatValue(b.Hi, s.unit)
+		cats[i] = formatTick(s.format, b.Lo, s.unit) + "–" + formatTick(s.format, b.Hi, s.unit)
 	}
 	s.xs, s.ys, s.cats = xs, ys, cats
 	// The counts axis has no unit of its own, whatever the observations were
 	// measured in.
 	s.unit = ""
+	s.format = numfmt.Format{}
 	s.los, s.his = nil, nil
 }
 
@@ -763,7 +767,11 @@ func applyStacking(ss []series) {
 			s.ys[j] = s.ys[j] / total[j] * 100
 			s.baseline[j] = s.baseline[j] / total[j] * 100
 		}
-		s.unit = "%"
+		if s.format.Kind != numfmt.KindAuto {
+			s.format = numfmt.Format{Kind: numfmt.KindPercent, Decimals: s.format.Decimals}
+		} else {
+			s.unit = "%"
+		}
 	}
 }
 

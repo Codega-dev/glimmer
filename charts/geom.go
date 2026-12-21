@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/ricochet2200/glimmer/data"
+	"github.com/ricochet2200/glimmer/numfmt"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
 )
@@ -28,6 +29,9 @@ type geom struct {
 	xUnit  string
 	yUnit  string
 	y2Unit string
+
+	yFormat  numfmt.Format
+	y2Format numfmt.Format
 
 	xTicks  []tick
 	yTicks  []tick
@@ -105,10 +109,9 @@ func (c *Chart) computeGeometry() geom {
 		return c.horizontalGeometry(g, top)
 	}
 
-	// A value-axis title sits on its own line above the axis, so it neither
-	// meets the legend above it nor the top tick label.
 	if c.YTitle != "" && c.ShowYAxis {
-		top += lineH + tickGap
+		g.yTitleAt = render.Rect{X: inset, Y: top + capH}
+		top += lineH + tickGap + (capH+1)/2
 	}
 
 	visible := c.visibleSeries()
@@ -131,6 +134,7 @@ func (c *Chart) computeGeometry() geom {
 	yDataLo := c.smallestPositive(visible, 0)
 	y2DataLo := c.smallestPositive(visible, 1)
 	g.xUnit, g.yUnit, g.y2Unit = c.unitsFor(visible)
+	g.yFormat, g.y2Format = c.formatsFor(visible)
 
 	// A provisional plot height is enough to choose tick counts; the label
 	// widths that follow only depend on the values, not the pixels.
@@ -140,6 +144,7 @@ func (c *Chart) computeGeometry() geom {
 	}
 	g.ys = c.buildValueScale(c.YScale, yLo, yHi, 0, 0, yDataLo)
 	g.yTicks = c.valueTicks(g.ys, provH, g.yUnit)
+	relabelTicks(g.yTicks, g.yFormat)
 	leftGutter := inset
 	if c.ShowYAxis {
 		leftGutter = inset + maxTickLabelWidth(g.yTicks) + tickGap + tickLen
@@ -148,6 +153,7 @@ func (c *Chart) computeGeometry() geom {
 	if hasY2 {
 		g.y2 = c.buildValueScale(c.Y2Scale, y2Lo, y2Hi, 0, 0, y2DataLo)
 		g.y2Ticks = c.valueTicks(g.y2, provH, g.y2Unit)
+		relabelTicks(g.y2Ticks, g.y2Format)
 		rightGutter = inset + maxTickLabelWidth(g.y2Ticks) + tickGap + tickLen
 	}
 
@@ -168,9 +174,11 @@ func (c *Chart) computeGeometry() geom {
 	g.xs = c.buildPositionScale(visible, xLo, xHi, float64(g.plot.X), float64(g.plot.X+g.plot.W))
 	g.ys = c.buildValueScale(c.YScale, yLo, yHi, float64(g.plot.Y+g.plot.H), float64(g.plot.Y), yDataLo)
 	g.yTicks = c.valueTicks(g.ys, g.plot.H, g.yUnit)
+	relabelTicks(g.yTicks, g.yFormat)
 	if hasY2 {
 		g.y2 = c.buildValueScale(c.Y2Scale, y2Lo, y2Hi, float64(g.plot.Y+g.plot.H), float64(g.plot.Y), y2DataLo)
 		g.y2Ticks = c.valueTicks(g.y2, g.plot.H, g.y2Unit)
+		relabelTicks(g.y2Ticks, g.y2Format)
 	}
 	g.xTicks = c.positionTicks(g.xs, g.plot.W, g.xUnit)
 
@@ -180,9 +188,6 @@ func (c *Chart) computeGeometry() geom {
 	}
 	if c.ShowXAxis {
 		g.xTitleAt = render.Rect{X: g.plot.X, Y: b.H - inset}
-	}
-	if c.YTitle != "" {
-		g.yTitleAt = render.Rect{X: inset, Y: top - tickGap - capH/2}
 	}
 	return g
 }
@@ -236,6 +241,62 @@ func (c *Chart) xDomainFor(ss []series) (float64, float64) {
 	if c.effectiveXKind(ss) == ScaleTime {
 		if hi <= lo {
 			hi = lo + 1
+		}
+		// Bars on a time axis: widen the domain by half the end bars' slots so
+		// the first and last bars sit inside the plot instead of being clipped.
+		// Padding only ever widens; a chart without bars keeps the data extent.
+		hasBar := false
+		for _, s := range ss {
+			if s.layer.Mark == MarkBar {
+				hasBar = true
+				break
+			}
+		}
+		if hasBar {
+			bLo, bHi := math.Inf(1), math.Inf(-1)
+			for _, s := range ss {
+				if s.layer.Mark != MarkBar {
+					continue
+				}
+				a, b := finiteRange(s.xs)
+				if math.IsNaN(a) {
+					continue
+				}
+				bLo, bHi = math.Min(bLo, a), math.Max(bHi, b)
+			}
+			if !math.IsNaN(bLo) {
+				pl, pr := 0.0, 0.0
+				single := false
+				for _, s := range ss {
+					if s.layer.Mark != MarkBar {
+						continue
+					}
+					fx := make([]float64, 0, len(s.xs))
+					for _, x := range s.xs {
+						if !math.IsNaN(x) && !math.IsInf(x, 0) {
+							fx = append(fx, x)
+						}
+					}
+					if len(fx) >= 2 {
+						pl = math.Max(pl, math.Abs(fx[1]-fx[0])/2)
+						pr = math.Max(pr, math.Abs(fx[len(fx)-1]-fx[len(fx)-2])/2)
+					} else if len(fx) == 1 {
+						single = true
+					}
+				}
+				if single {
+					slot := c.effectiveBucket()
+					slotMs := float64(slot.Milliseconds())
+					if slotMs <= 0 {
+						slotMs = 86400000
+					}
+					p := math.Max(slotMs/2, (bHi-bLo)/2)
+					pl = math.Max(pl, p)
+					pr = math.Max(pr, p)
+				}
+				lo = math.Min(lo, bLo-pl)
+				hi = math.Max(hi, bHi+pr)
+			}
 		}
 		return lo, hi
 	}
@@ -325,6 +386,34 @@ func (c *Chart) y2DomainFor(ss []series) (float64, float64, bool) {
 		}
 	}
 	return 0, 1, false
+}
+
+// formatsFor picks the structured number format for each axis: the format shared
+// by every series on it, or Auto (the zero value) when they disagree or there
+// are none — a mixed axis has no honest format, and a rule line is ignored so
+// a currency chart with a goal line keeps currency ticks.
+func (c *Chart) formatsFor(ss []series) (y, y2 numfmt.Format) {
+	pick := func(axis int) numfmt.Format {
+		var f numfmt.Format
+		set := false
+		for _, s := range ss {
+			if s.yAxis != axis || s.layer.Mark == MarkRule {
+				continue
+			}
+			if !set {
+				f, set = s.format, true
+				continue
+			}
+			if f != s.format {
+				return numfmt.Format{}
+			}
+		}
+		if !set {
+			return numfmt.Format{}
+		}
+		return f
+	}
+	return pick(0), pick(1)
 }
 
 // unitsFor picks the display unit for each axis: the unit shared by every

@@ -1,12 +1,12 @@
 # Button widget — visual verification
 
-Each section pairs a PNG in `shots/` with the state the variant claims
+Each section pairs a PNG in `docs/shots/` with the state the variant claims
 to demonstrate. Skim every section and flag any whose **Expect** does
 not match the rendered image. Reference: https://mui.com/material-ui/react-button/.
 
 ## button-filled
 
-![button-filled](shots/button-filled.png)
+![button-filled](../shots/button-filled.png)
 
 **Config:** Default Filled variant (MUI 'contained' Button): Primary fill, OnPrimary label, no border, M3 elevation 0 at rest.
 
@@ -14,7 +14,7 @@ not match the rendered image. Reference: https://mui.com/material-ui/react-butto
 
 ## button-outlined
 
-![button-outlined](shots/button-outlined.png)
+![button-outlined](../shots/button-outlined.png)
 
 **Config:** Outlined variant: transparent fill, Outline-toned border, Primary label.
 
@@ -22,7 +22,7 @@ not match the rendered image. Reference: https://mui.com/material-ui/react-butto
 
 ## button-elevated
 
-![button-elevated](shots/button-elevated.png)
+![button-elevated](../shots/button-elevated.png)
 
 **Config:** Elevated variant: SurfaceLow fill with an M3 elevation-1 shadow, Primary label.
 
@@ -30,7 +30,7 @@ not match the rendered image. Reference: https://mui.com/material-ui/react-butto
 
 ## button-text
 
-![button-text](shots/button-text.png)
+![button-text](../shots/button-text.png)
 
 **Config:** Text variant: transparent at rest, Primary label only — the lowest-emphasis M3 button.
 
@@ -38,7 +38,7 @@ not match the rendered image. Reference: https://mui.com/material-ui/react-butto
 
 ## button-tab
 
-![button-tab](shots/button-tab.png)
+![button-tab](../shots/button-tab.png)
 
 **Config:** Tab variant in its idle (unchecked) state: rectangular tab-strip button used by TabView.
 
@@ -46,7 +46,7 @@ not match the rendered image. Reference: https://mui.com/material-ui/react-butto
 
 ## button-tab-selected
 
-![button-tab-selected](shots/button-tab-selected.png)
+![button-tab-selected](../shots/button-tab-selected.png)
 
 **Config:** Tab variant with Checked=true — the active tab in a TabView strip.
 
@@ -54,7 +54,7 @@ not match the rendered image. Reference: https://mui.com/material-ui/react-butto
 
 ## button-filled-disabled
 
-![button-filled-disabled](shots/button-filled-disabled.png)
+![button-filled-disabled](../shots/button-filled-disabled.png)
 
 **Config:** Filled variant with Enabled=false — clicks suppressed and disabled tone applied.
 
@@ -62,7 +62,7 @@ not match the rendered image. Reference: https://mui.com/material-ui/react-butto
 
 ## button-outlined-disabled
 
-![button-outlined-disabled](shots/button-outlined-disabled.png)
+![button-outlined-disabled](../shots/button-outlined-disabled.png)
 
 **Config:** Outlined variant disabled — border + label both faded.
 
@@ -70,7 +70,7 @@ not match the rendered image. Reference: https://mui.com/material-ui/react-butto
 
 ## button-text-disabled
 
-![button-text-disabled](shots/button-text-disabled.png)
+![button-text-disabled](../shots/button-text-disabled.png)
 
 **Config:** Text variant disabled — label only, faded.
 
@@ -78,7 +78,7 @@ not match the rendered image. Reference: https://mui.com/material-ui/react-butto
 
 ## button-start-icon
 
-![button-start-icon](shots/button-start-icon.png)
+![button-start-icon](../shots/button-start-icon.png)
 
 **Config:** Filled with a leading 'save' icon (MUI Button.startIcon).
 
@@ -86,7 +86,7 @@ not match the rendered image. Reference: https://mui.com/material-ui/react-butto
 
 ## button-end-icon
 
-![button-end-icon](shots/button-end-icon.png)
+![button-end-icon](../shots/button-end-icon.png)
 
 **Config:** Filled with a trailing 'arrow_forward' icon (MUI Button.endIcon).
 
@@ -94,7 +94,7 @@ not match the rendered image. Reference: https://mui.com/material-ui/react-butto
 
 ## button-start-and-end-icon
 
-![button-start-and-end-icon](shots/button-start-and-end-icon.png)
+![button-start-and-end-icon](../shots/button-start-and-end-icon.png)
 
 **Config:** Filled with BOTH startIcon ('cloud') and endIcon ('arrow_forward') — verifies icon slots render independently.
 
@@ -102,7 +102,7 @@ not match the rendered image. Reference: https://mui.com/material-ui/react-butto
 
 ## button-size-small
 
-![button-size-small](shots/button-size-small.png)
+![button-size-small](../shots/button-size-small.png)
 
 **Config:** Filled at Size=Small — denser vertical padding (≈SpacingCompact, ~32dp pill).
 
@@ -110,7 +110,7 @@ not match the rendered image. Reference: https://mui.com/material-ui/react-butto
 
 ## button-size-large
 
-![button-size-large](shots/button-size-large.png)
+![button-size-large](../shots/button-size-large.png)
 
 **Config:** Filled at Size=Large — taller vertical padding (≈SpacingMd, ~48dp pill).
 
@@ -118,7 +118,7 @@ not match the rendered image. Reference: https://mui.com/material-ui/react-butto
 
 ## button-loading
 
-![button-loading](shots/button-loading.png)
+![button-loading](../shots/button-loading.png)
 
 **Config:** Filled with Loading=true (MUI loading prop) — label is swapped for an indeterminate spinner.
 
@@ -126,7 +126,7 @@ not match the rendered image. Reference: https://mui.com/material-ui/react-butto
 
 ## button-loading-outlined
 
-![button-loading-outlined](shots/button-loading-outlined.png)
+![button-loading-outlined](../shots/button-loading-outlined.png)
 
 **Config:** Outlined with Loading=true — verifies the spinner replaces the label without losing the variant chrome.
 
@@ -134,7 +134,7 @@ not match the rendered image. Reference: https://mui.com/material-ui/react-butto
 
 ## button-full-width
 
-![button-full-width](shots/button-full-width.png)
+![button-full-width](../shots/button-full-width.png)
 
 **Config:** Filled with FullWidth=true — stretches to fill the parent's width hint instead of sizing to content.
 
@@ -142,7 +142,7 @@ not match the rendered image. Reference: https://mui.com/material-ui/react-butto
 
 ## button-checkable-checked
 
-![button-checkable-checked](shots/button-checkable-checked.png)
+![button-checkable-checked](../shots/button-checkable-checked.png)
 
 **Config:** Filled with Checkable=true, Checked=true — used by toggle groups (e.g. ButtonGroup, ToggleButton).
 

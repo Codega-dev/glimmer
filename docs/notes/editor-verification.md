@@ -1,6 +1,6 @@
 # Editor widget — proportional-font visual verification
 
-Each section pairs a PNG in `shots/` with the rendering variant being tested.
+Each section pairs a PNG in `docs/shots/` with the rendering variant being tested.
 Inspect each screenshot and flag any whose **Expect** description does not match
 the rendered image. Pay particular attention to:
 
@@ -11,7 +11,7 @@ the rendered image. Pay particular attention to:
 
 ## editor-plaintext
 
-![editor-plaintext](shots/editor-plaintext.png)
+![editor-plaintext](../shots/editor-plaintext.png)
 
 **Config:** Plain text in monospace flavor (fixed-width grid)
 
@@ -19,7 +19,7 @@ the rendered image. Pay particular attention to:
 
 ## editor-markdown-body
 
-![editor-markdown-body](shots/editor-markdown-body.png)
+![editor-markdown-body](../shots/editor-markdown-body.png)
 
 **Config:** Markdown body text (proportional flavor, no heading)
 
@@ -27,7 +27,7 @@ the rendered image. Pay particular attention to:
 
 ## editor-h1-heading
 
-![editor-h1-heading](shots/editor-h1-heading.png)
+![editor-h1-heading](../shots/editor-h1-heading.png)
 
 **Config:** Markdown H1 heading sandwiched between two paragraphs of body text — shows the extra air above and below the heading
 
@@ -35,7 +35,7 @@ the rendered image. Pay particular attention to:
 
 ## editor-h2-heading
 
-![editor-h2-heading](shots/editor-h2-heading.png)
+![editor-h2-heading](../shots/editor-h2-heading.png)
 
 **Config:** Markdown H2 heading sandwiched between two paragraphs of body text — shows the extra air above and below the heading
 
@@ -43,7 +43,7 @@ the rendered image. Pay particular attention to:
 
 ## editor-h3-heading
 
-![editor-h3-heading](shots/editor-h3-heading.png)
+![editor-h3-heading](../shots/editor-h3-heading.png)
 
 **Config:** Markdown H3 heading sandwiched between two paragraphs of body text — shows the extra air above and below the heading
 
@@ -51,7 +51,7 @@ the rendered image. Pay particular attention to:
 
 ## editor-mixed-heading-body
 
-![editor-mixed-heading-body](shots/editor-mixed-heading-body.png)
+![editor-mixed-heading-body](../shots/editor-mixed-heading-body.png)
 
 **Config:** Markdown with an H2 heading framed by intro and outro paragraphs — the canonical 'how does this header sit in flowing prose' shot
 
@@ -59,15 +59,15 @@ the rendered image. Pay particular attention to:
 
 ## editor-inline-code
 
-![editor-inline-code](shots/editor-inline-code.png)
+![editor-inline-code](../shots/editor-inline-code.png)
 
-**Config:** Markdown text with inline code span (monospace with a theme-derived chip)
+**Config:** Markdown text with inline code span (the Code role's face and colour on the shared code chip)
 
-**Expect:** Body text in proportional face; the `inline code` portion is monospace with fixed-width spacing, drawn in the theme's OnSurface colour on a SurfaceHighest chip background (no fixed green)
+**Expect:** Body text in proportional face; the `inline code` portion is in the Code role's monospace face and colour on a chip with the shared code fill (EditorStyles.CodeBackground, SurfaceHighest by default) and the shared OutlineVariant hairline.
 
 ## editor-inline-code-wrapped
 
-![editor-inline-code-wrapped](shots/editor-inline-code-wrapped.png)
+![editor-inline-code-wrapped](../shots/editor-inline-code-wrapped.png)
 
 **Config:** An inline code span that spans a SOURCE line break inside a list item — the CLAUDE.md `**requires:** / **ensures:** / **on:**` case (open backtick on one line, close on the next).
 
@@ -75,15 +75,23 @@ the rendered image. Pay particular attention to:
 
 ## editor-code-block
 
-![editor-code-block](shots/editor-code-block.png)
+![editor-code-block](../shots/editor-code-block.png)
 
-**Config:** Fenced ```go block — header band with the language chip over a divider, plus an Outline hairline border around the block.
+**Config:** Fenced ```go block — header band with the language chip over a divider, in the shared code fill and border.
 
-**Expect:** Rounded block with a hairline (Outline) border; a header strip showing a 'go' chip above a divider; syntax-highlighted Go below.
+**Expect:** Rounded block with the same fill and OutlineVariant hairline as an inline code chip; a header strip showing a 'go' chip above a divider; Go below in the Code role's face.
+
+## editor-code-shared-look
+
+![editor-code-shared-look](../shots/editor-code-shared-look.png)
+
+**Config:** Inline `code` chip and a fenced block in one document.
+
+**Expect:** The inline chip and the code block share one background, one hairline border and one text colour (the Code role's); only geometry differs — a cap-height chip inside prose versus a padded block with a header band.
 
 ## editor-empty
 
-![editor-empty](shots/editor-empty.png)
+![editor-empty](../shots/editor-empty.png)
 
 **Config:** Empty markdown editor (proportional flavor)
 
@@ -91,7 +99,7 @@ the rendered image. Pay particular attention to:
 
 ## editor-wrapped-paragraph
 
-![editor-wrapped-paragraph](shots/editor-wrapped-paragraph.png)
+![editor-wrapped-paragraph](../shots/editor-wrapped-paragraph.png)
 
 **Config:** Long markdown paragraph that wraps across multiple lines
 
@@ -99,7 +107,7 @@ the rendered image. Pay particular attention to:
 
 ## editor-markdown-emphasis
 
-![editor-markdown-emphasis](shots/editor-markdown-emphasis.png)
+![editor-markdown-emphasis](../shots/editor-markdown-emphasis.png)
 
 **Config:** Markdown with bold and italic text
 
@@ -107,7 +115,7 @@ the rendered image. Pay particular attention to:
 
 ## editor-unordered-list
 
-![editor-unordered-list](shots/editor-unordered-list.png)
+![editor-unordered-list](../shots/editor-unordered-list.png)
 
 **Config:** Markdown unordered list framed by paragraphs above and below — shows both the lead-in and the trailing air around the list block
 
@@ -115,15 +123,15 @@ the rendered image. Pay particular attention to:
 
 ## editor-nested-list
 
-![editor-nested-list](shots/editor-nested-list.png)
+![editor-nested-list](../shots/editor-nested-list.png)
 
-**Config:** Markdown list with sub-bullets (Tab-indented items) — verifies nested ListNode rendering: each level steps right by one indent, with the sub-bullet marker sitting under its parent's text.
+**Config:** Markdown list with sub-bullets (Tab-indented items) framed by paragraphs above and below — verifies nested ListNode rendering: each level steps right by one indent, with the sub-bullet marker sitting under its parent's text.
 
-**Expect:** Two top-level bullets. The first has two sub-bullets indented one step (marker under the parent text, sub-text indented further); the second sub-bullet has its own deeper sub-bullet. Markers stay aligned per level.
+**Expect:** Intro paragraph, vertical gap, two top-level bullets. The first has two sub-bullets indented one step (marker under the parent text, sub-text indented further); the second sub-bullet has its own deeper sub-bullet. Markers stay aligned per level. Another vertical gap, then the outro paragraph.
 
 ## editor-ordered-list
 
-![editor-ordered-list](shots/editor-ordered-list.png)
+![editor-ordered-list](../shots/editor-ordered-list.png)
 
 **Config:** Markdown ordered list framed by paragraphs above and below — shows both the lead-in and the trailing air around the list block
 
@@ -131,7 +139,7 @@ the rendered image. Pay particular attention to:
 
 ## editor-checkbox-list
 
-![editor-checkbox-list](shots/editor-checkbox-list.png)
+![editor-checkbox-list](../shots/editor-checkbox-list.png)
 
 **Config:** Markdown checkbox list framed by paragraphs above and below — shows both the lead-in and the trailing air around the checkbox block
 
@@ -139,7 +147,7 @@ the rendered image. Pay particular attention to:
 
 ## editor-table
 
-![editor-table](shots/editor-table.png)
+![editor-table](../shots/editor-table.png)
 
 **Config:** Markdown pipe table embedded below a paragraph of body text
 
@@ -147,7 +155,7 @@ the rendered image. Pay particular attention to:
 
 ## editor-table-cell-cursor
 
-![editor-table-cell-cursor](shots/editor-table-cell-cursor.png)
+![editor-table-cell-cursor](../shots/editor-table-cell-cursor.png)
 
 **Config:** Table embed with the grid cell cursor parked on a body cell
 
@@ -155,7 +163,7 @@ the rendered image. Pay particular attention to:
 
 ## editor-table-cell-editing
 
-![editor-table-cell-editing](shots/editor-table-cell-editing.png)
+![editor-table-cell-editing](../shots/editor-table-cell-editing.png)
 
 **Config:** Table embed with one cell mid-edit (type-to-edit), text caret visible
 
@@ -163,15 +171,15 @@ the rendered image. Pay particular attention to:
 
 ## editor-toolbar
 
-![editor-toolbar](shots/editor-toolbar.png)
+![editor-toolbar](../shots/editor-toolbar.png)
 
 **Config:** The current editor toolbar — markdown flavor commands as rendered today (analysis baseline)
 
-**Expect:** A row of buttons covering Save / Undo / Redo / Bold / Italic / Code / H1 / H2 / H3 / Bullet list / Numbered list / Checkbox / Image / Table.
+**Expect:** A row of buttons covering Save / Undo / Redo / Bold / Italic / Underline / Code / Strike / Normal text / Bullet list / Numbered list / Checkbox / Quote / Code block / Horizontal rule / Image / Link / Table.
 
 ## editor-toolbar-active
 
-![editor-toolbar-active](shots/editor-toolbar-active.png)
+![editor-toolbar-active](../shots/editor-toolbar-active.png)
 
 **Config:** The redesigned editor toolbar with a live selected toggle — the caret sits in a bold run so Bold shows the filled Primary-container pill; the rest stay flat/transparent.
 
@@ -179,7 +187,7 @@ the rendered image. Pay particular attention to:
 
 ## editor-multiline-selection
 
-![editor-multiline-selection](shots/editor-multiline-selection.png)
+![editor-multiline-selection](../shots/editor-multiline-selection.png)
 
 **Config:** Markdown text with a multiline selection highlight, framed by an unhighlighted paragraph above and below — shows that the selection band tints only the selected lines without bleeding into surrounding blocks
 
@@ -187,7 +195,7 @@ the rendered image. Pay particular attention to:
 
 ## editor-block-spacing
 
-![editor-block-spacing](shots/editor-block-spacing.png)
+![editor-block-spacing](../shots/editor-block-spacing.png)
 
 **Config:** Block spacing showcase — heading, body paragraph, bullet list, body paragraph, table, body paragraph all in one editor; vertical air between blocks scales with the block's role
 
@@ -195,9 +203,105 @@ the rendered image. Pay particular attention to:
 
 ## editor-view-only-vs-edit
 
-![editor-view-only-vs-edit](shots/editor-view-only-vs-edit.png)
+![editor-view-only-vs-edit](../shots/editor-view-only-vs-edit.png)
 
 **Config:** Same read-only markdown in both chrome variants: Field (left, outlined box) and Page (right, borderless web-page look)
 
 **Expect:** Left editor has a visible 1px outlined border even though it is read-only; right editor has no border or focus ring and blends into the page. Text content is identical.
+
+## editor-link-dialog
+
+![editor-link-dialog](../shots/editor-link-dialog.png)
+
+**Config:** The link dialog open on a caret inside a markdown link: Text and Link to fields prefilled, a broken-target notice, and the Remove / Open / Cancel / Apply buttons.
+
+**Expect:** A centred modal over the editor with Text 'setup guide' and Link to '/guides/setup/', a warning notice reading 'No page at /guides/setup/', and Apply enabled despite it (a broken target never blocks Apply). The editor behind shows 'See the setup guide first.' with the link underlined.
+
+## meta-panel-empty
+
+![meta-panel-empty](../shots/meta-panel-empty.png)
+
+**Config:** A page with no front matter: the panel is collapsed and offers the Add chip
+
+**Expect:** A bordered panel with the title "Page settings" and, beside it, an outlined chip reading "Add page settings" with a plus icon. No chevron and no text area.
+
+## meta-panel-collapsed
+
+![meta-panel-collapsed](../shots/meta-panel-collapsed.png)
+
+**Config:** A page with front matter, collapsed: the header carries a one-line summary
+
+**Expect:** A chevron pointing right, the title, and a muted summary line: Title “Garden notes” · Position “4”. Nothing below the header.
+
+## meta-panel-yaml
+
+![meta-panel-yaml](../shots/meta-panel-yaml.png)
+
+**Config:** Expanded in the YAML view: the text of the block, with the read-only record left out of it and shown as a row
+
+**Expect:** A chevron pointing down, the title and a "Back to the form" text button. A multi-line text field holds title, order and tags but not the signed record, which sits below it as a Signed row with its value.
+
+## meta-panel-invalid
+
+![meta-panel-invalid](../shots/meta-panel-invalid.png)
+
+**Config:** Expanded over broken YAML: the raw text under the parser's message, the view toggle disabled
+
+**Expect:** An error-coloured message "These settings aren't valid YAML, so they're shown as text:" followed by the parser's message, then the raw text in a text field. The "Edit as YAML" button is dimmed.
+
+## meta-panel-form
+
+![meta-panel-form](../shots/meta-panel-form.png)
+
+**Config:** Expanded in the form view: one control per schema field, in two columns, with a read-only record under it
+
+**Expect:** A chevron pointing down, the title and an "Edit as YAML" text button. A two-column grid of fields: Title and Position, a wide three-line Summary, Owner and Reviewed (a date as 2026-03-01), Status (Draft) and a wide Tags field with chips soil and water. Two checkboxes follow with help text under them: Hide from menu (ticked) and Show reviewer notes (unticked). A Revision field, then a Signed row with its value.
+
+## meta-panel-form-errors
+
+![meta-panel-form-errors](../shots/meta-panel-form-errors.png)
+
+**Config:** The form with a missing required title and a position that is not a number: the errors under their fields
+
+**Expect:** The form with a red outline and message "Title is required." under the Title field, whose label ends in an asterisk, and "Use a whole or decimal number, like 3 or -1." under Position. Other fields are blank.
+
+## diagnostics-pill-none
+
+![diagnostics-pill-none](../shots/diagnostics-pill-none.png)
+
+**Config:** A file with no problems: the pill is hidden, the strip shows only the file name
+
+**Expect:** A bordered strip holding the file name "garden-notes.md" at the left and nothing after it.
+
+## diagnostics-pill-few
+
+![diagnostics-pill-few](../shots/diagnostics-pill-few.png)
+
+**Config:** A few problems: two errors and a warning
+
+**Expect:** After the file name in the strip a red-tinted pill with an error icon and "2 errors, 1 warning", and beside it a small arrow-down icon button.
+
+## diagnostics-pill-warnings
+
+![diagnostics-pill-warnings](../shots/diagnostics-pill-warnings.png)
+
+**Config:** Only warnings: the pill takes the warning colours
+
+**Expect:** After the file name in the strip an amber-tinted pill with a warning icon and "2 warnings", and beside it a small arrow-down icon button.
+
+## diagnostics-pill-many
+
+![diagnostics-pill-many](../shots/diagnostics-pill-many.png)
+
+**Config:** Many problems: the count grows, the pill stays one line
+
+**Expect:** After the file name in the strip a red-tinted pill with an error icon and "24 errors, 7 warnings", and beside it a small arrow-down icon button.
+
+## diagnostics-pill-open
+
+![diagnostics-pill-open](../shots/diagnostics-pill-open.png)
+
+**Config:** The open list: whole-file, page-setting and text problems, errors first, each with where it is
+
+**Expect:** Below the pill a menu of five rows with an error or warning icon each: "Front matter is not valid YAML." over "Whole file"; "Title is required." over "Page settings · Title"; two text errors, "Link to /guides/setup is broken." over "links" and "Heading levels skip from 2 to 4." over "headings"; and last a warning, "Position should be a number.", over "Page settings · Position". The pill above reads "4 errors, 1 warning".
 
