@@ -532,8 +532,11 @@ func hasVisibleMember(g *ButtonGroup) bool {
 // excluding outer padding): lowest priority first, ties rightmost-first.
 // Pinned sections, dividers, and embedded widgets never fold. It leaves
 // visibilities, compact dropdowns, and the ⋮ button placed for Layout.
+//
+// The caller must start from the fully expanded row (layoutRow does, via
+// clearCollapse): the fold depends only on avail, so repeated Measure and
+// Layout calls at the same width give the same result.
 func (t *Toolbar) collapseToFit(sections []core.Widget, widths map[core.Widget]int, h, avail int) {
-	t.clearCollapse()
 	if t.hiddenBtns == nil {
 		t.hiddenBtns = map[*Button]bool{}
 	}
@@ -640,9 +643,13 @@ func (t *Toolbar) collapseToFit(sections []core.Widget, widths map[core.Widget]i
 }
 
 // layoutRow fits sections into the row, degrading by priority while the
-// natural row exceeds avail. It returns per-section rects (compact
-// dropdown rects stand in for compacted groups) and the row height.
+// natural row exceeds avail. It first restores the fully expanded row, so
+// section widths and the fold decision depend only on avail and the authored
+// content: repeated Measure and Layout calls at the same width give the same
+// result. It returns per-section rects (compact dropdown rects stand in for
+// compacted groups) and the row height.
 func (t *Toolbar) layoutRow(avail int) (map[core.Widget]render.Rect, int) {
+	t.clearCollapse()
 	sections := t.AuthoredChildren()
 	h := t.rowHeight()
 	widths := make(map[core.Widget]int, len(sections))
@@ -662,8 +669,6 @@ func (t *Toolbar) layoutRow(avail int) (map[core.Widget]render.Rect, int) {
 	}
 	if avail > 0 && natural > avail {
 		t.collapseToFit(sections, widths, h, avail)
-	} else {
-		t.clearCollapse()
 	}
 	// Hide dividers with no visible section on either side, so a folded
 	// tail leaves no stray rule. A group section counts as visible while
