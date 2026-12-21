@@ -5,7 +5,7 @@
 //
 // Mirrors cmd/widget-shots/numberinputshots: a Shot struct with a factory,
 // dimensions, human-facing Desc, and an Expect line that gen_review writes
-// into docs/button-verification.md.
+// into docs/notes/button-verification.md.
 package buttonshots
 
 import (

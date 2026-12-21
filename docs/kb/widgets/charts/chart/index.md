@@ -231,3 +231,38 @@ The generated variant pages (`donut.md`, `pie.md`) come from `cmd/variant-shots`
 ## Labels on marks
 
 Chart text that sits on marks — Sankey captions and band labels (the general flow's node captions too), the funnel's count beside a bar and its lost label, the threshold rule's label — is cut out of them by a halo `Space(1.5)` wide (3px clear of the glyph edge at base spacing) in the panel colour, the same `Chart.Fill` override that paints the panel, so it vanishes on the ground; text that does not sit on marks (the inside-bar funnel count, the donut centre, legends, axes, titles, the tooltip card) gets no halo.
+
+## Point markers
+
+A line series draws its per-sample markers only while they read as separate
+dots: every consecutive pair of projected samples must be at least three marker
+diameters (`6 × PointRadiusMult` in pixels) apart, and the count must be within
+`MaxDots`. Where dates bunch — a band of daily samples squeezed into a narrow
+plot — the markers would merge into a smear, so the series draws its line
+alone. The rule is the line's alone: a `MarkDot` layer (the scatter, and the
+dots of a scatter regression) paints a marker per record whatever the spacing,
+since the marker is the reading there.
+
+## Bars on a time axis
+
+A bar layer on a time x axis widens the axis by half the end bars' slots, so the
+first and last bars sit inside the plot instead of being clipped. A chart without
+bars keeps the data extent; a zoom is shown as asked. A one-sample bar series in a
+chart whose lines extend the axis well past the bars can still clip.
+
+## Y-axis title
+
+When `YTitle` is set, the title gets its own line above the plot, clear of the
+legend band and the top y tick label.
+
+## Number format
+
+A field's `Format` drives its axis ticks (`Compact`), readout, arc legend, centre
+total and text summary (`Full`); an axis whose series disagree falls back to
+unit formatting; Auto (the zero value) keeps unit formatting. Ticks gain
+decimals when the tick step needs them, and an axis whose compact labels would
+repeat (above 1000) prints full figures. A histogram's count axis is never
+formatted, while its bin labels are. A goal line (`MarkRule`) keeps plain
+formatting in its tag and legend entry (`ruleLabel`, unchanged), so set the
+rule's `Label` to show a formatted figure. See
+[Number format](../../../number-format.md).

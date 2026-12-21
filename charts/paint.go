@@ -400,11 +400,33 @@ func (p painter) paintLine(pr projected, width float64, style StrokeStyle, col c
 	}
 }
 
-// paintDots places a marker per sample. Above a density threshold the markers
-// merge into a smear and cost more than they show, so they are dropped and the
-// line carries the series alone.
+// markersFit reports whether a series may draw its per-sample markers at all.
+// Markers read as separate dots only while the samples are far enough apart:
+// two neighbours closer than three marker diameters (six times the radius)
+// merge into a band of ink, and a count above maxDots costs more than it shows.
+// Either case drops the markers and lets the line carry the series alone.
+func markersFit(dots [][2]float64, radius float64, maxDots int) bool {
+	if len(dots) > maxDots {
+		return false
+	}
+	// Three diameters apart is the smallest gap at which two neighbouring
+	// circles still read as two circles rather than one smear.
+	gap := 6 * radius
+	for i := 1; i < len(dots); i++ {
+		dx := dots[i][0] - dots[i-1][0]
+		dy := dots[i][1] - dots[i-1][1]
+		if math.Hypot(dx, dy) < gap {
+			return false
+		}
+	}
+	return true
+}
+
+// paintDots places a marker per sample. Markers are dropped — the line carries
+// the series alone — when the samples are bunched or too many of them, since
+// there they merge into a smear and cost more than they show.
 func (p painter) paintDots(pr projected, radius float64, col color.RGBA, maxDots int) {
-	if len(pr.dots) > maxDots {
+	if !markersFit(pr.dots, radius, maxDots) {
 		return
 	}
 	for _, d := range pr.dots {

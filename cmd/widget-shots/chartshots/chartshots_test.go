@@ -35,6 +35,18 @@ func TestSharedColorsFitsItsCanvas(t *testing.T) {
 	}
 }
 
+// TestChartShotsShareOneCanvas requires every Chart scene to sit on the same
+// 460x420 canvas: TestCanvasUniformPerWidget in scenes holds a widget's
+// scenes to one size.
+func TestChartShotsShareOneCanvas(t *testing.T) {
+	const wantW, wantH = 460, 420
+	for _, s := range All() {
+		if s.W != wantW || s.H != wantH {
+			t.Errorf("%s: canvas %dx%d, want the shared chart canvas %dx%d", s.Name, s.W, s.H, wantW, wantH)
+		}
+	}
+}
+
 // TestSingleSeriesIsNotTheErrorBand requires chart-single-series to be a
 // plain line, not a second copy of the error band: its pixels must differ
 // from chart-errorband's.

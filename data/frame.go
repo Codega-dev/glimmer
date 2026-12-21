@@ -3,6 +3,8 @@ package data
 import (
 	"math"
 	"time"
+
+	"github.com/ricochet2200/glimmer/numfmt"
 )
 
 // FieldKind classifies what a Field holds. Exactly one of a Field's three
@@ -35,19 +37,22 @@ func (k FieldKind) String() string {
 // Field is one typed column of a Frame.
 //
 // Unit is the display unit a chart axis formats against ("%", "ms", "bytes",
-// "req/s"); an empty Unit formats as a plain number. Label overrides Name for
-// display — the source's column name stays the stable identity a chart layer
-// binds by, while Label is what a human reads in a legend.
+// "req/s"); an empty Unit formats as a plain number. Format is the structured
+// number format written around the column's numbers; its zero value
+// (numfmt.KindAuto) means "format by Unit as before". Label overrides Name
+// for display — the source's column name stays the stable identity a chart
+// layer binds by, while Label is what a human reads in a legend.
 //
 // Field is pure data: a Frame is passed by value between a source, a transform
 // and the renderer, and slices are shared rather than copied. That is why
 // transforms must produce new Fields instead of writing through the ones they
 // were handed.
 type Field struct {
-	Name  string
-	Kind  FieldKind
-	Unit  string
-	Label string
+	Name   string
+	Kind   FieldKind
+	Unit   string
+	Format numfmt.Format
+	Label  string
 
 	Times []time.Time
 	Nums  []float64
@@ -72,6 +77,9 @@ func StringField(name string, v []string) Field {
 
 // WithUnit returns a copy of f carrying the given display unit.
 func (f Field) WithUnit(u string) Field { f.Unit = u; return f }
+
+// WithFormat returns a copy of f carrying the given number format.
+func (f Field) WithFormat(nf numfmt.Format) Field { f.Format = nf; return f }
 
 // WithLabel returns a copy of f carrying the given display label.
 func (f Field) WithLabel(l string) Field { f.Label = l; return f }
