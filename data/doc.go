@@ -24,8 +24,8 @@
 // chart to a table a Tree already reads takes no new backend.
 //
 // Derived values ride beside rows, not inside them: ComputedCache[K, V]
-// memoizes batch resolutions (one background fetch per missing key set,
-// TTL, singleflight dedup, failure backoff, Drain-to-repaint) for cells
+// memoizes batch resolutions (per-row asks folded into one background
+// fetch, TTL, singleflight dedup, failure backoff, Drain-to-repaint) for cells
 // computed elsewhere – legal moves, SLA standings – where the row query
 // cannot reach.
 //
