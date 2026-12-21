@@ -54,6 +54,7 @@ func (f MarkdownFlavor) mapBlock(n gast.Node, src []byte) Node {
 		para := NewParagraphNode()
 		para.SetAttr("headerLevel", b.Level)
 		f.mapInlineChildren(para, b, src, markSet{})
+		EnsureHardBreakRuns(para)
 		ensureNonEmptyPara(para)
 		padInlineRawEdges(para)
 		return para
@@ -61,6 +62,7 @@ func (f MarkdownFlavor) mapBlock(n gast.Node, src []byte) Node {
 	case *gast.Paragraph:
 		para := NewParagraphNode()
 		f.mapInlineChildren(para, b, src, markSet{})
+		EnsureHardBreakRuns(para)
 		ensureNonEmptyPara(para)
 		padInlineRawEdges(para)
 		return para
@@ -70,6 +72,7 @@ func (f MarkdownFlavor) mapBlock(n gast.Node, src []byte) Node {
 		// produced for tight list items. Same mapping as Paragraph.
 		para := NewParagraphNode()
 		f.mapInlineChildren(para, b, src, markSet{})
+		EnsureHardBreakRuns(para)
 		ensureNonEmptyPara(para)
 		padInlineRawEdges(para)
 		return para
@@ -251,17 +254,18 @@ func (f MarkdownFlavor) mapInline(para *ParagraphNode, n gast.Node, src []byte, 
 	switch v := n.(type) {
 	case *gast.Text:
 		txt := string(v.Segment.Value(src))
-		// A soft line break renders as a space (HTML-renderer convention);
-		// hard breaks likewise collapse to a space in the single-paragraph
-		// model. Round-trip fidelity for breaks is a serializer concern.
-		if v.HardLineBreak() && f.HardBreaks {
+		// A hard break is its own leaf so the serializer can write it back
+		// as a line break instead of collapsing it to a space. goldmark
+		// removes the backslash (or two trailing spaces) from the segment.
+		if v.HardLineBreak() {
 			if txt != "" {
 				para.AppendChild(runWithMarks(txt, marks))
 			}
-			para.AppendChild(NewTextRunNode("\n"))
-			return
+			para.AppendChild(NewHardBreakNode())
+			break
 		}
-		if v.SoftLineBreak() || v.HardLineBreak() {
+		// A soft line break renders as a space (HTML-renderer convention).
+		if v.SoftLineBreak() {
 			txt += " "
 		}
 		para.AppendChild(runWithMarks(txt, marks))

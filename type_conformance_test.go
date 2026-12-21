@@ -72,9 +72,7 @@ func TestUITextReadsARole(t *testing.T) {
 // finished type batch. Shrink-only: never add an entry to pass a new widget.
 // When no text role fits, a missing role is the owner's call: say so instead
 // of pinning a size.
-var typeBacklog = map[string]string{
-	"editors/find.go:mono-reference-text": "paintFindMatches measures document runs (not chrome) with the monospace reference face for find-match rectangles; move it to the document-scale measure the text was laid out with, or split it out of the chrome file",
-}
+var typeBacklog = map[string]string{}
 
 // typeExcludedDirs are the top-level directories the scan skips: the type
 // system itself and tools / harnesses. editors/ is handled separately.

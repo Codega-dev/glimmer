@@ -137,10 +137,28 @@ func LeavesInOrder(root Node) []Node {
 	return out
 }
 
+// navigableLeaves returns every leaf except HardBreakNodes — the leaves a
+// caret may name. A hard break ends a visual line but is not a position.
+func navigableLeaves(root Node) []Node {
+	var out []Node
+	walkNodes(root, func(n Node) bool {
+		if !n.IsLeaf() {
+			return true
+		}
+		if !isHardBreak(n) {
+			out = append(out, n)
+		}
+		return false
+	})
+	return out
+}
+
 // NextPosition returns the position one rune to the right of p, walking into
 // the next leaf when at end-of-leaf. Returns p unchanged when already at the
-// end of the document.
+// end of the document. The rune stream's HardBreakNode slots have no caret
+// position: (run before, len) steps straight to (run after, 0).
 func NextPosition(doc Node, p Position) Position {
+	p = normalizePosition(doc, p)
 	leaf := FindNode(doc, p.NodeID)
 	if leaf == nil {
 		return p
@@ -148,8 +166,7 @@ func NextPosition(doc Node, p Position) Position {
 	if p.Offset < leaf.RuneCount() {
 		return Position{NodeID: p.NodeID, Offset: p.Offset + 1}
 	}
-	// At end of this leaf: jump to start of next leaf.
-	leaves := LeavesInOrder(doc)
+	leaves := navigableLeaves(doc)
 	for i, l := range leaves {
 		if l.NodeID() == p.NodeID && i+1 < len(leaves) {
 			return Position{NodeID: leaves[i+1].NodeID(), Offset: 0}
@@ -158,13 +175,18 @@ func NextPosition(doc Node, p Position) Position {
 	return p
 }
 
-// PrevPosition is the inverse of NextPosition.
+// PrevPosition is the inverse of NextPosition. (run after, 0) steps straight
+// to (run before, len), skipping the HardBreakNode between them.
 func PrevPosition(doc Node, p Position) Position {
+	p = normalizePosition(doc, p)
 	if p.Offset > 0 {
 		return Position{NodeID: p.NodeID, Offset: p.Offset - 1}
 	}
-	// At offset 0: jump to end of previous leaf.
-	leaves := LeavesInOrder(doc)
+	leaf := FindNode(doc, p.NodeID)
+	if leaf == nil {
+		return p
+	}
+	leaves := navigableLeaves(doc)
 	for i, l := range leaves {
 		if l.NodeID() == p.NodeID && i > 0 {
 			prev := leaves[i-1]
@@ -172,6 +194,59 @@ func PrevPosition(doc Node, p Position) Position {
 		}
 	}
 	return p
+}
+
+// normalizePosition maps a Position that names a HardBreakNode to a canonical
+// position in the adjacent run: offset 0 maps to (run before, len), offset 1
+// maps to (run after, 0). Every other Position is returned unchanged.
+// Positions from ops or peers can name a break even though the caret model
+// never does.
+func normalizePosition(doc Node, p Position) Position {
+	if p.IsZero() {
+		return p
+	}
+	leaf := FindNode(doc, p.NodeID)
+	if _, ok := leaf.(*HardBreakNode); !ok {
+		return p
+	}
+	switch p.Offset {
+	case 0:
+		if prev, ok := breakNeighborLeaf(doc, leaf.NodeID(), false); ok {
+			return Position{NodeID: prev.NodeID(), Offset: prev.RuneCount()}
+		}
+	case 1:
+		if next, ok := breakNeighborLeaf(doc, leaf.NodeID(), true); ok {
+			return Position{NodeID: next.NodeID(), Offset: 0}
+		}
+	}
+	return p
+}
+
+// breakNeighborLeaf finds the nearest visible leaf sibling on one side of a
+// hard break. The paragraph invariant supplies a TextRunNode directly before
+// and after; skipping consecutive breaks keeps a malformed tree from
+// stranding a position on a break.
+func breakNeighborLeaf(doc Node, breakID string, forward bool) (Node, bool) {
+	parent, idx := FindParent(doc, breakID)
+	if parent == nil {
+		return nil, false
+	}
+	kids := parent.Children()
+	step := -1
+	if forward {
+		step = 1
+	}
+	for i := idx + step; i >= 0 && i < len(kids); i += step {
+		ch := kids[i]
+		if isHardBreak(ch) {
+			continue
+		}
+		if ch.IsLeaf() {
+			return ch, true
+		}
+		return nil, false
+	}
+	return nil, false
 }
 
 // FirstPosition returns the position at the start of the first leaf, or zero

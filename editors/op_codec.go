@@ -451,6 +451,8 @@ func baseOf(n Node) *BaseNode {
 		return &t.BaseNode
 	case *ThematicBreakNode:
 		return &t.BaseNode
+	case *HardBreakNode:
+		return &t.BaseNode
 	case *ContainerNode:
 		return &t.BaseNode
 	case *EmbedNode:
@@ -477,6 +479,8 @@ func genericNodeShell(typ string) Node {
 		return NewListItemNode()
 	case "thematic_break":
 		return NewThematicBreakNode()
+	case "hard_break":
+		return NewHardBreakNode()
 	case "container":
 		return NewContainerNode(nil)
 	case "embed":

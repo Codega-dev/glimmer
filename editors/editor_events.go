@@ -732,6 +732,7 @@ func (e *Editor) applyKeymap(ev *core.KeyEvent) bool {
 
 // moveAndCollapse sets selection to a single (Anchor=Focus=p) caret.
 func (e *Editor) moveAndCollapse(p Position) {
+	p = normalizePosition(e.Doc, p)
 	e.Selection = Range{Anchor: p, Focus: p}
 	e.blinkCounter = 0
 	e.broadcastAwareness()
@@ -742,6 +743,7 @@ func (e *Editor) moveAndCollapse(p Position) {
 // extendFocus sets only the Focus end of the selection, keeping Anchor.
 // Used for shift+arrow extension.
 func (e *Editor) extendFocus(p Position) {
+	p = normalizePosition(e.Doc, p)
 	e.Selection.Focus = p
 	e.blinkCounter = 0
 	e.revealCaret()

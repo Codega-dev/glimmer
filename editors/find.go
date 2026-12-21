@@ -3,6 +3,7 @@ package editors
 import (
 	"image"
 	"strconv"
+	"strings"
 	"unicode"
 
 	"github.com/ricochet2200/glimmer/canvas"
@@ -64,9 +65,11 @@ func (e *Editor) findFieldFocused() bool {
 }
 
 // OpenFind opens the find bar with focus on the query field. If the editor
-// has a non-empty single-leaf selection, that text seeds the query.
-// Re-opening an already-open bar just re-focuses the query (so a second
-// Ctrl+F after the user clicked back into the editor restores focus).
+// has a non-empty selection, its text seeds the query up to the first '\n' —
+// the query field is single-line, and a seeded query that carried a break or
+// a block boundary could never match anything. Re-opening an already-open bar
+// just re-focuses the query (so a second Ctrl+F after the user clicked back
+// into the editor restores focus).
 func (e *Editor) OpenFind() {
 	if e.find != nil {
 		dispatch.SetFocus(e.find.queryInput)
@@ -74,6 +77,13 @@ func (e *Editor) OpenFind() {
 		return
 	}
 	seed := e.selectedText()
+	// A selection spanning a hard break or a block boundary carries '\n' in
+	// selectedText; the query field is single-line, so seed only up to the
+	// first newline. A seed that starts with '\n' leaves the query empty, so
+	// nothing is matched — the same as a collapsed selection.
+	if i := strings.IndexByte(seed, '\n'); i >= 0 {
+		seed = seed[:i]
+	}
 	st := &findState{Query: seed, Current: -1}
 	st.queryInput = inputs.NewTextInput(e.ID() + ".find-query")
 	st.queryInput.SetPlaceholder("Find")
@@ -159,6 +169,11 @@ func (e *Editor) findRecompute() {
 	}
 	needle := lowerRunes(q)
 	for _, leaf := range LeavesInOrder(e.Doc) {
+		// A hard break's text is '\n'; skipping it keeps the query from ever
+		// matching a line break.
+		if _, ok := leaf.(*HardBreakNode); ok {
+			continue
+		}
 		hay := lowerRunes(leaf.Text())
 		from := 0
 		for {
@@ -516,6 +531,9 @@ func rectContains(r render.Rect, p render.Point) bool {
 // paintFindMatches highlights every match's background. Called before
 // paintSelection so the current match (which is also the editor selection)
 // gets the selection colour layered on top. Off-screen leaves are skipped.
+// Each match paints one band per visual line it covers, using the block's
+// RuneOffsets and line pitches so the tint follows wraps, hard breaks, and
+// proportional glyph positions.
 func (e *Editor) paintFindMatches(layer canvas.Surface) {
 	if e.find == nil || len(e.find.Matches) == 0 {
 		return
@@ -524,17 +542,25 @@ func (e *Editor) paintFindMatches(layer canvas.Surface) {
 	if col.A == 0 {
 		col = render.WithOpacity(theme.Active().Tokens.Warning, render.FindMatchOpacity)
 	}
-	for _, m := range e.find.Matches {
-		leaf := FindNode(e.Doc, m.NodeID)
+	m := metricsFor(e.Flavor)
+	for _, match := range e.find.Matches {
+		leaf := FindNode(e.Doc, match.NodeID)
 		if leaf == nil {
 			continue
 		}
-		lo, ok := e.layoutCache[m.NodeID]
+		if _, ok := e.layoutCache[match.NodeID]; !ok {
+			continue
+		}
+		block := BlockOf(e.Doc, match.NodeID)
+		if block == nil {
+			continue
+		}
+		blo, ok := e.layoutCache[block.NodeID()]
 		if !ok {
 			continue
 		}
 		runes := []rune(leaf.Text())
-		a, b := m.Start, m.End
+		a, b := match.Start, match.End
 		if a < 0 {
 			a = 0
 		}
@@ -544,13 +570,49 @@ func (e *Editor) paintFindMatches(layer canvas.Surface) {
 		if a > b {
 			a = b
 		}
-		startX := lo.Origin.X + render.MeasureTextWidth(string(runes[:a]))
-		endX := lo.Origin.X + render.MeasureTextWidth(string(runes[:b]))
-		if endX <= startX {
-			endX = startX + 2
+		startIdx := blockRuneIndex(block, match.NodeID, a)
+		endIdx := blockRuneIndex(block, match.NodeID, b)
+		if startIdx < 0 || endIdx < startIdx {
+			continue
 		}
-		y := lo.Origin.Y - e.offsetY
-		fillRect(layer, float64(startX), float64(y), float64(endX-startX), float64(render.BasicTextHeight), col)
+		scale := e.blockRenderScale(block)
+		bulletW := e.blockBulletPrefixWidth(block, scale)
+		lineH := m.lineHeight(scale)
+		rc := blockRuneCount(block)
+		wraps := blo.Wraps
+		if len(wraps) == 0 {
+			wraps = []render.WrapLine{{RuneStart: 0, RuneEnd: rc}}
+		}
+		heights := make([]int, len(wraps))
+		for i := range heights {
+			heights[i] = lineH
+		}
+		if para, ok := block.(*ParagraphNode); ok {
+			heights = paragraphLineHeights(wraps, para.paragraphSpans(), scale, m, para.lineSpacingFactor())
+		}
+		lineTop := blo.Origin.Y
+		for i, line := range wraps {
+			la := startIdx
+			if la < line.RuneStart {
+				la = line.RuneStart
+			}
+			lb := endIdx
+			if lb > line.RuneEnd {
+				lb = line.RuneEnd
+			}
+			if lb <= la {
+				lineTop += heights[i]
+				continue
+			}
+			x0 := runeXOnLine(blo, bulletW, i, line, la)
+			x1 := runeXOnLine(blo, bulletW, i, line, lb)
+			if x1-x0 < 2 {
+				x1 = x0 + 2
+			}
+			y := lineTop - e.offsetY
+			fillRect(layer, float64(x0), float64(y), float64(x1-x0), float64(heights[i]), col)
+			lineTop += heights[i]
+		}
 	}
 }
 

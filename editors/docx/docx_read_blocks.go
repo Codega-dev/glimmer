@@ -225,6 +225,24 @@ func (w *docxWalker) appendRuns(para *editors.ParagraphNode, runs []docxRun) {
 			w.markCommentLeaves(r.comments, eb.NodeID())
 			continue
 		}
+		if r.brk {
+			// A break leaf carries suggestion stamps and comment marks
+			// like any other leaf, but never link or mark attrs: it has
+			// no text of its own to carry them.
+			hb := editors.NewHardBreakNode()
+			if r.suggest == editors.SuggestIns || r.suggest == editors.SuggestDel {
+				hb.SetAttr(editors.SuggestAttr, r.suggest)
+				if r.suggestBy != "" {
+					hb.SetAttr(editors.SuggestByAttr, r.suggestBy)
+				}
+				if r.suggestAt != 0 {
+					hb.SetAttr(editors.SuggestAtAttr, r.suggestAt)
+				}
+			}
+			para.AppendChild(hb)
+			w.markCommentLeaves(r.comments, hb.NodeID())
+			continue
+		}
 		if r.text == "" {
 			continue
 		}
@@ -260,6 +278,9 @@ func (w *docxWalker) appendRuns(para *editors.ParagraphNode, runs []docxRun) {
 		para.AppendChild(leaf)
 		w.markCommentLeaves(r.comments, leaf.NodeID())
 	}
+	// Every break needs a text run on each side; empty runs pad breaks at
+	// the paragraph edges and between adjacent breaks.
+	editors.EnsureHardBreakRuns(para)
 }
 
 // markCommentLeaves records a leaf under every open comment range ID.
@@ -482,6 +503,12 @@ func (w *docxWalker) cellContent(c *docxCell) (plain, md string) {
 		}
 	}
 	plain = pb.String()
+	// A cell's markdown marks a line break <br>, the grid's cell line
+	// marker: serialising the HardBreakNode would write the markdown hard
+	// break (`\` + newline), which normalizeCell turns into a literal
+	// backslash plus <br>. The raw embed is the leaf a cell's <br> parses
+	// to, so the cell's source round-trips through the grid unchanged.
+	replaceBreaksWithCellBreaks(tmp)
 	md = editors.MarkdownFlavor{}.Serialize(tmp)
 	if md == plain {
 		md = ""
@@ -492,4 +519,23 @@ func (w *docxWalker) cellContent(c *docxCell) (plain, md string) {
 		return plain, ""
 	}
 	return plain, md
+}
+
+// replaceBreaksWithCellBreaks swaps every HardBreakNode in n for the raw
+// <br> embed a cell's markdown line break parses to: cell source carries
+// <br>, never the paragraph hard-break spelling.
+func replaceBreaksWithCellBreaks(n editors.Node) {
+	kids := n.Children()
+	changed := false
+	for i, kid := range kids {
+		if _, ok := kid.(*editors.HardBreakNode); ok {
+			kids[i] = editors.NewRawEmbed("html", "<br>")
+			changed = true
+			continue
+		}
+		replaceBreaksWithCellBreaks(kid)
+	}
+	if changed {
+		n.SetChildren(kids)
+	}
 }

@@ -345,15 +345,15 @@ func blockTypes(bs []Node) []string {
 	return out
 }
 
-// TestGM_DocumentedNormalizations pins the two lossy normalizations the
-// corpus gate deliberately accepts (for now): hard breaks collapse to a
-// space (single-paragraph model has no break position) and reference-style
-// links lose their definition form (goldmark drops definitions from the
-// AST, so there is nothing to preserve). Link text and destinations always
-// survive; both outputs are stable fixed points.
+// TestGM_DocumentedNormalizations pins the lossy normalizations the
+// corpus gate deliberately accepts: reference-style links lose their
+// definition form (goldmark drops definitions from the AST, so there is
+// nothing to preserve), and a two-space hard break normalises to the
+// canonical backslash form. Link text and destinations always survive;
+// both outputs are stable fixed points.
 func TestGM_DocumentedNormalizations(t *testing.T) {
-	assertRoundTrip(t, "foo  \nbar", "foo bar")
-	assertStable(t, "foo bar")
+	assertRoundTrip(t, "foo  \nbar", "foo\\\nbar")
+	assertStable(t, "foo\\\nbar")
 	assertRoundTrip(t, "[text][ref]\n\n[ref]: https://x.test", "[text](https://x.test)")
 	assertStable(t, "[text](https://x.test)")
 }
