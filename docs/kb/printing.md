@@ -242,7 +242,7 @@ import (
 	"github.com/ricochet2200/glimmer/themes"
 )
 
-// printManual prints the markdown in src as a branded PDF on A4 sheets.
+// printManual prints the markdown in src as one branded PDF on A4 sheets.
 func printManual(w io.Writer, src string, logo, mark image.Image) error {
 	// Paper is built at the UI scale it prints at, so set the scale first.
 	render.SetUIScale(themes.PrintScale)
@@ -258,12 +258,8 @@ func printManual(w io.Writer, src string, logo, mark image.Image) error {
 	flavor := editors.MarkdownFlavor{}
 	doc := flavor.Parse(src)
 	b := book.Book{
-		Title:       "Safe operation of passenger ferries",
-		Description: "How every crew prepares a vessel.",
-		Edition:     "Version 4",
-		Note:        "Printed copy",
-		Facts:       []book.Fact{{Label: "Version", Value: "4"}, {Label: "Approved", Value: "2031-05-14"}},
-		Numbered:    true,
+		Title: "Safe operation of passenger ferries",
+		Facts: []book.Fact{{Label: "Version", Value: "4"}, {Label: "Approved", Value: "2031-05-14"}},
 		Brand: book.Brand{
 			Name:         "Harbour Ferry",
 			LegalName:    "Harbour Ferry Company Ltd",
@@ -471,14 +467,15 @@ that width by what they hold:
 
 ### What is not there
 
-- **Tags for screen readers.** The PDF has text, links and bookmarks, but it is
-  not tagged: it has no structure tree, so a screen reader reads the text in
-  drawing order and does not know what is a heading, a list or a table.
-- **Hyphenation.** A line breaks between words. No hyphen is inserted.
+- **Tags for screen readers.** The PDF carries text, links and bookmarks, but
+  it is not tagged: there is no structure tree, so a screen reader reads the
+  text in drawing order and cannot tell a heading, a list or a table apart.
+- **Hyphenation.** Words are not hyphenated: a line breaks only between words.
 - **Several documents at once in one process.** The theme and the UI scale
   are global (`theme.SetTheme`, `render.SetUIScale`), and `Book.Render` reads
-  them while it lays out and draws. Render one document at a time, set both
-  before each, and restore your own afterwards if a screen shares the process.
+  them while it lays out and draws. Documents are rendered one at a time: set
+  both before each one, and restore your own afterwards if a screen shares
+  the process.
 
 ## See also
 
