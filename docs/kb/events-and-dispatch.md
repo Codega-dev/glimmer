@@ -171,6 +171,24 @@ Where hover is unavailable, every hover-only affordance has a touch path:
 - **BadgeLayer outline** — a tap on a badge pins the target's outline until a later click on the layer's content clears it.
 - **Editor hover text** — a long-press at a position opens the hover popup with the HoverProvider's (and diagnostics') text; a hover leave keeps it, and the next press dismisses it.
 
+## File drops
+
+Files dropped on the window are delivered to the widget under the pointer as a
+`core.FileDropEvent`, whose `Pos` is in the receiver's coordinate space just
+like `MouseEvent.Pos`. The dispatcher finds the starting widget the same way a
+mouse press does (`capturedOrHitTest`), then walks it and its `Parent()` chain,
+calling `DropFiles` on every widget that implements `core.FileDropTarget`, until
+a target sets `Handled` — setting `Handled` stops the event bubbling further.
+If nobody handles the drop the files are discarded; `DropFiles` runs on the UI
+goroutine.
+
+Files are read in the frame they arrive. Each file is capped at 64 MiB
+(`core.MaxDroppedFileBytes`): a larger file is delivered with
+`core.ErrDroppedFileTooLarge` and no bytes. Folders are skipped.
+
+For tests, set `ScriptInput.Drops`; `NextFrame` clears it so a drop is delivered
+once.
+
 ## Focus and tab order
 
 The dispatcher owns keyboard focus. A left-click moves focus to the nearest

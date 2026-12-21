@@ -53,8 +53,11 @@ What normalization does:
   `<…>`, `www.` autolinks keep their text (`[www.x.test](http://www.x.test)`),
   and relative links keep the bracket form (`[page](page)`).
 - Single-quoted and parenthesised titles become double-quoted, and titles
-  are otherwise kept as written. A host may read `width=N` from an image
-  title when it draws the image (glimmer does not).
+  are otherwise kept as written. A title that is exactly `width=N`,
+  `height=M`, or `width=N height=M` (N and M integers from 1 to 10000,
+  written without a leading zero, one space between, width first) is an
+  image size title: glimmer's image dialog reads and writes it, and any
+  other image title is hover text.
 - A hard line break is written as a backslash followed by a newline (`\` at the
   end of the line), whatever form the source used: two or more trailing spaces
   become the backslash form. A break with no content after it is dropped, and

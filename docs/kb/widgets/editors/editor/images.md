@@ -1,0 +1,29 @@
+# Editor — Images
+
+Images are embed nodes with `kind="image"` whose `url`, `alt` and `title` live in attrs, so they survive serialization and replay.
+
+## Image bytes go to the host
+
+`OnInsertImage` receives the bytes of an image the user supplies and returns the address to embed. It is called for:
+
+- a clipboard image (`OnClipboardImage` supplies its bytes and extension);
+- a file picked in the Insert Image picker;
+- a pasted base64 image data address, bare (`data:image/png;base64,…`) or as a lone markdown image (`![alt](data:image/png;base64,… "title")`).
+
+The supported formats are the riki wiki's upload set: png, jpg, jpeg, gif, webp, bmp, svg, avif and ico. A data address's media type maps to an extension: `image/png` → png, `image/jpeg` and `image/jpg` → jpg, `image/gif` → gif, `image/webp` → webp, `image/svg+xml` → svg, `image/bmp` → bmp, `image/avif` → avif, and `image/x-icon` and `image/vnd.microsoft.icon` → ico.
+
+A picked or pasted image larger than 64 MiB is refused before `OnInsertImage` sees it; the host applies its own lower limit. When `OnInsertImage` is nil the picker embeds the picked path directly and a pasted data address is pasted as text. Other pasted image markdown — a web address, a non-base64 data address, or an unsupported media type — is pasted as text.
+
+When a host saves an image under a different name than the address it first returned, `ReplaceImageAddress(old, new)` rewrites every image whose `url` is exactly `old` to `new` in one undo group.
+
+## Dropping files
+
+A drop of image files onto the editor inserts each as its own image block after the block under the pointer, in the order the files arrived, as one undo step. A file that is not an image, carries an error, or is refused by the host is skipped. A drop with no usable image file is left unhandled so it can bubble up to an ancestor. Requires `OnInsertImage` to be wired and an editable editor.
+
+## Auto-open after one image lands
+
+When a paste or a drop leaves exactly one new image in the document — a clipboard image paste, a file picked in the Insert Image picker, or a drop that inserted exactly one image — the [image dialog](image-dialog.md) opens on it, so the writer can name the file and fill the alt text right away. A paste or drop carrying several images opens nothing. The dialog only opens when the editor is part of a page: a bare editor with no parent opens nothing.
+
+## Images from another site
+
+`ImageImporter` is the host seam for an image whose address lives on another site: glimmer never fetches it, it hands the address to the host and embeds the stored address the host answers with. A pasted markdown image (`![alt](https://… "title")`) whose address starts with `http://` or `https://` (any case) is imported this way when `ImageImporter` is non-nil; the image appears only after the host answers with a non-empty stored address. A failed import, or an empty answer, inserts nothing and leaves the document and selection as they were. With no importer, or for a bare URL pasted as text, the markdown pastes as text. The import runs asynchronously and does not block the UI goroutine.

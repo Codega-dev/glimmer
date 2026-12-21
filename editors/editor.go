@@ -182,6 +182,10 @@ type Editor struct {
 	// editor beneath it; tests read it to drive the fields.
 	linkDialog *LinkDialog
 
+	// imageDialog is the open image dialog (OpenImageDialog), or nil, with
+	// the same screen-level-modal lifetime as linkDialog.
+	imageDialog *ImageDialog
+
 	// offsetY is the editor's vertical scroll offset in pixels. 0 means
 	// the document's first line is at the top of the viewport; larger
 	// values reveal lines further down. Mouse wheel and scrollbar drag
@@ -384,6 +388,21 @@ type Editor struct {
 	// ("png", "jpg", …) so the host can name / content-type it. nil
 	// disables image paste / add (the editor falls back to text paste).
 	OnInsertImage func(data []byte, ext string) (url string, err error)
+
+	// ImageImporter, when non-nil, imports an image whose address lives on
+	// another site: glimmer hands the address to the host and embeds the
+	// stored address the host answers with. nil means a pasted image from
+	// another site pastes as text.
+	ImageImporter ImageImporter
+
+	// ImageDialogHost is the host seam behind the image dialog (its
+	// locations, and whether an image may be renamed or is missing). nil
+	// hides the location field and locks renaming.
+	ImageDialogHost ImageDialogHost
+
+	// imageAddressChanged fires when the image dialog moves an image to a
+	// new address, for a host that must follow the stored bytes.
+	imageAddressChanged core.Publisher[ImageAddressChangedEvent]
 
 	// OnClipboardImage returns the image currently on the OS clipboard
 	// (encoded bytes + extension) and true, or (nil, "", false) when the

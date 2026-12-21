@@ -217,6 +217,22 @@ the rendered image. Pay particular attention to:
 
 **Expect:** A centred modal over the editor with Text 'setup guide' and Link to '/guides/setup/', a warning notice reading 'No page at /guides/setup/', and Apply enabled despite it (a broken target never blocks Apply). The editor behind shows 'See the setup guide first.' with the link underlined.
 
+## editor-image-dialog
+
+![editor-image-dialog](../shots/editor-image-dialog.png)
+
+**Config:** The image dialog open on ![Logo](images/logo.png "width=120"): Alt text, File name, Location and Width fields prefilled, with the Cancel / Apply footer.
+
+**Expect:** A centred modal titled Image over the editor. Alt text reads Logo, File name reads logo.png, Location reads This page, Width (px) reads 120. Apply is enabled; no notice shows (the host reports the image present). The editor behind shows the image paragraph.
+
+## editor-image-dialog-inline-data
+
+![editor-image-dialog-inline-data](../shots/editor-image-dialog-inline-data.png)
+
+**Config:** The image dialog open on ![Chart](data:image/png;base64,…): the inline-image notice with its Store as a file action, over the address field.
+
+**Expect:** A centred modal titled Image. The notice reads This image is stored inside the page. with a Store as a file action button. The Address field shows the data address head. No file name, Location or width field is editable against the scheme address; Cancel and Apply sit in the footer.
+
 ## meta-panel-empty
 
 ![meta-panel-empty](../shots/meta-panel-empty.png)

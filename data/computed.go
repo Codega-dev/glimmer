@@ -20,9 +20,9 @@ import (
 type BatchFunc[K comparable, V any] func(ctx context.Context, keys []K) (map[K]V, error)
 
 // ComputedCache memoizes batch resolutions behind Get/Ensure/Drain: Get
-// serves hits without blocking, Ensure fires exactly one background
-// fetch per missing key set, and Drain reports completed fetches so the
-// host can repaint. It is PagedSource's sibling for values that are
+// serves hits without blocking, Ensure queues missing keys and one
+// background fetch resolves every key queued within batchWindow, and Drain
+// reports completed fetches so the host can repaint. It is PagedSource's sibling for values that are
 // computed elsewhere rather than stored: the same generics, the same
 // poll-on-the-UI-goroutine discipline as Poller.
 //
@@ -41,18 +41,48 @@ type ComputedCache[K comparable, V any] struct {
 	values   map[K]cacheEntry[V]
 	inflight map[K]bool
 	ready    bool
+	pending  []K  // keys queued by Ensure for the next fetch
+	queued   bool // a fetch of pending is scheduled
 }
+
+// batchWindow is how long Ensure holds queued keys before fetching them.
+// Callers ask per row — a table paints fifty cells, each asking for its
+// own state — so without the window every distinct key is its own
+// round trip and the batch the BatchFunc promises never forms. A paint
+// pass or a warm loop finishes well inside it.
+const batchWindow = 10 * time.Millisecond
 
 type cacheEntry[V any] struct {
-	value  V
-	at     time.Time
-	failed bool
+	value    V
+	hasValue bool      // value came from a successful fetch
+	at       time.Time // when the last fetch for this key finished
+	failed   bool      // the last fetch failed
+	fails    int       // consecutive failed fetches
 }
 
-// retryFloor bounds refetch of failed keys when the TTL is zero or
-// absurdly small: without it a persistently failing backend would be
-// re-fetched every frame.
-const retryFloor = 5 * time.Second
+// retryFloor and retryCeiling bound the backoff for failed keys: the
+// first retry waits retryFloor, each further failure doubles the wait,
+// up to retryCeiling. The TTL plays no part — a transient outage (a
+// laptop waking with no DNS yet) recovers within seconds, not one full
+// TTL later, while a dead backend still costs one fetch a minute, not
+// one per frame.
+const (
+	retryFloor   = 5 * time.Second
+	retryCeiling = time.Minute
+)
+
+// retryWindow is how long a key that has failed fails times in a row
+// waits before Ensure fetches it again.
+func retryWindow(fails int) time.Duration {
+	w := retryFloor
+	for i := 1; i < fails && w < retryCeiling; i++ {
+		w *= 2
+	}
+	if w > retryCeiling {
+		w = retryCeiling
+	}
+	return w
+}
 
 // NewComputedCache builds a cache over fetch with per-entry TTL. A zero
 // TTL disables expiry (entries live until replaced by a fresher fetch);
@@ -85,42 +115,41 @@ func (c *ComputedCache[K, V]) Get(key K) (V, bool) {
 	return e.value, true
 }
 
-// GetStale serves the last fetched value regardless of TTL (but never
-// a failed outcome): the stale-while-revalidate half of Get. Callers
-// that must stay usable during refresh pair it with Ensure — serve the
+// GetStale serves the last successfully fetched value regardless of TTL
+// or of later failed refreshes (a failure has no value of its own): the
+// stale-while-revalidate half of Get. Callers that must stay usable
+// during refresh — or through an outage — pair it with Ensure: serve the
 // stale list now, repaint when Drain fires.
 func (c *ComputedCache[K, V]) GetStale(key K) (V, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	e, ok := c.values[key]
-	if !ok || e.failed {
+	if !ok || !e.hasValue {
 		var zero V
 		return zero, false
 	}
 	return e.value, true
 }
 
-// Ensure fetches every missing-or-stale key in one background call. Keys
-// already inflight, or failed within the retry window, are skipped, so
-// fifty rows needing the same value cause one fetch, not fifty, and a
-// dead backend costs one attempt per window, not one per frame.
+// Ensure queues every missing-or-stale key for a background fetch; keys
+// queued by every Ensure within batchWindow go out in one call, so fifty
+// rows each asking for their own key cause one fetch, not fifty. Keys
+// already inflight (queued or fetching), or failed within their retry
+// window (see retryWindow), are skipped, so rows sharing a key never
+// refetch it and a dead backend costs one attempt per window, not one
+// per frame.
 // Hit-only sets do nothing. The fetch runs with a background context:
 // callers pass cancellation through Drain polling lifetimes, not through
 // Ensure.
 func (c *ComputedCache[K, V]) Ensure(keys []K) {
 	c.mu.Lock()
-	var missing []K
 	for _, k := range keys {
 		if c.inflight[k] {
 			continue
 		}
 		if e, ok := c.values[k]; ok {
 			if e.failed {
-				window := c.ttl
-				if window < retryFloor {
-					window = retryFloor
-				}
-				if time.Since(e.at) < window {
+				if time.Since(e.at) < retryWindow(e.fails) {
 					continue
 				}
 			} else if c.ttl <= 0 || time.Since(e.at) < c.ttl {
@@ -128,13 +157,28 @@ func (c *ComputedCache[K, V]) Ensure(keys []K) {
 			}
 		}
 		c.inflight[k] = true
-		missing = append(missing, k)
+		c.pending = append(c.pending, k)
 	}
-	c.mu.Unlock()
-	if len(missing) == 0 {
+	if len(c.pending) == 0 || c.queued {
+		c.mu.Unlock()
 		return
 	}
-	go c.fetchMissing(missing)
+	c.queued = true
+	c.mu.Unlock()
+	go c.fetchQueued()
+}
+
+// fetchQueued waits out batchWindow, then fetches every key queued by
+// then in one call. Keys queued after it takes the set start the next
+// window.
+func (c *ComputedCache[K, V]) fetchQueued() {
+	time.Sleep(batchWindow)
+	c.mu.Lock()
+	keys := c.pending
+	c.pending = nil
+	c.queued = false
+	c.mu.Unlock()
+	c.fetchMissing(keys)
 }
 
 func (c *ComputedCache[K, V]) fetchMissing(keys []K) {
@@ -144,15 +188,20 @@ func (c *ComputedCache[K, V]) fetchMissing(keys []K) {
 	if err == nil {
 		for _, k := range keys {
 			if v, ok := values[k]; ok {
-				c.values[k] = cacheEntry[V]{value: v, at: time.Now()}
+				c.values[k] = cacheEntry[V]{value: v, hasValue: true, at: time.Now()}
 			}
 		}
 	} else {
 		// Failed outcomes cache as failures: Get keeps missing (the
-		// caller degrades) while Ensure backs off to the retry window
-		// instead of hammering a dead backend every frame.
+		// caller degrades), GetStale keeps serving the last good value,
+		// and Ensure backs off instead of hammering a dead backend
+		// every frame.
 		for _, k := range keys {
-			c.values[k] = cacheEntry[V]{at: time.Now(), failed: true}
+			e := c.values[k]
+			e.at = time.Now()
+			e.failed = true
+			e.fails++
+			c.values[k] = e
 		}
 	}
 	for _, k := range keys {

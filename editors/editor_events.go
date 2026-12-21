@@ -483,6 +483,17 @@ func (e *Editor) wireMouse() {
 		}
 		e.lastDoubleClickTime = ev.When
 		e.lastDoubleClickLocalPos = local
+		// A double-click on an image opens its dialog instead of selecting
+		// the word: the embed is one atomic slot, and editing its alt, name,
+		// location and width is what a user means by clicking it twice.
+		if e.editable {
+			if eb, ok := leafAtPosition(e, pos).(*EmbedNode); ok && eb.Kind() == "image" {
+				if e.OpenImageDialog(eb.NodeID()) {
+					ev.Handled = true
+					return
+				}
+			}
+		}
 		e.selectWordAt(pos)
 		ev.Handled = true
 	}

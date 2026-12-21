@@ -31,6 +31,12 @@ type InputSource interface {
 	AppendTouches(out []core.Touch) []core.Touch
 }
 
+// dropSource is an optional InputSource extension for file drops. It is kept
+// separate so sources without drops need no extra method.
+type dropSource interface {
+	AppendDroppedFiles([]core.DroppedFile) []core.DroppedFile
+}
+
 // input is the process-wide source DispatchFrame reads. Package-level (like
 // ActiveDispatcher) because the free helpers readModifiers /
 // readMouseButtonMask have no Dispatcher receiver. Defaults to a noop source so
@@ -83,6 +89,8 @@ type ScriptInput struct {
 	WheelY  float64
 	Chars   []rune
 	touches map[int]core.Touch
+	// Drops are the files delivered this frame. NextFrame clears them.
+	Drops []core.DroppedFile
 }
 
 // NewScriptInput returns a ScriptInput with no buttons or keys held and the
@@ -152,6 +160,7 @@ func (s *ScriptInput) NextFrame() {
 	}
 	s.WheelX, s.WheelY = 0, 0
 	s.Chars = nil
+	s.Drops = nil
 	for id, t := range s.touches {
 		if t.Cancelled {
 			delete(s.touches, id)
@@ -187,6 +196,9 @@ func (s *ScriptInput) AppendJustReleasedKeys(out []core.Key) []core.Key {
 	return out
 }
 func (s *ScriptInput) AppendInputChars(out []rune) []rune { return append(out, s.Chars...) }
+func (s *ScriptInput) AppendDroppedFiles(out []core.DroppedFile) []core.DroppedFile {
+	return append(out, s.Drops...)
+}
 func (s *ScriptInput) AppendTouches(out []core.Touch) []core.Touch {
 	ids := make([]int, 0, len(s.touches))
 	for id := range s.touches {
