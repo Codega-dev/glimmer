@@ -400,9 +400,22 @@ func TestAppShellPageAccessors(t *testing.T) {
 	sh := newThreePageShell(t, inputs.ShellRail)
 	sh.SetPageTitle(1, "Mail")
 	sh.SetPageIcon(1, "mail")
-	btn := core.FindByID(sh, "shell-nav")
-	if btn == nil {
+	if btn := core.FindByID(sh, "shell-nav"); btn == nil {
 		t.Fatal("destination group shell-nav not found")
+	}
+	dest := core.FindByID(sh, "shell-dest-1")
+	if dest == nil {
+		t.Fatal("destination entry shell-dest-1 not found")
+	}
+	if b, ok := dest.(*inputs.Button); ok {
+		if b.Text != "Mail" {
+			t.Errorf("destination 1 text = %q, want Mail", b.Text)
+		}
+		if b.Label.IconName != "mail" {
+			t.Errorf("destination 1 icon = %q, want mail", b.Label.IconName)
+		}
+	} else {
+		t.Errorf("destination entry = %T, want *inputs.Button", dest)
 	}
 	if got := sh.PageAt(1).ID(); got != "p1" {
 		t.Errorf("PageAt(1).ID() = %q, want p1", got)

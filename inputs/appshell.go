@@ -241,39 +241,85 @@ func (s *AppShell) sidebarColumnWidth(maxH int) int {
 	return s.railWidth(maxH, theme.Active().Tokens.Space(40))
 }
 
+// areaRowWidth is the natural width of one row of the enabled areas: every
+// non-empty area's width plus a gap between neighbours. An empty area takes no
+// space, the same way layoutBar leaves it out.
+func (s *AppShell) areaRowWidth(maxH int, withBrand, withHeader, withActions bool) int {
+	gap := theme.Active().Tokens.Space(theme.GapUnitDefault)
+	areas := make([]*Container, 0, 3)
+	if withBrand {
+		areas = append(areas, s.brand)
+	}
+	if withHeader {
+		areas = append(areas, s.header)
+	}
+	if withActions {
+		areas = append(areas, s.actions)
+	}
+	w, n := 0, 0
+	for _, a := range areas {
+		sz := a.Measure(render.Constraints{MaxH: maxH})
+		if sz.W <= 0 {
+			continue
+		}
+		if n > 0 {
+			w += gap
+		}
+		w += sz.W
+		n++
+	}
+	return w
+}
+
 // Measure reports the shell's natural size: the active page's, grown by the
-// chrome this Nav places around it.
+// chrome this Nav places around it. It mirrors Layout's placement, so a shell
+// laid out at its natural size neither clips a destination nor squeezes an
+// area: a rail/sidebar column counts the brand above the destinations, a bar
+// counts the areas it holds, and the inline chromes count the destination
+// group.
 func (s *AppShell) Measure(c render.Constraints) render.Size {
 	tk := theme.Active().Tokens
 	pad := tk.Space(theme.InsetUnitSm)
+	gap := tk.Space(theme.GapUnitDefault)
 	var page render.Size
 	if w := s.content(); w != nil {
 		page = w.Measure(c)
 	}
-	barH := s.barHeight(c.MaxW, s.Nav != ShellRail && s.Nav != ShellSidebar)
+	// The destination group measures in the orientation this Nav lays it out.
+	s.group.Vertical = s.Nav == ShellRail || s.Nav == ShellSidebar || s.Nav == ShellDrawer
 	groupSz := s.group.Measure(render.Constraints{MaxW: c.MaxW, MaxH: c.MaxH})
-	menuW := 0
+	menuSz := render.Size{}
 	if s.Nav == ShellDrawer {
-		menuW = s.menuBtn.Measure(render.Constraints{MaxH: c.MaxH}).W
+		menuSz = s.menuBtn.Measure(render.Constraints{MaxH: c.MaxH})
 	}
-	var extraW, extraH int
+	rail := s.Nav == ShellRail || s.Nav == ShellSidebar
+	barH := s.barHeight(c.MaxW, !rail)
+	barW := s.areaRowWidth(c.MaxH, !rail, true, true)
+	w, h := page.W, page.H
 	switch s.Nav {
-	case ShellRail:
-		extraW = s.railColumnWidth(c.MaxH)
-		extraH = barH
-	case ShellSidebar:
-		extraW = s.sidebarColumnWidth(c.MaxH)
-		extraH = barH
+	case ShellRail, ShellSidebar:
+		colW := s.railColumnWidth(c.MaxH)
+		if s.Nav == ShellSidebar {
+			colW = s.sidebarColumnWidth(c.MaxH)
+		}
+		brandSz := s.brand.Measure(render.Constraints{MaxW: max(0, colW-2*pad), MaxH: c.MaxH})
+		w = colW + max(page.W, barW+2*pad)
+		h = max(page.H+barH, 2*pad+brandSz.H+gap+groupSz.H)
 	case ShellTopTabs, ShellSearchHeader:
-		extraH = barH + groupSz.H
+		w = max(page.W, max(barW+2*pad, groupSz.W+2*pad))
+		h = barH + groupSz.H + page.H
 	case ShellDrawer:
-		extraH = barH
-		extraW = menuW
+		if barH == 0 {
+			barH = menuSz.H + 2*pad
+		}
+		w = max(page.W, pad+menuSz.W+gap+barW+pad)
+		h = barH + page.H
 	case ShellTopBar:
-		extraH = barH
-		extraW = groupSz.W
+		brandSz := s.brand.Measure(render.Constraints{MaxH: c.MaxH})
+		w = max(page.W, 2*pad+brandSz.W+gap+groupSz.W+gap+barW)
+		h = max(barH, groupSz.H) + page.H
 	}
-	return s.ClampToHints(render.Size{W: page.W + extraW + pad, H: page.H + extraH}, c)
+	return s.ClampToHints(render.Size{W: w, H: h}, c)
 }
 
 // Layout arranges the chrome and the page area within r.
@@ -450,19 +496,26 @@ func (s *AppShell) layoutSidebar(r render.Rect) {
 }
 
 // layoutSearchHeader places the Search Header chrome: brand, header and
-// actions in the search bar, the pages switching underneath.
+// actions in the search bar, the pages switching underneath. Unlike Top Tabs
+// the destinations are not a strip: the bar is the search field, and the
+// pages it switches between sit in a dropdown of their own at its right end,
+// so the two chromes differ even when the host puts no search field in Header.
 func (s *AppShell) layoutSearchHeader(r render.Rect) {
 	tk := theme.Active().Tokens
 	pad := tk.Space(theme.InsetUnitSm)
+	gap := tk.Space(theme.GapUnitDefault)
 	barH := s.barHeight(r.W, true)
 	s.barRect = render.Rect{X: r.X, Y: r.Y, W: r.W, H: barH}
-	s.layoutBar(s.barRect, pad, true, true, true)
 
 	s.group.Vertical = false
-	groupSz := s.group.Measure(render.Constraints{MaxW: r.W - 2*pad, MaxH: r.H})
-	s.group.Layout(render.Rect{X: r.X + pad, Y: r.Y + barH, W: r.W - 2*pad, H: groupSz.H})
+	groupSz := s.group.Measure(render.Constraints{MaxH: max(barH-2*pad, 0)})
+	groupX := max(r.X+pad, r.Right()-pad-groupSz.W)
+	s.group.Layout(render.Rect{X: groupX, Y: r.Y + (barH-groupSz.H)/2, W: groupSz.W, H: groupSz.H})
 
-	s.contentRect = shellRect(r.X, r.Y+barH+groupSz.H, r.W, r.H-barH-groupSz.H)
+	areasW := max(0, groupX-gap-(r.X+pad))
+	s.layoutBar(render.Rect{X: r.X, Y: r.Y, W: pad + areasW + pad, H: barH}, pad, true, true, true)
+
+	s.contentRect = shellRect(r.X, r.Y+barH, r.W, r.H-barH)
 }
 
 // layoutTopBarChrome places the Top Bar chrome: brand, the inline page
@@ -813,11 +866,14 @@ func (s *AppShell) RevealChild(child core.Widget) bool {
 	return false
 }
 
-// revealChrome opens the navigation drawer under the Drawer chrome.
+// revealChrome opens the navigation drawer under the Drawer chrome. It moves
+// the destination group into the drawer first, when a Nav switch has not been
+// laid out yet, so the reveal reaches a group the drawer actually holds.
 func (s *AppShell) revealChrome() {
 	if s.Nav != ShellDrawer {
 		return
 	}
+	s.syncChrome()
 	s.drawer.RevealChild(s.group)
 }
 
