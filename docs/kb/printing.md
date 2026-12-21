@@ -267,8 +267,8 @@ func printManual(w io.Writer, src string, logo, mark image.Image) error {
 			Confidential: "Confidential. For crew only.",
 			Logo:         logo,
 			Mark:         mark,
-			Cover:        color.RGBA{R: 0x12, G: 0x43, B: 0x5b, A: 0xff},
-			Accent:       color.RGBA{R: 0xf2, G: 0xa6, B: 0x5a, A: 0xff},
+			Cover:        color.RGBA{R: 0x12, G: 0x43, B: 0x5b, A: 0xff}, // deep sea blue
+			Accent:       color.RGBA{R: 0xf2, G: 0xa6, B: 0x5a, A: 0xff}, // signal orange
 		},
 		Pages: editors.PrintBlocks(doc, flavor, editors.PrintOptions{Name: "manual", OutlineLevel: 1}),
 	}
