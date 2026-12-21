@@ -1,12 +1,12 @@
 # NotificationList widget — visual verification
 
-Each section pairs a PNG in `shots/` with the state the variant claims
+Each section pairs a PNG in `docs/shots/` with the state the variant claims
 to demonstrate. Skim every section and flag any whose **Expect** does
 not match the rendered image.
 
 ## notificationlist-default
 
-![notificationlist-default](shots/notificationlist-default.png)
+![notificationlist-default](../shots/notificationlist-default.png)
 
 **Config:** Default variant over a mixed-severity feed: warning/success/error/info rows, server and group scope chips, action buttons on rows with a label, no button on the label-less row, unread dots on the three unread rows.
 
@@ -14,7 +14,7 @@ not match the rendered image.
 
 ## notificationlist-compact
 
-![notificationlist-compact](shots/notificationlist-compact.png)
+![notificationlist-compact](../shots/notificationlist-compact.png)
 
 **Config:** Compact variant over the same mixed-severity feed: headline-only rows, the detail line hidden, denser row padding.
 
@@ -22,23 +22,31 @@ not match the rendered image.
 
 ## notificationlist-narrow
 
-![notificationlist-narrow](shots/notificationlist-narrow.png)
+![notificationlist-narrow](../shots/notificationlist-narrow.png)
 
-**Config:** Default variant at a narrow grant with OverflowNarrow: the body column's minimum plus the two action buttons' natural widths cannot fit, so both buttons fold into the trailing kebab menu rather than clipping.
+**Config:** Default variant at a narrow grant with ActionsOverflowNarrow: the body column's minimum plus the two action buttons' natural widths cannot fit, so both buttons fold into the trailing kebab menu rather than clipping.
 
 **Expect:** The same four rows squeezed into a narrow column: headlines wrap, and no per-row 'View'/'Details'/'Retry' buttons or dismiss affordances are visible inline — each row ends in a single kebab affordance whose menu offers the row's actions by label (the button text, else 'Dismiss').
 
 ## notificationlist-empty
 
-![notificationlist-empty](shots/notificationlist-empty.png)
+![notificationlist-empty](../shots/notificationlist-empty.png)
 
 **Config:** Default variant bound to a source that returns no rows: the list shows its muted empty state instead of rows.
 
 **Expect:** No rows, no buttons, no dots — a single centred muted 'No notifications' label on the surface. The label is chrome, not a row: nothing about it is clickable.
 
+## notificationlist-empty-state
+
+![notificationlist-empty-state](../shots/notificationlist-empty-state.png)
+
+**Config:** Default variant bound to a source that returns no rows, with EmptyTitle "All caught up", EmptyHint "New notices will show up here" and EmptyAction "Refresh": the list shows its configured empty state instead of the muted label.
+
+**Expect:** No rows — centred in the body: the inbox glyph, bold 'All caught up', the muted 'New notices will show up here' and a Filled 'Refresh' button with a leading plus; the muted 'No notifications' label is hidden.
+
 ## notificationlist-stack-single
 
-![notificationlist-stack-single](shots/notificationlist-stack-single.png)
+![notificationlist-stack-single](../shots/notificationlist-stack-single.png)
 
 **Config:** Stack variant (Standard surface), used as a single banner: ShowError posts one item and opens the list — the single-message API that makes a lone Stack read like an Alert.
 
@@ -46,7 +54,7 @@ not match the rendered image.
 
 ## notificationlist-stack-mixed
 
-![notificationlist-stack-mixed](shots/notificationlist-stack-mixed.png)
+![notificationlist-stack-mixed](../shots/notificationlist-stack-mixed.png)
 
 **Config:** Stack variant (Standard surface) with four posted items spanning every severity — a feed can mix an error and an info row because severity is per-notice data, not a variant.
 
@@ -54,7 +62,7 @@ not match the rendered image.
 
 ## notificationlist-stack-filled
 
-![notificationlist-stack-filled](shots/notificationlist-stack-filled.png)
+![notificationlist-stack-filled](../shots/notificationlist-stack-filled.png)
 
 **Config:** Stack Filled variant: the saturated Filled surface instead of Stack's soft tone.
 
@@ -62,7 +70,7 @@ not match the rendered image.
 
 ## notificationlist-stack-outlined
 
-![notificationlist-stack-outlined](shots/notificationlist-stack-outlined.png)
+![notificationlist-stack-outlined](../shots/notificationlist-stack-outlined.png)
 
 **Config:** Stack Outlined variant: a border-only ring with a transparent fill instead of Stack's soft tone.
 
@@ -70,7 +78,7 @@ not match the rendered image.
 
 ## notificationlist-toasts-bottom-center
 
-![notificationlist-toasts-bottom-center](shots/notificationlist-toasts-bottom-center.png)
+![notificationlist-toasts-bottom-center](../shots/notificationlist-toasts-bottom-center.png)
 
 **Config:** Toasts variant (Inverse surface, Snackbar's dark tone-agnostic bar), default Anchor (bottom center). The toast is posted after the layout mounts, so it shows.
 
@@ -78,15 +86,31 @@ not match the rendered image.
 
 ## notificationlist-toasts-top-right
 
-![notificationlist-toasts-top-right](shots/notificationlist-toasts-top-right.png)
+![notificationlist-toasts-top-right](../shots/notificationlist-toasts-top-right.png)
 
 **Config:** Toasts variant, Anchor set to top-right instead of the default bottom-center.
 
 **Expect:** The same dark toast bar as the bottom-center shot, but anchored near the top-right corner of the canvas instead of the bottom.
 
+## notificationlist-toasts-folded
+
+![notificationlist-toasts-folded](../shots/notificationlist-toasts-folded.png)
+
+**Config:** Toasts Light variant with five persistent toasts and MaxVisible 3: the newest three show newest-first and two older persistent toasts are folded behind the footer.
+
+**Expect:** Three light surface toast cards stacked newest on top near the bottom, each casting a level-3 shadow, with a Surface-filled footer row reading '+2 more' below them.
+
+## notificationlist-toasts-expanded
+
+![notificationlist-toasts-expanded](../shots/notificationlist-toasts-expanded.png)
+
+**Config:** Toasts Light variant with five persistent toasts expanded: every held toast shows newest-first and the footer holds the Show less and Close all text buttons.
+
+**Expect:** Five light surface toast cards stacked newest on top, each casting a level-3 shadow, with a Surface-filled footer row holding the text buttons 'Show less' and 'Close all' below them.
+
 ## notificationlist-surface-standard
 
-![notificationlist-surface-standard](shots/notificationlist-surface-standard.png)
+![notificationlist-surface-standard](../shots/notificationlist-surface-standard.png)
 
 **Config:** Notice surface: Standard — the soft tone background (the default).
 
@@ -94,7 +118,7 @@ not match the rendered image.
 
 ## notificationlist-surface-filled
 
-![notificationlist-surface-filled](shots/notificationlist-surface-filled.png)
+![notificationlist-surface-filled](../shots/notificationlist-surface-filled.png)
 
 **Config:** Notice surface: Filled — the saturated background.
 
@@ -102,7 +126,7 @@ not match the rendered image.
 
 ## notificationlist-surface-outlined
 
-![notificationlist-surface-outlined](shots/notificationlist-surface-outlined.png)
+![notificationlist-surface-outlined](../shots/notificationlist-surface-outlined.png)
 
 **Config:** Notice surface: Outlined — border-only, transparent fill.
 
@@ -110,7 +134,7 @@ not match the rendered image.
 
 ## notificationlist-surface-inverse
 
-![notificationlist-surface-inverse](shots/notificationlist-surface-inverse.png)
+![notificationlist-surface-inverse](../shots/notificationlist-surface-inverse.png)
 
 **Config:** Notice surface: Inverse — Snackbar's dark, tone-agnostic bar. Severity is still Error here, but Inverse ignores it: the bar renders the same dark tone for every severity.
 
@@ -118,7 +142,7 @@ not match the rendered image.
 
 ## notificationlist-surface-row
 
-![notificationlist-surface-row](shots/notificationlist-surface-row.png)
+![notificationlist-surface-row](../shots/notificationlist-surface-row.png)
 
 **Config:** Notice surface: Row — flat, for List rows: no fill, no ring, just the icon and ink on the bare canvas background.
 

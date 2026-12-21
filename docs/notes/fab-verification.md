@@ -1,12 +1,12 @@
 # FAB widget — visual verification
 
-Each section pairs a PNG in `shots/` with the state the variant claims
+Each section pairs a PNG in `docs/shots/` with the state the variant claims
 to demonstrate. Skim every section and flag any whose **Expect** does
 not match the rendered image. Reference: https://mui.com/material-ui/react-floating-action-button/.
 
 ## fab-surface
 
-![fab-surface](shots/fab-surface.png)
+![fab-surface](../shots/fab-surface.png)
 
 **Config:** FABSurface (default): SurfaceHigh background, Primary icon. FABSizeMedium (56dp). RadiusLg (16dp) corners.
 
@@ -14,7 +14,7 @@ not match the rendered image. Reference: https://mui.com/material-ui/react-float
 
 ## fab-primary
 
-![fab-primary](shots/fab-primary.png)
+![fab-primary](../shots/fab-primary.png)
 
 **Config:** FABPrimary: solid Primary background, OnPrimary icon. FABSizeMedium (56dp).
 
@@ -22,7 +22,7 @@ not match the rendered image. Reference: https://mui.com/material-ui/react-float
 
 ## fab-small
 
-![fab-small](shots/fab-small.png)
+![fab-small](../shots/fab-small.png)
 
 **Config:** FABSizeSmall (40dp): SurfaceHigh bg, RadiusMd (12dp) corners. Smaller than the standard 56dp FAB.
 
@@ -30,7 +30,7 @@ not match the rendered image. Reference: https://mui.com/material-ui/react-float
 
 ## fab-large
 
-![fab-large](shots/fab-large.png)
+![fab-large](../shots/fab-large.png)
 
 **Config:** FABSizeLarge (96dp): SurfaceHigh bg, RadiusXL (28dp) corners, 36dp icon. Visibly larger than the standard FAB.
 
@@ -38,7 +38,7 @@ not match the rendered image. Reference: https://mui.com/material-ui/react-float
 
 ## fab-extended
 
-![fab-extended](shots/fab-extended.png)
+![fab-extended](../shots/fab-extended.png)
 
 **Config:** Extended FAB (Surface variant): pill shape (RadiusFull), 'add' icon on the leading edge, 'New document' label on the trailing. Fixed 56dp height.
 
@@ -46,7 +46,7 @@ not match the rendered image. Reference: https://mui.com/material-ui/react-float
 
 ## fab-extended-primary
 
-![fab-extended-primary](shots/fab-extended-primary.png)
+![fab-extended-primary](../shots/fab-extended-primary.png)
 
 **Config:** Extended FAB in Primary variant: solid Primary pill, 'edit' icon, 'Compose' label.
 
