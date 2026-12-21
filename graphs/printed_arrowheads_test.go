@@ -171,3 +171,56 @@ func longestStroke(log []inkPath) float64 {
 	}
 	return l
 }
+
+// TestPrintedArrowheadsPDF compares a head recorded on a PDF surface to one on
+// a CPU surface at the same size, zoom and scale.
+func TestPrintedArrowheadsPDF(t *testing.T) {
+	const tol = 0.01
+	for _, tc := range []struct {
+		name   string
+		marker EdgeMarker
+	}{{"filled triangle", MarkerFilledTriangle}, {"open arrow", MarkerOpenArrow}} {
+		for _, zoom := range []float64{1, 0.6} {
+			t.Run(fmt.Sprintf("%s at zoom %v", tc.name, zoom), func(t *testing.T) {
+				scale := 2.0
+				prev := render.UIScale()
+				render.SetUIScale(scale)
+				defer render.SetUIScale(prev)
+				sz := func(v int) int { return int(math.Round(float64(v) * scale)) }
+				// CPU
+				gc := NewGraph("g")
+				_ = gc.AddNode(graphMakeNode("a", sz(20), sz(40), sz(60), sz(30)))
+				_ = gc.AddNode(graphMakeNode("b", sz(220), sz(40), sz(60), sz(30)))
+				_ = gc.AddEdge(&GraphEdge{EdgeID: "e", FromID: "a", ToID: "b", Style: EdgeStraight, Width: 1, Line: LineSolid, TargetMarker: tc.marker})
+				gc.Zoom = zoom
+				gc.SetBounds(render.Rect{W: sz(400), H: sz(200)})
+				gc.Layout(gc.Bounds())
+				recC := newInkRecorder(sz(400), sz(200))
+				gc.drawEdges(recC)
+				cpuHeads := headsOf(*recC.log)
+				// PDF
+				gp := NewGraph("g")
+				_ = gp.AddNode(graphMakeNode("a", sz(20), sz(40), sz(60), sz(30)))
+				_ = gp.AddNode(graphMakeNode("b", sz(220), sz(40), sz(60), sz(30)))
+				_ = gp.AddEdge(&GraphEdge{EdgeID: "e", FromID: "a", ToID: "b", Style: EdgeStraight, Width: 1, Line: LineSolid, TargetMarker: tc.marker})
+				gp.Zoom = zoom
+				gp.SetBounds(render.Rect{W: sz(400), H: sz(200)})
+				gp.Layout(gp.Bounds())
+				doc := canvas.NewPDFDocument(sz(400), sz(200), 96)
+				page := doc.AddPage()
+				recP := &inkRecorder{Surface: page, log: new([]inkPath)}
+				gp.drawEdges(recP)
+				pdfHeads := headsOf(*recP.log)
+				if len(cpuHeads) != 1 || len(pdfHeads) != 1 {
+					t.Fatalf("head count cpu=%d pdf=%d", len(cpuHeads), len(pdfHeads))
+				}
+				if math.Abs(cpuHeads[0].length-pdfHeads[0].length) > tol*scale {
+					t.Errorf("length %.2f vs %.2f", cpuHeads[0].length, pdfHeads[0].length)
+				}
+				if math.Abs(cpuHeads[0].width-pdfHeads[0].width) > tol*scale {
+					t.Errorf("width %.2f vs %.2f", cpuHeads[0].width, pdfHeads[0].width)
+				}
+			})
+		}
+	}
+}

@@ -61,3 +61,39 @@ func useTheme(t *testing.T, th *theme.Theme) {
 	theme.SetTheme(th)
 	t.Cleanup(func() { theme.SetTheme(prev) })
 }
+
+// sweepSeeds is the seed list a random sweep runs over. Without -short, or with
+// ROUTE_SEEDS set, it is every seed in [first, last). Under -short with
+// ROUTE_SEEDS unset it is every fourth seed, so the sweep keeps its behaviour
+// while costing a quarter of the time; a range of fewer than four seeds keeps
+// all of them.
+func sweepSeeds(first, last int64) []int64 {
+	if !testing.Short() || os.Getenv("ROUTE_SEEDS") != "" {
+		out := make([]int64, 0, last-first)
+		for s := first; s < last; s++ {
+			out = append(out, s)
+		}
+		return out
+	}
+	if last-first < 4 {
+		out := make([]int64, 0, last-first)
+		for s := first; s < last; s++ {
+			out = append(out, s)
+		}
+		return out
+	}
+	out := make([]int64, 0, (last-first+3)/4)
+	for s := first; s < last; s += 4 {
+		out = append(out, s)
+	}
+	return out
+}
+
+// shortWidths returns all widths, or only the first one under -short, for a
+// layout-only corpus pass that repeats itself at a second width.
+func shortWidths(all []int) []int {
+	if testing.Short() && len(all) > 1 {
+		return all[:1]
+	}
+	return all
+}

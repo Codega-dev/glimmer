@@ -288,3 +288,18 @@ func TestGlimmerDocEmbedFactory_Widget(t *testing.T) {
 		t.Error("markdown fallback broken")
 	}
 }
+
+func TestHardBreak_RoundTripsThroughOpCodec(t *testing.T) {
+	hb := NewHardBreakNode()
+	op := &OpInsertNode{ParentID: "p", Index: 0, Inserted: hb.Clone(), AuthorID: "a", Stamp: 51}
+	back, ok := codecRoundTrip(t, op).(*OpInsertNode)
+	if !ok {
+		t.Fatal("insert-node failed")
+	}
+	if _, ok := back.Inserted.(*HardBreakNode); !ok {
+		t.Fatalf("decoded inserted node = %T, want *HardBreakNode", back.Inserted)
+	}
+	if back.Inserted.NodeID() != hb.NodeID() {
+		t.Errorf("hard break node ID = %q, want %q", back.Inserted.NodeID(), hb.NodeID())
+	}
+}

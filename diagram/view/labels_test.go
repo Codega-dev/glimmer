@@ -45,21 +45,39 @@ func auditOf(t *testing.T, src string) graphs.RouteAudit {
 	return f.graph.AuditRoutes()
 }
 
-// TestLabels_ClearOfLinesAndLabels: across every state and flowchart diagram
-// of the corpora, no label meets another label, a foreign line or a node.
-func TestLabels_ClearOfLinesAndLabels(t *testing.T) {
-	corpus := graphCorpus(t)
-	if len(corpus) < 400 {
-		t.Fatalf("only %d diagrams in the corpora", len(corpus))
+// corpusAudits holds graphAudits' answer once it is complete.
+var corpusAudits map[string]graphs.RouteAudit
+
+// graphAudits audits every diagram of graphCorpus, by name, and lists the
+// names in order. The two tests that read it check different counts of the
+// same audit under the same theme, so the diagrams are built once.
+func graphAudits(t *testing.T) (map[string]graphs.RouteAudit, []string) {
+	t.Helper()
+	if corpusAudits == nil {
+		audits := map[string]graphs.RouteAudit{}
+		for n, src := range graphCorpus(t) {
+			audits[n] = auditOf(t, src)
+		}
+		corpusAudits = audits
 	}
-	var names []string
-	for n := range corpus {
+	names := make([]string, 0, len(corpusAudits))
+	for n := range corpusAudits {
 		names = append(names, n)
 	}
 	sort.Strings(names)
+	return corpusAudits, names
+}
+
+// TestLabels_ClearOfLinesAndLabels: across every state and flowchart diagram
+// of the corpora, no label meets another label, a foreign line or a node.
+func TestLabels_ClearOfLinesAndLabels(t *testing.T) {
+	audits, names := graphAudits(t)
+	if len(audits) < 400 {
+		t.Fatalf("only %d diagrams in the corpora", len(audits))
+	}
 	labels := 0
 	for _, n := range names {
-		a := auditOf(t, corpus[n])
+		a := audits[n]
 		labels += a.Labels
 		if a.LabelsOnEdges+a.LabelsOnLabels+a.LabelsOnNodes > 0 {
 			t.Errorf("%s: labels on lines, labels or nodes: %+v", n, a)
@@ -72,14 +90,9 @@ func TestLabels_ClearOfLinesAndLabels(t *testing.T) {
 // of the corpora, no line runs through the title text of a group. Before group
 // titles steered the router, seven diagrams had a line through one.
 func TestRoutes_NeverThroughAGroupTitle(t *testing.T) {
-	corpus := graphCorpus(t)
-	var names []string
-	for n := range corpus {
-		names = append(names, n)
-	}
-	sort.Strings(names)
+	audits, names := graphAudits(t)
 	for _, n := range names {
-		if a := auditOf(t, corpus[n]); a.RoutesOnGroupTitles > 0 {
+		if a := audits[n]; a.RoutesOnGroupTitles > 0 {
 			t.Errorf("%s: %d lines through a group title", n, a.RoutesOnGroupTitles)
 		}
 	}

@@ -602,16 +602,20 @@ func TestGantt_Corpora(t *testing.T) {
 		names = append(names, n)
 	}
 	sort.Strings(names)
-	for _, th := range []*theme.Theme{lightTheme(), darkTheme()} {
+	themes := []*theme.Theme{lightTheme(), darkTheme()}
+	if testing.Short() {
+		themes = []*theme.Theme{lightTheme()}
+	}
+	for _, th := range themes {
 		useTheme(t, th)
 		for _, name := range names {
 			d := mermaid.Parse(corpus[name])
 			if !Draws(d.Kind) {
 				t.Fatalf("%s: gantt is not drawn", name)
 			}
-			for _, maxW := range []int{1200, 240} {
-				f := buildGantt(d, nil).(*ganttFigure)
-				unmountAtEnd(t, f)
+			f := buildGantt(d, nil).(*ganttFigure)
+			unmountAtEnd(t, f)
+			for _, maxW := range shortWidths([]int{1200, 240}) {
 				sz := f.Measure(render.Constraints{MaxW: maxW})
 				f.Layout(render.Rect{W: sz.W, H: sz.H})
 				if sz.W < 1 || sz.W > maxW || sz.H < 1 {

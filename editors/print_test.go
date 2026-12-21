@@ -16,7 +16,7 @@ import (
 
 // printFlavor loads made-up pictures whose address is their size, "100x2000".
 func printFlavor() MarkdownFlavor {
-	return MarkdownFlavor{HardBreaks: true, OnLoadImage: func(url string) image.Image {
+	return MarkdownFlavor{OnLoadImage: func(url string) image.Image {
 		var w, h int
 		if n, _ := fmt.Sscanf(url, "%dx%d", &w, &h); n != 2 {
 			return nil
@@ -124,7 +124,7 @@ func TestPrintListNumbersGoOnAndASplitItemHasOneMarker(t *testing.T) {
 }
 
 func TestPrintLeavesTheDocumentAlone(t *testing.T) {
-	fl := MarkdownFlavor{HardBreaks: true}
+	fl := MarkdownFlavor{}
 	src := "# T\n\none\\\ntwo\n\n- a\n- b\n\n| x |\n| --- |\n| y |\n"
 	doc := fl.Parse(src)
 	want := fl.Serialize(doc)

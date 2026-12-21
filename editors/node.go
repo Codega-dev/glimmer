@@ -5,7 +5,6 @@ import (
 	"encoding/hex"
 	"fmt"
 	"image/color"
-	"slices"
 	"sync/atomic"
 
 	"github.com/ricochet2200/glimmer/canvas"
@@ -406,6 +405,9 @@ func (n *DocNode) CloneFresh() Node {
 //
 // **invariant:** ParagraphNode is always a block node (IsBlock() == true);
 // all its direct children are inline (leaf) nodes.
+// ParagraphNode is a block of inline leaves. A HardBreakNode child forces a
+// visual line end; a '\n' inside a TextRunNode is ordinary text and does not
+// break the line.
 type ParagraphNode struct {
 	BaseNode
 }
@@ -438,6 +440,12 @@ func isCodeRun(leaf Node) bool {
 	return v
 }
 
+// isHardBreak reports whether the leaf is a HardBreakNode.
+func isHardBreak(leaf Node) bool {
+	_, ok := leaf.(*HardBreakNode)
+	return ok
+}
+
 // inlineCodeCapHeightEm is the fraction of the em box occupied by a capital
 // letter — the height of the inline-code chip fill, so the chip wraps the
 // glyph band rather than the full leaded line box.
@@ -466,9 +474,19 @@ func (n *ParagraphNode) paragraphRuneWidths(ctx *RenderCtx) ([]rune, []int) {
 	// side padding in the flow (see reserveInlineCodeChipPadding).
 	var leafStarts []int
 	var leafCode []bool
+	var breakRunes []int
 	idx := 0
 	for _, ch := range n.kids {
 		if !ch.IsLeaf() {
+			continue
+		}
+		if isHardBreak(ch) {
+			// The break's '\n' rune occupies its slot in the stream with
+			// width 0; wrappedLines splits segments through paragraphSpans.
+			leafStarts = append(leafStarts, idx)
+			leafCode = append(leafCode, false)
+			breakRunes = append(breakRunes, idx)
+			idx++
 			continue
 		}
 		rc := ch.RuneCount()
@@ -524,6 +542,13 @@ func (n *ParagraphNode) paragraphRuneWidths(ctx *RenderCtx) ([]rune, []int) {
 		idx += rc
 	}
 	reserveInlineCodeChipPadding(runes, widths, leafStarts, leafCode)
+	// The break is not a glyph: code-chip boundary padding must never give
+	// its stream slot a width.
+	for _, i := range breakRunes {
+		if i >= 0 && i < len(widths) {
+			widths[i] = 0
+		}
+	}
 	return runes, widths
 }
 
@@ -594,9 +619,13 @@ func (n *ParagraphNode) paragraphRuneOffsets(ctx *RenderCtx) []int {
 
 // wrappedLines computes wrap lines for this paragraph in the given context.
 // Returns a single line containing the full text when SoftWrap is off or
-// no flavor is attached.
+// no flavor is attached. A HardBreakNode ends the current visual line: each
+// segment between breaks wraps on its own, and the break's stream index
+// belongs to neither neighbouring line (line i ends at k, line i+1 starts
+// at k+1).
 func (n *ParagraphNode) wrappedLines(ctx *RenderCtx) []render.WrapLine {
 	runes, widths := n.paragraphRuneWidths(ctx)
+	spans := n.paragraphSpans()
 	wrap := false
 	maxW := 0
 	if ctx != nil {
@@ -605,51 +634,64 @@ func (n *ParagraphNode) wrappedLines(ctx *RenderCtx) []render.WrapLine {
 			wrap = ctx.Flavor.SoftWrap()
 		}
 	}
-	if !wrap {
-		total := 0
-		for _, w := range widths {
-			total += w
+	var breaks []int
+	for _, sp := range spans {
+		if sp.isHardBreak {
+			breaks = append(breaks, sp.start)
 		}
-		return []render.WrapLine{{
-			RuneStart: 0,
-			RuneEnd:   len(runes),
-			Width:     total,
-		}}
 	}
-	return wrapWithBreaks(runes, widths, maxW)
-}
-
-// wrapWithBreaks wraps text whose '\n' runes (hard line breaks, see
-// MarkdownFlavor.HardBreaks) each end a line. A break rune belongs to no line,
-// so nothing paints it.
-func wrapWithBreaks(runes []rune, widths []int, maxW int) []render.WrapLine {
-	if !slices.Contains(runes, '\n') {
+	if len(breaks) == 0 {
+		if !wrap {
+			total := 0
+			for _, w := range widths {
+				total += w
+			}
+			return []render.WrapLine{{
+				RuneStart: 0,
+				RuneEnd:   len(runes),
+				Width:     total,
+			}}
+		}
 		return render.WrapTextWidths(runes, widths, maxW)
 	}
-	var out []render.WrapLine
-	start := 0
-	for i := 0; i <= len(runes); i++ {
-		if i < len(runes) && runes[i] != '\n' {
-			continue
+	var lines []render.WrapLine
+	layoutSegment := func(start, end int) {
+		if start == end {
+			lines = append(lines, render.WrapLine{RuneStart: start, RuneEnd: start})
+			return
 		}
-		for _, l := range render.WrapTextWidths(runes[start:i], widths[start:i], maxW) {
-			l.RuneStart += start
-			l.RuneEnd += start
-			out = append(out, l)
+		if !wrap {
+			total := 0
+			for _, w := range widths[start:end] {
+				total += w
+			}
+			lines = append(lines, render.WrapLine{RuneStart: start, RuneEnd: end, Width: total})
+			return
 		}
-		start = i + 1
+		for _, wl := range render.WrapTextWidths(runes[start:end], widths[start:end], maxW) {
+			wl.RuneStart += start
+			wl.RuneEnd += start
+			lines = append(lines, wl)
+		}
 	}
-	return out
+	segStart := 0
+	for _, k := range breaks {
+		layoutSegment(segStart, k)
+		segStart = k + 1
+	}
+	layoutSegment(segStart, len(runes))
+	return lines
 }
 
 // paragraphSpan records one leaf's slice of the paragraph's rune stream
 // plus, for embed leaves, the renderer's measured size.
 type paragraphSpan struct {
-	node       Node
-	start, end int // cumulative rune offsets in the paragraph stream
-	isEmbed    bool
-	embedW     int
-	embedH     int
+	node        Node
+	start, end  int // cumulative rune offsets in the paragraph stream
+	isEmbed     bool
+	isHardBreak bool // true when this span is a HardBreakNode
+	embedW      int
+	embedH      int
 }
 
 // paragraphSpans flattens the paragraph's leaves into a slice with
@@ -660,6 +702,12 @@ func (n *ParagraphNode) paragraphSpans() []paragraphSpan {
 	cum := 0
 	for _, ch := range n.kids {
 		if !ch.IsLeaf() {
+			continue
+		}
+		if isHardBreak(ch) {
+			s := paragraphSpan{node: ch, start: cum, end: cum + 1, isHardBreak: true}
+			spans = append(spans, s)
+			cum += 1
 			continue
 		}
 		rc := ch.RuneCount()
@@ -1249,7 +1297,8 @@ func (n *ParagraphNode) CloneFresh() Node {
 
 // TextRunNode is the standard text-bearing inline leaf. In rich-text flavors
 // its Attrs carry bold/italic/etc. The plain-text flavor leaves attrs
-// empty.
+// empty. A line end inside a paragraph is a HardBreakNode, never a '\n' in a
+// TextRunNode (a CodeBlockNode's run still holds its newlines).
 //
 // **invariant:** TextRunNode has no children (IsLeaf() == true); its text
 // is the sole string content for the rune range it occupies in the paragraph.

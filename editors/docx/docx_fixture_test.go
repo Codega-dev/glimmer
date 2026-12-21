@@ -253,8 +253,8 @@ func TestDocxFixture_SpecialsAndRevisions(t *testing.T) {
 		text.WriteString(l.Text())
 	}
 	got := text.String()
-	// tab, br-as-space, no-break hyphen, field text; sym + instr dropped.
-	if !strings.Contains(got, "a\tb c‐") {
+	// tab, br-as-hard-break, no-break hyphen, field text; sym + instr dropped.
+	if !strings.Contains(got, "a\tb\nc‐") {
 		t.Errorf("specials: %q", got)
 	}
 	if !strings.Contains(got, "42") || strings.Contains(got, "PAGE") {

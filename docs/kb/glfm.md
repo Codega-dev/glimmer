@@ -58,13 +58,28 @@ What normalization does:
   written without a leading zero, one space between, width first) is an
   image size title: glimmer's image dialog reads and writes it, and any
   other image title is hover text.
+- A hard line break is written as a backslash followed by a newline (`\` at the
+  end of the line), whatever form the source used: two or more trailing spaces
+  become the backslash form. A break with no content after it is dropped, and
+  spaces or tabs leading the line after a break are dropped on save.
+- A line after a hard break that goldmark would read as a new block (ATX
+  heading, bullet or ordered item, blockquote, fence, thematic break, setext
+  underline, or an HTML block of types 1-6) gets one backslash inserted to keep
+  it text: before the `.` or `)` of a `1.` / `1)` ordered marker, otherwise
+  before the line's first character. A line starting with raw inline HTML that
+  would start an HTML block becomes a space instead, because raw bytes are
+  never escaped. The inserted backslash shows as a visible backslash in the
+  editor after the next reload.
+- A heading H1 or H2 whose body holds a hard break is written in setext form
+  (the body, a newline, then `===` or `---`); H3-H6 cannot hold a break, so a
+  break there becomes a space. In a flat list paragraph, continuation lines
+  are indented by the marker's width.
+- Inside a table cell a line break is `<br>`, never a markdown hard break; see
+  [Table cells](#table-cells).
 
 Some normalizations lose information rather than reshaping it, so producers must not
 rely on them:
 
-- **A hard line break becomes a space**, unless the surface sets
-  `MarkdownFlavor.HardBreaks`, which keeps it and writes it as a backslash.
-  Without the switch, use separate paragraphs or a list.
 - **Link reference definitions are inlined.** `[text][ref]` plus a `[ref]: url`
   definition becomes `[text](url)`; the definition block disappears.
 - **A fenced block cannot contain a fence.** The writer always emits three backticks,
@@ -90,8 +105,9 @@ A cell's durable value is its source — the exact bytes between the pipes:
 
 ## Ordered list markers
 
-An ordered list is marked by how many ordered lists are around it: `1.` for
-none, `A.` for one, `i.` for two, and then the cycle starts again.
+An ordered list's marker is chosen by depth — how many ordered lists are
+around it: `1.` at the first level, `A.` at the second and `i.` at the third,
+and then the cycle starts again.
 
 ```markdown
 1. Prepare the vessel
@@ -118,7 +134,8 @@ nothing.
 
 An image whose address starts with `icon:` draws a glyph of the theme's icon
 set, as high as the text: `![Notes](icon:notes)`. It is drawn in the text
-colour. A `color` query draws it in a colour of the theme:
+colour. A `color` query, as in `icon:notes?color=info`, draws it in a colour of
+the theme:
 
 ```markdown
 ![Notes](icon:notes?color=info)

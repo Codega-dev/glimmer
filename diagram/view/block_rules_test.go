@@ -147,7 +147,7 @@ func TestBlockView_RulesOnRandomGrids(t *testing.T) {
 	if v := os.Getenv("ROUTE_SEEDS"); v != "" { // "200-800" tries others
 		fmt.Sscanf(v, "%d-%d", &first, &last)
 	}
-	for seed := first; seed < last; seed++ {
+	for _, seed := range sweepSeeds(first, last) {
 		rng := rand.New(rand.NewSource(seed))
 		d := mermaid.Parse(blockRandom(rng, 3+rng.Intn(12), 2+rng.Intn(14)))
 		if len(d.Raw) > 0 {

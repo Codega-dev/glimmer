@@ -62,6 +62,14 @@ one-shot loader, `SetCommit` returns the text that replaces the trigger word
 key handling (Up/Down step, Enter/Tab commit, Esc closes). Chat's `/` slash
 popup and an `@` mention popup are the same completer with different rows.
 
+In query mode (`SetQuery`), the host supplies rows live as the trigger word
+changes: `check` calls the query function with the current query whenever it
+changes, the host delivers matches through `SetItems`, and those rows are
+shown unfiltered (the menu filter is set to `""`), with the popup closing when
+none are delivered; `SetSupplier` is ignored while a query function is set.
+`SetWordFunc` overrides the set of runes that may follow the trigger in the
+word (nil keeps letters, digits, `-` and `_`; whitespace never belongs).
+
 ## Error line
 
 `SetErrorText(s)` / `ErrorText()` give the menu an error supporting line,

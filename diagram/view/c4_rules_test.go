@@ -98,7 +98,7 @@ func TestC4View_RulesOnRandomRows(t *testing.T) {
 	var total ruleFaults
 	relations, bad := 0, 0
 	start := time.Now()
-	for seed := range int64(200) {
+	for _, seed := range sweepSeeds(0, 200) {
 		rng := rand.New(rand.NewSource(seed))
 		src := c4Random(rng, 3+rng.Intn(12), 2+rng.Intn(14))
 		d := mermaid.Parse(src)

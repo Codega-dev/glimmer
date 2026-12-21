@@ -63,14 +63,30 @@ func (e *Editor) naturalPointForPosition(p Position) render.Point {
 		}
 		wraps := blockLO.Wraps
 		heights, unspaced := e.paragraphLineGeometry(block, blockScale, wraps)
+		lineIdx := -1
+		// An index k followed by a hard break belongs to the line it ends:
+		// that line's RuneEnd is k, while the next line starts at k+1.
 		for i, line := range wraps {
-			if idx >= line.RuneStart && idx <= line.RuneEnd {
-				x := blockLO.Origin.X + offs[idx] - offs[line.RuneStart]
-				if i == 0 {
-					x += bulletW
-				}
-				return render.Point{X: x, Y: blockLO.Origin.Y + lineTextTop(heights, unspaced, i)}
+			if idx == line.RuneEnd {
+				lineIdx = i
+				break
 			}
+		}
+		if lineIdx < 0 {
+			for i, line := range wraps {
+				if idx >= line.RuneStart && idx <= line.RuneEnd {
+					lineIdx = i
+					break
+				}
+			}
+		}
+		if lineIdx >= 0 {
+			line := wraps[lineIdx]
+			x := blockLO.Origin.X + offs[idx] - offs[line.RuneStart]
+			if lineIdx == 0 {
+				x += bulletW
+			}
+			return render.Point{X: x, Y: blockLO.Origin.Y + lineTextTop(heights, unspaced, lineIdx)}
 		}
 		// Past the last wrap line: caret at end of last line.
 		li := len(wraps) - 1
@@ -252,6 +268,8 @@ func blockRuneIndex(block Node, leafID string, leafOffset int) int {
 // positionAtBlockRune is the inverse of blockRuneIndex: it maps a
 // paragraph-stream rune index back to a Position (leaf + intra-leaf
 // offset). A boundary index resolves to the end of the earlier leaf.
+// A HardBreakNode never names a position: index k (the break's slot)
+// resolves to (run before, len), and k+1 to (run after, 0).
 // Clamps past-end indices to the block's last leaf.
 func positionAtBlockRune(block Node, idx int) Position {
 	if idx < 0 {
@@ -263,10 +281,21 @@ func positionAtBlockRune(block Node, idx int) Position {
 		if !ch.IsLeaf() {
 			continue
 		}
+		if isHardBreak(ch) {
+			if idx <= cum && lastLeaf != nil {
+				return Position{NodeID: lastLeaf.NodeID(), Offset: lastLeaf.RuneCount()}
+			}
+			cum++
+			continue
+		}
 		rc := ch.RuneCount()
 		lastLeaf = ch
 		if idx <= cum+rc {
-			return Position{NodeID: ch.NodeID(), Offset: idx - cum}
+			off := idx - cum
+			if off < 0 {
+				off = 0
+			}
+			return Position{NodeID: ch.NodeID(), Offset: off}
 		}
 		cum += rc
 	}
@@ -341,8 +370,13 @@ func blockHasLeafChild(n Node) bool {
 
 // caretFromPoint maps a bounds-local pixel position to a caret Position.
 // Wrap-aware: finds the block by Y, then the wrap line by Y-within-block,
-// then the offset by X-within-line.
+// then the offset by X-within-line. The result is normalized so it never
+// names a HardBreakNode.
 func (e *Editor) caretFromPoint(local render.Point) Position {
+	return normalizePosition(e.Doc, e.caretFromPointUnnormalized(local))
+}
+
+func (e *Editor) caretFromPointUnnormalized(local render.Point) Position {
 	// Translate viewport-local Y back into natural-document Y. Mouse
 	// coords are viewport-relative; layoutCache origins are natural.
 	local.Y += e.offsetY
@@ -528,9 +562,10 @@ func visualOffsetToRune(runes []rune, px int, scale float64) int {
 }
 
 // lineBoundary maps a Home (toEnd=false) / End (toEnd=true) press to the
-// start / end of the visual line the caret sits on. Soft-wrap aware: a
-// wrapped paragraph's Home/End land on the current wrap line, not the whole
-// block. Falls back to the leaf's bounds when no layout cache is available.
+// start / end of the visual line the caret sits on. Soft-wrap and hard-break
+// aware: a wrapped or broken paragraph's Home/End land on the current visual
+// line, not the whole block. Falls back to the leaf's bounds when no layout
+// cache is available.
 func (e *Editor) lineBoundary(p Position, toEnd bool) Position {
 	leaf := FindNode(e.Doc, p.NodeID)
 	block := BlockOf(e.Doc, p.NodeID)
@@ -545,21 +580,42 @@ func (e *Editor) lineBoundary(p Position, toEnd bool) Position {
 		}
 		return Position{NodeID: p.NodeID, Offset: 0}
 	}
-	// Single leaf per paragraph (the editor's caret model): the leaf's rune
-	// offsets are the paragraph's, so p.Offset indexes Wraps directly. The
-	// caret on a wrap boundary belongs to the line it starts; a caret parked
-	// past the last line's end falls through to that last line.
+	// A paragraph holds one visual line per run, so the caret's leaf-local
+	// offset is not the paragraph-stream index the wrap lines are cut at;
+	// blockRuneIndex is the translation.
+	idx := blockRuneIndex(block, p.NodeID, p.Offset)
+	if idx < 0 {
+		return p
+	}
 	line := lo.Wraps[len(lo.Wraps)-1]
-	for _, wl := range lo.Wraps {
-		if p.Offset >= wl.RuneStart && p.Offset < wl.RuneEnd {
+	for i, wl := range lo.Wraps {
+		if idx >= wl.RuneStart && idx <= wl.RuneEnd {
 			line = wl
+			// An index that ends line i and starts line i+1 — the shared
+			// boundary of a mid-word soft wrap — belongs to line i+1, where
+			// the caret is painted. A hard break's index ends its line but
+			// starts nothing (the next line begins after it), so End stops
+			// at that line's end instead of jumping to the paragraph's last
+			// line.
+			if i+1 < len(lo.Wraps) && idx == wl.RuneEnd && lo.Wraps[i+1].RuneStart == idx {
+				line = lo.Wraps[i+1]
+			}
 			break
 		}
 	}
+	// Map the boundary back through the run structure: Home/End must move the
+	// caret inside the run it is already on, not onto a neighbour's offset.
+	return clampToLeaf(leaf, positionAtBlockRune(block, toEndBoundary(line, toEnd)))
+}
+
+// toEndBoundary returns the paragraph-stream index of the boundary End or
+// Home moves to on a visual line: RuneEnd for End (the caret stops just
+// before a line's end), RuneStart for Home.
+func toEndBoundary(line render.WrapLine, toEnd bool) int {
 	if toEnd {
-		return clampToLeaf(leaf, Position{NodeID: p.NodeID, Offset: line.RuneEnd})
+		return line.RuneEnd
 	}
-	return clampToLeaf(leaf, Position{NodeID: p.NodeID, Offset: line.RuneStart})
+	return line.RuneStart
 }
 
 // clampToLeaf keeps an offset inside the leaf it names. Line boundaries come
@@ -725,6 +781,9 @@ func (e *Editor) movePositionVertical(p Position, dir int) Position {
 		// column offset as best we can.
 		return e.verticalByLeafOrder(p, dir)
 	}
+	if np, moved := e.verticalByVisualLine(p, dir, cur); moved {
+		return np
+	}
 	curY := curLO.Origin.Y
 	// Geometric vertical move: find the nearest leaf whose row sits above
 	// (dir<0) or below (dir>0) the caret's row, then re-resolve the caret
@@ -761,6 +820,80 @@ func (e *Editor) movePositionVertical(p Position, dir int) Position {
 		return p
 	}
 	return np
+}
+
+// verticalByVisualLine steps the caret between the visual lines of the
+// paragraph it sits in, so Up/Down move one painted row at a time inside a
+// wrapped paragraph. The geometric search in movePositionVertical compares
+// leaf origins, but every line of a paragraph shares one origin: from a
+// middle line it jumped to the next block, and a lone wrapped paragraph had
+// no block below to jump to, so Down did not move at all.
+//
+// The target line's rune nearest the caret's current X wins — the same
+// nearest-rune mapping caretFromPoint uses — so each press keeps the caret's
+// column (there is no remembered goal column: every press measures the
+// caret's current X) and, because the keymap routes Shift+Arrow through the
+// same function, a selection extends by visual line too.
+//
+// It reports false when the move would leave the paragraph — Up from the
+// first line, Down from the last — or when the block is not a paragraph or
+// carries no multi-line wrap geometry, so the caller's geometric search
+// stays today's behavior everywhere else.
+func (e *Editor) verticalByVisualLine(p Position, dir int, cur render.Point) (Position, bool) {
+	para, isPara := BlockOf(e.Doc, p.NodeID).(*ParagraphNode)
+	if !isPara {
+		return p, false
+	}
+	blockLO, ok := e.layoutCache[para.NodeID()]
+	if !ok || len(blockLO.Wraps) <= 1 {
+		return p, false
+	}
+	idx := blockRuneIndex(para, p.NodeID, p.Offset)
+	if idx < 0 {
+		return p, false
+	}
+	wraps := blockLO.Wraps
+	lineIdx := -1
+	for i, line := range wraps {
+		if idx >= line.RuneStart && idx <= line.RuneEnd {
+			lineIdx = i
+			// An index that ends line i and starts line i+1 — the shared
+			// boundary of a mid-word soft wrap — belongs to line i+1,
+			// where the caret is painted. A hard break's index ends its
+			// line but starts nothing (the next line begins after it),
+			// so it stays behind.
+			if i+1 < len(wraps) && idx == line.RuneEnd && wraps[i+1].RuneStart == idx {
+				lineIdx = i + 1
+			}
+			break
+		}
+	}
+	target := lineIdx + dir
+	if lineIdx < 0 || target < 0 || target >= len(wraps) {
+		return p, false
+	}
+	offs := blockLO.RuneOffsets
+	if len(offs) == 0 {
+		return p, false
+	}
+	// cur.X is the caret's painted X; offsets space measures X from the
+	// block's text start and is cumulative over the whole paragraph. Peel
+	// off what line 0's painting adds ahead of the text (the bullet
+	// prefix), then rebase on the target line's start so the distance
+	// from the caret's column carries over to the line being moved to.
+	targetX := cur.X - blockLO.Origin.X
+	if lineIdx == 0 {
+		targetX -= e.blockBulletPrefixWidth(para, e.blockRenderScale(para))
+	}
+	tgt := wraps[target]
+	if tgt.RuneStart < len(offs) {
+		targetX += offs[tgt.RuneStart]
+	}
+	np := positionAtBlockRune(para, nearestRuneByOffset(offs, tgt.RuneStart, tgt.RuneEnd, targetX))
+	if np.IsZero() {
+		return p, false
+	}
+	return np, true
 }
 
 // verticalByLeafOrder is the no-layout fallback for movePositionVertical:

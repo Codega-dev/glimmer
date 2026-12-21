@@ -185,12 +185,21 @@ func (w *docxWalker) startInline(e xml.StartElement) {
 				}
 			}
 		}
-	case "br", "cr":
-		// The tree has no break position: a break is a space, matching
-		// the markdown front-end's collapse (pinned normalization).
-		if w.run != nil {
-			w.run.text += " "
+	case "br":
+		// Only a textWrapping break — the default when w:type is absent;
+		// any w:clear value is ignored — has a line position. Page and
+		// column breaks stay a space, matching the markdown front-end's
+		// collapse (pinned normalization).
+		if typ, ok := xmlAttr(e, "type"); ok && !strings.EqualFold(typ, "textWrapping") {
+			if w.run != nil {
+				w.run.text += " "
+			}
+			break
 		}
+		w.splitRunAtBreak()
+	case "cr":
+		// A carriage return is a line break with no type.
+		w.splitRunAtBreak()
 	case "tab":
 		if w.run != nil {
 			w.run.text += "\t"
@@ -202,6 +211,35 @@ func (w *docxWalker) startInline(e xml.StartElement) {
 	case "sym":
 		// Symbol-font glyphs have no portable spelling: dropped.
 	}
+}
+
+// splitRunAtBreak ends the open run at a line break: the text before it
+// stays one run, the break run carries the run's suggestion stamps and
+// comment marks, and the text after continues in a run with the same
+// properties. A break outside an open, visible run is ignored, and a
+// vanished run drops its break with it (the run never reaches the tree).
+func (w *docxWalker) splitRunAtBreak() {
+	if w.run == nil || w.runSkip || w.topPara() == nil ||
+		w.sectDepth > 0 || w.pictDepth > 0 {
+		return
+	}
+	cur := w.run
+	p := w.topPara()
+	if cur.text != "" || cur.imageURL != "" {
+		p.runs = append(p.runs, *cur)
+	}
+	p.runs = append(p.runs, docxRun{
+		brk:       true,
+		suggest:   cur.suggest,
+		suggestBy: cur.suggestBy,
+		suggestAt: cur.suggestAt,
+		comments:  cur.comments,
+	})
+	next := *cur
+	next.text = ""
+	next.imageURL = ""
+	next.imageAlt = ""
+	w.run = &next
 }
 
 // startDrawing tracks drawing state: the blip reference and its alt text.

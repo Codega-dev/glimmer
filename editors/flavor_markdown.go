@@ -58,12 +58,6 @@ type MarkdownFlavor struct {
 	// matter. GlimmerDocFlavor and DocxFlavor inherit the switch by embedding.
 	FrontMatter bool
 
-	// HardBreaks, when true, reads a markdown hard line break (a backslash or
-	// two spaces at the end of a line) as a break in the paragraph, drawn as
-	// one and written back as a backslash. Off by default: a break becomes a
-	// space, as it always has.
-	HardBreaks bool
-
 	// IconLookup, when non-nil, lets the unknown-icon rule see the host's icon
 	// sets: an image whose address it calls an icon address that no set knows
 	// is an error, with up to three nearest names as fixes. Nil, the default,
@@ -304,6 +298,18 @@ func (MarkdownFlavor) Commands() []Command {
 // return false when the caret isn't in an indentable list item, so the key
 // falls through to default focus traversal outside lists rather than trapping
 // it in the editor.
+//
+// Shift+Enter inserts a hard break inside the current block. It refuses to
+// insert a break in H3-H6 headings (only setext H1/H2 can hold one) and on
+// atomic block embeds, where it declines so the key can reach the host. Only
+// Shift+Enter is bound — Ctrl+Enter, Alt+Enter and Ctrl+Shift+Enter stay
+// unbound. GlimmerDocFlavor, DocxFlavor and the read-only chat message body
+// (quietMarkdown) embed MarkdownFlavor and inherit this binding.
+//
+// Enter at the start of the line after a hard break drops the break and
+// splits the paragraph instead: the writer who hits Shift+Enter then Enter
+// wants a new paragraph, not a break with a trailing remainder. Everywhere
+// else Enter declines here and runs the editor's default binding.
 func (MarkdownFlavor) Keymap() Keymap {
 	return Keymap{
 		{Key: core.KeyBackspace, Run: (*Editor).revertArmedShortcut},
@@ -317,6 +323,8 @@ func (MarkdownFlavor) Keymap() Keymap {
 		// the Mac-keys Epic (not yet filed), which lands a Ctrl-or-Cmd
 		// modifier; this binding stays Ctrl-only until then.
 		{Key: core.KeyK, Mods: core.ModCtrl, Run: func(e *Editor) bool { e.OpenLinkDialog(); return true }},
+		{Key: core.KeyEnter, Mods: core.ModShift, Run: (*Editor).insertHardBreak},
+		{Key: core.KeyEnter, Run: (*Editor).enterAfterHardBreak},
 		{Key: core.KeyTab, Run: (*Editor).indentListItemAtCaret},
 		{Key: core.KeyTab, Mods: core.ModShift, Run: (*Editor).outdentListItemAtCaret},
 	}

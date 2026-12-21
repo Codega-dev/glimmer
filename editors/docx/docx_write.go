@@ -738,6 +738,17 @@ func (w *docxWriter) runsOfParagraph(block editors.Node) []docxRun {
 			}
 			continue
 		}
+		if hb, ok := leaf.(*editors.HardBreakNode); ok {
+			// Word shows a hard break as its own <w:br/> run. The break
+			// never carries a link: it sits between the two runs'
+			// hyperlink elements, and the reader gives the text runs back
+			// linked and the break unlinked.
+			br := docxRun{brk: true}
+			readSuggest(hb, &br)
+			br.comments = w.commentMarks[hb.NodeID()]
+			out = append(out, br)
+			continue
+		}
 		if leaf.Text() == "" {
 			continue
 		}
@@ -914,8 +925,13 @@ func (w *docxWriter) emitRun(b *strings.Builder, r docxRun) {
 		return
 	}
 	// A brk run has no text, so it must emit before the empty-text return.
+	// Revision tags wrap it like suggested text does; a break with no
+	// suggestion (every cell break) writes bare, so nothing changes there.
 	if r.brk {
+		open, close := revisionTags(r)
+		b.WriteString(open)
 		b.WriteString(`<w:r><w:br/></w:r>`)
+		b.WriteString(close)
 		return
 	}
 	if r.text == "" {

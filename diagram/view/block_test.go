@@ -108,8 +108,8 @@ func TestBlockView_Corpora(t *testing.T) {
 				}
 			}
 			shown += len(d.Graph.Groups)
+			f := figureOf(t, d, nil)
 			for _, maxW := range []int{1200, 240} {
-				f := figureOf(t, d, nil)
 				sz, ink := settle(f, maxW)
 				if sz.W < 0 || sz.H < 0 || sz.W > maxW {
 					t.Errorf("%s at %d: measured %+v", name, maxW, sz)
