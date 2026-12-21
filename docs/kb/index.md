@@ -66,15 +66,15 @@ This knowledge base is organized in three tiers. If you're new, read them in ord
   patterns (subtree swap vs. content-driven fit).
 - **[Rendering](rendering.md)** — the anti-aliased drawing layer beneath the theme.
 - **[Printing](printing.md)** — pagination, PDF output, and how to print markdown
-  documents as one branded PDF: the book, its brand, callouts, the fallback font, and
-  what splits across sheets.
+  documents as one branded PDF: the book, its brand, callouts and their labels, the
+  fallback font, what splits across sheets, and what PDFs lack.
 - **[GPU textures](gpu-textures.md)** — managed vs unmanaged ebiten images,
   the unmanaged-render-target rule, and the texture budget.
 - **[Files & catalog](glimmer-files-and-catalog.md)** — the widget catalog/registry
   and the on-disk widget format.
 - **[GLFM](glfm.md)** — the document text format every surface reads and writes:
-  the canonical writer, list markers by depth, coloured icons, fence embeds, and the
-  shape of search results.
+  the canonical writer, ordered list markers by depth, icons and their colour queries,
+  fence embeds, and the shape of search results.
 - **[Diagrams](diagrams/index.md)** — the format-neutral diagram model, the
   source map that makes writing lossless, and the codec contract.
 - **[Navigation](navigation.md)** — every widget's URL: the grammar, the

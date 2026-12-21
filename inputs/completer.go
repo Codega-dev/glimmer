@@ -42,6 +42,11 @@ type Completer struct {
 	supplier func()
 	fetched  bool // supplier's one-shot latch per trigger
 
+	queryFn   func(string)
+	wordFunc  func(rune) bool
+	lastQuery string
+	queried   bool
+
 	menu *Menu
 }
 
@@ -63,7 +68,32 @@ func (c *Completer) SetItems(items []CompletionItem) {
 // SetSupplier installs the one-shot loader called when the trigger is active
 // but no items are set yet: fetch (off the UI goroutine) and deliver through
 // SetItems on the UI goroutine. Nil means no completion without items.
+// SetSupplier is ignored while a query function is set via SetQuery.
 func (c *Completer) SetSupplier(fn func()) { c.supplier = fn }
+
+// SetQuery installs a live-query function. While fn is non-nil, check calls
+// fn(query) each time the trigger word's query changes (not again for the same
+// query); the host delivers matching rows through SetItems on the UI goroutine,
+// as with the supplier. In query mode the rows are shown as given: check sets
+// the menu filter to "" instead of the query, and closes the popup when there
+// are no rows. When the trigger word goes away, check closes the popup and does
+// not call fn. SetQuery(nil) restores local filtering.
+//
+// **invariant:** in query mode the popup shows exactly the rows last delivered.
+func (c *Completer) SetQuery(fn func(query string)) {
+	c.queryFn = fn
+	c.lastQuery = ""
+	c.queried = false
+	c.check()
+}
+
+// SetWordFunc sets the predicate deciding which runes may follow the trigger in
+// the word. Nil (the default) keeps letters, digits, '-' and '_'. Whitespace
+// never belongs to the word whatever fn says.
+func (c *Completer) SetWordFunc(fn func(rune) bool) {
+	c.wordFunc = fn
+	c.check()
+}
 
 // SetCommit sets the function returning the text that replaces the trigger
 // word for a picked item. Nil restores the default, string(trigger)+Name+" ".
@@ -109,7 +139,8 @@ func (c *Completer) HandleKey(ev *core.KeyEvent) bool {
 // triggerWord splits a trailing trigger word off text: prefix is everything
 // before the trigger, query the word after it. Only a trigger that starts the
 // text or follows whitespace counts — "a/b" is a path, not a command. The
-// word is letters, digits, '-' and '_'.
+// word runes are decided by the word function (default: letters, digits, '-'
+// and '_'); whitespace never belongs to the word.
 func (c *Completer) triggerWord(text string) (prefix, query string, ok bool) {
 	i := strings.LastIndex(text, string(c.trigger))
 	if i < 0 {
@@ -122,8 +153,17 @@ func (c *Completer) triggerWord(text string) (prefix, query string, ok bool) {
 	}
 	word := text[i+utf8.RuneLen(c.trigger):]
 	for _, r := range word {
-		if r != '-' && r != '_' && !unicode.IsLetter(r) && !unicode.IsDigit(r) {
+		if unicode.IsSpace(r) {
 			return "", "", false
+		}
+		if c.wordFunc != nil {
+			if !c.wordFunc(r) {
+				return "", "", false
+			}
+		} else {
+			if r != '-' && r != '_' && !unicode.IsLetter(r) && !unicode.IsDigit(r) {
+				return "", "", false
+			}
 		}
 	}
 	return text[:i], word, true
@@ -136,7 +176,30 @@ func (c *Completer) check() {
 	_, query, ok := c.triggerWord(c.input.Text())
 	if !ok {
 		c.fetched = false
+		c.lastQuery = ""
+		c.queried = false
 		c.Hide()
+		return
+	}
+	if c.queryFn != nil {
+		if !c.queried || c.lastQuery != query {
+			c.lastQuery = query
+			c.queried = true
+			c.queryFn(query)
+		}
+		if len(c.items) == 0 {
+			c.Hide()
+			return
+		}
+		c.menu.SetItems(c.menuItems())
+		c.menu.SetFilter("")
+		if c.menu.MatchCount() == 0 {
+			c.Hide()
+			return
+		}
+		if !c.menu.IsOpen() {
+			c.menu.ShowAnchored(c.input)
+		}
 		return
 	}
 	if len(c.items) == 0 {
