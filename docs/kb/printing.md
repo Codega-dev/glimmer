@@ -263,7 +263,7 @@ func printManual(w io.Writer, src string, logo, mark image.Image) error {
 		Brand: book.Brand{
 			Name:         "Harbour Ferry",
 			LegalName:    "Harbour Ferry Company Ltd",
-			Website:      "www.harbourferry.example",
+			Website:      "www.harbourferry.example", // printed as written
 			Confidential: "Confidential. For crew only.",
 			Logo:         logo,
 			Mark:         mark,
