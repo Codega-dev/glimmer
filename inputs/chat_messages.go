@@ -168,7 +168,7 @@ func (c *Chat) Messages() []ChatMessage {
 // tool approvals resolve denied (their rows are gone too) and retry
 // history resets.
 func (c *Chat) Clear() {
-	c.completer.Hide()
+	c.hideCompleters()
 	if c.turn != nil {
 		c.turn.cancel()
 		c.turn = nil
@@ -185,6 +185,14 @@ func (c *Chat) Clear() {
 	c.sentIdx = -1
 	c.lastSub = nil
 	c.refreshTrailing()
+}
+
+// hideCompleters closes the slash popup and every added one.
+func (c *Chat) hideCompleters() {
+	c.completer.Hide()
+	for _, added := range c.completers {
+		added.Hide()
+	}
 }
 
 // SetBusy toggles the busy state: while busy submissions are ignored and the
@@ -344,7 +352,7 @@ func (c *Chat) trySend() {
 			c.sent = append([]string(nil), c.sent[len(c.sent)-sentHistoryCap:]...)
 		}
 		c.sentIdx = -1
-		c.completer.Hide()
+		c.hideCompleters()
 		c.input.SetText("")
 		c.ClearAttachments()
 		c.runChatActionLocally(text, atts)
@@ -360,7 +368,7 @@ func (c *Chat) trySend() {
 		}
 	}
 	c.sentIdx = -1
-	c.completer.Hide()
+	c.hideCompleters()
 	c.input.SetText("")
 	c.ClearAttachments()
 	sub := ChatSubmission{Text: text, Attachments: atts, Context: c.snapshotContext()}
