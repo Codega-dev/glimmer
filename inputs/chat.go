@@ -333,6 +333,9 @@ type Chat struct {
 	// completeMenu is its anchored popup.
 	completer    *Completer
 	completeMenu *Menu // the completer's popup, kept for tests and shots
+	// completers are the host's other trigger popups on the composer input
+	// (AddCompleter), in the order added.
+	completers []*Completer
 	// actionsReg, when non-nil, supplies local slash actions (SetActions).
 	// Popup rows and send handling resolve from the chat widget itself, so
 	// a chat inside a sealed scope sees only that scope's actions.
