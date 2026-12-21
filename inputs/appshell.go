@@ -434,10 +434,13 @@ func (s *AppShell) layoutDrawerWidget() {
 	if s.Nav == ShellDrawer {
 		if s.drawer.Open {
 			// The panel opens under the bar, so the hamburger stays reachable
-			// to close it. The side and foot insets keep the modal drawer's
-			// cast shadow inside the shell's bounds.
+			// to close it; a shell too short for the destinations there raises
+			// the panel over the bar rather than spill them out of it (a pick
+			// still closes it). The side and foot insets keep the modal
+			// drawer's cast shadow inside the shell's bounds.
 			m := theme.Active().Tokens.Space(1)
-			top := s.barRect.Bottom()
+			need := s.group.Measure(render.Constraints{MaxW: s.drawer.Size}).H
+			top := max(b.Y+m, min(s.barRect.Bottom(), b.Bottom()-m-need))
 			s.drawer.Layout(render.Rect{X: b.X + m, Y: top, W: s.drawer.Size, H: max(0, b.Bottom()-m-top)})
 		} else {
 			s.drawer.Layout(render.Rect{})

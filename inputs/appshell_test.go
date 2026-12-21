@@ -11,6 +11,7 @@ import (
 	"github.com/ricochet2200/glimmer/layout"
 	"github.com/ricochet2200/glimmer/nav"
 	"github.com/ricochet2200/glimmer/render"
+	"github.com/ricochet2200/glimmer/theme"
 )
 
 // allShellNavs is the six chrome values in declaration order.
@@ -569,6 +570,21 @@ func TestAppShellDrawerCanBeClosed(t *testing.T) {
 		}
 		if sh.Active() != i {
 			t.Errorf("Active() = %d, want %d", sh.Active(), i)
+		}
+	}
+}
+
+// TestAppShellDrawerShortShellKeepsDestinations: a Drawer shell too short to
+// open its panel under the bar raises it, keeping every destination inside the
+// shell.
+func TestAppShellDrawerShortShellKeepsDestinations(t *testing.T) {
+	sh := newThreePageShell(t, inputs.ShellDrawer)
+	grp := core.FindByID(sh, "shell-nav").(*inputs.ButtonGroup)
+	h := grp.Measure(render.Constraints{}).H + theme.Active().Tokens.Space(2)
+	sh.Layout(render.Rect{W: 360, H: h})
+	for i := 0; i < sh.PageCount(); i++ {
+		if d := sh.DestinationBounds(i); d.Y < 0 || d.Bottom() > h {
+			t.Errorf("destination %d %v leaves the %dpx shell", i, d, h)
 		}
 	}
 }
