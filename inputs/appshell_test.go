@@ -558,3 +558,93 @@ func isWithinID(w core.Widget, id string) bool {
 	}
 	return false
 }
+
+// TestAppShellChromeFitsMeasuredSize: under every Nav, with the areas empty (the
+// default) or filled, a shell laid out at its own measured size keeps every
+// area, destination and the hamburger inside its bounds and clear of each
+// other, gives each area at least its natural width, and leaves the page its
+// natural height.
+func TestAppShellChromeFitsMeasuredSize(t *testing.T) {
+	for _, v := range allShellNavs {
+		for _, filled := range []bool{false, true} {
+			name := v.String() + "/empty"
+			if filled {
+				name = v.String() + "/filled"
+			}
+			t.Run(name, func(t *testing.T) {
+				sh := inputs.NewAppShell("shell")
+				sh.AddPage("Home", "home", shellPage("p0", "Home"))
+				sh.AddPage("Inbox", "inbox", shellPage("p1", "Inbox"))
+				sh.AddPage("Settings", "settings", shellPage("p2", "Settings"))
+				areas := []*inputs.Container{sh.Brand(), sh.Header(), sh.Actions()}
+				if filled {
+					sh.Brand().AddChild(inputs.NewLabel("brand-lbl", "glimmer"))
+					sh.Header().AddChild(inputs.NewLabel("header-lbl", "Workspace"))
+					sh.Actions().AddChild(inputs.NewButton("act-btn", "Sign in"))
+				}
+				sh.SetNav(v)
+				if v == inputs.ShellDrawer {
+					sh.ToggleDrawer()
+				}
+				sz := sh.Measure(render.Constraints{})
+				sh.Layout(render.Rect{W: sz.W, H: sz.H})
+
+				inside := func(what string, r render.Rect) {
+					if r.X < 0 || r.Y < 0 || r.Right() > sz.W || r.Bottom() > sz.H {
+						t.Errorf("%s %v leaves the shell %dx%d", what, r, sz.W, sz.H)
+					}
+				}
+				apart := func(a, b render.Rect) bool {
+					return a.IsEmpty() || b.IsEmpty() ||
+						a.Right() <= b.X || b.Right() <= a.X || a.Bottom() <= b.Y || b.Bottom() <= a.Y
+				}
+				page := sh.PageAt(0)
+				var chrome []render.Rect
+				for i := 0; i < sh.PageCount(); i++ {
+					d := sh.DestinationBounds(i)
+					if d.IsEmpty() {
+						t.Fatalf("destination %d has no bounds", i)
+					}
+					inside("destination", d)
+					// The open drawer overlays the bar and page.
+					if v != inputs.ShellDrawer {
+						chrome = append(chrome, d)
+					}
+				}
+				if v == inputs.ShellDrawer {
+					mb := core.FindByID(sh, "shell-menu").Bounds()
+					inside("hamburger", mb)
+					chrome = append(chrome, mb)
+				}
+				for _, a := range areas {
+					b := a.Bounds()
+					natural := a.Measure(render.Constraints{})
+					if !filled {
+						if !b.IsEmpty() {
+							t.Errorf("empty area %s takes space: %v", a.ID(), b)
+						}
+						continue
+					}
+					if b.W < natural.W || b.H < natural.H {
+						t.Errorf("area %s squeezed: %v, natural %v", a.ID(), b, natural)
+					}
+					inside(a.ID(), b)
+					chrome = append(chrome, b)
+				}
+				for i := range chrome {
+					if !apart(chrome[i], page.Bounds()) {
+						t.Errorf("chrome %v overlaps the page %v", chrome[i], page.Bounds())
+					}
+					for j := i + 1; j < len(chrome); j++ {
+						if !apart(chrome[i], chrome[j]) {
+							t.Errorf("chrome %v overlaps %v", chrome[i], chrome[j])
+						}
+					}
+				}
+				if want := page.Measure(render.Constraints{}).H; page.Bounds().H < want {
+					t.Errorf("page height %d, want at least %d", page.Bounds().H, want)
+				}
+			})
+		}
+	}
+}

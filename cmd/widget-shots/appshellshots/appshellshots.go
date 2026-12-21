@@ -134,7 +134,7 @@ func shotSearchHeader() Shot {
 	return Shot{
 		Name: "appshell-search-header", W: canvasW, H: canvasH,
 		Desc:   "Nav=Search Header: the brand, header and actions form the search bar; the pages switch underneath it.",
-		Expect: "A bar reading 'glimmer', 'Workspace' and the bell; the destination strip under it; the Home page below.",
+		Expect: "A bar reading 'glimmer', 'Workspace' and the bell; the Home / Inbox / Settings switcher centred under it; the Home page below.",
 		Make:   func() *inputs.AppShell { return appShellBase("appshell-search-header", inputs.ShellSearchHeader) },
 	}
 }

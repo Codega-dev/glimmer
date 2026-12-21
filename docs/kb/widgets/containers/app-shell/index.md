@@ -62,7 +62,8 @@ header and actions in a bar over the content.
 
 ### Search Header
 
-Brand, header and actions in the search bar; pages switch underneath it.
+Brand, header and actions in the search bar; pages switch underneath it, from a
+switcher centred below the bar.
 
 ![Search Header](search-header.assets/base.png)
 
