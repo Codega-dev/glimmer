@@ -121,51 +121,6 @@ func NewAppShell(id string) *AppShell {
 	return s
 }
 
-// Build declares the shell's fixed parts: the three area containers, the page
-// stack, the destination group, the drawer and the hamburger. Idempotent, and
-// called by the constructor; a designed subclass may call it again.
-func (s *AppShell) Build() {
-	if s.brand == nil {
-		s.brand = shellArea(s.ID() + "-brand")
-		s.brand.SetParent(s)
-	}
-	if s.header == nil {
-		s.header = shellArea(s.ID() + "-header")
-		s.header.SetParent(s)
-	}
-	if s.actions == nil {
-		s.actions = shellArea(s.ID() + "-actions")
-		s.actions.SetParent(s)
-	}
-	if s.stack == nil {
-		s.stack = NewStackedWidget(s.ID() + "-pages")
-		s.stack.SetParent(s)
-		s.stack.SubscribePageChanged(s.onStackPageChanged)
-	}
-	if s.group == nil {
-		s.group = NewButtonGroup(s.ID()+"-nav", theme.ButtonNav)
-		s.group.SetParent(s)
-		s.group.SubscribeChanged(func(i int) {
-			if p := s.pageOfEntry(i); p >= 0 {
-				s.Select(p)
-			}
-		})
-	}
-	if s.drawer == nil {
-		s.drawer = NewDrawer(s.ID() + "-drawer")
-		s.drawer.SetVariant(DrawerPermanent)
-		s.drawer.SetParent(s)
-	}
-	if s.menuBtn == nil {
-		s.menuBtn = NewButton(s.ID()+"-menu", "")
-		s.menuBtn.SetVariant(theme.ButtonIcon)
-		s.menuBtn.SetStartIcon(theme.IconMenu)
-		s.menuBtn.SetTooltip("Open navigation")
-		s.menuBtn.SubscribeClicked(s.ToggleDrawer)
-		s.menuBtn.SetParent(s)
-	}
-}
-
 // shellArea builds one empty area: a chrome-free container that arranges what
 // a host adds horizontally.
 func shellArea(id string) *Container {
