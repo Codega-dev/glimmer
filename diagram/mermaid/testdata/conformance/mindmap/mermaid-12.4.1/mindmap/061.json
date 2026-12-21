@@ -1,0 +1,82 @@
+{
+ "ok": true,
+ "type": "mindmap",
+ "root": {
+  "id": "root",
+  "descr": "MindMap",
+  "type": 3,
+  "icon": "mdi:fire",
+  "class": null,
+  "level": 0,
+  "children": [
+   {
+    "id": "square",
+    "descr": "I am a square",
+    "type": 2,
+    "icon": "mdi:fire",
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "rounded",
+    "descr": "I am a rounded square",
+    "type": 1,
+    "icon": "mdi:fire",
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "circle",
+    "descr": "I am a circle",
+    "type": 3,
+    "icon": "mdi:fire",
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "bang",
+    "descr": "I am a bang",
+    "type": 5,
+    "icon": "mdi:fire",
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "cloud",
+    "descr": "I am a cloud",
+    "type": 4,
+    "icon": "mdi:fire",
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "hex",
+    "descr": "I am a hexagon",
+    "type": 6,
+    "icon": "mdi:fire",
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "I am the default shape",
+    "descr": "I am the default shape",
+    "type": 0,
+    "icon": "mdi:fire",
+    "class": null,
+    "level": 2,
+    "children": []
+   }
+  ]
+ },
+ "config": {
+  "colorBy": "branch",
+  "padding": 10,
+  "maxNodeWidth": 200
+ }
+}

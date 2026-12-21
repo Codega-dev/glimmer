@@ -1,0 +1,475 @@
+{
+ "ok": true,
+ "type": "architecture",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "groups": [
+  {
+   "id": "sub1",
+   "icon": "cloud",
+   "title": "Subscription A",
+   "in": null
+  },
+  {
+   "id": "vnet1",
+   "icon": "cloud",
+   "title": "VNet A",
+   "in": "sub1"
+  },
+  {
+   "id": "sub2",
+   "icon": "cloud",
+   "title": "Subscription B",
+   "in": null
+  },
+  {
+   "id": "shared",
+   "icon": "cloud",
+   "title": "Shared",
+   "in": "sub2"
+  },
+  {
+   "id": "env",
+   "icon": "cloud",
+   "title": "Environment",
+   "in": "sub2"
+  },
+  {
+   "id": "vnet",
+   "icon": "cloud",
+   "title": "VNet",
+   "in": "env"
+  },
+  {
+   "id": "snet1",
+   "icon": "cloud",
+   "title": "App Subnet",
+   "in": "vnet"
+  },
+  {
+   "id": "snet2",
+   "icon": "cloud",
+   "title": "PE Subnet",
+   "in": "vnet"
+  }
+ ],
+ "services": [
+  {
+   "id": "vm1",
+   "icon": "server",
+   "iconText": null,
+   "title": "VM",
+   "in": "vnet1"
+  },
+  {
+   "id": "reg",
+   "icon": "database",
+   "iconText": null,
+   "title": "Registry",
+   "in": "shared"
+  },
+  {
+   "id": "nsg",
+   "icon": "server",
+   "iconText": null,
+   "title": "NSG",
+   "in": "snet1"
+  },
+  {
+   "id": "asp",
+   "icon": "server",
+   "iconText": null,
+   "title": "App Plan",
+   "in": "snet1"
+  },
+  {
+   "id": "web",
+   "icon": "server",
+   "iconText": null,
+   "title": "Web App",
+   "in": "snet1"
+  },
+  {
+   "id": "pe1",
+   "icon": "server",
+   "iconText": null,
+   "title": "PE Blob",
+   "in": "snet2"
+  },
+  {
+   "id": "pe2",
+   "icon": "server",
+   "iconText": null,
+   "title": "PE Bus",
+   "in": "snet2"
+  },
+  {
+   "id": "storage",
+   "icon": "disk",
+   "iconText": null,
+   "title": "Storage",
+   "in": "env"
+  },
+  {
+   "id": "container",
+   "icon": "disk",
+   "iconText": null,
+   "title": "Container",
+   "in": "env"
+  },
+  {
+   "id": "bus",
+   "icon": "server",
+   "iconText": null,
+   "title": "Service Bus",
+   "in": "env"
+  },
+  {
+   "id": "dns",
+   "icon": "server",
+   "iconText": null,
+   "title": "DNS Zone",
+   "in": "env"
+  },
+  {
+   "id": "client",
+   "icon": "internet",
+   "iconText": null,
+   "title": "Client",
+   "in": null
+  }
+ ],
+ "junctions": [],
+ "edges": [
+  {
+   "lhsId": "reg",
+   "lhsDir": "B",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "web",
+   "rhsDir": "T",
+   "rhsInto": true,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "nsg",
+   "lhsDir": "R",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "asp",
+   "rhsDir": "L",
+   "rhsInto": true,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "asp",
+   "lhsDir": "R",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "web",
+   "rhsDir": "L",
+   "rhsInto": true,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "web",
+   "lhsDir": "R",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "pe1",
+   "rhsDir": "L",
+   "rhsInto": true,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "pe1",
+   "lhsDir": "R",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "storage",
+   "rhsDir": "L",
+   "rhsInto": true,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "storage",
+   "lhsDir": "B",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "container",
+   "rhsDir": "T",
+   "rhsInto": true,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "web",
+   "lhsDir": "B",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "pe2",
+   "rhsDir": "T",
+   "rhsInto": true,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "pe2",
+   "lhsDir": "R",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "bus",
+   "rhsDir": "L",
+   "rhsInto": true,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "vm1",
+   "lhsDir": "R",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "pe2",
+   "rhsDir": "L",
+   "rhsInto": true,
+   "rhsGroup": false,
+   "title": null
+  }
+ ],
+ "hints": [],
+ "adj": [
+  [
+   "vm1",
+   [
+    [
+     "RL",
+     "pe2"
+    ]
+   ]
+  ],
+  [
+   "reg",
+   [
+    [
+     "BT",
+     "web"
+    ]
+   ]
+  ],
+  [
+   "nsg",
+   [
+    [
+     "RL",
+     "asp"
+    ]
+   ]
+  ],
+  [
+   "asp",
+   [
+    [
+     "LR",
+     "nsg"
+    ],
+    [
+     "RL",
+     "web"
+    ]
+   ]
+  ],
+  [
+   "web",
+   [
+    [
+     "TB",
+     "reg"
+    ],
+    [
+     "LR",
+     "asp"
+    ],
+    [
+     "RL",
+     "pe1"
+    ],
+    [
+     "BT",
+     "pe2"
+    ]
+   ]
+  ],
+  [
+   "pe1",
+   [
+    [
+     "LR",
+     "web"
+    ],
+    [
+     "RL",
+     "storage"
+    ]
+   ]
+  ],
+  [
+   "pe2",
+   [
+    [
+     "TB",
+     "web"
+    ],
+    [
+     "RL",
+     "bus"
+    ],
+    [
+     "LR",
+     "vm1"
+    ]
+   ]
+  ],
+  [
+   "storage",
+   [
+    [
+     "LR",
+     "pe1"
+    ],
+    [
+     "BT",
+     "container"
+    ]
+   ]
+  ],
+  [
+   "container",
+   [
+    [
+     "TB",
+     "storage"
+    ]
+   ]
+  ],
+  [
+   "bus",
+   [
+    [
+     "LR",
+     "pe2"
+    ]
+   ]
+  ],
+  [
+   "dns",
+   []
+  ],
+  [
+   "client",
+   []
+  ]
+ ],
+ "maps": [
+  [
+   [
+    "vm1",
+    0,
+    0
+   ],
+   [
+    "pe2",
+    1,
+    0
+   ],
+   [
+    "web",
+    1,
+    1
+   ],
+   [
+    "bus",
+    2,
+    0
+   ],
+   [
+    "reg",
+    1,
+    2
+   ],
+   [
+    "asp",
+    0,
+    1
+   ],
+   [
+    "pe1",
+    2,
+    1
+   ],
+   [
+    "nsg",
+    -1,
+    1
+   ],
+   [
+    "storage",
+    3,
+    1
+   ],
+   [
+    "container",
+    3,
+    0
+   ]
+  ],
+  [
+   [
+    "dns",
+    0,
+    0
+   ]
+  ],
+  [
+   [
+    "client",
+    0,
+    0
+   ]
+  ]
+ ],
+ "groupAlignments": [
+  [
+   "\"snet2\"-\"vnet1\"",
+   "horizontal"
+  ],
+  [
+   "\"shared\"-\"snet1\"",
+   "vertical"
+  ],
+  [
+   "\"snet1\"-\"snet2\"",
+   "vertical"
+  ],
+  [
+   "\"env\"-\"snet2\"",
+   "horizontal"
+  ]
+ ],
+ "config": {
+  "iconSize": 80,
+  "padding": 40,
+  "fontSize": 16,
+  "randomize": false,
+  "nodeSeparation": 75,
+  "idealEdgeLengthMultiplier": 1.5,
+  "edgeElasticity": 0.45,
+  "numIter": 2500,
+  "seed": 1
+ }
+}

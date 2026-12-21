@@ -1,0 +1,24 @@
+{
+ "ok": true,
+ "type": "block",
+ "columns": -1,
+ "blocks": [
+  {
+   "id": "block1",
+   "type": "square",
+   "label": "Block 1",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": []
+  }
+ ],
+ "hidden": [],
+ "edges": [],
+ "classes": [],
+ "config": {
+  "padding": 8
+ }
+}

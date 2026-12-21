@@ -1,0 +1,426 @@
+{
+ "ok": true,
+ "type": "flowchart-v2",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "vertices": [
+  {
+   "id": "Pepasozejan.Galuf",
+   "text": "Pepasozejan.Galuf",
+   "type": "square",
+   "styles": [],
+   "classes": [
+    "clickable"
+   ],
+   "link": ".#section-10",
+   "linkTarget": "_self",
+   "tooltip": "Ho zo Jil Ludu Luva"
+  },
+  {
+   "id": "jifivukapehig",
+   "text": "Nusek Dogi Ludu",
+   "type": "round",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "Sakiwigurab",
+   "text": "sakiwigurab",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "rivudulabutiges",
+   "text": "rivudulabutiges",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "rakujabeluhi",
+   "text": "rakujabeluhi",
+   "type": "hexagon",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "pavomebev",
+   "text": "pavomebev",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "Lewabobikipen",
+   "text": "sakiwigurab",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "Zejalelusoheha",
+   "text": "Zejalelusoheha",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "Lutiveluwenilawizap",
+   "text": "Lutiveluwenilawizap",
+   "type": null,
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "kuhiwivubur",
+   "text": "Je Dagaf?",
+   "type": "hexagon",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "wobipuzazopira",
+   "text": "Jil wipetuninosaraz's tuzodukedek",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "vikebakigap",
+   "text": "vikebakigap",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "vunalorulat",
+   "text": "Kah Dogi Ludu",
+   "type": "round",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "Vefinoka.dupofefoli",
+   "text": "Vefinoka.dupofefoli",
+   "type": "square",
+   "styles": [],
+   "classes": [
+    "clickable"
+   ],
+   "link": ".#section-6",
+   "linkTarget": "_self",
+   "tooltip": "Ho zo Hupi Ludu"
+  },
+  {
+   "id": "newe",
+   "text": "Ho Fe",
+   "type": "round",
+   "styles": [],
+   "classes": [
+    "clickable"
+   ],
+   "link": ".#section-12",
+   "linkTarget": "_self",
+   "tooltip": "Ho kigi zo ouhuleji"
+  }
+ ],
+ "subgraphVertices": [
+  {
+   "id": "Pepasozejan",
+   "text": "Pepasozejan",
+   "type": null,
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "Fuvebige",
+   "text": "Fuvebige",
+   "type": null,
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "Vefinoka",
+   "text": "Vefinoka",
+   "type": null,
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  }
+ ],
+ "edges": [
+  {
+   "start": "jifivukapehig",
+   "end": "Sakiwigurab",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "Sakiwigurab",
+   "end": "rivudulabutiges",
+   "text": "Saru rar ouhuleji wafub zo vanama nazudiru",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "rivudulabutiges",
+   "end": "rakujabeluhi",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "rakujabeluhi",
+   "end": "pavomebev",
+   "text": "zeb",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "rakujabeluhi",
+   "end": "Lewabobikipen",
+   "text": "w",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 2,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "Lewabobikipen",
+   "end": "Zejalelusoheha",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "Zejalelusoheha",
+   "end": "Lutiveluwenilawizap",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "Lutiveluwenilawizap",
+   "end": "kuhiwivubur",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "kuhiwivubur",
+   "end": "kuhiwivubur",
+   "text": "30s gihidip",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "kuhiwivubur",
+   "end": "wobipuzazopira",
+   "text": "ludu pak nusek",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "wobipuzazopira",
+   "end": "vikebakigap",
+   "text": "jil ludu state zo nazudiru",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "vikebakigap",
+   "end": "vunalorulat",
+   "text": "potugumohi zo nazudiru ganor",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "Pepasozejan",
+   "end": "Fuvebige",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "Fuvebige",
+   "end": "Vefinoka",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  }
+ ],
+ "subgraphs": [
+  {
+   "id": "Pepasozejan",
+   "title": "Pepasozejan",
+   "nodes": [
+    "Pepasozejan.Galuf"
+   ],
+   "dir": null,
+   "classes": []
+  },
+  {
+   "id": "Fuvebige",
+   "title": "Fuvebige",
+   "nodes": [
+    "Sakiwigurab",
+    "jifivukapehig",
+    "rivudulabutiges",
+    "rakujabeluhi",
+    "pavomebev",
+    "Lewabobikipen",
+    "Zejalelusoheha",
+    "Lutiveluwenilawizap",
+    "kuhiwivubur",
+    "wobipuzazopira",
+    "vikebakigap",
+    "vunalorulat"
+   ],
+   "dir": null,
+   "classes": []
+  },
+  {
+   "id": "Vefinoka",
+   "title": "Vefinoka",
+   "nodes": [
+    "Vefinoka.dupofefoli"
+   ],
+   "dir": null,
+   "classes": []
+  },
+  {
+   "id": "kudanafomu",
+   "title": "kudanafomu",
+   "nodes": [
+    "newe"
+   ],
+   "dir": null,
+   "classes": []
+  }
+ ],
+ "classes": [
+  {
+   "id": "clickable",
+   "styles": [
+    "fill:blue",
+    "stroke:#333",
+    "stroke-width:4px"
+   ]
+  }
+ ]
+}

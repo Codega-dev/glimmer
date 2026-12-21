@@ -1,0 +1,464 @@
+{
+ "ok": true,
+ "type": "sequence",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "actors": [
+  {
+   "id": "PM",
+   "name": "PM",
+   "description": "PM",
+   "wrap": false,
+   "type": "actor",
+   "box": null,
+   "links": {},
+   "properties": {}
+  },
+  {
+   "id": "UX",
+   "name": "UX",
+   "description": "UX",
+   "wrap": false,
+   "type": "actor",
+   "box": null,
+   "links": {},
+   "properties": {}
+  },
+  {
+   "id": "PO",
+   "name": "PO",
+   "description": "PO",
+   "wrap": false,
+   "type": "actor",
+   "box": null,
+   "links": {},
+   "properties": {}
+  },
+  {
+   "id": "Har",
+   "name": "Har",
+   "description": "Har",
+   "wrap": false,
+   "type": "actor",
+   "box": null,
+   "links": {},
+   "properties": {}
+  },
+  {
+   "id": "QA",
+   "name": "QA",
+   "description": "QA",
+   "wrap": false,
+   "type": "actor",
+   "box": null,
+   "links": {},
+   "properties": {}
+  }
+ ],
+ "boxes": [],
+ "messages": [
+  {
+   "type": 10,
+   "from": null,
+   "to": null,
+   "message": "",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 5,
+   "from": "PM",
+   "to": "QA",
+   "message": "Ravudovupugof rar lamenug sizadov/wusedu je Jujakesi Milefinotu gupe",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 2,
+   "from": "PM",
+   "to": "PM",
+   "message": "Dise dadunav",
+   "wrap": false,
+   "activate": null,
+   "placement": 2,
+   "central": null
+  },
+  {
+   "type": 2,
+   "from": "PM",
+   "to": "PM",
+   "message": "Jifepet zo Tozopuru Nuw",
+   "wrap": false,
+   "activate": null,
+   "placement": 2,
+   "central": null
+  },
+  {
+   "type": 2,
+   "from": "PM",
+   "to": "PM",
+   "message": "Jifepet vuhedegak<br>pitefed wutohuhizova",
+   "wrap": false,
+   "activate": null,
+   "placement": 2,
+   "central": null
+  },
+  {
+   "type": 2,
+   "from": "PM",
+   "to": "PM",
+   "message": "Bubanome Gatok",
+   "wrap": false,
+   "activate": null,
+   "placement": 2,
+   "central": null
+  },
+  {
+   "type": 2,
+   "from": "UX",
+   "to": "UX",
+   "message": "Bubanome kalofefe nuw",
+   "wrap": false,
+   "activate": null,
+   "placement": 2,
+   "central": null
+  },
+  {
+   "type": 2,
+   "from": "UX",
+   "to": "UX",
+   "message": "Nifeguv jujakesi<br>mudam/filabiwum",
+   "wrap": false,
+   "activate": null,
+   "placement": 2,
+   "central": null
+  },
+  {
+   "type": 2,
+   "from": "PO",
+   "to": "PO",
+   "message": "Hosubuhef ratajudil",
+   "wrap": false,
+   "activate": null,
+   "placement": 2,
+   "central": null
+  },
+  {
+   "type": 2,
+   "from": "PO",
+   "to": "PO",
+   "message": "Lamenug rijikutujap",
+   "wrap": false,
+   "activate": null,
+   "placement": 2,
+   "central": null
+  },
+  {
+   "type": 2,
+   "from": "Har",
+   "to": "Har",
+   "message": "Dikimumag Jifepet<br>pidi vuripi milefinotu",
+   "wrap": false,
+   "activate": null,
+   "placement": 2,
+   "central": null
+  },
+  {
+   "type": 2,
+   "from": "QA",
+   "to": "QA",
+   "message": "Ridivu jiwikem",
+   "wrap": false,
+   "activate": null,
+   "placement": 2,
+   "central": null
+  },
+  {
+   "type": 11,
+   "from": null,
+   "to": null,
+   "message": "",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 2,
+   "from": "PO",
+   "to": "PO",
+   "message": "Fimuwod fubu",
+   "wrap": false,
+   "activate": null,
+   "placement": 2,
+   "central": null
+  },
+  {
+   "type": 2,
+   "from": "PO",
+   "to": "PO",
+   "message": "Pumufeniwi fubu jemofu",
+   "wrap": false,
+   "activate": null,
+   "placement": 2,
+   "central": null
+  },
+  {
+   "type": 2,
+   "from": "PM",
+   "to": "QA",
+   "message": "PO zuluhokuh Lamenug Wijepun Biwobit",
+   "wrap": false,
+   "activate": null,
+   "placement": 2,
+   "central": null
+  },
+  {
+   "type": 10,
+   "from": null,
+   "to": null,
+   "message": "",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 5,
+   "from": "PO",
+   "to": "PM",
+   "message": "Risijodumeti",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 2,
+   "from": "UX",
+   "to": "UX",
+   "message": "Fimuwod kususoli",
+   "wrap": false,
+   "activate": null,
+   "placement": 2,
+   "central": null
+  },
+  {
+   "type": 2,
+   "from": "PM",
+   "to": "PM",
+   "message": "Vepuroles nuw rarod",
+   "wrap": false,
+   "activate": null,
+   "placement": 2,
+   "central": null
+  },
+  {
+   "type": 11,
+   "from": null,
+   "to": null,
+   "message": "",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 10,
+   "from": null,
+   "to": null,
+   "message": "",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 5,
+   "from": "PM",
+   "to": "QA",
+   "message": "Jemofu",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 2,
+   "from": "UX",
+   "to": "UX",
+   "message": "Fimuwod zotemos",
+   "wrap": false,
+   "activate": null,
+   "placement": 2,
+   "central": null
+  },
+  {
+   "type": 2,
+   "from": "PO",
+   "to": "PO",
+   "message": "Rofonu rahufanelabi",
+   "wrap": false,
+   "activate": null,
+   "placement": 2,
+   "central": null
+  },
+  {
+   "type": 2,
+   "from": "Har",
+   "to": "Har",
+   "message": "Puvafi Dadunav siji Noket",
+   "wrap": false,
+   "activate": null,
+   "placement": 2,
+   "central": null
+  },
+  {
+   "type": 11,
+   "from": null,
+   "to": null,
+   "message": "",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 2,
+   "from": "PO",
+   "to": "PO",
+   "message": "Javu Jemofu Pewara",
+   "wrap": false,
+   "activate": null,
+   "placement": 2,
+   "central": null
+  },
+  {
+   "type": 2,
+   "from": "PO",
+   "to": "PO",
+   "message": "Negafufegem fubu",
+   "wrap": false,
+   "activate": null,
+   "placement": 2,
+   "central": null
+  },
+  {
+   "type": 10,
+   "from": null,
+   "to": null,
+   "message": "",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 5,
+   "from": "PM",
+   "to": "QA",
+   "message": "Rikanafizad",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 2,
+   "from": "Har",
+   "to": "Har",
+   "message": "Rofonu pafu",
+   "wrap": false,
+   "activate": null,
+   "placement": 2,
+   "central": null
+  },
+  {
+   "type": 2,
+   "from": "UX",
+   "to": "UX",
+   "message": "Rifewob zotemos",
+   "wrap": false,
+   "activate": null,
+   "placement": 2,
+   "central": null
+  },
+  {
+   "type": 2,
+   "from": "PO",
+   "to": "PO",
+   "message": "Rifewob rahufanelabi",
+   "wrap": false,
+   "activate": null,
+   "placement": 2,
+   "central": null
+  },
+  {
+   "type": 2,
+   "from": "QA",
+   "to": "QA",
+   "message": "Rofonu Foli<br>sobu rarod",
+   "wrap": false,
+   "activate": null,
+   "placement": 2,
+   "central": null
+  },
+  {
+   "type": 2,
+   "from": "PM",
+   "to": "QA",
+   "message": "Nahitof zofa",
+   "wrap": false,
+   "activate": null,
+   "placement": 2,
+   "central": null
+  },
+  {
+   "type": 11,
+   "from": null,
+   "to": null,
+   "message": "",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 2,
+   "from": "PO",
+   "to": "PO",
+   "message": "Kebogeratek zo Fese",
+   "wrap": false,
+   "activate": null,
+   "placement": 2,
+   "central": null
+  },
+  {
+   "type": 2,
+   "from": "Har",
+   "to": "QA",
+   "message": "Buzudomu lamenug",
+   "wrap": false,
+   "activate": null,
+   "placement": 2,
+   "central": null
+  },
+  {
+   "type": 2,
+   "from": "QA",
+   "to": "QA",
+   "message": "Hupi zo Lub Buzudomu gupe",
+   "wrap": false,
+   "activate": null,
+   "placement": 2,
+   "central": null
+  }
+ ],
+ "created": [],
+ "destroyed": []
+}

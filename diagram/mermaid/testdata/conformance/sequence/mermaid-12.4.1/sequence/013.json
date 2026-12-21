@@ -1,0 +1,84 @@
+{
+ "ok": true,
+ "type": "sequence",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "actors": [
+  {
+   "id": "API",
+   "name": "API",
+   "description": "Public API",
+   "wrap": false,
+   "type": "boundary",
+   "box": null,
+   "links": {},
+   "properties": {}
+  },
+  {
+   "id": "DB",
+   "name": "DB",
+   "description": "User Database",
+   "wrap": false,
+   "type": "database",
+   "box": null,
+   "links": {},
+   "properties": {}
+  },
+  {
+   "id": "Svc",
+   "name": "Svc",
+   "description": "Auth Service",
+   "wrap": false,
+   "type": "control",
+   "box": null,
+   "links": {},
+   "properties": {}
+  }
+ ],
+ "boxes": [],
+ "messages": [
+  {
+   "type": 0,
+   "from": "API",
+   "to": "Svc",
+   "message": "Authenticate",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 0,
+   "from": "Svc",
+   "to": "DB",
+   "message": "Query user",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 1,
+   "from": "DB",
+   "to": "Svc",
+   "message": "User data",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 1,
+   "from": "Svc",
+   "to": "API",
+   "message": "Token",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  }
+ ],
+ "created": [],
+ "destroyed": []
+}

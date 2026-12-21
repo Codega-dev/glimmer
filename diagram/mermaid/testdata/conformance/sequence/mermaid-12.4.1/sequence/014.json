@@ -1,0 +1,84 @@
+{
+ "ok": true,
+ "type": "sequence",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "actors": [
+  {
+   "id": "API",
+   "name": "API",
+   "description": "Public API",
+   "wrap": false,
+   "type": "boundary",
+   "box": null,
+   "links": {},
+   "properties": {}
+  },
+  {
+   "id": "Auth",
+   "name": "Auth",
+   "description": "Auth Service",
+   "wrap": false,
+   "type": "control",
+   "box": null,
+   "links": {},
+   "properties": {}
+  },
+  {
+   "id": "DB",
+   "name": "DB",
+   "description": "User Database",
+   "wrap": false,
+   "type": "database",
+   "box": null,
+   "links": {},
+   "properties": {}
+  }
+ ],
+ "boxes": [],
+ "messages": [
+  {
+   "type": 0,
+   "from": "API",
+   "to": "Auth",
+   "message": "Login request",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 0,
+   "from": "Auth",
+   "to": "DB",
+   "message": "Query user",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 1,
+   "from": "DB",
+   "to": "Auth",
+   "message": "User data",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 1,
+   "from": "Auth",
+   "to": "API",
+   "message": "Access token",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  }
+ ],
+ "created": [],
+ "destroyed": []
+}

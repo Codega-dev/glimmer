@@ -1,0 +1,54 @@
+{
+ "ok": true,
+ "type": "stateDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "nodes": [
+  {
+   "id": "bigState1",
+   "label": "Big State 1",
+   "description": [],
+   "shape": "roundedWithTitle",
+   "isGroup": true,
+   "parentId": null,
+   "dir": "TB",
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "inner1",
+   "label": "inner state 1",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": "bigState1",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "inner2",
+   "label": "inner state 2",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": "bigState1",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  }
+ ],
+ "edges": [
+  {
+   "start": "inner1",
+   "end": "inner2",
+   "label": "",
+   "note": false
+  }
+ ],
+ "classes": []
+}

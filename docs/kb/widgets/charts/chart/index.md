@@ -6,6 +6,14 @@ Plot with statistics — time series, scatter with regression, error bands, hist
 
 <!-- seeded from the catalog summary; not yet written up -->
 
+## Touch
+
+A finger cannot hover, so on touch a tap shows the read-out at the tapped
+point until the next tap elsewhere; the hover leave the dispatcher sends as
+the finger lifts does not clear it. Tapping where there is no data clears the
+read-out, as moving there with a mouse would. A Sankey band is tapped to
+select it.
+
 ## Stroke style
 
 `Layer.Stroke` picks how a layer's line is stroked: `StrokeSolid` (the zero
@@ -85,6 +93,112 @@ as "Visits: total 1,289. Direct 420 (33%), Search 315 (24%), …." and "" for an
 other mark. glimmer has no accessibility API yet, so the chart only produces the
 text for a host to use as an accessible description or a caption.
 
+## General flow
+
+The `FlowGeneral` variant draws any directed graph of flows: one `MarkSankey`
+layer with `Layer.FlowMode` set to `FlowGeneral`. The workflow flow (`Flow`,
+`Funnel`) stays the default mode and reads its own two frames; the general mode
+reads **one frame, one row per link**. Bind `X` to the source column (default
+`source`), `Target` to the target column (default `target`) and `Y` to the value
+column (default `value`). A column left unbound falls back to the first string
+column, the next string column and the first number column.
+
+```go
+c := charts.NewChart("flows")
+charts.ApplyChartVariant(c, "FlowGeneral")
+c.Layers[0].FlowAlign = charts.FlowAlignLeft // set layer fields before SetFrames
+c.Layers[0].LinkColor = charts.LinkColorGradient
+c.Layers[0].ValuePrefix = "$"
+c.SetFrames(data.NewFrame("budget",
+    data.StringField("source", []string{"Salary", "Salary", "Rent"}),
+    data.StringField("target", []string{"Rent", "Food", "Landlord"}),
+    data.NumberField("value", []float64{900, 400, 900}),
+))
+```
+
+Setting a layer field after `SetFrames` takes effect at the next resolve: set
+through the catalog fields (which re-resolve) or call `SetFrames` again.
+
+**Layout.** A node's flow is the larger of what enters and what leaves it; its
+height is that flow on one scale shared by the whole diagram, so ribbon widths
+and node heights are comparable and the ribbons at a node add up to its height.
+Columns come from the longest path from a source, placed by `FlowAlign`:
+`FlowAlignJustify` (the default: nodes nothing leaves reach the last column),
+`FlowAlignLeft`, `FlowAlignRight` or `FlowAlignCenter`; every choice puts a
+link's target in a later column than its source. Within a column nodes are
+ordered by repeated barycentre sweeps, keeping the order with the fewest
+crossings, then relaxed toward the weighted middle of their neighbours with
+collisions resolved; at each node the ribbons stack in the order of their far
+ends. The result is a function of the input alone. `NodeWidthMult` and
+`NodeGapMult` set the node width and the gap between nodes in a column (the
+gap shrinks, never more than a third of the height, before the nodes do).
+
+**Colour.** Nodes take the categorical palette in order of first appearance.
+`LinkColor` colours ribbons by source (the default), by target, as a gradient
+from source to target, or in the one colour `LinkFill` gives (unset, the theme's
+outline). `NodeFills` (a `*FlowNodeFills` holding colours by node name; nil by
+default, so every node is palette-coloured) sets the fill of the nodes it names, and
+the ribbons that follow a node, and its hover dot, follow that fill; replace the
+set rather than editing it, which keeps `Layer` comparable. `Chart.FlowColumnCounts()`
+reports how many nodes each column holds, for a host that sizes the chart by its
+fullest column. Ribbons are translucent so crossings show; a gradient is drawn in
+opaque strips with the same strength pre-mixed over the panel, so it has no
+seams but a gradient ribbon hides what is under it.
+
+**Captions.** Each node's name sits beside it, with its flow under it when
+`ShowValues` is set, written with `ValuePrefix` and `ValueSuffix` and thousands
+separators. The first column prefers its left and the last its right; the
+columns between prefer the side Mermaid picks (right in the left half). A
+caption may reach across the ribbons of the next column but never over a node.
+Larger flows choose first, and each node tries, in order: the whole caption,
+then the name alone (the value goes before the name is touched), then the name
+shortened with an ellipsis; within each it tries its preferred side, then the
+other, each centred on the node and then slid up and down along it. A name is
+left out only when every one of those spots touches a caption already placed or
+leaves the plot. Captions are cut out of the ribbons by a halo, like the other
+chart text on marks. Every name, shortened or left out, is in `TextSummary`.
+
+**Hover and selection.** As in the workflow flow: the pointer over a ribbon
+lights it and fades the rest, a click pins a ribbon (`FlowSelected`: source name,
+target name, value) or a node (`StageSelected`: name, flow), and Tab and the
+arrow keys walk them. Unlike the workflow flow, a general flow's nodes also answer
+the pointer: hovering a node lights its ribbons and the nodes at their far ends,
+fades the rest, and with `ShowTooltip` shows a card with the node's full name, its
+flow and, when both exist, what enters and what leaves. A node a pixel or two high
+has a pointer target grown to `Space(2.5)`, centred on it and stopping halfway
+to its neighbours in the column (at its own edge where they touch), so a target
+never covers another node; a node's own pixels always win. A hot ribbon shows a
+card with "source → target" and its value. `HoverFlowNode(i)` puts the hover on a
+node from code.
+
+**Text summary.** `TextSummary()` of a general flow lists every node by full
+name with its flow and in and out, then every link ("A to B 10", a return link
+marked), so nothing the picture shortened or left out is missing.
+
+**What the data may contain.**
+
+| Data | Result | Mermaid |
+|---|---|---|
+| Value zero, negative, NaN or infinite | No ribbon; the row still names its nodes, so a node mentioned only by such rows is a hairline with its caption | Zero and negative values are 1px strokes, and a negative one also lowers its nodes' flow |
+| Empty source or target (after trimming) | Row skipped | Parse error |
+| Repeated source and target | Separate ribbons, side by side, hovered one at a time | Same |
+| A link that closes a cycle, or from a node to itself | A *return link*: laid out as a loop below the nodes from the right edge of its source to the left edge of its target, in the same colour; it takes no part in column assignment or ordering, so the rest reads left to right; it counts toward both nodes' flow | Refuses the diagram ("circular link") |
+| Disconnected parts | Side by side in the same columns | Same |
+| One node (a zero or self link) | One node and its caption | Only by a self-link, which it refuses |
+| Empty frame, or no source, target and value columns | Nothing resolves, so the chart shows its usual empty state | Parse error |
+
+Cycles are found by a depth-first walk from the nodes nothing feeds, in row
+order, so a cycle is cut at its last link; a link into a node still on the
+walk's stack is the return link. A ribbon is never drawn under one pixel wide,
+though the layout width (value times the scale) is what tiles its node. Return
+loops are stacked shortest first, nearest the nodes, so a nested loop never
+crosses the one around it; each takes a strip under the nodes sized from its
+value, so a diagram with many large cycles gets a shorter plot.
+
+Shots: `chart-flow-general-basic`, `-alignments`, `-colours`, `-values`,
+`-hover`, `-node-hover`, `-dense`, `-narrow` and `-cycle`, each also in a dark theme.
+The generated variant page is [flow-general.md](flow-general.md).
+
 ## Empty state
 
 `EmptyTitle`, with `EmptyIcon`, `EmptyHint` and `EmptyAction`, configures the
@@ -116,4 +230,4 @@ The generated variant pages (`donut.md`, `pie.md`) come from `cmd/variant-shots`
 
 ## Labels on marks
 
-Chart text that sits on marks — Sankey captions and band labels, the funnel's count beside a bar and its lost label, the threshold rule's label — is cut out of them by a halo `Space(1.5)` wide (3px clear of the glyph edge at base spacing) in the panel colour, the same `Chart.Fill` override that paints the panel, so it vanishes on the ground; text that does not sit on marks (the inside-bar funnel count, the donut centre, legends, axes, titles, the tooltip card) gets no halo.
+Chart text that sits on marks — Sankey captions and band labels (the general flow's node captions too), the funnel's count beside a bar and its lost label, the threshold rule's label — is cut out of them by a halo `Space(1.5)` wide (3px clear of the glyph edge at base spacing) in the panel colour, the same `Chart.Fill` override that paints the panel, so it vanishes on the ground; text that does not sit on marks (the inside-bar funnel count, the donut centre, legends, axes, titles, the tooltip card) gets no halo.

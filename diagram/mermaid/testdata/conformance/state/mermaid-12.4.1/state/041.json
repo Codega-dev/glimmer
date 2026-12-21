@@ -1,0 +1,18 @@
+{
+ "ok": true,
+ "type": "stateDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "nodes": [],
+ "edges": [],
+ "classes": [
+  {
+   "id": "exampleStyleClass",
+   "styles": [
+    "background:  #bbb",
+    "border:1.5px solid red"
+   ]
+  }
+ ]
+}

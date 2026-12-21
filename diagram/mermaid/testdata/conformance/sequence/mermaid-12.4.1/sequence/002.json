@@ -1,0 +1,156 @@
+{
+ "ok": true,
+ "type": "sequence",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "actors": [
+  {
+   "id": "Customer",
+   "name": "Customer",
+   "description": "Customer",
+   "wrap": false,
+   "type": "actor",
+   "box": null,
+   "links": {},
+   "properties": {}
+  },
+  {
+   "id": "Web",
+   "name": "Web",
+   "description": "Web app",
+   "wrap": false,
+   "type": "participant",
+   "box": null,
+   "links": {},
+   "properties": {}
+  },
+  {
+   "id": "API",
+   "name": "API",
+   "description": "API gateway",
+   "wrap": false,
+   "type": "participant",
+   "box": null,
+   "links": {},
+   "properties": {}
+  },
+  {
+   "id": "Bank",
+   "name": "Bank",
+   "description": "Bank",
+   "wrap": false,
+   "type": "participant",
+   "box": null,
+   "links": {},
+   "properties": {}
+  }
+ ],
+ "boxes": [],
+ "messages": [
+  {
+   "type": 26,
+   "from": null,
+   "to": null,
+   "message": {
+    "visible": true
+   },
+   "wrap": false,
+   "activate": null,
+   "placement": null,
+   "central": null
+  },
+  {
+   "type": 0,
+   "from": "Customer",
+   "to": "Web",
+   "message": "Place order",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 0,
+   "from": "Web",
+   "to": "API",
+   "message": "POST /orders",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 17,
+   "from": "API",
+   "to": null,
+   "message": "",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 0,
+   "from": "API",
+   "to": "Bank",
+   "message": "Authorise payment",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 1,
+   "from": "Bank",
+   "to": "API",
+   "message": "Approved",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 1,
+   "from": "API",
+   "to": "Web",
+   "message": "201 Created",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 18,
+   "from": "API",
+   "to": null,
+   "message": "",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 1,
+   "from": "Web",
+   "to": "Customer",
+   "message": "Order confirmed",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 2,
+   "from": "Customer",
+   "to": "Bank",
+   "message": "One order, one transaction",
+   "wrap": false,
+   "activate": null,
+   "placement": 2,
+   "central": null
+  }
+ ],
+ "created": [],
+ "destroyed": []
+}

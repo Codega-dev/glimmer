@@ -1,0 +1,86 @@
+{
+ "ok": true,
+ "type": "mindmap",
+ "root": {
+  "id": "root",
+  "descr": "mindmap",
+  "type": 3,
+  "icon": null,
+  "class": null,
+  "level": 0,
+  "children": [
+   {
+    "id": "origins",
+    "descr": "Origins",
+    "type": 6,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": [
+     {
+      "id": "history",
+      "descr": "Long history",
+      "type": 2,
+      "icon": null,
+      "class": null,
+      "level": 4,
+      "children": [
+       {
+        "id": "Popularisation",
+        "descr": "Popularisation",
+        "type": 0,
+        "icon": null,
+        "class": null,
+        "level": 6,
+        "children": []
+       },
+       {
+        "id": "British popular psychology author Tony Buzan",
+        "descr": "British popular psychology author Tony Buzan",
+        "type": 0,
+        "icon": null,
+        "class": null,
+        "level": 6,
+        "children": []
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "research",
+    "descr": "Research",
+    "type": 6,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": [
+     {
+      "id": "uses",
+      "descr": "Uses",
+      "type": 2,
+      "icon": null,
+      "class": null,
+      "level": 4,
+      "children": [
+       {
+        "id": "Creative techniques",
+        "descr": "Creative techniques",
+        "type": 0,
+        "icon": null,
+        "class": null,
+        "level": 6,
+        "children": []
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "config": {
+  "colorBy": "depth",
+  "padding": 10,
+  "maxNodeWidth": 200
+ }
+}

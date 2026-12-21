@@ -1,0 +1,20 @@
+stateDiagram-v2
+    [*] --> Active
+    state Active {
+        [*] --> Left
+        Left --> Right : go
+        --
+        [*] --> Other
+    }
+    state "Pretty name" as Named {
+        inner
+    }
+    state fork_state <<fork>>
+    Active --> fork_state
+    fork_state --> Named
+    note right of Active : howdy
+    note left of Named
+        two
+        lines
+    end note
+    Named --> [*]

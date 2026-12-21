@@ -1,0 +1,103 @@
+{
+ "ok": true,
+ "type": "mindmap",
+ "root": {
+  "id": "root",
+  "descr": "root",
+  "type": 0,
+  "icon": null,
+  "class": null,
+  "level": 0,
+  "children": [
+   {
+    "id": "child1",
+    "descr": "Circle",
+    "type": 3,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": [
+     {
+      "id": "grandchild 1",
+      "descr": "grandchild 1",
+      "type": 0,
+      "icon": null,
+      "class": null,
+      "level": 6,
+      "children": []
+     },
+     {
+      "id": "grandchild 2",
+      "descr": "grandchild 2",
+      "type": 0,
+      "icon": null,
+      "class": null,
+      "level": 6,
+      "children": []
+     }
+    ]
+   },
+   {
+    "id": "child2",
+    "descr": "Round rectangle",
+    "type": 1,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": [
+     {
+      "id": "grandchild 3",
+      "descr": "grandchild 3",
+      "type": 0,
+      "icon": null,
+      "class": null,
+      "level": 6,
+      "children": []
+     },
+     {
+      "id": "grandchild 4",
+      "descr": "grandchild 4",
+      "type": 0,
+      "icon": null,
+      "class": null,
+      "level": 6,
+      "children": []
+     }
+    ]
+   },
+   {
+    "id": "child3",
+    "descr": "Square",
+    "type": 2,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": [
+     {
+      "id": "grandchild 5",
+      "descr": "grandchild 5",
+      "type": 0,
+      "icon": "mdi mdi-fire",
+      "class": null,
+      "level": 6,
+      "children": []
+     },
+     {
+      "id": "gc6",
+      "descr": "grand<br>child 6",
+      "type": 3,
+      "icon": "mdi mdi-fire",
+      "class": null,
+      "level": 6,
+      "children": []
+     }
+    ]
+   }
+  ]
+ },
+ "config": {
+  "colorBy": "branch",
+  "padding": 10,
+  "maxNodeWidth": 200
+ }
+}

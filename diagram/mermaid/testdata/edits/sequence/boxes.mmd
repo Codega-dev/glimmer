@@ -1,0 +1,11 @@
+sequenceDiagram
+    box Aqua Frontend
+        participant W as Web
+        participant M as Mobile
+    end
+    box Backend
+        participant A as API
+    end
+    W->>A: call
+    M->>A: call
+    A-->>W: ok

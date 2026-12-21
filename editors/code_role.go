@@ -64,9 +64,9 @@ func codeBlockScale(m textMetrics) float64 {
 func (n *ParagraphNode) codeSizeRatio() float64 {
 	v, ok := n.headingVariant()
 	if !ok {
-		return 1
+		return n.textScale()
 	}
-	return editorRoleRatio(v)
+	return editorRoleRatio(v) * n.textScale()
 }
 
 // inlineCodeScale is the render scale of an inline code run: the Code role's

@@ -1,0 +1,113 @@
+{
+ "ok": true,
+ "type": "mindmap",
+ "root": {
+  "id": "root",
+  "descr": "Layout",
+  "type": 3,
+  "icon": null,
+  "class": null,
+  "level": 0,
+  "children": [
+   {
+    "id": "Layered",
+    "descr": "Layered",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": [
+     {
+      "id": "Ranks",
+      "descr": "Ranks",
+      "type": 2,
+      "icon": null,
+      "class": null,
+      "level": 4,
+      "children": []
+     },
+     {
+      "id": "Ordering",
+      "descr": "Ordering",
+      "type": 1,
+      "icon": null,
+      "class": null,
+      "level": 4,
+      "children": []
+     },
+     {
+      "id": "Routing",
+      "descr": "Routing",
+      "type": 0,
+      "icon": null,
+      "class": null,
+      "level": 4,
+      "children": [
+       {
+        "id": "curved",
+        "descr": "curved",
+        "type": 0,
+        "icon": null,
+        "class": null,
+        "level": 6,
+        "children": []
+       },
+       {
+        "id": "stepped",
+        "descr": "stepped",
+        "type": 0,
+        "icon": null,
+        "class": null,
+        "level": 6,
+        "children": []
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "Force",
+    "descr": "Force",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": [
+     {
+      "id": "cose-bilkent",
+      "descr": "cose-bilkent",
+      "type": 0,
+      "icon": null,
+      "class": null,
+      "level": 4,
+      "children": []
+     }
+    ]
+   },
+   {
+    "id": "Tree",
+    "descr": "Tree",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": [
+     {
+      "id": "tidy tree",
+      "descr": "tidy tree",
+      "type": 6,
+      "icon": null,
+      "class": null,
+      "level": 4,
+      "children": []
+     }
+    ]
+   }
+  ]
+ },
+ "config": {
+  "colorBy": "branch",
+  "padding": 10,
+  "maxNodeWidth": 200
+ }
+}

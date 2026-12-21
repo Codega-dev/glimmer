@@ -1,0 +1,117 @@
+{
+ "ok": true,
+ "type": "classDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "classes": [
+  {
+   "id": "Car",
+   "generic": "",
+   "label": "Car",
+   "text": "Car",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  },
+  {
+   "id": "Driver",
+   "generic": "",
+   "label": "Driver",
+   "text": "Driver",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  },
+  {
+   "id": "Wheel",
+   "generic": "",
+   "label": "Wheel",
+   "text": "Wheel",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  },
+  {
+   "id": "Person",
+   "generic": "",
+   "label": "Person",
+   "text": "Person",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  }
+ ],
+ "relations": [
+  {
+   "id1": "Driver",
+   "id2": "Car",
+   "title1": "none",
+   "title2": "none",
+   "title": "drives >",
+   "type1": "none",
+   "type2": "none",
+   "line": 0
+  },
+  {
+   "id1": "Car",
+   "id2": "Wheel",
+   "title1": "none",
+   "title2": "none",
+   "title": "have 4 >",
+   "type1": 2,
+   "type2": "none",
+   "line": 0
+  },
+  {
+   "id1": "Car",
+   "id2": "Person",
+   "title1": "none",
+   "title2": "none",
+   "title": "&lt; owns",
+   "type1": "none",
+   "type2": "none",
+   "line": 0
+  }
+ ],
+ "notes": [],
+ "interfaces": [],
+ "namespaces": [],
+ "classDefs": []
+}

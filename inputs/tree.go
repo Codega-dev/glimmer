@@ -570,6 +570,24 @@ type Tree struct {
 	// span rows, so this pass owns everything that crosses a row edge.
 	GanttOverlay *GanttOverlayConfig
 
+	// TimelineFit, when set, makes the timeline span [Start, End] across the
+	// timeline column at whatever width the Tree is granted: every Layout
+	// refits the scale's Origin and PixelsPerDay, so the chart never scrolls
+	// sideways and the Tree takes the width it is offered. The scale's other
+	// options (SubDay, Tick, TickFormat, Exclude) are kept. Nil (the default)
+	// leaves the scale as the caller built it.
+	TimelineFit *GanttFit
+
+	// RowPointer, when set, is asked about the row under the pointer, and the
+	// pointer cursor shows over a row it accepts: for a figure whose rows
+	// follow a link when clicked. Nil leaves the cursor alone.
+	RowPointer func(key RowKey) bool
+
+	// ReadOnly makes the Tree a figure: it cannot be edited, sorted, filtered,
+	// selected, reordered, resized or driven from the keyboard, and it carries
+	// no control that would. Set it through SetReadOnly.
+	ReadOnly bool
+
 	// OverflowX / OverflowY make the Tree scroll ITSELF rather than growing to
 	// its content and making an ancestor scroll. Default OverflowVisible, which
 	// is the historical behaviour: the Tree measures to its full content and

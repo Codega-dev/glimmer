@@ -58,6 +58,7 @@ func NewGraph(id string) *Graph {
 	g.OnMouseUp = g.handleMouseUp
 	g.OnDoubleClick = g.handleGraphDoubleClick
 	g.OnWheel = g.handleWheel
+	g.OnPinch = g.handlePinch
 	g.OnKeyDown = g.handleKeyDown
 	g.AddUnmountCancel(theme.SubscribeThemeChange(g.Repaint))
 	return g
@@ -324,6 +325,7 @@ func (g *Graph) virtualChromeBounds(parentID string, exclude map[string]bool) (r
 	if n.FixedChrome {
 		return chrome, true
 	}
+	chrome.X, chrome.W = chrome.X-n.HeaderX, chrome.W+n.HeaderX
 	hasKids := false
 	for _, did := range g.allDescendants(parentID) {
 		if exclude[did] {

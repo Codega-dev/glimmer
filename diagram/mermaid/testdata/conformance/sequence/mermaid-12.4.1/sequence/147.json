@@ -1,0 +1,34 @@
+{
+ "ok": true,
+ "type": "sequence",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "actors": [
+  {
+   "id": "boundary",
+   "name": "boundary",
+   "description": "boundary",
+   "wrap": false,
+   "type": "boundary",
+   "box": null,
+   "links": {},
+   "properties": {}
+  }
+ ],
+ "boxes": [],
+ "messages": [
+  {
+   "type": 5,
+   "from": "boundary",
+   "to": "boundary",
+   "message": "test",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  }
+ ],
+ "created": [],
+ "destroyed": []
+}

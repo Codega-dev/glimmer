@@ -1,0 +1,199 @@
+001.mmd	docs syntax/c4.md:9 (mermaid-example)
+002.mmd	docs syntax/c4.md:177 (mermaid-example)
+003.mmd	docs syntax/c4.md:227 (mermaid-example)
+004.mmd	docs syntax/c4.md:269 (mermaid-example)
+005.mmd	docs syntax/c4.md:311 (mermaid-example)
+006.mmd	docs syntax/c4.md:333 (mermaid-example)
+007.mmd	spec c4Diagram.spec.ts:18
+008.mmd	spec c4Diagram.spec.ts:26
+009.mmd	spec c4Diagram.spec.ts:43
+010.mmd	spec c4Person.spec.ts:17
+011.mmd	spec c4Person.spec.ts:44
+012.mmd	spec c4Person.spec.ts:64
+013.mmd	spec c4Person.spec.ts:75
+014.mmd	spec c4Person.spec.ts:88
+015.mmd	spec c4Person.spec.ts:101
+016.mmd	spec c4Person.spec.ts:114
+017.mmd	spec c4PersonExt.spec.ts:17
+018.mmd	spec c4PersonExt.spec.ts:49
+019.mmd	spec c4PersonExt.spec.ts:69
+020.mmd	spec c4PersonExt.spec.ts:80
+021.mmd	spec c4PersonExt.spec.ts:93
+022.mmd	spec c4PersonExt.spec.ts:106
+023.mmd	spec c4Boundary.spec.ts:17 (Boundary)
+024.mmd	spec c4Boundary.spec.ts:48 (Boundary)
+025.mmd	spec c4Boundary.spec.ts:72 (Boundary)
+026.mmd	spec c4Boundary.spec.ts:83 (Boundary)
+027.mmd	spec c4Boundary.spec.ts:98 (Boundary)
+028.mmd	spec c4Boundary.spec.ts:115 (Boundary)
+029.mmd	spec c4Container.spec.ts:24 (Container)
+030.mmd	spec c4Container.spec.ts:24 (ContainerDb)
+031.mmd	spec c4Container.spec.ts:24 (ContainerQueue)
+032.mmd	spec c4Container.spec.ts:24 (Container_Ext)
+033.mmd	spec c4Container.spec.ts:24 (ContainerDb_Ext)
+034.mmd	spec c4Container.spec.ts:24 (ContainerQueue_Ext)
+035.mmd	spec c4Container.spec.ts:57 (Container)
+036.mmd	spec c4Container.spec.ts:57 (ContainerDb)
+037.mmd	spec c4Container.spec.ts:57 (ContainerQueue)
+038.mmd	spec c4Container.spec.ts:57 (Container_Ext)
+039.mmd	spec c4Container.spec.ts:57 (ContainerDb_Ext)
+040.mmd	spec c4Container.spec.ts:57 (ContainerQueue_Ext)
+041.mmd	spec c4Container.spec.ts:77 (Container)
+042.mmd	spec c4Container.spec.ts:77 (ContainerDb)
+043.mmd	spec c4Container.spec.ts:77 (ContainerQueue)
+044.mmd	spec c4Container.spec.ts:77 (Container_Ext)
+045.mmd	spec c4Container.spec.ts:77 (ContainerDb_Ext)
+046.mmd	spec c4Container.spec.ts:77 (ContainerQueue_Ext)
+047.mmd	spec c4Container.spec.ts:88 (Container)
+048.mmd	spec c4Container.spec.ts:88 (ContainerDb)
+049.mmd	spec c4Container.spec.ts:88 (ContainerQueue)
+050.mmd	spec c4Container.spec.ts:88 (Container_Ext)
+051.mmd	spec c4Container.spec.ts:88 (ContainerDb_Ext)
+052.mmd	spec c4Container.spec.ts:88 (ContainerQueue_Ext)
+053.mmd	spec c4Container.spec.ts:99 (Container)
+054.mmd	spec c4Container.spec.ts:99 (ContainerDb)
+055.mmd	spec c4Container.spec.ts:99 (ContainerQueue)
+056.mmd	spec c4Container.spec.ts:99 (Container_Ext)
+057.mmd	spec c4Container.spec.ts:99 (ContainerDb_Ext)
+058.mmd	spec c4Container.spec.ts:99 (ContainerQueue_Ext)
+059.mmd	spec c4Container.spec.ts:112 (Container)
+060.mmd	spec c4Container.spec.ts:112 (ContainerDb)
+061.mmd	spec c4Container.spec.ts:112 (ContainerQueue)
+062.mmd	spec c4Container.spec.ts:112 (Container_Ext)
+063.mmd	spec c4Container.spec.ts:112 (ContainerDb_Ext)
+064.mmd	spec c4Container.spec.ts:112 (ContainerQueue_Ext)
+065.mmd	spec c4Container.spec.ts:125 (Container)
+066.mmd	spec c4Container.spec.ts:125 (ContainerDb)
+067.mmd	spec c4Container.spec.ts:125 (ContainerQueue)
+068.mmd	spec c4Container.spec.ts:125 (Container_Ext)
+069.mmd	spec c4Container.spec.ts:125 (ContainerDb_Ext)
+070.mmd	spec c4Container.spec.ts:125 (ContainerQueue_Ext)
+071.mmd	spec c4Component.spec.ts:24 (Component)
+072.mmd	spec c4Component.spec.ts:24 (ComponentDb)
+073.mmd	spec c4Component.spec.ts:24 (ComponentQueue)
+074.mmd	spec c4Component.spec.ts:24 (Component_Ext)
+075.mmd	spec c4Component.spec.ts:24 (ComponentDb_Ext)
+076.mmd	spec c4Component.spec.ts:24 (ComponentQueue_Ext)
+077.mmd	spec c4Component.spec.ts:53 (Component)
+078.mmd	spec c4Component.spec.ts:53 (ComponentDb)
+079.mmd	spec c4Component.spec.ts:53 (ComponentQueue)
+080.mmd	spec c4Component.spec.ts:53 (Component_Ext)
+081.mmd	spec c4Component.spec.ts:53 (ComponentDb_Ext)
+082.mmd	spec c4Component.spec.ts:53 (ComponentQueue_Ext)
+083.mmd	spec c4System.spec.ts:24 (System)
+084.mmd	spec c4System.spec.ts:24 (SystemDb)
+085.mmd	spec c4System.spec.ts:24 (SystemQueue)
+086.mmd	spec c4System.spec.ts:24 (System_Ext)
+087.mmd	spec c4System.spec.ts:24 (SystemDb_Ext)
+088.mmd	spec c4System.spec.ts:24 (SystemQueue_Ext)
+089.mmd	spec c4System.spec.ts:56 (System)
+090.mmd	spec c4System.spec.ts:56 (SystemDb)
+091.mmd	spec c4System.spec.ts:56 (SystemQueue)
+092.mmd	spec c4System.spec.ts:56 (System_Ext)
+093.mmd	spec c4System.spec.ts:56 (SystemDb_Ext)
+094.mmd	spec c4System.spec.ts:56 (SystemQueue_Ext)
+095.mmd	spec c4System.spec.ts:76 (System)
+096.mmd	spec c4System.spec.ts:76 (SystemDb)
+097.mmd	spec c4System.spec.ts:76 (SystemQueue)
+098.mmd	spec c4System.spec.ts:76 (System_Ext)
+099.mmd	spec c4System.spec.ts:76 (SystemDb_Ext)
+100.mmd	spec c4System.spec.ts:76 (SystemQueue_Ext)
+101.mmd	spec c4System.spec.ts:87 (System)
+102.mmd	spec c4System.spec.ts:87 (SystemDb)
+103.mmd	spec c4System.spec.ts:87 (SystemQueue)
+104.mmd	spec c4System.spec.ts:87 (System_Ext)
+105.mmd	spec c4System.spec.ts:87 (SystemDb_Ext)
+106.mmd	spec c4System.spec.ts:87 (SystemQueue_Ext)
+107.mmd	spec c4System.spec.ts:100 (System)
+108.mmd	spec c4System.spec.ts:100 (SystemDb)
+109.mmd	spec c4System.spec.ts:100 (SystemQueue)
+110.mmd	spec c4System.spec.ts:100 (System_Ext)
+111.mmd	spec c4System.spec.ts:100 (SystemDb_Ext)
+112.mmd	spec c4System.spec.ts:100 (SystemQueue_Ext)
+113.mmd	spec c4System.spec.ts:113 (System)
+114.mmd	spec c4System.spec.ts:113 (SystemDb)
+115.mmd	spec c4System.spec.ts:113 (SystemQueue)
+116.mmd	spec c4System.spec.ts:113 (System_Ext)
+117.mmd	spec c4System.spec.ts:113 (SystemDb_Ext)
+118.mmd	spec c4System.spec.ts:113 (SystemQueue_Ext)
+119.mmd	spec c4NamedAttributes.spec.ts:20
+120.mmd	spec c4NamedAttributes.spec.ts:26
+121.mmd	spec c4NamedAttributes.spec.ts:34
+122.mmd	spec c4NamedAttributes.spec.ts:40
+123.mmd	spec c4NamedAttributes.spec.ts:48
+124.mmd	spec c4NamedAttributes.spec.ts:61
+125.mmd	spec c4NamedAttributes.spec.ts:67
+126.mmd	spec c4NamedAttributes.spec.ts:75
+127.mmd	spec c4NamedAttributes.spec.ts:114 (System(x, "L", $descr="V"))
+128.mmd	spec c4NamedAttributes.spec.ts:114 (System(x, "L", $tags="V"))
+129.mmd	spec c4NamedAttributes.spec.ts:114 (System(x, "L", $sprite="V"))
+130.mmd	spec c4NamedAttributes.spec.ts:114 (System(x, "L", $link="V"))
+131.mmd	spec c4NamedAttributes.spec.ts:114 (Person(x, "L", $descr="V"))
+132.mmd	spec c4NamedAttributes.spec.ts:114 (Person(x, "L", $tags="V"))
+133.mmd	spec c4NamedAttributes.spec.ts:114 (Person(x, "L", $sprite="V"))
+134.mmd	spec c4NamedAttributes.spec.ts:114 (Person(x, "L", $link="V"))
+135.mmd	spec c4NamedAttributes.spec.ts:114 (Container(x, "L", $descr="V"))
+136.mmd	spec c4NamedAttributes.spec.ts:114 (Container(x, "L", $techn="V"))
+137.mmd	spec c4NamedAttributes.spec.ts:114 (Container(x, "L", $tags="V"))
+138.mmd	spec c4NamedAttributes.spec.ts:114 (Container(x, "L", $sprite="V"))
+139.mmd	spec c4NamedAttributes.spec.ts:114 (Container(x, "L", $link="V"))
+140.mmd	spec c4NamedAttributes.spec.ts:114 (Component(x, "L", $descr="V"))
+141.mmd	spec c4NamedAttributes.spec.ts:114 (Component(x, "L", $techn="V"))
+142.mmd	spec c4NamedAttributes.spec.ts:114 (Component(x, "L", $tags="V"))
+143.mmd	spec c4NamedAttributes.spec.ts:114 (Component(x, "L", $sprite="V"))
+144.mmd	spec c4NamedAttributes.spec.ts:114 (Component(x, "L", $link="V"))
+145.mmd	spec c4NamedAttributes.spec.ts:128 (System_Boundary(x, "L", $type="V"))
+146.mmd	spec c4NamedAttributes.spec.ts:128 (System_Boundary(x, "L", $tags="V"))
+147.mmd	spec c4NamedAttributes.spec.ts:128 (System_Boundary(x, "L", $link="V"))
+148.mmd	spec c4NamedAttributes.spec.ts:128 (Container_Boundary(x, "L", $type="V"))
+149.mmd	spec c4NamedAttributes.spec.ts:128 (Container_Boundary(x, "L", $tags="V"))
+150.mmd	spec c4NamedAttributes.spec.ts:128 (Container_Boundary(x, "L", $link="V"))
+151.mmd	spec c4NamedAttributes.spec.ts:128 (Node(x, "L", $type="V"))
+152.mmd	spec c4NamedAttributes.spec.ts:128 (Node(x, "L", $descr="V"))
+153.mmd	spec c4NamedAttributes.spec.ts:128 (Node(x, "L", $tags="V"))
+154.mmd	spec c4NamedAttributes.spec.ts:128 (Node(x, "L", $sprite="V"))
+155.mmd	spec c4NamedAttributes.spec.ts:128 (Node(x, "L", $link="V"))
+156.mmd	spec c4NamedAttributes.spec.ts:138 (Rel $techn)
+157.mmd	spec c4NamedAttributes.spec.ts:138 (Rel $descr)
+158.mmd	spec c4NamedAttributes.spec.ts:138 (Rel $tags)
+159.mmd	spec c4NamedAttributes.spec.ts:138 (Rel $sprite)
+160.mmd	spec c4NamedAttributes.spec.ts:138 (Rel $link)
+161.mmd	e2e diagrams/c4/nightly-check/boundaries/enterprise-boundary.mmd
+162.mmd	e2e diagrams/c4/nightly-check/boundaries/generic-boundary.mmd
+163.mmd	e2e diagrams/c4/nightly-check/boundaries/nested-boundaries.mmd
+164.mmd	e2e diagrams/c4/nightly-check/boundaries/system-boundary.mmd
+165.mmd	e2e diagrams/c4/nightly-check/c4-4-should-render-a-simple-c4dynamic-diagram.mmd
+166.mmd	e2e diagrams/c4/nightly-check/c4-5-should-render-a-simple-c4deployment-diagram.mmd
+167.mmd	e2e diagrams/c4/nightly-check/description-wrapping.mmd
+168.mmd	e2e diagrams/c4/nightly-check/diagram-types/deployment-diagram.mmd
+169.mmd	e2e diagrams/c4/nightly-check/diagram-types/deployment-node-aliases.mmd
+170.mmd	e2e diagrams/c4/nightly-check/elements/container-variants.mmd
+171.mmd	e2e diagrams/c4/nightly-check/elements/person-and-person-ext.mmd
+172.mmd	e2e diagrams/c4/nightly-check/elements/system-variants.mmd
+173.mmd	e2e diagrams/c4/nightly-check/link-attribute-not-rendered.mmd
+174.mmd	e2e diagrams/c4/nightly-check/relationships/bidirectional-relationship.mmd
+175.mmd	e2e diagrams/c4/nightly-check/relationships/rel-back.mmd
+176.mmd	e2e diagrams/c4/nightly-check/relationships/technology-and-description.mmd
+177.mmd	e2e diagrams/c4/nightly-check/sprite-attribute-not-rendered.mmd
+178.mmd	e2e diagrams/c4/nightly-check/styling/update-relationship-style.mmd
+179.mmd	e2e diagrams/c4/nightly-check/tags-attribute-not-rendered.mmd
+180.mmd	e2e diagrams/c4/nightly-check/update-element-shape-override.mmd
+181.mmd	e2e diagrams/c4/pr-check/c4-1-should-render-a-simple-c4context-diagram.mmd
+182.mmd	e2e diagrams/c4/pr-check/c4-2-should-render-a-simple-c4container-diagram.mmd
+183.mmd	e2e diagrams/c4/pr-check/c4-3-should-render-a-simple-c4component-diagram.mmd
+184.mmd	e2e diagrams/c4/pr-check/c4-6-should-render-c4context-diagram-with-componentqueue-ext.mmd
+185.mmd	e2e diagrams/c4/pr-check/c4-9-should-render-a-relationship-whose-endpoint-is-a-boundary.mmd
+186.mmd	e2e diagrams/c4/pr-check/component-variants.mmd
+187.mmd	e2e diagrams/c4/pr-check/container-boundary.mmd
+188.mmd	e2e diagrams/c4/pr-check/directional-relationships.mmd
+189.mmd	e2e diagrams/c4/pr-check/dynamic-diagram.mmd
+190.mmd	e2e diagrams/c4/pr-check/update-element-style-colors.mmd
+191.mmd	e2e diagrams/c4/visual-check/update-layout-config-2-shapes-per-row.mmd
+192.mmd	e2e diagrams/c4/visual-check/update-layout-config-4-shapes-per-row.mmd
+193.mmd	demos/c4context.html:18
+194.mmd	demos/c4context.html:68
+195.mmd	demos/c4context.html:108
+196.mmd	demos/c4context.html:148
+197.mmd	demos/c4context.html:168
+198.mmd	examples c4.ts:12
+199.mmd	examples c4.ts:48

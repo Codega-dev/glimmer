@@ -1,0 +1,154 @@
+{
+ "ok": true,
+ "type": "mindmap",
+ "root": {
+  "id": "root",
+  "descr": "root",
+  "type": 0,
+  "icon": null,
+  "class": null,
+  "level": 0,
+  "children": [
+   {
+    "id": "Node1",
+    "descr": "Node1",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "Node2",
+    "descr": "Node2",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "Node3",
+    "descr": "Node3",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "Node4",
+    "descr": "Node4",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "Node5",
+    "descr": "Node5",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "Node6",
+    "descr": "Node6",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "Node7",
+    "descr": "Node7",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "Node8",
+    "descr": "Node8",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "Node9",
+    "descr": "Node9",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "Node10",
+    "descr": "Node10",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "Node11",
+    "descr": "Node11",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "Node12",
+    "descr": "Node12",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "Node13",
+    "descr": "Node13",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "Node14",
+    "descr": "Node14",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "Node15",
+    "descr": "Node15",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   }
+  ]
+ },
+ "config": {
+  "colorBy": "branch",
+  "padding": 10,
+  "maxNodeWidth": 200
+ }
+}

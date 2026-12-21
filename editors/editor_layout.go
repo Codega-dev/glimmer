@@ -471,9 +471,10 @@ func (e *Editor) recordBlocks(blocks []Node, x, y, w int, ctx *RenderCtx, bsp th
 func (e *Editor) recordBlock(block Node, x, y, w int, ctx *RenderCtx, bsp theme.EditorBlockSpacing) int {
 	switch n := block.(type) {
 	case *ListNode:
-		indent := themedListIndent()
+		indent := n.gutter(ctx)
 		childW := max(1, w-indent)
 		gap := n.itemGap(ctx)
+		itemCtx := n.itemsCtx(ctx, childW)
 		sz := n.Measure(render.Constraints{MaxW: w}, ctx)
 		e.layoutCache[n.NodeID()] = nodeLayout{Origin: render.Point{X: x, Y: y}, Size: sz}
 		iy := y
@@ -481,7 +482,7 @@ func (e *Editor) recordBlock(block Node, x, y, w int, ctx *RenderCtx, bsp theme.
 			if i > 0 {
 				iy += gap
 			}
-			iy += e.recordBlock(it, x+indent, iy, childW, ctx, bsp)
+			iy += e.recordBlock(it, x+indent, iy, childW, itemCtx, bsp)
 		}
 		return sz.H
 

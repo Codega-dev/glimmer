@@ -1,0 +1,79 @@
+{
+ "ok": true,
+ "type": "classDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "classes": [
+  {
+   "id": "Animal",
+   "generic": "",
+   "label": "Animal",
+   "text": "Animal",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  },
+  {
+   "id": "Vehicle",
+   "generic": "",
+   "label": "Vehicle",
+   "text": "Vehicle",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  },
+  {
+   "id": "Car",
+   "generic": "",
+   "label": "Car",
+   "text": "Car",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  }
+ ],
+ "relations": [
+  {
+   "id1": "Vehicle",
+   "id2": "Car",
+   "title1": "none",
+   "title2": "none",
+   "title": null,
+   "type1": 1,
+   "type2": "none",
+   "line": 0
+  }
+ ],
+ "notes": [],
+ "interfaces": [],
+ "namespaces": [],
+ "classDefs": []
+}

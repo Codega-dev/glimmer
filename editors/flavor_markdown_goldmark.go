@@ -1,6 +1,7 @@
 package editors
 
 import (
+	"bytes"
 	"strings"
 
 	"github.com/ricochet2200/glimmer/inputs"
@@ -79,8 +80,13 @@ func (f MarkdownFlavor) mapBlock(n gast.Node, src []byte) Node {
 	case *gast.FencedCodeBlock:
 		// A fence whose info string has a registered host builder becomes a
 		// live widget embed (see RegisterFenceEmbed); anything else keeps
-		// the plain code-block path byte-for-byte.
-		if info := fenceInfoString(b, src); fenceEmbedBuilderFor(info) != nil {
+		// the plain code-block path byte-for-byte. An unclosed fence (one
+		// that runs to the end of the source with no closing fence line) is
+		// never an embed, even with a registered builder: it stays a code
+		// block until its closing fence arrives.
+		closed := fenceIsClosed(b, src)
+		info := fenceInfoString(b, src)
+		if closed && fenceEmbedBuilderFor(info) != nil {
 			para := NewParagraphNode()
 			para.AppendChild(newFenceEmbed(info, codeBlockText(b, src), fenceEmbedBuilderFor(info)))
 			return para
@@ -421,6 +427,50 @@ func inlineText(n gast.Node, src []byte) string {
 	}
 	walk(n)
 	return string(out)
+}
+
+// fenceIsClosed reports whether a fenced code block has a closing fence line.
+// goldmark keeps every remaining line in the body of an unclosed fence, so the
+// closing line, when there is one, is the first line after the body (or after
+// the opening line when the body is empty) and is made of at least as many
+// fence characters as the opening line.
+func fenceIsClosed(b *gast.FencedCodeBlock, src []byte) bool {
+	if b.Info == nil {
+		return true
+	}
+	start := b.Info.Segment.Start
+	opener := bytes.TrimRight(src[bytes.LastIndexByte(src[:start], '\n')+1:start], " \t")
+	n := len(opener)
+	for n > 0 && opener[n-1] == opener[len(opener)-1] && (opener[n-1] == '`' || opener[n-1] == '~') {
+		n--
+	}
+	opener = opener[n:]
+	if len(opener) == 0 {
+		return true
+	}
+	pos := -1
+	if lines := b.Lines(); lines.Len() > 0 {
+		pos = lines.At(lines.Len() - 1).Stop
+	} else if nl := bytes.IndexByte(src[b.Info.Segment.Stop:], '\n'); nl >= 0 {
+		pos = b.Info.Segment.Stop + nl + 1
+	}
+	if pos < 0 || pos >= len(src) {
+		return false
+	}
+	rest := src[pos:]
+	if nl := bytes.IndexByte(rest, '\n'); nl >= 0 {
+		rest = rest[:nl]
+	}
+	rest = bytes.TrimRight(bytes.TrimLeft(rest, " \t>"), " \t\r")
+	if len(rest) < len(opener) {
+		return false
+	}
+	for _, c := range rest {
+		if c != opener[0] {
+			return false
+		}
+	}
+	return true
 }
 
 // fenceInfoString returns a fenced code block's full info string, trimmed.

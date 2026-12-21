@@ -1,0 +1,11 @@
+flowchart TD
+    A --> B
+    --> broken line
+    subgraph g1 [First]
+        C
+        also --> --> bad
+        subgraph g2
+            E
+        end
+    end
+    D

@@ -22,7 +22,47 @@ See [text units](../../../text-units.md#text-with-no-style).
 
 **Key props:** `Text`, `Variant`, `Align`, `Wrap`, `Truncate`, `Editable`,
 `IconName` / `EndIconName`, `IconSize`, `IconGap`, `IconTint`, `IconAbove`.
+
+**Runs:** `Runs []LabelRun` carries mixed styles and colours in one paragraph
+(code-only: no GLFM markup, no catalog field, no icons, no editing). Each run
+has `Text`, `Strong`, `Italic`, `Underline`, an optional `Color` (a zero value
+uses the label's text colour, or the link colour when `Link` is set; a token
+colour resolves against the active theme at draw time) and an optional `Link`.
+A label with runs always wraps, breaking only at newlines unless `Wrap` or
+`TruncateWrap` is set, ignores `Text`, `Editable` and `SplitPrint`, draws no
+icons, and supports selection/copy in rune offsets of the concatenated run
+text. An empty slice leaves every other behaviour unchanged.
 Constructor `NewLabel(id, text)`.
+
+**Link runs:** a run with both non-empty `Text` and non-empty `Link` is an
+activatable link stop; a run with empty `Text` is not a stop, and a run with an
+empty `Link` is plain text. `SubscribeLinkActivated(fn func(core.LinkTarget))
+func()` receives the classified target (`core.ClassifyLink` of the run's
+`Link`) once on each activation, and the href is then routed the way `Link`
+routes its href (app URLs through `nav.Open`, web schemes to the browser,
+anchors and internal slugs left to subscribers). A left-button press and
+release on pieces of the same link run activates it; a press on one link run
+released on another, on plain text, or a right/middle click activates nothing.
+On a Selectable label a drag that leaves a non-empty selection selects text
+and activates nothing; a click that leaves the selection empty activates. A
+link run broken across lines is one stop — every piece draws the focused
+outline and any piece activates it.
+
+A label with at least one link run is `Focusable` with `SkipTabStop` false, so
+it joins the Tab order; when link runs are added the label records the
+`Focusable` and `SkipTabStop` values it had just before and restores exactly
+those when the link runs go away. A label already focusable and in the Tab
+order (such as a `Link`) is left untouched whatever its `Runs`. Gaining focus
+focuses the first link run — also when entered with Shift+Tab, because
+`core.FocusEvent` carries no direction. Tab moves to the next link run and
+marks the key handled; Tab on the last link run is left unhandled so the
+dispatcher moves focus on, and Shift+Tab mirrors this toward the first. Enter
+and Space activate the focused link run. Losing focus clears the focused run,
+and assigning a new `Runs` slice resets it to the first link run. While the
+label has focus, each piece of the focused link run draws a 1 px outline in
+`Tokens.Primary` (outline only, no fill). On a Selectable label the link keys
+are checked before the selection's own key handling. A non-Selectable label
+with link runs installs its own mouse, key and focus handlers.
 
 **Overflow:** with `TruncateEllipsis` the label fills the space it is given,
 then ellipsizes — and hovering a dropped label shows the whole text in a

@@ -70,6 +70,9 @@ func previewFixtureFor(variantName string) []data.Frame {
 			data.NumberField("count", []float64{1000, 620, 310, 120}),
 		)}
 	case MarkSankey:
+		if v.Layers[0].FlowMode == FlowGeneral {
+			return []data.Frame{previewGeneralFlowFrame()}
+		}
 		return []data.Frame{
 			data.NewFrame("funnel",
 				data.StringField("stage", []string{"open", "review", "done"}),

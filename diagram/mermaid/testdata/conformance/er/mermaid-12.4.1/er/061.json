@@ -1,0 +1,47 @@
+{
+ "ok": true,
+ "type": "er",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "entities": [
+  {
+   "name": "CAR",
+   "alias": "",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  },
+  {
+   "name": "DRIVER",
+   "alias": "",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  }
+ ],
+ "relationships": [
+  {
+   "a": "CAR",
+   "role": "insured for",
+   "b": "DRIVER",
+   "cardA": "ZERO_OR_MORE",
+   "cardB": "ONLY_ONE",
+   "relType": "IDENTIFYING"
+  }
+ ],
+ "subgraphs": [],
+ "nodes": [
+  {
+   "name": "CAR",
+   "isGroup": false,
+   "parentId": null
+  },
+  {
+   "name": "DRIVER",
+   "isGroup": false,
+   "parentId": null
+  }
+ ],
+ "classes": []
+}

@@ -1,0 +1,160 @@
+{
+ "ok": true,
+ "type": "architecture",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "groups": [],
+ "services": [
+  {
+   "id": "src1",
+   "icon": "server",
+   "iconText": null,
+   "title": "Source 1",
+   "in": null
+  },
+  {
+   "id": "src2",
+   "icon": "server",
+   "iconText": null,
+   "title": "Source 2",
+   "in": null
+  },
+  {
+   "id": "src3",
+   "icon": "server",
+   "iconText": null,
+   "title": "Source 3",
+   "in": null
+  },
+  {
+   "id": "proc",
+   "icon": "server",
+   "iconText": null,
+   "title": "Processor",
+   "in": null
+  }
+ ],
+ "junctions": [],
+ "edges": [
+  {
+   "lhsId": "src1",
+   "lhsDir": "B",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "proc",
+   "rhsDir": "T",
+   "rhsInto": true,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "src2",
+   "lhsDir": "B",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "proc",
+   "rhsDir": "T",
+   "rhsInto": true,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "src3",
+   "lhsDir": "B",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "proc",
+   "rhsDir": "T",
+   "rhsInto": true,
+   "rhsGroup": false,
+   "title": null
+  }
+ ],
+ "hints": [
+  {
+   "direction": "row",
+   "members": [
+    "src1",
+    "src2",
+    "src3"
+   ]
+  }
+ ],
+ "adj": [
+  [
+   "src1",
+   [
+    [
+     "BT",
+     "proc"
+    ]
+   ]
+  ],
+  [
+   "src2",
+   [
+    [
+     "BT",
+     "proc"
+    ]
+   ]
+  ],
+  [
+   "src3",
+   [
+    [
+     "BT",
+     "proc"
+    ]
+   ]
+  ],
+  [
+   "proc",
+   [
+    [
+     "TB",
+     "src3"
+    ]
+   ]
+  ]
+ ],
+ "maps": [
+  [
+   [
+    "src1",
+    0,
+    0
+   ],
+   [
+    "proc",
+    0,
+    -1
+   ],
+   [
+    "src3",
+    0,
+    0
+   ]
+  ],
+  [
+   [
+    "src2",
+    0,
+    0
+   ]
+  ]
+ ],
+ "groupAlignments": [],
+ "config": {
+  "iconSize": 80,
+  "padding": 40,
+  "fontSize": 16,
+  "randomize": false,
+  "nodeSeparation": 75,
+  "idealEdgeLengthMultiplier": 1.5,
+  "edgeElasticity": 0.45,
+  "numIter": 2500,
+  "seed": 1
+ }
+}

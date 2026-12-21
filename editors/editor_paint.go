@@ -26,6 +26,7 @@ func (e *Editor) Update() {
 		case msg := <-e.validateResults:
 			if msg.Gen == e.validateGen {
 				e.Diagnostics = msg.Diagnostics
+				e.diagnosticsChanged.Publish(msg.Diagnostics)
 				e.Repaint()
 			}
 			// Stale messages are dropped silently.
@@ -410,7 +411,7 @@ func (e *Editor) paintDiagnostics(layer canvas.Surface) {
 		return
 	}
 	for _, d := range e.Diagnostics {
-		if d.Range.Anchor.NodeID != d.Range.Focus.NodeID {
+		if !d.InBody() || d.Range.Anchor.NodeID != d.Range.Focus.NodeID {
 			continue
 		}
 		leaf := FindNode(e.Doc, d.Range.Anchor.NodeID)

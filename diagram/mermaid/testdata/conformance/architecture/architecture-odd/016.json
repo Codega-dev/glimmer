@@ -1,0 +1,158 @@
+{
+ "ok": true,
+ "type": "architecture",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "groups": [],
+ "services": [
+  {
+   "id": "lb",
+   "icon": null,
+   "iconText": null,
+   "title": null,
+   "in": null
+  },
+  {
+   "id": "aL",
+   "icon": null,
+   "iconText": null,
+   "title": null,
+   "in": null
+  },
+  {
+   "id": "xR",
+   "icon": null,
+   "iconText": null,
+   "title": null,
+   "in": null
+  },
+  {
+   "id": "t",
+   "icon": null,
+   "iconText": null,
+   "title": null,
+   "in": null
+  },
+  {
+   "id": "b",
+   "icon": null,
+   "iconText": null,
+   "title": null,
+   "in": null
+  }
+ ],
+ "junctions": [],
+ "edges": [
+  {
+   "lhsId": "lb",
+   "lhsDir": "R",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "aL",
+   "rhsDir": "L",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "xR",
+   "lhsDir": "B",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "t",
+   "rhsDir": "T",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  }
+ ],
+ "hints": [],
+ "adj": [
+  [
+   "lb",
+   [
+    [
+     "RL",
+     "aL"
+    ]
+   ]
+  ],
+  [
+   "aL",
+   [
+    [
+     "LR",
+     "lb"
+    ]
+   ]
+  ],
+  [
+   "xR",
+   [
+    [
+     "BT",
+     "t"
+    ]
+   ]
+  ],
+  [
+   "t",
+   [
+    [
+     "TB",
+     "xR"
+    ]
+   ]
+  ],
+  [
+   "b",
+   []
+  ]
+ ],
+ "maps": [
+  [
+   [
+    "lb",
+    0,
+    0
+   ],
+   [
+    "aL",
+    1,
+    0
+   ]
+  ],
+  [
+   [
+    "xR",
+    0,
+    0
+   ],
+   [
+    "t",
+    0,
+    -1
+   ]
+  ],
+  [
+   [
+    "b",
+    0,
+    0
+   ]
+  ]
+ ],
+ "groupAlignments": [],
+ "config": {
+  "iconSize": 80,
+  "padding": 40,
+  "fontSize": 16,
+  "randomize": false,
+  "nodeSeparation": 75,
+  "idealEdgeLengthMultiplier": 1.5,
+  "edgeElasticity": 0.45,
+  "numIter": 2500,
+  "seed": 1
+ }
+}

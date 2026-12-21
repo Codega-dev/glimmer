@@ -1,0 +1,18 @@
+{
+ "ok": true,
+ "type": "mindmap",
+ "root": {
+  "id": "root",
+  "descr": "The root",
+  "type": 2,
+  "icon": "bomb",
+  "class": "m-4 p-8",
+  "level": 0,
+  "children": []
+ },
+ "config": {
+  "colorBy": "branch",
+  "padding": 10,
+  "maxNodeWidth": 200
+ }
+}

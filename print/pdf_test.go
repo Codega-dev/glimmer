@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/ricochet2200/glimmer/canvas"
 	"github.com/ricochet2200/glimmer/print"
 )
 
@@ -117,5 +118,50 @@ func TestWritePDFImagesDecode(t *testing.T) {
 	r, _, _, _ := img.At(10, 10).RGBA()
 	if r < 0x8000 {
 		t.Errorf("decoded red page R = %x, want predominantly red (JPEG lossy, not lossless)", r)
+	}
+}
+
+func TestWritePDFInfo(t *testing.T) {
+	spec := print.Letter()
+	page := solidPage(spec.PageW, spec.PageH, color.RGBA{B: 0xff, A: 0xff})
+	plain := print.Rendered{Images: []*image.RGBA{page}}
+	withInfo := plain
+	withInfo.Info = canvas.PDFInfo{Title: "Résumé (v2)", Author: `Ana\Bo`, Subject: "S", Keywords: "k1, k2"}
+	var a, b, c bytes.Buffer
+	for _, x := range []struct {
+		res print.Rendered
+		buf *bytes.Buffer
+	}{{plain, &a}, {print.Rendered{Images: plain.Images, Info: canvas.PDFInfo{}}, &b}, {withInfo, &c}} {
+		if err := print.WritePDF(x.buf, x.res, spec); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !bytes.Equal(a.Bytes(), b.Bytes()) {
+		t.Error("an empty Info changed the raster output")
+	}
+	if strings.Contains(a.String(), "/Info") || strings.Contains(a.String(), "/Metadata") {
+		t.Error("raster output without Info mentions /Info or /Metadata")
+	}
+	s := c.String()
+	for _, want := range []string{"/Info 6 0 R", "/Metadata 7 0 R", "/Title <FEFF0052", `/Author (Ana\\Bo)`, "<dc:title>", "<pdf:Keywords>k1, k2</pdf:Keywords>"} {
+		if !strings.Contains(s, want) {
+			t.Errorf("raster output lacks %q", want)
+		}
+	}
+	// Every xref entry points at its object header.
+	raw := c.Bytes()
+	at := bytes.LastIndex(raw, []byte("xref\n0 "))
+	lines := strings.Split(string(raw[at:]), "\n")
+	var n int
+	fmt.Sscanf(lines[1], "0 %d", &n)
+	if n != 8 {
+		t.Fatalf("object count = %d, want 8", n)
+	}
+	for i := 1; i < n; i++ {
+		var off int
+		fmt.Sscanf(lines[2+i], "%d", &off)
+		if want := fmt.Sprintf("%d 0 obj", i); off <= 0 || !strings.HasPrefix(string(raw[off:]), want) {
+			t.Errorf("xref entry %d does not point at %q", i, want)
+		}
 	}
 }

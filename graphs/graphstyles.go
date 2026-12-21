@@ -73,8 +73,8 @@ func graphContainerChrome(t theme.Tokens) *render.Style {
 	return &render.Style{
 		BackgroundColor: &fill,
 		BorderColor:     &border,
-		BorderWidth:     1,
-		BorderRadius:    theme.RadiusMd,
+		BorderWidth:     uiInt(1),
+		BorderRadius:    uiInt(theme.RadiusMd),
 	}
 }
 

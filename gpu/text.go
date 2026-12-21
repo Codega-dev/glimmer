@@ -37,7 +37,11 @@ var (
 )
 
 func bundledSource(fam canvas.Family, italic bool) *text.GoTextFaceSource {
-	name, b := canvas.BundledFont(fam, italic)
+	return cachedSource(canvas.BundledFont(fam, italic))
+}
+
+// cachedSource parses the embedded font file name, whose bytes are b, once.
+func cachedSource(name string, b []byte) *text.GoTextFaceSource {
 	srcMu.Lock()
 	defer srcMu.Unlock()
 	if s, ok := srcCache[name]; ok {
@@ -51,12 +55,19 @@ func bundledSource(fam canvas.Family, italic bool) *text.GoTextFaceSource {
 	return s
 }
 
+// faceKey names a face of a bundled family, or of the fallback font when
+// fallback holds its file.
 type faceKey struct {
-	fam    canvas.Family
-	sizeQ  int
-	weight int
-	italic bool
+	fallback string
+	fam      canvas.Family
+	sizePx   float64
+	weight   int
+	italic   bool
 }
+
+// faceCacheMax bounds the face cache, which keys on the exact size; it is
+// cleared wholesale when it fills, as the CPU backend's is.
+const faceCacheMax = 512
 
 var faceCache = struct {
 	mu sync.Mutex
@@ -66,7 +77,8 @@ var faceCache = struct {
 // gotextFace returns a cached GoTextFace for (family, pixel size, weight,
 // italic). Discretionary ligatures are disabled so glyphs map 1:1 to runes (the
 // caret model places one stop per rune). Faces are cached because GoTextFace
-// builds a per-size glyph atlas.
+// builds a per-size glyph atlas. The size is the one asked for, never one a
+// cache rounded, so the glyphs match the CPU face the text was measured with.
 func gotextFace(fam canvas.Family, sizePx float64, weight int, italic bool) *text.GoTextFace {
 	if sizePx <= 0 {
 		sizePx = baseEmPx
@@ -74,15 +86,22 @@ func gotextFace(fam canvas.Family, sizePx float64, weight int, italic bool) *tex
 	if weight <= 0 {
 		weight = weightRegular
 	}
-	key := faceKey{fam: fam, sizeQ: int(sizePx*4 + 0.5), weight: weight, italic: italic}
+	key := faceKey{fam: fam, sizePx: sizePx, weight: weight, italic: italic}
+	return cachedFace(key, func() *text.GoTextFaceSource { return bundledSource(fam, italic) })
+}
+
+// cachedFace returns the face of key, built over the source src gives on first
+// use.
+func cachedFace(key faceKey, src func() *text.GoTextFaceSource) *text.GoTextFace {
 	faceCache.mu.Lock()
 	defer faceCache.mu.Unlock()
 	if f, ok := faceCache.m[key]; ok {
 		return f
 	}
-	f := &text.GoTextFace{Source: bundledSource(fam, italic), Size: sizePx}
-	f.SetVariation(wghtTag, float32(weight))
-	f.SetFeature(ligaTag, 0)
+	f := customFace(src(), key.sizePx, key.weight)
+	if len(faceCache.m) >= faceCacheMax {
+		clear(faceCache.m)
+	}
 	faceCache.m[key] = f
 	return f
 }
@@ -108,9 +127,14 @@ func customFace(src *text.GoTextFaceSource, sizePx float64, weight int) *text.Go
 // shaper, kerning, wght axis). Oblique shears the draw transform about the
 // baseline (see EbitenSurface.DrawText) with advances untouched, so measure
 // and paint agree exactly as on the CPU backend.
+//
+// weight and italic choose the cut of the fallback font that draws characters
+// f lacks; zero values stand for regular upright text.
 type ebitenFace struct {
 	f       *text.GoTextFace
 	oblique bool
+	weight  int
+	italic  bool
 }
 
 func (e *ebitenFace) Height() int { return faceTextHeight(e.f) }
@@ -119,7 +143,11 @@ func (e *ebitenFace) Advance(s string) int {
 	if s == "" {
 		return 0
 	}
-	return int(math.Round(text.Advance(canvas.SingleLine(s), e.f)))
+	s = canvas.SingleLine(s)
+	if line := e.layout(s); line != nil {
+		return int(math.Round(line.advance))
+	}
+	return int(math.Round(text.Advance(s, e.f)))
 }
 
 func (e *ebitenFace) CapHeight() int {
@@ -130,7 +158,7 @@ func (e *ebitenFace) CapHeight() int {
 	return h
 }
 
-func (e *ebitenFace) CaretOffsets(s string) []int { return faceCaretOffsets(e.f, s) }
+func (e *ebitenFace) CaretOffsets(s string) []int { return faceCaretOffsets(e, s) }
 
 // GoTextFace exposes the wrapped face for callers that still need the ebiten
 // text/v2 face directly (advanced layout, previews).
@@ -149,19 +177,19 @@ func faceTextHeight(f *text.GoTextFace) int {
 
 func faceAscentPx(f *text.GoTextFace) int { return int(math.Round(faceAscent(f))) }
 
-func faceCaretOffsets(f *text.GoTextFace, s string) []int {
+func faceCaretOffsets(e *ebitenFace, s string) []int {
 	s = canvas.SingleLine(s)
 	runes := []rune(s)
 	out := make([]int, len(runes)+1)
 	if len(runes) == 0 {
 		return out
 	}
-	glyphs := text.AppendGlyphs(nil, s, f, nil)
-	byteX := make(map[int]float64, len(glyphs))
-	for _, g := range glyphs {
-		if _, seen := byteX[g.StartIndexInBytes]; !seen {
-			byteX[g.StartIndexInBytes] = g.OriginX
-		}
+	var byteX map[int]float64
+	var advance float64
+	if line := e.layout(s); line != nil {
+		byteX, advance = line.byteX, line.advance
+	} else {
+		byteX, advance = glyphOrigins(s, e.f), text.Advance(s, e.f)
 	}
 	b := 0
 	pen := 0.0
@@ -172,14 +200,26 @@ func faceCaretOffsets(f *text.GoTextFace, s string) []int {
 		out[i] = int(math.Round(pen))
 		b += utf8.RuneLen(r)
 	}
-	out[len(runes)] = int(math.Round(text.Advance(s, f)))
+	out[len(runes)] = int(math.Round(advance))
 	return out
+}
+
+// glyphOrigins maps the byte each cluster of s starts at to its pen position.
+func glyphOrigins(s string, f *text.GoTextFace) map[int]float64 {
+	glyphs := text.AppendGlyphs(nil, s, f, nil)
+	byteX := make(map[int]float64, len(glyphs))
+	for _, g := range glyphs {
+		if _, seen := byteX[g.StartIndexInBytes]; !seen {
+			byteX[g.StartIndexInBytes] = g.OriginX
+		}
+	}
+	return byteX
 }
 
 // NewEbitenFace returns a canvas.Face over one of the bundled families at
 // sizePx / weight (the wght axis) / slant — the live-app face constructor.
 func NewEbitenFace(fam canvas.Family, sizePx float64, weight int, italic bool) canvas.Face {
-	return &ebitenFace{f: gotextFace(fam, sizePx, weight, italic)}
+	return &ebitenFace{f: gotextFace(fam, sizePx, weight, italic), weight: weight, italic: italic}
 }
 
 // NewEbitenFaceBytes returns a canvas.Face over custom font bytes at sizePx /
@@ -190,7 +230,7 @@ func NewEbitenFaceBytes(raw []byte, sizePx float64, weight int, italic bool) (ca
 	if err != nil {
 		return nil, err
 	}
-	return &ebitenFace{f: customFace(src, sizePx, weight)}, nil
+	return &ebitenFace{f: customFace(src, sizePx, weight), weight: weight, italic: italic}, nil
 }
 
 // FaceSourceOf builds a CPU canvas.FaceSource over the go-text font an ebiten
@@ -221,7 +261,7 @@ func WrapGoTextFace(f *text.GoTextFace) canvas.Face { return &ebitenFace{f: f} }
 // no slanted cut exists and canvas.ObliqueAllowed permits synthesis; real
 // italic sources always take WrapGoTextFace over the italic file instead.
 func WrapGoTextFaceOblique(f *text.GoTextFace) canvas.Face {
-	return &ebitenFace{f: f, oblique: true}
+	return &ebitenFace{f: f, oblique: true, italic: true}
 }
 
 // NewFace satisfies canvas.Surface: an ebiten face over the bundled family, at
@@ -237,11 +277,25 @@ func (s *EbitenSurface) NewFace(fam canvas.Family, sizePx float64, weight int, i
 // baseline itself is unmoved), so slanted runs keep the advances measure
 // reported.
 func (s *EbitenSurface) DrawText(str string, face canvas.Face, dot image.Point, c color.Color) {
-	if df, ok := face.(*canvas.DualFace); ok {
+	df, dual := face.(*canvas.DualFace)
+	if dual {
 		face = df.GPU
 	}
 	ef, ok := face.(*ebitenFace)
 	if !ok || str == "" {
+		return
+	}
+	str = canvas.SingleLine(str)
+	if dual {
+		// The line was measured with the CPU half, which knows its weight.
+		if weight, italic, ok := canvas.FaceStyle(df.CPU); ok {
+			styled := *ef
+			styled.weight, styled.italic = weight, italic
+			ef = &styled
+		}
+	}
+	if line := ef.layout(str); line != nil {
+		s.drawLine(line, ef, dot, c)
 		return
 	}
 	asc := faceAscentPx(ef.f)
@@ -254,7 +308,7 @@ func (s *EbitenSurface) DrawText(str string, face canvas.Face, dot image.Point, 
 	op.ColorScale.ScaleWithColor(canvas.Premultiply(c))
 	// text.Draw would take a '\n' as a line break with the zero LineSpacing set
 	// here — every line overstruck onto the first. The contract is one line.
-	text.Draw(s.dst, canvas.SingleLine(str), ef.f, op)
+	text.Draw(s.dst, str, ef.f, op)
 }
 
 // obliqueGeoM maps layout-space text (baseline at y=asc) to device space

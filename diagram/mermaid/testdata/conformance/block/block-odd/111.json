@@ -1,0 +1,34 @@
+{
+ "ok": true,
+ "type": "block",
+ "columns": -1,
+ "blocks": [
+  {
+   "id": "A",
+   "type": "na",
+   "label": "A",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [
+    "f"
+   ],
+   "styles": [],
+   "children": []
+  }
+ ],
+ "hidden": [],
+ "edges": [],
+ "classes": [
+  {
+   "id": "e",
+   "styles": [
+    "classDef f"
+   ],
+   "textStyles": []
+  }
+ ],
+ "config": {
+  "padding": 8
+ }
+}

@@ -51,6 +51,13 @@ to the resolved case. It carries no colour of its own: the shape is the
 signal. One exception: an `Avatar` with an unknown `Icon` falls back to its
 `Label` initials first, and only draws the placeholder when it has no label.
 
+## Icon addresses in markdown
+
+A markdown editor can flag an image whose address names an icon no set knows.
+The rule is off until the host sets `MarkdownFlavor.IconLookup` (it reports
+whether an address is an icon address, whether it is known, and up to three
+suggestions); see [GLFM](glfm.md#format-rules).
+
 ## Gates
 
 Two build-time gates catch an unknown name before it ships:

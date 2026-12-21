@@ -1,0 +1,69 @@
+{
+ "ok": true,
+ "type": "gantt",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "dateFormat": " YYYY-MM-DD",
+ "axisFormat": "",
+ "tickInterval": null,
+ "todayMarker": "",
+ "excludes": [],
+ "includes": [],
+ "weekday": "sunday",
+ "inclusiveEndDates": false,
+ "topAxis": false,
+ "displayMode": "",
+ "sections": [
+  "Clickable"
+ ],
+ "links": [
+  {
+   "id": "cl1",
+   "href": "https://mermaidjs.github.io/"
+  }
+ ],
+ "tasks": [
+  {
+   "id": "cl1",
+   "name": "Visit mermaidjs           ",
+   "section": "Clickable",
+   "active": true,
+   "done": false,
+   "crit": false,
+   "milestone": false,
+   "vert": false,
+   "classes": [
+    "clickable"
+   ],
+   "start": "2014-01-07T00:00:00.000Z",
+   "end": "2014-01-10T00:00:00.000Z",
+   "renderEnd": null,
+   "manualEnd": false
+  },
+  {
+   "id": "cl2",
+   "name": "Calling a callback        ",
+   "section": "Clickable",
+   "active": false,
+   "done": false,
+   "crit": false,
+   "milestone": false,
+   "vert": false,
+   "classes": [
+    "clickable"
+   ],
+   "start": "2014-01-10T00:00:00.000Z",
+   "end": "2014-01-13T00:00:00.000Z",
+   "renderEnd": null,
+   "manualEnd": false
+  }
+ ],
+ "config": {
+  "displayMode": "",
+  "topAxis": false,
+  "numberSectionStyles": 4,
+  "axisFormat": "%Y-%m-%d",
+  "tickInterval": null
+ }
+}

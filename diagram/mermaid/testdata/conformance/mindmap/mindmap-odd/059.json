@@ -1,0 +1,10 @@
+{
+ "ok": true,
+ "type": "mindmap",
+ "root": null,
+ "config": {
+  "colorBy": "branch",
+  "padding": 10,
+  "maxNodeWidth": 200
+ }
+}

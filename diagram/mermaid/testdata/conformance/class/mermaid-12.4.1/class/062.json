@@ -1,0 +1,54 @@
+{
+ "ok": true,
+ "type": "classDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "classes": [
+  {
+   "id": "UserService",
+   "generic": "",
+   "label": "UserService",
+   "text": "UserService",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [
+    {
+     "type": "method",
+     "id": "login",
+     "visibility": "+",
+     "parameters": "",
+     "returnType": "",
+     "classifier": "",
+     "display": "+login()",
+     "css": ""
+    }
+   ],
+   "parent": "Auth",
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  }
+ ],
+ "relations": [],
+ "notes": [],
+ "interfaces": [],
+ "namespaces": [
+  {
+   "id": "Auth",
+   "label": "Authentication Service",
+   "parent": null,
+   "explicit": true,
+   "classes": [
+    "UserService"
+   ],
+   "notes": []
+  }
+ ],
+ "classDefs": []
+}

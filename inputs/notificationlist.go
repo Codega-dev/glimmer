@@ -11,6 +11,7 @@ import (
 	"github.com/ricochet2200/glimmer/data"
 	"github.com/ricochet2200/glimmer/layout"
 	"github.com/ricochet2200/glimmer/nav"
+	"github.com/ricochet2200/glimmer/overlay"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
 )
@@ -265,6 +266,11 @@ func (n *NotificationList) wire() {
 		}
 	})
 	n.tree.SubscribeRowsChanged(func(RowsChanged) { n.loaded = true })
+	n.OnWheel = func(ev *core.WheelEvent) {
+		if n.ListLayout == NotificationListLayoutToasts {
+			n.scrollToasts(ev)
+		}
+	}
 	n.applyLayoutVisibility()
 }
 
@@ -293,6 +299,12 @@ func (n *NotificationList) SetVariant(v NotificationListVariant) {
 func (n *NotificationList) SetLayout(v NotificationListLayout) {
 	if n.ListLayout == v {
 		return
+	}
+	if n.ListLayout == NotificationListLayoutToasts {
+		if n.toasts.pushed {
+			overlay.PopOverlay(n)
+		}
+		n.toasts = toastState{}
 	}
 	n.ListLayout = v
 	n.applyLayoutVisibility()

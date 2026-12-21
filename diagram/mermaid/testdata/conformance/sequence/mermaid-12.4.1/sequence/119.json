@@ -1,0 +1,94 @@
+{
+ "ok": true,
+ "type": "sequence",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "actors": [
+  {
+   "id": "a",
+   "name": "a",
+   "description": "a",
+   "wrap": false,
+   "type": "participant",
+   "box": null,
+   "links": {},
+   "properties": {}
+  },
+  {
+   "id": "b",
+   "name": "b",
+   "description": "b",
+   "wrap": false,
+   "type": "participant",
+   "box": null,
+   "links": {},
+   "properties": {}
+  },
+  {
+   "id": "c",
+   "name": "c",
+   "description": "c",
+   "wrap": false,
+   "type": "participant",
+   "box": null,
+   "links": {},
+   "properties": {}
+  }
+ ],
+ "boxes": [],
+ "messages": [
+  {
+   "type": 0,
+   "from": "a",
+   "to": "b",
+   "message": "Hello Bob?",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 0,
+   "from": "b",
+   "to": "c",
+   "message": "Hello c!",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 0,
+   "from": "c",
+   "to": "b",
+   "message": "Hello b?",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 0,
+   "from": "b",
+   "to": "c",
+   "message": "Bye c !",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  }
+ ],
+ "created": [
+  [
+   "c",
+   1
+  ]
+ ],
+ "destroyed": [
+  [
+   "c",
+   3
+  ]
+ ]
+}

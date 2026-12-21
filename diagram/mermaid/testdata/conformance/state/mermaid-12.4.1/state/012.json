@@ -1,0 +1,168 @@
+{
+ "ok": true,
+ "type": "stateDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "nodes": [
+  {
+   "id": "root_start",
+   "label": "root_start",
+   "description": [],
+   "shape": "stateStart",
+   "isGroup": false,
+   "parentId": null,
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "First",
+   "label": "First",
+   "description": [],
+   "shape": "roundedWithTitle",
+   "isGroup": true,
+   "parentId": null,
+   "dir": "TB",
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "First_start",
+   "label": "First_start",
+   "description": [],
+   "shape": "stateStart",
+   "isGroup": false,
+   "parentId": "First",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Second",
+   "label": "Second",
+   "description": [],
+   "shape": "roundedWithTitle",
+   "isGroup": true,
+   "parentId": "First",
+   "dir": "TB",
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Second_start",
+   "label": "Second_start",
+   "description": [],
+   "shape": "stateStart",
+   "isGroup": false,
+   "parentId": "Second",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "second",
+   "label": "second",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": "Second",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Third",
+   "label": "Third",
+   "description": [],
+   "shape": "roundedWithTitle",
+   "isGroup": true,
+   "parentId": "Second",
+   "dir": "TB",
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Third_start",
+   "label": "Third_start",
+   "description": [],
+   "shape": "stateStart",
+   "isGroup": false,
+   "parentId": "Third",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "third",
+   "label": "third",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": "Third",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Third_end",
+   "label": "Third_end",
+   "description": [],
+   "shape": "stateEnd",
+   "isGroup": false,
+   "parentId": "Third",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  }
+ ],
+ "edges": [
+  {
+   "start": "root_start",
+   "end": "First",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "First_start",
+   "end": "Second",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "Second_start",
+   "end": "second",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "second",
+   "end": "Third",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "Third_start",
+   "end": "third",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "third",
+   "end": "Third_end",
+   "label": "",
+   "note": false
+  }
+ ],
+ "classes": []
+}

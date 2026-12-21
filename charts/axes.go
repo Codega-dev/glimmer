@@ -12,6 +12,10 @@ import (
 // and must lose to it: a gridline the eye stops on competes with the series it
 // exists to help read.
 func (c *Chart) paintGrid(p painter, g geom, st chartPalette, tok theme.Tokens) {
+	if c.Horizontal {
+		c.paintGridH(p, g, st, tok)
+		return
+	}
 	col := st.GridLine
 	if col.A == 0 {
 		col = render.WithAlpha(tok.OutlineVariant, 0x30)
@@ -47,6 +51,10 @@ func (c *Chart) tickX(g geom, t tick) float64 {
 // paintAxes draws the axis rules, their tick marks and labels, and the axis
 // titles.
 func (c *Chart) paintAxes(p painter, g geom, st chartPalette, tok theme.Tokens) {
+	if c.Horizontal {
+		c.paintAxesH(p, g, st, tok)
+		return
+	}
 	axisCol := st.AxisLine
 	if axisCol.A == 0 {
 		axisCol = tok.Outline
@@ -187,6 +195,9 @@ type legendEntry struct {
 // samples — hidden or not, so the way back stays listed — plus rules, which
 // are labelled chrome.
 func legendable(s series) bool {
+	if s.layer.NoLegend {
+		return false
+	}
 	return s.len() > 0 || s.layer.Mark == MarkRule
 }
 

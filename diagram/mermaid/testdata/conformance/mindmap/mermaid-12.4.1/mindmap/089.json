@@ -1,0 +1,168 @@
+{
+ "ok": true,
+ "type": "mindmap",
+ "root": {
+  "id": "root",
+  "descr": "Summer Trip",
+  "type": 3,
+  "icon": null,
+  "class": null,
+  "level": 0,
+  "children": [
+   {
+    "id": "Destination",
+    "descr": "Destination",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": [
+     {
+      "id": "Beach town",
+      "descr": "Beach town",
+      "type": 0,
+      "icon": null,
+      "class": null,
+      "level": 4,
+      "children": []
+     },
+     {
+      "id": "Mountain village",
+      "descr": "Mountain village",
+      "type": 0,
+      "icon": null,
+      "class": null,
+      "level": 4,
+      "children": []
+     }
+    ]
+   },
+   {
+    "id": "Budget",
+    "descr": "Budget",
+    "type": 0,
+    "icon": "fa fa-wallet",
+    "class": null,
+    "level": 2,
+    "children": [
+     {
+      "id": "Flights",
+      "descr": "Flights",
+      "type": 0,
+      "icon": null,
+      "class": null,
+      "level": 4,
+      "children": []
+     },
+     {
+      "id": "Hotel",
+      "descr": "Hotel",
+      "type": 0,
+      "icon": null,
+      "class": null,
+      "level": 4,
+      "children": []
+     },
+     {
+      "id": "Food and activities",
+      "descr": "Food and activities",
+      "type": 0,
+      "icon": null,
+      "class": null,
+      "level": 4,
+      "children": []
+     }
+    ]
+   },
+   {
+    "id": "Packing",
+    "descr": "Packing",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": [
+     {
+      "id": "Documents",
+      "descr": "Documents",
+      "type": 0,
+      "icon": null,
+      "class": null,
+      "level": 4,
+      "children": [
+       {
+        "id": "Passport",
+        "descr": "Passport",
+        "type": 0,
+        "icon": null,
+        "class": null,
+        "level": 6,
+        "children": []
+       },
+       {
+        "id": "Travel insurance",
+        "descr": "Travel insurance",
+        "type": 0,
+        "icon": null,
+        "class": null,
+        "level": 6,
+        "children": []
+       }
+      ]
+     },
+     {
+      "id": "reminder",
+      "descr": "Sunscreen!",
+      "type": 6,
+      "icon": null,
+      "class": null,
+      "level": 4,
+      "children": []
+     }
+    ]
+   },
+   {
+    "id": "Activities",
+    "descr": "Activities",
+    "type": 0,
+    "icon": "fa fa-person-hiking",
+    "class": null,
+    "level": 2,
+    "children": [
+     {
+      "id": "Hiking",
+      "descr": "Hiking",
+      "type": 0,
+      "icon": null,
+      "class": null,
+      "level": 4,
+      "children": []
+     },
+     {
+      "id": "Snorkeling",
+      "descr": "Snorkeling",
+      "type": 0,
+      "icon": null,
+      "class": null,
+      "level": 4,
+      "children": []
+     },
+     {
+      "id": "Local food tour",
+      "descr": "Local food tour",
+      "type": 0,
+      "icon": null,
+      "class": null,
+      "level": 4,
+      "children": []
+     }
+    ]
+   }
+  ]
+ },
+ "config": {
+  "colorBy": "branch",
+  "padding": 10,
+  "maxNodeWidth": 200
+ }
+}

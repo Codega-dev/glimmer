@@ -1,0 +1,90 @@
+{
+ "ok": true,
+ "type": "gantt",
+ "title": "Adding gantt diagram functionality to mermaid",
+ "accTitle": "",
+ "accDescr": "",
+ "dateFormat": "YYYY-MM-DD",
+ "axisFormat": "",
+ "tickInterval": null,
+ "todayMarker": "",
+ "excludes": [],
+ "includes": [],
+ "weekday": "sunday",
+ "inclusiveEndDates": false,
+ "topAxis": false,
+ "displayMode": "",
+ "sections": [
+  "Documentation"
+ ],
+ "links": [],
+ "tasks": [
+  {
+   "id": "a",
+   "name": "task A",
+   "section": "Documentation",
+   "active": false,
+   "done": false,
+   "crit": false,
+   "milestone": false,
+   "vert": false,
+   "classes": [],
+   "start": "2024-01-27T00:00:00.000Z",
+   "end": "2024-01-28T00:00:00.000Z",
+   "renderEnd": null,
+   "manualEnd": true
+  },
+  {
+   "id": "b",
+   "name": "task B",
+   "section": "Documentation",
+   "active": false,
+   "done": false,
+   "crit": false,
+   "milestone": false,
+   "vert": false,
+   "classes": [],
+   "start": "2024-01-28T00:00:00.000Z",
+   "end": "2024-01-30T00:00:00.000Z",
+   "renderEnd": null,
+   "manualEnd": true
+  },
+  {
+   "id": "c",
+   "name": "task C",
+   "section": "Documentation",
+   "active": false,
+   "done": false,
+   "crit": false,
+   "milestone": false,
+   "vert": false,
+   "classes": [],
+   "start": "2024-01-20T00:00:00.000Z",
+   "end": "2024-01-27T00:00:00.000Z",
+   "renderEnd": null,
+   "manualEnd": false
+  },
+  {
+   "id": "d",
+   "name": "task D",
+   "section": "Documentation",
+   "active": false,
+   "done": false,
+   "crit": false,
+   "milestone": false,
+   "vert": false,
+   "classes": [],
+   "start": "2024-01-27T00:00:00.000Z",
+   "end": "2024-01-28T00:00:00.000Z",
+   "renderEnd": null,
+   "manualEnd": false
+  }
+ ],
+ "config": {
+  "displayMode": "",
+  "topAxis": false,
+  "numberSectionStyles": 4,
+  "axisFormat": "%Y-%m-%d",
+  "tickInterval": null
+ }
+}

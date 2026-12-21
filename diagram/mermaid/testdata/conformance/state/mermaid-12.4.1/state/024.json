@@ -1,0 +1,4 @@
+{
+ "ok": false,
+ "error": "Error: State name must be a single word. Found: \"invalid syntax {\""
+}

@@ -113,6 +113,11 @@ type Notice struct {
 	actionBtn  *Button
 	closeBtn   *Button
 
+	// floating marks a Notice presented as a toast: every toast floats at the
+	// snackbar's level-3 elevation regardless of its Surface. Set by the owning
+	// NotificationList's Toasts layout; never a catalog field.
+	floating bool
+
 	hotAction bool
 }
 
@@ -627,14 +632,16 @@ func (n *Notice) Layout(r render.Rect) {
 }
 
 // snackbarElevation is the Material 3 snackbar's elevation: level 3, the
-// same level a menu or dialog floats at. Only the Inverse (snackbar)
-// surface takes it.
+// same level a menu or dialog floats at. The Inverse (snackbar) surface takes
+// it in the page, and every Notice floated as a toast takes it whatever its
+// Surface.
 const snackbarElevation = 3
 
-// elevation is the drop-shadow level the Surface implies: snackbarElevation
-// for NoticeInverse, 0 (no shadow) for every in-page surface.
+// elevation is the drop-shadow level the Notice implies: snackbarElevation
+// for a floating toast or for NoticeInverse, 0 (no shadow) for every in-page
+// surface.
 func (n *Notice) elevation() int {
-	if n.Surface == NoticeInverse {
+	if n.floating || n.Surface == NoticeInverse {
 		return snackbarElevation
 	}
 	return 0

@@ -1,0 +1,33 @@
+{
+ "ok": true,
+ "type": "er",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "entities": [
+  {
+   "name": "HOTEL",
+   "alias": "",
+   "attributes": [
+    {
+     "type": "my.type",
+     "name": "address",
+     "keys": [],
+     "comment": ""
+    }
+   ],
+   "classes": [],
+   "styles": []
+  }
+ ],
+ "relationships": [],
+ "subgraphs": [],
+ "nodes": [
+  {
+   "name": "HOTEL",
+   "isGroup": false,
+   "parentId": null
+  }
+ ],
+ "classes": []
+}

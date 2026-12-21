@@ -1,0 +1,45 @@
+{
+ "ok": true,
+ "type": "er",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "entities": [
+  {
+   "name": "ENTITY",
+   "alias": "",
+   "attributes": [
+    {
+     "type": "string",
+     "name": "name1",
+     "keys": [],
+     "comment": ""
+    },
+    {
+     "type": "int",
+     "name": "value2",
+     "keys": [],
+     "comment": ""
+    },
+    {
+     "type": "float",
+     "name": "point3_5",
+     "keys": [],
+     "comment": ""
+    }
+   ],
+   "classes": [],
+   "styles": []
+  }
+ ],
+ "relationships": [],
+ "subgraphs": [],
+ "nodes": [
+  {
+   "name": "ENTITY",
+   "isGroup": false,
+   "parentId": null
+  }
+ ],
+ "classes": []
+}

@@ -1,0 +1,391 @@
+{
+ "ok": true,
+ "type": "flowchart-v2",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "vertices": [
+  {
+   "id": "Vefinoka.Galuf",
+   "text": "Vefinoka.Galuf",
+   "type": "square",
+   "styles": [],
+   "classes": [
+    "clickable"
+   ],
+   "link": ".#section-6",
+   "linkTarget": "_self",
+   "tooltip": "Ho zo Jil Ludu Luva"
+  },
+  {
+   "id": "kuwirimade",
+   "text": "Vo jiveve?",
+   "type": "hexagon",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "hezuwinugazafajekogebi",
+   "text": "hezuwinugazafajekogebi",
+   "type": null,
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "vihibimatubofi",
+   "text": "Pak oolorok zozop?",
+   "type": "hexagon",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "zezepiwas",
+   "text": "Nusek Saru rar Jiveve",
+   "type": "round",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "Bolenevas1",
+   "text": "Bolenevas",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "nerepukuri",
+   "text": "Lejumuzaj ou 'Vupema viw Zavate'?",
+   "type": "hexagon",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "fepobeniketew",
+   "text": "fepobeniketew",
+   "type": null,
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "muhofagitiragafof",
+   "text": "muhofagitiragafof",
+   "type": null,
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "Bolenevas2",
+   "text": "Bolenevas",
+   "type": "square",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "Volujanutim",
+   "text": "Wahovupe Kab",
+   "type": "round",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "volujanutim",
+   "text": "volujanutim",
+   "type": null,
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "newe",
+   "text": "Ho Fe",
+   "type": "round",
+   "styles": [],
+   "classes": [
+    "clickable"
+   ],
+   "link": ".#section-12",
+   "linkTarget": "_self",
+   "tooltip": "Ho kigi zo ouhuleji"
+  }
+ ],
+ "subgraphVertices": [
+  {
+   "id": "sulukomawogilis",
+   "text": "sulukomawogilis",
+   "type": null,
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "Vefinoka",
+   "text": "Vefinoka",
+   "type": null,
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "Jiveve",
+   "text": "Jiveve",
+   "type": null,
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  }
+ ],
+ "edges": [
+  {
+   "start": "kuwirimade",
+   "end": "hezuwinugazafajekogebi",
+   "text": "zeb",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "hezuwinugazafajekogebi",
+   "end": "vihibimatubofi",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "zezepiwas",
+   "end": "Bolenevas1",
+   "text": "wusedu buvovez",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "Bolenevas1",
+   "end": "nerepukuri",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "nerepukuri",
+   "end": "fepobeniketew",
+   "text": "Lejumuzaj",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "nerepukuri",
+   "end": "muhofagitiragafof",
+   "text": "Vupema viw Zavate",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "fepobeniketew",
+   "end": "Bolenevas2",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "muhofagitiragafof",
+   "end": "Bolenevas2",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "Bolenevas2",
+   "end": "Volujanutim",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "vihibimatubofi",
+   "end": "sulukomawogilis",
+   "text": "zeb, danole",
+   "type": "arrow_point",
+   "stroke": "dotted",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "vihibimatubofi",
+   "end": "sulukomawogilis",
+   "text": "w",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 2,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "kuwirimade",
+   "end": "volujanutim",
+   "text": "w",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 2,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "Vefinoka",
+   "end": "Jiveve",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  }
+ ],
+ "subgraphs": [
+  {
+   "id": "Vefinoka",
+   "title": "Vefinoka",
+   "nodes": [
+    "Vefinoka.Galuf"
+   ],
+   "dir": null,
+   "classes": []
+  },
+  {
+   "id": "sulukomawogilis",
+   "title": "sulukomawogilis",
+   "nodes": [
+    "Bolenevas1",
+    "zezepiwas",
+    "nerepukuri",
+    "fepobeniketew",
+    "muhofagitiragafof",
+    "Bolenevas2",
+    "Volujanutim"
+   ],
+   "dir": null,
+   "classes": []
+  },
+  {
+   "id": "Jiveve",
+   "title": "Jiveve",
+   "nodes": [
+    "hezuwinugazafajekogebi",
+    "kuwirimade",
+    "vihibimatubofi",
+    "sulukomawogilis",
+    "volujanutim"
+   ],
+   "dir": null,
+   "classes": []
+  },
+  {
+   "id": "kudanafomu",
+   "title": "kudanafomu",
+   "nodes": [
+    "newe"
+   ],
+   "dir": null,
+   "classes": []
+  }
+ ],
+ "classes": [
+  {
+   "id": "clickable",
+   "styles": [
+    "fill:blue",
+    "stroke:#333",
+    "stroke-width:4px"
+   ]
+  }
+ ]
+}

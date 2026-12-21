@@ -1,0 +1,16 @@
+classDiagram
+    direction LR
+    class Animal~T~["An animal"] {
+        <<abstract>>
+        +years
+        +isMammal() bool
+    }
+    class Duck {
+        +String beakColor
+        +quack()
+    }
+    class Egg
+    note for Duck "quacks"
+    Animal <|-- Duck : is a
+    Duck "1" *-- "0..*" Egg
+    Foo ()-- Duck

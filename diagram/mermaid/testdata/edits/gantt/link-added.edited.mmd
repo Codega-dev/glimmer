@@ -1,0 +1,17 @@
+gantt
+    title A Gantt Diagram
+    dateFormat YYYY-MM-DD
+    axisFormat %d/%m
+    excludes weekends, 2014-01-10
+    section Planning
+    Design           :done, des1, 2014-01-06, 2014-01-08
+    Build parser     :active, des2, 2014-01-09, 3d
+    Test it          :crit, des3, after des2, 5d
+    section Delivery
+    Docs             :doc1, after des3, 48h
+    click doc1 href "https://example.invalid/docs"
+    Ship             :milestone, m1, after doc1, 0d
+    Review           : 2d
+    Cleanup          : 2014-03-01, 2d
+    click des1 href "https://example.invalid/design"
+    click des2 call openIt(1, 2)

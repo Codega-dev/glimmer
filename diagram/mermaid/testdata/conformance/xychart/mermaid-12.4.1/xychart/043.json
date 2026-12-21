@@ -1,0 +1,51 @@
+{
+ "ok": true,
+ "type": "xychart",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "orientation": "vertical",
+ "xAxis": {
+  "type": "linear",
+  "title": "xAxisName",
+  "min": 1,
+  "max": 4
+ },
+ "yAxis": {
+  "type": "linear",
+  "title": "yAxisName",
+  "min": -45,
+  "max": 56.6
+ },
+ "plots": [
+  {
+   "type": "line",
+   "title": "",
+   "data": [
+    [
+     "1",
+     23
+    ],
+    [
+     "2",
+     -45
+    ],
+    [
+     "3",
+     56.6
+    ],
+    [
+     "4",
+     0.33
+    ]
+   ],
+   "pointLabels": null
+  }
+ ],
+ "config": {
+  "showDataLabel": false,
+  "showDataLabelOutsideBar": false,
+  "showLegend": true,
+  "showTitle": true
+ }
+}

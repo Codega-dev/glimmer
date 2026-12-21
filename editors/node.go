@@ -285,11 +285,24 @@ type RenderCtx struct {
 	// strike would round-trip into the serialized markdown and corrupt it.
 	StrikeCompletedTasks bool
 
+	// Print is true while the document is laid out on paper (see PrintBlocks).
+	// The drawing is the screen's; a printed page only adds the space between
+	// the blocks of one list item or quote, and draws list markers at the
+	// document's size.
+	Print bool
+
+	// paper is the printed document's shared state, set with Print.
+	paper *printSource
+
 	// inCompletedTask is set transiently by ListNode.Paint while painting the
 	// blocks of a checked GFM task item (task=="checked"), so the item's child
 	// ParagraphNode knows to apply the struck+dimmed treatment. It never
 	// escapes a single Paint descent.
 	inCompletedTask bool
+
+	// listDepth counts the ordered lists around the node being measured or
+	// drawn; a nested ordered list marks its items 1, A, i by it.
+	listDepth int
 }
 
 // DocNode is the document root. Children are block nodes (paragraphs,
@@ -297,8 +310,33 @@ type RenderCtx struct {
 //
 // **invariant:** every child of DocNode is a block node (IsBlock() == true);
 // DocNode itself has IsBlock() == true and IsLeaf() == false.
+//
+// A DocNode may also hold the document's front-matter Meta (nil when the
+// document has none). Only a flavor with front-matter reading switched on
+// (MarkdownFlavor.FrontMatter) ever sets it.
 type DocNode struct {
 	BaseNode
+	meta *Meta
+}
+
+// Meta returns the document's front matter, or nil when it has none. The
+// returned Meta is the live one: editing it edits the document.
+func (n *DocNode) Meta() *Meta {
+	if n == nil {
+		return nil
+	}
+	return n.meta
+}
+
+// SetMeta installs m as the document's front matter; nil removes it.
+func (n *DocNode) SetMeta(m *Meta) { n.meta = m }
+
+// MetaOf returns the front matter of root when root is a *DocNode, else nil.
+func MetaOf(root Node) *Meta {
+	if d, ok := root.(*DocNode); ok {
+		return d.Meta()
+	}
+	return nil
 }
 
 func NewDocNode() *DocNode {
@@ -350,13 +388,13 @@ func (n *DocNode) Paint(layer canvas.Surface, origin render.Point, ctx *RenderCt
 }
 
 func (n *DocNode) Clone() Node {
-	out := &DocNode{BaseNode: n.cloneBase()}
+	out := &DocNode{BaseNode: n.cloneBase(), meta: n.meta.Clone()}
 	out.kids = cloneChildren(n.kids)
 	return out
 }
 
 func (n *DocNode) CloneFresh() Node {
-	out := &DocNode{BaseNode: n.cloneBaseFresh()}
+	out := &DocNode{BaseNode: n.cloneBaseFresh(), meta: n.meta.Clone()}
 	out.kids = cloneChildrenFresh(n.kids)
 	return out
 }
@@ -791,9 +829,21 @@ func paragraphLineHeights(lines []render.WrapLine, spans []paragraphSpan, header
 func (n *ParagraphNode) paragraphHeaderScale() float64 {
 	v, ok := n.headingVariant()
 	if !ok {
-		return 1.0
+		return n.textScale()
 	}
-	return editorRoleRatio(v)
+	return editorRoleRatio(v) * n.textScale()
+}
+
+// textScaleAttr is the attr of a paragraph set smaller than the document's
+// text: a printed table cell. It is never part of a parsed document.
+const textScaleAttr = "textScale"
+
+// textScale is the paragraph's own size factor, 1 unless textScaleAttr is set.
+func (n *ParagraphNode) textScale() float64 {
+	if v, ok := n.Attr(textScaleAttr).(float64); ok && v > 0 {
+		return v
+	}
+	return 1
 }
 
 // headingVariant maps the paragraph's markdown header level (1–6) to the

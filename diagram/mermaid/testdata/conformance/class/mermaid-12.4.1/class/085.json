@@ -1,0 +1,68 @@
+{
+ "ok": true,
+ "type": "classDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "classes": [
+  {
+   "id": "Class11",
+   "generic": "",
+   "label": "Class11",
+   "text": "Class11",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  },
+  {
+   "id": "Class12",
+   "generic": "",
+   "label": "Class12",
+   "text": "Class12",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  }
+ ],
+ "relations": [
+  {
+   "id1": "Class11",
+   "id2": "Class12",
+   "title1": "none",
+   "title2": "none",
+   "title": null,
+   "type1": 1,
+   "type2": "none",
+   "line": 1
+  }
+ ],
+ "notes": [
+  {
+   "id": "note0",
+   "class": "Class11",
+   "text": "test",
+   "parent": null
+  }
+ ],
+ "interfaces": [],
+ "namespaces": [],
+ "classDefs": []
+}

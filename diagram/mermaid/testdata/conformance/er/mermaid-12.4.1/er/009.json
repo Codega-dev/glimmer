@@ -1,0 +1,105 @@
+{
+ "ok": true,
+ "type": "er",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "entities": [
+  {
+   "name": "CAR",
+   "alias": "",
+   "attributes": [
+    {
+     "type": "string",
+     "name": "registrationNumber",
+     "keys": [],
+     "comment": ""
+    },
+    {
+     "type": "string",
+     "name": "make",
+     "keys": [],
+     "comment": ""
+    },
+    {
+     "type": "string",
+     "name": "model",
+     "keys": [],
+     "comment": ""
+    }
+   ],
+   "classes": [],
+   "styles": []
+  },
+  {
+   "name": "NAMED-DRIVER",
+   "alias": "",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  },
+  {
+   "name": "PERSON",
+   "alias": "",
+   "attributes": [
+    {
+     "type": "string",
+     "name": "firstName",
+     "keys": [],
+     "comment": ""
+    },
+    {
+     "type": "string",
+     "name": "lastName",
+     "keys": [],
+     "comment": ""
+    },
+    {
+     "type": "int",
+     "name": "age",
+     "keys": [],
+     "comment": ""
+    }
+   ],
+   "classes": [],
+   "styles": []
+  }
+ ],
+ "relationships": [
+  {
+   "a": "CAR",
+   "role": "allows",
+   "b": "NAMED-DRIVER",
+   "cardA": "ZERO_OR_MORE",
+   "cardB": "ONLY_ONE",
+   "relType": "IDENTIFYING"
+  },
+  {
+   "a": "PERSON",
+   "role": "is",
+   "b": "NAMED-DRIVER",
+   "cardA": "ZERO_OR_MORE",
+   "cardB": "ONLY_ONE",
+   "relType": "IDENTIFYING"
+  }
+ ],
+ "subgraphs": [],
+ "nodes": [
+  {
+   "name": "CAR",
+   "isGroup": false,
+   "parentId": null
+  },
+  {
+   "name": "NAMED-DRIVER",
+   "isGroup": false,
+   "parentId": null
+  },
+  {
+   "name": "PERSON",
+   "isGroup": false,
+   "parentId": null
+  }
+ ],
+ "classes": []
+}

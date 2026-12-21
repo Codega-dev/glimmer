@@ -101,6 +101,16 @@ func (c *Chart) computeGeometry() geom {
 		return g
 	}
 
+	if c.Horizontal {
+		return c.horizontalGeometry(g, top)
+	}
+
+	// A value-axis title sits on its own line above the axis, so it neither
+	// meets the legend above it nor the top tick label.
+	if c.YTitle != "" && c.ShowYAxis {
+		top += lineH + tickGap
+	}
+
 	visible := c.visibleSeries()
 	bottom := b.H - inset
 	if c.ShowXAxis {
@@ -172,7 +182,7 @@ func (c *Chart) computeGeometry() geom {
 		g.xTitleAt = render.Rect{X: g.plot.X, Y: b.H - inset}
 	}
 	if c.YTitle != "" {
-		g.yTitleAt = render.Rect{X: inset, Y: top - tickGap}
+		g.yTitleAt = render.Rect{X: inset, Y: top - tickGap - capH/2}
 	}
 	return g
 }
@@ -429,7 +439,14 @@ func logFloorFor(dataLo, hi float64) float64 {
 // valueTicks generates the gradations for a value axis, targeting a count that
 // keeps labels from colliding at the axis' pixel height.
 func (c *Chart) valueTicks(s scale, pxH int, unit string) []tick {
-	target := pxH / minTickSpacingY
+	return c.valueTicksAt(s, pxH, minTickSpacingY, unit)
+}
+
+// valueTicksAt is valueTicks for an axis px pixels long whose labels need
+// spacing pixels each: the value axis of a horizontal chart is read along its
+// width, where a label is wider than it is tall.
+func (c *Chart) valueTicksAt(s scale, px, spacing int, unit string) []tick {
+	target := px / spacing
 	if target < 2 {
 		target = 2
 	}
@@ -438,11 +455,24 @@ func (c *Chart) valueTicks(s scale, pxH int, unit string) []tick {
 	}
 	switch s.kind {
 	case ScaleLog:
-		return logTicks(s.lo, s.hi, unit)
+		return c.fullNumbers(s, logTicks(s.lo, s.hi, unit))
 	case ScaleSymlog:
-		return symlogTicks(s.lo, s.hi, s.linThresh, unit)
+		return c.fullNumbers(s, symlogTicks(s.lo, s.hi, s.linThresh, unit))
 	}
-	return linearTicks(s.lo, s.hi, target, unit)
+	return c.fullNumbers(s, linearTicks(s.lo, s.hi, target, unit))
+}
+
+// fullNumbers writes the labels of numeric ticks in full when FullNumbers is
+// set: "11000" where the compact form says "11k". Band and time ticks are
+// left as they are.
+func (c *Chart) fullNumbers(s scale, ts []tick) []tick {
+	if !c.FullNumbers || s.kind == ScaleBand || s.kind == ScaleTime {
+		return ts
+	}
+	for i := range ts {
+		ts[i].label = formatLabelValue(ts[i].value)
+	}
+	return ts
 }
 
 // positionTicks generates the gradations for the x axis.
@@ -454,7 +484,10 @@ func (c *Chart) positionTicks(s scale, pxW int, unit string) []tick {
 		// them: every nth category keeps its label.
 		step := 1
 		if w := s.bandWidth(); w > 0 {
-			if need := float64(minTickSpacingX); w < need {
+			// A label needs the room its own text takes, up to the standard
+			// spacing: short names keep every label where long ones thin out.
+			need := float64(min(minTickSpacingX, c.bandLabelRoom(s)))
+			if w < need {
 				step = int(math.Ceil(need / w))
 			}
 		}
@@ -480,7 +513,17 @@ func (c *Chart) positionTicks(s scale, pxW int, unit string) []tick {
 	if target < 2 {
 		target = 2
 	}
-	return linearTicks(s.lo, s.hi, target, unit)
+	return c.fullNumbers(s, linearTicks(s.lo, s.hi, target, unit))
+}
+
+// bandLabelRoom is the width a category label of s needs along the axis: the
+// widest name and a gap either side.
+func (c *Chart) bandLabelRoom(s scale) int {
+	w := 0
+	for _, cat := range s.categories {
+		w = max(w, render.MeasureUITextWidthSmall(cat))
+	}
+	return w + 2*spaceOr(theme.Active().Tokens, c.TickGapMult, 1)
 }
 
 // maxTickLabelWidth measures the widest label, which is what the value gutter

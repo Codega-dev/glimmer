@@ -1,0 +1,4 @@
+{
+ "ok": false,
+ "error": "Parsing failed:  Parse error on line 4, column 7: Expecting token of type 'ARROW_DIRECTION' but found `r`."
+}

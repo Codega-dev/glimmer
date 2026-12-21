@@ -1,0 +1,269 @@
+{
+ "ok": true,
+ "type": "architecture",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "groups": [],
+ "services": [
+  {
+   "id": "servC",
+   "icon": "server",
+   "iconText": null,
+   "title": "Server 1",
+   "in": null
+  },
+  {
+   "id": "servL",
+   "icon": "server",
+   "iconText": null,
+   "title": "Server 2",
+   "in": null
+  },
+  {
+   "id": "servR",
+   "icon": "server",
+   "iconText": null,
+   "title": "Server 3",
+   "in": null
+  },
+  {
+   "id": "servT",
+   "icon": "server",
+   "iconText": null,
+   "title": "Server 4",
+   "in": null
+  },
+  {
+   "id": "servB",
+   "icon": "server",
+   "iconText": null,
+   "title": "Server 5",
+   "in": null
+  }
+ ],
+ "junctions": [],
+ "edges": [
+  {
+   "lhsId": "servC",
+   "lhsDir": "L",
+   "lhsInto": true,
+   "lhsGroup": false,
+   "rhsId": "servL",
+   "rhsDir": "R",
+   "rhsInto": true,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "servC",
+   "lhsDir": "R",
+   "lhsInto": true,
+   "lhsGroup": false,
+   "rhsId": "servR",
+   "rhsDir": "L",
+   "rhsInto": true,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "servC",
+   "lhsDir": "T",
+   "lhsInto": true,
+   "lhsGroup": false,
+   "rhsId": "servT",
+   "rhsDir": "B",
+   "rhsInto": true,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "servC",
+   "lhsDir": "B",
+   "lhsInto": true,
+   "lhsGroup": false,
+   "rhsId": "servB",
+   "rhsDir": "T",
+   "rhsInto": true,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "servT",
+   "lhsDir": "L",
+   "lhsInto": true,
+   "lhsGroup": false,
+   "rhsId": "servL",
+   "rhsDir": "T",
+   "rhsInto": true,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "servB",
+   "lhsDir": "L",
+   "lhsInto": true,
+   "lhsGroup": false,
+   "rhsId": "servL",
+   "rhsDir": "B",
+   "rhsInto": true,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "servT",
+   "lhsDir": "R",
+   "lhsInto": true,
+   "lhsGroup": false,
+   "rhsId": "servR",
+   "rhsDir": "T",
+   "rhsInto": true,
+   "rhsGroup": false,
+   "title": null
+  },
+  {
+   "lhsId": "servB",
+   "lhsDir": "R",
+   "lhsInto": true,
+   "lhsGroup": false,
+   "rhsId": "servR",
+   "rhsDir": "B",
+   "rhsInto": true,
+   "rhsGroup": false,
+   "title": null
+  }
+ ],
+ "hints": [],
+ "adj": [
+  [
+   "servC",
+   [
+    [
+     "LR",
+     "servL"
+    ],
+    [
+     "RL",
+     "servR"
+    ],
+    [
+     "TB",
+     "servT"
+    ],
+    [
+     "BT",
+     "servB"
+    ]
+   ]
+  ],
+  [
+   "servL",
+   [
+    [
+     "RL",
+     "servC"
+    ],
+    [
+     "TL",
+     "servT"
+    ],
+    [
+     "BL",
+     "servB"
+    ]
+   ]
+  ],
+  [
+   "servR",
+   [
+    [
+     "LR",
+     "servC"
+    ],
+    [
+     "TR",
+     "servT"
+    ],
+    [
+     "BR",
+     "servB"
+    ]
+   ]
+  ],
+  [
+   "servT",
+   [
+    [
+     "BT",
+     "servC"
+    ],
+    [
+     "LT",
+     "servL"
+    ],
+    [
+     "RT",
+     "servR"
+    ]
+   ]
+  ],
+  [
+   "servB",
+   [
+    [
+     "TB",
+     "servC"
+    ],
+    [
+     "LB",
+     "servL"
+    ],
+    [
+     "RB",
+     "servR"
+    ]
+   ]
+  ]
+ ],
+ "maps": [
+  [
+   [
+    "servC",
+    0,
+    0
+   ],
+   [
+    "servL",
+    -1,
+    0
+   ],
+   [
+    "servR",
+    1,
+    0
+   ],
+   [
+    "servT",
+    0,
+    1
+   ],
+   [
+    "servB",
+    0,
+    -1
+   ]
+  ]
+ ],
+ "groupAlignments": [],
+ "config": {
+  "iconSize": 80,
+  "padding": 40,
+  "fontSize": 16,
+  "randomize": false,
+  "nodeSeparation": 75,
+  "idealEdgeLengthMultiplier": 1.5,
+  "edgeElasticity": 0.45,
+  "numIter": 2500,
+  "seed": 1
+ }
+}

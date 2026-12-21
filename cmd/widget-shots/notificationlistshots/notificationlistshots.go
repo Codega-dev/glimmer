@@ -35,8 +35,9 @@ func (s Shot) MakeWidget() core.Widget { return s.Make() }
 // layout's two density variants over a mixed-severity feed, a folded
 // narrow list, and the empty states (the muted label and the configured
 // EmptyState); then the Stack and Toasts layouts
-// (every built-in variant, a mixed-severity Stack, two Toasts anchors),
-// and the five Notice surfaces side by side.
+// (every built-in variant, a mixed-severity Stack, two Toasts anchors, and
+// the Toasts Light folded and expanded footers), and the five Notice
+// surfaces side by side.
 func All() []Shot {
 	return []Shot{
 		shotDefault(),
@@ -50,6 +51,8 @@ func All() []Shot {
 		shotStackOutlined(),
 		shotToastsBottomCenter(),
 		shotToastsTopRight(),
+		shotToastsFolded(),
+		shotToastsExpanded(),
 		shotSurfaceStandard(),
 		shotSurfaceFilled(),
 		shotSurfaceOutlined(),
@@ -314,6 +317,56 @@ func shotToastsTopRight() Shot {
 		Make: func() *inputs.NotificationList {
 			n := postToast("toasts-top-right", "Toasts")
 			n.Anchor = inputs.NoticeAnchorTopRight
+			return n
+		},
+	}
+}
+
+// toastLightBodies are the five persistent messages the folded/expanded
+// Toasts Light shots hold, oldest first, so the newest ends on top.
+var toastLightBodies = []string{
+	"Server rebooted after the kernel update.",
+	"Build passed on all six platforms.",
+	"Deploy failed; traffic stayed on the old revision.",
+	"Backup finished cleanly.",
+	"Two team members joined the workspace.",
+}
+
+// shotToastsFolded shows five persistent Toasts Light toasts with MaxVisible 3:
+// the newest three show (newest on top) and the footer reads "+2 more".
+func shotToastsFolded() Shot {
+	return Shot{
+		Name: "notificationlist-toasts-folded", W: 480, H: 380,
+		Desc:   "Toasts Light variant with five persistent toasts and MaxVisible 3: the newest three show newest-first and two older persistent toasts are folded behind the footer.",
+		Expect: "Three light surface toast cards stacked newest on top near the bottom, each casting a level-3 shadow, with a Surface-filled footer row reading '+2 more' below them.",
+		Make: func() *inputs.NotificationList {
+			n := applyVariant("toasts-folded", "Toasts Light")
+			for _, body := range toastLightBodies {
+				n.Post(inputs.NoticeData{Body: body, Persistent: true, Dismissible: true})
+			}
+			return n
+		},
+	}
+}
+
+// shotToastsExpanded shows the same five Toasts Light toasts with Expanded
+// true: every held toast shows newest-first and the footer holds "Show less"
+// and "Close all".
+func shotToastsExpanded() Shot {
+	return Shot{
+		Name: "notificationlist-toasts-expanded", W: 480, H: 520,
+		Desc:   "Toasts Light variant with five persistent toasts expanded: every held toast shows newest-first and the footer holds the Show less and Close all text buttons.",
+		Expect: "Five light surface toast cards stacked newest on top, each casting a level-3 shadow, with a Surface-filled footer row holding the text buttons 'Show less' and 'Close all' below them.",
+		Make: func() *inputs.NotificationList {
+			n := applyVariant("toasts-expanded", "Toasts Light")
+			for i, body := range toastLightBodies {
+				if i == len(toastLightBodies)-1 {
+					// Toggle Expanded before the last arrival so the rebuild
+					// presents every held toast expanded.
+					n.Expanded = true
+				}
+				n.Post(inputs.NoticeData{Body: body, Persistent: true, Dismissible: true})
+			}
 			return n
 		},
 	}

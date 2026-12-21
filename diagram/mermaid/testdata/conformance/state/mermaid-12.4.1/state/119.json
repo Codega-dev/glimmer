@@ -1,0 +1,72 @@
+{
+ "ok": true,
+ "type": "stateDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "nodes": [
+  {
+   "id": "Composite",
+   "label": "Composite",
+   "description": [],
+   "shape": "roundedWithTitle",
+   "isGroup": true,
+   "parentId": null,
+   "dir": "TB",
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "A",
+   "label": "A",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": "Composite",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "B",
+   "label": "B",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": "Composite",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Composite----note-1",
+   "label": "hello",
+   "description": [],
+   "shape": "note",
+   "isGroup": false,
+   "parentId": "Composite----parent",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": "right of"
+  }
+ ],
+ "edges": [
+  {
+   "start": "A",
+   "end": "B",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "Composite",
+   "end": "Composite----note-1",
+   "label": "",
+   "note": true
+  }
+ ],
+ "classes": []
+}

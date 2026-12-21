@@ -123,6 +123,20 @@ var chartVariants = []ChartVariant{
 		Inspector: append([]string{"Branches", "ShowDwell", "DwellStat", "NodeWidthMult", "NodeWidthFrac", "NodeGapMult", "BandMinMult", "InsideLabelOver", "SquareNodes", "ShowColumnLines"}, withoutBase("ShowXAxis", "ShowYAxis", "ShowGrid", "ShowCrosshair", "ShowTooltip", "ShowLegend")...),
 	},
 	{
+		Name:    "FlowGeneral",
+		Summary: "Any directed graph of flows from one frame of source, target and value rows: columns by longest path, node height the larger of what enters and leaves, ribbons coloured by source from the categorical palette, values printed. Bind X to the source column, Target to the target and Y to the value.",
+		Layers:  []Layer{{Mark: MarkSankey, FlowMode: FlowGeneral, ShowValues: true, NodeWidthMult: 2.5, NodeGapMult: 3}},
+		Apply: func(c *Chart) {
+			c.ShowXAxis = false
+			c.ShowYAxis = false
+			c.ShowGrid = false
+			c.ShowCrosshair = false
+			c.ShowLegend = false
+			c.ZoomX = false
+		},
+		Inspector: append([]string{"FlowAlign", "LinkColor", "LinkFill", "ShowValues", "ValuePrefix", "ValueSuffix", "NodeWidthMult", "NodeGapMult", "SquareNodes"}, withoutBase("ShowXAxis", "ShowYAxis", "ShowGrid", "ShowCrosshair", "ShowLegend")...),
+	},
+	{
 		Name:    "SalesFunnel",
 		Summary: "Cohort-funnel preset: main path only, dwell on, indexed to entry.",
 		Layers:  []Layer{{Mark: MarkFunnel, Branches: BranchMain, Shape: ShapeFunnel, ShowDwell: true, DwellStat: DwellMedian}},
@@ -423,6 +437,7 @@ func ApplyChartVariant(c *Chart, name string) bool {
 		l.Color = carried.Color
 		l.Lo, l.Hi = carried.Lo, carried.Hi
 		l.Spread, l.Count = carried.Spread, carried.Count
+		l.Target = carried.Target
 		layers[i] = l
 	}
 	c.Layers = layers

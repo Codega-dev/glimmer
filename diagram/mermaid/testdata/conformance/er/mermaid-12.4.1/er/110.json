@@ -1,0 +1,29 @@
+{
+ "ok": true,
+ "type": "er",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "entities": [],
+ "relationships": [],
+ "subgraphs": [],
+ "nodes": [],
+ "classes": [
+  {
+   "id": "firstClass",
+   "styles": [
+    "fill:#f9f",
+    "stroke:red",
+    "color:pink"
+   ]
+  },
+  {
+   "id": "secondClass",
+   "styles": [
+    "fill:#f9f",
+    "stroke:red",
+    "color:pink"
+   ]
+  }
+ ]
+}

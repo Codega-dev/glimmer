@@ -1,0 +1,12 @@
+classDiagram
+    accTitle: Zoo
+    class Animal:::hot
+    class Plant
+    classDef hot fill:#f96,stroke:#333
+    classDef cold fill:#69f
+    cssClass "Plant" cold
+    style Animal fill:#fff,stroke-width:4px
+    style Plant fill:#fff
+    link Animal "https://example.invalid/a" "About animals" _blank
+    click Plant call onPlant(a, b) "Plant tip"
+    style Plant stroke:#000

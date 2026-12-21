@@ -3,6 +3,7 @@ package print
 import (
 	"image"
 
+	"github.com/ricochet2200/glimmer/canvas"
 	"github.com/ricochet2200/glimmer/core"
 )
 
@@ -21,6 +22,8 @@ type OverflowNote struct {
 type Rendered struct {
 	Images   []*image.RGBA
 	Overflow []OverflowNote
+	// Info is the metadata WritePDF records, copied from Options.Info.
+	Info canvas.PDFInfo
 }
 
 // RenderPages runs the full print pipeline for root on spec in one call:

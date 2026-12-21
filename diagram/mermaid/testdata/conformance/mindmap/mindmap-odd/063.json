@@ -1,0 +1,379 @@
+{
+ "ok": true,
+ "type": "mindmap",
+ "root": {
+  "id": "root",
+  "descr": "root",
+  "type": 0,
+  "icon": null,
+  "class": null,
+  "level": 0,
+  "children": [
+   {
+    "id": "leaf 0",
+    "descr": "leaf 0",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "leaf 1",
+    "descr": "leaf 1",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "leaf 2",
+    "descr": "leaf 2",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "leaf 3",
+    "descr": "leaf 3",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "leaf 4",
+    "descr": "leaf 4",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "leaf 5",
+    "descr": "leaf 5",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "leaf 6",
+    "descr": "leaf 6",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "leaf 7",
+    "descr": "leaf 7",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "leaf 8",
+    "descr": "leaf 8",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "leaf 9",
+    "descr": "leaf 9",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "leaf 10",
+    "descr": "leaf 10",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "leaf 11",
+    "descr": "leaf 11",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "leaf 12",
+    "descr": "leaf 12",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "leaf 13",
+    "descr": "leaf 13",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "leaf 14",
+    "descr": "leaf 14",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "leaf 15",
+    "descr": "leaf 15",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "leaf 16",
+    "descr": "leaf 16",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "leaf 17",
+    "descr": "leaf 17",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "leaf 18",
+    "descr": "leaf 18",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "leaf 19",
+    "descr": "leaf 19",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "leaf 20",
+    "descr": "leaf 20",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "leaf 21",
+    "descr": "leaf 21",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "leaf 22",
+    "descr": "leaf 22",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "leaf 23",
+    "descr": "leaf 23",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "leaf 24",
+    "descr": "leaf 24",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "leaf 25",
+    "descr": "leaf 25",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "leaf 26",
+    "descr": "leaf 26",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "leaf 27",
+    "descr": "leaf 27",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "leaf 28",
+    "descr": "leaf 28",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "leaf 29",
+    "descr": "leaf 29",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "leaf 30",
+    "descr": "leaf 30",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "leaf 31",
+    "descr": "leaf 31",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "leaf 32",
+    "descr": "leaf 32",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "leaf 33",
+    "descr": "leaf 33",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "leaf 34",
+    "descr": "leaf 34",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "leaf 35",
+    "descr": "leaf 35",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "leaf 36",
+    "descr": "leaf 36",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "leaf 37",
+    "descr": "leaf 37",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "leaf 38",
+    "descr": "leaf 38",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "leaf 39",
+    "descr": "leaf 39",
+    "type": 0,
+    "icon": null,
+    "class": null,
+    "level": 2,
+    "children": []
+   }
+  ]
+ },
+ "config": {
+  "colorBy": "branch",
+  "padding": 10,
+  "maxNodeWidth": 200
+ }
+}

@@ -212,23 +212,35 @@ func (m *MainWindow) UpdateRoot() {
 	if m.dispatcher != nil {
 		m.dispatcher.DispatchFrame(m.Root)
 	}
-	updateWidgetTree(m.Root)
+	visited := map[core.Widget]bool{}
+	updateWidgetTree(m.Root, visited)
 	// Overlays and popups detach from Root when they are shown, so the walk
 	// above cannot reach them through the tree. Without this an animating
 	// control inside a dialog or a popover — a progress ripple, a text caret —
 	// never advances: the state flips but nothing moves, which reads as a dead
-	// control.
+	// control. A widget the Root walk already visited is not walked again, so
+	// an overlay/popup widget that is also in the Root tree is updated once.
 	for _, w := range overlay.Widgets() {
-		updateWidgetTree(w)
+		if visited[w] {
+			continue
+		}
+		updateWidgetTree(w, visited)
 	}
 	for _, w := range popup.Widgets() {
-		updateWidgetTree(w)
+		if visited[w] {
+			continue
+		}
+		updateWidgetTree(w, visited)
 	}
 }
 
-func updateWidgetTree(w core.Widget) {
+func updateWidgetTree(w core.Widget, visited map[core.Widget]bool) {
+	if w == nil || visited[w] {
+		return
+	}
+	visited[w] = true
 	w.Update()
 	for _, child := range w.Children() {
-		updateWidgetTree(child)
+		updateWidgetTree(child, visited)
 	}
 }

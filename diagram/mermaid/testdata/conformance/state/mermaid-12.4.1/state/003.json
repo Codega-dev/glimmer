@@ -1,0 +1,168 @@
+{
+ "ok": true,
+ "type": "stateDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "nodes": [
+  {
+   "id": "root_start",
+   "label": "root_start",
+   "description": [],
+   "shape": "stateStart",
+   "isGroup": false,
+   "parentId": null,
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Draft",
+   "label": "Draft",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": null,
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Submitted",
+   "label": "Submitted",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": null,
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Review",
+   "label": "Review",
+   "description": [],
+   "shape": "roundedWithTitle",
+   "isGroup": true,
+   "parentId": null,
+   "dir": "TB",
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Review_start",
+   "label": "Review_start",
+   "description": [],
+   "shape": "stateStart",
+   "isGroup": false,
+   "parentId": "Review",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Screening",
+   "label": "Screening",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": "Review",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Decision",
+   "label": "Decision",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": "Review",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Published",
+   "label": "Published",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": null,
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "root_end",
+   "label": "root_end",
+   "description": [],
+   "shape": "stateEnd",
+   "isGroup": false,
+   "parentId": null,
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  }
+ ],
+ "edges": [
+  {
+   "start": "root_start",
+   "end": "Draft",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "Draft",
+   "end": "Submitted",
+   "label": "submit",
+   "note": false
+  },
+  {
+   "start": "Review_start",
+   "end": "Screening",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "Screening",
+   "end": "Decision",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "Submitted",
+   "end": "Review",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "Review",
+   "end": "Published",
+   "label": "approved",
+   "note": false
+  },
+  {
+   "start": "Review",
+   "end": "Draft",
+   "label": "rejected",
+   "note": false
+  },
+  {
+   "start": "Published",
+   "end": "root_end",
+   "label": "",
+   "note": false
+  }
+ ],
+ "classes": []
+}

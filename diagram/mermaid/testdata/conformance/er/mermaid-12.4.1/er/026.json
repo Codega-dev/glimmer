@@ -1,0 +1,38 @@
+{
+ "ok": true,
+ "type": "er",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "entities": [
+  {
+   "name": "ISLAND",
+   "alias": "",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  },
+  {
+   "name": "MAINLAND",
+   "alias": "",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  }
+ ],
+ "relationships": [],
+ "subgraphs": [],
+ "nodes": [
+  {
+   "name": "ISLAND",
+   "isGroup": false,
+   "parentId": null
+  },
+  {
+   "name": "MAINLAND",
+   "isGroup": false,
+   "parentId": null
+  }
+ ],
+ "classes": []
+}

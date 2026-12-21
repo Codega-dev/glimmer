@@ -1,0 +1,34 @@
+{
+ "ok": true,
+ "type": "sequence",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "actors": [
+  {
+   "id": "Alice",
+   "name": "Alice",
+   "description": "Alice",
+   "wrap": false,
+   "type": "participant",
+   "box": null,
+   "links": {},
+   "properties": {}
+  }
+ ],
+ "boxes": [],
+ "messages": [
+  {
+   "type": 2,
+   "from": "Alice",
+   "to": "Alice",
+   "message": "Alice thinks",
+   "wrap": false,
+   "activate": null,
+   "placement": 1,
+   "central": null
+  }
+ ],
+ "created": [],
+ "destroyed": []
+}

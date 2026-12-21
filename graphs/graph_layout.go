@@ -8,6 +8,9 @@ import (
 )
 
 func (g *Graph) Measure(c render.Constraints) render.Size {
+	if g.FitWidth {
+		return g.measureFit(c)
+	}
 	return g.ClampToHints(render.Size{W: 400, H: 300}, c)
 }
 
@@ -18,6 +21,9 @@ func (g *Graph) Measure(c render.Constraints) render.Size {
 // GraphContainerPadding (world units (scaled by zoom).
 func (g *Graph) Layout(r render.Rect) {
 	g.SetBounds(r)
+	if g.FitWidth {
+		g.applyFit(r)
+	}
 	if g.layoutVisited == nil {
 		g.layoutVisited = make(map[string]bool, len(g.nodes))
 	} else {
@@ -82,11 +88,21 @@ func (g *Graph) layoutNode(id string, visited map[string]bool) {
 		// making the node visually appear as a container even when empty.
 		f.containmentExpanded = true
 		f.headerH = screenH
-	} else if kids := g.childrenOf[id]; len(kids) > 0 {
-		// Union with every descendant's already-laid-out frame.
+		f.headerInset = 0
+	} else if g.isGroup(n) {
+		// Union with every descendant's already-laid-out frame. A frameless
+		// group's header is a point with no meaning of its own, so its chrome
+		// is its members alone.
+		headerX := int(math.Round(float64(n.HeaderX) * g.Zoom))
+		bounds.X, bounds.W = bounds.X-headerX, bounds.W+headerX
+		seen := false
 		for _, did := range g.allDescendants(id) {
 			df := g.frames[did]
-			if df == nil {
+			if df == nil || g.nodeIdx[did].Phantom {
+				continue
+			}
+			if n.Frameless && !seen {
+				bounds, seen = df.Bounds(), true
 				continue
 			}
 			bounds = bounds.Union(df.Bounds())
@@ -96,11 +112,15 @@ func (g *Graph) layoutNode(id string, visited map[string]bool) {
 		bounds.Y -= pad
 		bounds.W += 2 * pad
 		bounds.H += 2 * pad
+		bounds.W = max(bounds.W, int(math.Round(float64(n.ChromeW)*g.Zoom)))
+		bounds.H = max(bounds.H, int(math.Round(float64(n.ChromeH)*g.Zoom)))
 		f.containmentExpanded = true
 		f.headerH = screenH
+		f.headerInset, f.headerX = pad, headerX
 	} else {
 		f.containmentExpanded = false
 		f.headerH = screenH
+		f.headerInset = 0
 	}
 	// SetBounds dirties on a move. No blanket repaint: the frame's own flag
 	// is never read (the scaled cache keys on its inner subtree), and

@@ -72,7 +72,7 @@ func TestChat_BuildDeclaresTheTree(t *testing.T) {
 	wantIDs(t, "slot", c.accessorySlot, "c.accessory-slot.panel")
 	wantIDs(t, "composer", c.composerBox, "c.composer.attachments", "c.composer.input", "c.composer.bar")
 	wantIDs(t, "bar", core.FindByID(c, "c.composer.bar"), "c.composer.plus", "c.composer.options",
-		"c.composer.spacer", "c.composer.compact", "c.composer.busy", "c.composer.stop", "c.composer.send")
+		"c.composer.spacer", "c.composer.bar.accessory", "c.composer.compact", "c.composer.busy", "c.composer.stop", "c.composer.send")
 	if core.FindByID(c, "c.composer.row") != nil {
 		t.Error("c.composer.row still exists")
 	}
@@ -96,7 +96,7 @@ func TestChat_BuildDeclaresTheTree(t *testing.T) {
 func TestChatComposer_HiddenAtStartCostNothing(t *testing.T) {
 	installChatTheme(t)
 	c := NewChat("c")
-	hidden := []core.Widget{c.strip, c.optBar, c.compactBtn, c.spinner, c.stopBtn, c.accessorySlot}
+	hidden := []core.Widget{c.strip, c.optBar, c.composerBarAccessorySlot, c.compactBtn, c.spinner, c.stopBtn, c.accessorySlot}
 	for _, w := range hidden {
 		if w.Base().IsVisible() {
 			t.Errorf("%s starts visible, want hidden", w.Base().ID())
@@ -360,7 +360,7 @@ func TestChat_GlimmerFileDeclaresComposerIDsInOrder(t *testing.T) {
 	for _, id := range []string{
 		`".transcript"`, `".dock"`, `".accessory-slot"`, `".accessory-slot.panel"`, `".composer"`,
 		`".composer.attachments"`, `".composer.input"`, `".composer.bar"`, `".composer.plus"`,
-		`".composer.options"`, `".composer.spacer"`, `".composer.compact"`, `".composer.busy"`,
+		`".composer.options"`, `".composer.spacer"`, `".composer.bar.accessory"`, `".composer.compact"`, `".composer.busy"`,
 		`".composer.stop"`, `".composer.send"`,
 	} {
 		i := strings.Index(string(src), id)

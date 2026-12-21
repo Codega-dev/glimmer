@@ -1,0 +1,80 @@
+{
+ "ok": true,
+ "type": "flowchart-v2",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "vertices": [
+  {
+   "id": "tujibu",
+   "text": "I kupe rojesi zo a bomepat",
+   "type": "round",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "jewoji",
+   "text": "I saru rar tunul vowa gih bomepat",
+   "type": "inv_trapezoid",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  },
+  {
+   "id": "potu",
+   "text": "I vo tunul nezom nemifon rar gih bomepat",
+   "type": "round",
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  }
+ ],
+ "subgraphVertices": [],
+ "edges": [
+  {
+   "start": "tujibu",
+   "end": "jewoji",
+   "text": "radas lamuj",
+   "type": "arrow_point",
+   "stroke": "thick",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "jewoji",
+   "end": "potu",
+   "text": "nekawi ligahor",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  }
+ ],
+ "subgraphs": [
+  {
+   "id": "subGraph0",
+   "title": "bomepat lidujes",
+   "nodes": [
+    "jewoji",
+    "tujibu",
+    "potu"
+   ],
+   "dir": null,
+   "classes": []
+  }
+ ],
+ "classes": []
+}

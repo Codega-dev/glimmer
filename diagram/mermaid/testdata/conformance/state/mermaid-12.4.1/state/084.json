@@ -1,0 +1,114 @@
+{
+ "ok": true,
+ "type": "stateDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "nodes": [
+  {
+   "id": "root_start",
+   "label": "root_start",
+   "description": [],
+   "shape": "stateStart",
+   "isGroup": false,
+   "parentId": null,
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "State1",
+   "label": "State1",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": null,
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "State2",
+   "label": "State2",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": null,
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "State3",
+   "label": "State3",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": null,
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "State4",
+   "label": "State4",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": null,
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "root_end",
+   "label": "root_end",
+   "description": [],
+   "shape": "stateEnd",
+   "isGroup": false,
+   "parentId": null,
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  }
+ ],
+ "edges": [
+  {
+   "start": "root_start",
+   "end": "State1",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "State1",
+   "end": "State2",
+   "label": "Transition 1",
+   "note": false
+  },
+  {
+   "start": "State1",
+   "end": "State3",
+   "label": "Transition 2",
+   "note": false
+  },
+  {
+   "start": "State1",
+   "end": "State4",
+   "label": "Transition 3",
+   "note": false
+  },
+  {
+   "start": "State1",
+   "end": "root_end",
+   "label": "",
+   "note": false
+  }
+ ],
+ "classes": []
+}

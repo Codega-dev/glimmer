@@ -21,7 +21,7 @@ func init() {
 	catalog.RegisterBuiltinVariant(catalog.Variant{
 		Base:    "Editor",
 		Name:    "Word Document",
-		Summary: "Word .docx on a chrome-free surface. Binary side channel: OpenDocx in, SaveDocx out. Pins FlavorKind and Variant because the behavior and chrome are the shape.",
+		Summary: "Word .docx on a chrome-free surface. Binary side channel: OpenDocx in, SaveDocx out. The document's Meta is written to and read from Word's document properties (File > Properties). Pins FlavorKind and Variant because the behavior and chrome are the shape.",
 		FieldOverrides: []catalog.FieldOverride{
 			{Field: "FlavorKind", Value: editors.FlavorKindDocx},
 			{Field: "Variant", Value: theme.EditorPage},

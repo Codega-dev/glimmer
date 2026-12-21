@@ -1,0 +1,120 @@
+{
+ "ok": true,
+ "type": "flowchart-v2",
+ "direction": "LR",
+ "accTitle": "",
+ "accDescr": "",
+ "vertices": [
+  {
+   "id": "A",
+   "text": "A",
+   "type": null,
+   "styles": [],
+   "classes": [
+    "clickable"
+   ],
+   "link": "https://www.github.com/",
+   "linkTarget": "_blank",
+   "tooltip": null
+  },
+  {
+   "id": "B",
+   "text": "B",
+   "type": null,
+   "styles": [],
+   "classes": [
+    "clickable"
+   ],
+   "link": "https://www.github.com/",
+   "linkTarget": "_blank",
+   "tooltip": "Open this in a new tab"
+  },
+  {
+   "id": "C",
+   "text": "C",
+   "type": null,
+   "styles": [],
+   "classes": [
+    "clickable"
+   ],
+   "link": "https://www.github.com/",
+   "linkTarget": "_blank",
+   "tooltip": null
+  },
+  {
+   "id": "D",
+   "text": "D",
+   "type": null,
+   "styles": [],
+   "classes": [
+    "clickable"
+   ],
+   "link": "https://www.github.com/",
+   "linkTarget": "_blank",
+   "tooltip": "Open this in a new tab"
+  },
+  {
+   "id": "E",
+   "text": "E",
+   "type": null,
+   "styles": [],
+   "classes": [],
+   "link": null,
+   "linkTarget": null,
+   "tooltip": null
+  }
+ ],
+ "subgraphVertices": [],
+ "edges": [
+  {
+   "start": "A",
+   "end": "B",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "B",
+   "end": "C",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "C",
+   "end": "D",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  },
+  {
+   "start": "D",
+   "end": "E",
+   "text": "",
+   "type": "arrow_point",
+   "stroke": "normal",
+   "length": 1,
+   "id": null,
+   "style": null,
+   "classes": [],
+   "interpolate": null
+  }
+ ],
+ "subgraphs": [],
+ "classes": []
+}

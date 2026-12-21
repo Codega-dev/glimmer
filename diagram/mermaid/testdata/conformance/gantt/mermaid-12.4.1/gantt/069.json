@@ -1,0 +1,50 @@
+{
+ "ok": true,
+ "type": "gantt",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "dateFormat": "YYYY-MM-DD",
+ "axisFormat": "",
+ "tickInterval": null,
+ "todayMarker": "",
+ "excludes": [
+  "weekends",
+  "2019-02-06",
+  "friday",
+  "monday"
+ ],
+ "includes": [],
+ "weekday": "sunday",
+ "inclusiveEndDates": false,
+ "topAxis": false,
+ "displayMode": "",
+ "sections": [
+  "merge test"
+ ],
+ "links": [],
+ "tasks": [
+  {
+   "id": "id1",
+   "name": "test1 ",
+   "section": "merge test",
+   "active": false,
+   "done": false,
+   "crit": false,
+   "milestone": false,
+   "vert": false,
+   "classes": [],
+   "start": "2019-02-04T00:00:00.000Z",
+   "end": "2019-02-19T00:00:00.000Z",
+   "renderEnd": "2019-02-15T00:00:00.000Z",
+   "manualEnd": false
+  }
+ ],
+ "config": {
+  "displayMode": "",
+  "topAxis": false,
+  "numberSectionStyles": 4,
+  "axisFormat": "%Y-%m-%d",
+  "tickInterval": null
+ }
+}

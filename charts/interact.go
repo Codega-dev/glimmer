@@ -49,6 +49,12 @@ func (c *Chart) installInteraction() {
 		if ev.Entered {
 			return
 		}
+		// A finger cannot hover: under touch the leave arrives when the finger
+		// lifts, so the read-out a tap pinned stays until the next tap
+		// elsewhere instead of vanishing at once.
+		if !core.HoverAvailable() {
+			return
+		}
 		dirty := c.clearCrosshair()
 		if c.setArcHot(-1) {
 			dirty = true
@@ -58,7 +64,7 @@ func (c *Chart) installInteraction() {
 			dirty = true
 		}
 		if c.sankeyHotSeries != -1 {
-			c.sankeyHotSeries, c.sankeyHot = -1, -1
+			c.sankeyHotSeries, c.sankeyHot, c.sankeyHotNode = -1, -1, -1
 			dirty = true
 		}
 		if dirty {
@@ -77,7 +83,7 @@ func (c *Chart) installInteraction() {
 		}
 		p := c.local(ev.Pos)
 		g := c.geometry()
-		if !c.ZoomX || c.arcOnly() || !rectValid(g.plot) || !localIn(g.plot, p) {
+		if !c.ZoomX || c.Horizontal || c.arcOnly() || !rectValid(g.plot) || !localIn(g.plot, p) {
 			return
 		}
 		c.dragging = true
@@ -91,6 +97,13 @@ func (c *Chart) installInteraction() {
 		}
 		c.dragging = false
 		dispatch.ReleaseMouse()
+		// A cancelled release ends the gesture without completing it: no
+		// zoom from whatever the fingers happened to sweep, and no sample
+		// click from a press the touch never finished.
+		if ev.Canceled {
+			c.RepaintSelf()
+			return
+		}
 		from, to := c.dragFromPx, c.dragToPx
 		if math.Abs(to-from) < minZoomDragPx {
 			p := c.local(ev.Pos)
@@ -103,6 +116,31 @@ func (c *Chart) installInteraction() {
 	c.OnClick = func(ev *core.MouseEvent) {
 		p := c.local(ev.Pos)
 		g := c.geometry()
+		// Under touch there is no hover to maintain the read-out or the hot
+		// states, so a tap applies the same updates the mouse-move path does
+		// at the tapped point. A tap where the crosshair finds nothing clears
+		// it, as moving there would.
+		if !core.HoverAvailable() {
+			dirty := false
+			if c.arcOnly() {
+				if c.updateArcHot(p.X, p.Y) {
+					dirty = true
+				}
+			} else {
+				if c.updateCrosshair(p.X, p.Y) {
+					dirty = true
+				}
+				if c.updateLegendHot(p.X, p.Y) {
+					dirty = true
+				}
+				if c.updateSankeyHot(p.X, p.Y) {
+					dirty = true
+				}
+			}
+			if dirty {
+				c.RepaintSelf()
+			}
+		}
 		if c.flowClickAt(g, p.X, p.Y) {
 			return
 		}
@@ -125,7 +163,7 @@ func (c *Chart) installInteraction() {
 		c.ResetZoom()
 	}
 	c.OnWheel = func(ev *core.WheelEvent) {
-		if !c.ZoomX || c.arcOnly() || ev.DY == 0 {
+		if !c.ZoomX || c.Horizontal || c.arcOnly() || ev.DY == 0 {
 			return
 		}
 		// Nothing to magnify while the empty state fills the chart.
@@ -138,6 +176,25 @@ func (c *Chart) installInteraction() {
 			return
 		}
 		c.wheelZoom(float64(p.X), ev.DY, g)
+		ev.Handled = true
+	}
+	c.OnPinch = func(ev *core.PinchEvent) {
+		// A pinch is the touch counterpart of the wheel: the same zoom about
+		// the fingers' midpoint. Pan is ignored — a chart has no pan gesture.
+		if !c.ZoomX || c.arcOnly() || ev.Scale <= 0 || ev.Scale == 1 {
+			return
+		}
+		if c.emptyStateShown() {
+			return
+		}
+		p := c.local(ev.Center)
+		g := c.geometry()
+		if !rectValid(g.plot) || !localIn(g.plot, p) {
+			return
+		}
+		// wheelZoom scales the range by wheelZoomStep^-dy, so express the
+		// finger scale in wheel notches: the range shrinks by 1/Scale.
+		c.wheelZoom(float64(p.X), math.Log(ev.Scale)/math.Log(wheelZoomStep), g)
 		ev.Handled = true
 	}
 }
@@ -166,7 +223,7 @@ func localIn(r render.Rect, p render.Point) bool {
 // whether anything changed so the caller repaints only on a real move.
 func (c *Chart) updateCrosshair(px, py int) bool {
 	g := c.geometry()
-	if !c.ShowCrosshair || !rectValid(g.plot) {
+	if !c.ShowCrosshair || c.Horizontal || !rectValid(g.plot) {
 		return c.clearCrosshair()
 	}
 	if !localIn(g.plot, render.Point{X: px, Y: py}) {
@@ -215,7 +272,7 @@ func bandSlotAt(g geom, px float64) int {
 // resolve topmost-first so a crossing reads as the nearer flow. The hit
 // rides centerlines, which is what makes a 1.5px trace hoverable.
 func (c *Chart) updateSankeyHot(px, py int) bool {
-	series, link := -1, -1
+	series, link, node := -1, -1, -1
 	g := c.geometry()
 	if rectValid(g.plot) && localIn(g.plot, render.Point{X: px, Y: py}) {
 		for i := range c.resolved {
@@ -227,15 +284,24 @@ func (c *Chart) updateSankeyHot(px, py int) bool {
 			if !ok {
 				continue
 			}
-			overNode := false
-			for _, r := range placed.nodes {
-				if px >= r.X && px < r.X+r.W && py >= r.Y && py < r.Y+r.H {
-					overNode = true
+			if s.sankey.general {
+				// A general flow's nodes answer the pointer too: the node
+				// lights its ribbons. Thin nodes have a grown target.
+				if n := sankeyGenNodeAt(placed, px, py); n >= 0 {
+					series, node = i, n
 					break
 				}
-			}
-			if overNode {
-				break
+			} else {
+				overNode := false
+				for _, r := range placed.nodes {
+					if px >= r.X && px < r.X+r.W && py >= r.Y && py < r.Y+r.H {
+						overNode = true
+						break
+					}
+				}
+				if overNode {
+					break
+				}
 			}
 			for li := len(placed.links) - 1; li >= 0; li-- {
 				pl := placed.links[li]
@@ -247,10 +313,10 @@ func (c *Chart) updateSankeyHot(px, py int) bool {
 			break
 		}
 	}
-	if series == c.sankeyHotSeries && link == c.sankeyHot {
+	if series == c.sankeyHotSeries && link == c.sankeyHot && node == c.sankeyHotNode {
 		return false
 	}
-	c.sankeyHotSeries, c.sankeyHot = series, link
+	c.sankeyHotSeries, c.sankeyHot, c.sankeyHotNode = series, link, node
 	return true
 }
 
@@ -270,6 +336,12 @@ func (c *Chart) flowClickAt(g geom, px, py int) bool {
 		placed, ok := sankeyPlacedFor(s, g)
 		if !ok {
 			return false
+		}
+		if s.sankey.general {
+			if ni := sankeyGenNodeAt(placed, px, py); ni >= 0 {
+				c.SelectStage(ni)
+				return true
+			}
 		}
 		for ni, r := range placed.nodes {
 			if px >= r.X && px < r.X+r.W && py >= r.Y && py < r.Y+r.H {
@@ -603,6 +675,9 @@ func (c *Chart) emitPointClick(px, py int) {
 // radius. Used for click targeting and for the scatter hover readout, where
 // nearest-in-both-axes is what the reader means by "that point".
 func (c *Chart) nearestSample(g geom, px, py float64) (int, int, bool) {
+	if c.Horizontal {
+		return 0, 0, false
+	}
 	best := math.Inf(1)
 	bs, bi := -1, -1
 	for si := range c.resolved {
@@ -691,6 +766,7 @@ func (c *Chart) paintOverlay(p painter, g geom, tok theme.Tokens, st chartPalett
 	if c.dragging {
 		c.paintSelection(p, g, st, tok)
 	}
+	c.paintFlowReadout(p, g, st, tok)
 	if c.crosshairOn {
 		c.paintCrosshair(p, g, st, tok)
 	}

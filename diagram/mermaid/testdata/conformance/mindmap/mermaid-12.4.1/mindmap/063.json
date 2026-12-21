@@ -1,0 +1,37 @@
+{
+ "ok": true,
+ "type": "mindmap",
+ "root": {
+  "id": "root",
+  "descr": "bang",
+  "type": 5,
+  "icon": "mdi mdi-fire",
+  "class": null,
+  "level": 0,
+  "children": [
+   {
+    "id": "a",
+    "descr": "Another bang",
+    "type": 5,
+    "icon": "mdi mdi-fire",
+    "class": null,
+    "level": 2,
+    "children": []
+   },
+   {
+    "id": "a",
+    "descr": "A cloud",
+    "type": 4,
+    "icon": "mdi mdi-fire",
+    "class": null,
+    "level": 2,
+    "children": []
+   }
+  ]
+ },
+ "config": {
+  "colorBy": "branch",
+  "padding": 10,
+  "maxNodeWidth": 200
+ }
+}

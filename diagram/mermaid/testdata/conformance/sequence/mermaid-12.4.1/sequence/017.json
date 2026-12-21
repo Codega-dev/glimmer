@@ -1,0 +1,113 @@
+{
+ "ok": true,
+ "type": "sequence",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "actors": [
+  {
+   "id": "A",
+   "name": "A",
+   "description": "A",
+   "wrap": false,
+   "type": "participant",
+   "box": 0,
+   "links": {},
+   "properties": {}
+  },
+  {
+   "id": "J",
+   "name": "J",
+   "description": "J",
+   "wrap": false,
+   "type": "participant",
+   "box": 0,
+   "links": {},
+   "properties": {}
+  },
+  {
+   "id": "B",
+   "name": "B",
+   "description": "B",
+   "wrap": false,
+   "type": "participant",
+   "box": 1,
+   "links": {},
+   "properties": {}
+  },
+  {
+   "id": "C",
+   "name": "C",
+   "description": "C",
+   "wrap": false,
+   "type": "participant",
+   "box": 1,
+   "links": {},
+   "properties": {}
+  }
+ ],
+ "boxes": [
+  {
+   "name": "Alice & John",
+   "wrap": false,
+   "fill": "Purple",
+   "actorKeys": [
+    "A",
+    "J"
+   ]
+  },
+  {
+   "name": "Another Group",
+   "wrap": false,
+   "fill": "transparent",
+   "actorKeys": [
+    "B",
+    "C"
+   ]
+  }
+ ],
+ "messages": [
+  {
+   "type": 0,
+   "from": "A",
+   "to": "J",
+   "message": "Hello John, how are you?",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 0,
+   "from": "J",
+   "to": "A",
+   "message": "Great!",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 0,
+   "from": "A",
+   "to": "B",
+   "message": "Hello Bob, how is Charley?",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 0,
+   "from": "B",
+   "to": "C",
+   "message": "Hello Charley, how are you?",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  }
+ ],
+ "created": [],
+ "destroyed": []
+}

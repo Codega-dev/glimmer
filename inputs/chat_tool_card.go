@@ -80,6 +80,13 @@ func (c *chatToolCard) sync(m ChatMessage) {
 		c.showChip(false)
 		if c.detailView == nil {
 			c.detailView = newChatMessageView(c.ID()+".detail.view", m.Detail)
+			if v, ok := c.detailView.(ChatLinkView); ok {
+				v.SubscribeLinkActivated(func(t core.LinkTarget) {
+					if c.owner != nil {
+						c.owner.linkActivated.Publish(chatLinkEvent{messageID: c.msgID, target: t})
+					}
+				})
+			}
 			c.detail.AddChild(c.detailView)
 		} else {
 			c.detailView.SetSource(m.Detail)

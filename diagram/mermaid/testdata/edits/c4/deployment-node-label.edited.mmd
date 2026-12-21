@@ -1,0 +1,10 @@
+C4Deployment
+    Deployment_Node(dc, "Data centre", "Linux") {
+        Node(srv, "Web server", "Debian", "Runs the app") {
+            Container(app, "App", "Go")
+        }
+    }
+    Node_L(cdn, "CDN") {
+        Container(cache, "Cache", "Varnish")
+    }
+    Rel(cache, app, "Fetches", "HTTP")

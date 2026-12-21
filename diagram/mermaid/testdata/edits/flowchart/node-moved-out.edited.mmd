@@ -1,0 +1,10 @@
+flowchart LR
+    subgraph outer [Outer group]
+        direction TB
+        A[One] --> B[Two]
+        subgraph inner [Inner group]
+        end
+    end
+    D[Four] --> A
+    %% trailing note
+    C[Three]

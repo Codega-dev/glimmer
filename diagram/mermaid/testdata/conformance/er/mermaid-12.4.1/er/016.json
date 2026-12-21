@@ -1,0 +1,42 @@
+{
+ "ok": true,
+ "type": "er",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "entities": [
+  {
+   "name": "CUSTOMER",
+   "alias": "",
+   "attributes": [],
+   "classes": [],
+   "styles": []
+  }
+ ],
+ "relationships": [],
+ "subgraphs": [
+  {
+   "id": "title1",
+   "title": "title1",
+   "nodes": [
+    "CUSTOMER"
+   ],
+   "dir": null,
+   "classes": [],
+   "styles": []
+  }
+ ],
+ "nodes": [
+  {
+   "name": "title1",
+   "isGroup": true,
+   "parentId": null
+  },
+  {
+   "name": "CUSTOMER",
+   "isGroup": false,
+   "parentId": "title1"
+  }
+ ],
+ "classes": []
+}

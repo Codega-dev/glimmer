@@ -1,0 +1,89 @@
+{
+ "ok": true,
+ "type": "classDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "classes": [
+  {
+   "id": "User",
+   "generic": "",
+   "label": "User",
+   "text": "User",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": "Company.Project.Module",
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  },
+  {
+   "id": "Admin",
+   "generic": "",
+   "label": "Admin",
+   "text": "Admin",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": "Company.Project.Module",
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  }
+ ],
+ "relations": [
+  {
+   "id1": "Admin",
+   "id2": "User",
+   "title1": "none",
+   "title2": "none",
+   "title": "manages",
+   "type1": "none",
+   "type2": 3,
+   "line": 0
+  }
+ ],
+ "notes": [],
+ "interfaces": [],
+ "namespaces": [
+  {
+   "id": "Company",
+   "label": "Company",
+   "parent": null,
+   "explicit": false,
+   "classes": [],
+   "notes": []
+  },
+  {
+   "id": "Company.Project",
+   "label": "Project",
+   "parent": "Company",
+   "explicit": false,
+   "classes": [],
+   "notes": []
+  },
+  {
+   "id": "Company.Project.Module",
+   "label": "Module",
+   "parent": "Company.Project",
+   "explicit": true,
+   "classes": [
+    "User",
+    "Admin"
+   ],
+   "notes": []
+  }
+ ],
+ "classDefs": []
+}

@@ -1,0 +1,32 @@
+{
+ "ok": true,
+ "type": "sankey",
+ "accTitle": "",
+ "accDescr": "",
+ "nodes": [
+  "Pumped heat",
+  "Heating and cooling, homes",
+  "Heating and cooling, commercial"
+ ],
+ "links": [
+  {
+   "source": "Pumped heat",
+   "target": "Heating and cooling, homes",
+   "value": 193.026
+  },
+  {
+   "source": "Pumped heat",
+   "target": "Heating and cooling, commercial",
+   "value": 70.672
+  }
+ ],
+ "config": {
+  "showValues": true,
+  "linkColor": "gradient",
+  "nodeAlignment": "justify",
+  "prefix": "",
+  "suffix": "",
+  "labelStyle": "legacy",
+  "nodeColors": null
+ }
+}

@@ -1,0 +1,45 @@
+{
+ "ok": true,
+ "type": "classDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "classes": [
+  {
+   "id": "MyClass",
+   "generic": "",
+   "label": "MyClass",
+   "text": "MyClass",
+   "cssClasses": [
+    "default"
+   ],
+   "annotations": [],
+   "members": [],
+   "methods": [],
+   "parent": null,
+   "link": null,
+   "linkTarget": null,
+   "haveCallback": false,
+   "tooltip": null,
+   "ownStyles": []
+  }
+ ],
+ "relations": [],
+ "notes": [
+  {
+   "id": "note0",
+   "class": null,
+   "text": "This is a general note",
+   "parent": null
+  },
+  {
+   "id": "note1",
+   "class": "MyClass",
+   "text": "This is a note for a class",
+   "parent": null
+  }
+ ],
+ "interfaces": [],
+ "namespaces": [],
+ "classDefs": []
+}

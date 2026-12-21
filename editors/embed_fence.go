@@ -42,10 +42,23 @@ const (
 // undoable OpSetAttr on the embed's "body" attr) once the embed is wired
 // into an editor; before that (e.g. during Parse) calls are dropped, never
 // panic.
+//
+// **invariant:** FollowLink follows href exactly as a clicked text link in
+// the same editor is followed (Editor.activateLink), in read-only and
+// editable editors alike; before the embed is wired into an editor, or for
+// a nil host, the call is dropped, never panics.
 type FenceEmbedHost interface {
 	// CommitBody persists a new fence body (config change) as one
 	// undoable attr update on the embed's node.
 	CommitBody(body string)
+
+	// FollowLink asks the editor to follow href the way a clicked link is
+	// followed: a same-page "#anchor" scrolls to the matching heading, an
+	// app URL ("#/...") is published and opened, and every other target is
+	// published to Editor.SubscribeLinkActivated subscribers, which resolve
+	// it. A widget inside the embed (a diagram node with a link) calls it on
+	// click. It never edits the document and is not undoable.
+	FollowLink(href string)
 }
 
 // FenceEmbed is what a host's builder returns: an EmbedRenderer for one
@@ -101,8 +114,13 @@ func fenceEmbedBuilderFor(info string) FenceEmbedBuilder {
 // Editor.wireEmbedCallbacks binds it to SetEmbedAttr, so a CommitBody
 // issued before the embed is in an editor (or after removal) is a safe
 // no-op rather than a panic.
+//
+// follow is bound the same way, to Editor.activateLink: the single seam
+// through which anchors resolve, so embeds track any change to heading
+// anchor matching with no edit of their own.
 type fenceHost struct {
 	commit func(body string)
+	follow func(href string)
 }
 
 func (h *fenceHost) CommitBody(body string) {
@@ -111,19 +129,37 @@ func (h *fenceHost) CommitBody(body string) {
 	}
 }
 
+// FollowLink forwards href to the editor's link path; a no-op until the
+// embed is wired into an editor, and on a nil receiver.
+func (h *fenceHost) FollowLink(href string) {
+	if h != nil && h.follow != nil {
+		h.follow(href)
+	}
+}
+
 // fenceEmbedRenderer wraps the host's FenceEmbed so the editor keeps its
 // own concerns — content-width fill (maxW), the host handle for commit
 // wiring, rebuild-from-attrs after undo/redo — without the host having to
-// know any of them. The wrapped fe is swapped by syncFromAttrs when an
-// undo/redo changes the "body" attr; the wrapper pointer itself is stable
-// for the EmbedNode's lifetime.
+// know any of them. The wrapped fe is built lazily on first use (Kind,
+// Measure, Paint, Widget or syncFromAttrs) and is swapped by syncFromAttrs
+// when an undo/redo changes the "body" attr; the wrapper pointer itself is
+// stable for the EmbedNode's lifetime.
 //
-// **invariant:** fe and host are non-nil for the wrapper's lifetime (a
-// fence without a registered builder gets no wrapper — the EmbedNode's
-// Renderer stays nil and paints the placeholder).
+// **invariant:** host, info, body and build are set at construction and
+// host is non-nil for the wrapper's lifetime; fe is never nil — until the
+// first use triggers the builder it is an inert pendingFence carrying the
+// construction body (so readers such as the print path can call fe.Body()
+// on a never-laid-out document). A fence without a registered builder gets
+// no wrapper — the EmbedNode's Renderer stays nil and paints the
+// placeholder.
 type fenceEmbedRenderer struct {
-	fe   FenceEmbed
-	host *fenceHost
+	info  string
+	body  string
+	build FenceEmbedBuilder
+
+	fe    FenceEmbed
+	built bool
+	host  *fenceHost
 
 	// maxW is the editor content width the embed fills, set each layout
 	// pass by Editor.populateLayoutCache (same pattern as the table
@@ -131,27 +167,100 @@ type fenceEmbedRenderer struct {
 	maxW int
 }
 
-func (r *fenceEmbedRenderer) Kind() string { return r.fe.Kind() }
+// ensure builds the wrapped host renderer on first use, if a builder is
+// registered. Subsequent calls are no-ops.
+func (r *fenceEmbedRenderer) ensure() {
+	if r.built {
+		return
+	}
+	if r.build == nil {
+		r.build = fenceEmbedBuilderFor(r.info)
+	}
+	if r.build == nil {
+		return
+	}
+	r.built = true
+	r.fe = r.build(r.info, r.body, r.host)
+}
+
+// pendingFence stands in for fe until the builder first runs: inert, and
+// it reports the body the renderer was constructed with.
+type pendingFence struct{ body string }
+
+func (pendingFence) Kind() string                       { return "fence" }
+func (pendingFence) Measure() render.Size               { return render.Size{} }
+func (pendingFence) Paint(canvas.Surface, render.Point) {}
+func (p pendingFence) Body() string                     { return p.body }
+
+func (r *fenceEmbedRenderer) Kind() string {
+	r.ensure()
+	if r.fe == nil {
+		return "fence"
+	}
+	return r.fe.Kind()
+}
 
 // Measure reports the host renderer's size, widened to fill the editor
 // content width once a layout pass has set maxW — the table-embed fill
 // behaviour, so a fence widget spans the editor rather than opening at a
 // cramped natural width.
 func (r *fenceEmbedRenderer) Measure() render.Size {
-	sz := r.fe.Measure()
+	r.ensure()
+	if r.fe == nil {
+		return render.Size{}
+	}
+	var sz render.Size
+	if wa, ok := r.fe.(widthAwareFence); ok && r.maxW > 0 {
+		sz = wa.measureAt(r.maxW)
+	} else {
+		sz = r.fe.Measure()
+	}
 	if r.maxW > 0 {
 		sz.W = r.maxW
 	}
 	return sz
 }
 
+// widthAwareFence is the optional extension of a FenceEmbed whose height
+// depends on the width it is given (a diagram's does): the wrapper asks it for
+// its size at the editor's content width instead of calling Measure, which
+// has no width to offer.
+type widthAwareFence interface {
+	measureAt(maxW int) render.Size
+}
+
+// layoutFence is the optional extension of a FenceEmbed whose widget must be
+// laid out at its place, not only given bounds.
+type layoutFence interface {
+	laysOut() bool
+}
+
+// laysOut reports whether the editor must Layout the embed's widget at its
+// place; see layoutFence.
+func (r *fenceEmbedRenderer) laysOut() bool {
+	r.ensure()
+	if r.fe == nil {
+		return false
+	}
+	lf, ok := r.fe.(layoutFence)
+	return ok && lf.laysOut()
+}
+
 func (r *fenceEmbedRenderer) Paint(layer canvas.Surface, origin render.Point) {
+	r.ensure()
+	if r.fe == nil {
+		return
+	}
 	r.fe.Paint(layer, origin)
 }
 
 // Widget forwards the InteractiveEmbed extension when the host's renderer
 // implements it, else nil (Editor.Children skips nil widgets).
 func (r *fenceEmbedRenderer) Widget() core.Widget {
+	r.ensure()
+	if r.fe == nil {
+		return nil
+	}
 	if ie, ok := r.fe.(InteractiveEmbed); ok {
 		return ie.Widget()
 	}
@@ -165,14 +274,18 @@ func (r *fenceEmbedRenderer) Widget() core.Widget {
 // expansion) survives. Called from Editor.syncEmbedRenderers.
 func (r *fenceEmbedRenderer) syncFromAttrs(eb *EmbedNode) {
 	body, _ := eb.Attr(fenceBodyAttr).(string)
-	if r.fe.Body() == body {
+	info, _ := eb.Attr(fenceInfoAttr).(string)
+	if r.built && r.fe.Body() == body {
 		return
 	}
-	info, _ := eb.Attr(fenceInfoAttr).(string)
 	build := fenceEmbedBuilderFor(info)
 	if build == nil {
 		return
 	}
+	r.info = info
+	r.body = body
+	r.build = build
+	r.built = true
 	r.fe = build(info, body, r.host)
 }
 
@@ -181,7 +294,7 @@ func (r *fenceEmbedRenderer) syncFromAttrs(eb *EmbedNode) {
 // the durable state.
 func newFenceEmbed(info, body string, build FenceEmbedBuilder) *EmbedNode {
 	host := &fenceHost{}
-	r := &fenceEmbedRenderer{fe: build(info, body, host), host: host}
+	r := &fenceEmbedRenderer{info: info, body: body, build: build, host: host, fe: pendingFence{body: body}}
 	n := NewEmbedNode(r)
 	n.SetAttr("kind", "fence")
 	n.SetAttr(fenceInfoAttr, info)
@@ -203,4 +316,36 @@ func fenceEmbedOf(block Node) *fenceEmbedRenderer {
 	}
 	fer, _ := eb.Renderer.(*fenceEmbedRenderer)
 	return fer
+}
+
+// collectFenceEmbeds returns the fence embeds (*EmbedNode whose Renderer is a
+// *fenceEmbedRenderer) in e's document, in document order.
+func collectFenceEmbeds(doc Node) []*EmbedNode {
+	if doc == nil {
+		return nil
+	}
+	var out []*EmbedNode
+	for _, l := range LeavesInOrder(doc) {
+		eb, ok := l.(*EmbedNode)
+		if !ok {
+			continue
+		}
+		if _, ok := eb.Renderer.(*fenceEmbedRenderer); ok {
+			out = append(out, eb)
+		}
+	}
+	return out
+}
+
+// fenceEmbedAttrsEqual reports whether two fence embeds carry the same info
+// and body attrs.
+func fenceEmbedAttrsEqual(a, b *EmbedNode) bool {
+	if a == nil || b == nil {
+		return false
+	}
+	infoA, _ := a.Attr(fenceInfoAttr).(string)
+	infoB, _ := b.Attr(fenceInfoAttr).(string)
+	bodyA, _ := a.Attr(fenceBodyAttr).(string)
+	bodyB, _ := b.Attr(fenceBodyAttr).(string)
+	return infoA == infoB && bodyA == bodyB
 }

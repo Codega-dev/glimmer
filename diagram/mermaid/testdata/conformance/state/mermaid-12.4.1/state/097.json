@@ -1,0 +1,96 @@
+{
+ "ok": true,
+ "type": "stateDiagram",
+ "direction": "TB",
+ "accTitle": "",
+ "accDescr": "",
+ "nodes": [
+  {
+   "id": "root_start",
+   "label": "root_start",
+   "description": [],
+   "shape": "stateStart",
+   "isGroup": false,
+   "parentId": null,
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Active",
+   "label": "Active",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": null,
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Inactive",
+   "label": "Inactive",
+   "description": [],
+   "shape": "rect",
+   "isGroup": false,
+   "parentId": null,
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": null
+  },
+  {
+   "id": "Active----note-2",
+   "label": "this is a short<br>note",
+   "description": [],
+   "shape": "note",
+   "isGroup": false,
+   "parentId": "Active----parent",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": "left of"
+  },
+  {
+   "id": "Inactive----note-3",
+   "label": "A note can also\n      be defined on\n      several lines",
+   "description": [],
+   "shape": "note",
+   "isGroup": false,
+   "parentId": "Inactive----parent",
+   "dir": null,
+   "classes": [],
+   "styles": [],
+   "position": "right of"
+  }
+ ],
+ "edges": [
+  {
+   "start": "root_start",
+   "end": "Active",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "Active",
+   "end": "Inactive",
+   "label": "",
+   "note": false
+  },
+  {
+   "start": "Active----note-2",
+   "end": "Active",
+   "label": "",
+   "note": true
+  },
+  {
+   "start": "Inactive",
+   "end": "Inactive----note-3",
+   "label": "",
+   "note": true
+  }
+ ],
+ "classes": []
+}

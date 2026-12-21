@@ -92,9 +92,12 @@ Already present:
   (`theme.DimValue`) that drives both its Filled fill tone and its drop shadow
   from a single value; `Button` (the Elevated variant), `FAB`, and modal
   `Dialog` do the same. It's an inspector field, so the designer can set it.
-- **The snackbar** — a `Notice` with the Inverse surface (a toast) casts the
-  Material 3 snackbar's level-3 drop shadow, fixed by its surface rather than
-  a field; the other Notice surfaces sit in the page at level 0.
+- **The snackbar** — a `Notice` with the Inverse surface casts the Material 3
+  snackbar's level-3 drop shadow in the page, fixed by its surface rather than
+  a field; the other Notice surfaces sit in the page at level 0. In the
+  `NotificationList` Toasts layout every toast floats at level 3 whatever its
+  `Surface`, and its footer row casts the same level-3 shadow; in-page Notices
+  (Stack and List) keep the surface-driven level.
 
 Not yet built — the follow-ups this page is the spec for:
 

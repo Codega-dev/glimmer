@@ -1,0 +1,119 @@
+{
+ "ok": true,
+ "type": "block",
+ "columns": 1,
+ "blocks": [
+  {
+   "id": "db",
+   "type": "circle",
+   "label": "DB",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": []
+  },
+  {
+   "id": "blockArrowId6",
+   "type": "block_arrow",
+   "label": "&nbsp;&nbsp;&nbsp;",
+   "span": 1,
+   "columns": null,
+   "directions": [
+    "down"
+   ],
+   "classes": [],
+   "styles": [],
+   "children": []
+  },
+  {
+   "id": "ID",
+   "type": "composite",
+   "label": "",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": [
+    {
+     "id": "A",
+     "type": "na",
+     "label": "A",
+     "span": 1,
+     "columns": null,
+     "directions": null,
+     "classes": [],
+     "styles": [],
+     "children": []
+    },
+    {
+     "id": "B",
+     "type": "square",
+     "label": "A wide one in the middle",
+     "span": 1,
+     "columns": null,
+     "directions": null,
+     "classes": [],
+     "styles": [
+      "fill:#969",
+      "stroke:#333",
+      "stroke-width:4px"
+     ],
+     "children": []
+    },
+    {
+     "id": "C",
+     "type": "na",
+     "label": "C",
+     "span": 1,
+     "columns": null,
+     "directions": null,
+     "classes": [],
+     "styles": [],
+     "children": []
+    }
+   ]
+  },
+  {
+   "space": 1
+  },
+  {
+   "id": "D",
+   "type": "na",
+   "label": "D",
+   "span": 1,
+   "columns": null,
+   "directions": null,
+   "classes": [],
+   "styles": [],
+   "children": []
+  }
+ ],
+ "hidden": [],
+ "edges": [
+  {
+   "start": "ID",
+   "end": "D",
+   "label": "",
+   "arrowTypeStart": "arrow_open",
+   "arrowTypeEnd": "arrow_point",
+   "thickness": "normal",
+   "pattern": "solid"
+  },
+  {
+   "start": "C",
+   "end": "D",
+   "label": "",
+   "arrowTypeStart": "arrow_open",
+   "arrowTypeEnd": "arrow_point",
+   "thickness": "normal",
+   "pattern": "solid"
+  }
+ ],
+ "classes": [],
+ "config": {
+  "padding": 8
+ }
+}

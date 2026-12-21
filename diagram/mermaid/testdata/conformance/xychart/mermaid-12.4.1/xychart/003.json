@@ -1,0 +1,124 @@
+{
+ "ok": true,
+ "type": "xychart",
+ "title": "Different Colors in xyChart",
+ "accTitle": "",
+ "accDescr": "",
+ "orientation": "vertical",
+ "xAxis": {
+  "type": "band",
+  "title": "categoriesX",
+  "categories": [
+   "Category 1",
+   "Category 2",
+   "Category 3",
+   "Category 4"
+  ]
+ },
+ "yAxis": {
+  "type": "linear",
+  "title": "valuesY",
+  "min": 0,
+  "max": 50
+ },
+ "plots": [
+  {
+   "type": "line",
+   "title": "",
+   "data": [
+    [
+     "Category 1",
+     10
+    ],
+    [
+     "Category 2",
+     20
+    ],
+    [
+     "Category 3",
+     30
+    ],
+    [
+     "Category 4",
+     40
+    ]
+   ],
+   "pointLabels": null
+  },
+  {
+   "type": "bar",
+   "title": "",
+   "data": [
+    [
+     "Category 1",
+     20
+    ],
+    [
+     "Category 2",
+     30
+    ],
+    [
+     "Category 3",
+     25
+    ],
+    [
+     "Category 4",
+     35
+    ]
+   ],
+   "pointLabels": null
+  },
+  {
+   "type": "bar",
+   "title": "",
+   "data": [
+    [
+     "Category 1",
+     15
+    ],
+    [
+     "Category 2",
+     25
+    ],
+    [
+     "Category 3",
+     20
+    ],
+    [
+     "Category 4",
+     30
+    ]
+   ],
+   "pointLabels": null
+  },
+  {
+   "type": "line",
+   "title": "",
+   "data": [
+    [
+     "Category 1",
+     5
+    ],
+    [
+     "Category 2",
+     15
+    ],
+    [
+     "Category 3",
+     25
+    ],
+    [
+     "Category 4",
+     35
+    ]
+   ],
+   "pointLabels": null
+  }
+ ],
+ "config": {
+  "showDataLabel": false,
+  "showDataLabelOutsideBar": false,
+  "showLegend": true,
+  "showTitle": true
+ }
+}

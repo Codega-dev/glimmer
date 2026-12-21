@@ -1,0 +1,104 @@
+{
+ "ok": true,
+ "type": "sequence",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "actors": [
+  {
+   "id": "lead",
+   "name": "lead",
+   "description": "lead",
+   "wrap": false,
+   "type": "participant",
+   "box": null,
+   "links": {},
+   "properties": {}
+  },
+  {
+   "id": "dsa",
+   "name": "dsa",
+   "description": "dsa",
+   "wrap": false,
+   "type": "queue",
+   "box": null,
+   "links": {},
+   "properties": {}
+  },
+  {
+   "id": "API",
+   "name": "API",
+   "description": "API",
+   "wrap": false,
+   "type": "participant",
+   "box": null,
+   "links": {},
+   "properties": {}
+  },
+  {
+   "id": "Database",
+   "name": "Database",
+   "description": "Database",
+   "wrap": false,
+   "type": "participant",
+   "box": null,
+   "links": {},
+   "properties": {}
+  }
+ ],
+ "boxes": [],
+ "messages": [
+  {
+   "type": 0,
+   "from": "API",
+   "to": "Database",
+   "message": "getUserb",
+   "wrap": false,
+   "activate": true,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 17,
+   "from": "Database",
+   "to": null,
+   "message": "",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 1,
+   "from": "Database",
+   "to": "API",
+   "message": "userb",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 18,
+   "from": "Database",
+   "to": null,
+   "message": "",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 6,
+   "from": "dsa",
+   "to": "Database",
+   "message": "hello",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  }
+ ],
+ "created": [],
+ "destroyed": []
+}

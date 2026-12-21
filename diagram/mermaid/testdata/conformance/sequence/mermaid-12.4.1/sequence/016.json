@@ -1,0 +1,132 @@
+{
+ "ok": true,
+ "type": "sequence",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "actors": [
+  {
+   "id": "Alice",
+   "name": "Alice",
+   "description": "Alice",
+   "wrap": false,
+   "type": "participant",
+   "box": null,
+   "links": {},
+   "properties": {}
+  },
+  {
+   "id": "Bob",
+   "name": "Bob",
+   "description": "Bob",
+   "wrap": false,
+   "type": "participant",
+   "box": null,
+   "links": {},
+   "properties": {}
+  },
+  {
+   "id": "Carl",
+   "name": "Carl",
+   "description": "Carl",
+   "wrap": false,
+   "type": "participant",
+   "box": null,
+   "links": {},
+   "properties": {}
+  },
+  {
+   "id": "D",
+   "name": "D",
+   "description": "Donald",
+   "wrap": false,
+   "type": "actor",
+   "box": null,
+   "links": {},
+   "properties": {}
+  }
+ ],
+ "boxes": [],
+ "messages": [
+  {
+   "type": 0,
+   "from": "Alice",
+   "to": "Bob",
+   "message": "Hello Bob, how are you ?",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 0,
+   "from": "Bob",
+   "to": "Alice",
+   "message": "Fine, thank you. And you?",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 0,
+   "from": "Alice",
+   "to": "Carl",
+   "message": "Hi Carl!",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 0,
+   "from": "Carl",
+   "to": "D",
+   "message": "Hi!",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 3,
+   "from": "Alice",
+   "to": "Carl",
+   "message": "We are too many",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 0,
+   "from": "Bob",
+   "to": "Alice",
+   "message": "I agree",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  }
+ ],
+ "created": [
+  [
+   "Carl",
+   2
+  ],
+  [
+   "D",
+   3
+  ]
+ ],
+ "destroyed": [
+  [
+   "Carl",
+   4
+  ],
+  [
+   "Bob",
+   5
+  ]
+ ]
+}

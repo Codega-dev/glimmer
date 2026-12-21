@@ -1,0 +1,9 @@
+architecture-beta
+    service a
+    service b
+    service c
+    service d
+    a:R -- L:b
+    b:B -- T:c
+    c:L -- R:d
+    d:T -- B:a

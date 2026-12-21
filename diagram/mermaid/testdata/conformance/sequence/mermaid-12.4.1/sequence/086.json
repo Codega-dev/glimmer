@@ -1,0 +1,134 @@
+{
+ "ok": true,
+ "type": "sequence",
+ "title": "",
+ "accTitle": "",
+ "accDescr": "",
+ "actors": [
+  {
+   "id": "1",
+   "name": "1",
+   "description": "1",
+   "wrap": false,
+   "type": "participant",
+   "box": null,
+   "links": {},
+   "properties": {}
+  },
+  {
+   "id": "2",
+   "name": "2",
+   "description": "2",
+   "wrap": false,
+   "type": "participant",
+   "box": null,
+   "links": {},
+   "properties": {}
+  },
+  {
+   "id": "3",
+   "name": "3",
+   "description": "3",
+   "wrap": false,
+   "type": "participant",
+   "box": null,
+   "links": {},
+   "properties": {}
+  },
+  {
+   "id": "4",
+   "name": "4",
+   "description": "4",
+   "wrap": false,
+   "type": "participant",
+   "box": null,
+   "links": {},
+   "properties": {}
+  }
+ ],
+ "boxes": [],
+ "messages": [
+  {
+   "type": 0,
+   "from": "1",
+   "to": "2",
+   "message": "single-line text",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 2,
+   "from": "2",
+   "to": "2",
+   "message": "single-line text",
+   "wrap": false,
+   "activate": null,
+   "placement": 1,
+   "central": null
+  },
+  {
+   "type": 0,
+   "from": "2",
+   "to": "3",
+   "message": "single-line text",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 2,
+   "from": "3",
+   "to": "3",
+   "message": "single-line text",
+   "wrap": false,
+   "activate": null,
+   "placement": 1,
+   "central": null
+  },
+  {
+   "type": 0,
+   "from": "3",
+   "to": "4",
+   "message": "multiline<br/>text",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 2,
+   "from": "4",
+   "to": "4",
+   "message": "multiline<br/>text",
+   "wrap": false,
+   "activate": null,
+   "placement": 1,
+   "central": null
+  },
+  {
+   "type": 0,
+   "from": "4",
+   "to": "1",
+   "message": "multiline<br/>text",
+   "wrap": false,
+   "activate": false,
+   "placement": null,
+   "central": 0
+  },
+  {
+   "type": 2,
+   "from": "1",
+   "to": "1",
+   "message": "multiline<br/>text",
+   "wrap": false,
+   "activate": null,
+   "placement": 1,
+   "central": null
+  }
+ ],
+ "created": [],
+ "destroyed": []
+}

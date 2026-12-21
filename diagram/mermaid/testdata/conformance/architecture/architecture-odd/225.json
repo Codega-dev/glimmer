@@ -1,0 +1,134 @@
+{
+ "ok": true,
+ "type": "architecture",
+ "title": "Whole",
+ "accTitle": "Access",
+ "accDescr": "Description",
+ "groups": [
+  {
+   "id": "g",
+   "icon": "cloud",
+   "title": "Group",
+   "in": null
+  }
+ ],
+ "services": [
+  {
+   "id": "a",
+   "icon": "database",
+   "iconText": null,
+   "title": "Everything here",
+   "in": "g"
+  },
+  {
+   "id": "b",
+   "icon": "server",
+   "iconText": null,
+   "title": "Other",
+   "in": "g"
+  }
+ ],
+ "junctions": [
+  {
+   "id": "j",
+   "in": "g"
+  }
+ ],
+ "edges": [
+  {
+   "lhsId": "a",
+   "lhsDir": "R",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "j",
+   "rhsDir": "L",
+   "rhsInto": true,
+   "rhsGroup": false,
+   "title": "links"
+  },
+  {
+   "lhsId": "j",
+   "lhsDir": "R",
+   "lhsInto": false,
+   "lhsGroup": false,
+   "rhsId": "b",
+   "rhsDir": "L",
+   "rhsInto": false,
+   "rhsGroup": false,
+   "title": null
+  }
+ ],
+ "hints": [
+  {
+   "direction": "column",
+   "members": [
+    "a",
+    "b"
+   ]
+  }
+ ],
+ "adj": [
+  [
+   "a",
+   [
+    [
+     "RL",
+     "j"
+    ]
+   ]
+  ],
+  [
+   "b",
+   [
+    [
+     "LR",
+     "j"
+    ]
+   ]
+  ],
+  [
+   "j",
+   [
+    [
+     "LR",
+     "a"
+    ],
+    [
+     "RL",
+     "b"
+    ]
+   ]
+  ]
+ ],
+ "maps": [
+  [
+   [
+    "a",
+    0,
+    0
+   ],
+   [
+    "j",
+    1,
+    0
+   ],
+   [
+    "b",
+    2,
+    0
+   ]
+  ]
+ ],
+ "groupAlignments": [],
+ "config": {
+  "iconSize": 80,
+  "padding": 40,
+  "fontSize": 16,
+  "randomize": false,
+  "nodeSeparation": 75,
+  "idealEdgeLengthMultiplier": 1.5,
+  "edgeElasticity": 0.45,
+  "numIter": 2500,
+  "seed": 1
+ }
+}
