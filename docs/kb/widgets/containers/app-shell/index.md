@@ -47,7 +47,8 @@ One bar of brand, header and actions above a horizontal tab strip.
 ### Drawer
 
 One top bar of a hamburger button, brand, header and actions; the hamburger
-toggles a temporary drawer holding the destinations. The drawer is the
+toggles a temporary drawer holding the destinations. The drawer opens under the
+bar, so the hamburger stays reachable, and picking a destination closes it. It is the
 `Drawer()` the shell exposes, so a host can open or close it directly
 (`ToggleDrawer`, `DrawerOpen`).
 

@@ -548,6 +548,31 @@ func TestAppShellOpenDrawerHitTestsDestinations(t *testing.T) {
 	}
 }
 
+// TestAppShellDrawerCanBeClosed: with the drawer open the hamburger is still
+// the thing a click on it reaches, and picking any destination, the active one
+// included, closes the drawer.
+func TestAppShellDrawerCanBeClosed(t *testing.T) {
+	sh := newThreePageShell(t, inputs.ShellDrawer)
+	mb := core.FindByID(sh, "shell-menu").Bounds()
+	p := render.Point{X: mb.X + mb.W/2, Y: mb.Y + mb.H/2}
+	if hit := dispatch.HitTest(sh, p); hit == nil || !isWithinID(hit, "shell-menu") {
+		t.Errorf("HitTest over the hamburger with the drawer open = %v, want shell-menu", hit)
+	}
+	grp := core.FindByID(sh, "shell-nav").(*inputs.ButtonGroup)
+	for _, i := range []int{0, 2} {
+		if !sh.DrawerOpen() {
+			sh.ToggleDrawer()
+		}
+		grp.Button(i).TriggerClick()
+		if sh.DrawerOpen() {
+			t.Errorf("drawer still open after clicking destination %d", i)
+		}
+		if sh.Active() != i {
+			t.Errorf("Active() = %d, want %d", sh.Active(), i)
+		}
+	}
+}
+
 // isWithinID reports whether w is id or sits in id's subtree.
 func isWithinID(w core.Widget, id string) bool {
 	for w != nil {
@@ -606,8 +631,12 @@ func TestAppShellChromeFitsMeasuredSize(t *testing.T) {
 						t.Fatalf("destination %d has no bounds", i)
 					}
 					inside("destination", d)
-					// The open drawer overlays the bar and page.
-					if v != inputs.ShellDrawer {
+					// The open drawer overlays the page, never the bar.
+					if v == inputs.ShellDrawer {
+						if mb := core.FindByID(sh, "shell-menu").Bounds(); !apart(d, mb) {
+							t.Errorf("open drawer's destination %v covers the hamburger %v", d, mb)
+						}
+					} else {
 						chrome = append(chrome, d)
 					}
 				}

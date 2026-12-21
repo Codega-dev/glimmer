@@ -152,8 +152,17 @@ func (s *AppShell) DrawerOpen() bool { return s.drawer.Open }
 // ToggleDrawer opens or closes the navigation drawer (the hamburger's action).
 func (s *AppShell) ToggleDrawer() {
 	s.drawer.Open = !s.drawer.Open
+	s.relayout()
 	s.drawer.Repaint()
 	s.Repaint()
+}
+
+// closeDrawer dismisses the temporary drawer once a destination in it has been
+// picked. It does nothing under the other chromes or with the drawer shut.
+func (s *AppShell) closeDrawer() {
+	if s.Nav == ShellDrawer && s.drawer.Open {
+		s.ToggleDrawer()
+	}
 }
 
 // DestinationBounds returns page i's chrome entry slot, or the empty rect when
@@ -346,7 +355,7 @@ func (s *AppShell) Measure(c render.Constraints) render.Size {
 		// resizes the shell.
 		m := tk.Space(1)
 		w = max(page.W, pad+menuSz.W+gap+barW+pad, drawerChromeWidth()+2*m)
-		h = max(barH+page.H, groupSz.H+2*m)
+		h = barH + max(page.H, groupSz.H+m)
 	case ShellTopBar:
 		brandSz := s.brand.Measure(render.Constraints{MaxH: c.MaxH})
 		lead := 0
@@ -424,10 +433,12 @@ func (s *AppShell) layoutDrawerWidget() {
 	b := s.Bounds()
 	if s.Nav == ShellDrawer {
 		if s.drawer.Open {
-			// Inset by one unit so the modal drawer's cast shadow stays
-			// inside the shell's bounds rather than bleeding off the canvas.
+			// The panel opens under the bar, so the hamburger stays reachable
+			// to close it. The side and foot insets keep the modal drawer's
+			// cast shadow inside the shell's bounds.
 			m := theme.Active().Tokens.Space(1)
-			s.drawer.Layout(render.Rect{X: b.X + m, Y: b.Y + m, W: s.drawer.Size, H: max(0, b.H-2*m)})
+			top := s.barRect.Bottom()
+			s.drawer.Layout(render.Rect{X: b.X + m, Y: top, W: s.drawer.Size, H: max(0, b.Bottom()-m-top)})
 		} else {
 			s.drawer.Layout(render.Rect{})
 		}
@@ -737,6 +748,9 @@ func (s *AppShell) syncEntries() {
 		btn := s.group.AddButton(s.ID()+"-dest-"+strconv.Itoa(i), p.title)
 		if btn != nil && p.icon != "" {
 			btn.SetStartIcon(p.icon)
+		}
+		if btn != nil {
+			btn.SubscribeClicked(s.closeDrawer)
 		}
 		s.entries = append(s.entries, s.group.Len()-1)
 	}
