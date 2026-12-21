@@ -4,6 +4,8 @@ import (
 	"math"
 	"testing"
 	"time"
+
+	"github.com/ricochet2200/glimmer/numfmt"
 )
 
 // Compile-time proof that every adapter really is a FrameSource — the whole
@@ -194,6 +196,24 @@ func TestFrameFromRowsHonoursSpec(t *testing.T) {
 	})
 	if f, _ := withUnit.Field("a"); f.Unit != "ms" {
 		t.Errorf("unit = %q, want %q", f.Unit, "ms")
+	}
+}
+
+func TestRowFrameSpecFormats(t *testing.T) {
+	rows := []Row{{Record: map[string]any{"a": 1.0, "b": 2.0}}}
+	fr := FrameFromRows(rows, RowFrameSpec{
+		Columns: []string{"a", "b"},
+		Formats: map[string]numfmt.Format{
+			"a": {Kind: numfmt.KindCurrency, Decimals: 2},
+		},
+	})
+	want := numfmt.Format{Kind: numfmt.KindCurrency, Decimals: 2}
+	if f, _ := fr.Field("a"); f.Format != want {
+		t.Errorf("field a Format = %+v, want %+v", f.Format, want)
+	}
+	zero := numfmt.Format{}
+	if f, _ := fr.Field("b"); f.Format != zero {
+		t.Errorf("field b Format = %+v, want the zero Format", f.Format)
 	}
 }
 

@@ -275,6 +275,20 @@ func (d *Dispatcher) DispatchFrame(root core.Widget) {
 		d.stepFling()
 	}
 
+	if src, ok := input.(dropSource); ok {
+		if files := src.AppendDroppedFiles(nil); len(files) > 0 {
+			ev := &core.FileDropEvent{Pos: cursor.Point(), Files: files}
+			for w := d.capturedOrHitTest(root, cursor); w != nil; w = w.Parent() {
+				if target, ok := w.(core.FileDropTarget); ok {
+					target.DropFiles(ev)
+					if ev.Handled {
+						break
+					}
+				}
+			}
+			core.MarkFrameDirty()
+		}
+	}
 	if pf.secondTouchDown {
 		d.tryStartPinch(root, &pf, mods, when)
 	}

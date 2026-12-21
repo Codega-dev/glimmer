@@ -107,6 +107,8 @@ func All() []Shot {
 		shotBlockSpacing(),
 		shotViewOnlyVsEdit(),
 		shotLinkDialog(),
+		shotImageDialog(),
+		shotImageDialogInlineData(),
 	}, append(metaPanelShots(), diagnosticsPillShots()...)...)
 }
 
@@ -671,6 +673,123 @@ func shotLinkDialog() Shot {
 			}
 			return &linkDialogScene{
 				BaseWidget: core.NewBaseWidget("editor-link-dialog_scene"),
+				editor:     e,
+				dialog:     modal,
+				w:          w, h: h,
+			}
+		},
+	}
+}
+
+// fakeImageHost is the image dialog shot's host: it offers the page's own
+// images folder and the shared one, and says the image may be renamed.
+type fakeImageHost struct{}
+
+func (fakeImageHost) ImageFolders() []editors.ImageFolder {
+	return []editors.ImageFolder{
+		{Label: "This page", Prefix: "images/"},
+		{Label: "Shared", Prefix: "/images/"},
+	}
+}
+
+func (fakeImageHost) ImageRenamable(string) bool { return true }
+
+func (fakeImageHost) ImageMissing(string) bool { return false }
+
+// shotImageDialog shows the image dialog open on an image with a width title,
+// the host offering two locations and allowing a rename.
+func shotImageDialog() Shot {
+	const w, h = 760, 560
+	return Shot{
+		Name: "editor-image-dialog", W: w, H: h,
+		Desc:   "The image dialog open on ![Logo](images/logo.png \"width=120\"): Alt text, File name, Location and Width fields prefilled, with the Cancel / Apply footer.",
+		Expect: "A centred modal titled Image over the editor. Alt text reads Logo, File name reads logo.png, Location reads This page, Width (px) reads 120. Apply is enabled; no notice shows (the host reports the image present). The editor behind shows the image paragraph.",
+		Make: func() core.Widget {
+			e := editors.NewEditorFromSource("e", "![Logo](images/logo.png \"width=120\")", editors.MarkdownFlavor{})
+			e.SetEditable(true)
+			e.ImageDialogHost = fakeImageHost{}
+			e.Layout(render.Rect{X: shotInset, Y: shotInset, W: w - 2*shotInset, H: h - 2*shotInset})
+			var imageID string
+			for _, leaf := range editors.LeavesInOrder(e.Doc) {
+				if eb, ok := leaf.(*editors.EmbedNode); ok && eb.Kind() == "image" {
+					imageID = eb.NodeID()
+					break
+				}
+			}
+			// The harness has no dispatcher, so PushOverlay would drop the
+			// dialog; give Make a throwaway one with an overlay layer to catch it.
+			d := dispatch.NewDispatcher()
+			d.AttachOverlayLayer(overlay.NewLayer())
+			prev := dispatch.SetActiveDispatcher(d)
+			opened := e.OpenImageDialog(imageID)
+			var modal *dialogs.Dialog
+			for _, o := range overlay.Widgets() {
+				if dlg, ok := o.(*dialogs.Dialog); ok {
+					modal = dlg
+				}
+			}
+			dispatch.SetActiveDispatcher(prev)
+			if !opened || modal == nil {
+				panic("editor-image-dialog: the image dialog did not open on the image")
+			}
+			return &linkDialogScene{
+				BaseWidget: core.NewBaseWidget("editor-image-dialog_scene"),
+				editor:     e,
+				dialog:     modal,
+				w:          w, h: h,
+			}
+		},
+	}
+}
+
+// png1x1DataImage is a valid 1x1 PNG as a data address: the inline image the
+// image-dialog-inline-data shot opens on, so the notice offers "Store as a
+// file".
+const png1x1DataImage = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+
+// shotImageDialogInlineData shows the image dialog open on an image stored
+// inside the page as base64, with OnInsertImage wired: the notice reads
+// "This image is stored inside the page." and offers the "Store as a file"
+// action.
+func shotImageDialogInlineData() Shot {
+	const w, h = 760, 560
+	return Shot{
+		Name: "editor-image-dialog-inline-data", W: w, H: h,
+		Desc:   "The image dialog open on ![Chart](data:image/png;base64,…): the inline-image notice with its Store as a file action, over the address field.",
+		Expect: "A centred modal titled Image. The notice reads This image is stored inside the page. with a Store as a file action button. The Address field shows the data address head. No file name, Location or width field is editable against the scheme address; Cancel and Apply sit in the footer.",
+		Make: func() core.Widget {
+			e := editors.NewEditorFromSource("e", "![Chart]("+png1x1DataImage+")", editors.MarkdownFlavor{})
+			e.SetEditable(true)
+			e.ImageDialogHost = fakeImageHost{}
+			e.OnInsertImage = func([]byte, string) (string, error) {
+				return "images/chart.png", nil
+			}
+			e.Layout(render.Rect{X: shotInset, Y: shotInset, W: w - 2*shotInset, H: h - 2*shotInset})
+			var imageID string
+			for _, leaf := range editors.LeavesInOrder(e.Doc) {
+				if eb, ok := leaf.(*editors.EmbedNode); ok && eb.Kind() == "image" {
+					imageID = eb.NodeID()
+					break
+				}
+			}
+			// The harness has no dispatcher, so PushOverlay would drop the
+			// dialog; give Make a throwaway one with an overlay layer to catch it.
+			d := dispatch.NewDispatcher()
+			d.AttachOverlayLayer(overlay.NewLayer())
+			prev := dispatch.SetActiveDispatcher(d)
+			opened := e.OpenImageDialog(imageID)
+			var modal *dialogs.Dialog
+			for _, o := range overlay.Widgets() {
+				if dlg, ok := o.(*dialogs.Dialog); ok {
+					modal = dlg
+				}
+			}
+			dispatch.SetActiveDispatcher(prev)
+			if !opened || modal == nil {
+				panic("editor-image-dialog-inline-data: the image dialog did not open on the image")
+			}
+			return &linkDialogScene{
+				BaseWidget: core.NewBaseWidget("editor-image-dialog-inline-data_scene"),
 				editor:     e,
 				dialog:     modal,
 				w:          w, h: h,

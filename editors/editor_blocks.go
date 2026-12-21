@@ -1,6 +1,12 @@
 package editors
 
 import (
+	"encoding/base64"
+	"fmt"
+	"path/filepath"
+	"strings"
+	"unicode"
+
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/files"
 )
@@ -97,6 +103,290 @@ type imageEmbedFlavor interface {
 	newImageEmbed(url, alt string) *EmbedNode
 }
 
+// maxImageFileBytes caps an image the editor handles before handing bytes to
+// OnInsertImage. The host applies its own, usually much lower, limit too.
+const maxImageFileBytes = 64 << 20
+
+// imageDataTypes maps a data-address media type to the extension the host
+// stores, matching the riki wiki's upload set.
+var imageDataTypes = map[string]string{
+	"image/png":                "png",
+	"image/jpeg":               "jpg",
+	"image/jpg":                "jpg",
+	"image/gif":                "gif",
+	"image/webp":               "webp",
+	"image/svg+xml":            "svg",
+	"image/bmp":                "bmp",
+	"image/avif":               "avif",
+	"image/x-icon":             "ico",
+	"image/vnd.microsoft.icon": "ico",
+}
+
+// isImageFileExt reports whether ext (without a dot) names an image format
+// the Insert Image picker and image host support.
+func isImageFileExt(ext string) bool {
+	switch strings.ToLower(ext) {
+	case "png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "avif", "ico":
+		return true
+	}
+	return false
+}
+
+// parseImageDataURI decodes a base64 image data address (`data:<type>;base64,
+// <payload>`, scheme and type case-insensitive, payload whitespace ignored).
+// Anything else, an unsupported type, or an empty or oversized result reports
+// ok false so the caller can fall back to pasting the text.
+func parseImageDataURI(s string) (data []byte, ext string, ok bool) {
+	s = strings.TrimSpace(s)
+	if len(s) < 5 || !strings.EqualFold(s[:5], "data:") {
+		return nil, "", false
+	}
+	rest := s[5:]
+	comma := strings.IndexByte(rest, ',')
+	if comma < 0 {
+		return nil, "", false
+	}
+	meta := rest[:comma]
+	const base64Suffix = ";base64"
+	if len(meta) <= len(base64Suffix) || !strings.EqualFold(meta[len(meta)-len(base64Suffix):], base64Suffix) {
+		return nil, "", false
+	}
+	ext, ok = imageDataTypes[strings.ToLower(meta[:len(meta)-len(base64Suffix)])]
+	if !ok {
+		return nil, "", false
+	}
+	payload := strings.Map(func(r rune) rune {
+		if unicode.IsSpace(r) {
+			return -1
+		}
+		return r
+	}, rest[comma+1:])
+	// Refuse an oversized payload before DecodeString allocates the bytes.
+	if len(payload) > base64.StdEncoding.EncodedLen(maxImageFileBytes) {
+		return nil, "", false
+	}
+	decoded, err := base64.StdEncoding.DecodeString(payload)
+	if err != nil || len(decoded) == 0 || len(decoded) > maxImageFileBytes {
+		return nil, "", false
+	}
+	return decoded, ext, true
+}
+
+// insertImageBlockAfter inserts an image paragraph at top-level index
+// blockIdx, parks the caret on the image, and returns the embed. nil when
+// the editor is read-only, the active flavor can't build image embeds, url
+// is empty, or the insert op fails.
+func (e *Editor) insertImageBlockAfter(blockIdx int, url, alt, title string) *EmbedNode {
+	if !e.editable || url == "" {
+		return nil
+	}
+	f, ok := e.Flavor.(imageEmbedFlavor)
+	if !ok {
+		return nil
+	}
+	embed := f.newImageEmbed(url, alt)
+	if title != "" {
+		embed.SetAttr("title", title)
+	}
+	para := NewParagraphNode()
+	para.AppendChild(embed)
+	if err := e.applyOp(&OpInsertNode{
+		ParentID: e.Doc.NodeID(),
+		Index:    blockIdx,
+		Inserted: para,
+		AuthorID: e.Author,
+		Stamp:    nextLamportTS(),
+	}); err != nil {
+		return nil
+	}
+	e.Selection = Range{
+		Anchor: Position{NodeID: embed.NodeID(), Offset: 0},
+		Focus:  Position{NodeID: embed.NodeID(), Offset: 0},
+	}
+	return embed
+}
+
+// insertImageBytes hands image bytes to the host's OnInsertImage seam and
+// inserts the returned address at blockIdx. The host owns storage; the
+// editor only normalizes the extension it names the format with.
+func (e *Editor) insertImageBytes(data []byte, ext, alt, title string, blockIdx int) (*EmbedNode, error) {
+	if e.OnInsertImage == nil {
+		return nil, fmt.Errorf("insert image: no OnInsertImage handler")
+	}
+	ext = strings.TrimPrefix(strings.ToLower(ext), ".")
+	if ext == "jpeg" {
+		ext = "jpg"
+	}
+	url, err := e.OnInsertImage(data, ext)
+	if err != nil {
+		return nil, err
+	}
+	if url == "" {
+		return nil, fmt.Errorf("insert image: OnInsertImage returned an empty address")
+	}
+	return e.insertImageBlockAfter(blockIdx, url, alt, title), nil
+}
+
+// ReplaceImageAddress rewrites every image whose url is exactly old to new
+// and returns how many changed, in one undo group. Hosts call it when image
+// storage saves the bytes under a different name than the address it first
+// answered; it works on read-only editors because the host initiates it.
+func (e *Editor) ReplaceImageAddress(old, new string) int {
+	if old == "" || new == "" || old == new {
+		return 0
+	}
+	var ids []string
+	for _, leaf := range LeavesInOrder(e.Doc) {
+		eb, ok := leaf.(*EmbedNode)
+		if !ok || eb.Kind() != "image" {
+			continue
+		}
+		if url, _ := eb.Attr("url").(string); url == old {
+			ids = append(ids, eb.NodeID())
+		}
+	}
+	if len(ids) == 0 {
+		return 0
+	}
+	e.beginUndoGroup()
+	changed := 0
+	for _, id := range ids {
+		if err := e.applyOp(&OpSetAttr{
+			NodeID:   id,
+			Key:      "url",
+			Value:    new,
+			AuthorID: e.Author,
+			Stamp:    nextLamportTS(),
+		}); err != nil {
+			continue
+		}
+		changed++
+	}
+	e.endUndoGroup()
+	return changed
+}
+
+// indexAfterCaretBlock returns the top-level insertion index just after the
+// block containing the caret (the caret may sit nested inside a list or
+// blockquote). Falls back to the end of the document.
+func (e *Editor) indexAfterCaretBlock() int {
+	for i, b := range e.Doc.Children() {
+		if FindNode(b, e.Selection.Focus.NodeID) != nil {
+			return i + 1
+		}
+	}
+	return len(e.Doc.Children())
+}
+
+// insertPickedImage handles a file chosen in the Insert Image picker. With a
+// host storage seam it sends the file's bytes through OnInsertImage so the
+// embedded address is the stored one, not the local path; without one it
+// embeds the path directly as before.
+func (e *Editor) insertPickedImage(entry files.FileEntry) {
+	if e.OnInsertImage == nil {
+		e.InsertImageBlock(entry.Path, "")
+		return
+	}
+	ext := strings.TrimPrefix(filepath.Ext(entry.Path), ".")
+	if !isImageFileExt(ext) || entry.Size > maxImageFileBytes {
+		return
+	}
+	data, err := files.DefaultReadFile(entry.Path)
+	if err != nil || len(data) > maxImageFileBytes {
+		return
+	}
+	eb, err := e.insertImageBytes(data, ext, "", "", e.indexAfterCaretBlock())
+	if err == nil && eb != nil {
+		// The dialog follows the pick so the writer can name the file and
+		// fill the alt text right away.
+		e.maybeAutoOpenImageDialog(eb.NodeID())
+	}
+}
+
+// maybeAutoOpenImageDialog opens the image dialog on nodeID when the editor is
+// part of a page: a bare editor (no parent) is a test or an embedding that
+// has no page to open a screen-level modal against, so it opens nothing.
+func (e *Editor) maybeAutoOpenImageDialog(nodeID string) {
+	if nodeID == "" || core.RootOf(e) == e {
+		return
+	}
+	e.OpenImageDialog(nodeID)
+}
+
+// pasteImageSource handles a clipboard text that is a base64 image data
+// address, either bare or as a single markdown image. It reports whether it
+// consumed the paste; false leaves the text to the ordinary text-paste path.
+func (e *Editor) pasteImageSource(text string) bool {
+	t := strings.TrimSpace(text)
+	if t == "" {
+		return false
+	}
+	url, alt, title := "", "", ""
+	if _, _, ok := parseImageDataURI(t); ok {
+		url = t
+	} else if _, ok := e.Flavor.(imageEmbedFlavor); ok {
+		doc := MarkdownFlavor{}.Parse(t)
+		blocks := doc.Children()
+		if len(blocks) != 1 {
+			return false
+		}
+		para, ok := blocks[0].(*ParagraphNode)
+		if !ok {
+			return false
+		}
+		var embed *EmbedNode
+		for _, leaf := range LeavesInOrder(para) {
+			// Empty text leaves carry no pasted content; a single image
+			// embed is the only thing this paste accepts.
+			if leaf.RuneCount() == 0 {
+				continue
+			}
+			eb, ok := leaf.(*EmbedNode)
+			if !ok || eb.Kind() != "image" || embed != nil {
+				return false
+			}
+			embed = eb
+		}
+		if embed == nil {
+			return false
+		}
+		url, _ = embed.Attr("url").(string)
+		alt, _ = embed.Attr("alt").(string)
+		title, _ = embed.Attr("title").(string)
+	} else {
+		return false
+	}
+	if isRemoteImageURL(url) && e.ImageImporter != nil {
+		blockID := caretTopLevelBlockID(e)
+		pastedAlt, pastedTitle := alt, title
+		e.ImageImporter.ImportImage(url, func(storedURL string, err error) {
+			if err != nil || storedURL == "" || !e.editable {
+				return
+			}
+			e.beginUndoGroup()
+			blockIdx := e.indexAfterCaretBlock()
+			if i, ok := topLevelBlockIndex(e, blockID); ok {
+				blockIdx = i + 1
+			}
+			e.insertImageBlockAfter(blockIdx, storedURL, pastedAlt, pastedTitle)
+			e.endUndoGroup()
+		})
+		return true
+	}
+
+	data, ext, ok := parseImageDataURI(url)
+	if !ok || e.OnInsertImage == nil {
+		return false
+	}
+	e.beginUndoGroup()
+	if !e.Selection.IsCollapsed() {
+		e.DeleteRange(e.Selection)
+	}
+	_, _ = e.insertImageBytes(data, ext, alt, title, e.indexAfterCaretBlock())
+	e.endUndoGroup()
+	return true
+}
+
 // InsertImageBlock inserts an image embed (![alt](url)) as its own block
 // immediately after the caret's top-level block, then parks the caret on
 // the image. No-op when the active flavor can't build image embeds or
@@ -106,35 +396,7 @@ func (e *Editor) InsertImageBlock(url, alt string) {
 	if !e.editable || url == "" {
 		return
 	}
-	f, ok := e.Flavor.(imageEmbedFlavor)
-	if !ok {
-		return
-	}
-	// Insert after the top-level block that contains the caret (the caret
-	// may sit in a leaf nested inside a list / blockquote).
-	idx := len(e.Doc.Children())
-	for i, b := range e.Doc.Children() {
-		if FindNode(b, e.Selection.Focus.NodeID) != nil {
-			idx = i + 1
-			break
-		}
-	}
-	embed := f.newImageEmbed(url, alt)
-	para := NewParagraphNode()
-	para.AppendChild(embed)
-	if err := e.applyOp(&OpInsertNode{
-		ParentID: e.Doc.NodeID(),
-		Index:    idx,
-		Inserted: para,
-		AuthorID: e.Author,
-		Stamp:    nextLamportTS(),
-	}); err != nil {
-		return
-	}
-	e.Selection = Range{
-		Anchor: Position{NodeID: embed.NodeID(), Offset: 0},
-		Focus:  Position{NodeID: embed.NodeID(), Offset: 0},
-	}
+	e.insertImageBlockAfter(e.indexAfterCaretBlock(), url, alt, "")
 }
 
 // pasteClipboardImage stores an image pulled from the clipboard via the
@@ -153,8 +415,15 @@ func (e *Editor) pasteClipboardImage() bool {
 	if err != nil || url == "" {
 		return false
 	}
-	e.InsertImageBlock(url, "")
-	return true
+	e.beginUndoGroup()
+	eb := e.insertImageBlockAfter(e.indexAfterCaretBlock(), url, "", "")
+	e.endUndoGroup()
+	if eb != nil {
+		// One image just landed from the clipboard: open the dialog so the
+		// writer names the file and fills the alt text right away.
+		e.maybeAutoOpenImageDialog(eb.NodeID())
+	}
+	return eb != nil
 }
 
 // openInsertImageDialog opens a file picker to insert an image at the
@@ -172,7 +441,7 @@ func (e *Editor) openInsertImageDialog() {
 	dlg := files.NewOpenFileDialog("insert-image-dlg")
 	dlg.Title = "Insert Image"
 	dlg.Filters = []files.FileFilter{
-		{Label: "Images", Patterns: []string{"*.png", "*.jpg", "*.jpeg", "*.gif", "*.webp"}},
+		{Label: "Images", Patterns: []string{"*.png", "*.jpg", "*.jpeg", "*.gif", "*.webp", "*.bmp", "*.svg", "*.avif", "*.ico"}},
 		{Label: "All Files", Patterns: []string{"*"}},
 	}
 	dlg.OnAccept = func(entries []files.FileEntry) {
@@ -180,7 +449,7 @@ func (e *Editor) openInsertImageDialog() {
 		if len(entries) == 0 {
 			return
 		}
-		e.InsertImageBlock(entries[0].Path, "")
+		e.insertPickedImage(entries[0])
 	}
 	dlg.OnCancel = func() { dlg.Dispose() }
 	w, h := e.rootSize()

@@ -156,6 +156,9 @@ var defaultEditorKeymap = Keymap{
 		if err != nil || text == "" {
 			return true
 		}
+		if e.pasteImageSource(text) {
+			return true
+		}
 		// A paste is one user action: deleting any selection plus every
 		// per-line insert/split collapses into a single undo group, so
 		// one Ctrl+Z reverts the whole paste.

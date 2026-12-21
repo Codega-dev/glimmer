@@ -5,6 +5,7 @@
 package chartshots
 
 import (
+	"fmt"
 	"math"
 	"time"
 
@@ -13,13 +14,16 @@ import (
 	"github.com/ricochet2200/glimmer/data"
 	"github.com/ricochet2200/glimmer/inputs"
 	"github.com/ricochet2200/glimmer/layout"
+	"github.com/ricochet2200/glimmer/numfmt"
 	"github.com/ricochet2200/glimmer/stats"
 	"github.com/ricochet2200/glimmer/theme"
 )
 
 // Shot describes one Chart scene: Name is the PNG filename (no extension),
 // W×H the canvas size, Make the configured widget, and Desc/Expect the
-// human-facing review notes.
+// human-facing review notes. Every Chart scene uses the 460x420 canvas,
+// because TestCanvasUniformPerWidget in scenes holds a widget's scenes to one
+// size.
 type Shot struct {
 	Name   string
 	W, H   int
@@ -383,6 +387,100 @@ func All() []Shot {
 			Expect: "No axes, grid or \"No data\" text — just the panel. Centred in the chart: " +
 				"the inbox glyph, bold \"No data yet\", the muted \"Connect a source to see the series here\" " +
 				"and a Filled \"Connect source\" button with a leading plus.",
+		},
+		{
+			Name: "chart-bar-time-axis", W: 460, H: 420,
+			Make: func() core.Widget {
+				const n = 10
+				times := make([]time.Time, n)
+				a := make([]float64, n)
+				b := make([]float64, n)
+				c := make([]float64, n)
+				base := time.Date(2026, time.January, 1, 0, 0, 0, 0, time.UTC)
+				for i := 0; i < n; i++ {
+					times[i] = base.AddDate(0, i, 0)
+					t := float64(i)
+					a[i] = 40 + 8*math.Sin(t/2)
+					b[i] = 25 + 6*math.Cos(t/3)
+					c[i] = 15 + 4*math.Sin(t/4+1)
+				}
+				fr := data.NewFrame("bars",
+					data.TimeField("time", times),
+					data.NumberField("a", a),
+					data.NumberField("b", b),
+					data.NumberField("c", c),
+				)
+				ch := charts.NewChart("chart-bar-time-axis")
+				ch.Layers = []charts.Layer{
+					{Mark: charts.MarkBar, X: "time", Y: "a", Label: "A"},
+					{Mark: charts.MarkBar, X: "time", Y: "b", Label: "B"},
+					{Mark: charts.MarkBar, X: "time", Y: "c", Label: "C"},
+				}
+				ch.SetFrames(fr)
+				return ch
+			},
+			Desc:   "Three bar series over ten monthly timestamps on a time axis.",
+			Expect: "Grouped bars sitting inside the plot, first and last bars not clipped.",
+		},
+		{
+			Name: "chart-ytitle-legend", W: 460, H: 420,
+			Make: func() core.Widget {
+				const n = 7
+				times := make([]time.Time, 12)
+				series := make([][]float64, n)
+				for s := range series {
+					series[s] = make([]float64, 12)
+				}
+				base := time.Date(2026, time.January, 1, 0, 0, 0, 0, time.UTC)
+				for i := 0; i < 12; i++ {
+					times[i] = base.AddDate(0, i, 0)
+					t := float64(i)
+					for s := 0; s < n; s++ {
+						series[s][i] = 20 + float64(s)*8 + 6*math.Sin(t/2+float64(s))
+					}
+				}
+				layers := make([]charts.Layer, n)
+				fields := []data.Field{data.TimeField("time", times)}
+				for s := 0; s < n; s++ {
+					name := fmt.Sprintf("s%d", s)
+					fields = append(fields, data.NumberField(name, series[s]))
+					layers[s] = charts.Layer{Mark: charts.MarkLine, X: "time", Y: name, Label: fmt.Sprintf("Series %d", s+1)}
+				}
+				ch := charts.NewChart("chart-ytitle-legend")
+				ch.Layers = layers
+				ch.YTitle = "Value"
+				ch.SetFrames(data.NewFrame("series", fields...))
+				return ch
+			},
+			Desc:   "Seven line series with a legend and a y-axis title.",
+			Expect: "Legend across the top in two rows of entries, the y-axis title \"Value\" on its own line below the last legend row, seven coloured lines.",
+		},
+		{
+			Name: "chart-currency-axis", W: 460, H: 420,
+			Make: func() core.Widget {
+				cats := []string{"Q1", "Q2", "Q3", "Q4", "Q5", "Q6"}
+				n := len(cats)
+				revenue := make([]float64, n)
+				rate := make([]float64, n)
+				for i := 0; i < n; i++ {
+					revenue[i] = 1000 + float64(i)*500
+					rate[i] = 0.1 + float64(i)*0.1
+				}
+				fr := data.NewFrame("sales",
+					data.StringField("q", cats),
+					data.NumberField("revenue", revenue).WithFormat(numfmt.Format{Kind: numfmt.KindCurrency, Decimals: 0}),
+					data.NumberField("rate", rate).WithFormat(numfmt.Format{Kind: numfmt.KindPercent, Decimals: 0, FromFraction: true}),
+				)
+				c := charts.NewChart("chart-currency-axis")
+				c.Layers = []charts.Layer{
+					{Mark: charts.MarkBar, X: "q", Y: "revenue", Label: "Revenue"},
+					{Mark: charts.MarkLine, X: "q", Y: "rate", Label: "Rate", YAxis: 1},
+				}
+				c.SetFrames(fr)
+				return c
+			},
+			Desc:   "Bars in currency on the left axis and a fraction-percent line on the right.",
+			Expect: "Left y ticks carry $, right y ticks carry %, bars and line share the categorical x axis.",
 		},
 	}
 }

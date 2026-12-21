@@ -746,11 +746,12 @@ func tableEmbedOf(block Node) *tableEmbedRenderer {
 }
 
 // syncEmbedRenderers rebuilds any table or fence embed whose process-local
-// widget no longer matches its durable attrs ("grid" / "body") — the
-// after-effect of an undo/redo that swapped an attr. An embed whose widget
-// already matches (e.g. the op was that embed's own commit) is left
-// untouched so its cursor and scroll position survive. Called from
-// applyOp / Undo / Redo.
+// widget no longer matches its durable attrs ("grid" / "body"), and resyncs an
+// image embed whose url or alt moved, dropping its cached picture. That is the
+// after-effect of an undo/redo that swapped an attr, or of the image dialog's
+// Apply. An embed whose widget already matches (e.g. the op was that embed's
+// own commit) is left untouched so its cursor and scroll position survive.
+// Called from applyOp / Undo / Redo.
 func (e *Editor) syncEmbedRenderers() {
 	if e.Doc == nil {
 		return
@@ -772,6 +773,19 @@ func (e *Editor) syncEmbedRenderers() {
 			r.rebuildFromAttrs(attr)
 		case *fenceEmbedRenderer:
 			r.syncFromAttrs(eb)
+		case *imageEmbedRenderer:
+			// The renderer keeps the url and alt it was built with and
+			// resolves once, so an attr change (the image dialog's Apply, or
+			// an undo/redo of it) must be pushed in and the cached image
+			// dropped, or the old picture stays on screen.
+			url, _ := eb.Attr("url").(string)
+			alt, _ := eb.Attr("alt").(string)
+			if url == r.url && alt == r.alt {
+				continue
+			}
+			r.url, r.alt = url, alt
+			r.img = nil
+			r.resolved = false
 		}
 	}
 }

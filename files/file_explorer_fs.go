@@ -404,6 +404,12 @@ func DefaultReadDir(path string) ([]FileEntry, error) {
 	return out, nil
 }
 
+// DefaultReadFile reads a file the open-file dialog picked from disk. Kept
+// beside DefaultReadDir so filesystem access stays in the files package.
+func DefaultReadFile(path string) ([]byte, error) {
+	return os.ReadFile(path)
+}
+
 // filterEntries drops files the Filter hook rejects, always keeping
 // directories so the tree stays navigable. Returns entries unchanged when
 // no Filter is set.
