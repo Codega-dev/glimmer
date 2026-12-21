@@ -129,6 +129,18 @@ ancestors.
 Implements `core.Revealer`: revealing a child selects the page holding it, and
 opens the drawer under the Drawer variant.
 
+## Sizing
+
+The shell owns a minimum-size floor derived from theme tokens
+(`theme.Active().Tokens.Space(theme.GapUnitDefault)` on each axis, 8dp at the
+default base), set through `SetMinSize` in `NewAppShell`. A shrinking parent
+therefore cannot crush an `AppShell` to 1x1; the reported size stays at the
+floor under a tight constraint. The floor is deliberately small — it stays
+below the shell's natural measured size with empty areas and a single page —
+so layout and the widget-shot goldens are unchanged. The floor is the same for
+every chrome, since it is a property of the shell frame rather than of any
+single variant's chrome.
+
 ## Styling
 
 The chrome composites existing widgets rather than repainting: the destinations

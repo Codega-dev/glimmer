@@ -116,6 +116,7 @@ type AppShell struct {
 func NewAppShell(id string) *AppShell {
 	s := &AppShell{BaseWidget: core.NewBaseWidget(id)}
 	s.SetSelf(s)
+	s.SetMinSize(theme.Active().Tokens.Space(theme.GapUnitDefault), theme.Active().Tokens.Space(theme.GapUnitDefault))
 	s.Build()
 	s.wire()
 	return s
