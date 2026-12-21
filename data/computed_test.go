@@ -151,3 +151,115 @@ func TestComputedCacheForget(t *testing.T) {
 		t.Fatalf("fetches = %d, want refetch after Forget", n)
 	}
 }
+
+func TestComputedCacheRetryWindowDoublesToTheCeiling(t *testing.T) {
+	want := []time.Duration{5 * time.Second, 10 * time.Second, 20 * time.Second, 40 * time.Second, time.Minute, time.Minute}
+	for i, w := range want {
+		if got := retryWindow(i + 1); got != w {
+			t.Errorf("retryWindow(%d) = %v, want %v", i+1, got, w)
+		}
+	}
+	if got := retryWindow(1000); got != retryCeiling {
+		t.Errorf("retryWindow(1000) = %v, want the ceiling %v", got, retryCeiling)
+	}
+}
+
+// A failure waits out the retry floor, not the TTL: with an hour-long TTL a
+// transient outage must still recover within seconds.
+func TestComputedCacheFailureRetriesAfterTheFloorNotTheTTL(t *testing.T) {
+	var down sync.Mutex
+	failing := true
+	f := &countingFetcher{fn: func(keys []string) (map[string]string, error) {
+		down.Lock()
+		defer down.Unlock()
+		if failing {
+			return nil, errors.New("down")
+		}
+		return map[string]string{keys[0]: "v"}, nil
+	}}
+	c := NewComputedCache[string, string](f.fetch, time.Hour)
+	c.Ensure([]string{"a"})
+	waitDrain(t, c)
+	down.Lock()
+	failing = false
+	down.Unlock()
+	// Age the failure past the floor without sleeping five seconds.
+	c.mu.Lock()
+	e := c.values["a"]
+	e.at = time.Now().Add(-retryFloor - time.Millisecond)
+	c.values["a"] = e
+	c.mu.Unlock()
+	c.Ensure([]string{"a"})
+	waitDrain(t, c)
+	if v, ok := c.Get("a"); !ok || v != "v" {
+		t.Fatalf("Get after retry = %q, %v; want the recovered value", v, ok)
+	}
+	if n := f.numCalls(); n != 2 {
+		t.Fatalf("fetches = %d, want 2 (one failure, one retry)", n)
+	}
+}
+
+// A failed refresh keeps the last good value for GetStale, so an outage
+// does not blank what the caller already showed.
+func TestComputedCacheGetStaleSurvivesAFailedRefresh(t *testing.T) {
+	var down sync.Mutex
+	failing := false
+	f := &countingFetcher{fn: func(keys []string) (map[string]string, error) {
+		down.Lock()
+		defer down.Unlock()
+		if failing {
+			return nil, errors.New("down")
+		}
+		return map[string]string{keys[0]: "v"}, nil
+	}}
+	c := NewComputedCache[string, string](f.fetch, 20*time.Millisecond)
+	c.Ensure([]string{"a"})
+	waitDrain(t, c)
+	down.Lock()
+	failing = true
+	down.Unlock()
+	time.Sleep(30 * time.Millisecond)
+	c.Ensure([]string{"a"})
+	waitDrain(t, c)
+	if _, ok := c.Get("a"); ok {
+		t.Fatal("Get after a failed refresh must miss")
+	}
+	if v, ok := c.GetStale("a"); !ok || v != "v" {
+		t.Fatalf("GetStale after a failed refresh = %q, %v; want the last good value", v, ok)
+	}
+}
+
+// Per-row asks fold into one fetch: a table paints each cell with its own
+// key, and the batch has to form anyway.
+func TestComputedCacheFoldsPerRowAsksIntoOneFetch(t *testing.T) {
+	var mu sync.Mutex
+	var batches [][]string
+	f := &countingFetcher{fn: func(keys []string) (map[string]string, error) {
+		mu.Lock()
+		batches = append(batches, append([]string(nil), keys...))
+		mu.Unlock()
+		out := map[string]string{}
+		for _, k := range keys {
+			out[k] = "v-" + k
+		}
+		return out, nil
+	}}
+	c := NewComputedCache[string, string](f.fetch, time.Minute)
+	for _, k := range []string{"a", "b", "a", "c"} {
+		c.Ensure([]string{k})
+	}
+	waitDrain(t, c)
+	if n := f.numCalls(); n != 1 {
+		t.Fatalf("fetches = %d, want one for every per-row ask: %v", n, batches)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if got := batches[0]; len(got) != 3 {
+		t.Fatalf("batch = %v, want a, b, c once each", got)
+	}
+	for _, k := range []string{"a", "b", "c"} {
+		if v, ok := c.Get(k); !ok || v != "v-"+k {
+			t.Errorf("Get(%q) = %q, %v", k, v, ok)
+		}
+	}
+}
