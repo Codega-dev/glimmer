@@ -25,6 +25,9 @@ func init() {
 			Field: "activePage", Type: "int",
 			Accessor: "Active", Subscribe: "SubscribePageChanged", EventArg: "int",
 		}},
+		Inputs: []catalog.BindInput{{
+			Field: "pageBadgeCount", Type: "int", Setter: "SetPageBadgeCountField", Property: "PageBadgeCount",
+		}},
 		New: func(id string) core.Widget { return NewAppShell(id) },
 		Features: []catalog.FieldSpec{
 			{
@@ -35,6 +38,8 @@ func init() {
 				Get:     func(w core.Widget) any { return w.(*AppShell).Nav },
 				Set:     func(w core.Widget, v any) { w.(*AppShell).SetNav(v.(ShellNav)) },
 			},
+		},
+		Fields: []catalog.FieldSpec{
 			{
 				Name: "PageBadgeCount", Label: "Page badge count", Type: catalog.FieldInt, Default: 0,
 				Doc: "The active page's count badge (0 = none).",

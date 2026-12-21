@@ -1,9 +1,9 @@
 package inputs_test
 
 import (
-	"fmt"
 	"testing"
 
+	"github.com/ricochet2200/glimmer/catalog"
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/inputs"
 	"github.com/ricochet2200/glimmer/layout"
@@ -321,10 +321,13 @@ func TestAppShellPageBadgeCount(t *testing.T) {
 				t.Errorf("PageBadgeCount field = %d, want 7 (the active page's)", got)
 			}
 
-			// Through the field's save access.
+			// Through the field's save access (what a binding writes).
 			sh.SetPageBadgeCountField(4)
 			if got := sh.PageBadgeCountAt(1); got != 4 {
 				t.Errorf("PageBadgeCountAt(1) = %d after the field write, want 4", got)
+			}
+			if got := sh.PageBadgeCount; got != 4 {
+				t.Errorf("PageBadgeCount = %d after the field write, want 4", got)
 			}
 
 			// A Nav switch keeps the count with its page.
@@ -381,22 +384,91 @@ func TestAppShellVariantNames(t *testing.T) {
 	}
 }
 
-// TestAppShellSpacerDoesNotShiftPages: a spacer entry in the destination group
-// leaves page indices alone.
+// TestAppShellSpacerDoesNotShiftPages: a spacer entry added to the destination
+// group leaves page indices alone.
 func TestAppShellSpacerDoesNotShiftPages(t *testing.T) {
 	sh := newThreePageShell(t, inputs.ShellRail)
-	group := core.FindByID(sh, "shell-nav")
-	if group == nil {
-		t.Fatal("shell-nav not found")
+	grp, ok := core.FindByID(sh, "shell-nav").(*inputs.ButtonGroup)
+	if !ok {
+		t.Fatal("shell-nav is not a ButtonGroup")
 	}
 	before := []core.Widget{sh.PageAt(0), sh.PageAt(1), sh.PageAt(2)}
+	grp.AddSpacer()
+	sh.Layout(render.Rect{X: 0, Y: 0, W: 720, H: 460})
 	if got := sh.PageCount(); got != 3 {
-		t.Fatalf("PageCount() = %d, want 3", got)
+		t.Errorf("PageCount() = %d after a spacer, want 3", got)
 	}
 	for i, want := range before {
 		if got := sh.PageAt(i); got != want {
-			t.Errorf("PageAt(%d) changed", i)
+			t.Errorf("PageAt(%d) shifted after a spacer", i)
 		}
 	}
-	_ = fmt.Sprint(group)
+	var got []int
+	sh.SubscribePageChanged(func(i int) { got = append(got, i) })
+	sh.Select(2)
+	if sh.Active() != 2 || len(got) != 1 || got[0] != 2 {
+		t.Errorf("Select(2) after a spacer: Active=%d publishes=%v, want 2 and [2]", sh.Active(), got)
+	}
+}
+
+// TestAppShellCatalogVariants: catalog.Variants("AppShell") lists the six
+// chrome names, each applying its ShellNav value through the Nav field.
+func TestAppShellCatalogVariants(t *testing.T) {
+	got := catalog.Variants("AppShell")
+	want := []string{"Drawer", "Rail", "Search Header", "Sidebar", "Top Bar", "Top Tabs"}
+	if len(got) != len(want) {
+		t.Fatalf("catalog.Variants(\"AppShell\") = %v, want %v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("catalog.Variants(\"AppShell\")[%d] = %q, want %q", i, got[i], want[i])
+		}
+	}
+	for _, v := range allShellNavs {
+		w := inputs.NewAppShell("s")
+		if err := catalog.ApplyVariant(w, "AppShell", v.String()); err != nil {
+			t.Errorf("ApplyVariant(%q): %v", v.String(), err)
+		}
+		if got := w.NavOf(); got != v {
+			t.Errorf("after ApplyVariant(%q) NavOf() = %v", v.String(), got)
+		}
+	}
+}
+
+// TestAppShellDrawerHamburgerToggles: under Drawer the hamburger opens and
+// closes the navigation drawer.
+func TestAppShellDrawerHamburgerToggles(t *testing.T) {
+	sh := newThreePageShell(t, inputs.ShellDrawer)
+	sh.ToggleDrawer() // close it again: the helper opened it
+	if sh.DrawerOpen() {
+		t.Fatal("drawer open after toggle, want closed")
+	}
+	menu, ok := core.FindByID(sh, "shell-menu").(*inputs.Button)
+	if !ok {
+		t.Fatal("hamburger shell-menu not found")
+	}
+	menu.TriggerClick()
+	if !sh.DrawerOpen() {
+		t.Error("hamburger click did not open the drawer")
+	}
+	menu.TriggerClick()
+	if sh.DrawerOpen() {
+		t.Error("second hamburger click did not close the drawer")
+	}
+}
+
+// TestAppShellDestinationClickSelects: clicking a page's destination selects
+// that page, and the page-changed signal fires once.
+func TestAppShellDestinationClickSelects(t *testing.T) {
+	sh := newThreePageShell(t, inputs.ShellRail)
+	var got []int
+	sh.SubscribePageChanged(func(i int) { got = append(got, i) })
+	grp := core.FindByID(sh, "shell-nav").(*inputs.ButtonGroup)
+	grp.Button(sh.PageCount() - 1).TriggerClick()
+	if active := sh.Active(); active != 2 {
+		t.Errorf("Active() = %d after clicking destination 2, want 2", active)
+	}
+	if len(got) != 1 || got[0] != 2 {
+		t.Errorf("page-changed = %v, want one publish of 2", got)
+	}
 }

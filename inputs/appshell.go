@@ -416,13 +416,13 @@ func (s *AppShell) layoutRail(r render.Rect) {
 	railW := min(s.railColumnWidth(r.H), r.W)
 	s.railRect = render.Rect{X: r.X, Y: r.Y, W: railW, H: r.H}
 
-	brandSz := s.brand.Measure(render.Constraints{MaxW: railW - 2*pad, MaxH: r.H})
-	s.brand.Layout(render.Rect{X: r.X + pad, Y: r.Y + pad, W: railW - 2*pad, H: brandSz.H})
+	brandSz := s.brand.Measure(render.Constraints{MaxW: max(0, railW-2*pad), MaxH: r.H})
+	s.brand.Layout(render.Rect{X: r.X + pad, Y: r.Y + pad, W: max(0, railW-2*pad), H: brandSz.H})
 
 	s.group.Vertical = true
-	groupSz := s.group.Measure(render.Constraints{MaxW: railW - 2*pad, MaxH: r.H})
+	groupSz := s.group.Measure(render.Constraints{MaxW: max(0, railW-2*pad), MaxH: r.H})
 	groupY := r.Y + pad + brandSz.H + gap
-	s.group.Layout(render.Rect{X: r.X + pad, Y: groupY, W: railW - 2*pad, H: min(groupSz.H, max(0, r.H-pad-(groupY-r.Y)))})
+	s.group.Layout(render.Rect{X: r.X + pad, Y: groupY, W: max(0, railW-2*pad), H: min(groupSz.H, max(0, r.H-pad-(groupY-r.Y)))})
 
 	contentX := r.X + railW
 	barH := s.barHeight(r.W-railW, false)
@@ -479,13 +479,13 @@ func (s *AppShell) layoutSidebar(r render.Rect) {
 	sideW := min(s.sidebarColumnWidth(r.H), r.W)
 	s.sidebarRect = render.Rect{X: r.X, Y: r.Y, W: sideW, H: r.H}
 
-	brandSz := s.brand.Measure(render.Constraints{MaxW: sideW - 2*pad, MaxH: r.H})
-	s.brand.Layout(render.Rect{X: r.X + pad, Y: r.Y + pad, W: sideW - 2*pad, H: brandSz.H})
+	brandSz := s.brand.Measure(render.Constraints{MaxW: max(0, sideW-2*pad), MaxH: r.H})
+	s.brand.Layout(render.Rect{X: r.X + pad, Y: r.Y + pad, W: max(0, sideW-2*pad), H: brandSz.H})
 
 	s.group.Vertical = true
-	groupSz := s.group.Measure(render.Constraints{MaxW: sideW - 2*pad, MaxH: r.H})
+	groupSz := s.group.Measure(render.Constraints{MaxW: max(0, sideW-2*pad), MaxH: r.H})
 	groupY := r.Y + pad + brandSz.H + gap
-	s.group.Layout(render.Rect{X: r.X + pad, Y: groupY, W: sideW - 2*pad, H: min(groupSz.H, max(0, r.H-pad-(groupY-r.Y)))})
+	s.group.Layout(render.Rect{X: r.X + pad, Y: groupY, W: max(0, sideW-2*pad), H: min(groupSz.H, max(0, r.H-pad-(groupY-r.Y)))})
 
 	contentX := r.X + sideW
 	barH := s.barHeight(r.W-sideW, false)
