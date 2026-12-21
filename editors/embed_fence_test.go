@@ -138,7 +138,20 @@ func TestFenceEmbed_ParseRoundTrip(t *testing.T) {
 func TestFenceEmbed_BuilderReceivesInfoBodyHost(t *testing.T) {
 	rec := registerFence(t, "fence-args")
 	doc := MarkdownFlavor{}.Parse("```fence-args\nbody-1\n```")
-	_ = doc
+	// The builder runs lazily on first use; trigger it via Measure.
+	blocks := doc.Children()
+	if len(blocks) != 1 {
+		t.Fatalf("blocks: got %d, want 1", len(blocks))
+	}
+	kids := blocks[0].Children()
+	if len(kids) != 1 {
+		t.Fatalf("embed paragraph children: got %d, want 1", len(kids))
+	}
+	eb, ok := kids[0].(*EmbedNode)
+	if !ok {
+		t.Fatalf("expected EmbedNode, got %T", kids[0])
+	}
+	_ = eb.Measure(render.Constraints{}, nil)
 	if len(rec.built) != 1 {
 		t.Fatalf("builder calls: got %d, want 1", len(rec.built))
 	}

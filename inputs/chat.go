@@ -84,6 +84,22 @@ type ChatMessageView interface {
 	SetSource(markdown string)
 }
 
+// ChatLinkView is optionally implemented by a ChatMessageView whose body can
+// follow inline links (the read-only markdown editor). A view that does not
+// implement it (the plain-text fallback) is left alone: links in its body do
+// nothing beyond what the view itself does.
+//
+// A card that creates such a view subscribes to it once and forwards each
+// followed target to the owning Chat's SubscribeLinkActivated subscribers,
+// tagged with that card's message ID. In-document anchors never reach that
+// signal — the view resolves them itself.
+//
+// **invariant:** a view that implements it publishes each followed target once
+// per subscriber and never publishes in-document anchors.
+type ChatLinkView interface {
+	SubscribeLinkActivated(fn func(core.LinkTarget)) func()
+}
+
 // chatMessageViewFactory builds the per-message body widget. nil until a
 // richer renderer registers itself (editors does in its init).
 var chatMessageViewFactory func(id, markdown string) ChatMessageView
@@ -120,6 +136,14 @@ func newPlainMessageView(id, markdown string) *plainMessageView {
 	return &plainMessageView{Label: l}
 }
 func (v *plainMessageView) SetSource(markdown string) { v.SetText(markdown) }
+
+// chatLinkEvent is the internal payload carried by Chat's linkActivated
+// publisher: a followed link's target tagged with the message ID of the row
+// whose body carried it.
+type chatLinkEvent struct {
+	messageID string
+	target    core.LinkTarget
+}
 
 // Chat is a chat transcript with a message composer: a scrollable message
 // list (user bubbles right, assistant bubbles left, reasoning in a
@@ -223,6 +247,9 @@ type Chat struct {
 	compactBtn  *Button
 	strip       *chatAttachmentStrip
 	optBar      *Container
+	// composerBarAccessorySlot is the bar's host slot, resolved by
+	// wireComposer (chat_composer.go) from chat.glimmer.go's declaration.
+	composerBarAccessorySlot *Container
 	// optCombos maps dropdown ID to its live combo; empty means the
 	// option bar is hidden.
 	optCombos map[string]*ComboBox
@@ -286,6 +313,11 @@ type Chat struct {
 
 	send    core.Publisher[ChatSubmission]
 	keyDown core.Publisher[*core.KeyEvent]
+	// linkActivated publishes a followed link's target tagged with the message
+	// ID of the row whose body carried it. Anchors never reach it — the view
+	// resolves those itself. Hosts resolve external targets via browser.OpenURL
+	// and everything else via their own navigation.
+	linkActivated core.Publisher[chatLinkEvent]
 	// approvalDecided publishes clicks on source-fed approval rows: the
 	// row is not decided locally — the host's source update flips it, so
 	// the transcript stays the single record. AwaitApproval rows never
@@ -321,10 +353,12 @@ type Chat struct {
 	compactSubs int
 
 	// composerAccessory is the host widget docked between the transcript
-	// and the composer; rowAccessories supplies host widgets beneath rows.
-	// Both are placed, never owned (chat_accessory.go).
-	composerAccessory core.Widget
-	rowAccessories    ChatRowAccessories
+	// and the composer, composerBarAccessory the host widget mounted in the
+	// composer bar's slot; rowAccessories supplies host widgets beneath
+	// rows. All are placed, never owned (chat_accessory.go).
+	composerAccessory    core.Widget
+	composerBarAccessory core.Widget
+	rowAccessories       ChatRowAccessories
 }
 
 // NewChat constructs an empty chat widget from Build() (the
@@ -432,4 +466,17 @@ func (c *Chat) Preview() {
 	c.AppendMessage(ChatRoleUser, "How do I add a new widget to the catalog?")
 	c.AppendMessage(ChatRoleAssistant, "Register it in the catalog and give it a sourcetrip constructor, then regenerate the widget schema. Want the exact steps?")
 	c.AppendMessage(ChatRoleUser, "Yes, please walk me through it.")
+}
+
+// SubscribeLinkActivated registers fn to be called with the message ID of the
+// row whose body carried a followed link and the classified target, whenever
+// a link is followed in any message body. The view resolves in-document
+// anchors itself, so anchors never reach subscribers. Chat opens nothing
+// itself, so with no subscriber the Chat does nothing with a followed link; the host
+// resolves the target (external targets via browser.OpenURL, everything else
+// via its own navigation). Returns an unsubscribe handle.
+func (c *Chat) SubscribeLinkActivated(fn func(messageID string, target core.LinkTarget)) func() {
+	return c.linkActivated.Subscribe(func(e chatLinkEvent) {
+		fn(e.messageID, e.target)
+	})
 }

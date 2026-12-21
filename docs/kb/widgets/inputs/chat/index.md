@@ -68,7 +68,9 @@ edit every gap; Go keeps behaviour and data only.
   the input (`.composer.input`, Bare, Small) and the bar (`.composer.bar`), a
   horizontal `Space(1)` row centred on its cross axis of the + button, the
   dropdowns (`.composer.options`, hidden while there are none), a spacer,
-  Compact, the busy spinner, Stop and Send. Send's and Stop's Primary fill
+  the composer bar accessory slot (`.composer.bar.accessory`, hidden while
+  no visible host widget is mounted; it does not stretch and takes no height
+  of its own), Compact, the busy spinner, Stop and Send. Send's and Stop's Primary fill
   are declared there too; the four icons are runtime chrome, set in `wire()` with their tooltips (Add, Compact, Stop, Send) set there too. Every Chat spacing value is
   edited in `chat.glimmer.go`. Run-time values stay in `wire()`
   (`wireComposer` in `chat_composer.go`): `MaxRows` from `ChatInputMaxRows`,
@@ -99,7 +101,7 @@ the content.
 | message (user, assistant) | `chat_message_card.glimmer.go` | `.row` > `.bubble` (`Container`, Plain, Soft shape) > `.bubble.attachments` (hidden while empty), `.view`; `.accessory` | `Space(1)` bubble padding, `Space(1)` strip-to-text gap, `Space(1)` bubble-to-accessory gap |
 | thinking | `chat_thinking_card.glimmer.go` | `.thinking` (Accordion, Bare variant: a one-line muted header at the body text's size with the chevron beside the word, flush body) > `.view` (plain, subdued, selectable label); `.accessory` | `Space(1)` section-to-accessory gap |
 | tool | `chat_tool_card.glimmer.go` | `.chips` > `.chip`; `.detail` (Accordion, hidden until a Detail arrives); `.accessory` | `Space(1)` between the visible section and the accessory |
-| approval | `chat_approval_card.glimmer.go` | `.approval` > `.summary`, `.approve`, `.deny`; `.accessory` | `Space(1)` between summary and buttons, `Space(1)` to the accessory |
+| approval | `chat_approval_card.glimmer.go` | `.approval` > `.summary`, `.approve`, `.deny`; `.detail` (plain host, hidden until a Detail arrives); `.accessory` | `Space(1)` between summary and buttons, `Space(1)` to the detail, `Space(1)` to the accessory |
 | notice (system) | `chat_notice_card.glimmer.go` | `.notice` (wrapping, centred, subdued, selectable); `.accessory` | `Space(1)` notice-to-accessory gap |
 
 Behaviour, all by visibility rather than by adding and removing children:
@@ -115,7 +117,8 @@ Behaviour, all by visibility rather than by adding and removing children:
   time a `Detail` arrives, not in `Build()`.
 - The **approval card** hides its buttons once decided (the verdict shows in
   the summary) and hides whole when approved: zero height, no row gap, no
-  accessory.
+  accessory. An approved source-fed row whose `Meta["outcome"]` is not blank
+  stays visible with its buttons hidden and the outcome as its label instead.
 - Folding a thinking or tool section reflows the cards below it: the Chat
   subscribes to each card's fold once, at insert, and re-lays the container
   (a Container does not re-lay itself when a child's size changes).
@@ -234,6 +237,24 @@ nothing locally — the host's source update flips the row, so the transcript
 stays the single record. Hosts using `AwaitApproval` are unaffected (those
 rows resolve through the approvals map and never publish here).
 
+### Detail and outcome
+
+The card's `.detail` host draws the proposal's Detail while it is pending: a
+`ChatToolProposal.Detail` on an `AwaitApproval` row, or a `ChatMessage.Detail`
+on a source-fed one. It mounts one message view the first time a non-empty
+Detail arrives (`newChatMessageView`, never in `Build()` — each view holds an
+editor), re-sources that view on later changes, and hides again when the
+Detail goes. A denied card hides it; a hidden (approved) card hides it with
+the rest.
+
+An approved source-fed row may stay visible instead of hiding: when
+`Meta["outcome"]` is not blank, the buttons hide, `.detail` stays as it is,
+and the summary label shows the outcome text (`"Saving…"`, then
+`"Confirmed."`). A later sync with a different non-blank outcome updates that
+label — the one case where a decided card's text changes. With a blank or
+absent `Meta["outcome"]` the behaviour is as above, `AwaitApproval` rows
+included.
+
 ## Composer menu and stop
 
 `SetPlusMenu` / `AppendPlusMenuItem` hang workflow actions off the leading
@@ -292,7 +313,7 @@ for declaration, scopes, resolution and `ParseArgs`.
 
 ## Accessories
 
-A host can place its own widgets in two spots. Chat lays them out but
+A host can place its own widgets in three spots. Chat lays them out but
 never owns them: the host builds, caches and updates them.
 
 - **Composer accessory (the drawer).** `SetComposerAccessory(w)` docks `w`
@@ -304,6 +325,13 @@ never owns them: the host builds, caches and updates them.
   space above the composer; past the cap the panel scrolls.
   A widget hidden with `SetVisible(false)` takes no space, so hide it
   rather than detach it when it has nothing to show.
+- **Composer bar accessory.** `SetComposerBarAccessory(w)` mounts `w` inside
+  the composer bar, between the spacer and Compact, at its own measured width
+  centred on the bar's cross axis — a context-usage meter or a microphone
+  button. The slot does not stretch, and it never makes the bar taller: a
+  widget taller than the bar is laid out at the bar's height. It shows only
+  while a visible widget is mounted, so hide `w` with `SetVisible(false)`
+  rather than detaching it; `nil` clears it.
 - **Row accessories.** `SetRowAccessories(p)` installs a
   `ChatRowAccessories` provider. Chat asks `p.AccessoryFor(message)` when a
   row is built, when its message changes, and on
@@ -320,6 +348,20 @@ The host decides what an accessory means. A message's `Meta` is the usual
 place for the key that says a row has one.
 
 **Use when:** a conversational transcript with a send composer.
+
+## Links
+
+A message body is a read-only editor, so inline links follow the same
+signal the editor publishes. `Chat.SubscribeLinkActivated(fn)` registers
+`fn(messageID string, target core.LinkTarget)` and returns an unsubscribe
+handle; it fires whenever a link is followed in any message body, tagged
+with that row's message ID. Chat opens nothing itself, so with no
+subscriber it does nothing with a followed link. In-document anchors (`#section`) are
+resolved by the view (scroll to the heading) and never reach this signal;
+app URLs (`#/…`) and every other target are classified and published.
+The host resolves the target: external targets (well-known web schemes)
+go to `browser.OpenURL`, everything else (internal slugs, custom schemes,
+app URLs) to the host's own navigation.
 
 ## Variants
 

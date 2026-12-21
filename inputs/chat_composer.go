@@ -30,6 +30,7 @@ func (c *Chat) wireComposer() {
 	c.spinner = find(".busy").(*ProgressBar)
 	c.sendBtn = find(".send").(*Button)
 	c.optBar = find(".options").(*Container)
+	c.composerBarAccessorySlot = find(".bar.accessory").(*Container)
 	c.optCombos = map[string]*ComboBox{}
 	tk := theme.Active().Tokens
 
@@ -99,6 +100,11 @@ func (c *Chat) wireComposer() {
 	sendSz := c.sendBtn.Measure(render.Constraints{})
 	c.spinner.Size = tk.Space(theme.IconUnitLg)
 	c.spinner.SetFixedSize(sendSz.W, sendSz.H)
+
+	// The host slot in the bar never makes the bar taller than its buttons:
+	// capped at their height, a widget taller than the bar is laid out at the
+	// bar's height (chat_accessory.go).
+	c.composerBarAccessorySlot.SetMaxSize(0, sendSz.H)
 }
 
 // refreshAttachments re-renders the staged-attachment chips and re-lays

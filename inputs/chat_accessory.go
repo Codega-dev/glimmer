@@ -11,6 +11,9 @@ import (
 //     the conversation runs — a host's summary strip or status band. It sits
 //     in a Filled panel a little narrower than the composer box (the wrapper
 //     insets it Space(3) each side), flush on the box's top edge;
+//   - the composer bar accessory sits inside the composer bar, between the
+//     spacer and Compact, at its own measured width centred on the bar's cross
+//     axis — a context-usage meter or a microphone button;
 //   - row accessories sit beneath individual transcript rows, supplied per
 //     message by a ChatRowAccessories provider — a card for something the
 //     message produced.
@@ -57,6 +60,52 @@ func (c *Chat) SetComposerAccessory(w core.Widget) {
 // ComposerAccessory returns the docked accessory, or nil.
 func (c *Chat) ComposerAccessory() core.Widget { return c.composerAccessory }
 
+// SetComposerBarAccessory mounts w in the composer bar's host slot, between
+// the spacer and Compact: w becomes the slot's only child, replacing the
+// previous one. The host owns w and the slot places it at w's own measured
+// width, centred on the bar's cross axis; the slot does not stretch, so the
+// bar's other children keep their widths. The slot takes no height of its
+// own and never makes the bar taller: a widget taller than the bar is laid
+// out at the bar's height. The slot shows only while a visible widget is
+// mounted in it, so a host hides w (SetVisible(false)) rather than detaching
+// it when it has nothing to show. nil removes the current accessory.
+func (c *Chat) SetComposerBarAccessory(w core.Widget) {
+	if c.composerBarAccessory == w {
+		return
+	}
+	if c.composerBarAccessory != nil {
+		c.composerBarAccessorySlot.RemoveChild(c.composerBarAccessory)
+	}
+	c.composerBarAccessory = w
+	if w != nil {
+		c.composerBarAccessorySlot.AddChild(w)
+	}
+	c.syncComposerBarAccessorySlot()
+	c.Repaint()
+}
+
+// ComposerBarAccessory returns the widget mounted in the composer bar, or nil.
+func (c *Chat) ComposerBarAccessory() core.Widget { return c.composerBarAccessory }
+
+// visibleComposerBarAccessory is the bar accessory when it should take space.
+func (c *Chat) visibleComposerBarAccessory() core.Widget {
+	if c.composerBarAccessory == nil || !c.composerBarAccessory.Base().IsVisible() {
+		return nil
+	}
+	return c.composerBarAccessory
+}
+
+// syncComposerBarAccessorySlot shows the bar's slot exactly while a visible
+// host widget is mounted in it, so an empty slot takes neither width nor a
+// gap beside it. The host toggles its widget's visibility without telling
+// the Chat, so Measure and Layout re-sync before they delegate.
+func (c *Chat) syncComposerBarAccessorySlot() {
+	if c.composerBarAccessorySlot == nil {
+		return
+	}
+	c.composerBarAccessorySlot.SetVisible(c.visibleComposerBarAccessory() != nil)
+}
+
 // visibleComposerAccessory is the accessory when it should take space.
 func (c *Chat) visibleComposerAccessory() core.Widget {
 	if c.composerAccessory == nil || !c.composerAccessory.Base().IsVisible() {
@@ -65,11 +114,11 @@ func (c *Chat) visibleComposerAccessory() core.Widget {
 	return c.composerAccessory
 }
 
-// syncAccessorySlot shows the drawer's wrapper exactly while a visible host
-// widget sits in its panel, so an empty slot — or a hidden widget — takes neither
-// space nor a gap. The host toggles its widget's visibility without telling
-// the Chat, so Measure and Layout re-sync before they delegate.
+// syncAccessorySlot re-syncs every host slot before a layout pass: the
+// drawer's wrapper and the composer bar's slot. Measure and Layout
+// (chat_layout.go) call it, so a slot's visibility is caught up there.
 func (c *Chat) syncAccessorySlot() {
+	c.syncComposerBarAccessorySlot()
 	c.accessorySlot.SetVisible(c.visibleComposerAccessory() != nil)
 }
 
