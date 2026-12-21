@@ -370,8 +370,12 @@ func TestLayeredView_RulesOnRandomDiagrams(t *testing.T) {
 	for kind, spare := range randomSpare {
 		var total layeredFaults
 		edges := 0
-		for seed := range int64(200) {
-			if seed%2 == 0 {
+		for _, seed := range sweepSeeds(0, 200) {
+			themeBit := seed % 2
+			if testing.Short() {
+				themeBit = (seed / 4) % 2
+			}
+			if themeBit == 0 {
 				useTheme(t, lightTheme())
 			} else {
 				useTheme(t, darkTheme())

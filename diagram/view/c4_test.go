@@ -55,9 +55,13 @@ func c4MeasureCorpus(t *testing.T) map[string]c4Counts {
 		t.Fatalf("only %d C4 diagrams", len(corpus))
 	}
 	out := map[string]c4Counts{}
-	for _, th := range []*theme.Theme{lightTheme(), darkTheme()} {
+	themes := []*theme.Theme{lightTheme(), darkTheme()}
+	if testing.Short() {
+		themes = []*theme.Theme{lightTheme()}
+	}
+	for _, th := range themes {
 		useTheme(t, th)
-		for _, width := range []int{900, 360} {
+		for _, width := range shortWidths([]int{900, 360}) {
 			for name, src := range corpus {
 				d := mermaid.Parse(src)
 				f := figureOf(t, d, nil)
@@ -378,7 +382,7 @@ func TestC4View_FitsAndIsDeterministic(t *testing.T) {
 func TestC4View_BasicHasNoFaultsAtTheEnds(t *testing.T) {
 	for _, th := range []*theme.Theme{lightTheme(), darkTheme()} {
 		useTheme(t, th)
-		for _, width := range []int{900, 360} {
+		for _, width := range shortWidths([]int{900, 360}) {
 			_, f := c4Doc(t, c4Basic)
 			settle(f, width)
 			if a := f.graph.AuditRoutes(); a.LabelsOnOwnEnds != 0 || a.RoutesOverlapping != 0 || a.SharedSegments != 0 {

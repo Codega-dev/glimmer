@@ -58,7 +58,11 @@ func randomBlockSource(r *rand.Rand, labelled bool) string {
 func TestBlockView_RandomDiagrams(t *testing.T) {
 	r := rand.New(rand.NewSource(3))
 	labels, hits := 0, 0
-	for trial := 0; trial < 150; trial++ {
+	trials := 150
+	if testing.Short() {
+		trials = 40
+	}
+	for trial := 0; trial < trials; trial++ {
 		src := randomBlockSource(r, true)
 		d := mermaid.Parse(src)
 		for _, th := range []int{0, 1} {
@@ -67,7 +71,7 @@ func TestBlockView_RandomDiagrams(t *testing.T) {
 			} else {
 				useTheme(t, darkTheme())
 			}
-			for _, w := range []int{900, 300} {
+			for _, w := range shortWidths([]int{900, 300}) {
 				f := figureOf(t, d, nil)
 				sz, _ := settle(f, w)
 				if sz.W > w || sz.H < 0 {

@@ -129,7 +129,7 @@ func TestArchitectureView_RulesOnRandomDiagrams(t *testing.T) {
 	edges, bad := 0, 0
 	start := time.Now()
 	first, last := archSeeds()
-	for seed := first; seed < last; seed++ {
+	for _, seed := range sweepSeeds(first, last) {
 		rng := rand.New(rand.NewSource(seed))
 		d := mermaid.Parse(archRandom(rng, 3+rng.Intn(12), 2+rng.Intn(14)))
 		for _, r := range d.Raw {

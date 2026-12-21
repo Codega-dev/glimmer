@@ -293,6 +293,7 @@ func TestMindLayout_Properties(t *testing.T) {
 }
 
 func TestMindLayout_Shapes(t *testing.T) {
+	t.Parallel()
 	r := rand.New(rand.NewSource(5))
 	build := func(n int, parent func(i int) int) []mindIn {
 		par := make([]int, n)

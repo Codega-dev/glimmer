@@ -677,6 +677,17 @@ CI (GitHub Actions) runs `go build`, `go test`, and `go vet` on every push and
 PR, with the conformance test joining the `go test` run automatically. Failing
 conformance fails CI; that is the enforcement gate.
 
+The `diagram/view` random sweeps (`TestBlockView_RulesOnRandomGrids`,
+`TestArchitectureView_RulesOnRandomDiagrams`, `TestC4View_RulesOnRandomRows` and
+`TestLayeredView_RulesOnRandomDiagrams`) share the `sweepSeeds` helper: under
+`-short` with `ROUTE_SEEDS` unset they run every 4th seed (and
+`TestBlockView_RandomDiagrams` runs its first 40 trials), while without `-short`,
+or when `ROUTE_SEEDS` is set, they run the full range. `TestShortSweepsRunASubset`
+pins this behaviour. Under `-short`, corpus passes that repeat a width or a theme
+run a single width (`shortWidths`) and `TestGantt_Corpora` and `TestC4View_Corpus`
+run a single theme; `TestArchitectureView_GroupsHoldTheirMembers` strides its
+random seeds through `sweepSeeds`.
+
 ## What this buys you
 
 As a user, the layering is why glimmer's invariants are trustworthy: a property
