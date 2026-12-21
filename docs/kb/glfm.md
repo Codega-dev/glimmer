@@ -90,8 +90,9 @@ A cell's durable value is its source — the exact bytes between the pipes:
 
 ## Ordered list markers
 
-An ordered list is marked by how many ordered lists are around it: `1.` for
-none, `A.` for one, `i.` for two, and then the cycle starts again.
+An ordered list's marker is chosen by depth — how many ordered lists are
+around it: `1.` at the first level, `A.` at the second and `i.` at the third,
+and then the cycle starts again.
 
 ```markdown
 1. Prepare the vessel
@@ -118,7 +119,8 @@ nothing.
 
 An image whose address starts with `icon:` draws a glyph of the theme's icon
 set, as high as the text: `![Notes](icon:notes)`. It is drawn in the text
-colour. A `color` query draws it in a colour of the theme:
+colour. A `color` query, as in `icon:notes?color=info`, draws it in a colour of
+the theme:
 
 ```markdown
 ![Notes](icon:notes?color=info)
