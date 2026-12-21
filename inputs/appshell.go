@@ -296,8 +296,8 @@ func (s *AppShell) Layout(r render.Rect) {
 		s.layoutRail(r)
 	}
 	s.stack.Layout(s.contentRect)
-	s.layoutBadges()
 	s.layoutDrawerWidget()
+	s.layoutBadges()
 }
 
 // syncChrome points the persistent chrome widgets at this Nav's mode: the
@@ -520,18 +520,20 @@ func (s *AppShell) layoutBar(bar render.Rect, pad int, withBrand, withHeader, wi
 }
 
 // layoutBadges positions each page's badge at the right end of its destination,
-// vertically centred, so the badge reads as a subscript on the entry.
+// vertically centred, so the badge reads as a subscript on the entry. It runs
+// after the drawer, and a destination that is not on screen (the closed drawer
+// under the Drawer chrome) parks its badge at an empty rect: a badge keeps the
+// bounds it was last laid out at, so leaving it alone would paint it over the
+// page after the drawer closes.
 func (s *AppShell) layoutBadges() {
 	for i, b := range s.badges {
 		if b == nil {
 			continue
 		}
 		sz := b.NaturalSize()
-		if sz.W <= 0 || sz.H <= 0 {
-			continue
-		}
 		bb := s.DestinationBounds(i)
-		if bb.IsEmpty() {
+		if sz.W <= 0 || sz.H <= 0 || bb.IsEmpty() {
+			b.Layout(render.Rect{})
 			continue
 		}
 		b.Layout(render.Rect{
@@ -581,17 +583,25 @@ func (s *AppShell) paintChrome(surf canvas.Surface) {
 }
 
 // Children exposes the chrome's live widgets plus the active page, so the
-// dispatcher routes events to what is on screen.
+// dispatcher routes events to what is on screen. Hit-testing walks the slice
+// from the end, so the last entry wins where two overlap: an open Drawer
+// chrome's drawer is listed after the page, since its destinations sit over
+// the content and must take the clicks there.
 func (s *AppShell) Children() []core.Widget {
 	out := []core.Widget{s.brand, s.header, s.actions}
 	switch s.Nav {
 	case ShellDrawer:
-		out = append(out, s.menuBtn, s.group)
+		out = append(out, s.menuBtn)
 	default:
 		out = append(out, s.group)
 	}
 	if w := s.content(); w != nil {
 		out = append(out, w)
+	}
+	if s.Nav == ShellDrawer && s.drawer.Open {
+		// The drawer holds the destination group; listing it (rather than the
+		// group alone) puts the whole panel above the page.
+		out = append(out, s.drawer)
 	}
 	return out
 }

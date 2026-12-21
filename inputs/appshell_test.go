@@ -1,10 +1,12 @@
 package inputs_test
 
 import (
+	"strconv"
 	"testing"
 
 	"github.com/ricochet2200/glimmer/catalog"
 	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/dispatch"
 	"github.com/ricochet2200/glimmer/inputs"
 	"github.com/ricochet2200/glimmer/layout"
 	"github.com/ricochet2200/glimmer/nav"
@@ -470,5 +472,102 @@ func TestAppShellDestinationClickSelects(t *testing.T) {
 	}
 	if len(got) != 1 || got[0] != 2 {
 		t.Errorf("page-changed = %v, want one publish of 2", got)
+	}
+}
+
+// TestAppShellOpenDrawerHitTestsDestinations: under Drawer, with the drawer
+// open, a click inside each destination resolves to that destination rather
+// than to the page painted under it. The drawer sits over the content, so the
+// hit test must prefer it.
+func TestAppShellOpenDrawerHitTestsDestinations(t *testing.T) {
+	sh := newThreePageShell(t, inputs.ShellDrawer)
+	if !sh.DrawerOpen() {
+		t.Fatal("drawer closed, want open (the helper opens it)")
+	}
+	for i := 0; i < sh.PageCount(); i++ {
+		db := sh.DestinationBounds(i)
+		if db.IsEmpty() {
+			t.Fatalf("destination %d has no bounds", i)
+		}
+		p := render.Point{X: db.X + db.W/2, Y: db.Y + db.H/2}
+		hit := dispatch.HitTest(sh, p)
+		if hit == nil {
+			t.Fatalf("HitTest(%+v) over destination %d = nil", p, i)
+		}
+		if hit.ID() != "shell-dest-"+strconv.Itoa(i) && !isWithinID(hit, "shell-dest-"+strconv.Itoa(i)) {
+			t.Errorf("HitTest(%+v) over destination %d = %q, want it under shell-dest-%d", p, i, hit.ID(), i)
+		}
+	}
+}
+
+// isWithinID reports whether w is id or sits in id's subtree.
+func isWithinID(w core.Widget, id string) bool {
+	for w != nil {
+		if w.ID() == id {
+			return true
+		}
+		w = w.Parent()
+	}
+	return false
+}
+
+// TestAppShellPageBadgeTracksDestination: a page's badge sits inside that
+// page's destination under every variant, is laid out once the drawer opens,
+// and is parked off the page again when the drawer closes.
+func TestAppShellPageBadgeTracksDestination(t *testing.T) {
+	for _, v := range allShellNavs {
+		t.Run(v.String(), func(t *testing.T) {
+			sh := newThreePageShell(t, v)
+			// The field writes the active page's destination, so page 1 must be
+			// the active one for both writes to land on the same badge.
+			sh.Select(1)
+			sh.SetPageBadgeCount(1, 3)
+			sh.Layout(render.Rect{X: 0, Y: 0, W: 720, H: 460})
+
+			check := func(when string) {
+				t.Helper()
+				db := sh.DestinationBounds(1)
+				if db.IsEmpty() {
+					t.Fatalf("%s: destination 1 has no bounds", when)
+				}
+				bb := sh.PageBadge(1).Bounds()
+				if bb.IsEmpty() || !db.ContainsRect(bb) {
+					t.Errorf("%s: badge %v not inside destination 1 %v", when, bb, db)
+				}
+			}
+			check("initial")
+			// Through the field as well: it writes the active page's destination.
+			sh.SetPageBadgeCountField(5)
+			sh.Layout(render.Rect{X: 0, Y: 0, W: 720, H: 460})
+			if got := sh.PageBadgeCountAt(1); got != 5 {
+				t.Errorf("PageBadgeCountAt(1) = %d after the field write, want 5", got)
+			}
+			check("after the field write")
+
+			if v == inputs.ShellDrawer {
+				// Close the drawer: its destinations leave the screen, so the
+				// badge must not stay painted over the page.
+				sh.ToggleDrawer()
+				sh.Layout(render.Rect{X: 0, Y: 0, W: 720, H: 460})
+				if !sh.PageBadge(1).Bounds().IsEmpty() {
+					t.Errorf("badge %v still laid out with the drawer closed", sh.PageBadge(1).Bounds())
+				}
+				// Re-open it: one Layout must place the badge again.
+				sh.ToggleDrawer()
+				sh.Layout(render.Rect{X: 0, Y: 0, W: 720, H: 460})
+				check("after re-opening the drawer")
+			}
+
+			// A variant switch keeps the count and re-places the badge.
+			sh.SetNav(inputs.ShellRail)
+			if v == inputs.ShellRail {
+				sh.SetNav(inputs.ShellTopBar)
+			}
+			sh.Layout(render.Rect{X: 0, Y: 0, W: 720, H: 460})
+			if got := sh.PageBadgeCountAt(1); got != 5 {
+				t.Errorf("PageBadgeCountAt(1) = %d after the Nav switch, want 5", got)
+			}
+			check("after the Nav switch")
+		})
 	}
 }
