@@ -6,7 +6,6 @@ import (
 
 	"github.com/ricochet2200/glimmer/canvas"
 	"github.com/ricochet2200/glimmer/core"
-	"github.com/ricochet2200/glimmer/layout"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
 )
@@ -118,16 +117,33 @@ func NewAppShell(id string) *AppShell {
 	s := &AppShell{BaseWidget: core.NewBaseWidget(id)}
 	s.SetSelf(s)
 	s.Build()
+	s.wire()
 	return s
 }
 
-// shellArea builds one empty area: a chrome-free container that arranges what
-// a host adds horizontally.
-func shellArea(id string) *Container {
-	c := NewContainer(id)
-	c.SetVariant(theme.ContainerPlain)
-	c.SetLayout(layout.NewHorizontalLayout(theme.Active().Tokens.Space(theme.GapUnitDefault)))
-	return c
+// wire resolves the parts Build declared, sets up the drawer and the
+// hamburger, and subscribes to the page stack and the destination group.
+func (s *AppShell) wire() {
+	// Search the base child list: AllChildren returns the fields set here.
+	part := func(suffix string) core.Widget { return core.FindByID(s.BaseWidget, s.ID()+suffix) }
+	s.brand, _ = part("-brand").(*Container)
+	s.header, _ = part("-header").(*Container)
+	s.actions, _ = part("-actions").(*Container)
+	s.stack, _ = part("-pages").(*StackedWidget)
+	s.stack.SubscribePageChanged(s.onStackPageChanged)
+	s.group, _ = part("-nav").(*ButtonGroup)
+	s.group.SubscribeChanged(func(i int) {
+		if p := s.pageOfEntry(i); p >= 0 {
+			s.Select(p)
+		}
+	})
+	s.drawer, _ = part("-drawer").(*Drawer)
+	s.drawer.SetVariant(DrawerPermanent)
+	s.menuBtn, _ = part("-menu").(*Button)
+	s.menuBtn.SetVariant(theme.ButtonIcon)
+	s.menuBtn.SetStartIcon(theme.IconMenu)
+	s.menuBtn.SetTooltip("Open navigation")
+	s.menuBtn.SubscribeClicked(s.ToggleDrawer)
 }
 
 // Brand is the shell's brand area: the logo or app name at the chrome's head.

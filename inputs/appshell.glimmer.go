@@ -1,61 +1,37 @@
 package inputs
 
-import "github.com/ricochet2200/glimmer/theme"
+import (
+	"github.com/ricochet2200/glimmer/catalog"
+	"github.com/ricochet2200/glimmer/layout"
+	"github.com/ricochet2200/glimmer/theme"
+)
 
 // Build declares the shell's fixed parts: the three area containers, the page
-// stack, the destination group, the drawer and the hamburger. Idempotent, and
-// called by the constructor; a designed subclass may call it again.
-//
-// The parts are kept as fields rather than only added as children: the areas
-// are re-placed per Nav in Layout, the destination group moves between the
-// shell and the drawer, and the pages are addressed by index, so the shell
-// owns each part's identity. AddChild still records them, so the base tree
-// walkers see every one.
-func (s *AppShell) Build() {
-	if s.brand == nil {
-		s.brand = shellArea(s.ID() + "-brand")
-		s.brand.SetParent(s)
-		s.AddChild(s.brand)
-	}
-	if s.header == nil {
-		s.header = shellArea(s.ID() + "-header")
-		s.header.SetParent(s)
-		s.AddChild(s.header)
-	}
-	if s.actions == nil {
-		s.actions = shellArea(s.ID() + "-actions")
-		s.actions.SetParent(s)
-		s.AddChild(s.actions)
-	}
-	if s.stack == nil {
-		s.stack = NewStackedWidget(s.ID() + "-pages")
-		s.stack.SetParent(s)
-		s.stack.SubscribePageChanged(s.onStackPageChanged)
-		s.AddChild(s.stack)
-	}
-	if s.group == nil {
-		s.group = NewButtonGroup(s.ID()+"-nav", theme.ButtonNav)
-		s.group.SetParent(s)
-		s.group.SubscribeChanged(func(i int) {
-			if p := s.pageOfEntry(i); p >= 0 {
-				s.Select(p)
-			}
-		})
-		s.AddChild(s.group)
-	}
-	if s.drawer == nil {
-		s.drawer = NewDrawer(s.ID() + "-drawer")
-		s.drawer.SetVariant(DrawerPermanent)
-		s.drawer.SetParent(s)
-		s.AddChild(s.drawer)
-	}
-	if s.menuBtn == nil {
-		s.menuBtn = NewButton(s.ID()+"-menu", "")
-		s.menuBtn.SetVariant(theme.ButtonIcon)
-		s.menuBtn.SetStartIcon(theme.IconMenu)
-		s.menuBtn.SetTooltip("Open navigation")
-		s.menuBtn.SubscribeClicked(s.ToggleDrawer)
-		s.menuBtn.SetParent(s)
-		s.AddChild(s.menuBtn)
-	}
+// stack, the destination group, the drawer and the hamburger. It declares
+// structure only — the areas are empty and arrange what a host adds
+// horizontally. The parts' behaviour, the drawer's and the hamburger's
+// settings and the subscriptions are attached in wire() (appshell.go), which
+// resolves the parts by their fixed ids. The areas are re-placed per Nav in
+// Layout and the destination group moves between the shell and the drawer.
+func (appShell *AppShell) Build() {
+	brand := NewContainer(appShell.ID() + "-brand")
+	catalog.ApplyVariant(brand, "Container", "Plain")
+	brand.SetLayout(layout.NewHorizontalLayout(theme.Active().Tokens.Space(theme.GapUnitDefault)))
+	appShell.AddChild(brand)
+	header := NewContainer(appShell.ID() + "-header")
+	catalog.ApplyVariant(header, "Container", "Plain")
+	header.SetLayout(layout.NewHorizontalLayout(theme.Active().Tokens.Space(theme.GapUnitDefault)))
+	appShell.AddChild(header)
+	actions := NewContainer(appShell.ID() + "-actions")
+	catalog.ApplyVariant(actions, "Container", "Plain")
+	actions.SetLayout(layout.NewHorizontalLayout(theme.Active().Tokens.Space(theme.GapUnitDefault)))
+	appShell.AddChild(actions)
+	pages := NewStackedWidget(appShell.ID() + "-pages")
+	appShell.AddChild(pages)
+	nav := NewButtonGroup(appShell.ID()+"-nav", theme.ButtonNav)
+	appShell.AddChild(nav)
+	drawer := NewDrawer(appShell.ID() + "-drawer")
+	appShell.AddChild(drawer)
+	menu := NewButton(appShell.ID()+"-menu", "")
+	appShell.AddChild(menu)
 }

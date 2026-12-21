@@ -22,8 +22,5 @@ func GlimmerFileBuilders() map[string]func(recvID string) core.Widget {
 		"newChatBubbleRow(chatMessageCard.ID() + \".row\")":                                     func(recvID string) core.Widget { return newChatBubbleRow(recvID + ".row") },
 		"newChatMessageView(chatMessageCard.ID()+\".view\", \"\")":                              func(recvID string) core.Widget { return newChatMessageView(recvID+".view", "") },
 		"newKanbanValueColumn(kanbanLaneEditor.ID() + \".pool\")":                               func(recvID string) core.Widget { return newKanbanValueColumn(recvID + ".pool") },
-		"shellArea(s.ID() + \"-actions\")":                                                      func(recvID string) core.Widget { return shellArea(recvID + "-actions") },
-		"shellArea(s.ID() + \"-brand\")":                                                        func(recvID string) core.Widget { return shellArea(recvID + "-brand") },
-		"shellArea(s.ID() + \"-header\")":                                                       func(recvID string) core.Widget { return shellArea(recvID + "-header") },
 	}
 }
