@@ -1,7 +1,6 @@
 package all
 
 import (
-	_ "github.com/ricochet2200/glimmer/cmd/widget-shots/appshellshots"
 	_ "github.com/ricochet2200/glimmer/cmd/widget-shots/avatargroupshots"
 	_ "github.com/ricochet2200/glimmer/cmd/widget-shots/badgelayershots"
 	_ "github.com/ricochet2200/glimmer/cmd/widget-shots/badgeshots"

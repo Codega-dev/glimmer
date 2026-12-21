@@ -332,7 +332,6 @@ func renderCombo(p *page, c combo, outPath string) (err error) {
 		}
 	}
 	seedText(p.widget, w)
-	seedAppShell(w)
 	seedKanban(w)
 	seedFigure(w)
 	seedDiagnosticsPill(w)
@@ -416,31 +415,6 @@ func seedClassFigure(d *uml.Diagram) {
 	})
 	d.Graph().Node("Dog").X, d.Graph().Node("Dog").Y = 190, 0
 	_ = d.AddRelation(uml.Relation{From: "Dog", To: "Animal", ToEnd: uml.EndInheritance})
-}
-
-// seedAppShell gives an empty AppShell (the catalog constructs one with no
-// pages and no areas) three pages and one child in each of its three areas,
-// since a shell with nothing in it renders as an empty frame. The seed is part
-// of every combo's config, like seedText.
-func seedAppShell(w core.Widget) {
-	sh, ok := w.(*inputs.AppShell)
-	if !ok || sh.PageCount() > 0 {
-		return
-	}
-	content := func(id, text string) core.Widget {
-		c := inputs.NewContainer(id)
-		c.AddChild(inputs.NewLabel(id+"-title", text))
-		return c
-	}
-	sh.AddPage("Home", theme.IconHome, content("appshell-seed-home", "Home"))
-	sh.AddPage("Inbox", theme.IconNotifications, content("appshell-seed-inbox", "Inbox"))
-	sh.AddPage("Settings", theme.IconSettings, content("appshell-seed-settings", "Settings"))
-	sh.Brand().AddChild(inputs.NewLabel("appshell-seed-brand", "glimmer"))
-	sh.Header().AddChild(inputs.NewLabel("appshell-seed-header", "Workspace"))
-	sh.Actions().AddChild(inputs.NewButton("appshell-seed-action", "Sign in"))
-	if sh.Nav == inputs.ShellDrawer {
-		sh.ToggleDrawer()
-	}
 }
 
 // seedKanban gives a Kanban with no columns a small board — three lanes and
