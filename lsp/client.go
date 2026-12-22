@@ -302,21 +302,43 @@ func (c *Client) readLoop() {
 	}
 }
 
+// Frame and header limits. Language servers send whole-document
+// results, so 64 MiB of body leaves ample room; anything above it is
+// a hostile or broken peer announcing a size we refuse to allocate.
+const (
+	// maxFrameBytes is the largest Content-Length readFrame accepts.
+	maxFrameBytes = 64 << 20 // 64 MiB
+	// maxHeaderLineBytes is the longest single header line accepted.
+	maxHeaderLineBytes = 8 << 10 // 8 KiB
+	// maxHeaderLines is the most header lines accepted before the
+	// blank line that ends the header block.
+	maxHeaderLines = 32
+)
+
 // readFrame reads one Content-Length-framed JSON message. The header
-// block is followed by exactly Content-Length bytes of body.
+// block is followed by exactly Content-Length bytes of body. The body
+// is never allocated before the announced Content-Length has been
+// checked against maxFrameBytes, so a server cannot force a huge
+// allocation with a lying header.
 func (c *Client) readFrame() ([]byte, error) {
 	var contentLen int
-	for {
-		line, err := c.r.ReadString('\n')
+	for headerLines := 0; ; headerLines++ {
+		r, err := c.r.ReadString('\n')
 		if err != nil {
 			return nil, err
 		}
-		line = strings.TrimRight(line, "\r\n")
-		if line == "" {
+		if len(r) > maxHeaderLineBytes {
+			return nil, fmt.Errorf("lsp header line exceeds %d bytes", maxHeaderLineBytes)
+		}
+		if headerLines >= maxHeaderLines {
+			return nil, fmt.Errorf("lsp header block exceeds %d lines", maxHeaderLines)
+		}
+		r = strings.TrimRight(r, "\r\n")
+		if r == "" {
 			break
 		}
-		if strings.HasPrefix(strings.ToLower(line), "content-length:") {
-			n, err := strconv.Atoi(strings.TrimSpace(line[len("Content-Length:"):]))
+		if strings.HasPrefix(strings.ToLower(r), "content-length:") {
+			n, err := strconv.Atoi(strings.TrimSpace(r[len("Content-Length:"):]))
 			if err != nil {
 				return nil, fmt.Errorf("lsp bad Content-Length: %w", err)
 			}
@@ -325,6 +347,9 @@ func (c *Client) readFrame() ([]byte, error) {
 	}
 	if contentLen <= 0 {
 		return nil, errors.New("lsp frame missing Content-Length")
+	}
+	if contentLen > maxFrameBytes {
+		return nil, fmt.Errorf("lsp Content-Length %d exceeds %d byte frame cap; refusing to allocate body", contentLen, maxFrameBytes)
 	}
 	body := make([]byte, contentLen)
 	if _, err := io.ReadFull(c.r, body); err != nil {
