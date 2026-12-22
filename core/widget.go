@@ -487,6 +487,45 @@ func (b *BaseWidget) RemoveChild(w Widget) {
 	}
 }
 
+// DetachChild removes w from the children slice and cuts its parent link
+// without firing FireUnmount. It is the operation for a widget that will be
+// attached again (here or elsewhere), so its OnUnmount handlers have not run
+// and its theme bindings stay live. A w that is not a child is a no-op. Marks
+// the widget for repaint.
+func (b *BaseWidget) DetachChild(w Widget) {
+	if w == nil {
+		return
+	}
+	for i, c := range b.children {
+		if c == w {
+			b.children = append(b.children[:i], b.children[i+1:]...)
+			w.SetParent(nil)
+			b.Repaint()
+			return
+		}
+	}
+}
+
+// DetachChildren detaches every child the same way DetachChild does — parent
+// link cut, no FireUnmount — empties the children slice and returns the
+// detached children in order. Use it when the caller is about to re-attach the
+// same widgets; use ClearChildren when the children are being discarded.
+func (b *BaseWidget) DetachChildren() []Widget {
+	if len(b.children) == 0 {
+		return nil
+	}
+	out := make([]Widget, len(b.children))
+	copy(out, b.children)
+	for _, c := range out {
+		if c != nil {
+			c.SetParent(nil)
+		}
+	}
+	b.children = b.children[:0]
+	b.Repaint()
+	return out
+}
+
 // InsertChild splices w into the children slice at index. index is clamped to
 // [0, len(b.children)] so callers can pass len(...) for an append, or 0 for
 // a prepend, without bounds checks. Mirrors AddChild semantics for parent
