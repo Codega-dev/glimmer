@@ -524,7 +524,116 @@ func init() {
 	catalog.Register(treeSpec())
 
 	// Tree is now Lookup-able; register its shape variants (Grid/Table/List/
-	// Embedded) as named catalog built-ins. See registerTreeVariants for why this
-	// can't live in registerBuiltinVariants (init file-ordering).
+	// Embedded) as named catalog built-ins in the same init, so registration
+	// never depends on file-name order.
 	registerTreeVariants()
+}
+
+// registerTreeVariants lifts the Tree family's typed TreeVariant enum into named
+// catalog variants so the Tree's shapes (Grid / Table / List / Embedded) appear
+// in the unified property panel picker and the Variants tab like every other widget's
+// variants — the "one concept: the variant" convergence.
+//
+// It is called from lists_catalog_register.go's init, right after Tree
+// registers, so base and variants share one init and registration never
+// depends on file-name order.
+//
+// catalog.ApplyVariant routes each built-in's "Variant" FieldOverride through
+// FieldSpec.Set → Tree.SetVariant, which does the full hierarchy + chrome (+
+// column) reshaping. Each variant also carries an InspectorFields allow-list —
+// the style slots (row/header/indent geometry + row-separator / header / divider
+// chrome) it surfaces in the host's Style section, per the "move the style
+// fields into their variants" model. Listing only STYLE fields leaves the
+// content fields fully shown (a style-only allow-list does not content-filter).
+//
+// The hierarchical variant is named "Tree" (its const is still TreeGrid); Table
+// and List keep their names. No enum→name converter change is needed: no source
+// sets SetVariant(TreeGrid) explicitly (it is the zero-value default).
+func registerTreeVariants() {
+	catalog.RegisterBuiltinVariant(catalog.Variant{
+		Base:            "Tree",
+		Name:            "Tree",
+		Summary:         "Hierarchical tree: rows nest with expand/collapse carets.",
+		FieldOverrides:  []catalog.FieldOverride{{Field: "Variant", Value: TreeGrid}},
+		InspectorFields: []string{"RowPadV", "Indent", "RowSeparator", "StickyHeader", "FlatHeader", "ColumnDividers", "SuppressHeader", "SelectionStyle", "Selection", "Deletable", "Insertable", "Editable", "ShowSort", "ShowFilter", "ResizableColumns", "RowReorder", "OverflowY", "OverflowX"},
+	})
+	catalog.RegisterBuiltinVariant(catalog.Variant{
+		Base:            "Tree",
+		Name:            "Table",
+		Summary:         "Flat multi-column table: no carets, root hidden (MUI Table).",
+		FieldOverrides:  []catalog.FieldOverride{{Field: "Variant", Value: TreeTable}, {Field: "StickyHeader", Value: true}, {Field: "FlatHeader", Value: false}},
+		InspectorFields: []string{"RowPadV", "RowSeparator", "StickyHeader", "FlatHeader", "ColumnDividers", "SuppressHeader", "SelectionStyle"},
+	})
+	catalog.RegisterBuiltinVariant(catalog.Variant{
+		Base: "Tree", Name: "List",
+		Summary:         "Flat single-column list: one stretch column, no header.",
+		FieldOverrides:  []catalog.FieldOverride{{Field: "Variant", Value: TreeList}},
+		InspectorFields: []string{"RowPadV", "RowSeparator", "StickyHeader", "SelectionStyle"},
+	})
+	catalog.RegisterBuiltinVariant(catalog.Variant{
+		Base:            "Tree",
+		Name:            "Embedded",
+		Summary:         "Table dressed for embedding in flowing content: flat header, Soft frame.",
+		FieldOverrides:  []catalog.FieldOverride{{Field: "Variant", Value: TreeEmbedded}},
+		InspectorFields: []string{"RowPadV", "RowSeparator", "ColumnDividers", "SuppressHeader", "Selection", "Deletable", "Editable", "Pagination", "PageLimit", "ShowSort", "ShowFilter", "ResizableColumns", "RowReorder", "OverflowY", "OverflowX", "FrozenCols", "RowVisible", "Insertable"},
+	})
+	// Table Compact Actions is the Table with its action columns folded into one
+	// trailing kebab (ActionsOverflowAlways), for dense grids where three buttons per
+	// row would crowd the data. The fold itself is a Features pin that names a
+	// shape, not a look; the chrome half repeats Table's so the two read alike.
+	catalog.RegisterBuiltinVariant(catalog.Variant{
+		Base:            "Tree",
+		Name:            "Table Compact Actions",
+		Summary:         "Flat multi-column table whose action columns fold into one trailing overflow (more) menu per row.",
+		FieldOverrides:  []catalog.FieldOverride{{Field: "Variant", Value: TreeTable}, {Field: "StickyHeader", Value: true}, {Field: "FlatHeader", Value: false}, {Field: "ActionsOverflow", Value: ActionsOverflowAlways}},
+		InspectorFields: []string{"RowPadV", "RowSeparator", "StickyHeader", "FlatHeader", "ColumnDividers", "SuppressHeader", "SelectionStyle", "ActionsOverflow"},
+	})
+	// Paginated is orthogonal to the shape variants above: it flips the
+	// footer paging chrome on (Source-mode root window) without touching
+	// hierarchy or chrome, so Table+Paginated compose in the picker.
+	catalog.RegisterBuiltinVariant(catalog.Variant{
+		Base: "Tree", Name: "Paginated",
+		Summary:         "Footer paging chrome: sticky Previous / Next over the root window (Source mode).",
+		FieldOverrides:  []catalog.FieldOverride{{Field: "Pagination", Value: PaginationFooter}},
+		InspectorFields: []string{"Pagination", "PageLimit", "ResizableColumns", "RowPadV", "RowSeparator", "StickyHeader", "SelectionStyle"},
+	})
+	// Gantt is the hierarchical Tree dressed for the timeline treatment:
+	// carets + sticky header + column dividers, with the grid columns
+	// frozen beside the scrolling date area. The timeline column itself,
+	// its scale, and the freeze count are applied in code by SetupGantt
+	// (they depend on the bound columns), so the variant carries only
+	// the chrome half; GanttCompact trades row breathing room for
+	// density, and GanttPortfolio flattens the hierarchy for epic-level
+	// roll-ups.
+	catalog.RegisterBuiltinVariant(catalog.Variant{
+		Base:            "Tree",
+		Name:            "Gantt",
+		Summary:         "Project timeline: hierarchical grid with a frozen task list beside the scrolling date area (pair with SetupGantt).",
+		FieldOverrides:  []catalog.FieldOverride{{Field: "Variant", Value: TreeGrid}, {Field: "StickyHeader", Value: true}},
+		InspectorFields: []string{"RowPadV", "RowSeparator", "StickyHeader", "FlatHeader", "ColumnDividers", "SuppressHeader", "SelectionStyle", "Selection", "FrozenCols", "ShowSort", "ShowFilter", "ResizableColumns", "Editable"},
+	})
+	// GanttFigure is the Gantt chart as a document figure: read-only, sized to
+	// its rows, with no scrolling of its own. Pair it with a TimelineFit so the
+	// chart spans whatever width the page gives it.
+	catalog.RegisterBuiltinVariant(catalog.Variant{
+		Base:            "Tree",
+		Name:            "GanttFigure",
+		Summary:         "A Gantt chart for display: read-only, no selection, sized to its rows, the timeline fitted to the width it is given.",
+		FieldOverrides:  []catalog.FieldOverride{{Field: "Variant", Value: TreeGrid}, {Field: "ReadOnly", Value: true}},
+		InspectorFields: []string{"RowPadV", "RowSeparator", "ColumnDividers", "FlatHeader"},
+	})
+	catalog.RegisterBuiltinVariant(catalog.Variant{
+		Base:            "Tree",
+		Name:            "GanttCompact",
+		Summary:         "Dense project timeline: Gantt chrome with compact rows.",
+		FieldOverrides:  []catalog.FieldOverride{{Field: "Variant", Value: TreeGrid}, {Field: "StickyHeader", Value: true}, {Field: "RowPadV", Value: rowPadDenseV}},
+		InspectorFields: []string{"RowPadV", "RowSeparator", "StickyHeader", "ColumnDividers", "SelectionStyle", "FrozenCols", "ResizableColumns"},
+	})
+	catalog.RegisterBuiltinVariant(catalog.Variant{
+		Base:            "Tree",
+		Name:            "GanttPortfolio",
+		Summary:         "Flat epic roll-up: Gantt chrome over a hierarchy-suppressed table for portfolio views.",
+		FieldOverrides:  []catalog.FieldOverride{{Field: "Variant", Value: TreeTable}, {Field: "StickyHeader", Value: true}},
+		InspectorFields: []string{"RowPadV", "RowSeparator", "StickyHeader", "ColumnDividers", "SelectionStyle", "FrozenCols", "ResizableColumns"},
+	})
 }

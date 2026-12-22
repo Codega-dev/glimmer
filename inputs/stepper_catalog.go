@@ -66,4 +66,51 @@ func init() {
 			},
 		},
 	})
+	registerStepperVariants()
+}
+
+// registerStepperVariants registers Stepper's built-in variants. Called from the
+// init above, right after the base registers — base and variants in
+// one init, so registration never depends on file-name order.
+func registerStepperVariants() {
+
+	catalog.RegisterBuiltinVariant(catalog.Variant{
+		Base:    "Stepper",
+		Name:    "Horizontal",
+		Summary: "Left-to-right rail of numbered nodes, labels beside the icons (MUI's default stepper).",
+		FieldOverrides: []catalog.FieldOverride{
+			{Field: "Orientation", Value: StepperHorizontal},
+			{Field: "AlternativeLabel", Value: false},
+		},
+		InspectorFields: []string{"NonLinear", "CompletedThrough"},
+	})
+	catalog.RegisterBuiltinVariant(catalog.Variant{
+		Base:    "Stepper",
+		Name:    "Vertical",
+		Summary: "Top-to-bottom rail down the left edge; content fills the right pane (TabView vertical split).",
+		FieldOverrides: []catalog.FieldOverride{
+			{Field: "Orientation", Value: StepperVertical},
+		},
+		// AlternativeLabel is horizontal-only, so it is left out deliberately.
+		InspectorFields: []string{"NonLinear", "RailWidth", "CompletedThrough"},
+	})
+	catalog.RegisterBuiltinVariant(catalog.Variant{
+		Base:    "Stepper",
+		Name:    "AlternativeLabel",
+		Summary: "Horizontal rail with each label centred beneath its icon (MUI alternativeLabel).",
+		FieldOverrides: []catalog.FieldOverride{
+			{Field: "Orientation", Value: StepperHorizontal},
+			{Field: "AlternativeLabel", Value: true},
+		},
+		InspectorFields: []string{"NonLinear", "CompletedThrough"},
+	})
+	catalog.RegisterBuiltinVariant(catalog.Variant{
+		Base:    "Stepper",
+		Name:    "NonLinear",
+		Summary: "Every step reachable in any order (MUI nonLinear) — orientation stays free.",
+		FieldOverrides: []catalog.FieldOverride{
+			{Field: "NonLinear", Value: true},
+		},
+		InspectorFields: []string{"Orientation", "AlternativeLabel", "CompletedThrough"},
+	})
 }

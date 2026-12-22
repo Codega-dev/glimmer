@@ -42,4 +42,17 @@ func init() {
 				Set: func(w core.Widget, v any) { s := w.(*Skeleton); s.HeightUnits = v.(float64); s.RepaintSelf() }},
 		},
 	})
+	registerSkeletonVariants()
+}
+
+// registerSkeletonVariants registers Skeleton's built-in variants. Called from the
+// init above, right after the base registers — base and variants in
+// one init, so registration never depends on file-name order.
+func registerSkeletonVariants() {
+	catalog.RegisterEnumVariants("Skeleton", "Variant", []catalog.EnumVariant{
+		{Name: "Text", Value: SkeletonText, Summary: "Single-line text placeholder."},
+		{Name: "Rectangular", Value: SkeletonRectangular, Summary: "Rectangular block."},
+		{Name: "Rounded", Value: SkeletonRounded, Summary: "Rounded rectangle."},
+		{Name: "Circular", Value: SkeletonCircular, Summary: "Circle (e.g. avatar)."},
+	})
 }

@@ -100,4 +100,5 @@ func init() {
 			},
 		},
 	})
+	registerGraphVariants()
 }
