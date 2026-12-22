@@ -88,3 +88,32 @@ func TestCompare_SizeMismatch(t *testing.T) {
 		t.Fatal("Diff should be nil on size mismatch")
 	}
 }
+
+func TestCompareExact(t *testing.T) {
+	a := solid(8, 8, color.RGBA{100, 100, 100, 255})
+	b := solid(8, 8, color.RGBA{100, 100, 100, 255})
+	b.SetRGBA(3, 2, color.RGBA{101, 100, 100, 255}) // one step in one channel, one pixel
+	if r := Compare(a, b, Tolerance{}); r.Changed() {
+		t.Fatalf("default mode reported a one-step drift changed: %+v (MaxChannelDelta=%d)", r, r.MaxChannelDelta)
+	}
+	r := Compare(a, b, Tolerance{Exact: true})
+	if !r.Changed() {
+		t.Fatal("exact mode did not report a one-step, one-channel, one-pixel difference")
+	}
+	if r.ChangedPixels != 1 || r.MaxChannelDelta != 1 {
+		t.Fatalf("exact changed=%d maxDelta=%d, want 1/1", r.ChangedPixels, r.MaxChannelDelta)
+	}
+	// Exact ignores the noise floor and size differences are reported too.
+	n := solid(8, 8, color.RGBA{100, 100, 100, 255})
+	n.SetRGBA(7, 7, color.RGBA{101, 100, 100, 255})
+	if c := Compare(a, n, Tolerance{Exact: true, NoiseFloor: 5}); !c.Changed() {
+		t.Fatal("exact mode honoured a noise floor")
+	}
+	if c := Compare(solid(8, 8, white), solid(8, 9, white), Tolerance{Exact: true}); !c.Changed() || !c.SizeMismatch {
+		t.Fatalf("exact mode missed a size difference: %+v", c)
+	}
+	// Identical images still report no change in exact mode.
+	if c := Compare(a, a, Tolerance{Exact: true}); c.Changed() {
+		t.Fatalf("exact mode reported identical images changed: %+v", c)
+	}
+}

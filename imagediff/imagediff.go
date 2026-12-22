@@ -11,18 +11,32 @@ import (
 	"path/filepath"
 )
 
-// Tolerance tunes what counts as "changed". Both fields default sanely from the
-// zero value via Compare, so a zero Tolerance means "channel slop 2, no noise
-// floor" — the strictest useful setting.
+// Tolerance tunes what counts as "changed". It has two modes.
+//
+// The default (the zero value) is the tolerant mode: both fields default
+// sanely from the zero value via Compare, so a zero Tolerance means "channel
+// slop 2, no noise floor" — the strictest setting that still absorbs a
+// rasteriser's antialiasing drift.
+//
+// Exact mode (Exact: true) reports any difference at all: any channel of any
+// pixel that is not equal, and any size difference. ChannelDelta,
+// NoiseFloor and the noise floor Report.Changed applies are ignored, so a
+// single one-step colour regression trips. This is the mode for an image that
+// must be reproducible bit for bit — a CPU-rasterised render, a determinism
+// check — where there is no drift to absorb.
 type Tolerance struct {
+	// Exact compares with no slop and no noise floor: any difference in any
+	// channel of any pixel, or any size difference, is reported. It makes the
+	// two fields below inert.
+	Exact bool
 	// ChannelDelta is the per-channel slop (0-255) below which two pixels count
 	// as equal. Absorbs the sub-pixel antialiasing drift a rasteriser produces.
-	// Defaults to 2 when zero.
+	// Defaults to 2 when zero, and ignored in Exact mode.
 	ChannelDelta int
 	// NoiseFloor is the changed-pixel count at or below which Report.Changed
 	// reports false — the per-component "variance that isn't bad" knob. A 1px
 	// reflow or a few stray AA pixels stay below it and file nothing. Defaults
-	// to 0 (any change trips).
+	// to 0 (any change trips), and ignored in Exact mode.
 	NoiseFloor int
 }
 
@@ -75,7 +89,11 @@ var highlight = color.RGBA{R: 0xFF, G: 0x00, B: 0xFF, A: 0xFF}
 // SizeMismatch=true (Changed()==true) rather than an error, so a caller can
 // treat "the widget resized" as just another kind of change to triage.
 func Compare(actual, golden image.Image, tol Tolerance) Report {
-	if tol.ChannelDelta == 0 {
+	if tol.Exact {
+		// Exact mode: no slop, no noise floor. A one-channel, one-pixel,
+		// one-step difference is a difference.
+		tol.ChannelDelta, tol.NoiseFloor = 0, 0
+	} else if tol.ChannelDelta == 0 {
 		tol.ChannelDelta = 2
 	}
 	r := Report{noiseFloor: tol.NoiseFloor}
@@ -160,17 +178,35 @@ func LoadPNG(path string) (*image.RGBA, error) {
 // WriteGolden writes img as a PNG at path, creating parent dirs. This is the
 // seed/re-bless operation: a human blesses the current render as the new
 // baseline (the sweep's -update path).
+//
+// The file is closed explicitly and its error reported, so a failed flush —
+// a full disk, a short write — is an error rather than a truncated golden
+// left behind to be blessed or compared. On any failure the path is removed,
+// so a re-bless either lands whole or leaves nothing.
 func WriteGolden(path string, img image.Image) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	f, err := os.Create(path)
+	f, err := newGoldenFile(path)
 	if err != nil {
 		return err
 	}
-	defer f.Close()
-	return png.Encode(f, img)
+	if err := EncodePNG(f, img); err != nil {
+		f.Close()
+		os.Remove(path)
+		return err
+	}
+	if err := f.Close(); err != nil {
+		os.Remove(path)
+		return err
+	}
+	return nil
 }
+
+// newGoldenFile is the seam the golden writer opens its output through: it
+// returns the WriteCloser the PNG is encoded to. A package var so a test can
+// inject a failing close or create.
+var newGoldenFile = func(path string) (io.WriteCloser, error) { return os.Create(path) }
 
 // EncodePNG writes img to w as PNG (for attaching a Diff to a ticket comment).
 func EncodePNG(w io.Writer, img image.Image) error { return png.Encode(w, img) }
