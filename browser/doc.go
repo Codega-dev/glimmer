@@ -7,5 +7,7 @@
 // location.hash History from init; the desktop build installs none and the
 // router falls back to its own Back/Forward stack.
 //
-// **invariant:** none — see individual exported symbols.
+// **invariant:** the opener is only ever called with an http, https or mailto
+// URL — OpenURL refuses every other scheme with ErrSchemeNotAllowed, and there
+// is no way to widen that list.
 package browser
