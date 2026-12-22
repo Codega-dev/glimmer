@@ -85,4 +85,30 @@ func init() {
 			ol["OptionSpacingMult"],
 		},
 	})
+	registerCheckboxVariants()
+}
+
+// registerCheckboxVariants registers Checkbox's built-in variants. Called from
+// the init above, right after the base registers — base and variants in one
+// init, so registration never depends on file-name order.
+func registerCheckboxVariants() {
+	// Checkbox ships two built-ins so the property panel picker names both faces:
+	// Checkbox is the standard face (no completed-task treatment — it pins
+	// the constructor default, so a fresh drop reads as variant-pinned
+	// rather than variant-less, like Alert/Info); CheckboxTask flips
+	// StrikeOnComplete so a checked option's label reads as a completed task —
+	// struck through and dimmed. The task behaviour lives only in the
+	// variant, per the "variant covers style AND behavior" rule.
+	catalog.RegisterBuiltinVariant(catalog.Variant{
+		Base:           "Checkbox",
+		Name:           "Checkbox",
+		Summary:        "Standard checkbox: plain label, no completed-task treatment.",
+		FieldOverrides: []catalog.FieldOverride{{Field: "StrikeOnComplete", Value: false}},
+	})
+	catalog.RegisterBuiltinVariant(catalog.Variant{
+		Base:           "Checkbox",
+		Name:           "CheckboxTask",
+		Summary:        "Task checkbox: checked labels render struck-through and dimmed.",
+		FieldOverrides: []catalog.FieldOverride{{Field: "StrikeOnComplete", Value: true}},
+	})
 }

@@ -134,4 +134,14 @@ func init() {
 			cf["RowHeight"],
 		},
 	})
+	registerComboBoxVariants()
+}
+
+// registerComboBoxVariants registers ComboBox's built-in variants: the shared
+// field face set (ComboBox's "Variant" is the trigger text-field's style).
+// Called from the init above, right after the base registers — base and
+// variants in one init, so registration never depends on file-name order.
+func registerComboBoxVariants() {
+	// ComboBox's "Variant" is the trigger text-field's style.
+	catalog.RegisterEnumVariants("ComboBox", "Variant", textInputVariantPairs())
 }

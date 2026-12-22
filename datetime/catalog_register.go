@@ -24,11 +24,19 @@ import (
 // tripling the palette with flavor entries would make a person choose what the
 // runtime already knows.
 func init() {
+	// Each base registers here and the helper that ships its variants is called
+	// right after, so base and variants are one registration order in one
+	// function and never depend on file-name order.
 	register(calendarSpec())
+	registerCalendarVariants()
 	register(analogClockSpec())
+	registerAnalogClockVariants()
 	register(digitalClockSpec())
+	registerDigitalClockVariants()
 	register(multiSectionDigitalClockSpec())
+	registerMultiSectionDigitalClockVariants()
 	register(durationFieldSpec())
+	registerDurationFieldVariants()
 
 	// The three segmented fields share one spec set (segmentedOf reaches their
 	// common base); only the name, summary and constructor differ. Each ships
@@ -45,12 +53,19 @@ func init() {
 	// The composite pickers register their responsive (Auto) constructor, not the
 	// per-mode ones: see the note on init.
 	register(datePickerSpec())
+	registerDatePickerVariants()
 	register(timePickerSpec())
+	registerTimePickerVariants()
 	register(dateTimePickerSpec())
+	registerDateTimePickerVariants()
 	register(dateRangePickerSpec())
+	registerDateRangePickerVariants()
 	register(timeRangePickerSpec())
+	registerTimeRangePickerVariants()
 	register(dateTimeRangePickerSpec())
+	registerDateTimeRangePickerVariants()
 	register(durationPickerSpec())
+	registerDurationPickerVariants()
 }
 
 func calendarSpec() catalog.Widget {

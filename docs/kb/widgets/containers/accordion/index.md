@@ -9,8 +9,8 @@ Collapsible titled section.
 ## Variants
 
 Three built-in catalog variants, each pinning the `Variant` field
-(`AccordionVariant`; registered in `registerAccordionVariants`,
-`inputs/variants_builtin_containers.go`):
+(`AccordionVariant`; registered by `registerAccordionVariants`, called from
+the `Accordion` base's `init` in `inputs/accordion_catalog.go`):
 
 - **Rounded** (default) — a framed section: a 48 tall header band filled
   with `SurfaceDim`, the title in the Title style, the chevron at the

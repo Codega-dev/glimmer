@@ -143,4 +143,29 @@ func init() {
 			},
 		},
 	})
+	registerLabelVariants()
+}
+
+// registerLabelVariants registers Label's built-in variants. Called from the
+// init above, right after the base registers — base and variants in
+// one init, so registration never depends on file-name order.
+func registerLabelVariants() {
+	// Simple is Label's one built-in variant, and it is deliberately style-neutral.
+	// Label has no styling-variant axis: its typography role is a Typography
+	// PROPERTY, not a variant (see the Label catalog entry's Variant→Typography
+	// rename), so a variant here must NOT hint at a text role the way "Paragraph"
+	// or any Typography name would — the same reason Button has no "Save"/"Accept"
+	// variant. Simple names the plain-text label whose one effect is behavioral:
+	// Wrap flows the text to multiple lines instead of clipping a single line. The
+	// text scale stays whatever the Typography property (inherited by default)
+	// selects, so the variant and that dropdown are orthogonal — the variant owns
+	// wrap behavior, the property owns the role.
+	catalog.RegisterBuiltinVariant(catalog.Variant{
+		Base:    "Label",
+		Name:    "Simple",
+		Summary: "Plain text label that flows to multiple lines (inherits the ambient text scale).",
+		FieldOverrides: []catalog.FieldOverride{
+			{Field: "Wrap", Value: true},
+		},
+	})
 }

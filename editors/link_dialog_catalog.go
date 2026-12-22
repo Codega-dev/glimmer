@@ -38,21 +38,18 @@ func init() {
 		Features: features,
 		Style:    style,
 	})
-}
 
-// linkDialogVariant registers LinkDialog's variant after the base widget is
-// registered: init()s in one package run in file-name order, and
-// link_dialog.go precedes this file.
-func init() {
 	// The one built-in variant is the link dialog's single look, and it
 	// surfaces the presentation slots: the dialog's shape is not a choice the
 	// host makes here (OpenLinkDialog fixes it), so the variant only names
-	// what the inspector can reach.
+	// what the inspector can reach. It registers here, right after the base in
+	// this same init, so registration never depends on file-name order.
+	//
+	// Empty InspectorFields means "show all" for the variant sweep, and
+	// surfaces every Style spec (Fill, BackdropColor).
 	catalog.RegisterBuiltinVariant(catalog.Variant{
 		Base:    "LinkDialog",
 		Name:    "Default",
 		Summary: "The link dialog as opened by Editor.OpenLinkDialog: title, body fields and the action band.",
-		// Empty InspectorFields means "show all" for the variant sweep, and
-		// surfaces every Style spec (Fill, BackdropColor).
 	})
 }
