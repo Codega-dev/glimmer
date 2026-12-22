@@ -3,9 +3,11 @@ package glimmer_test
 import (
 	"bytes"
 	"fmt"
+	"go/ast"
 	"go/format"
 	"go/parser"
 	"go/token"
+	"path"
 	"strings"
 	"testing"
 )
@@ -36,6 +38,90 @@ func gofmtOffenders(files []trackedGoFile) []string {
 		}
 	}
 	return bad
+}
+
+// TestNoMakeConstructors requires exported top-level constructors to be New*:
+// Make* is reserved for uncommitted review mutants.
+func TestNoMakeConstructors(t *testing.T) {
+	files := trackedGoFiles(t)
+	if len(files) == 0 {
+		t.Fatal("loaded no Go files from the repository tree")
+	}
+	if bad := makeConstructorOffenders(files); len(bad) > 0 {
+		t.Errorf("%d exported Make* constructors found; name constructors New* (Make* is reserved for review mutants):\n  %s", len(bad), strings.Join(bad, "\n  "))
+	}
+}
+
+// isReviewMutantPath reports whether p is a review mutant under inputs/
+// (inputs/<widget>_mut_<op>.go or inputs/<widget>_mut.go).
+func isReviewMutantPath(p string) bool {
+	if !strings.HasPrefix(p, "inputs/") || !strings.HasSuffix(p, ".go") {
+		return false
+	}
+	stem := strings.TrimSuffix(path.Base(p), ".go")
+	return strings.HasSuffix(stem, "_mut") || strings.Contains(stem, "_mut_")
+}
+
+// makeConstructorOffenders returns exported top-level Make* functions in
+// non-test files outside the review-mutant location.
+func makeConstructorOffenders(files []trackedGoFile) []string {
+	var bad []string
+	for _, f := range files {
+		if f.IsTest || isReviewMutantPath(f.Path) {
+			continue
+		}
+		for _, decl := range f.AST.Decls {
+			fn, ok := decl.(*ast.FuncDecl)
+			if !ok || fn.Recv != nil {
+				continue
+			}
+			name := fn.Name.Name
+			if len(name) > 4 && strings.HasPrefix(name, "Make") && name[4] >= 'A' && name[4] <= 'Z' {
+				line := f.Fset.Position(fn.Pos()).Line
+				bad = append(bad, fmt.Sprintf("%s:%d: func %s", f.Path, line, name))
+			}
+		}
+	}
+	return bad
+}
+
+// TestNoMakeConstructorsFixtures feeds makeConstructorOffenders in-memory
+// sources: clean constructors, tests, methods and review mutants pass; an
+// exported top-level Make* function is reported.
+func TestNoMakeConstructorsFixtures(t *testing.T) {
+	files := []trackedGoFile{
+		fixtureGoFile(t, "widgets/clean.go", `package widgets
+
+type Widget struct{}
+
+func NewWidget() *Widget { return &Widget{} }
+func makeWidget() *Widget { return nil }
+func Makewidget() *Widget { return nil }
+func Make() {}
+func (w *Widget) MakeClone() *Widget { return nil }
+`),
+		fixtureGoFile(t, "widgets/clean_test.go", `package widgets
+
+func MakeTestHelper() {}
+`),
+		fixtureGoFile(t, "inputs/button_mut_bad.go", `package inputs
+
+func MakeButtonMutBad() {}
+`),
+		fixtureGoFile(t, "widgets/bad.go", `package widgets
+
+func MakeBad() {}
+func MakeAlsoBad() {}
+`),
+	}
+	got := makeConstructorOffenders(files)
+	want := []string{
+		"widgets/bad.go:3: func MakeBad",
+		"widgets/bad.go:4: func MakeAlsoBad",
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("reported %v, want %v", got, want)
+	}
 }
 
 // fixtureGoFile parses an in-memory fixture source as a trackedGoFile.

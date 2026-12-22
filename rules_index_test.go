@@ -227,6 +227,14 @@ var gateRules = []gateRule{
 		Page:     "../testing-and-conformance.md#source-hygiene-gates",
 		Backlog:  func() int { return 0 },
 	},
+	{
+		Name:     "constructors are New",
+		Severity: "Blocking",
+		Scope:    []string{"glimmer/..."},
+		Tests:    []string{"TestNoMakeConstructors", "TestNoMakeConstructorsFixtures"},
+		Page:     "../testing-and-conformance.md#source-hygiene-gates",
+		Backlog:  func() int { return 0 },
+	},
 }
 
 func TestGateRulesIndex(t *testing.T) {

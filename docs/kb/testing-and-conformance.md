@@ -612,7 +612,7 @@ lives in `docs/kb`, and CLAUDE.md only points at `docs/kb/index.md`.
 
 ### Source hygiene gates
 
-Rules: `formatted with gofmt`.
+Rules: `formatted with gofmt`, `constructors are New`.
 
 The source hygiene gates share `trackedGoFiles` in
 `tracked_go_files_test.go`, which walks the repository tree once per test
@@ -623,6 +623,11 @@ binary and parses every tracked `.go` file with comments. They run under
   file, tests and generated output included, to equal `go/format.Source` of
   itself. `TestGofmtCleanFixtures` runs the check over clean and dirty
   in-memory sources. A failure lists the files and says to run `gofmt -w`.
+- **`constructors are New`** — `TestNoMakeConstructors` flags an exported
+  top-level `func Make[A-Z]...` in a non-test file outside the review-mutant
+  location (`inputs/<widget>_mut_<op>.go`). `TestNoMakeConstructorsFixtures`
+  feeds clean constructors, tests, methods, review mutants and a violating
+  `Make*` function.
 
 ### Headless renders need a theme
 

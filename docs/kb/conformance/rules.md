@@ -35,6 +35,7 @@ The framework's scan engine — the package that walks the tree, parses each fil
 | `editors-browser-build` | Blocking | `glimmer/editors/golang` | `.:TestEditorsGolangBuildsForBrowser` | empty | [testing-and-conformance.md](../testing-and-conformance.md#running-the-tests) |
 | `claude-md-pointer` | Blocking | `glimmer` | `.:TestClaudeMdIsAPointer` | empty | [testing-and-conformance.md](../testing-and-conformance.md#claudemd-gate) |
 | `formatted with gofmt` | Blocking | `glimmer/...` | `.:TestGofmtClean` | empty | [testing-and-conformance.md](../testing-and-conformance.md#source-hygiene-gates) |
+| `constructors are New` | Blocking | `glimmer/...` | `.:TestNoMakeConstructors` | empty | [testing-and-conformance.md](../testing-and-conformance.md#source-hygiene-gates) |
 
 ## Adding a rule
 
