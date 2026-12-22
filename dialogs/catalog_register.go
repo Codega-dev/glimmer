@@ -28,6 +28,7 @@ func init() {
 		Features: features,
 		Style:    style,
 	})
+	registerDialogVariants()
 }
 
 // asDialog is the Dialog's own accessor: the registered widget is the *Dialog.
