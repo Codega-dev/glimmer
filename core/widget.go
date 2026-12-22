@@ -81,7 +81,11 @@ type BaseWidget struct {
 	cacheSurface canvas.Surface
 	cacheW       int
 	cacheH       int
-	style        *render.Style
+	// cacheBorrowed records that CacheImage handed cacheSurface out (the dnd
+	// drag ghost paints through it), so replacing or unmounting the widget
+	// must not release it; it is left to the garbage collector.
+	cacheBorrowed bool
+	style         *render.Style
 	// derivedStyle is chrome the widget resolved for *itself* from its own
 	// state — a Button's variant × hover/pressed/disabled, say. It is a
 	// separate slot from style because SetStyle is the *owner's* channel: a
@@ -349,7 +353,12 @@ func (b *BaseWidget) LayoutEngine() Layout { return b.layout }
 // CacheImage returns the cached chrome surface from the most recent
 // DrawCachedSelf call, or nil if the widget hasn't been drawn yet. Used by
 // the drag controller to render a translucent ghost while the user drags.
-func (b *BaseWidget) CacheImage() canvas.Surface { return b.cacheSurface }
+func (b *BaseWidget) CacheImage() canvas.Surface {
+	if b.cacheSurface != nil {
+		b.cacheBorrowed = true
+	}
+	return b.cacheSurface
+}
 
 // DropCachedSelf forgets the cached layer (the surface, and its recorded
 // size) so the next DrawCachedSelf allocates afresh. It does nothing when
@@ -360,9 +369,20 @@ func (b *BaseWidget) DropCachedSelf() {
 	if b.cacheSurface == nil {
 		return
 	}
+	b.releaseCachedSelf()
+}
+
+// releaseCachedSelf releases the cached layer and forgets it. A layer handed
+// out through CacheImage is not released: the drag controller's ghost may
+// still be compositing it, so that one is left to the garbage collector.
+func (b *BaseWidget) releaseCachedSelf() {
+	if b.cacheSurface != nil && !b.cacheBorrowed {
+		canvas.ReleaseLayer(b.cacheSurface)
+	}
 	b.cacheSurface = nil
 	b.cacheW = 0
 	b.cacheH = 0
+	b.cacheBorrowed = false
 }
 
 // ClearChildren removes every child without notifying them (no SetParent(nil)
@@ -1024,9 +1044,13 @@ func (b *BaseWidget) DrawCachedSelf(s canvas.Surface, painter func(layer canvas.
 	// from s, which is what matches it to s's backend — a tree is drawn by one
 	// backend for its lifetime, so the layer stays valid across frames.
 	if b.cacheSurface == nil || b.cacheW != cw || b.cacheH != ch {
+		if b.cacheSurface != nil && !b.cacheBorrowed {
+			canvas.ReleaseLayer(b.cacheSurface)
+		}
 		b.cacheW = cw
 		b.cacheH = ch
 		b.cacheSurface = s.NewLayer(cw, ch)
+		b.cacheBorrowed = false
 		b.needsRepaint = true
 		MarkFrameDirty()
 	}
@@ -1183,6 +1207,7 @@ func FireUnmount(w Widget) {
 	// re-resolving on theme changes (internal cleanup, distinct from the
 	// consumer-facing OnUnmount above).
 	w.Base().cancelColorBindings()
+	w.Base().releaseCachedSelf()
 	children := w.Children()
 	if owner, ok := w.(AllChildrenOwner); ok {
 		children = owner.AllChildren()
