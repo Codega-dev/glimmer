@@ -306,19 +306,43 @@ func (r *Registry) runWalk(ctx context.Context, from core.Widget, id string, arg
 	return Result{}, false, nil
 }
 
-// Available returns the declared actions that resolve to an enabled handler
-// from widget from, in declaration order. It returns copies: mutating the
-// result never affects the registry.
+// Available returns the declared actions that resolve to an enabled bound
+// handler from widget from, in declaration order. Fallbacks are not counted:
+// a fallback answers ids that have no bound handler, so its presence does not
+// make a declared action available. It returns copies: mutating the result
+// never affects the registry.
 func (r *Registry) Available(from core.Widget) []Action {
 	var out []Action
 	for _, a := range r.actions {
-		if _, ok := r.Resolve(from, a.ID); ok {
-			cp := a
-			cp.Params = append([]Param(nil), a.Params...)
-			out = append(out, cp)
+		if !r.boundAvailable(from, a.ID) {
+			continue
 		}
+		cp := a
+		cp.Params = append([]Param(nil), a.Params...)
+		out = append(out, cp)
 	}
 	return out
+}
+
+// boundAvailable reports whether the scope walk from from reaches an enabled
+// bound handler (r.handlers on the Parent() chain, or r.appHandler after the
+// root) for id. Fallbacks never count. The walk stops at a sealed scope
+// exactly as Resolve does and skips a handler whose Enabled returns false.
+func (r *Registry) boundAvailable(from core.Widget, id string) bool {
+	for w := from; w != nil; w = w.Parent() {
+		if m := r.handlers[w]; m != nil {
+			if h, ok := m[id]; ok && enabled(h) {
+				return true
+			}
+		}
+		if r.sealed[w] {
+			return false
+		}
+	}
+	if h, ok := r.appHandler[id]; ok && enabled(h) {
+		return true
+	}
+	return false
 }
 
 // SubscribeChanged fires fn when a declaration, handler, fallback, seal or

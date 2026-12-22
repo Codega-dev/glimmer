@@ -47,8 +47,10 @@ the bound handler, then that scope's fallback; after the root it tries
 application-wide handlers, then application-wide fallbacks. A handler whose
 `Enabled` returns false is skipped and the walk continues. `Run(ctx, from,
 id, args)` resolves and runs; an unresolved id is an `UnresolvedError`.
-`Available(from)` returns the declared actions that resolve to an enabled
-handler from `from`, in declaration order, as copies.
+`Available(from)` returns the declared actions that an enabled bound handler
+answers from `from`, in declaration order, as copies. Fallbacks are not
+counted: a fallback answers ids that have no bound handler, so its presence
+does not make a declared action available.
 
 `HandleFallback(scope, fn)` answers ids that have no bound handler at that
 scope, declared or not: `fn(ctx, id, args) (Result, bool, error)` reports
