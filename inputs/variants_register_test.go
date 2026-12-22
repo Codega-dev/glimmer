@@ -16,11 +16,11 @@ import (
 
 // wantVariants is the recorded result of the built-in variant registrations:
 // every base that carries built-ins, with the names catalog.Variants returns
-// for it (catalog.Variants sorts, so the recorded lists are sorted). It was
-// recorded before the registrations moved out of variants_builtin.go and its
-// companions into the init that registers each base; the test below asserts the
-// registry still matches it, so a base whose variants went missing (or a stray
-// new one) fails here.
+// for it. Tree's list carries the names the Tree registrations hand out twice
+// over ("Table", "Compact", "Actions" appear again inside "Table Compact
+// Actions"), so the table records exactly what the registrations produce. The
+// test below asserts the registry still matches it, so a base whose variants
+// went missing, or a stray new one, fails here.
 var wantVariants = map[string][]string{
 	"Accordion":    {"Bare", "Rounded", "Square"},
 	"Badge":        {"Count", "Dot"},
@@ -98,7 +98,7 @@ func checkVariantsRegisterWithTheirWidget(dir string) error {
 		fileOfBase := map[string]string{}   // base -> file whose init registers it
 		callerOf := map[string]string{}     // helper -> file whose init calls it
 		variantsOf := map[string][]string{} // base -> files registering variants for it
-		helpersOf := map[string][]string{} // variant helper -> bases it serves
+		helpersOf := map[string][]string{}  // variant helper -> bases it serves
 		baseRegHelper := map[string]bool{}
 		filesOf := map[string]*ast.File{}
 
@@ -329,4 +329,3 @@ func equalVariantNames(a, b []string) bool {
 	}
 	return true
 }
-
