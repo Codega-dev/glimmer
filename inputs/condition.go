@@ -556,7 +556,15 @@ func (c *Condition) kind() predicate.Kind {
 // rebuild regenerates the segments from the model. Structural edits (field,
 // operator) call it; value edits do not, so focus survives typing.
 func (c *Condition) rebuild() {
-	c.shell.ClearChildren()
+	// Terminal for every rebuilt segment, except the cached free-form field
+	// which is re-attached below and must stay mounted.
+	for _, ch := range append([]core.Widget(nil), c.shell.Children()...) {
+		if c.freeField != nil && ch == core.Widget(c.freeField) {
+			c.shell.DetachChild(ch)
+		} else {
+			c.shell.RemoveChild(ch)
+		}
+	}
 	c.valueErr = nil
 	problem := c.Problem()
 

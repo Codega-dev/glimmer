@@ -1119,8 +1119,13 @@ type Theme struct {
 	categoricalCached bool
 }
 
+type themeChangeHook struct {
+	fn     func()
+	active bool
+}
+
 var activeTheme *Theme
-var themeChangeHooks []func()
+var themeChangeHooks []*themeChangeHook
 
 // Active returns the current theme, lazily creating an empty Theme if none
 // has been set.
@@ -1133,9 +1138,10 @@ func Active() *Theme {
 
 // SetTheme replaces the active theme, binds render's default UI face to its
 // Body role and the small face to its Label role (render.SetUITextSizes), and
-// then notifies every registered hook. Nil slots left by a cancelled
-// subscription are compacted out afterward, so a long-lived app's hook slice
-// does not grow unbounded as widgets mount and unmount over time.
+// then notifies every live hook in subscription order. A hook cancelled during
+// the walk is skipped, and a hook subscribed during the walk waits until the
+// next SetTheme. Cancelled subscriptions are compacted out after the walk, so
+// the registry does not grow unbounded as subscriptions come and go.
 //
 // **invariant:** text with no style is Body — after SetTheme the default UI
 // face (render.DrawUIText, render.UITextHeight) paints t's Body role and the
@@ -1143,14 +1149,16 @@ func Active() *Theme {
 func SetTheme(t *Theme) {
 	activeTheme = t
 	bindUITextSizes(t)
-	for _, h := range themeChangeHooks {
-		if h != nil {
-			h()
+	n := len(themeChangeHooks)
+	for i := 0; i < n; i++ {
+		h := themeChangeHooks[i]
+		if h != nil && h.active {
+			h.fn()
 		}
 	}
 	live := themeChangeHooks[:0]
 	for _, h := range themeChangeHooks {
-		if h != nil {
+		if h != nil && h.active {
 			live = append(live, h)
 		}
 	}
@@ -1158,21 +1166,20 @@ func SetTheme(t *Theme) {
 }
 
 // SubscribeThemeChange registers a callback that fires on each SetTheme call
-// and returns a cancel func: calling it nils the slot in place (SetTheme skips
-// nil entries, and compacts them out after each walk) so a removed hook never
-// fires again. Used by per-widget color bindings — via [BaseWidget.BindColor]
-// or [BaseWidget.AddUnmountCancel] — that must stop re-resolving once the
-// widget is detached.
+// in subscription order and returns a cancel func bound to exactly that
+// subscription. Calling the cancel func removes that hook regardless of any
+// intervening SetTheme compactions or other cancellations; later calls are
+// no-ops. A nil callback returns a no-op cancel. Used by per-widget color
+// bindings — via [BaseWidget.BindColor] or [BaseWidget.AddUnmountCancel] —
+// that must stop re-resolving once the widget is detached.
 func SubscribeThemeChange(f func()) (cancel func()) {
 	if f == nil {
 		return func() {}
 	}
-	idx := len(themeChangeHooks)
-	themeChangeHooks = append(themeChangeHooks, f)
+	h := &themeChangeHook{fn: f, active: true}
+	themeChangeHooks = append(themeChangeHooks, h)
 	return func() {
-		if idx < len(themeChangeHooks) {
-			themeChangeHooks[idx] = nil
-		}
+		h.active = false
 	}
 }
 
@@ -1183,7 +1190,7 @@ func SubscribeThemeChange(f func()) (cancel func()) {
 func LiveThemeChangeHooks() int {
 	n := 0
 	for _, h := range themeChangeHooks {
-		if h != nil {
+		if h != nil && h.active {
 			n++
 		}
 	}

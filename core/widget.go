@@ -245,7 +245,15 @@ func (b *BaseWidget) IsEnabled() bool   { return b.enabled }
 // child SetParent calls (from AddChild / InsertChild / SetChildren)
 // see the outer type. See the BaseWidget.self doc comment for the
 // rationale.
-func (b *BaseWidget) SetSelf(w Widget) { b.self = w }
+func (b *BaseWidget) SetSelf(w Widget) {
+	b.self = w
+	// Re-bind any attached container-binding layout so cells parented before
+	// self was registered (or before SetLayout) get reparented to the outer
+	// widget. Makes registration order irrelevant.
+	if binder, ok := b.layout.(containerBinder); ok {
+		binder.BindContainer(b.parentSelf())
+	}
+}
 
 // parentSelf returns the widget that should be installed as the
 // parent of newly-added children: the registered outer self when
@@ -365,18 +373,36 @@ func (b *BaseWidget) DropCachedSelf() {
 	b.cacheH = 0
 }
 
-// ClearChildren removes every child without notifying them (no SetParent(nil)
-// pass). Use when rebuilding the children slice from scratch — call
-// AddChild/InsertChild for each new entry afterwards. Marks the widget for
-// repaint.
+// ClearChildren removes every child permanently: each child gets FireUnmount
+// and its parent link is cut, in child order, before the children slice is
+// emptied. It is terminal — a cleared child is not coming back; use
+// DetachChildren when the caller will re-attach the same widgets. Marks the
+// widget for repaint.
 func (b *BaseWidget) ClearChildren() {
+	for _, c := range b.children {
+		if c == nil {
+			continue
+		}
+		FireUnmount(c)
+		c.SetParent(nil)
+	}
 	b.children = b.children[:0]
 	b.Repaint()
 }
 
 // SetChildren replaces the children slice wholesale. Used by tests and by
-// container widgets that fully manage their child set.
+// container widgets that fully manage their child set. Every child of the old
+// slice that is not present in children (by identity) is unmounted and
+// detached; a child present in both slices is left untouched (attached, never
+// unmounted). Nil entries in children are skipped.
 func (b *BaseWidget) SetChildren(children []Widget) {
+	for _, old := range b.children {
+		if old == nil || containsWidget(children, old) {
+			continue
+		}
+		FireUnmount(old)
+		old.SetParent(nil)
+	}
 	b.children = children
 	parent := b.parentSelf()
 	for _, c := range children {
@@ -386,6 +412,15 @@ func (b *BaseWidget) SetChildren(children []Widget) {
 		}
 	}
 	b.Repaint()
+}
+
+func containsWidget(list []Widget, w Widget) bool {
+	for _, c := range list {
+		if c == w {
+			return true
+		}
+	}
+	return false
 }
 
 func (b *BaseWidget) Children() []Widget {
@@ -485,6 +520,45 @@ func (b *BaseWidget) RemoveChild(w Widget) {
 			return
 		}
 	}
+}
+
+// DetachChild removes w from the children slice and cuts its parent link
+// without firing FireUnmount. It is the operation for a widget that will be
+// attached again (here or elsewhere), so its OnUnmount handlers have not run
+// and its theme bindings stay live. A w that is not a child is a no-op. Marks
+// the widget for repaint.
+func (b *BaseWidget) DetachChild(w Widget) {
+	if w == nil {
+		return
+	}
+	for i, c := range b.children {
+		if c == w {
+			b.children = append(b.children[:i], b.children[i+1:]...)
+			w.SetParent(nil)
+			b.Repaint()
+			return
+		}
+	}
+}
+
+// DetachChildren detaches every child the same way DetachChild does — parent
+// link cut, no FireUnmount — empties the children slice and returns the
+// detached children in order. Use it when the caller is about to re-attach the
+// same widgets; use ClearChildren when the children are being discarded.
+func (b *BaseWidget) DetachChildren() []Widget {
+	if len(b.children) == 0 {
+		return nil
+	}
+	out := make([]Widget, len(b.children))
+	copy(out, b.children)
+	for _, c := range out {
+		if c != nil {
+			c.SetParent(nil)
+		}
+	}
+	b.children = b.children[:0]
+	b.Repaint()
+	return out
 }
 
 // InsertChild splices w into the children slice at index. index is clamped to
@@ -959,7 +1033,7 @@ func (b *BaseWidget) ResolveStyle(themeStyle *render.Style) *render.Style {
 func (b *BaseWidget) SetLayout(l Layout) {
 	b.layout = l
 	if binder, ok := l.(containerBinder); ok {
-		binder.bindContainer(b)
+		binder.BindContainer(b.parentSelf())
 	}
 	b.Repaint()
 }
@@ -979,7 +1053,7 @@ func (b *BaseWidget) SetLayoutCrossAlign(align Align) {
 // require the container reference without forcing every layout caller to
 // pass it explicitly.
 type containerBinder interface {
-	bindContainer(*BaseWidget)
+	BindContainer(Widget)
 }
 
 // maxCacheDim caps the per-widget offscreen cache surface. A widget sized

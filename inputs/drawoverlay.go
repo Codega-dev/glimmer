@@ -160,13 +160,15 @@ func (d *DrawOverlay) installInput() {
 
 // SetContent replaces the content child (nil clears it).
 func (d *DrawOverlay) SetContent(w core.Widget) {
-	if d.content != nil {
-		d.RemoveChild(d.content)
-		d.content = nil
-	}
-	if w != nil {
-		d.AddChild(w)
+	if d.content != w {
+		if d.content != nil {
+			// Replacing the content discards the old child terminally.
+			d.RemoveChild(d.content)
+		}
 		d.content = w
+		if w != nil {
+			d.AddChild(w)
+		}
 	}
 	d.contentRect = render.Rect{}
 	d.Repaint()

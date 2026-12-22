@@ -224,8 +224,8 @@ func (tv *TabView) moveTab(from, to int) {
 	sIdx := tv.group.StackIndex(from)
 	var page core.Widget
 	if sIdx >= 0 {
-		page = tv.stack.PageAt(sIdx)
-		tv.stack.RemovePage(sIdx)
+		// Move the live page: DetachPage keeps it mounted for InsertPage.
+		page = tv.stack.DetachPage(sIdx)
 	}
 	label := tv.labels[from]
 	icon := tv.icons[from]

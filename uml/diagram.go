@@ -160,7 +160,11 @@ func (d *Diagram) Layout(r render.Rect) {
 // an ordinary child — hit-testing, focus, and repaint flow through it, and
 // it draws after the graph and FAB so it stays on top.
 func (d *Diagram) SetPanel(w core.Widget) {
+	if d.panel == w {
+		return
+	}
 	if d.panel != nil {
+		// Replacing the panel discards the old one terminally.
 		d.RemoveChild(d.panel)
 	}
 	d.panel = w
@@ -187,11 +191,15 @@ func (d *Diagram) SetReadOnly(on bool) {
 	d.graph.SetReadOnly(on)
 	d.graph.FitWidth = on
 	if on {
-		d.RemoveChild(d.fab)
+		// The FAB comes back when read-only turns off; detach rather than
+		// unmount it.
+		d.DetachChild(d.fab)
 	} else {
 		panel := d.panel
 		if panel != nil {
-			d.RemoveChild(panel)
+			// Detach the panel to re-order it above the FAB without
+			// unmounting it.
+			d.DetachChild(panel)
 		}
 		d.AddChild(d.fab)
 		if panel != nil {

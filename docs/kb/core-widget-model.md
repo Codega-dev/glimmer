@@ -121,6 +121,25 @@ directly; `Children()` includes them. Route every child method or none (see
 above). The back-pointer a layout receives from `SetLayout` is internal to
 layout attachment and not part of the protocol.
 
+## Removing, clearing, and moving children
+
+Removal is terminal. `RemoveChild(w)` and `ClearChildren()` fire `FireUnmount`
+on the dropped subtree (running `OnUnmount` down the subtree and cancelling its
+theme colour bindings) and cut the parent link. Use them only when the widget is
+not coming back. `SetChildren(children)` is terminal for what leaves: every child
+in the old slice that is not in `children` by identity is unmounted and detached,
+while a child present in both slices is left attached and mounted; nil entries in
+`children` are skipped.
+
+Moving or re-ordering a widget that stays alive is a detach, not a remove.
+`DetachChild(w)` and `DetachChildren()` cut the child out and its parent link
+without firing `FireUnmount`, so the widget can be re-attached here or under
+another parent with its `OnUnmount` unrun and its theme bindings still live.
+A container that re-adds a widget it is dropping must detach it first; a
+container that keeps children outside `BaseWidget.children` (a `StackedWidget`'s
+pages, a `Splitter`'s panes) must offer the same distinction for its own child
+methods (`StackedWidget.DetachPage` for a page move).
+
 ## Revealing a widget through its ancestors
 
 Navigation (`nav.Go`) does not just *find* a widget — it *shows* it. A target
