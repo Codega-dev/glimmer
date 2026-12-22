@@ -3,6 +3,7 @@ package watch
 import (
 	"path/filepath"
 	"strings"
+	"sync"
 
 	"github.com/fsnotify/fsnotify"
 
@@ -34,6 +35,7 @@ func init() {
 type Watcher struct {
 	dirty func(dir string)
 
+	mu      sync.Mutex // guards watcher, stopCh and watched
 	watcher *fsnotify.Watcher
 	stopCh  chan struct{}
 	watched map[string]bool
@@ -44,9 +46,9 @@ func New(dirty func(dir string)) *Watcher {
 	return &Watcher{dirty: dirty, watched: map[string]bool{}}
 }
 
-// ensure lazily creates the underlying watcher and goroutine. Best-effort:
+// ensureLocked lazily creates the underlying watcher and goroutine. Best-effort:
 // on fsnotify init failure the caller keeps working without live refresh.
-func (w *Watcher) ensure() {
+func (w *Watcher) ensureLocked() {
 	if w.watcher != nil {
 		return
 	}
@@ -65,7 +67,9 @@ func (w *Watcher) ensure() {
 // Start adds dir to the watch set, creating the watcher first if needed.
 // Safe to call more than once for the same dir.
 func (w *Watcher) Start(dir string) {
-	w.ensure()
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.ensureLocked()
 	if w.watcher == nil || w.watched[dir] {
 		return
 	}
@@ -79,7 +83,9 @@ func (w *Watcher) Start(dir string) {
 // rather than a set of independently expanded ones (FileExplorer, which
 // uses Start/RemoveSubtree instead).
 func (w *Watcher) SwitchTo(dir string) {
-	w.ensure()
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.ensureLocked()
 	if w.watcher == nil {
 		return
 	}
@@ -94,13 +100,23 @@ func (w *Watcher) SwitchTo(dir string) {
 
 // RemoveSubtree drops dir and every watched path nested under it.
 func (w *Watcher) RemoveSubtree(dir string) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
 	if w.watcher == nil {
 		return
 	}
+	w.removeSubtreeLocked(dir)
+}
+
+// removeSubtreeLocked drops dir and every watched path nested under it from
+// both the fsnotify watch set and w.watched. w.mu must be held.
+func (w *Watcher) removeSubtreeLocked(dir string) {
 	sep := string(filepath.Separator)
 	for p := range w.watched {
 		if p == dir || strings.HasPrefix(p, dir+sep) {
-			_ = w.watcher.Remove(p)
+			if w.watcher != nil {
+				_ = w.watcher.Remove(p)
+			}
 			delete(w.watched, p)
 		}
 	}
@@ -108,22 +124,32 @@ func (w *Watcher) RemoveSubtree(dir string) {
 
 // Stop tears down the goroutine and the watcher. Idempotent.
 func (w *Watcher) Stop() {
-	if w.stopCh != nil {
-		close(w.stopCh)
-		w.stopCh = nil
-	}
-	if w.watcher != nil {
-		_ = w.watcher.Close()
-		w.watcher = nil
-	}
+	w.mu.Lock()
+	stopCh := w.stopCh
+	wch := w.watcher
+	w.stopCh = nil
+	w.watcher = nil
 	w.watched = map[string]bool{}
+	w.mu.Unlock()
+	if stopCh != nil {
+		close(stopCh)
+	}
+	if wch != nil {
+		_ = wch.Close()
+	}
 }
 
 // Watching reports whether the fsnotify handle is up.
-func (w *Watcher) Watching() bool { return w.watcher != nil }
+func (w *Watcher) Watching() bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.watcher != nil
+}
 
 // WatchList exposes the underlying fsnotify watch list for tests.
 func (w *Watcher) WatchList() []string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
 	if w.watcher == nil {
 		return nil
 	}
@@ -142,6 +168,9 @@ func (w *Watcher) loop(wch *fsnotify.Watcher, stop chan struct{}) {
 			if ev.Op == fsnotify.Write {
 				continue
 			}
+			if ev.Op&(fsnotify.Remove|fsnotify.Rename) != 0 {
+				w.forgetRemovedDir(ev.Name)
+			}
 			w.dirty(filepath.Dir(ev.Name))
 		case _, ok := <-wch.Errors:
 			if !ok {
@@ -149,4 +178,33 @@ func (w *Watcher) loop(wch *fsnotify.Watcher, stop chan struct{}) {
 			}
 		}
 	}
+}
+
+// forgetRemovedDir drops a watched directory (and anything watched beneath
+// it) once fsnotify reports that it was removed or renamed. A path that is
+// already watched again keeps its fresh watch.
+func (w *Watcher) forgetRemovedDir(dir string) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if !w.watched[dir] {
+		return
+	}
+	if w.watcher != nil && w.fsWatchesLocked(dir) {
+		// The event was queued for an earlier incarnation of dir and a new
+		// watch has since been added; keep it.
+		return
+	}
+	w.removeSubtreeLocked(dir)
+}
+
+// fsWatchesLocked reports whether fsnotify's own watch list currently
+// contains dir. w.mu must be held.
+func (w *Watcher) fsWatchesLocked(dir string) bool {
+	clean := filepath.Clean(dir)
+	for _, p := range w.watcher.WatchList() {
+		if filepath.Clean(p) == clean {
+			return true
+		}
+	}
+	return false
 }
