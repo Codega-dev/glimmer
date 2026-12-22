@@ -245,7 +245,15 @@ func (b *BaseWidget) IsEnabled() bool   { return b.enabled }
 // child SetParent calls (from AddChild / InsertChild / SetChildren)
 // see the outer type. See the BaseWidget.self doc comment for the
 // rationale.
-func (b *BaseWidget) SetSelf(w Widget) { b.self = w }
+func (b *BaseWidget) SetSelf(w Widget) {
+	b.self = w
+	// Re-bind any attached container-binding layout so cells parented before
+	// self was registered (or before SetLayout) get reparented to the outer
+	// widget. Makes registration order irrelevant.
+	if binder, ok := b.layout.(containerBinder); ok {
+		binder.BindContainer(b.parentSelf())
+	}
+}
 
 // parentSelf returns the widget that should be installed as the
 // parent of newly-added children: the registered outer self when
@@ -1025,7 +1033,7 @@ func (b *BaseWidget) ResolveStyle(themeStyle *render.Style) *render.Style {
 func (b *BaseWidget) SetLayout(l Layout) {
 	b.layout = l
 	if binder, ok := l.(containerBinder); ok {
-		binder.bindContainer(b)
+		binder.BindContainer(b.parentSelf())
 	}
 	b.Repaint()
 }
@@ -1045,7 +1053,7 @@ func (b *BaseWidget) SetLayoutCrossAlign(align Align) {
 // require the container reference without forcing every layout caller to
 // pass it explicitly.
 type containerBinder interface {
-	bindContainer(*BaseWidget)
+	BindContainer(Widget)
 }
 
 // maxCacheDim caps the per-widget offscreen cache surface. A widget sized
