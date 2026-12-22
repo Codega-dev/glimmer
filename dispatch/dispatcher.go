@@ -39,7 +39,7 @@ const (
 var repeatableKeys = []core.Key{
 	core.KeyBackspace, core.KeyDelete,
 	core.KeyArrowLeft, core.KeyArrowRight, core.KeyArrowUp, core.KeyArrowDown,
-	core.KeyHome, core.KeyEnd,
+	core.KeyHome, core.KeyEnd, core.KeyPageUp, core.KeyPageDown,
 	core.KeyEnter, core.KeyTab,
 }
 

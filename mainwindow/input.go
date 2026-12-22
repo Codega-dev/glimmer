@@ -164,8 +164,9 @@ var coreKeyToEbiten = map[core.Key]ebiten.Key{
 	core.KeyEscape: ebiten.KeyEscape, core.KeyBackspace: ebiten.KeyBackspace,
 	core.KeyDelete: ebiten.KeyDelete, core.KeyTab: ebiten.KeyTab,
 	core.KeySpace: ebiten.KeySpace, core.KeyHome: ebiten.KeyHome,
-	core.KeyEnd: ebiten.KeyEnd, core.KeySlash: ebiten.KeySlash,
-	core.KeyPeriod: ebiten.KeyPeriod,
+	core.KeyEnd: ebiten.KeyEnd, core.KeyPageUp: ebiten.KeyPageUp,
+	core.KeyPageDown: ebiten.KeyPageDown,
+	core.KeySlash:    ebiten.KeySlash, core.KeyPeriod: ebiten.KeyPeriod,
 
 	core.KeyShift: ebiten.KeyShift, core.KeyShiftLeft: ebiten.KeyShiftLeft,
 	core.KeyShiftRight: ebiten.KeyShiftRight, core.KeyControl: ebiten.KeyControl,
