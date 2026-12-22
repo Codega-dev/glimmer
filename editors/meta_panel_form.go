@@ -214,6 +214,12 @@ func (p *MetaPanel) ensureForm() {
 // interrupted.
 func (p *MetaPanel) rebuildRows(m *Meta, show, reload bool) {
 	for _, c := range append([]core.Widget(nil), p.rows.Children()...) {
+		if p.formHost != nil && c == p.formHost {
+			// The form host is owned across rebuilds and re-added below; it
+			// must survive, not be torn down.
+			p.rows.DetachChild(c)
+			continue
+		}
 		p.rows.RemoveChild(c)
 	}
 	showForm := show && !p.yamlView

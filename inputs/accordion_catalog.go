@@ -98,4 +98,38 @@ func init() {
 			},
 		},
 	})
+	registerAccordionVariants()
+}
+
+// registerAccordionVariants registers Accordion's built-in variants. Called from the
+// init above, right after the base registers — base and variants in
+// one init, so registration never depends on file-name order.
+func registerAccordionVariants() {
+
+	accordionInspector := []string{"Title", "IconName", "IconPosition", "Expanded",
+		"Fill", "TextColor", "BorderColor", "BorderWidth"}
+	catalog.RegisterBuiltinVariant(catalog.Variant{
+		Base:            "Accordion",
+		Name:            "Rounded",
+		Summary:         "Soft-cornered section (default).",
+		FieldOverrides:  []catalog.FieldOverride{{Field: "Variant", Value: AccordionRounded}},
+		InspectorFields: accordionInspector,
+	})
+	catalog.RegisterBuiltinVariant(catalog.Variant{
+		Base:            "Accordion",
+		Name:            "Square",
+		Summary:         "Flush square edges for stacked sections sharing borders.",
+		FieldOverrides:  []catalog.FieldOverride{{Field: "Variant", Value: AccordionSquare}},
+		InspectorFields: append([]string{}, accordionInspector...),
+	})
+	// Bare decides the chrome away entirely (no fill, outline or divider),
+	// so its inspector leaves out Fill and the two border slots and keeps
+	// only the title tone.
+	catalog.RegisterBuiltinVariant(catalog.Variant{
+		Base:            "Accordion",
+		Name:            "Bare",
+		Summary:         "No outline or fill: a one-line, unpadded header with the chevron beside the title, and a flush body (chat Thinking).",
+		FieldOverrides:  []catalog.FieldOverride{{Field: "Variant", Value: AccordionBare}},
+		InspectorFields: []string{"Title", "IconName", "IconPosition", "Expanded", "TextColor"},
+	})
 }

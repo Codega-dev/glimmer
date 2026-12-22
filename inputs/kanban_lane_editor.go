@@ -86,16 +86,21 @@ func (e *kanbanLaneEditor) wire() {
 func (e *kanbanLaneEditor) sync() {
 	kb := e.board
 	var pool []core.Widget
+	type lanePlan struct {
+		lc    *kanbanValueColumn
+		chips []core.Widget
+	}
+	targets := map[*kanbanValueChip]core.Widget{}
 	for _, v := range kb.values {
 		if _, ok := kb.laneOf(v.Key); !ok {
-			pool = append(pool, e.chipFor(v.Key))
+			ch := e.chipFor(v.Key)
+			pool = append(pool, ch)
+			targets[ch] = e.pool.values
 		}
 	}
-	e.pool.setChips(pool)
-	e.pool.setPool()
-
 	kids := []core.Widget{e.pool}
 	live := map[data.Key]bool{}
+	var plans []lanePlan
 	for i, col := range kb.columns {
 		live[col.Key] = true
 		lc := e.lanes[col.Key]
@@ -108,11 +113,35 @@ func (e *kanbanLaneEditor) sync() {
 		var chips []core.Widget
 		for _, v := range collectedValues(col) {
 			if lane, ok := kb.laneOf(v); ok && lane == col.Key {
-				chips = append(chips, e.chipFor(v))
+				ch := e.chipFor(v)
+				chips = append(chips, ch)
+				targets[ch] = lc.values
 			}
 		}
-		lc.setChips(chips)
+		plans = append(plans, lanePlan{lc, chips})
 		kids = append(kids, lc)
+	}
+	// A chip moving between the pool and a lane (or between lanes) leaves its
+	// old container before any SetChildren below, so the move is not read as
+	// a discard and unmounted.
+	for ch, dst := range targets {
+		if p := ch.Parent(); p != nil && !sameWidget(p, dst) {
+			if host, ok := p.(interface{ DetachChild(core.Widget) }); ok {
+				host.DetachChild(ch)
+			}
+		}
+	}
+	// A chip no longer shown in the pool or any lane drops its cache entry;
+	// the SetChildren calls below unmount it from its old parent.
+	for key, ch := range e.chips {
+		if _, ok := targets[ch]; !ok {
+			delete(e.chips, key)
+		}
+	}
+	e.pool.setChips(pool)
+	e.pool.setPool()
+	for _, pl := range plans {
+		pl.lc.setChips(pl.chips)
 	}
 	for key := range e.lanes {
 		if !live[key] {

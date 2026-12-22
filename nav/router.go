@@ -403,9 +403,38 @@ func (r *Router) onHostPageChanged(i int) {
 	r.setCurrent(Format(Target{Page: page.ID()}), true, histPush)
 }
 
+// followBrowserTravel aligns the router's own stacks with an arrival the
+// browser already made: an arrival on the top of back is a back step, one
+// on the top of forward a forward step, and anything else (a typed hash, a
+// bookmark, a jump of several entries) a fresh leg that clears forward.
+// left is the URL being left (r.current before the arrival navigates) and
+// goes onto the opposite stack. It never writes browser history.
+func (r *Router) followBrowserTravel(url, left string) {
+	back, forward := len(r.back), len(r.forward)
+	switch {
+	case back > 0 && r.back[back-1] == url:
+		r.back = r.back[:back-1]
+		if left != "" {
+			r.forward = append(r.forward, left)
+		}
+	case forward > 0 && r.forward[forward-1] == url:
+		r.forward = r.forward[:forward-1]
+		if left != "" {
+			r.back = append(r.back, left)
+		}
+	default:
+		if left != "" {
+			r.back = append(r.back, left)
+		}
+		r.forward = nil
+	}
+}
+
 // onBrowserChanged folds Back/Forward and typed-hash arrivals into the
 // router without pushing: the browser already travelled, so pushing would
-// fork its chain. Non-route fragments (the sign-in token) are ignored.
+// fork its chain. The router's own stacks follow the arrival, so a later
+// Back/Forward starts from where the browser left off. Non-route fragments
+// (the sign-in token) are ignored.
 func (r *Router) onBrowserChanged(raw string) {
 	if name, rest, norm, ok := r.matchRoute(raw); ok {
 		// Like the page grammar below, an arrival on the URL already current
@@ -414,9 +443,12 @@ func (r *Router) onBrowserChanged(raw string) {
 		if norm == r.current {
 			return
 		}
+		// A failing handler records nothing: the arrival never happened
+		// from the router's point of view, so the stacks stay untouched.
 		if err := r.routes[name].fn(rest); err != nil {
 			return
 		}
+		r.followBrowserTravel(norm, r.current)
 		r.setCurrent(norm, false, histReplace)
 		return
 	}
@@ -427,7 +459,13 @@ func (r *Router) onBrowserChanged(raw string) {
 	if Format(t) == r.current {
 		return
 	}
-	_ = r.navigate(t, false, histReplace)
+	// navigate validates before it records: an unknown page or widget
+	// returns an error and leaves the stacks untouched.
+	left := r.current
+	if err := r.navigate(t, false, histReplace); err != nil {
+		return
+	}
+	r.followBrowserTravel(Format(t), left)
 }
 
 var defaultRouter *Router

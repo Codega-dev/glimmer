@@ -76,6 +76,7 @@ func (c *Chat) snapshotContext() ChatContext {
 // caller priority (model, thinking, backend) survives.
 func (c *Chat) SetDropdowns(defs []ChatDropdown) {
 	c.optCombos = map[string]*ComboBox{}
+	// Terminal: the previous dropdown pickers are discarded, not reused.
 	c.optBar.ClearChildren()
 	for _, d := range defs {
 		d := d

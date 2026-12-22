@@ -35,21 +35,6 @@ const (
 	ModPrimary
 )
 
-// KeyPageUp and KeyPageDown are the page-navigation keys.
-//
-// Declared here rather than alongside the other Key constants in keys.go:
-// keys.go and the mainwindow ebiten mapping sit outside this change's
-// surface, so the canonical move (relocate these beside KeyHome/KeyEnd
-// and map ebiten.KeyPageUp/KeyPageDown onto them, plus the dispatcher's
-// repeatableKeys entry) rides along as a hand-off patch. The values extend
-// past KeyKPEqual so they can never collide with keys.go's iota block, and
-// the Tree's keyboard path plus its tests read them from here — where they
-// are declared makes no difference to callers spelling core.KeyPageUp.
-const (
-	KeyPageUp   Key = KeyKPEqual + 1
-	KeyPageDown Key = KeyKPEqual + 2
-)
-
 func (m Modifiers) Has(other Modifiers) bool { return m&other == other }
 
 // Primary reports whether m holds the platform primary modifier: Cmd on macOS,
