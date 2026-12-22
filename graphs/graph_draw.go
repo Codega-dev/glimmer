@@ -10,15 +10,114 @@ import (
 	"github.com/ricochet2200/glimmer/theme"
 )
 
+// graphDrawKey captures every input of the cached static scene besides the
+// per-widget repaint state observed separately (embeddedWidgetsDirty).
+type graphDrawKey struct {
+	gen               uint64
+	w, h              int
+	panX, panY, zoom  float64
+	theme             *theme.Theme
+	style, derived    *render.Style
+	fill              theme.ColorValue
+	showGrid          bool
+	gridSpacing       int
+	edgesVisible      bool
+	edgeLabelsOnHover bool
+	readOnly          bool
+	draggingNodes     bool
+	hoverAvailable    bool
+}
+
+// Repaint marks the graph for redraw and invalidates its cached static scene.
+// Overlay-only changes (hover, drag ghost, rubber band) call
+// repaintTransient instead so the cached diagram is reused.
+func (g *Graph) Repaint() {
+	g.drawGen++
+	g.BaseWidget.Repaint()
+}
+
+func (g *Graph) repaintTransient() { g.BaseWidget.Repaint() }
+
+func (g *Graph) drawKey(b render.Rect) graphDrawKey {
+	return graphDrawKey{
+		gen:               g.drawGen,
+		w:                 b.W,
+		h:                 b.H,
+		panX:              g.PanX,
+		panY:              g.PanY,
+		zoom:              g.Zoom,
+		theme:             theme.Active(),
+		style:             g.Style(),
+		derived:           g.DerivedStyle(),
+		fill:              g.Fill,
+		showGrid:          g.ShowGrid,
+		gridSpacing:       g.GridSpacing,
+		edgesVisible:      g.EdgesVisible,
+		edgeLabelsOnHover: g.EdgeLabelsOnHover,
+		readOnly:          g.ReadOnly,
+		draggingNodes:     g.interaction == isDraggingNodes,
+		hoverAvailable:    core.HoverAvailable(),
+	}
+}
+
+// embeddedWidgetsDirty reports whether any hosted node or edge widget's
+// subtree has been flagged for repaint. A RepaintSelf inside a cached node
+// does not bubble, so the graph's static layer must notice it before reusing.
+func (g *Graph) embeddedWidgetsDirty() bool {
+	for _, f := range g.frames {
+		if f != nil && frameSubtreeNeedsRepaint(f.scaled.inner) {
+			return true
+		}
+	}
+	for _, f := range g.edgeFrames {
+		if f != nil && frameSubtreeNeedsRepaint(f.scaled.inner) {
+			return true
+		}
+	}
+	return false
+}
+
 func (g *Graph) Draw(s canvas.Surface) {
-	if g.Bounds().W <= 0 || g.Bounds().H <= 0 {
+	b := g.Bounds()
+	if b.W <= 0 || b.H <= 0 {
 		return
 	}
-	surface := g.ResolveStyle(g.surfaceChrome())
-	render.DrawBackgroundBorder(s, surface, g.Bounds())
+	g.drawStaticLayer(s, b)
+	out := s
 	if g.ReadOnly {
 		// A figure that overflows its embed (the 0.5 floor) must not bleed
 		// onto the page around it; the editable canvas is left as it was.
+		out = s.SubSurface(image.Rect(b.X, b.Y, b.X+b.W, b.Y+b.H))
+	}
+	g.drawTransientOverlays(out)
+}
+
+// drawStaticLayer paints the cached diagram (background, grid, nodes, edges,
+// labels and edge widgets) into a widget-sized layer owned by the backend,
+// reusing it until the key, repaint generation or a hosted subtree changes.
+// A layer cannot be cached when the graph is outside dst's bounds or too
+// large, in which case the scene paints directly.
+func (g *Graph) drawStaticLayer(dst canvas.Surface, b render.Rect) {
+	if g.embeddedWidgetsDirty() {
+		g.drawCache.Invalidate()
+	}
+	rect := image.Rect(b.X, b.Y, b.Right(), b.Bottom())
+	if b.W > render.MaxSurfaceDim || b.H > render.MaxSurfaceDim || !rect.In(dst.Bounds()) {
+		g.drawStaticContent(dst)
+		return
+	}
+	g.drawCache.Draw(dst, "graph-static", b, g.drawKey(b), func(layer canvas.Surface, _ render.Rect) {
+		g.drawStaticContent(&translatedSurface{Surface: layer, off: image.Pt(b.X, b.Y)})
+	})
+}
+
+// drawStaticContent paints every persistent part of the diagram. Hover chrome
+// is suppressed here and painted by drawTransientOverlays over the cached
+// layer, so a hover change never invalidates this raster.
+func (g *Graph) drawStaticContent(s canvas.Surface) {
+	surface := g.ResolveStyle(g.surfaceChrome())
+	render.DrawBackgroundBorder(s, surface, g.Bounds())
+	if g.ReadOnly {
 		b := g.Bounds()
 		s = s.SubSurface(image.Rect(b.X, b.Y, b.X+b.W, b.Y+b.H))
 	}
@@ -34,8 +133,11 @@ func (g *Graph) Draw(s canvas.Surface) {
 	// painted under a tenant's translucent chrome fill. Content nodes paint
 	// last, on top of the edge, so the edge tip can still die under the card
 	// border but the head body stays clearly visible in the gap.
+	savedHoverNode, savedHoverEdge := g.hoverNodeID, g.hoverEdgeID
+	g.hoverNodeID, g.hoverEdgeID = "", ""
+	defer func() { g.hoverNodeID, g.hoverEdgeID = savedHoverNode, savedHoverEdge }()
+
 	vp := g.Bounds()
-	clear(g.ghostRects)
 	for _, n := range g.nodes {
 		if !n.ZBack || n.Hidden {
 			continue
@@ -46,9 +148,6 @@ func (g *Graph) Draw(s canvas.Surface) {
 	}
 
 	g.drawEdges(s)
-	if g.interaction == isDraggingEdge {
-		g.drawEdgePreview(s)
-	}
 
 	for _, n := range g.nodes {
 		if n.ZBack || n.Hidden {
@@ -64,12 +163,67 @@ func (g *Graph) Draw(s canvas.Surface) {
 	// resolves positions from the live cached routes first.
 	g.layoutEdgeWidgets()
 	g.drawEdgeWidgets(s)
+}
 
+// drawTransientOverlays paints hover chrome, the drag preview, ghost pills and
+// the rubber-band selection rectangle over the cached static layer.
+func (g *Graph) drawTransientOverlays(s canvas.Surface) {
+	if !g.ReadOnly && g.hoverNodeID != "" {
+		if f := g.frames[g.hoverNodeID]; f != nil {
+			if n := g.nodeIdx[g.hoverNodeID]; n != nil && !n.Hidden && f.Bounds().Overlaps(g.Bounds()) {
+				g.drawPortHandles(s, f.Bounds())
+			}
+		}
+	}
+	g.drawHoveredEdge(s)
+	if g.interaction == isDraggingEdge {
+		g.drawEdgePreview(s)
+	}
+	clear(g.ghostRects)
 	g.drawGhosts(s)
-
 	if g.interaction == isRubberBand {
 		g.drawRubberBand(s)
 	}
+}
+
+// drawHoveredEdge paints the highlighted version of the edge under the cursor
+// over the static pass's ordinary rendering of it.
+func (g *Graph) drawHoveredEdge(s canvas.Surface) {
+	if g.hoverEdgeID == "" || !g.EdgesVisible {
+		return
+	}
+	e := g.edgeByID(g.hoverEdgeID)
+	if e == nil || e.Hidden {
+		return
+	}
+	if fromH, toH := g.hiddenEndpoints(e); fromH || toH {
+		// The static pass already drew its ghost stub (or nothing when both
+		// ends are hidden); a highlight has no visible line to promote.
+		return
+	}
+	style := graphPaletteFor(theme.Active().Tokens)
+	defaultCol := style.Edge
+	if defaultCol.A == 0 {
+		defaultCol = theme.Active().Tokens.OnSurface
+	}
+	defaultWidth := style.EdgeWidth
+	if defaultWidth <= 0 {
+		defaultWidth = 2
+	}
+	arrowCol := style.Arrowhead
+	if arrowCol.A == 0 {
+		arrowCol = defaultCol
+	}
+	labelCol := style.EdgeLabel
+	if labelCol.A == 0 {
+		labelCol = defaultCol
+	}
+	dragging := g.interaction == isDraggingNodes
+	var avoidRoutes map[string][]pointF
+	if !dragging {
+		avoidRoutes = g.avoidEdgeRoutes()
+	}
+	g.drawOneEdge(s, e, avoidRoutes, defaultCol, defaultWidth, arrowCol, labelCol, true, dragging, phaseAll)
 }
 
 func (g *Graph) drawGrid(s canvas.Surface) {

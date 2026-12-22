@@ -198,6 +198,10 @@ func tintImage(src image.Image, tint color.Color) *image.RGBA {
 
 func (s *CPUSurface) NewLayer(w, h int) Surface { return NewCPUSurface(w, h) }
 
+// Release is a no-op: a CPU layer is a plain Go image with nothing to free
+// explicitly. It lets canvas.ReleaseLayer treat both backends uniformly.
+func (s *CPUSurface) Release() {}
+
 // OwnsLayer reports whether src is a CPU surface, the only source the CPU
 // blits composite (see LayerOwner).
 func (s *CPUSurface) OwnsLayer(src Surface) bool {

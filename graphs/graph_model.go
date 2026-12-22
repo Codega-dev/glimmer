@@ -61,6 +61,7 @@ func NewGraph(id string) *Graph {
 	g.OnPinch = g.handlePinch
 	g.OnKeyDown = g.handleKeyDown
 	g.AddUnmountCancel(theme.SubscribeThemeChange(g.Repaint))
+	g.AddUnmountCancel(func() { g.drawCache.Release() })
 	return g
 }
 

@@ -19,7 +19,12 @@ leaves a hole the next size does not fit, and the page doubles away. On
 `ebiten.NewImageWithOptions` with `NewImageOptions{Unmanaged: true}` makes an
 **unmanaged** image: it gets a texture of its own size (rounded up to powers
 of two by the driver layer) that is freed with the image. It never shares a
-page, so it can never strand one.
+page, so it can never strand one. Glimmer releases an unmanaged layer
+explicitly when a resize replaces it or its widget unmounts
+(`canvas.ReleaseLayer`, implemented on `gpu.EbitenSurface` by
+`Deallocate`), rather than waiting for the garbage collector to finalise a
+pointer-sized wrapper. A layer lent out through `BaseWidget.CacheImage` (the
+drag ghost) is not released while borrowed and falls to the garbage collector.
 
 ## The rule
 
@@ -44,13 +49,20 @@ Same garnish page, same 25 seconds, every layer unmanaged:
 
 ## What stays managed, and why
 
-Source images — icons, glyphs, generated gradients via `sourceTexture`, and
-the 3 x 3 white texel batched rect fills draw against — stay **managed** so
-their draws batch on the shared source page. An unmanaged layer cannot share a
-texture with another, so compositing N cached layers is N draw calls; ebiten
-can batch managed layers once it moves them to a shared source page. Managed
-sources keep that batching; render targets give it up, which is the
-measured cost above.
+Source images — icons and other `image.Image` sources uploaded through
+`sourceTexture` — and the 3 x 3 white texel batched rect fills draw against
+stay **managed** so their draws batch on the shared source page. The source
+texture cache holds at most 512 entries and evicts the single least recently
+used entry when full, deallocating its image, so a run of new images does not
+rebuild every live texture in one frame. Generated gradients do not use
+`sourceTexture`: `render.drawGradient` rasterises them into unmanaged layers
+cached per backend in `render/draw.go` (up to 64, dropped wholesale when full)
+and composites each as a layer blit. The GPU and CPU face caches likewise hold
+at most 512 faces and evict the one least recently used. An unmanaged layer
+cannot share a texture with another, so compositing N cached layers is N draw
+calls; ebiten can batch managed layers once it moves them to a shared source
+page. Managed sources keep that batching; render targets give it up, which is
+the measured cost above.
 
 ## What the stencil buffer still costs
 

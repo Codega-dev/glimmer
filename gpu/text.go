@@ -65,14 +65,23 @@ type faceKey struct {
 	italic   bool
 }
 
-// faceCacheMax bounds the face cache, which keys on the exact size; it is
-// cleared wholesale when it fills, as the CPU backend's is.
+// faceCacheMax bounds the face cache, which keys on the exact size; when full
+// the least recently used face is evicted, as on the CPU backend, so the sizes
+// in current use survive instead of the whole cache rebuilding in one frame.
 const faceCacheMax = 512
 
+// gpuFaceEntry is one cached face and the tick it was last used. The entry is
+// allocated only on insert, so a cache hit updates lastUsed without allocating.
+type gpuFaceEntry struct {
+	face     *text.GoTextFace
+	lastUsed uint64
+}
+
 var faceCache = struct {
-	mu sync.Mutex
-	m  map[faceKey]*text.GoTextFace
-}{m: map[faceKey]*text.GoTextFace{}}
+	mu    sync.Mutex
+	clock uint64
+	m     map[faceKey]*gpuFaceEntry
+}{m: map[faceKey]*gpuFaceEntry{}}
 
 // gotextFace returns a cached GoTextFace for (family, pixel size, weight,
 // italic). Discretionary ligatures are disabled so glyphs map 1:1 to runes (the
@@ -95,14 +104,29 @@ func gotextFace(fam canvas.Family, sizePx float64, weight int, italic bool) *tex
 func cachedFace(key faceKey, src func() *text.GoTextFaceSource) *text.GoTextFace {
 	faceCache.mu.Lock()
 	defer faceCache.mu.Unlock()
-	if f, ok := faceCache.m[key]; ok {
-		return f
+	if e, ok := faceCache.m[key]; ok {
+		faceCache.clock++
+		e.lastUsed = faceCache.clock
+		return e.face
 	}
 	f := customFace(src(), key.sizePx, key.weight)
 	if len(faceCache.m) >= faceCacheMax {
-		clear(faceCache.m)
+		var (
+			victim     faceKey
+			oldest     uint64
+			haveVictim bool
+		)
+		for k, e := range faceCache.m {
+			if !haveVictim || e.lastUsed < oldest {
+				victim, oldest, haveVictim = k, e.lastUsed, true
+			}
+		}
+		if haveVictim {
+			delete(faceCache.m, victim)
+		}
 	}
-	faceCache.m[key] = f
+	faceCache.clock++
+	faceCache.m[key] = &gpuFaceEntry{face: f, lastUsed: faceCache.clock}
 	return f
 }
 
