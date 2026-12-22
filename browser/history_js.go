@@ -17,7 +17,7 @@ import (
 // **invariant:** Push adds a history entry; Replace rewrites the current
 // one, so router Back/Forward and hashchange arrivals never loop.
 type jsHistory struct {
-	subs []func(string)
+	subs subs[string]
 }
 
 func (h *jsHistory) Current() string {
@@ -45,18 +45,11 @@ func (h *jsHistory) Replace(url string) {
 }
 
 func (h *jsHistory) OnChange(fn func(url string)) func() {
-	idx := len(h.subs)
-	h.subs = append(h.subs, fn)
-	return func() { h.subs[idx] = nil }
+	return h.subs.add(fn)
 }
 
 func (h *jsHistory) fire() {
-	cur := h.Current()
-	for _, fn := range h.subs {
-		if fn != nil {
-			fn(cur)
-		}
-	}
+	h.subs.fire(h.Current())
 }
 
 // hashListener is retained at package scope so the runtime never collects
