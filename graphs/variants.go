@@ -2,13 +2,19 @@ package graphs
 
 import "github.com/ricochet2200/glimmer/catalog"
 
-// Graph ships Standard, Dense and Figure. Standard is the one default and shows every
-// field; Dense tightens the grid and hides edge labels until hover, the two
-// knobs that clutter a graph of many nodes.
-func init() {
-	registerGraphVariants()
-}
+const (
+	graphStandardGrid = 50
+	graphDenseGrid    = 25
+)
 
+// registerGraphVariants registers Graph's built-in variants. Called from the
+// init in catalog_register.go, right after the base registers, so base and
+// variants are one registration order in one function and never depend on
+// file-name order.
+//
+// Graph ships Standard, Dense and Figure. Standard is the one default and
+// shows every field; Dense tightens the grid and hides edge labels until
+// hover, the two knobs that clutter a graph of many nodes.
 func registerGraphVariants() {
 	catalog.RegisterBuiltinVariant(catalog.Variant{
 		Base:    "Graph",
@@ -42,8 +48,3 @@ func registerGraphVariants() {
 		InspectorFields: []string{"Fill", "EdgesVisible"},
 	})
 }
-
-const (
-	graphStandardGrid = 50
-	graphDenseGrid    = 25
-)

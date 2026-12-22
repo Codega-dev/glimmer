@@ -163,6 +163,8 @@ func Conditionable(fs FieldSpec) bool {
 // machinery uses, so conditions.Bind, the property panel, and IsPerRowField
 // all address kind fields without special cases. Kind names cannot shadow
 // base fields (Register refuses), so a plain name resolves unambiguously.
+// FieldSpecFor is goroutine-safe and returns a deep copy: no slice in the
+// result shares storage with the registry.
 func FieldSpecFor(base, name string) (FieldSpec, bool) {
 	w, ok := Get(base)
 	if !ok {
