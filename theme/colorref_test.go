@@ -59,7 +59,7 @@ func TestResolveColorRef_UnknownReturnsFalse(t *testing.T) {
 }
 
 func TestSubscribeThemeChange_Cancel(t *testing.T) {
-	saved := append([]func(){}, themeChangeHooks...)
+	saved := append([]*themeChangeHook(nil), themeChangeHooks...)
 	t.Cleanup(func() { themeChangeHooks = saved })
 
 	calls := 0
