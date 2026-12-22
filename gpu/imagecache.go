@@ -48,11 +48,18 @@ func acquireScratch(w, h int) *ebiten.Image {
 	return sub
 }
 
-// maxSourceTextures caps the source-image texture cache. Past it the whole
-// cache is dropped rather than evicted entry-by-entry: the working set is a
-// widget's icons and generated gradients, so a full rebuild is rare and cheap
-// next to the LRU bookkeeping it replaces.
+// maxSourceTextures caps the source-image texture cache. Past it the least
+// recently used entry is evicted and its texture deallocated, so entries in
+// current use survive instead of the whole cache rebuilding in one frame.
 const maxSourceTextures = 512
+
+// sourceTextureEntry is one cached upload and the tick it was last used. The
+// entry is allocated only on insert, so a cache hit updates lastUsed without
+// allocating.
+type sourceTextureEntry struct {
+	img      *ebiten.Image
+	lastUsed uint64
+}
 
 // sourceTextures memoises the GPU upload of a non-ebiten source image, keyed on
 // the source's identity. Without it, every DrawImageRect/DrawImageRectTinted of
@@ -65,7 +72,10 @@ const maxSourceTextures = 512
 // allocates a fresh image when its content changes rather than overwriting one
 // in place, which is what makes that assumption hold. A caller that mutates an
 // image it has already drawn must hand over a new image, not the same one.
-var sourceTextures = map[any]*ebiten.Image{}
+var sourceTextures = map[any]*sourceTextureEntry{}
+
+// sourceTextureClock orders sourceTextures accesses for LRU eviction.
+var sourceTextureClock uint64
 
 // sourceTexture returns the *ebiten.Image for src, uploading and caching it on
 // first use. Only the standard pointer-backed image types are cached — a value
@@ -95,16 +105,29 @@ func sourceTexture(src image.Image) *ebiten.Image {
 	default:
 		return newSourceTexture(src)
 	}
-	if img, ok := sourceTextures[key]; ok {
-		return img
+	if e, ok := sourceTextures[key]; ok {
+		sourceTextureClock++
+		e.lastUsed = sourceTextureClock
+		return e.img
 	}
 	if len(sourceTextures) >= maxSourceTextures {
-		for k, img := range sourceTextures {
-			img.Deallocate()
-			delete(sourceTextures, k)
+		var (
+			victim     any
+			oldest     uint64
+			haveVictim bool
+		)
+		for k, e := range sourceTextures {
+			if !haveVictim || e.lastUsed < oldest {
+				victim, oldest, haveVictim = k, e.lastUsed, true
+			}
+		}
+		if haveVictim {
+			sourceTextures[victim].img.Deallocate()
+			delete(sourceTextures, victim)
 		}
 	}
+	sourceTextureClock++
 	img := newSourceTexture(src)
-	sourceTextures[key] = img
+	sourceTextures[key] = &sourceTextureEntry{img: img, lastUsed: sourceTextureClock}
 	return img
 }

@@ -169,21 +169,135 @@ func RenderBackgroundBorder(dst canvas.Surface, s *Style, r Rect) {
 	}
 }
 
+// roundedLayerBucket rounds a requested rounded-clip scratch layer dimension up
+// so nearby card sizes share one pooled layer instead of allocating a distinct
+// GPU texture for every size.
+const roundedLayerBucket = 32
+
+// roundedLayerPoolMax bounds the number of idle scratch layers kept alive.
+// Evicted layers are released through canvas.ReleaseLayer so a GPU texture's
+// memory returns immediately.
+const roundedLayerPoolMax = 16
+
+type roundedLayerKey struct{ w, h int }
+
+var (
+	roundedLayerMu    sync.Mutex
+	roundedLayerPool  = map[roundedLayerKey][]canvas.Surface{}
+	roundedLayerCount int
+)
+
+func roundedLayerSize(w, h int) (int, int) {
+	round := func(n int) int {
+		if n <= 0 {
+			return 0
+		}
+		return (n + roundedLayerBucket - 1) / roundedLayerBucket * roundedLayerBucket
+	}
+	return round(w), round(h)
+}
+
+// takeRoundedLayer borrows an idle layer of key owned by owner, clearing it
+// first, or allocates a fresh one through dst when the pool has none. A
+// non-owner dst can never verify a pooled layer belongs to its backend, so it
+// allocates instead.
+func takeRoundedLayer(dst canvas.Surface, owner canvas.LayerOwner, key roundedLayerKey) canvas.Surface {
+	if owner != nil {
+		roundedLayerMu.Lock()
+		list := roundedLayerPool[key]
+		var borrowed canvas.Surface
+		for i, l := range list {
+			if owner.OwnsLayer(l) {
+				copy(list[i:], list[i+1:])
+				list[len(list)-1] = nil
+				list = list[:len(list)-1]
+				if len(list) == 0 {
+					delete(roundedLayerPool, key)
+				} else {
+					roundedLayerPool[key] = list
+				}
+				roundedLayerCount--
+				borrowed = l
+				break
+			}
+		}
+		roundedLayerMu.Unlock()
+		if borrowed != nil {
+			borrowed.Clear()
+			return borrowed
+		}
+	}
+	return dst.NewLayer(key.w, key.h)
+}
+
+// returnRoundedLayer puts layer back in the pool for owner, evicting and
+// releasing the oldest idle layer when the pool is full. A layer the owner no
+// longer owns, or any layer from a non-owner dst, is released directly.
+func returnRoundedLayer(owner canvas.LayerOwner, key roundedLayerKey, layer canvas.Surface) {
+	if layer == nil {
+		return
+	}
+	if owner == nil || !owner.OwnsLayer(layer) {
+		canvas.ReleaseLayer(layer)
+		return
+	}
+	roundedLayerMu.Lock()
+	if roundedLayerCount >= roundedLayerPoolMax {
+		for k, list := range roundedLayerPool {
+			if len(list) == 0 {
+				delete(roundedLayerPool, k)
+				continue
+			}
+			evicted := list[0]
+			list = list[1:]
+			if len(list) == 0 {
+				delete(roundedLayerPool, k)
+			} else {
+				roundedLayerPool[k] = list
+			}
+			roundedLayerCount--
+			canvas.ReleaseLayer(evicted)
+			break
+		}
+	}
+	roundedLayerPool[key] = append(roundedLayerPool[key], layer)
+	roundedLayerCount++
+	roundedLayerMu.Unlock()
+}
+
 // PaintRoundedClipped rasterises paint into an area-sized layer (local origin),
 // then stamps it onto dst clipped to the per-corner rounded shape of area — so a
 // gradient or image background rounds its corners instead of poking out square.
 // A fully-square shape short-circuits to a plain rectangular paint.
+//
+// The scratch layer comes from a small per-size pool (rounded up to buckets)
+// cleared before reuse, so repeated paints of the same surface on one backend
+// allocate a layer once instead of one per paint. Ownership is checked through
+// canvas.LayerOwner, the same rule the gradient layer cache uses, because
+// several backends can share a process.
 func PaintRoundedClipped(dst canvas.Surface, area image.Rectangle, c Corners, paint func(layer canvas.Surface, local image.Rectangle)) {
 	local := image.Rect(0, 0, area.Dx(), area.Dy())
 	if c.IsZero() {
 		paint(dst.SubSurface(area), area)
 		return
 	}
-	layer := dst.NewLayer(area.Dx(), area.Dy())
+	w, h := area.Dx(), area.Dy()
+	key := roundedLayerKey{}
+	if w > 0 && h > 0 {
+		key.w, key.h = roundedLayerSize(w, h)
+	} else {
+		key.w, key.h = w, h
+	}
+	var owner canvas.LayerOwner
+	if o, ok := dst.(canvas.LayerOwner); ok && key.w > 0 && key.h > 0 {
+		owner = o
+	}
+	layer := takeRoundedLayer(dst, owner, key)
 	paint(layer, local)
 	var clip canvas.Path
 	clip.RoundedRectCorners(area, c.TL, c.TR, c.BR, c.BL)
 	dst.DrawSurfaceClipped(layer, area.Min, &clip)
+	returnRoundedLayer(owner, key, layer)
 }
 
 // fillGradientRounded paints g into area, clipped to the per-corner rounded shape.

@@ -47,6 +47,9 @@ func (c *SurfaceCache[K]) Draw(dst canvas.Surface, traceID string, r render.Rect
 		return
 	}
 	if c.surf == nil || c.w != r.W || c.h != r.H {
+		if c.surf != nil {
+			canvas.ReleaseLayer(c.surf)
+		}
 		c.surf = dst.NewLayer(r.W, r.H)
 		c.w, c.h = r.W, r.H
 		c.valid = false
@@ -63,3 +66,17 @@ func (c *SurfaceCache[K]) Draw(dst canvas.Surface, traceID string, r render.Rect
 // Invalidate forces the next Draw to re-rasterise, for a change the key cannot
 // see, such as an image whose pixels changed in place.
 func (c *SurfaceCache[K]) Invalidate() { c.valid = false }
+
+// Release releases the cached layer and forgets it, so the next Draw
+// allocates afresh. Call it when the widget owning the cache unmounts or stops
+// painting chrome through it; a released layer must not be used again.
+func (c *SurfaceCache[K]) Release() {
+	if c.surf != nil {
+		canvas.ReleaseLayer(c.surf)
+	}
+	c.surf = nil
+	c.w, c.h = 0, 0
+	var zero K
+	c.key = zero
+	c.valid = false
+}
