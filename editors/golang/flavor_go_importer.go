@@ -3,7 +3,9 @@
 package golang
 
 import (
+	"context"
 	"errors"
+	"fmt"
 	"go/importer"
 	"go/token"
 	"go/types"
@@ -12,6 +14,7 @@ import (
 	"os/exec"
 	"strings"
 	"sync"
+	"time"
 )
 
 // exportFiles remembers, per import path, where the go command put that
@@ -74,6 +77,13 @@ func exportData(path string) (io.ReadCloser, error) {
 	return os.Open(file)
 }
 
+// listExportCommand is the program listExport runs. Tests replace it with a
+// command that blocks.
+var listExportCommand = "go"
+
+// listExportTimeout bounds one listExport call. Tests shorten it.
+var listExportTimeout = 30 * time.Second
+
 // listExport asks the go command where the export data of path is, building
 // it into the build cache when it is not there yet.
 //
@@ -81,11 +91,26 @@ func exportData(path string) (io.ReadCloser, error) {
 // buffer is one file with no module of its own, so only the standard library
 // resolves, and the go command can never be asked to rewrite the go.mod of
 // whatever directory the application was started in.
+//
+// The command is bounded by listExportTimeout: a hung toolchain download, a
+// locked build cache or a go wrapper waiting for input would otherwise block
+// the validation worker forever. GOPROXY=off and GOTOOLCHAIN=local keep it from
+// reaching the network. The error of a failed call is remembered by exportData,
+// so a path that times out is not asked about again.
 func listExport(path string) (string, error) {
-	cmd := exec.Command("go", "list", "-export", "-f", "{{.Export}}", "--", path)
+	ctx, cancel := context.WithTimeout(context.Background(), listExportTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, listExportCommand, "list", "-export", "-f", "{{.Export}}", "--", path)
 	cmd.Dir = os.TempDir()
+	cmd.Env = append(os.Environ(), "GOPROXY=off", "GOTOOLCHAIN=local")
+	// A child holding the output pipe open would keep Output waiting after
+	// the kill; WaitDelay closes it.
+	cmd.WaitDelay = time.Second
 	out, err := cmd.Output()
 	if err != nil {
+		if ctx.Err() == context.DeadlineExceeded {
+			return "", fmt.Errorf("go list -export %s timed out after %s", path, listExportTimeout)
+		}
 		return "", err
 	}
 	file := strings.TrimSpace(string(out))
