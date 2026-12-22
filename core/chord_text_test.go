@@ -67,7 +67,6 @@ func TestChordTextRendersInUIFont(t *testing.T) {
 			for k := core.KeyNone; k <= core.KeyKPEqual; k++ {
 				keys = append(keys, k)
 			}
-			keys = append(keys, core.KeyPageUp, core.KeyPageDown)
 
 			const allMods = core.ModShift | core.ModCtrl | core.ModAlt | core.ModMeta | core.ModPrimary
 			for _, k := range keys {

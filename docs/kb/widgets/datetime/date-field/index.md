@@ -63,6 +63,7 @@ Its own: `SetValue` / `Value()`, `Clear()`, `SetFormat`, `SetConstraints` /
   Right) only — the segments are not editable.
 - **Disabled** takes no focus and no input; the frame dims the label, the
   value and the helper row, which stays.
+- A day that does not exist in its month is an error and clears the value, never rolled over.
 
 **Catalog fields:** `Value`, `Constraints`, plus the shared field specs `Label`, `HelperText`, `ErrorText`, `Variant`, `Size`, `Required`, `ValidationMessage`, `ValidateOn`, `Error`, `Enabled`, `ReadOnly`.
 

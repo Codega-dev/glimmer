@@ -1,9 +1,11 @@
 package watch
 
 import (
+	"os"
 	"path/filepath"
 	"sort"
 	"testing"
+	"time"
 )
 
 // watchedPaths returns the Watcher's own watch set and the paths the
@@ -71,4 +73,66 @@ func TestDirWatcher_SwitchToRecreatesAfterStop(t *testing.T) {
 	if len(own) != 1 || own[0] != dir || len(fsn) != 1 || fsn[0] != dir {
 		t.Fatalf("after Stop+SwitchTo watch set = %v, fsnotify = %v, want [%s]", own, fsn, dir)
 	}
+}
+
+func waitForDirty(t *testing.T, ch <-chan string, want string) {
+	t.Helper()
+	timer := time.NewTimer(5 * time.Second)
+	defer timer.Stop()
+	for {
+		select {
+		case got := <-ch:
+			if got == want {
+				return
+			}
+		case <-timer.C:
+			t.Fatalf("timed out waiting for dirty(%q)", want)
+		}
+	}
+}
+
+func TestWatcherRewatchesRecreatedDir(t *testing.T) {
+	root := t.TempDir()
+	sub := filepath.Join(root, "sub")
+	if err := os.Mkdir(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	dirty := make(chan string, 32)
+	w := New(func(dir string) {
+		select {
+		case dirty <- dir:
+		default:
+		}
+	})
+	t.Cleanup(w.Stop)
+	w.Start(sub)
+	if !w.Watching() {
+		t.Skip("fsnotify watcher unavailable on this platform")
+	}
+
+	if err := os.Remove(sub); err != nil {
+		t.Fatal(err)
+	}
+	waitForDirty(t, dirty, root)
+
+	if err := os.Mkdir(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	w.Start(sub)
+
+	count := 0
+	for _, p := range w.WatchList() {
+		if filepath.Clean(p) == sub {
+			count++
+		}
+	}
+	if count != 1 {
+		t.Fatalf("WatchList after re-Start = %v, want %s once", w.WatchList(), sub)
+	}
+
+	if err := os.WriteFile(filepath.Join(sub, "new.txt"), []byte("hello"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	waitForDirty(t, dirty, sub)
 }

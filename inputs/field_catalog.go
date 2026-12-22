@@ -105,3 +105,10 @@ func FieldSpecs(frame func(core.Widget) *TextInput, sync func(core.Widget)) (fie
 	}
 	return fields, features
 }
+
+// textInputVariantPairs is the shared TextInputVariant face set, used by both
+// TextInput and ComboBox (whose trigger is a text field): the one set from
+// FieldVariantPairs, so every field-like widget registers the identical set.
+func textInputVariantPairs() []catalog.EnumVariant {
+	return FieldVariantPairs()
+}

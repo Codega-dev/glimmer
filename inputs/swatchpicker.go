@@ -172,6 +172,7 @@ func (s *SwatchPicker) SetShowNames(v bool) {
 
 // rebuild recreates the tile + header + caption children from the palettes.
 func (s *SwatchPicker) rebuild() {
+	// Terminal: every child is discarded and rebuilt fresh below.
 	s.ClearChildren()
 	s.tiles = nil
 	s.labels = nil

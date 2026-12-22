@@ -1222,12 +1222,36 @@ func (d *OpenFileDialog) rebuildHiddenCheckbox() {
 	}
 }
 
+// resetRow empties row: a kept widget is detached so it can be re-attached
+// (it lives for the dialog's lifetime), while any transient child (a spacer)
+// is removed terminally.
+func resetRow(row interface {
+	Children() []core.Widget
+	DetachChild(core.Widget)
+	RemoveChild(core.Widget)
+}, keep ...core.Widget) {
+	for _, ch := range append([]core.Widget(nil), row.Children()...) {
+		kept := false
+		for _, k := range keep {
+			if k != nil && ch == k {
+				kept = true
+				break
+			}
+		}
+		if kept {
+			row.DetachChild(ch)
+		} else {
+			row.RemoveChild(ch)
+		}
+	}
+}
+
 // refreshChrome rebuilds toolRow / leftPane / filterRow children to enforce
 // the "no dead controls" rule: we hide (remove from tree) any control whose
 // precondition isn't met for the current state.
 func (d *OpenFileDialog) refreshChrome() {
 	// Toolbar.
-	d.toolRow.ClearChildren()
+	resetRow(d.toolRow, d.backBtn, d.fwdBtn, d.upBtn, d.searchInput, d.newFolderBtn)
 	if d.historyIdx > 0 {
 		d.toolRow.AddChild(d.backBtn)
 	}
@@ -1248,7 +1272,7 @@ func (d *OpenFileDialog) refreshChrome() {
 	}
 
 	// Left pane: Places (if any) above the dirTree.
-	d.leftPane.ClearChildren()
+	resetRow(d.leftPane, d.placesList, d.dirTree)
 	if len(d.Places) > 0 {
 		d.placesList.SetMinSize(0, len(d.Places)*d.placesList.RowHeightPx())
 		d.leftPane.AddChild(d.placesList)
@@ -1256,7 +1280,7 @@ func (d *OpenFileDialog) refreshChrome() {
 	d.leftPane.AddChild(d.dirTree)
 
 	// Filter row.
-	d.filterRow.ClearChildren()
+	resetRow(d.filterRow, d.hiddenChk, d.filterCombo)
 	d.filterRow.AddChild(d.hiddenChk)
 	d.filterRow.AddChild(inputs.NewSpacer(d.ID() + ".filterSpacer"))
 	if len(d.Filters) > 0 {

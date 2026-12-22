@@ -203,6 +203,7 @@ func (s *Set) Get(name string, sizePx int) image.Image {
 		}
 	}
 	if img == nil && fallback == nil && pngBytes != nil {
+		// Glimmer's own embedded icon assets: this decode stays direct.
 		if decoded, err := png.Decode(bytes.NewReader(pngBytes)); err == nil && decoded != nil {
 			s.mu.Lock()
 			if cur := s.imgs[name]; cur != nil {

@@ -124,4 +124,68 @@ func init() {
 			},
 		},
 	})
+	registerTabViewVariants()
+}
+
+// tabViewInspectorBase is the field allow-list every TabView variant
+// surfaces: the strip's content fields plus the opted-in style slots.
+// Vertical/IconOnly/NavRail/RailWidth are vertical-mode concerns but stay
+// listed — they are the gateway to the rail shape, not dead weight.
+// Centered is standard-only (ignored outside that branch) and joins the
+// list on the Standard variant alone.
+var tabViewInspectorBase = []string{
+	"Vertical", "IconOnly", "NavRail", "RailWidth",
+	"StripHeight", "Emphasis", "Closable", "ShowAddButton",
+	"StripColor", "IndicatorColor", "SeparatorColor", "Fill", "BorderColor", "BorderWidth",
+}
+
+// registerTabViewBuiltinVariants names the TabView's strip shapes as full
+// built-ins (not bare enum pairs) so each carries the property panel allow-list.
+// Standard alone adds Centered — it is ignored outside the standard
+// branch, where surfacing it would be a dead control. Overflow needs no
+// variant: every shape pans with chevrons whenever its headers exceed the
+// grant, so there is no Scrollable card.
+
+// registerTabViewVariants registers TabView's built-in variants. Called from
+// the init in tabview_catalog.go, right after the base registers — base and
+// variants in one init, so registration never depends on file-name order.
+func registerTabViewVariants() {
+
+	standard := append(append([]string{}, tabViewInspectorBase[:5]...),
+		append([]string{"Centered"}, tabViewInspectorBase[5:]...)...)
+	catalog.RegisterBuiltinVariant(catalog.Variant{
+		Base:            "TabView",
+		Name:            "Standard",
+		Summary:         "Tabs sized to their natural label width (default).",
+		FieldOverrides:  []catalog.FieldOverride{{Field: "Variant", Value: TabVariantStandard}},
+		InspectorFields: standard,
+	})
+	catalog.RegisterBuiltinVariant(catalog.Variant{
+		Base:            "TabView",
+		Name:            "FullWidth",
+		Summary:         "Each tab claims an equal share of the strip width while the labels fit; longer strips pan.",
+		FieldOverrides:  []catalog.FieldOverride{{Field: "Variant", Value: TabVariantFullWidth}},
+		InspectorFields: append([]string{}, tabViewInspectorBase...),
+	})
+	// Stepper is the Stepper.Vertical shape as a TabView: rail down the left
+	// edge with host-drawn state dots + connectors, content filling the right
+	// pane, linear gating off by default (NonLinear false). The variant fixes
+	// what it decides (Vertical, Stepper, NonLinear) and leaves the rail and
+	// content chrome to the instance; IconOnly / NavRail / Emphasis / Centered
+	// / Variant are hidden because the stepper rail ignores them.
+	catalog.RegisterBuiltinVariant(catalog.Variant{
+		Base:    "TabView",
+		Name:    "Stepper",
+		Summary: "Step rail with state dots + connectors; content fills the right pane (linear).",
+		FieldOverrides: []catalog.FieldOverride{
+			{Field: "Vertical", Value: true},
+			{Field: "Stepper", Value: true},
+			{Field: "NonLinear", Value: false},
+		},
+		InspectorFields: []string{
+			"NonLinear", "RailWidth",
+			"StripHeight", "Closable", "ShowAddButton",
+			"StripColor", "Fill", "BorderColor", "BorderWidth",
+		},
+	})
 }

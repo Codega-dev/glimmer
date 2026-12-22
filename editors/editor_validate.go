@@ -68,7 +68,7 @@ func (e *Editor) validateWorker() {
 // Validator against req.Doc, then posts the result. If ctx is cancelled
 // mid-run, the partial result is dropped.
 func (e *Editor) runValidation(ctx context.Context, req validateRequest) {
-	diags := safeRunFlavor(ctx, req.Flavor, req.Doc)
+	diags := safeRunFlavor(ctx, req.Flavor, req.Doc, e.OnValidatorError)
 	if ctx.Err() != nil {
 		return
 	}
@@ -89,12 +89,16 @@ func (e *Editor) runValidation(ctx context.Context, req validateRequest) {
 	}
 }
 
-func safeRunFlavor(ctx context.Context, f Flavor, doc Node) (out []Diagnostic) {
+func safeRunFlavor(ctx context.Context, f Flavor, doc Node, onErr func(name string, recovered any)) (out []Diagnostic) {
 	defer func() {
 		if r := recover(); r != nil {
-			// Swallow panics from buggy flavor validators; the worker
-			// stays alive. Production code might want to log here.
-			_ = r
+			if onErr != nil {
+				name := ""
+				if f != nil {
+					name = f.Name()
+				}
+				onErr(name, r)
+			}
 			out = nil
 		}
 	}()
@@ -125,7 +129,7 @@ func safeRunValidator(ctx context.Context, name string, v Validator, doc Node, o
 func (e *Editor) ValidateNow() {
 	ctx := context.Background()
 	clone := e.Doc.Clone()
-	diags := safeRunFlavor(ctx, e.Flavor, clone)
+	diags := safeRunFlavor(ctx, e.Flavor, clone, e.OnValidatorError)
 	for i, v := range e.Validators {
 		diags = append(diags, safeRunValidator(ctx, fmt.Sprintf("validator#%d", i), v, clone, e.OnValidatorError)...)
 	}

@@ -127,14 +127,7 @@ func (d *PDFDocument) encodeImage(img image.Image) (int, bool) {
 
 // filePDFImage turns an image file into an image object.
 func filePDFImage(data []byte) (*pdfImage, error) {
-	cfg, _, err := image.DecodeConfig(bytes.NewReader(data))
-	if err != nil {
-		return nil, err
-	}
-	if err := checkImageSize(cfg.Width, cfg.Height); err != nil {
-		return nil, err
-	}
-	img, _, err := image.Decode(bytes.NewReader(data))
+	img, err := DecodeImage(data)
 	if err != nil {
 		return nil, err
 	}
