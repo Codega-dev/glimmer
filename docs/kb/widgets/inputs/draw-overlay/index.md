@@ -52,6 +52,23 @@ Published, not callbacks; each `Subscribe…` returns an unsubscribe handle.
 Catalog methods: `SetTool(inputs.OverlayTool)` (Select, Pen, Arrow, Box or
 Erase) and `SelectMark(int)` (0 clears).
 
+## API
+
+- `SetContent(core.Widget)` / `Content()` — the hosted child (nil clears).
+- `SetStrokes([]Stroke)` / `Strokes()` — owner-supplied strokes (copied in, a
+  copy out).
+- `Stroke{Mark int, Tool, Points []Point, Resolved bool}` — `Tool` is
+  `ToolPen` (polyline), `ToolArrow` (tail then tip) or `ToolBox` (two opposite
+  corners).
+- `SetTool(t)` / `Tool()` — `ToolSelect` (default: select marks, draw nothing),
+  `ToolPen`, `ToolArrow`, `ToolBox`, `ToolErase`.
+- `SelectMark(n)` / `SelectedMark()` — 0 means none; an unknown mark clears.
+- `ContentRect()` — the normalised rectangle above; valid after `Layout`.
+- `MarkRect(n) (render.Rect, bool)` — the badge rectangle of mark `n` exactly
+  as painted and hit-tested (clamped inside the content), in `ContentRect()`
+  coordinates; false for mark 0 or an unknown mark. A host placing a note next
+  to a mark uses this instead of computing from `Strokes()` and `ContentRect()`.
+
 ## Keyboard
 
 No keyboard drawing: strokes come from the pointer only. A ReadOnly overlay
@@ -65,6 +82,12 @@ horizontally and flush with the top of the overlay's bounds. (0,0) is the
 content's top-left, (1,1) its bottom-right. Strokes therefore survive a
 resize, and a consumer maps a normalised point to a child's bounds with
 `ContentRect().X + p.X*ContentRect().W` (likewise Y).
+
+A resolved stroke paints muted (`OnSurfaceVariant` at the disabled-content
+opacity); the selected stroke paints last, thicker, with a halo wash. A selected
+box keeps that wash only (its outline is suppressed while selected); pen and
+arrow strokes keep their wash plus a crisp core. The shape role is Soft, and
+stroke widths, badge size and tolerances are multiples of the `Space` grid unit.
 
 ## Interaction (Overlay)
 
