@@ -127,7 +127,7 @@ func TestResolveStyle_ExplicitNotMutated(t *testing.T) {
 }
 
 func TestSetTheme_FiresHooks(t *testing.T) {
-	saved := append([]func(){}, themeChangeHooks...)
+	saved := append([]*themeChangeHook(nil), themeChangeHooks...)
 	defer func() { themeChangeHooks = saved }()
 
 	calls := 0
@@ -143,7 +143,7 @@ func TestSetTheme_FiresHooks(t *testing.T) {
 }
 
 func TestSubscribeThemeChange_CancelStopsFiring(t *testing.T) {
-	saved := append([]func(){}, themeChangeHooks...)
+	saved := append([]*themeChangeHook(nil), themeChangeHooks...)
 	defer func() { themeChangeHooks = saved }()
 
 	calls := 0
@@ -156,7 +156,7 @@ func TestSubscribeThemeChange_CancelStopsFiring(t *testing.T) {
 }
 
 func TestSubscribeThemeChange_CancelFirstLeavesSecondFiring(t *testing.T) {
-	saved := append([]func(){}, themeChangeHooks...)
+	saved := append([]*themeChangeHook(nil), themeChangeHooks...)
 	defer func() { themeChangeHooks = saved }()
 
 	firstCalls, secondCalls := 0, 0
@@ -174,7 +174,7 @@ func TestSubscribeThemeChange_CancelFirstLeavesSecondFiring(t *testing.T) {
 }
 
 func TestSetTheme_CompactsCancelledHooks(t *testing.T) {
-	saved := append([]func(){}, themeChangeHooks...)
+	saved := append([]*themeChangeHook(nil), themeChangeHooks...)
 	defer func() { themeChangeHooks = saved }()
 	themeChangeHooks = nil
 
@@ -184,8 +184,8 @@ func TestSetTheme_CompactsCancelledHooks(t *testing.T) {
 
 	SetTheme(&Theme{})
 	for i, h := range themeChangeHooks {
-		if h == nil {
-			t.Fatalf("themeChangeHooks[%d] is nil after SetTheme; slice should be compacted", i)
+		if h == nil || !h.active {
+			t.Fatalf("themeChangeHooks[%d] is nil or cancelled after SetTheme; slice should be compacted", i)
 		}
 	}
 	if len(themeChangeHooks) != 1 {
