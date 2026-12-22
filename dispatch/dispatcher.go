@@ -1349,29 +1349,70 @@ func ReleaseMouseFor(w core.Widget) {
 // order for the widget tree: interactive controls in layout order, with
 // static text skipped (labels stay click-focusable for selection copy,
 // but tabbing through every caption would stall keyboard navigation).
+//
+// A widget is skipped when it is not visible, when it is not enabled, or
+// when any ancestor up to (but not including) the scope top is not
+// visible: a hidden subtree contributes nothing to the tab order, and a
+// hidden parent hides its descendants. Disabled is NOT inherited — a
+// disabled container leaves its enabled children in the order, because
+// SetEnabled does not propagate to descendants (glimmer does not treat
+// disabled as inherited).
 func collectFocusable(root core.Widget) []core.Widget {
 	var out []core.Widget
-	var walk func(core.Widget)
-	walk = func(w core.Widget) {
+	var walk func(core.Widget, bool)
+	walk = func(w core.Widget, ancestorsVisible bool) {
 		if w == nil {
 			return
 		}
-		if w.Base().Focusable && !w.Base().SkipTabStop {
+		visible := ancestorsVisible && w.Base().IsVisible()
+		if visible && w.Base().Focusable && !w.Base().SkipTabStop && w.Base().IsEnabled() {
 			out = append(out, w)
 		}
 		for _, ch := range w.Children() {
-			walk(ch)
+			walk(ch, visible)
 		}
 	}
-	walk(root)
+	walk(root, true)
 	return out
 }
 
 // tabToNext moves keyboard focus to the next focusable widget in tree order,
 // wrapping from last to first. Called by dispatchKeyboard when Tab is pressed
 // and not consumed by a widget's own OnKeyDown handler.
+// tabScope returns the root of the tree Tab cycles within for a key-down
+// whose page root is root: the tree the focused widget belongs to, found by
+// walking Parent() to its top. When nothing is focused, the topmost shown
+// modal overlay (a dialog always takes focus in Show, so this is the
+// fallback) when one is open, else the page root. A widget whose top is the
+// page root keeps today's root-wide behaviour, which is what a non-modal
+// (non-detached) dialog gets.
+func (d *Dispatcher) tabScope(root core.Widget) core.Widget {
+	if d.focused != nil {
+		top := d.focused
+		for top != nil && top.Parent() != nil {
+			top = top.Parent()
+		}
+		if top != nil && top != root {
+			return top
+		}
+		return root
+	}
+	// Nothing focused: prefer the topmost captured overlay, if any.
+	if c := d.Captured(); c != nil {
+		top := c
+		for top != nil && top.Parent() != nil {
+			top = top.Parent()
+		}
+		if top != nil && top != root {
+			return top
+		}
+	}
+	return root
+}
+
 func (d *Dispatcher) tabToNext(root core.Widget) {
-	focusable := collectFocusable(root)
+	scope := d.tabScope(root)
+	focusable := collectFocusable(scope)
 	if len(focusable) == 0 {
 		return
 	}
@@ -1391,7 +1432,8 @@ func (d *Dispatcher) tabToNext(root core.Widget) {
 // tabToPrev moves keyboard focus to the previous focusable widget in tree
 // order, wrapping from first to last. Called for Shift+Tab.
 func (d *Dispatcher) tabToPrev(root core.Widget) {
-	focusable := collectFocusable(root)
+	scope := d.tabScope(root)
+	focusable := collectFocusable(scope)
 	n := len(focusable)
 	if n == 0 {
 		return

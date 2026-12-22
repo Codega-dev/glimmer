@@ -201,6 +201,28 @@ Tab moves focus to the next `Focusable` widget in tree order, and Shift+Tab to t
 previous, both wrapping around — unless a widget consumes the Tab itself (a
 multi-line editor that wants Tab for indentation).
 
+Tab is **scoped to the tree the focused widget belongs to**: the scope's top is
+found by walking `Parent()` from the focused widget until it is nil. When that top
+is not the page root passed to the key handler (a shown dialog or other detached
+overlay), Tab cycles only the focusable widgets inside that top and never moves
+focus from an open modal dialog to a widget outside it. With nothing focused, the
+scope is the topmost shown modal overlay when one is open, else the page root. A
+non-modal (non-detached) dialog keeps the page-wide behaviour.
+
+Within a scope, a widget is skipped when it is not visible, when it is not
+enabled, or when any ancestor up to the scope top is not visible; a disabled
+container does not by itself remove its enabled children (disabled is not
+inherited). `SkipTabStop` widgets are skipped as before. If the scope has no
+focusable widget, Tab does nothing and focus stays where it is.
+
+**Focus restore:** `Dialog.Show` remembers the widget that had focus before it
+took focus; `Dialog.Close` gives focus back to it when it is still attached to a
+live tree (its parent chain reaches the page root or an open overlay) and visible,
+and otherwise clears focus (`SetFocus(nil)`). Nested dialogs restore in stack
+order (closing the inner one returns focus into the outer one). Closing a dialog
+that is not the current focus owner (focus already moved elsewhere on purpose)
+does not steal focus back.
+
 ## The primary modifier
 
 The platform's primary key is Cmd on macOS and Ctrl everywhere else, decided by
