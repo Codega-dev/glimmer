@@ -422,7 +422,8 @@ func (s *AppShell) syncChrome() {
 			// RemoveChild forwards to the page teardown, which would unmount
 			// the group. A Nav switch only moves it.
 			if sameWidget(s.group.Parent(), s) {
-				s.Base().RemoveChild(s.group)
+				// A Nav switch moves the group; detach it so it stays mounted.
+				s.Base().DetachChild(s.group)
 			}
 			s.drawer.AddChild(s.group)
 		}
@@ -431,7 +432,8 @@ func (s *AppShell) syncChrome() {
 	}
 	if !sameWidget(s.group.Parent(), s) {
 		if sameWidget(s.group.Parent(), s.drawer) {
-			s.drawer.Base().RemoveChild(s.group)
+			// Moving the group back out of the drawer is not a discard.
+			s.drawer.Base().DetachChild(s.group)
 		}
 		s.AddChild(s.group)
 	}

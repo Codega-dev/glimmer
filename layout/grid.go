@@ -59,7 +59,7 @@ type GridLayout struct {
 	cells     []core.Widget // row-major; nil entries are gaps
 	dirty     bool
 	rows      [][]core.Widget
-	container *core.BaseWidget
+	container core.Widget
 }
 
 func NewGridLayout(cols, spacingX, spacingY int) *GridLayout {
@@ -91,9 +91,15 @@ func (g *GridLayout) Columns() int {
 	return g.lastCols
 }
 
-// bindContainer is called by core.BaseWidget.SetLayout so the grid can give cells
-// the right parent for Repaint propagation.
-func (g *GridLayout) bindContainer(c *core.BaseWidget) {
+// BindContainer is called by core.BaseWidget.SetLayout (and re-invoked by
+// SetSelf) so the grid can give cells the right parent for Repaint
+// propagation. The parent passed in is the container's registered self when
+// available, so a container that registers self after SetLayout still ends
+// up parenting its cells to the outer widget. Cells added via Add/AddAt
+// resolve the parent the same way at call time. The method is exported so
+// the unexported containerBinder interface can be satisfied by this type
+// across packages; it is not part of the public layout API.
+func (g *GridLayout) BindContainer(c core.Widget) {
 	g.container = c
 	for _, cell := range g.cells {
 		if cell != nil {
@@ -424,6 +430,7 @@ func (g *GridLayout) Arrange(children []core.Widget, area render.Rect) {
 		y += rowHeights[r] + g.SpacingY
 	}
 }
+
 // gridItem is one placed item of the auto-fit flow: the widget, its start
 // track and its effective span.
 type gridItem struct {

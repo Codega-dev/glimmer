@@ -90,7 +90,8 @@ func (sw *StackedWidget) RemoveChild(w core.Widget) {
 	}
 }
 
-// RemovePage drops the page at idx. theme.Active is clamped to the new range.
+// RemovePage drops the page at idx terminally. theme.Active is clamped to the
+// new range.
 func (sw *StackedWidget) RemovePage(idx int) {
 	if idx < 0 || idx >= len(sw.pages) {
 		return
@@ -99,6 +100,17 @@ func (sw *StackedWidget) RemovePage(idx int) {
 		core.FireUnmount(p)
 		p.SetParent(nil)
 	}
+	sw.DetachPage(idx)
+}
+
+// DetachPage removes the page at idx from the slice without unmounting it,
+// clamping theme.Active the way RemovePage does. The caller re-inserts the
+// same live page elsewhere (a tab move, a dock panel move).
+func (sw *StackedWidget) DetachPage(idx int) core.Widget {
+	if idx < 0 || idx >= len(sw.pages) {
+		return nil
+	}
+	page := sw.pages[idx]
 	sw.pages = append(sw.pages[:idx], sw.pages[idx+1:]...)
 	if sw.Active >= len(sw.pages) {
 		sw.Active = len(sw.pages) - 1
@@ -107,6 +119,7 @@ func (sw *StackedWidget) RemovePage(idx int) {
 		sw.Active = 0
 	}
 	sw.Repaint()
+	return page
 }
 
 // Count returns the number of pages currently registered.

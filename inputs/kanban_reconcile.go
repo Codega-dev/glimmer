@@ -23,8 +23,55 @@ func (kb *Kanban) reconcile() {
 	for _, col := range kb.columns {
 		shownLanes[col.Key] = true
 	}
-	// Lanes whose column is gone: detach their tiles without unmounting them
-	// (a tile may live on in another lane), then remove the lane.
+	// Which cards get a tile, and where: a lane shows its first LaneLimit
+	// cards unless it has been expanded. A filtered-out card gets no tile:
+	// it is in no lane and counts toward no header, but stays in Cards().
+	shown := map[data.Key]bool{}
+	byLane := make(map[data.Key][]KanbanCard, len(kb.columns))
+	targetLane := make(map[data.Key]data.Key)
+	for _, col := range kb.columns {
+		cards := kb.visibleColumnCards(col.Key)
+		byLane[col.Key] = cards
+		for _, c := range kb.shownCards(col.Key, cards) {
+			shown[c.Key] = true
+			targetLane[c.Key] = col.Key
+		}
+	}
+	// Tiles whose card is gone or in no shown lane leave for good.
+	for key, tile := range kb.tileByKey {
+		if shown[key] {
+			continue
+		}
+		if p := tile.Parent(); p != nil {
+			if host, ok := p.(interface{ RemoveChild(core.Widget) }); ok {
+				host.RemoveChild(tile)
+			}
+		}
+		delete(kb.tileByKey, key)
+		delete(kb.tileKeys, tile)
+		delete(kb.tileCards, key)
+	}
+	// A kept tile that moves to another lane is detached before any lane is
+	// removed or rebuilt, so the old lane's SetChildren does not read the
+	// move as a discard and unmount it.
+	for tile, key := range kb.tileKeys {
+		colKey, ok := targetLane[key]
+		if !ok {
+			continue
+		}
+		var dst core.Widget
+		if lane := kb.laneByKey[colKey]; lane != nil {
+			dst = lane.body
+		}
+		if p := tile.Parent(); p != nil && (dst == nil || !sameWidget(p, dst)) {
+			if host, ok := p.(interface{ DetachChild(core.Widget) }); ok {
+				host.DetachChild(tile)
+			}
+		}
+	}
+	// Lanes whose column is gone: their kept tiles have already been
+	// detached (a tile may live on in another lane); any remaining children
+	// are transient and are cleared terminally before the lane is removed.
 	for key, lane := range kb.laneByKey {
 		if shownLanes[key] {
 			continue
@@ -48,32 +95,6 @@ func (kb *Kanban) reconcile() {
 		kb.lanesRow.SetChildren(lanes)
 	}
 
-	// Which cards get a tile, and where: a lane shows its first LaneLimit
-	// cards unless it has been expanded. A filtered-out card gets no tile:
-	// it is in no lane and counts toward no header, but stays in Cards().
-	shown := map[data.Key]bool{}
-	byLane := make(map[data.Key][]KanbanCard, len(kb.columns))
-	for _, col := range kb.columns {
-		cards := kb.visibleColumnCards(col.Key)
-		byLane[col.Key] = cards
-		for _, c := range kb.shownCards(col.Key, cards) {
-			shown[c.Key] = true
-		}
-	}
-	// Tiles whose card is gone or in no shown lane leave for good.
-	for key, tile := range kb.tileByKey {
-		if shown[key] {
-			continue
-		}
-		if p := tile.Parent(); p != nil {
-			if host, ok := p.(interface{ RemoveChild(core.Widget) }); ok {
-				host.RemoveChild(tile)
-			}
-		}
-		delete(kb.tileByKey, key)
-		delete(kb.tileKeys, tile)
-		delete(kb.tileCards, key)
-	}
 	// A drag in progress owns the rows: a source echo that changes tiles
 	// must leave them where they are, so snapshot them per lane before the
 	// bodies are rebuilt and merge them back after.

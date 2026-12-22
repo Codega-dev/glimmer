@@ -281,7 +281,7 @@ func (c *Chat) moveMessage(from, to int) {
 	card := c.cards[from]
 	c.messages = append(c.messages[:from], c.messages[from+1:]...)
 	c.cards = append(c.cards[:from], c.cards[from+1:]...)
-	c.transcript.RemoveChild(card)
+	c.transcript.DetachChild(card)
 	if to < 0 {
 		to = 0
 	}

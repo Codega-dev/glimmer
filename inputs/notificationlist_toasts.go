@@ -295,7 +295,16 @@ func (n *NotificationList) removeHeldToast(key RowKey) bool {
 // the footer, and pushes/pops the overlay registration to match whether there
 // is anything to show while Open. It never paints: DrawOverlay does that.
 func (n *NotificationList) syncToastPresentation() {
-	n.clearStackHost()
+	// Active toast widgets stay mounted when the presentation is rebuilt;
+	// only the transient footer is discarded.
+	n.clearStackHost(func(w core.Widget) bool {
+		for _, slot := range n.toasts.active {
+			if slot.widget != nil && w == core.Widget(slot.widget) {
+				return true
+			}
+		}
+		return false
+	})
 	for _, slot := range n.toasts.active {
 		if slot.widget != nil {
 			n.attachToastHover(slot)

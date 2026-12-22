@@ -53,3 +53,80 @@ func TestPublisher_NoSubscribers(t *testing.T) {
 	var p Publisher[bool]
 	p.Publish(true) // should not panic
 }
+
+func TestPublisherSlotsDoNotGrow(t *testing.T) {
+	var p Publisher[int]
+	var fired []string
+	p.Subscribe(func(int) { fired = append(fired, "a") })
+	p.Subscribe(func(int) { fired = append(fired, "b") })
+
+	for i := 0; i < 10000; i++ {
+		unsub := p.Subscribe(func(int) {})
+		unsub()
+	}
+
+	fired = fired[:0]
+	p.Publish(1)
+	if len(fired) != 2 || fired[0] != "a" || fired[1] != "b" {
+		t.Fatalf("long-lived subscribers fired %v, want [a b]", fired)
+	}
+	if got := len(p.subs); got > 3 {
+		t.Fatalf("publisher holds %d subscriber slots, want at most 3", got)
+	}
+}
+
+func TestPublisherUnsubscribeDuringPublish(t *testing.T) {
+	var p Publisher[int]
+	var fired []string
+	unsubSecond := func() {}
+	p.Subscribe(func(int) {
+		fired = append(fired, "first")
+		unsubSecond()
+	})
+	unsubSecond = p.Subscribe(func(int) { fired = append(fired, "second") })
+	p.Subscribe(func(int) { fired = append(fired, "third") })
+
+	p.Publish(0)
+	want := []string{"first", "third"}
+	if len(fired) != len(want) || fired[0] != want[0] || fired[1] != want[1] {
+		t.Fatalf("Publish fired %v, want %v", fired, want)
+	}
+}
+
+func TestPublisherSubscribeDuringPublishNotCalled(t *testing.T) {
+	var p Publisher[int]
+	var fired []string
+	p.Subscribe(func(int) {
+		fired = append(fired, "first")
+		p.Subscribe(func(int) { fired = append(fired, "added") })
+	})
+
+	p.Publish(0)
+	if len(fired) != 1 || fired[0] != "first" {
+		t.Fatalf("Publish fired %v, want [first]", fired)
+	}
+
+	p.Publish(0)
+	if len(fired) != 3 || fired[1] != "first" || fired[2] != "added" {
+		t.Fatalf("second Publish fired %v, want first then added", fired[1:])
+	}
+}
+
+func TestPublisherDoubleUnsubscribeAfterReuse(t *testing.T) {
+	var p Publisher[int]
+	first := 0
+	unsubFirst := p.Subscribe(func(int) { first++ })
+	unsubFirst()
+
+	second := 0
+	p.Subscribe(func(int) { second++ })
+	unsubFirst()
+
+	p.Publish(1)
+	if first != 0 {
+		t.Fatalf("unsubscribed first subscriber fired %d times", first)
+	}
+	if second != 1 {
+		t.Fatalf("newer subscriber fired %d times, want 1", second)
+	}
+}
