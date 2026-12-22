@@ -80,6 +80,7 @@ type Dispatcher struct {
 	downTargets  [3]core.Widget
 	downPos      [3]render.ScreenPoint
 	downPointer  [3]core.PointerKind
+	mousePresses [3]mousePressRecord
 	lastClicks   [3]clickRecord
 	pointer      touchPointer
 	touchPan     touchPanState
@@ -111,6 +112,21 @@ type Dispatcher struct {
 type clickRecord struct {
 	when time.Time
 	pos  render.ScreenPoint
+}
+
+// mousePressRecord is the mouse press for one button, kept apart from the
+// shared downTargets/downPos/downPointer slots because a touch press is
+// delivered through the left-button slot and would overwrite them while the
+// mouse press is still outstanding. It also remembers whether the press armed
+// a drag, started a resize, or added a mouse capture, so a dropped release can
+// undo only what belongs to the mouse press.
+type mousePressRecord struct {
+	active  bool
+	target  core.Widget
+	pos     render.ScreenPoint
+	capture core.Widget
+	resize  bool
+	drag    bool
 }
 
 func NewDispatcher() *Dispatcher { return &Dispatcher{} }
@@ -568,10 +584,34 @@ func (d *Dispatcher) dispatchMouseMoveKind(root core.Widget, cursor render.Scree
 
 func (d *Dispatcher) dispatchMouseButtons(root core.Widget, pf pointerFrame, mods core.Modifiers, when time.Time) {
 	for _, btn := range []core.MouseButton{core.MouseButtonLeft, core.MouseButtonRight, core.MouseButtonMiddle} {
-		if pf.droppedReleases.IsPressed(btn) {
+		if !pf.droppedReleases.IsPressed(btn) {
+			continue
+		}
+		rec := d.mousePresses[btn]
+		if !rec.active && d.downPointer[btn] == core.PointerMouse {
+			// Defensive fallback for a press that was not tracked separately.
+			rec = mousePressRecord{active: true, target: d.downTargets[btn], pos: d.downPos[btn]}
+		}
+		d.mousePresses[btn] = mousePressRecord{}
+		// Clear the shared press slot only when it still belongs to the mouse
+		// press; a live touch owns the left-button slot and must keep it.
+		if d.downPointer[btn] == core.PointerMouse {
 			d.downTargets[btn] = nil
 			d.downPos[btn] = render.ScreenPoint{}
 			d.downPointer[btn] = core.PointerMouse
+		}
+		if rec.resize && d.resizeLayer != nil && d.resizeLayer.Active() {
+			d.resizeLayer.Finish()
+		}
+		if rec.drag && d.dragLayer != nil && d.dragLayer.Active() {
+			d.dragLayer.Cancel()
+		}
+		d.deliverCancelledMouseUp(root, btn, rec.target, core.PointerMouse, pf.rawMouse, mods, when)
+		if rec.target != nil {
+			d.ReleaseMouseFor(rec.target)
+		}
+		if rec.capture != nil && rec.capture != rec.target {
+			d.ReleaseMouseFor(rec.capture)
 		}
 	}
 	if pf.touchRelease {
@@ -624,6 +664,17 @@ func (d *Dispatcher) handleMouseDownKind(root core.Widget, btn core.MouseButton,
 	d.downTargets[btn] = target
 	d.downPos[btn] = cursor
 	d.downPointer[btn] = pointer
+	if pointer == core.PointerMouse {
+		captureBefore := d.Captured()
+		d.mousePresses[btn] = mousePressRecord{active: true, target: target, pos: cursor}
+		defer func() {
+			if d.mousePresses[btn].active {
+				if after := d.Captured(); after != captureBefore {
+					d.mousePresses[btn].capture = after
+				}
+			}
+		}()
+	}
 	if btn == core.MouseButtonLeft {
 		d.handleFocusOnClick(target)
 		// Runtime resize handle wins over drag-start and user handlers.
@@ -632,10 +683,22 @@ func (d *Dispatcher) handleMouseDownKind(root core.Widget, btn core.MouseButton,
 		// queued as a potential drag-source threshold-cross.
 		ev := &core.MouseEvent{ID: core.NextEventID(), Pos: render.Point(cursor), ScreenPos: render.Point(cursor), Button: btn, Modifiers: mods, Pointer: pointer, When: when}
 		if d.resizeLayer != nil && d.resizeLayer.TryStart(target, ev) {
+			if pointer == core.PointerMouse {
+				d.mousePresses[btn].resize = true
+			} else if d.mousePresses[btn].active {
+				// The touch press now owns the resize.
+				d.mousePresses[btn].resize = false
+			}
 			return
 		}
 		if d.dragLayer != nil {
 			d.dragLayer.OnMouseDown(target, render.Point(cursor))
+			if pointer == core.PointerMouse {
+				d.mousePresses[btn].drag = true
+			} else if d.mousePresses[btn].active {
+				// OnMouseDown reset the drag controller to the touch press.
+				d.mousePresses[btn].drag = false
+			}
 		}
 	}
 	if target == nil {
@@ -661,7 +724,16 @@ func (d *Dispatcher) handleMouseUp(root core.Widget, btn core.MouseButton, curso
 
 func (d *Dispatcher) handleMouseUpKind(root core.Widget, btn core.MouseButton, cursor render.ScreenPoint, mods core.Modifiers, when time.Time, pointer core.PointerKind) {
 	downTarget := d.downTargets[btn]
+	downPos := d.downPos[btn]
 	pressPointer := d.downPointer[btn]
+	if pointer == core.PointerMouse {
+		if rec := d.mousePresses[btn]; rec.active {
+			downTarget = rec.target
+			downPos = rec.pos
+			pressPointer = core.PointerMouse
+			d.mousePresses[btn] = mousePressRecord{}
+		}
+	}
 	d.downTargets[btn] = nil
 	d.downPointer[btn] = core.PointerMouse
 
@@ -739,7 +811,7 @@ func (d *Dispatcher) handleMouseUpKind(root core.Widget, btn core.MouseButton, c
 	// just below. See clickPairs for what qualifies as "in place". downPos is
 	// only meaningful while the button is held, which downTarget != nil
 	// already guarantees.
-	if downTarget == nil || !clickPairs(downTarget, d.downPos[btn], cursor) {
+	if downTarget == nil || !clickPairs(downTarget, downPos, cursor) {
 		return
 	}
 	// Right-click on the same target: synthesize OnContextMenu in addition
