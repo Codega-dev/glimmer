@@ -21,6 +21,14 @@ func TestShortSweepsRunASubset(t *testing.T) {
 			t.Fatalf("seed %d outside [0, 200)", s)
 		}
 	}
+	for _, c := range []struct {
+		first, last int64
+		want        int
+	}{{0, 1500, 375}, {0, 150, 38}, {0, 20, 5}} {
+		if got := len(sweepSeeds(c.first, c.last)); got != c.want {
+			t.Fatalf("len(sweepSeeds(%d, %d)) = %d, want %d", c.first, c.last, got, c.want)
+		}
+	}
 	small := sweepSeeds(0, 3)
 	if len(small) != 3 || small[0] != 0 || small[1] != 1 || small[2] != 2 {
 		t.Fatalf("sweepSeeds(0, 3) = %v, want [0 1 2]", small)

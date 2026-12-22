@@ -687,7 +687,7 @@ func seqRandom(r *rand.Rand, parts, items, depth int) *diagram.Sequence {
 // TestSeqLayout_Random holds generated diagrams to the same invariants.
 func TestSeqLayout_Random(t *testing.T) {
 	t.Parallel()
-	for seed := int64(0); seed < 1500; seed++ {
+	for _, seed := range sweepSeeds(0, 1500) {
 		r := rand.New(rand.NewSource(seed))
 		s := seqRandom(r, 1+r.Intn(8), r.Intn(30), 6)
 		o := seqGrid()
@@ -697,7 +697,7 @@ func TestSeqLayout_Random(t *testing.T) {
 			t.Fatalf("seed %d", seed)
 		}
 	}
-	for seed := int64(0); seed < 20; seed++ {
+	for _, seed := range sweepSeeds(0, 20) {
 		r := rand.New(rand.NewSource(seed))
 		s := seqRandom(r, 60, 120, 4)
 		checkSeqLayout(t, s, layoutSequence(s, seqGrid()), seqGrid().Space)

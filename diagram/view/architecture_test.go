@@ -116,7 +116,7 @@ func TestArchitectureView_GroupsHoldTheirMembers(t *testing.T) {
 			check(n, d)
 		}
 	}
-	for seed := range int64(150) {
+	for _, seed := range sweepSeeds(0, 150) {
 		rng := rand.New(rand.NewSource(seed))
 		check(fmt.Sprintf("seed %d", seed), mermaid.Parse(archRandom(rng, 3+rng.Intn(14), rng.Intn(16))))
 	}
