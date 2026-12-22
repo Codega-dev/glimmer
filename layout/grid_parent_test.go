@@ -20,12 +20,47 @@ func newGridParentContainer(id string) *gridParentContainer {
 	return c
 }
 
+func assertGridCellParents(t *testing.T, c *gridParentContainer, cells []core.Widget) {
+	t.Helper()
+	for _, cell := range cells {
+		p := cell.Parent()
+		if p != core.Widget(c) {
+			t.Errorf("%s: Parent() = %v (%T), want container %v", cell.(*core.BaseWidget).ID(), p, p, c)
+			continue
+		}
+		if _, ok := p.(*gridParentContainer); !ok {
+			t.Errorf("%s: Parent() is not *gridParentContainer (only its Base())", cell.(*core.BaseWidget).ID())
+		}
+	}
+}
+
 // TestGridCellParentIsContainerWidget guards the Epic 1113.5 fix: a grid cell's
 // Parent() must be the container widget itself (the value AddChild would
 // install), not the embedded *BaseWidget. Covers cells added before and after
-// SetLayout, via both Add and AddAt, and a container whose self is registered
-// after SetLayout.
+// SetLayout, via both Add and AddAt, and containers whose self is registered
+// either before or after SetLayout.
 func TestGridCellParentIsContainerWidget(t *testing.T) {
+	// Container whose self is registered BEFORE SetLayout, as New* constructors
+	// do. This case fails if SetLayout passes the embedded *BaseWidget: no
+	// later SetSelf re-bind can mask it.
+	early := newGridParentContainer("early")
+	eg := NewGridLayout(2, 0, 0)
+	earlyBeforeAdd := core.NewBaseWidget("earlyBeforeAdd")
+	earlyBeforeAt := core.NewBaseWidget("earlyBeforeAt")
+	eg.Add(earlyBeforeAdd)
+	eg.AddAt(0, 1, earlyBeforeAt)
+
+	early.SetLayout(eg)
+
+	earlyAfterAdd := core.NewBaseWidget("earlyAfterAdd")
+	earlyAfterAt := core.NewBaseWidget("earlyAfterAt")
+	eg.Add(earlyAfterAdd)
+	eg.AddAt(1, 0, earlyAfterAt)
+
+	assertGridCellParents(t, early, []core.Widget{
+		earlyBeforeAdd, earlyBeforeAt, earlyAfterAdd, earlyAfterAt,
+	})
+
 	// Container whose self is registered AFTER SetLayout, to make registration
 	// order irrelevant.
 	c := &gridParentContainer{BaseWidget: core.NewBaseWidget("c")}
@@ -46,20 +81,13 @@ func TestGridCellParentIsContainerWidget(t *testing.T) {
 	g.Add(afterAdd)
 	g.AddAt(1, 0, afterAt)
 
-	cells := []*core.BaseWidget{beforeAdd, beforeAt, afterAdd, afterAt}
-	for _, cell := range cells {
-		p := cell.Parent()
-		if p != core.Widget(c) {
-			t.Errorf("%s: Parent() = %v (%T), want container %v", cell.ID(), p, p, c)
-			continue
-		}
-		if _, ok := p.(*gridParentContainer); !ok {
-			t.Errorf("%s: Parent() is not *gridParentContainer (only its Base())", cell.ID())
-		}
-	}
+	assertGridCellParents(t, c, []core.Widget{beforeAdd, beforeAt, afterAdd, afterAt})
 
 	// Repaint on a cell must mark the container.
 	core.ClearSubtreeRepaint(c)
+	if c.Base().NeedsRepaint() {
+		t.Fatalf("container still needs repaint after ClearSubtreeRepaint")
+	}
 	beforeAdd.Repaint()
 	if !c.Base().NeedsRepaint() {
 		t.Errorf("Repaint on a cell did not mark the container")
