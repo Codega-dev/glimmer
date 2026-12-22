@@ -81,6 +81,13 @@ This knowledge base is organized in three tiers. If you're new, read them in ord
   source map that makes writing lossless, and the codec contract.
 - **[Navigation](navigation.md)** — every widget's URL: the grammar, the
   router, the `Revealer` walk, and browser history.
+- **[Hosting a window](mainwindow.md)** — the `mainwindow` package: creating a
+  window, `NewGame`, the per-frame update and layout calls, closing and
+  unmounting the root, and the web build.
+- **[Prompts](prompts.md)** — the `prompts` package: `Confirm`, its result and
+  ids.
+- **[Catalog snapshot](catalogsnapshot.md)** — the `catalogsnapshot` package:
+  what it is, who reads it, and how it is regenerated.
 - **[Testing & conformance](testing-and-conformance.md)** — the test layers and the
   conformance gate; every gate is a named rule in the [rule index](conformance/rules.md),
   and the [scan engine](conformance/engine.md) walks the tree for rules.
