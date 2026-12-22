@@ -383,8 +383,18 @@ func (b *BaseWidget) ClearChildren() {
 }
 
 // SetChildren replaces the children slice wholesale. Used by tests and by
-// container widgets that fully manage their child set.
+// container widgets that fully manage their child set. Every child of the old
+// slice that is not present in children (by identity) is unmounted and
+// detached; a child present in both slices is left untouched (attached, never
+// unmounted). Nil entries in children are skipped.
 func (b *BaseWidget) SetChildren(children []Widget) {
+	for _, old := range b.children {
+		if old == nil || containsWidget(children, old) {
+			continue
+		}
+		FireUnmount(old)
+		old.SetParent(nil)
+	}
 	b.children = children
 	parent := b.parentSelf()
 	for _, c := range children {
@@ -394,6 +404,15 @@ func (b *BaseWidget) SetChildren(children []Widget) {
 		}
 	}
 	b.Repaint()
+}
+
+func containsWidget(list []Widget, w Widget) bool {
+	for _, c := range list {
+		if c == w {
+			return true
+		}
+	}
+	return false
 }
 
 func (b *BaseWidget) Children() []Widget {
