@@ -275,7 +275,6 @@ func newWheelInput() *dispatch.ScriptInput {
 	return si
 }
 
-
 func TestOverlayHit_ShownDialogPushOrder(t *testing.T) {
 	d, root, cleanup := setupOverlayEnv(t)
 	defer cleanup()

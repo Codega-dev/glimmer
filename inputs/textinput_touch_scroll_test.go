@@ -54,7 +54,6 @@ func textInputRowHeight() int {
 	return 16
 }
 
-
 func TestMultilineTextInputSwipeScrolls(t *testing.T) {
 	applyDefaultTheme(t)
 	ti := NewTextInput("ti")

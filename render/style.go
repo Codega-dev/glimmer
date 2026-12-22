@@ -202,11 +202,11 @@ type StylePaintKey struct {
 	// HasGradient is false). Stored as a string because render.Gradient now
 	// carries a slice (Stops) and is therefore not comparable, while
 	// StylePaintKey must stay usable as a map key by chrome caches.
-	Gradient                 string
-	Image                    image.Image
-	Fit                      BackgroundFit
-	BorderWidth              int
-	TL, TR, BL, BR           int
+	Gradient       string
+	Image          image.Image
+	Fit            BackgroundFit
+	BorderWidth    int
+	TL, TR, BL, BR int
 }
 
 // PaintKey returns s's StylePaintKey; a nil style yields the zero key, which
