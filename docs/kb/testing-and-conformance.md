@@ -612,7 +612,7 @@ lives in `docs/kb`, and CLAUDE.md only points at `docs/kb/index.md`.
 
 ### Source hygiene gates
 
-Rules: `formatted with gofmt`, `constructors are New`.
+Rules: `formatted with gofmt`, `constructors are New`, `no reflection in the framework`.
 
 The source hygiene gates share `trackedGoFiles` in
 `tracked_go_files_test.go`, which walks the repository tree once per test
@@ -628,6 +628,12 @@ binary and parses every tracked `.go` file with comments. They run under
   location (`inputs/<widget>_mut_<op>.go`). `TestNoMakeConstructorsFixtures`
   feeds clean constructors, tests, methods, review mutants and a violating
   `Make*` function.
+- **`no reflection in the framework`** — `TestNoReflectInFramework` forbids
+  non-test files from importing `reflect`, except the exact allow-list
+  `cmd/genfieldcodec` (a build-time generator). An allow-list entry whose
+  directory no longer imports `reflect` fails until removed.
+  `TestNoReflectInFrameworkFixtures` covers framework imports, test files,
+  allow-listed generators, string mentions and stale entries.
 
 ### Headless renders need a theme
 

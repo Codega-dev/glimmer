@@ -8,6 +8,8 @@ import (
 	"go/parser"
 	"go/token"
 	"path"
+	"sort"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -121,6 +123,95 @@ func MakeAlsoBad() {}
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("reported %v, want %v", got, want)
+	}
+}
+
+// reflectAllowlist names the non-test package directories that may import
+// reflect, with the reason. It is exact: an entry whose directory no longer
+// imports reflect fails until removed.
+var reflectAllowlist = map[string]string{
+	"cmd/genfieldcodec": "build-time generator that writes reflection-free field codecs; it introspects struct types at generation time",
+}
+
+// TestNoReflectInFramework forbids non-test framework files from importing
+// reflect, except the exact allow-list.
+func TestNoReflectInFramework(t *testing.T) {
+	files := trackedGoFiles(t)
+	if len(files) == 0 {
+		t.Fatal("loaded no Go files from the repository tree")
+	}
+	if bad := reflectOffenders(files, reflectAllowlist); len(bad) > 0 {
+		t.Errorf("framework non-test files must not import reflect:\n  %s", strings.Join(bad, "\n  "))
+	}
+}
+
+// reflectOffenders returns non-test files outside the allow-list that import
+// reflect, plus stale allow-list entries that no longer do.
+func reflectOffenders(files []trackedGoFile, allowlist map[string]string) []string {
+	used := map[string]bool{}
+	var bad []string
+	for _, f := range files {
+		if f.IsTest {
+			continue
+		}
+		dir := path.Dir(f.Path)
+		for _, imp := range f.AST.Imports {
+			p, err := strconv.Unquote(imp.Path.Value)
+			if err != nil || p != "reflect" {
+				continue
+			}
+			if _, ok := allowlist[dir]; ok {
+				used[dir] = true
+				continue
+			}
+			line := f.Fset.Position(imp.Pos()).Line
+			bad = append(bad, fmt.Sprintf("%s:%d imports reflect", f.Path, line))
+		}
+	}
+	var stale []string
+	for dir := range allowlist {
+		if !used[dir] {
+			stale = append(stale, dir)
+		}
+	}
+	sort.Strings(stale)
+	for _, dir := range stale {
+		bad = append(bad, fmt.Sprintf("stale reflect allowlist entry %q (%s): it no longer imports reflect, remove it", dir, allowlist[dir]))
+	}
+	return bad
+}
+
+// TestNoReflectInFrameworkFixtures feeds reflectOffenders in-memory sources:
+// an import in a framework file is reported, while test files, allow-listed
+// generators, string mentions and a used allow-list entry pass. A stale
+// allow-list entry is reported.
+func TestNoReflectInFrameworkFixtures(t *testing.T) {
+	allow := map[string]string{"cmd/gen": "fixture generator"}
+	clean := []trackedGoFile{
+		fixtureGoFile(t, "widgets/clean.go", "package widgets\n\nimport \"fmt\"\n\nvar _ = fmt.Sprint\n"),
+		fixtureGoFile(t, "widgets/string_only.go", "package widgets\n\nvar kind = \"reflect\"\n"),
+		fixtureGoFile(t, "widgets/clean_test.go", "package widgets\n\nimport \"reflect\"\n\nvar _ = reflect.TypeOf\n"),
+		fixtureGoFile(t, "cmd/gen/main.go", "package main\n\nimport \"reflect\"\n\nvar _ = reflect.TypeOf\n"),
+	}
+	if bad := reflectOffenders(clean, allow); len(bad) != 0 {
+		t.Fatalf("clean fixtures reported: %v", bad)
+	}
+
+	bad := []trackedGoFile{
+		fixtureGoFile(t, "weights/bad.go", "package weights\n\nimport \"reflect\"\n\nvar _ = reflect.TypeOf\n"),
+		fixtureGoFile(t, "cmd/gen/main.go", "package main\n\nimport \"reflect\"\n\nvar _ = reflect.TypeOf\n"),
+	}
+	got := reflectOffenders(bad, allow)
+	if len(got) != 1 || !strings.Contains(got[0], "weights/bad.go:3 imports reflect") {
+		t.Fatalf("bad fixture reported %v, want weights/bad.go:3 imports reflect", got)
+	}
+
+	stale := []trackedGoFile{
+		fixtureGoFile(t, "cmd/gen/main.go", "package main\n"),
+	}
+	got = reflectOffenders(stale, allow)
+	if len(got) != 1 || !strings.Contains(got[0], "stale reflect allowlist entry \"cmd/gen\"") {
+		t.Fatalf("stale allow-list fixture reported %v, want stale cmd/gen", got)
 	}
 }
 
