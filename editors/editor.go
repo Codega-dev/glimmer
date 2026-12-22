@@ -153,10 +153,11 @@ type Editor struct {
 	stopValidate     chan struct{}
 	validatorsClosed bool
 
-	// OnValidatorError is invoked when a Validator panics; name identifies
-	// which validator (its position in Validators) and recovered is the
-	// value passed to recover(). nil means panics are discarded, matching
-	// the OnGoToDefinition convention. Debounced validation runs this from
+	// OnValidatorError is invoked when a Validator or a Flavor's Validate
+	// panics; name identifies the validator (its position in Validators) or
+	// the flavor (its Name()) and recovered is the value passed to
+	// recover(). nil means panics are discarded, matching the
+	// OnGoToDefinition convention. Debounced validation runs this from
 	// the validator worker goroutine, not the UI thread; ValidateNow runs
 	// it inline on whichever goroutine called ValidateNow.
 	OnValidatorError func(name string, recovered any)
