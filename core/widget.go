@@ -365,11 +365,19 @@ func (b *BaseWidget) DropCachedSelf() {
 	b.cacheH = 0
 }
 
-// ClearChildren removes every child without notifying them (no SetParent(nil)
-// pass). Use when rebuilding the children slice from scratch — call
-// AddChild/InsertChild for each new entry afterwards. Marks the widget for
-// repaint.
+// ClearChildren removes every child permanently: each child gets FireUnmount
+// and its parent link is cut, in child order, before the children slice is
+// emptied. It is terminal — a cleared child is not coming back; use
+// DetachChildren when the caller will re-attach the same widgets. Marks the
+// widget for repaint.
 func (b *BaseWidget) ClearChildren() {
+	for _, c := range b.children {
+		if c == nil {
+			continue
+		}
+		FireUnmount(c)
+		c.SetParent(nil)
+	}
 	b.children = b.children[:0]
 	b.Repaint()
 }
