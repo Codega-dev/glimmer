@@ -31,7 +31,10 @@ import (
 // Auto-fit mode: columns = max(1, (innerW + SpacingX) / (MinColumn + SpacingX))
 // with innerW the width after padding; the tracks are equal and fill innerW
 // exactly (leftover pixels go one each to the first tracks); trailing empty
-// tracks of a short row stay empty. Each item spans core.SizeHints.Span
+// tracks of a short row stay empty. Measure reports the granted width when the
+// constraint is bounded and the widest item when it is not, so the tracks it
+// computed — and the height it summed — are the ones Arrange lays out at. Each
+// item spans core.SizeHints.Span
 // columns (0 is one, core.SpanFull the whole row, more than the column count
 // clamps to it) and flows row-major; an item that does not fit the rest of the
 // row starts the next. An item is measured at its spanned width, every item in
@@ -47,6 +50,14 @@ import (
 // **invariant:** auto-fit mode: MinColumn > 0; Columns() equals the column
 // count the last Measure or Arrange used; the tracks fill the inner width
 // exactly; every item lies inside the area on the cross axis.
+//
+// **invariant (both modes):** Measure, MinSize and Arrange agree on one
+// spacing rule — every column slot and every row slot keeps its gutter/gap
+// (Cols-1 gutters, rows-1 row gaps) whether or not the cell at that position is
+// populated — and one rule for hidden cells: SetVisible(false) contributes zero
+// size to Measure and MinSize, but the column and row it occupied keep their
+// slot, so the grid's reported width is the width Arrange can actually place
+// every visible cell at.
 type GridLayout struct {
 	core.BaseLayout
 	Cols int
@@ -208,6 +219,15 @@ func (g *GridLayout) rebuildIfNeeded() {
 	g.rows = g.rowsOf(g.cells)
 }
 
+// Measure reports the grid's natural size in fixed mode: the column widths are
+// the per-column maxima of the cells' measured widths and the row heights the
+// per-row maxima of their measured heights, and spacing is added for EVERY slot
+// — Cols-1 gutters and rows-1 row gaps — exactly as Arrange reserves them.
+//
+// **invariant:** a cell that is not laid out (a nil gap in the row-major cells
+// list) contributes zero size, but the column and row it occupied keep their
+// slot, so its gutter and gap stay in the total: Measure never reports less
+// width or height than Arrange needs to place the populated cells.
 func (g *GridLayout) Measure(children []core.Widget, c render.Constraints) render.Size {
 	if g.MinColumn > 0 {
 		return g.autoMeasure(children, c)
@@ -222,7 +242,7 @@ func (g *GridLayout) Measure(children []core.Widget, c render.Constraints) rende
 
 	colWidths := make([]int, g.Cols)
 	totalH := 0
-	for r, row := range rows {
+	for _, row := range rows {
 		var rowH int
 		for c, child := range row {
 			if child == nil {
@@ -237,29 +257,20 @@ func (g *GridLayout) Measure(children []core.Widget, c render.Constraints) rende
 			}
 		}
 		totalH += rowH
-		if r != len(rows)-1 {
-			totalH += g.SpacingY
-		}
 	}
-	totalW := 0
-	nonEmptyCols := 0
+	totalH += g.SpacingY * (len(rows) - 1)
+	totalW := g.SpacingX * (g.Cols - 1)
 	for _, w := range colWidths {
-		if w > 0 {
-			totalW += w
-			nonEmptyCols++
-		}
-	}
-	if nonEmptyCols > 1 {
-		totalW += g.SpacingX * (nonEmptyCols - 1)
+		totalW += w
 	}
 	return render.Size{W: totalW + pad.Left + pad.Right, H: totalH + pad.Top + pad.Bottom}
 }
 
-// MinSize aggregates cell minimums the same way Arrange aggregates natural
-// sizes: a column's floor is the widest Min.W among its cells, a row's floor is
-// the tallest Min.H among its. Both spacing totals count every slot (Cols-1
-// gutters, rows-1 gaps) because Arrange reserves them whether or not the cell
-// at that position is populated.
+// MinSize aggregates cell minimums the same way Measure aggregates natural
+// sizes and Arrange reserves slots: a column's floor is the widest Min.W among
+// its cells, a row's floor is the tallest Min.H among its, and both spacing
+// totals count every slot (Cols-1 gutters, rows-1 gaps) whether or not the cell
+// at that position is populated — so MinSize never exceeds Measure.
 func (g *GridLayout) MinSize(children []core.Widget) render.Size {
 	if g.MinColumn > 0 {
 		return g.autoMinSize(children)
@@ -295,6 +306,11 @@ func (g *GridLayout) MinSize(children []core.Widget) render.Size {
 	return render.Size{W: totalW + pad.Left + pad.Right, H: totalH + pad.Top + pad.Bottom}
 }
 
+// Arrange lays out a fixed-mode grid: it reserves a gutter for every column
+// slot and a gap for every row (colSpacingTotal / rowSpacingTotal), so a
+// sparse row whose missing cell sits between populated columns still leaves
+// that gutter and keeps the remaining cells aligned to the same x positions as
+// the other rows — the rule Measure and MinSize follow.
 func (g *GridLayout) Arrange(children []core.Widget, area render.Rect) {
 	if g.MinColumn > 0 {
 		g.autoArrange(children, area)
@@ -382,10 +398,8 @@ func (g *GridLayout) Arrange(children []core.Widget, area render.Rect) {
 		shrinkProportional(rowHeights, rowSlots, -leftoverV)
 	}
 
-	// Column-axis (horizontal) distribution — counts every column slot in
-	// the spacing total so a sparse row whose missing cell sits between
-	// populated columns still leaves the inter-column gutter, keeping the
-	// remaining cells aligned to the same x positions as other rows.
+	// Column-axis (horizontal) distribution — the spacing total above already
+	// counts every column slot; see the doc comment.
 	colSpacingTotal := g.SpacingX * (g.Cols - 1)
 	naturalWSum := 0
 	stretchHSum := 0
@@ -424,6 +438,7 @@ func (g *GridLayout) Arrange(children []core.Widget, area render.Rect) {
 		y += rowHeights[r] + g.SpacingY
 	}
 }
+
 // gridItem is one placed item of the auto-fit flow: the widget, its start
 // track and its effective span.
 type gridItem struct {
@@ -432,16 +447,18 @@ type gridItem struct {
 	span  int
 }
 
-// autoItems returns the non-nil cells then the children, the flow order.
+// autoItems returns the visible cells then the visible children, the flow
+// order: a hidden cell (SetVisible(false)) contributes no size and takes no
+// track, exactly as in fixed mode.
 func (g *GridLayout) autoItems(children []core.Widget) []core.Widget {
 	out := make([]core.Widget, 0, len(g.cells)+len(children))
 	for _, c := range g.cells {
-		if c != nil {
+		if c != nil && c.Base().IsVisible() {
 			out = append(out, c)
 		}
 	}
 	for _, c := range children {
-		if c != nil {
+		if c != nil && c.Base().IsVisible() {
 			out = append(out, c)
 		}
 	}
