@@ -602,8 +602,19 @@ func (tt *Tree) rowHeightsStale() bool {
 
 // rowAtBodyY returns the visible row index whose vertical span contains
 // the body-local Y offset (relative to bodyTop()), or -1 when y is
-// outside the body. Walks the rowYs cache so it works whether row
-// heights are uniform or auto.
+// outside the body. Binary-searches the rowYs cache so the per-pointer-event
+// cost is O(log rows) whether row heights are uniform or auto: mouse move,
+// drag hover and click all route through here, and a flat table with tens of
+// thousands of rows must not pay a full scan on every event.
+//
+// The search finds the first row whose BOTTOM is past y. Since rowYs is
+// non-decreasing, that row's top is at or below y (the minimality of the
+// search, plus the drop-gap branch below for row 0), so it is exactly the
+// row the linear scan returns. A zero-height row can never be the result —
+// its bottom equals its top, so the predicate is false for it — the row
+// that actually contains y (the last of a run sharing its top with end > y)
+// is what comes back. y at or past the cache's end finds no row and reads
+// as -1.
 func (tt *Tree) rowAtBodyY(y int) int {
 	if y < 0 {
 		return -1
@@ -615,12 +626,14 @@ func (tt *Tree) rowAtBodyY(y int) int {
 	if len(tt.visible) > 0 && y < tt.rowYs[0] {
 		return 0
 	}
-	for i := range tt.visible {
-		if y >= tt.rowYs[i] && y < tt.rowYs[i+1] {
-			return i
-		}
+	// First row whose bottom (rowYs[i+1]) is past y. The predicate is
+	// monotone in i, so sort.Search applies; a result of len(visible)
+	// means y is at or past the end and no row contains it.
+	i := sort.Search(len(tt.visible), func(i int) bool { return tt.rowYs[i+1] > y })
+	if i >= len(tt.visible) {
+		return -1
 	}
-	return -1
+	return i
 }
 
 // visibleRowRange returns the half-open [first, last) row interval that
