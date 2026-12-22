@@ -88,6 +88,15 @@ bound whether or not its action would run now, and `HandleKey(ev, from)` runs
 the bound action with no arguments when it resolves from `from` and has no
 required parameter, reporting whether it did.
 
+A key-run action that fails is not dropped: `HandleKey` still reports the key
+handled (true), and the error is published once as a `Failure` (`ID string`,
+`Err error`) to every `SubscribeFailed(fn)` subscriber. `SubscribeFailed`
+returns an unsubscribe func, and a nil `fn` returns a no-op func. Failures are
+published on the UI goroutine, exactly once per failed key-run action;
+`Run` does not publish them, because its callers already receive the error.
+This is a `core.Publisher` broadcast point like `SubscribeChanged`, not a
+stored callback field.
+
 ## Display
 
 `Chord.String()` is `core.ChordText(c.Key, c.Mods)`, so a chord reads the way
@@ -141,5 +150,6 @@ application-wide actions from menus and palettes opened inside it.
 ## See also
 
 - [Signals and pub/sub](signals-and-pubsub.md) — typed broadcast points;
-  actions use `SubscribeChanged`, not stored callback fields.
+  actions use `SubscribeChanged` and `SubscribeFailed`, not stored callback
+  fields.
 - [Architecture](architecture.md) — where the action registry sits.

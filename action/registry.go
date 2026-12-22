@@ -13,6 +13,17 @@ import (
 // walking up the parent chain. This is how a host forwards unknown ids.
 type FallbackFunc func(ctx context.Context, id string, args Args) (Result, bool, error)
 
+// Failure reports one action the registry ran itself from a key chord whose
+// handler (or fallback) returned an error. ID is the action id and Err is the
+// error the run returned.
+//
+// **invariant:** published exactly once per failed key-run action, on the UI
+// goroutine, through SubscribeFailed.
+type Failure struct {
+	ID  string
+	Err error
+}
+
 // Registry maps action ids to scoped handlers. An application owns one via
 // New; there is no package-level registry.
 //
@@ -36,6 +47,7 @@ type Registry struct {
 	chordToID  map[Chord]string
 	idToChord  map[string]Chord
 	changed    core.Publisher[struct{}]
+	failed     core.Publisher[Failure]
 }
 
 type fallbackEntry struct {
@@ -352,6 +364,19 @@ func (r *Registry) SubscribeChanged(fn func()) func() {
 		return func() {}
 	}
 	return r.changed.Subscribe(func(struct{}) { fn() })
+}
+
+// SubscribeFailed fires fn when an action the registry ran itself from a key
+// chord (HandleKey) fails: the handler or fallback returned a non-nil error.
+// It returns a handle that unsubscribes; a nil fn returns a no-op handle.
+//
+// **invariant:** fn fires exactly once per failed key-run action, on the UI
+// goroutine.
+func (r *Registry) SubscribeFailed(fn func(Failure)) func() {
+	if fn == nil {
+		return func() {}
+	}
+	return r.failed.Subscribe(fn)
 }
 
 // notify publishes one change event.
