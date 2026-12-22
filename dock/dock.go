@@ -321,6 +321,11 @@ func (a *DockArea) ClosePanel(panel *DockPanel) {
 		return
 	}
 	host.removePanel(panel)
+	// Closing discards the panel: its content is unmounted terminally.
+	if panel.Content != nil {
+		core.FireUnmount(panel.Content)
+		panel.Content.SetParent(nil)
+	}
 	delete(a.panels, panel.ID)
 	panel.host = nil
 	a.collapseIfEmpty(host)
