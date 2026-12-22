@@ -219,6 +219,14 @@ var gateRules = []gateRule{
 		Page:     "../testing-and-conformance.md#claudemd-gate",
 		Backlog:  func() int { return 0 },
 	},
+	{
+		Name:     "formatted with gofmt",
+		Severity: "Blocking",
+		Scope:    []string{"glimmer/..."},
+		Tests:    []string{"TestGofmtClean", "TestGofmtCleanFixtures"},
+		Page:     "../testing-and-conformance.md#source-hygiene-gates",
+		Backlog:  func() int { return 0 },
+	},
 }
 
 func TestGateRulesIndex(t *testing.T) {

@@ -610,6 +610,20 @@ item, or has more than one `# ` or more than one `## ` heading. The reason: a
 model reads CLAUDE.md first, so a rule written there forks the kb. Every rule
 lives in `docs/kb`, and CLAUDE.md only points at `docs/kb/index.md`.
 
+### Source hygiene gates
+
+Rules: `formatted with gofmt`.
+
+The source hygiene gates share `trackedGoFiles` in
+`tracked_go_files_test.go`, which walks the repository tree once per test
+binary and parses every tracked `.go` file with comments. They run under
+`-short`.
+
+- **`formatted with gofmt`** — `TestGofmtClean` requires every tracked Go
+  file, tests and generated output included, to equal `go/format.Source` of
+  itself. `TestGofmtCleanFixtures` runs the check over clean and dirty
+  in-memory sources. A failure lists the files and says to run `gofmt -w`.
+
 ### Headless renders need a theme
 
 With no theme installed every token is zero, so a render succeeds and returns
