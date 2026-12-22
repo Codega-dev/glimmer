@@ -121,6 +121,56 @@ func (d *ImageDialog) wire() {
 	d.folder.SubscribeChanged(func(inputs.ComboChangeEvent) { d.refresh() })
 }
 
+// SetAltText writes the alt text field. It is the catalog field AltText's
+// save access (catalog-save-access): the spec's Set goes through this method,
+// so a designer's edit and a saved page's agree.
+func (d *ImageDialog) SetAltText(s string) { d.alt.SetText(s) }
+
+// SetFileName writes the file name field, as SetAltText does for alt text.
+func (d *ImageDialog) SetFileName(s string) { d.name.SetText(s) }
+
+// SetLocation writes the location field's value: the address prefix the file
+// name is joined onto. A value no offered folder carries selects none, the
+// combo's own rule for an off-list value: the field reads back empty until
+// fillFolders offers the prefix.
+func (d *ImageDialog) SetLocation(s string) { d.folder.SetValue(s) }
+
+// SetWidthPx writes the width field from a pixel count: 0 clears it, so an
+// unset width leaves the image's title alone rather than writing width=0.
+func (d *ImageDialog) SetWidthPx(n int) { d.width.SetText(imageDialogWidthText(n)) }
+
+// AltText, FileName, Location and WidthPx read the fields back through the
+// same accessors the catalog specs use, so a saved page and a designer's
+// edit report one value.
+func (d *ImageDialog) AltText() string  { return d.alt.Text() }
+func (d *ImageDialog) FileName() string { return d.name.Text() }
+func (d *ImageDialog) Location() string { return d.folder.Value() }
+func (d *ImageDialog) WidthPx() int     { return imageDialogWidth(d) }
+
+// imageDialogWidth is the width field read as the number it holds: 0 for an
+// empty field, the field's digits otherwise. A field holding anything else
+// (a hover-text title's disabled field) reads 0, the value Apply ignores.
+func imageDialogWidth(d *ImageDialog) int {
+	s := d.width.Text()
+	n := 0
+	for _, c := range s {
+		if c < '0' || c > '9' {
+			return 0
+		}
+		n = n*10 + int(c-'0')
+	}
+	return n
+}
+
+// imageDialogWidthText is the width field's value as the text it holds: an
+// empty field for 0, not "0", so clearing the width clears the field.
+func imageDialogWidthText(n int) string {
+	if n <= 0 {
+		return ""
+	}
+	return itoa(n)
+}
+
 // child returns the dialog's descendant with the id suffix (e.g. ".name"),
 // panicking when Build no longer declares it: a missing control is a wiring
 // bug, not a state to handle.
@@ -177,10 +227,23 @@ func (e *Editor) openImageCommand() {
 }
 
 // SubscribeImageAddressChanged registers fn to be called when the image
-// dialog moves an image to another address. Returns a handle that
-// unsubscribes fn.
+// dialog moves an image to another address, on either side of the seam: the
+// editor publishes it for a host that follows the stored bytes, and the dialog
+// forwards it for a designer wire. Returns a handle that unsubscribes fn.
 func (e *Editor) SubscribeImageAddressChanged(fn func(ImageAddressChangedEvent)) func() {
 	return e.imageAddressChanged.Subscribe(fn)
+}
+
+// SubscribeImageAddressChanged publishes on the editor the dialog is bound
+// to: every address a repair or an Apply moves the image to reaches the
+// editor's own subscribers. A dialog with no editor (the bare NewImageDialog
+// a designer places) has nothing to publish to, so the handle is a no-op and
+// the subscription is harmless.
+func (d *ImageDialog) SubscribeImageAddressChanged(fn func(ImageAddressChangedEvent)) func() {
+	if d.editor == nil {
+		return func() {}
+	}
+	return d.editor.SubscribeImageAddressChanged(fn)
 }
 
 // fill seeds the fields from the image the dialog opened on.
