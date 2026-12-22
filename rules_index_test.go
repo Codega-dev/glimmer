@@ -235,6 +235,14 @@ var gateRules = []gateRule{
 		Page:     "../testing-and-conformance.md#documentation-identifier-gate",
 		Backlog:  func() int { return 0 },
 	},
+	{
+		Name:     "catalog-widget-has-page",
+		Severity: "Blocking",
+		Scope:    []string{"glimmer"},
+		Tests:    []string{"TestEveryCatalogWidgetHasAPage", "TestWidgetPageKebab", "TestWidgetPageStubRule"},
+		Page:     "../testing-and-conformance.md#documentation-page-gate",
+		Backlog:  func() int { return 0 },
+	},
 }
 
 func TestGateRulesIndex(t *testing.T) {

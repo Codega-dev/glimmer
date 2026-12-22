@@ -644,6 +644,23 @@ are fixed rather than grandfathered. It runs under `-short`.
 **`TestDocsNameRealIdentifiersDetectsBroken`** is its in-memory self-test
 showing that `pkg.Missing` and a missing file path are both reported.
 
+### Documentation page gate
+
+Rules: `catalog-widget-has-page`.
+
+A sibling gate, **`TestEveryCatalogWidgetHasAPage`**
+(`docs_pages_conformance_test.go`, package `glimmer_test`, at the repository
+root), checks that the widget reference covers what ships: every widget in
+`catalog.All()` with a catalog category has a page directory under
+`docs/kb/widgets/`, matched by the kebab-case naming convention the existing
+pages follow (`BadgeOverlay` → `badge-overlay`; `widgetPageNames` holds only
+the exceptions the convention cannot derive), and no index page there is a
+stub — fewer than three sentences of prose and no field or variant table. It
+runs under `-short` (it reads the checked-in docs, nothing else).
+**`TestWidgetPageKebab`** pins the naming convention and
+**`TestWidgetPageStubRule`** is the in-memory self-test showing a seeded
+one-liner is a stub while three sentences of prose or a field table is not.
+
 ### Headless renders need a theme
 
 With no theme installed every token is zero, so a render succeeds and returns
