@@ -203,17 +203,44 @@ A Container picks the stack with `LayoutKind` Stack (`SetLayoutKind(LayoutStack)
 
 ## The padding model
 
-Padding comes from two independent places, and a layout deducts both:
+Padding comes from two independent places, and the area a layout works in has
+both removed before it places a child:
 
 - A **container's** `Style.Padding` — the inset between the container's bounds and
-  the area its children get. `BaseWidget.Layout` subtracts this before handing the
-  inner area to the layout.
+  the area its children get. `BaseWidget.Measure` deducts it from the constraint
+  and `BaseWidget.Layout` from the area before handing the inner area to the
+  layout.
 - A **layout's** own `InnerPadding` (via `Padding()`) — padding the layout itself
-  applies inside that area. The base layout machinery deducts this too, so an
-  individual layout doesn't re-derive it.
+  applies inside that area. **The layouts deduct this themselves**: every built-in
+  layout takes `Padding()` off the constraint or area it is handed in `Measure`
+  and `Arrange` (`core.DeductPadding` in `GridLayout.Measure`, the same subtraction
+  in its `Arrange`, and in `VerticalLayout`, `HorizontalLayout`, `WrapLayout`,
+  `StackLayout`). There is no machinery above the layout that does it for them, so
+  a custom layout that carries `InnerPadding` must deduct it too.
 
 The net effect: by the time a layout positions a child, the area it's working
 within has already had both insets removed.
+
+## Spacing and hidden slots
+
+Every layout adds spacing for every slot it has, and `Measure`, `MinSize` and
+`Arrange` add the same amount: `VerticalLayout` counts `SpacingY` between every
+pair of rows, `HorizontalLayout` `SpacingX` between every pair of children. A
+grid is the case worth stating, because a grid's slots outlive its children:
+`GridLayout` reserves `SpacingX` for **every** column slot (`Cols - 1` gutters)
+and `SpacingY` for **every** row (`rows - 1` gaps), whether or not the cell at
+that position is populated — `AddAt` may leave a gap, a row may be sparse, and
+`Arrange` keeps the gutter there so the populated cells stay aligned to the same
+x positions in every row. `Measure` and `MinSize` count the same slots, so the
+width `Measure` reports is the width `Arrange` can place every cell at, and
+`MinSize` never exceeds it.
+
+A child that is not visible (`SetVisible(false)`) follows the same rule from the
+other side: it contributes no size to `Measure` or `MinSize` and is collapsed to
+a zero-size rect by `BaseWidget.Layout`, but the column and row slot it held
+keeps its gutter and its gap. In auto-fit mode a hidden cell takes no track at
+all — the flow re-packs around it — so an auto-fit grid's `Measure` and
+`Arrange` see the same item list.
 
 ## The containment invariant
 
