@@ -1152,7 +1152,7 @@ func SetTheme(t *Theme) {
 	n := len(themeChangeHooks)
 	for i := 0; i < n; i++ {
 		h := themeChangeHooks[i]
-		if h != nil && h.active {
+		if h != nil && h.active && h.fn != nil {
 			h.fn()
 		}
 	}
@@ -1167,11 +1167,12 @@ func SetTheme(t *Theme) {
 
 // SubscribeThemeChange registers a callback that fires on each SetTheme call
 // in subscription order and returns a cancel func bound to exactly that
-// subscription. Calling the cancel func removes that hook regardless of any
-// intervening SetTheme compactions or other cancellations; later calls are
-// no-ops. A nil callback returns a no-op cancel. Used by per-widget color
-// bindings — via [BaseWidget.BindColor] or [BaseWidget.AddUnmountCancel] —
-// that must stop re-resolving once the widget is detached.
+// subscription. Calling the cancel func releases the callback right away and
+// removes that hook regardless of any intervening SetTheme compactions or
+// other cancellations; later calls are no-ops. A nil callback returns a no-op
+// cancel. Used by per-widget color bindings — via [BaseWidget.BindColor] or
+// [BaseWidget.AddUnmountCancel] — that must stop re-resolving once the widget
+// is detached.
 func SubscribeThemeChange(f func()) (cancel func()) {
 	if f == nil {
 		return func() {}
@@ -1179,6 +1180,7 @@ func SubscribeThemeChange(f func()) (cancel func()) {
 	h := &themeChangeHook{fn: f, active: true}
 	themeChangeHooks = append(themeChangeHooks, h)
 	return func() {
+		h.fn = nil
 		h.active = false
 	}
 }
