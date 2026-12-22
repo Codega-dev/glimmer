@@ -1166,6 +1166,14 @@ func (f *segmentedField) compose() (time.Time, TemporalError) {
 	if ampm == 0 && h == 12 {
 		h = 0
 	}
+	// Reject days that do not exist in their month/year (e.g. 31 Feb).
+	// time.Date normalises such dates, so check the round-trip.
+	if f.kind != kindTime {
+		cand := time.Date(y, mo, d, 0, 0, 0, 0, f.loc)
+		if cand.Year() != y || cand.Month() != mo || cand.Day() != d {
+			return time.Time{}, ErrNoSuchDate
+		}
+	}
 	var t time.Time
 	switch f.kind {
 	case kindTime:
@@ -1181,11 +1189,21 @@ func (f *segmentedField) compose() (time.Time, TemporalError) {
 }
 
 func (f *segmentedField) hasAllRequiredSegments() bool {
+	hasHour12 := false
+	for _, s := range f.segments {
+		if s.kind == segHour12 {
+			hasHour12 = true
+		}
+	}
 	for i, s := range f.segments {
 		switch s.kind {
 		case segYear, segMonth, segMonthSh, segMonthNm, segDay,
 			segHour12, segHour24, segMinute, segSecond:
 			if f.val[i] < 0 {
+				return false
+			}
+		case segAMPM:
+			if hasHour12 && f.val[i] < 0 {
 				return false
 			}
 		}

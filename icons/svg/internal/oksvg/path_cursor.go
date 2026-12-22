@@ -123,7 +123,11 @@ func (c *PathCursor) EllipseAt(cx, cy, rx, ry float64) {
 func (c *PathCursor) AddArcFromA(points []float64) {
 	cx, cy := rasterx.FindEllipseCenter(&points[0], &points[1], points[2]*math.Pi/180, c.placeX,
 		c.placeY, points[5], points[6], points[4] == 0, points[3] == 0)
-	c.placeX, c.placeY = rasterx.AddArc(c.points, cx, cy, c.placeX, c.placeY, &c.Path)
+	// FindEllipseCenter may scale points[0] and points[1] in place (radii too
+	// small to span the end points), so AddArc reads the same seven-value
+	// slice: one command may repeat arcs, and each must draw with its own
+	// radii, rotation, flags and end point.
+	c.placeX, c.placeY = rasterx.AddArc(points, cx, cy, c.placeX, c.placeY, &c.Path)
 }
 
 // CompilePath translates the svgPath description string into a rasterx path.

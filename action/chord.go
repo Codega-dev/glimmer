@@ -91,7 +91,9 @@ func (r *Registry) Bound(key core.Key, mods core.Modifiers) bool {
 // HandleKey runs the action bound to ev's chord when it resolves from widget
 // from and needs no arguments. It reports whether it ran anything: false
 // means no chord matched, the action needs a required parameter, or nothing
-// resolved from from. It uses context.Background and an empty Args.
+// resolved from from. It uses context.Background and an empty Args. When the
+// run returns an error it is published through SubscribeFailed as one
+// Failure and the key still counts as handled.
 func (r *Registry) HandleKey(ev *core.KeyEvent, from core.Widget) bool {
 	if ev == nil {
 		return false
@@ -110,9 +112,17 @@ func (r *Registry) HandleKey(ev *core.KeyEvent, from core.Widget) bool {
 		if err != nil {
 			return false
 		}
-		_, found, _ := r.runWalk(context.Background(), from, id, args)
-		return found
+		return r.runKey(from, id, args)
 	}
-	_, found, _ := r.runWalk(context.Background(), from, id, EmptyArgs())
+	return r.runKey(from, id, EmptyArgs())
+}
+
+// runKey runs id from from for a key chord and publishes one Failure when the
+// run returned an error. It reports the walk's found.
+func (r *Registry) runKey(from core.Widget, id string, args Args) bool {
+	_, found, err := r.runWalk(context.Background(), from, id, args)
+	if err != nil {
+		r.failed.Publish(Failure{ID: id, Err: err})
+	}
 	return found
 }

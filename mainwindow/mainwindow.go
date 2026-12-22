@@ -113,11 +113,23 @@ func (m *MainWindow) invalidateTree() {
 		return
 	}
 	repaintAll(m.Root)
+	// Overlays and dialogs shown outside the root's tree are detached from
+	// their structural parent (Dialog.Show sets no parent and calls
+	// overlay.PushOverlay), so the Root walk cannot reach them. Repaint every
+	// registered widget overlay too; overlay.Widgets() returns dialogs as well
+	// as other overlays.
+	for _, w := range overlay.Widgets() {
+		repaintAll(w)
+	}
 }
 
 func repaintAll(w core.Widget) {
 	w.Repaint()
-	for _, ch := range w.Children() {
+	children := w.Children()
+	if owner, ok := w.(core.AllChildrenOwner); ok {
+		children = owner.AllChildren()
+	}
+	for _, ch := range children {
 		repaintAll(ch)
 	}
 }

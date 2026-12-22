@@ -368,7 +368,9 @@ func (c *Card) SubscribeClicked(fn func()) func() {
 }
 
 // rebuild re-seats the slots in their fixed order. An unset slot contributes
-// nothing, so no empty gap survives it.
+// nothing, so no empty gap survives it. Slots moving between the card and its
+// stack are detached first so the move is not mistaken for a discard; a slot
+// cleared from its field is unmounted terminally.
 func (c *Card) rebuild() {
 	kids := make([]core.Widget, 0, 5)
 	if c.media != nil {
@@ -384,18 +386,48 @@ func (c *Card) rebuild() {
 	if c.actions != nil {
 		kids = append(kids, c.actions)
 	}
+	var cardKids, stackKids []core.Widget
 	if c.leading == nil {
-		if c.stack != nil && len(c.stack.Children()) > 0 {
-			c.stack.SetChildren(nil)
-		}
-		c.SetChildren(kids)
-		return
+		cardKids = kids
+	} else {
+		// The slots move into the stack before the card lists the stack, so
+		// no slot is ever a child of both.
+		cardKids = []core.Widget{c.leading, c.stack}
+		stackKids = kids
 	}
-	// The slots move into the stack before the card lists the stack, so no
-	// slot is ever a child of both.
-	c.SetChildren(nil)
-	c.stack.SetChildren(kids)
-	c.SetChildren([]core.Widget{c.leading, c.stack})
+	contains := func(list []core.Widget, w core.Widget) bool {
+		for _, x := range list {
+			if x == w {
+				return true
+			}
+		}
+		return false
+	}
+	inFinal := func(w core.Widget) bool {
+		return contains(cardKids, w) || contains(stackKids, w)
+	}
+	if c.stack != nil {
+		for _, ch := range append([]core.Widget(nil), c.stack.Children()...) {
+			if inFinal(ch) && !contains(stackKids, ch) {
+				c.stack.DetachChild(ch)
+			}
+		}
+	}
+	for _, ch := range append([]core.Widget(nil), c.Children()...) {
+		if c.stack != nil && ch == core.Widget(c.stack) && !contains(cardKids, ch) {
+			// The stack is persistent: when no leading widget needs it,
+			// keep it alive for the next rebuild.
+			c.DetachChild(ch)
+			continue
+		}
+		if inFinal(ch) && !contains(cardKids, ch) {
+			c.DetachChild(ch)
+		}
+	}
+	c.SetChildren(cardKids)
+	if c.stack != nil {
+		c.stack.SetChildren(stackKids)
+	}
 }
 
 // installCardHandlers adds hover and click on top of the scroll handlers

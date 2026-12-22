@@ -47,8 +47,10 @@ the bound handler, then that scope's fallback; after the root it tries
 application-wide handlers, then application-wide fallbacks. A handler whose
 `Enabled` returns false is skipped and the walk continues. `Run(ctx, from,
 id, args)` resolves and runs; an unresolved id is an `UnresolvedError`.
-`Available(from)` returns the declared actions that resolve to an enabled
-handler from `from`, in declaration order, as copies.
+`Available(from)` returns the declared actions that an enabled bound handler
+answers from `from`, in declaration order, as copies. Fallbacks are not
+counted: a fallback answers ids that have no bound handler, so its presence
+does not make a declared action available.
 
 `HandleFallback(scope, fn)` answers ids that have no bound handler at that
 scope, declared or not: `fn(ctx, id, args) (Result, bool, error)` reports
@@ -85,6 +87,15 @@ maps one chord to one action id (rebinding replaces), `Unbind(c)` drops it,
 bound whether or not its action would run now, and `HandleKey(ev, from)` runs
 the bound action with no arguments when it resolves from `from` and has no
 required parameter, reporting whether it did.
+
+A key-run action that fails is not dropped: `HandleKey` still reports the key
+handled (true), and the error is published once as a `Failure` (`ID string`,
+`Err error`) to every `SubscribeFailed(fn)` subscriber. `SubscribeFailed`
+returns an unsubscribe func, and a nil `fn` returns a no-op func. Failures are
+published on the UI goroutine, exactly once per failed key-run action;
+`Run` does not publish them, because its callers already receive the error.
+This is a `core.Publisher` broadcast point like `SubscribeChanged`, not a
+stored callback field.
 
 ## Display
 
@@ -139,5 +150,6 @@ application-wide actions from menus and palettes opened inside it.
 ## See also
 
 - [Signals and pub/sub](signals-and-pubsub.md) — typed broadcast points;
-  actions use `SubscribeChanged`, not stored callback fields.
+  actions use `SubscribeChanged` and `SubscribeFailed`, not stored callback
+  fields.
 - [Architecture](architecture.md) — where the action registry sits.
