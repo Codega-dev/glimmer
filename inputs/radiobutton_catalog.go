@@ -86,4 +86,15 @@ func init() {
 			ol["OptionSpacingMult"],
 		},
 	})
+	registerRadioButtonVariants()
+}
+
+// registerRadioButtonVariants registers RadioButton's built-in variants. Called
+// from the init above, right after the base registers — base and variants in
+// one init, so registration never depends on file-name order.
+func registerRadioButtonVariants() {
+	catalog.RegisterEnumVariants("RadioButton", "Variant", []catalog.EnumVariant{
+		{Name: "Ring", Value: RadioRing, Summary: "Ring + dot rows (MUI radio group)."},
+		{Name: "Card", Value: RadioCard, Summary: "Outlined radio-card tiles."},
+	})
 }

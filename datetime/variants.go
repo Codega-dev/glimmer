@@ -2,9 +2,7 @@ package datetime
 
 import "github.com/ricochet2200/glimmer/catalog"
 
-// Built-in variants for the datetime family, registered from this file so the
-// bases in catalog_register.go are Get-able first (the go tool runs init() in
-// file-name order).
+// Built-in variants for the datetime family, one helper per widget.
 //
 // The family shares one vocabulary. Surfaces that edit in place (Calendar,
 // the clocks) are named for the shape they show; the segmented fields
@@ -14,20 +12,10 @@ import "github.com/ricochet2200/glimmer/catalog"
 // that chooses Desktop or Mobile from the environment, so it has no scalar
 // field of its own to pin: its variant names the resting form and anchors
 // descendant styling.
-func init() {
-	registerCalendarVariants()
-	registerMultiSectionDigitalClockVariants()
-	registerAnalogClockVariants()
-	registerDurationPickerVariants()
-	registerDateTimeRangePickerVariants()
-	registerTimeRangePickerVariants()
-	registerDurationFieldVariants()
-	registerDigitalClockVariants()
-	registerDatePickerVariants()
-	registerTimePickerVariants()
-	registerDateTimePickerVariants()
-	registerDateRangePickerVariants()
-}
+//
+// The family init in catalog_register.go registers each base and then calls the
+// helper that ships its variants, so base and variants are one registration
+// order in one function and never depend on file-name order.
 
 // registerCalendarVariants ships Standard, WeekNumbers and Range. The last two
 // name shapes (an extra column, a two-click selection model), which is why they

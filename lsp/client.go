@@ -302,12 +302,29 @@ func (c *Client) readLoop() {
 	}
 }
 
+// Frame and header limits. Language servers send whole-document
+// results, so 64 MiB of body leaves ample room; anything above it is
+// a hostile or broken peer announcing a size we refuse to allocate.
+const (
+	// maxFrameBytes is the largest Content-Length readFrame accepts.
+	maxFrameBytes = 64 << 20 // 64 MiB
+	// maxHeaderLineBytes is the longest single header line accepted.
+	maxHeaderLineBytes = 8 << 10 // 8 KiB
+	// maxHeaderLines is the most header lines accepted before the
+	// blank line that ends the header block.
+	maxHeaderLines = 32
+)
+
 // readFrame reads one Content-Length-framed JSON message. The header
-// block is followed by exactly Content-Length bytes of body.
+// block is followed by exactly Content-Length bytes of body. The body
+// is never allocated before the announced Content-Length has been
+// checked against maxFrameBytes, so a server cannot force a huge
+// allocation with a lying header.
 func (c *Client) readFrame() ([]byte, error) {
 	var contentLen int
+	headerLines := 0
 	for {
-		line, err := c.r.ReadString('\n')
+		line, err := c.readHeaderLine()
 		if err != nil {
 			return nil, err
 		}
@@ -315,6 +332,10 @@ func (c *Client) readFrame() ([]byte, error) {
 		if line == "" {
 			break
 		}
+		if headerLines >= maxHeaderLines {
+			return nil, fmt.Errorf("lsp header block exceeds %d lines", maxHeaderLines)
+		}
+		headerLines++
 		if strings.HasPrefix(strings.ToLower(line), "content-length:") {
 			n, err := strconv.Atoi(strings.TrimSpace(line[len("Content-Length:"):]))
 			if err != nil {
@@ -326,11 +347,41 @@ func (c *Client) readFrame() ([]byte, error) {
 	if contentLen <= 0 {
 		return nil, errors.New("lsp frame missing Content-Length")
 	}
+	if contentLen > maxFrameBytes {
+		return nil, fmt.Errorf("lsp Content-Length %d exceeds %d byte frame cap; refusing to allocate body", contentLen, maxFrameBytes)
+	}
 	body := make([]byte, contentLen)
 	if _, err := io.ReadFull(c.r, body); err != nil {
 		return nil, err
 	}
 	return body, nil
+}
+
+// readHeaderLine reads a single header line, failing if it exceeds
+// maxHeaderLineBytes so a peer cannot force an unbounded allocation
+// by sending a long line without a newline.
+func (c *Client) readHeaderLine() (string, error) {
+	b := make([]byte, 0, 64)
+	for {
+		ch, err := c.r.ReadByte()
+		if err != nil {
+			if len(b) > 0 {
+				return string(b), err
+			}
+			return "", err
+		}
+		b = append(b, ch)
+		if ch == '\n' {
+			break
+		}
+		if len(b) > maxHeaderLineBytes {
+			return "", fmt.Errorf("lsp header line exceeds %d bytes", maxHeaderLineBytes)
+		}
+	}
+	if len(b) > maxHeaderLineBytes {
+		return "", fmt.Errorf("lsp header line exceeds %d bytes", maxHeaderLineBytes)
+	}
+	return string(b), nil
 }
 
 // replyMethodNotFound responds to a server-originated request we don't

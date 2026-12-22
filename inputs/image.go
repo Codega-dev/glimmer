@@ -1,12 +1,8 @@
 package inputs
 
 import (
-	"bytes"
 	"image"
 	"image/color"
-	_ "image/gif"  // register GIF decoder for image.Decode
-	_ "image/jpeg" // register JPEG decoder for image.Decode
-	_ "image/png"  // register PNG decoder for image.Decode
 	"math"
 
 	"github.com/ricochet2200/glimmer/canvas"
@@ -118,7 +114,7 @@ func SetWidgetBackgroundImage(w core.Widget, path string, fit render.BackgroundF
 		if err != nil || len(data) == 0 {
 			return
 		}
-		m, _, derr := image.Decode(bytes.NewReader(data))
+		m, derr := canvas.DecodeImage(data)
 		if derr != nil {
 			return
 		}
@@ -309,7 +305,7 @@ func (i *Image) SetPath(path string) {
 // done (hence this) runs on the UI goroutine, so creating the texture here is
 // safe.
 func (i *Image) decode(data []byte) {
-	m, _, err := image.Decode(bytes.NewReader(data))
+	m, err := canvas.DecodeImage(data)
 	if err != nil {
 		i.state = imgError
 		i.Repaint()

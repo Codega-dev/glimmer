@@ -33,16 +33,25 @@ type BatchFunc[K comparable, V any] func(ctx context.Context, keys []K) (map[K]V
 // **invariant:** every key handed to the fetch func was missing or stale
 // at Ensure time; every completed fetch flips Drain exactly once; a key
 // is never fetched twice concurrently.
+// **invariant:** a key the backend answers with no value is remembered as
+// a fresh "no value" entry for the TTL, so it is fetched at most once
+// per TTL (Get still reports it as missing).
+// **invariant:** Forget wins over an in-flight fetch: a result that
+// arrives for a key forgotten after that fetch started is not stored as
+// fresh, and the key is fetched again on the next Ensure.
 type ComputedCache[K comparable, V any] struct {
 	fetch BatchFunc[K, V]
 	ttl   time.Duration
 
-	mu       sync.Mutex
-	values   map[K]cacheEntry[V]
-	inflight map[K]bool
-	ready    bool
-	pending  []K  // keys queued by Ensure for the next fetch
-	queued   bool // a fetch of pending is scheduled
+	mu        sync.Mutex
+	values    map[K]cacheEntry[V]
+	inflight  map[K]bool
+	forgotten map[K]struct{}
+	ready     bool
+	pending   []K  // keys queued by Ensure for the next fetch
+	queued    bool // a fetch of pending is scheduled
+
+	now func() time.Time
 }
 
 // batchWindow is how long Ensure holds queued keys before fetching them.
@@ -89,10 +98,12 @@ func retryWindow(fails int) time.Duration {
 // callers that need revalidation pass a real duration.
 func NewComputedCache[K comparable, V any](fetch BatchFunc[K, V], ttl time.Duration) *ComputedCache[K, V] {
 	return &ComputedCache[K, V]{
-		fetch:    fetch,
-		ttl:      ttl,
-		values:   map[K]cacheEntry[V]{},
-		inflight: map[K]bool{},
+		fetch:     fetch,
+		ttl:       ttl,
+		values:    map[K]cacheEntry[V]{},
+		inflight:  map[K]bool{},
+		forgotten: map[K]struct{}{},
+		now:       time.Now,
 	}
 }
 
@@ -104,11 +115,11 @@ func (c *ComputedCache[K, V]) Get(key K) (V, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	e, ok := c.values[key]
-	if !ok || e.failed {
+	if !ok || e.failed || !e.hasValue {
 		var zero V
 		return zero, false
 	}
-	if c.ttl > 0 && time.Since(e.at) >= c.ttl {
+	if c.ttl > 0 && c.now().Sub(e.at) >= c.ttl {
 		var zero V
 		return zero, false
 	}
@@ -149,10 +160,10 @@ func (c *ComputedCache[K, V]) Ensure(keys []K) {
 		}
 		if e, ok := c.values[k]; ok {
 			if e.failed {
-				if time.Since(e.at) < retryWindow(e.fails) {
+				if c.now().Sub(e.at) < retryWindow(e.fails) {
 					continue
 				}
-			} else if c.ttl <= 0 || time.Since(e.at) < c.ttl {
+			} else if c.ttl <= 0 || c.now().Sub(e.at) < c.ttl {
 				continue
 			}
 		}
@@ -187,8 +198,13 @@ func (c *ComputedCache[K, V]) fetchMissing(keys []K) {
 	defer c.mu.Unlock()
 	if err == nil {
 		for _, k := range keys {
+			if _, forgotten := c.forgotten[k]; forgotten {
+				continue
+			}
 			if v, ok := values[k]; ok {
-				c.values[k] = cacheEntry[V]{value: v, hasValue: true, at: time.Now()}
+				c.values[k] = cacheEntry[V]{value: v, hasValue: true, at: c.now()}
+			} else {
+				c.values[k] = cacheEntry[V]{hasValue: false, at: c.now()}
 			}
 		}
 	} else {
@@ -197,8 +213,11 @@ func (c *ComputedCache[K, V]) fetchMissing(keys []K) {
 		// and Ensure backs off instead of hammering a dead backend
 		// every frame.
 		for _, k := range keys {
+			if _, forgotten := c.forgotten[k]; forgotten {
+				continue
+			}
 			e := c.values[k]
-			e.at = time.Now()
+			e.at = c.now()
 			e.failed = true
 			e.fails++
 			c.values[k] = e
@@ -206,6 +225,7 @@ func (c *ComputedCache[K, V]) fetchMissing(keys []K) {
 	}
 	for _, k := range keys {
 		delete(c.inflight, k)
+		delete(c.forgotten, k)
 	}
 	c.ready = true
 }
@@ -229,4 +249,7 @@ func (c *ComputedCache[K, V]) Forget(key K) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	delete(c.values, key)
+	if c.inflight[key] {
+		c.forgotten[key] = struct{}{}
+	}
 }

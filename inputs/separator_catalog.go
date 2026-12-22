@@ -57,4 +57,16 @@ func init() {
 			},
 		},
 	})
+	registerSeparatorVariants()
+}
+
+// registerSeparatorVariants registers Separator's built-in variants. Called from the
+// init above, right after the base registers — base and variants in
+// one init, so registration never depends on file-name order.
+func registerSeparatorVariants() {
+	catalog.RegisterEnumVariants("Separator", "Variant", []catalog.EnumVariant{
+		{Name: "FullWidth", Value: DividerFullWidth, Summary: "Rule spans the full width."},
+		{Name: "Middle", Value: DividerMiddle, Summary: "Inset from both ends."},
+		{Name: "Inset", Value: DividerInset, Summary: "Inset from the leading edge."},
+	})
 }

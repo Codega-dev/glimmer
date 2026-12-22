@@ -186,9 +186,12 @@ editable surface. `catalog.Register` is goroutine-safe and panics on a duplicate
 name, so register each widget exactly once. Put the call in a per-widget
 `<name>_catalog.go` file next to the widget (e.g.
 `inputs/numberinput_catalog.go`) — see any of those for the full
-shape. Shared enum option lists live once in `catalog_enum_options.go`;
-built-in variants live in `variants_builtin*.go`, whose `init()` runs after
-the per-widget files' (alphabetical order) so bases resolve first.
+shape. Shared enum option lists live once in `catalog_enum_options.go`; a widget's
+built-in variants are registered by the same `init` that registers its base —
+the per-widget `<name>_catalog.go` file — right after the `catalog.Register`
+call, directly or through a `register<Name>Variants` helper the same `init`
+calls. No `init` may rely on another file's `init` having run: init order
+within a package is file-name order, and a rename would reorder it.
 
 ## Doc-comment convention
 

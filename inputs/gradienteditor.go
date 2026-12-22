@@ -290,7 +290,8 @@ func (g *GradientEditor) sortRows() {
 // syncRowOrder re-orders the row widgets inside the rows container to match
 // the sorted rows. The widgets are reused, not rebuilt.
 func (g *GradientEditor) syncRowOrder() {
-	g.rowsWidget.ClearChildren()
+	// Detach, not clear: the row widgets are reused below, not rebuilt.
+	g.rowsWidget.DetachChildren()
 	for _, r := range g.rows {
 		g.rowsWidget.AddChild(r.widget)
 	}

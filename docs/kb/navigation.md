@@ -79,7 +79,10 @@ with `Go` (which returns `ErrNoRouter` when no router is installed) and
 `Open`: an app URL (leading `#/` or `/`) goes to `Go`, anything else opens in
 the browser via `browser.OpenURL`. `inputs.Link` routes through `Open`, so a
 link to `#/tickets` navigates in-app and one to `https://…` still opens the
-browser.
+browser. `browser.OpenURL` only ever calls an installed `browser.SetOpener`
+opener with an `http`, `https` or `mailto` URL — every other scheme (`file:`,
+`data:`, a bare path, a UNC path, any application protocol) is refused with
+`browser.ErrSchemeNotAllowed` before the opener sees it.
 
 ## Revealer
 
@@ -136,7 +139,9 @@ with a route (`#/...`).
 3. Call `Restore()` after the first layout, so a bookmarked route lands on
    startup.
 4. On wasm, nothing else: the `location.hash` history installs itself. On
-   desktop, optionally wire `browser.SetOpener` so external links open.
+   desktop, optionally wire `browser.SetOpener` so external links open. The
+   opener is only ever called with an `http`, `https` or `mailto` URL; any
+   other scheme is refused by `browser.OpenURL` with `ErrSchemeNotAllowed`.
 
 ## Links in documents
 

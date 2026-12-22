@@ -160,17 +160,23 @@ type ChildRole struct {
 
 // AllFields returns every FieldSpec across Fields, Features, and Style in
 // group order. Consumers that address properties by name (variant apply,
-// allow-lists, screenshot sweeps) walk this, never one list.
+// allow-lists, screenshot sweeps) walk this, never one list. The returned
+// slice and each spec's Options are fresh copies, so mutating them cannot
+// write through to w or the registry.
 func (w Widget) AllFields() []FieldSpec {
 	out := make([]FieldSpec, 0, len(w.Fields)+len(w.Features)+len(w.Style))
-	out = append(out, w.Fields...)
-	out = append(out, w.Features...)
-	out = append(out, w.Style...)
+	for _, list := range [][]FieldSpec{w.Fields, w.Features, w.Style} {
+		for _, f := range list {
+			out = append(out, cloneFieldSpec(f))
+		}
+	}
 	return out
 }
 
 // LookupField resolves a property by FieldSpec.Name across all three
-// lists. ok=false when no list declares it.
+// lists. ok=false when no list declares it. The returned spec and its Options
+// are fresh copies, so mutating them cannot write through to w or the
+// registry.
 func (w Widget) LookupField(name string) (FieldSpec, bool) {
 	for _, f := range w.AllFields() {
 		if f.Name == name {

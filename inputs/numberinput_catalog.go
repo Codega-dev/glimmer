@@ -71,7 +71,7 @@ func init() {
 		},
 		Features: []catalog.FieldSpec{
 			// The MUI variant of the embedded field's chrome. This is the
-			// axis catalog variants enumerate (see registerEnumWidgetVariants),
+			// axis catalog variants enumerate (see registerNumberInputVariants),
 			// so it mirrors TextInput / ComboBox; SpinnerStyle below is the
 			// separate stepper-layout axis.
 			shared["Variant"],
@@ -137,4 +137,15 @@ func init() {
 			},
 		},
 	})
+	registerNumberInputVariants()
+}
+
+// registerNumberInputVariants registers NumberInput's built-in variants: the
+// shared field face set (its "Variant" is the embedded field's chrome, like
+// ComboBox; the stepper layout is a separate SpinnerStyle field, not the
+// variant axis). Called from the init above, right after the base registers —
+// base and variants in one init, so registration never depends on file-name
+// order.
+func registerNumberInputVariants() {
+	catalog.RegisterEnumVariants("NumberInput", "Variant", textInputVariantPairs())
 }

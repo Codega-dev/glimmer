@@ -236,7 +236,7 @@ func (p *DateRangePicker) openToolbar() {
 	t.static.SetValue(p.draft)
 	if p.draft.IsEmpty() {
 		for i, c := range t.static.cals {
-			c.SetDisplay(clock.Now().AddDate(0, i, 0))
+			c.SetDisplay(monthOffset(clock.Now(), i))
 		}
 	}
 	t.static.SubscribeChanged(func(r Range) {
@@ -307,6 +307,15 @@ func (p *DateRangePicker) openToolbar() {
 	pop.Show()
 	pop.Layout(render.Rect{})
 	dispatch.SetFocus(p.railFocus())
+}
+
+// monthOffset is the first day of the month i months after base's own month,
+// starting from base's first-of-month. AddDate normalises a day-of-month past
+// the target month's length (31 January + 1 month = "31 February" = 3 March),
+// so the stagger has to be counted from a first-of-month, which every month
+// has.
+func monthOffset(base time.Time, i int) time.Time {
+	return firstOfMonth(base).AddDate(0, i, 0)
 }
 
 // railFocus is the rail member that takes focus: the active one, else the first.

@@ -334,6 +334,15 @@ func (d *Dispatcher) handleTouchCancel(root core.Widget, cursor render.ScreenPoi
 		d.dragLayer.Cancel()
 	}
 
+	d.deliverCancelledMouseUp(root, btn, downTarget, core.PointerTouch, cursor, mods, when)
+}
+
+// deliverCancelledMouseUp ends a press without synthesizing a click or
+// double-click: it delivers a Canceled OnMouseUp for btn to downTarget (falling
+// back to the widget under cursor), bubbling from the press target until
+// handled, the capture floor, or an overlay stop. It is shared by
+// handleTouchCancel and dropped mouse releases.
+func (d *Dispatcher) deliverCancelledMouseUp(root core.Widget, btn core.MouseButton, downTarget core.Widget, pointer core.PointerKind, cursor render.ScreenPoint, mods core.Modifiers, when time.Time) {
 	upTarget := d.capturedOrHitTest(root, cursor)
 	captureFloor := d.Captured()
 	overlayStop := d.overlayStopSet()
@@ -353,16 +362,17 @@ func (d *Dispatcher) handleTouchCancel(root core.Widget, cursor render.ScreenPoi
 			releaseTarget = captureFloor
 		}
 	}
-	if releaseTarget != nil {
-		ev := &core.MouseEvent{ID: core.NextEventID(), Pos: render.Point(cursor), ScreenPos: render.Point(cursor), Button: btn, Modifiers: mods, Pointer: core.PointerTouch, Canceled: true, When: when}
-		for w := releaseTarget; w != nil; w = w.Parent() {
-			if cb := w.Base().OnMouseUp; cb != nil {
-				ev.Pos = cursorInWidgetSpace(w, cursor)
-				cb(ev)
-			}
-			if ev.Handled || stopBubbleAtCapture(captureFloor, w) || (overlayStop[w]) {
-				break
-			}
+	if releaseTarget == nil {
+		return
+	}
+	ev := &core.MouseEvent{ID: core.NextEventID(), Pos: render.Point(cursor), ScreenPos: render.Point(cursor), Button: btn, Modifiers: mods, Pointer: pointer, Canceled: true, When: when}
+	for w := releaseTarget; w != nil; w = w.Parent() {
+		if cb := w.Base().OnMouseUp; cb != nil {
+			ev.Pos = cursorInWidgetSpace(w, cursor)
+			cb(ev)
+		}
+		if ev.Handled || stopBubbleAtCapture(captureFloor, w) || (overlayStop[w]) {
+			break
 		}
 	}
 }
