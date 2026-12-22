@@ -1119,8 +1119,13 @@ type Theme struct {
 	categoricalCached bool
 }
 
+type themeChangeHook struct {
+	fn     func()
+	active bool
+}
+
 var activeTheme *Theme
-var themeChangeHooks []func()
+var themeChangeHooks []*themeChangeHook
 
 // Active returns the current theme, lazily creating an empty Theme if none
 // has been set.
@@ -1143,14 +1148,16 @@ func Active() *Theme {
 func SetTheme(t *Theme) {
 	activeTheme = t
 	bindUITextSizes(t)
-	for _, h := range themeChangeHooks {
-		if h != nil {
-			h()
+	n := len(themeChangeHooks)
+	for i := 0; i < n; i++ {
+		h := themeChangeHooks[i]
+		if h != nil && h.active {
+			h.fn()
 		}
 	}
 	live := themeChangeHooks[:0]
 	for _, h := range themeChangeHooks {
-		if h != nil {
+		if h != nil && h.active {
 			live = append(live, h)
 		}
 	}
@@ -1167,12 +1174,10 @@ func SubscribeThemeChange(f func()) (cancel func()) {
 	if f == nil {
 		return func() {}
 	}
-	idx := len(themeChangeHooks)
-	themeChangeHooks = append(themeChangeHooks, f)
+	h := &themeChangeHook{fn: f, active: true}
+	themeChangeHooks = append(themeChangeHooks, h)
 	return func() {
-		if idx < len(themeChangeHooks) {
-			themeChangeHooks[idx] = nil
-		}
+		h.active = false
 	}
 }
 
@@ -1183,7 +1188,7 @@ func SubscribeThemeChange(f func()) (cancel func()) {
 func LiveThemeChangeHooks() int {
 	n := 0
 	for _, h := range themeChangeHooks {
-		if h != nil {
+		if h != nil && h.active {
 			n++
 		}
 	}
