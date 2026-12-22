@@ -73,16 +73,6 @@ func init() {
 // init above, right after the base registers — base and variants in
 // one init, so registration never depends on file-name order.
 func registerStepperVariants() {
-// registerStepperVariants names the Stepper's shapes, mirroring the demos MUI's
-// Stepper page is built around (https://mui.com/material-ui/react-stepper/):
-// Horizontal, Vertical, Alternative label, Non-linear. Each is field-driven —
-// the Stepper draws from Orientation / AlternativeLabel / NonLinear — so the
-// variant is those fields fixed to a named combination, with no style half.
-//
-// The InspectorFields allow-list is the point of naming them rather than leaving
-// three loose checkboxes. It hides what the variant already decides, and on
-// Vertical it also hides AlternativeLabel: that flag is documented Horizontal-only
-// and is ignored when the rail runs down the side, so surfacing it would be a
 
 	catalog.RegisterBuiltinVariant(catalog.Variant{
 		Base:    "Stepper",

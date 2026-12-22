@@ -528,6 +528,7 @@ func init() {
 	// never depends on file-name order.
 	registerTreeVariants()
 }
+
 // registerTreeVariants lifts the Tree family's typed TreeVariant enum into named
 // catalog variants so the Tree's shapes (Grid / Table / List / Embedded) appear
 // in the unified property panel picker and the Variants tab like every other widget's

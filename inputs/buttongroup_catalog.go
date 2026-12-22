@@ -205,17 +205,6 @@ func registerButtonGroupVariants() {
 		})
 	}
 
-// registerButtonGroupActionBarVariants names the uniform action-bar shapes as
-// built-ins so a host-built group can pick the dialog-footer geometry
-// (gapped, disconnected, Text members) and then add its buttons by hand. These
-// cover only what fields can express: uniform variant + gap + orientation.
-// The heterogeneous presets (mixed Text/Filled emphasis, Error-tinted Delete,
-// pre-populated Cancel + spacer + confirm as action entries) live in
-// buttongroup_presets.go's constructors — a field override can neither add
-// children nor pin per-button variants, so DestructiveConfirm and WizardFooter
-// have no field form. Variant and Vertical are decided by the shape, hence
-// hidden from the property panel allow-list; Gap stays surfaced for density tweaks.
-
 	catalog.RegisterBuiltinVariant(catalog.Variant{
 		Base:            "ButtonGroup",
 		Name:            "DialogActions",

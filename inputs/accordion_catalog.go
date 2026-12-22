@@ -105,16 +105,6 @@ func init() {
 // init above, right after the base registers — base and variants in
 // one init, so registration never depends on file-name order.
 func registerAccordionVariants() {
-// registerAccordionVariants names the Accordion's outer chrome as built-ins:
-// Rounded (soft corners, the default), Square (flush edges for stacked
-// sections sharing borders, mirroring MUI's `square` prop) and Bare (no
-// chrome: the inline disclosure chats use for reasoning). Each fixes the
-// Variant enum and leaves the rest — title, icon, expansion, gutters, and the
-// Fill / TextColor / BorderColor / BorderWidth style slots — to the instance,
-// so the host's Fields/Features/Style come from the variant's allow-list
-// instead of the unfiltered base set. The legacy Square bool is deliberately
-// unlisted: the variant decides the chrome, so surfacing both would offer two
-// controls for one shape.
 
 	accordionInspector := []string{"Title", "IconName", "IconPosition", "Expanded",
 		"Fill", "TextColor", "BorderColor", "BorderWidth"}

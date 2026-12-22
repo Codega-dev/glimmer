@@ -307,9 +307,9 @@ type EnumVariant struct {
 //
 // Naming the variant as the enum const's suffix lets a legacy source that set
 // the enum directly converge onto the variant name (see the consumer's
-// enum→variant convergence). Call it from the base widget's package init after
-// the base is registered (a later-sorted file's init, or after Register in the
-// same init).
+// enum→variant convergence). Call it from the base widget's package init,
+// after the Register of that same base in the same init: base and variants are
+// registered together, so the order never depends on file-name order.
 func RegisterEnumVariants(base, field string, pairs []EnumVariant) {
 	for _, p := range pairs {
 		RegisterBuiltinVariant(Variant{

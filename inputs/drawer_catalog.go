@@ -50,10 +50,6 @@ func init() {
 // init above, right after the base registers — base and variants in
 // one init, so registration never depends on file-name order.
 func registerDrawerVariants() {
-// registerDrawerVariants names the Drawer's open/close behaviours as full
-// built-ins, so the behaviour is picked by variant rather than a property panel
-// enum and each surfaces only what it honours: Permanent is always shown,
-// so it leaves Open out.
 
 	shown := []string{"Anchor", "Open", "ShowHandle", "Size", "Fill", "BorderColor"}
 	catalog.RegisterBuiltinVariant(catalog.Variant{

@@ -87,7 +87,7 @@ listed field to its value. Two real examples:
   (`inputs/timeline_catalog.go`).
 - Tree `Table` pins `Variant = TreeTable`, `StickyHeader = true`,
   `FlatHeader = false` — choosing it forces a sticky, filled header
-  (`inputs/variants_builtin.go`).
+  (`registerTreeVariants` in `inputs/lists_catalog_register.go`).
 - NumberInput's stepper shape pins `SpinnerStyle` (a `Features` field, so
   pinnable): a "Stepper" variant sets `SpinnerStyle = Spinner`
   (`inputs/numberinput_catalog.go`). The units adornments
