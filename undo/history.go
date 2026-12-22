@@ -18,16 +18,25 @@ const DefaultMaxDepth = 200
 // redos become unreachable.
 // **invariant:** undos and redos never exceed maxDepth; the oldest entry
 // is evicted to make room.
+// **invariant:** subscriber storage is compacted whenever no change
+// notification is in flight, so it holds at most the peak number of live
+// subscriptions rather than every subscription ever made.
 type History struct {
 	state    any
 	undos    []Op
 	redos    []Op
 	maxDepth int
-	subs     []func()
+	subs     []*historySub
+	firing   int
 
 	// inRedo tracks whether the current Apply call is being made by Redo
 	// itself, so Apply knows not to clear the redo stack on that path.
 	inRedo bool
+}
+
+type historySub struct {
+	fn     func()
+	active bool
 }
 
 // New returns a History bound to state. state is whatever the consumer's
@@ -154,21 +163,48 @@ func (h *History) SubscribeChanged(fn func()) func() {
 	if h == nil || fn == nil {
 		return func() {}
 	}
-	idx := len(h.subs)
-	h.subs = append(h.subs, fn)
+	s := &historySub{fn: fn, active: true}
+	h.subs = append(h.subs, s)
 	return func() {
-		if idx < len(h.subs) {
-			h.subs[idx] = nil
+		if !s.active {
+			return
+		}
+		s.active = false
+		if h.firing == 0 {
+			h.compactSubs()
 		}
 	}
 }
 
 func (h *History) fireChanged() {
-	for _, fn := range h.subs {
-		if fn != nil {
-			fn()
+	h.firing++
+	defer func() {
+		h.firing--
+		if h.firing == 0 {
+			h.compactSubs()
+		}
+	}()
+	n := len(h.subs)
+	for i := 0; i < n; i++ {
+		s := h.subs[i]
+		if s.active {
+			s.fn()
 		}
 	}
+}
+
+func (h *History) compactSubs() {
+	w := 0
+	for _, s := range h.subs {
+		if s.active {
+			h.subs[w] = s
+			w++
+		}
+	}
+	for i := w; i < len(h.subs); i++ {
+		h.subs[i] = nil
+	}
+	h.subs = h.subs[:w]
 }
 
 // Clear empties both stacks. Use when the underlying state is being

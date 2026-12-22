@@ -172,13 +172,14 @@ func TestValidateDuration_Disabled(t *testing.T) {
 
 func TestTemporalError_String(t *testing.T) {
 	cases := map[TemporalError]string{
-		ErrNone:     "none",
-		ErrInvalid:  "invalid",
-		ErrMin:      "min",
-		ErrMax:      "max",
-		ErrDisabled: "disabled",
-		ErrPast:     "past",
-		ErrFuture:   "future",
+		ErrNone:       "none",
+		ErrInvalid:    "invalid",
+		ErrMin:        "min",
+		ErrMax:        "max",
+		ErrDisabled:   "disabled",
+		ErrPast:       "past",
+		ErrFuture:     "future",
+		ErrNoSuchDate: "no-such-date",
 	}
 	for e, want := range cases {
 		if got := e.String(); got != want {

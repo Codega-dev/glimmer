@@ -44,7 +44,7 @@ func (n *NotificationList) rebuildStackChildren() {
 // Notice child of stackHost, folding overflow behind a "+N more" button
 // when !Expanded and MaxVisible caps the count below the total.
 func (n *NotificationList) rebuildStack() {
-	n.clearStackHost()
+	n.clearStackHost(n.isAuthoredNotice)
 	data.FetchAll[Row](n.concat, "", func(rows []Row, err error) {
 		if err != nil {
 			return
@@ -69,11 +69,29 @@ func (n *NotificationList) rebuildStack() {
 	n.Repaint()
 }
 
-// clearStackHost detaches every current stackHost child.
-func (n *NotificationList) clearStackHost() {
+// clearStackHost removes every current stackHost child. keep reports a child
+// that is about to be re-attached (an authored notice, an active toast): it
+// is detached so it stays mounted, while every other transient child is
+// removed terminally.
+func (n *NotificationList) clearStackHost(keep func(core.Widget) bool) {
 	for _, ch := range append([]core.Widget(nil), n.stackHost.Children()...) {
-		n.stackHost.RemoveChild(ch)
+		if keep != nil && keep(ch) {
+			n.stackHost.DetachChild(ch)
+		} else {
+			n.stackHost.RemoveChild(ch)
+		}
 	}
+}
+
+// isAuthoredNotice reports whether w is one of the list's authored notices,
+// which survive presentation rebuilds.
+func (n *NotificationList) isAuthoredNotice(w core.Widget) bool {
+	for _, a := range n.authoredItems {
+		if a.widget != nil && w == core.Widget(a.widget) {
+			return true
+		}
+	}
+	return false
 }
 
 // concatTotal reports the three-part source's Total via a cheap probe

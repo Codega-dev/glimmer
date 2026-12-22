@@ -95,6 +95,8 @@ func (c *Container) SetSource(src data.PagedSource[data.Row], tmpl ItemTemplate)
 // rule (hide it when nothing can be added — no dead controls).
 func (c *Container) SetTrailing(w core.Widget) {
 	if c.trailing != nil && c.trailing != w {
+		// A replaced trailing widget is discarded, so its removal is
+		// terminal; moving the same widget to the end uses DetachChild.
 		c.RemoveChild(c.trailing)
 	}
 	c.trailing = w
@@ -108,7 +110,9 @@ func (c *Container) reattachTrailing() {
 	}
 	for _, ch := range c.Base().Children() {
 		if ch == c.trailing {
-			c.RemoveChild(c.trailing)
+			// Moving the trailing widget to the end is a reorder, not a
+			// discard: keep it mounted and its theme bindings live.
+			c.DetachChild(c.trailing)
 			break
 		}
 	}
@@ -125,12 +129,16 @@ func (c *Container) Update() {
 	c.BaseWidget.Update()
 }
 
-// removeAllChildren detaches every directly-owned child with unmount
-// semantics. Layout-owned children (layoutChildrenOwner) are not in the
-// child slice and are unaffected.
+// removeAllChildren removes every directly-owned child with unmount
+// semantics, except the pinned trailing widget: it survives row rebuilds and
+// reattachTrailing places it last again. Layout-owned children
+// (layoutChildrenOwner) are not in the child slice and are unaffected.
 func (c *Container) removeAllChildren() {
 	snapshot := append([]core.Widget{}, c.Base().Children()...)
 	for _, ch := range snapshot {
+		if c.trailing != nil && ch == c.trailing {
+			continue
+		}
 		c.RemoveChild(ch)
 	}
 }
