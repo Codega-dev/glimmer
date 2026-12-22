@@ -89,4 +89,9 @@ func init() {
 			},
 		}, ofdFeatures...),
 	})
+	// Both bases above register in this init, and each registers its variants
+	// right after: base and variants in one init, so registration never
+	// depends on file-name order.
+	registerFileExplorerVariants()
+	registerOpenFileDialogVariants()
 }
