@@ -34,9 +34,15 @@ func TestRangeCalendarsShowConsecutiveMonths(t *testing.T) {
 						// month and its consecutive neighbours.
 						p.SetValue(Range{Start: now, End: now.AddDate(0, 0, 14)})
 						assertConsecutiveMonths(t, "SetValue(month-end start)", p, firstOfMonth(now))
-						// And a value that starts mid-month keeps its own month.
-						p.SetValue(Range{Start: day(2026, time.January, 31), End: day(2026, time.February, 14)})
+						// A range that starts on the 31st — whatever month it
+						// sits in — anchors on that month and its consecutive
+						// neighbours (the 2-calendar case: the second calendar
+						// used to land on the month after next).
+						janEnd := day(2026, time.January, 31).AddDate(0, 1, 14)
+						p.SetValue(Range{Start: day(2026, time.January, 31), End: janEnd})
 						assertConsecutiveMonths(t, "SetValue(31 Jan)", p, day(2026, time.January, 1))
+						p.SetValue(Range{Start: day(2026, time.March, 31), End: day(2026, time.March, 31).AddDate(0, 1, 14)})
+						assertConsecutiveMonths(t, "SetValue(31 Mar)", p, day(2026, time.March, 1))
 					})
 				}
 				// The Toolbar popover's static body, opened on an empty draft.
