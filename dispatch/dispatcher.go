@@ -380,7 +380,7 @@ func (d *Dispatcher) DispatchFrame(root core.Widget) {
 func (d *Dispatcher) widgetAttached(w, root core.Widget) bool {
 	var top core.Widget
 	for x := w; x != nil; x = x.Parent() {
-		if x == root || d.overlayIsRegistered(x) {
+		if sameWidget(x, root) || d.overlayIsRegistered(x) {
 			return true
 		}
 		top = x
@@ -391,6 +391,17 @@ func (d *Dispatcher) widgetAttached(w, root core.Widget) bool {
 	// A registered popup lives on the popup layer, detached from the page
 	// tree, so its chain ends at the popup itself.
 	return d.popupIsRegistered(top)
+}
+
+// sameWidget compares two widgets by their underlying BaseWidget. A widget's
+// Parent() chain reaches the root's embedded BaseWidget, not the outer widget
+// that embeds it (root may be an app struct like *orderlines.OrderLines), so
+// interface identity alone misses the root.
+func sameWidget(a, b core.Widget) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
+	}
+	return a.Base() == b.Base()
 }
 
 // popupIsRegistered reports whether w is a live popup on the attached popup
