@@ -123,6 +123,7 @@ func (g *Graph) InvalidateEdgeWidgetSize(id string) {
 		return
 	}
 	f.scaled.invalidateNativeSize()
+	g.Repaint()
 }
 
 // layoutEdgeWidgets repositions every edge frame from the live cached
