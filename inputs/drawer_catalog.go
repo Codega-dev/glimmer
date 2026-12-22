@@ -43,4 +43,38 @@ func init() {
 				Set: func(w core.Widget, v any) { d := w.(*Drawer); d.BorderColor = v.(theme.ColorValue); d.Repaint() }},
 		},
 	})
+	registerDrawerVariants()
+}
+
+// registerDrawerVariants registers Drawer's built-in variants. Called from the
+// init above, right after the base registers — base and variants in
+// one init, so registration never depends on file-name order.
+func registerDrawerVariants() {
+// registerDrawerVariants names the Drawer's open/close behaviours as full
+// built-ins, so the behaviour is picked by variant rather than a property panel
+// enum and each surfaces only what it honours: Permanent is always shown,
+// so it leaves Open out.
+
+	shown := []string{"Anchor", "Open", "ShowHandle", "Size", "Fill", "BorderColor"}
+	catalog.RegisterBuiltinVariant(catalog.Variant{
+		Base:            "Drawer",
+		Name:            "Temporary",
+		Summary:         "Overlays content; closes on outside-click.",
+		FieldOverrides:  []catalog.FieldOverride{{Field: "Variant", Value: DrawerTemporary}},
+		InspectorFields: append([]string(nil), shown...),
+	})
+	catalog.RegisterBuiltinVariant(catalog.Variant{
+		Base:            "Drawer",
+		Name:            "Persistent",
+		Summary:         "Pushes content; manual open/close.",
+		FieldOverrides:  []catalog.FieldOverride{{Field: "Variant", Value: DrawerPersistent}},
+		InspectorFields: append([]string(nil), shown...),
+	})
+	catalog.RegisterBuiltinVariant(catalog.Variant{
+		Base:            "Drawer",
+		Name:            "Permanent",
+		Summary:         "Always visible (sidebar pattern).",
+		FieldOverrides:  []catalog.FieldOverride{{Field: "Variant", Value: DrawerPermanent}},
+		InspectorFields: []string{"Anchor", "ShowHandle", "Size", "Fill", "BorderColor"},
+	})
 }

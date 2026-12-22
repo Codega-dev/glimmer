@@ -114,4 +114,21 @@ func init() {
 			},
 		},
 	})
+	registerCardVariants()
+}
+
+// registerCardVariants registers Card's built-in variants. Called from the
+// init above, right after the base registers — base and variants in
+// one init, so registration never depends on file-name order.
+func registerCardVariants() {
+// registerCardVariants names the Card's shapes as enum pairs: Elevated (Material 3
+// default: filled tone plus a shadow), Filled (flat, no shadow), Outlined
+// (hairline, no shadow). Each fixes the CardVariant enum and leaves Headline,
+// Supporting and the actions row to the instance.
+
+	catalog.RegisterEnumVariants("Card", "CardVariant", []catalog.EnumVariant{
+		{Name: "Elevated", Value: CardElevated, Summary: "M3 default: filled tone plus a shadow."},
+		{Name: "Filled", Value: CardFilled, Summary: "Flat filled surface, no shadow."},
+		{Name: "Outlined", Value: CardOutlined, Summary: "Flat surface with a hairline, no shadow."},
+	})
 }

@@ -56,4 +56,16 @@ func init() {
 				Set: func(w core.Widget, v any) { a := w.(*Avatar); a.RingUnits = v.(float64); a.RepaintSelf() }},
 		},
 	})
+	registerAvatarVariants()
+}
+
+// registerAvatarVariants registers Avatar's built-in variants. Called from the
+// init above, right after the base registers — base and variants in
+// one init, so registration never depends on file-name order.
+func registerAvatarVariants() {
+	catalog.RegisterEnumVariants("Avatar", "Variant", []catalog.EnumVariant{
+		{Name: "Circular", Value: AvatarCircular, Summary: "Circular frame."},
+		{Name: "Rounded", Value: AvatarRounded, Summary: "Rounded-square frame."},
+		{Name: "Square", Value: AvatarSquare, Summary: "Square frame."},
+	})
 }

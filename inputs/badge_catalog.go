@@ -66,4 +66,26 @@ func init() {
 			},
 		},
 	})
+	registerBadgeVariants()
+}
+
+// registerBadgeVariants registers Badge's built-in variants. Called from the
+// init above, right after the base registers — base and variants in
+// one init, so registration never depends on file-name order.
+func registerBadgeVariants() {
+	catalog.RegisterEnumVariants("Badge", "Variant", []catalog.EnumVariant{})
+	catalog.RegisterBuiltinVariant(catalog.Variant{
+		Base:            "Badge",
+		Name:            "Dot",
+		Summary:         "Small filled circle, no text.",
+		FieldOverrides:  []catalog.FieldOverride{{Field: "Variant", Value: BadgeDot}},
+		InspectorFields: []string{"Fill"},
+	})
+	catalog.RegisterBuiltinVariant(catalog.Variant{
+		Base:            "Badge",
+		Name:            "Count",
+		Summary:         "Pill with the count.",
+		FieldOverrides:  []catalog.FieldOverride{{Field: "Variant", Value: BadgeCount}},
+		InspectorFields: []string{"Fill", "TextColor"},
+	})
 }

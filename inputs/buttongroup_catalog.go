@@ -174,4 +174,124 @@ func init() {
 			},
 		},
 	})
+	registerButtonGroupVariants()
+}
+
+// registerButtonGroupVariants registers ButtonGroup's built-in variants: the
+// action-bar faces plus the two selector looks, and the uniform action-bar
+// shapes. Called from the init above, right after the base registers — base
+// and variants in one init, so registration never depends on file-name order.
+func registerButtonGroupVariants() {
+	// ButtonGroup segments render through the Button style path; offer the
+	// action-bar faces plus the two selector looks. Each builtin pins Look
+	// explicitly so switching variants always lands a deterministic look:
+	// the enum faces are action bars, Switch is the pill track, Segmented
+	// (and SegmentedMulti) the classic outlined strip.
+	for _, bv := range []struct {
+		name    string
+		value   theme.ButtonVariant
+		summary string
+	}{
+		{"Filled", theme.ButtonFilled, "Solid action bar."},
+		{"Outlined", theme.ButtonOutlined, "Outlined action bar."},
+		{"Elevated", theme.ButtonElevated, "Elevated action bar."},
+		{"Text", theme.ButtonText, "Text-only action bar."},
+	} {
+		catalog.RegisterBuiltinVariant(catalog.Variant{
+			Base:           "ButtonGroup",
+			Name:           bv.name,
+			Summary:        bv.summary,
+			FieldOverrides: []catalog.FieldOverride{{Field: "Variant", Value: bv.value}, {Field: "Look", Value: ButtonGroupActions}},
+		})
+	}
+
+// registerButtonGroupActionBarVariants names the uniform action-bar shapes as
+// built-ins so a host-built group can pick the dialog-footer geometry
+// (gapped, disconnected, Text members) and then add its buttons by hand. These
+// cover only what fields can express: uniform variant + gap + orientation.
+// The heterogeneous presets (mixed Text/Filled emphasis, Error-tinted Delete,
+// pre-populated Cancel + spacer + confirm as action entries) live in
+// buttongroup_presets.go's constructors — a field override can neither add
+// children nor pin per-button variants, so DestructiveConfirm and WizardFooter
+// have no field form. Variant and Vertical are decided by the shape, hence
+// hidden from the property panel allow-list; Gap stays surfaced for density tweaks.
+
+	catalog.RegisterBuiltinVariant(catalog.Variant{
+		Base:            "ButtonGroup",
+		Name:            "DialogActions",
+		Summary:         "Save/cancel footer: gapped actions (MUI DialogActions). Add Cancel (Outlined) + spacer + confirm (Filled) as action buttons, or build it in code with NewDialogActionsGroup.",
+		FieldOverrides:  []catalog.FieldOverride{{Field: "Variant", Value: theme.ButtonText}, {Field: "Gap", Value: dialogActionsGap()}, {Field: "Vertical", Value: false}, {Field: "Look", Value: ButtonGroupActions}},
+		InspectorFields: []string{"Gap", "Size", "Enabled"},
+	})
+	catalog.RegisterBuiltinVariant(catalog.Variant{
+		Base:    "ButtonGroup",
+		Name:    "StackedActions",
+		Summary: "Vertical save/cancel footer for narrow dialogs (M3 stacked actions). Add Cancel (Outlined) + spacer + confirm (Filled) as action buttons, or build it in code with NewStackedActionsGroup.",
+		FieldOverrides: []catalog.FieldOverride{
+			{Field: "Variant", Value: theme.ButtonText},
+			{Field: "Gap", Value: dialogActionsGap()},
+			{Field: "Vertical", Value: true},
+			{Field: "Look", Value: ButtonGroupActions},
+		},
+		InspectorFields: []string{"Gap", "Size", "Enabled"},
+	})
+	// ToolbarFloating is a compact rail raised into a floating command
+	// bar: flush Small Text members under a rounded tonal fill plus a
+	// discrete shadow (Elevation 2), following the mockup's floating
+	// toolbar. CollapseToMenu is pinned on (a floating bar must degrade
+	// by folding, never by overpainting); only Elevation is otherwise
+	// pinned — the fill follows the tonal ladder, so theme edits cascade.
+	// (The plain Toolbar variant was removed: a ButtonGroup renders only
+	// Button children, so a mixed toolbar is an inputs.Toolbar, which
+	// composes groups with embedded widgets and dividers.)
+	catalog.RegisterBuiltinVariant(catalog.Variant{
+		Base:            "ButtonGroup",
+		Name:            "ToolbarFloating",
+		Summary:         "Floating command bar: the Toolbar rail raised with tonal elevation + shadow, folding the tail into an overflow (more) menu when narrow.",
+		FieldOverrides:  []catalog.FieldOverride{{Field: "Variant", Value: theme.ButtonText}, {Field: "Gap", Value: 0}, {Field: "Size", Value: theme.ButtonSizeSmall}, {Field: "Vertical", Value: false}, {Field: "Look", Value: ButtonGroupActions}, {Field: "Elevation", Value: theme.DimValue{Literal: 2}}, {Field: "CollapseToMenu", Value: true}},
+		InspectorFields: []string{"Gap", "Size", "Enabled", "PinnedCount", "CollapseToMenu", "Elevation", "Fill"},
+	})
+	catalog.RegisterBuiltinVariant(catalog.Variant{
+		Base:            "ButtonGroup",
+		Name:            "Switch",
+		Summary:         "Multi-state switch: pill track with a thumb over the checked segment, single-select, starting on the first option. Add 2+ destination buttons; set AllowNone for a switch that can rest at none (-1).",
+		FieldOverrides:  []catalog.FieldOverride{{Field: "Variant", Value: theme.ButtonOutlined}, {Field: "Gap", Value: 0}, {Field: "Vertical", Value: false}, {Field: "AllowNone", Value: false}, {Field: "Look", Value: ButtonGroupSwitch}},
+		InspectorFields: []string{"AllowNone", "Gap", "Look", "Size", "Enabled"},
+	})
+	catalog.RegisterBuiltinVariant(catalog.Variant{
+		Base:            "ButtonGroup",
+		Name:            "Segmented",
+		Summary:         "Pick one of N: one outlined strip, the chosen option filled Primary (M3 segmented button). Add 2+ destination buttons.",
+		FieldOverrides:  []catalog.FieldOverride{{Field: "Variant", Value: theme.ButtonOutlined}, {Field: "Gap", Value: 0}, {Field: "Vertical", Value: false}, {Field: "AllowNone", Value: false}, {Field: "MultiToggle", Value: false}, {Field: "Look", Value: ButtonGroupSegmented}},
+		InspectorFields: []string{"Vertical", "AllowNone", "Size", "Enabled", "Look"},
+	})
+	catalog.RegisterBuiltinVariant(catalog.Variant{
+		Base:            "ButtonGroup",
+		Name:            "SegmentedMulti",
+		Summary:         "Pick several of N: the same strip, each option toggles on its own.",
+		FieldOverrides:  []catalog.FieldOverride{{Field: "Variant", Value: theme.ButtonOutlined}, {Field: "Gap", Value: 0}, {Field: "Vertical", Value: false}, {Field: "MultiToggle", Value: true}, {Field: "Look", Value: ButtonGroupSegmented}},
+		InspectorFields: []string{"Vertical", "Size", "Enabled", "Look"},
+	})
+	catalog.RegisterBuiltinVariant(catalog.Variant{
+		Base:            "ButtonGroup",
+		Name:            "Navigation",
+		Summary:         "Navigation list: icon and label items, the current page under a soft Primary pill. Add one destination per page.",
+		FieldOverrides:  []catalog.FieldOverride{{Field: "Look", Value: ButtonGroupNavigation}, {Field: "AllowNone", Value: false}, {Field: "MultiToggle", Value: false}, {Field: "Gap", Value: 0}},
+		InspectorFields: []string{"Vertical", "Gap", "Size", "Enabled", "Look"},
+	})
+	for _, sv := range []struct {
+		name, summary string
+		variant       theme.ButtonVariant
+	}{
+		{"Split", "Split button: one filled pill, a label segment plus a square chevron segment that opens a menu of the other entries under the whole control. Entry 0 is the label; entries 1..n are the menu rows.", theme.ButtonFilled},
+		{"SplitOutlined", "Split button, outlined: the same pill with one hairline outline and divider.", theme.ButtonOutlined},
+	} {
+		catalog.RegisterBuiltinVariant(catalog.Variant{
+			Base:            "ButtonGroup",
+			Name:            sv.name,
+			Summary:         sv.summary,
+			FieldOverrides:  []catalog.FieldOverride{{Field: "Variant", Value: sv.variant}, {Field: "Gap", Value: 0}, {Field: "Vertical", Value: false}, {Field: "AllowNone", Value: false}, {Field: "MultiToggle", Value: false}, {Field: "Look", Value: ButtonGroupSplit}},
+			InspectorFields: []string{"Size", "Enabled", "Look"},
+		})
+	}
 }
