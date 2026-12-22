@@ -209,4 +209,40 @@ func init() {
 			},
 		},
 	})
+	registerButtonVariants()
+}
+
+// registerButtonVariants registers Button's built-in variants. Called from the
+// init above, right after the base registers — base and variants in one init,
+// so registration never depends on file-name order.
+
+func registerButtonVariants() {
+	// Button migrated to the unified style-field model: its variants are enum
+	// variants (the "Variant" FieldSpec selects the derived appearance), not theme
+	// style-base variants. Nav additionally flips IconAbove (the Material 3 nav-rail
+	// icon-above layout) — a variant covers style AND structure.
+	for _, bv := range []struct {
+		name    string
+		value   theme.ButtonVariant
+		summary string
+	}{
+		{"Filled", theme.ButtonFilled, "Highest emphasis: the one primary action of a region. At most one per container."},
+		{"Outlined", theme.ButtonOutlined, "Medium emphasis: the alternative that matters beside a primary."},
+		{"Elevated", theme.ButtonElevated, "Raised tonal surface: a button that floats over content."},
+		{"Text", theme.ButtonText, "Lowest emphasis and the default: secondary actions, dismissals, labelled row actions."},
+		{"Tab", theme.ButtonTab, "Rectangular tab-strip button."},
+		{"Icon", theme.ButtonIcon, "Icon-only action for toolbars, headers and repeated rows when the glyph is universally recognised. Always set Tooltip."},
+		{"Nav", theme.ButtonNav, "Navigation-rail cell (icon above label)."},
+		{"Close", theme.ButtonClose, "Dense dismiss affordance (tab close, row remove)."},
+	} {
+		// SetVariant (driven by this "Variant" override) already applies the Nav
+		// icon-above layout and the Icon/Close-button sizing, so no extra
+		// structural override is needed.
+		catalog.RegisterBuiltinVariant(catalog.Variant{
+			Base:           "Button",
+			Name:           bv.name,
+			Summary:        bv.summary,
+			FieldOverrides: []catalog.FieldOverride{{Field: "Variant", Value: bv.value}},
+		})
+	}
 }

@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"sync"
 )
@@ -37,6 +38,14 @@ func kindOwner(kind string) (string, bool) {
 //
 // Register is goroutine-safe. Callers that register after All() / Get() have
 // run must accept that earlier readers will not observe the new entry.
+//
+// **invariant:** validating the shared registry state and inserting the entry
+// happen in one critical section under mu, so concurrent Registrations that
+// collide (the same widget Name or child kind Name) result in exactly one
+// success and one panic.
+// **invariant:** Register stores its own deep copy of w's slices, so a caller
+// that mutates the slices it passed in after Register returns cannot change
+// the registry.
 func Register(w Widget) {
 	if w.Name == "" {
 		panic("catalog.Register: empty Name")
@@ -55,18 +64,14 @@ func Register(w Widget) {
 			seen[f.Name] = group
 		}
 	}
+	// Child-kind shape checks are argument-only; the collision checks read
+	// shared registry state and run under mu below.
 	for _, k := range w.ChildKinds {
 		if k.Name == "" {
 			panic(fmt.Sprintf("catalog.Register %q: child kind with empty Name", w.Name))
 		}
 		if len(k.Specs) == 0 {
 			panic(fmt.Sprintf("catalog.Register %q: child kind %q carries no specs", w.Name, k.Name))
-		}
-		if _, exists := entries[k.Name]; exists {
-			panic(fmt.Sprintf("catalog.Register %q: child kind %q collides with a widget name", w.Name, k.Name))
-		}
-		if _, declared := kindOwner(k.Name); declared {
-			panic(fmt.Sprintf("catalog.Register %q: child kind %q already declared", w.Name, k.Name))
 		}
 		kindSeen := map[string]bool{}
 		for _, f := range k.Specs {
@@ -83,6 +88,14 @@ func Register(w Widget) {
 	mu.Lock()
 	defer mu.Unlock()
 
+	for _, k := range w.ChildKinds {
+		if _, exists := entries[k.Name]; exists {
+			panic(fmt.Sprintf("catalog.Register %q: child kind %q collides with a widget name", w.Name, k.Name))
+		}
+		if _, declared := kindOwners[k.Name]; declared {
+			panic(fmt.Sprintf("catalog.Register %q: child kind %q already declared", w.Name, k.Name))
+		}
+	}
 	if _, exists := entries[w.Name]; exists {
 		panic(fmt.Sprintf("catalog.Register %q: name collides with existing entry", w.Name))
 	}
@@ -90,31 +103,43 @@ func Register(w Widget) {
 	for _, k := range w.ChildKinds {
 		kindOwners[k.Name] = w.Name
 	}
-	entries[w.Name] = w
+	entries[w.Name] = cloneWidget(w)
 }
 
 // All returns every registered widget, sorted by Name.
 //
 // Intended for main() or test bodies. Calling from another package's init()
 // risks observing a partially-populated registry depending on import order.
+//
+// **invariant:** All is goroutine-safe under the registry lock and returns
+// deep copies — no slice or map in an element shares storage with the
+// registry, so mutating a result cannot change what later readers see.
 func All() []Widget {
 	mu.RLock()
 	defer mu.RUnlock()
 
 	out := make([]Widget, 0, len(entries))
 	for _, w := range entries {
-		out = append(out, w)
+		out = append(out, cloneWidget(w))
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out
 }
 
 // Get looks up an entry by Name. Returns ok=false if absent.
+//
+// **invariant:** Get is goroutine-safe under the registry lock and returns a
+// deep copy — no slice or map in the result shares storage with the registry,
+// so mutating the result cannot change what later readers see. Function values
+// and immutable scalar defaults are shared as they are.
 func Get(name string) (Widget, bool) {
 	mu.RLock()
 	defer mu.RUnlock()
 	w, ok := entries[name]
-	return w, ok
+	if !ok {
+		return Widget{}, false
+	}
+	return cloneWidget(w), true
 }
 
 // Categories returns the distinct, sorted set of Category values across
@@ -140,7 +165,9 @@ func Categories() []string {
 }
 
 // ByCategory returns every registered widget in the given category, sorted
-// by Name. The returned slice is freshly allocated.
+// by Name. The returned slice is freshly allocated and each element is a deep
+// copy: no slice or map in an element shares storage with the registry, so
+// mutating a result cannot change what later readers see.
 func ByCategory(c string) []Widget {
 	mu.RLock()
 	defer mu.RUnlock()
@@ -148,7 +175,7 @@ func ByCategory(c string) []Widget {
 	var out []Widget
 	for _, w := range entries {
 		if w.Category == c {
-			out = append(out, w)
+			out = append(out, cloneWidget(w))
 		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
@@ -163,4 +190,85 @@ func reset() {
 	defer mu.Unlock()
 	entries = map[string]Widget{}
 	kindOwners = map[string]string{}
+}
+
+// cloneFieldSpec returns a FieldSpec whose slice fields do not share storage
+// with f. Default, Get and Set are immutable values or function values and are
+// shared as they are.
+func cloneFieldSpec(f FieldSpec) FieldSpec {
+	f.Options = slices.Clone(f.Options)
+	return f
+}
+
+// cloneFieldSpecs returns a deep copy of a FieldSpec list, preserving nil.
+func cloneFieldSpecs(in []FieldSpec) []FieldSpec {
+	if in == nil {
+		return nil
+	}
+	out := make([]FieldSpec, len(in))
+	for i, f := range in {
+		out[i] = cloneFieldSpec(f)
+	}
+	return out
+}
+
+// cloneChildKinds returns a deep copy of a ChildKind list, preserving nil.
+func cloneChildKinds(in []ChildKind) []ChildKind {
+	if in == nil {
+		return nil
+	}
+	out := make([]ChildKind, len(in))
+	for i, k := range in {
+		k.Specs = cloneFieldSpecs(k.Specs)
+		out[i] = k
+	}
+	return out
+}
+
+// cloneSignalEntries returns a deep copy of a SignalEntry list, preserving nil.
+func cloneSignalEntries(in []SignalEntry) []SignalEntry {
+	if in == nil {
+		return nil
+	}
+	out := make([]SignalEntry, len(in))
+	for i, s := range in {
+		s.ParamTypes = slices.Clone(s.ParamTypes)
+		s.Fields = slices.Clone(s.Fields)
+		if s.Case != nil {
+			c := *s.Case
+			s.Case = &c
+		}
+		out[i] = s
+	}
+	return out
+}
+
+// cloneMethodEntries returns a deep copy of a MethodEntry list, preserving nil.
+func cloneMethodEntries(in []MethodEntry) []MethodEntry {
+	if in == nil {
+		return nil
+	}
+	out := make([]MethodEntry, len(in))
+	for i, m := range in {
+		m.ParamTypes = slices.Clone(m.ParamTypes)
+		out[i] = m
+	}
+	return out
+}
+
+// cloneWidget returns a copy of w whose slices (and their nested slice
+// fields) share no storage with w. Function values and immutable scalar
+// values are shared as they are.
+func cloneWidget(w Widget) Widget {
+	w.Fields = cloneFieldSpecs(w.Fields)
+	w.Features = cloneFieldSpecs(w.Features)
+	w.Style = cloneFieldSpecs(w.Style)
+	w.DisplayTypes = slices.Clone(w.DisplayTypes)
+	w.Signals = cloneSignalEntries(w.Signals)
+	w.Methods = cloneMethodEntries(w.Methods)
+	w.Outputs = slices.Clone(w.Outputs)
+	w.Inputs = slices.Clone(w.Inputs)
+	w.ChildRoles = slices.Clone(w.ChildRoles)
+	w.ChildKinds = cloneChildKinds(w.ChildKinds)
+	return w
 }

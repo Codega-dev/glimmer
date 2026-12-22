@@ -52,6 +52,8 @@ const (
 	KeySpace
 	KeyHome
 	KeyEnd
+	KeyPageUp
+	KeyPageDown
 	KeySlash
 	KeyPeriod
 

@@ -248,4 +248,27 @@ func init() {
 		},
 		InspectorFields: []string{"Label", "Icon", "Checked", "Color", "ChipSize"},
 	})
+	registerChipVariants()
+}
+
+// registerChipVariants registers Chip's built-in variants. Called from the
+// init above, right after the base registers (its Filter variant already is);
+// base and variants in one init, so registration never depends on file-name
+// order.
+func registerChipVariants() {
+	catalog.RegisterEnumVariants("Chip", "ChipVariant", []catalog.EnumVariant{
+		{Name: "Filled", Value: ChipFilled, Summary: "Solid filled pill (MUI filled chip)."},
+		{Name: "Outlined", Value: ChipOutlined, Summary: "Border-only, transparent fill."},
+		{Name: "Soft", Value: ChipSoft, Summary: "Pale status fill with dark ink: the status chip for tables."},
+	})
+
+	// Label is a tag: it pins the variant and narrows the inspector to what a
+	// tag is authored from (its text, palette slot and size; Color is ignored).
+	catalog.RegisterBuiltinVariant(catalog.Variant{
+		Base:            "Chip",
+		Name:            "Label",
+		Summary:         "A tag: one palette hue, pale fill, dark ink. Set the slot.",
+		FieldOverrides:  []catalog.FieldOverride{{Field: "ChipVariant", Value: ChipLabel}},
+		InspectorFields: []string{"Label", "Slot", "ChipSize"},
+	})
 }

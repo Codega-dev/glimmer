@@ -193,4 +193,27 @@ func init() {
 			},
 		},
 	})
+	registerTextInputVariants()
+}
+
+// registerTextInputVariants registers TextInput's built-in variants: the
+// shared field face set and the Password shape. Called from the init above,
+// right after the base registers — base and variants in one init, so
+// registration never depends on file-name order.
+func registerTextInputVariants() {
+	catalog.RegisterEnumVariants("TextInput", "Variant", textInputVariantPairs())
+	// Password is a shape, not a look (the CheckboxTask ruling): it pins the
+	// Features fields Type and RevealToggle because a password field is a
+	// masked entry with a peek toggle. Multiline is hidden along with Type
+	// since a password is never multiline.
+	catalog.RegisterBuiltinVariant(catalog.Variant{
+		Base:    "TextInput",
+		Name:    "Password",
+		Summary: "Password field: text masked as bullets with a trailing eye toggle that reveals it. Pins Type and RevealToggle because it names a shape (a secret-entry field), not a look.",
+		FieldOverrides: []catalog.FieldOverride{
+			{Field: "Type", Value: theme.TextInputTypePassword},
+			{Field: "RevealToggle", Value: true},
+		},
+		InspectorFields: []string{"Text", "Placeholder", "Label", "LeadingIcon", "HelperText", "ErrorText", "Variant", "Size", "Enabled", "Required", "Error"},
+	})
 }
