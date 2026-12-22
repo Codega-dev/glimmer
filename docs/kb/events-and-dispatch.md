@@ -79,7 +79,10 @@ Capture is a LIFO **stack**, not a single slot, so nested captures restore
 cleanly: a dialog captures itself, a chooser inside it captures during a drag,
 the chooser releases, and the dialog's capture comes back automatically.
 `ReleaseMouse` pops the top; `ReleaseMouseFor(w)` pops a specific widget when it
-might be buried under a newer capture.
+might be buried under a newer capture. Capture held by a widget that has left
+the tree is dropped at the start of the next frame (see *Stale targets* under
+[Focus and tab order](#focus-and-tab-order)), so a removed widget cannot keep
+receiving every mouse event.
 
 ## Double-click and click identity
 
@@ -222,6 +225,27 @@ and otherwise clears focus (`SetFocus(nil)`). Nested dialogs restore in stack
 order (closing the inner one returns focus into the outer one). Closing a dialog
 that is not the current focus owner (focus already moved elsewhere on purpose)
 does not steal focus back.
+
+**Stale targets:** once per `DispatchFrame`, before any event is routed, the
+dispatcher checks the focused widget, the hovered widget and the mouse-capture
+stack against one definition of *attached*: walking `Parent()` from the widget
+must reach the page root given to `DispatchFrame`, or reach a widget registered
+as an open overlay or popup (a shown modal dialog detaches from the page and
+lives on the overlay layer; a popup lives on the popup layer). The walk is only
+the widget's parent chain, never the tree. A widget that fails it:
+
+- **focused** — focus is cleared with `SetFocus(nil)`, so the removed widget
+  still receives `OnFocus` with `Gained: false`, and later key events bubble
+  from the root rather than from a widget that is no longer on screen;
+- **hovered** — the hover exit (`OnHover` with `Entered: false`) it would
+  normally get is delivered, and the next hit-test picks the new target;
+- **capturing** — its entry is removed from the capture stack, so it no longer
+  swallows mouse events and the entry under it regains capture, as with
+  `ReleaseMouseFor`.
+
+Press targets (`downTargets`) are deliberately not cleared by this pass: a
+gesture whose press landed on a widget removed mid-drag still delivers its
+release through to the attached capturer.
 
 ## The primary modifier
 

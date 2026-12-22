@@ -250,6 +250,10 @@ func (d *Dispatcher) DispatchFrame(root core.Widget) {
 	pf := d.pointer.resolveFrame(rawMouse, touches)
 	cursor := pf.cursor
 
+	// Let go of focus, hover and capture held by widgets that left the tree
+	// since the last frame, before this frame's events are routed.
+	d.dropStaleTargets(root, cursor, when, pf.kind)
+
 	// Input is a frame change in itself: hover highlights, drag ghosts and
 	// pointer-tracking widgets paint from it, so a frame with input is never
 	// skipped (core.MarkFrameDirty). The per-kind marks sit below.
@@ -364,6 +368,90 @@ func (d *Dispatcher) DispatchFrame(root core.Widget) {
 
 	d.lastCursor = cursor
 	d.cursorValid = true
+}
+
+// widgetAttached reports whether w is still part of the tree the dispatcher
+// routes input for: its Parent() chain reaches root, or a widget registered
+// as an open overlay or popup. A shown modal dialog detaches from the page on
+// Show and is re-rooted on the overlay layer instead, so its subtree stays
+// attached; a widget removed from the tree has a chain ending at nil and is
+// not. Only the chain is walked — at most a handful of widgets — never the
+// tree's children.
+func (d *Dispatcher) widgetAttached(w, root core.Widget) bool {
+	var top core.Widget
+	for x := w; x != nil; x = x.Parent() {
+		if x == root || d.overlayIsRegistered(x) {
+			return true
+		}
+		top = x
+	}
+	if top == nil {
+		return false
+	}
+	// A registered popup lives on the popup layer, detached from the page
+	// tree, so its chain ends at the popup itself.
+	return d.popupIsRegistered(top)
+}
+
+// popupIsRegistered reports whether w is a live popup on the attached popup
+// layer. PopupLayer exposes no registry query, so an optional IsRegistered
+// extension is asked first; otherwise the layer is hit-tested at the centre
+// of w's bounds and w is registered when that hit lies in w's subtree. A
+// dismissed popup is no longer on the layer and absorbs no hit, so its stale
+// subtree reports false.
+func (d *Dispatcher) popupIsRegistered(w core.Widget) bool {
+	if w == nil || d.popupLayer == nil {
+		return false
+	}
+	type registry interface {
+		IsRegistered(core.Widget) bool
+	}
+	if r, ok := d.popupLayer.(registry); ok {
+		return r.IsRegistered(w)
+	}
+	r := w.Bounds()
+	if r.W <= 0 || r.H <= 0 {
+		return false
+	}
+	at := render.ScreenPoint{X: r.X + r.W/2, Y: r.Y + r.H/2}
+	hit := d.popupLayer.HitTest(at)
+	for x := hit; x != nil; x = x.Parent() {
+		if x == w {
+			return true
+		}
+	}
+	return false
+}
+
+// dropStaleTargets releases focus, hover and mouse capture held by widgets
+// that are no longer attached to the frame's tree. It runs once per
+// DispatchFrame before any event is routed, so a removed widget still gets
+// the OnFocus(Gained: false) / OnHover(Entered: false) exit it would normally
+// receive, and a removed capturer stops swallowing the pointer (the capture
+// entry under it regains capture, as ReleaseMouseFor does).
+//
+// Press targets (downTargets) are deliberately left alone: a gesture whose
+// press landed on a widget removed mid-drag must still deliver its release
+// through to the attached capturer.
+func (d *Dispatcher) dropStaleTargets(root core.Widget, cursor render.ScreenPoint, when time.Time, pointer core.PointerKind) {
+	if d.focused != nil && !d.widgetAttached(d.focused, root) {
+		d.SetFocus(nil)
+	}
+	if len(d.captureStack) > 0 {
+		kept := d.captureStack[:0]
+		for _, w := range d.captureStack {
+			if d.widgetAttached(w, root) {
+				kept = append(kept, w)
+			}
+		}
+		for i := len(kept); i < len(d.captureStack); i++ {
+			d.captureStack[i] = nil
+		}
+		d.captureStack = kept
+	}
+	if d.hoverTarget != nil && !d.widgetAttached(d.hoverTarget, root) {
+		d.clearHover(cursor, when, pointer)
+	}
 }
 
 func (d *Dispatcher) updateHover(root core.Widget, cursor render.ScreenPoint, when time.Time) {
