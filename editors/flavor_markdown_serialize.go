@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"unicode"
 )
 
 // The two autolink forms CommonMark recognizes (CommonMark 6.5 Autolinks):
@@ -116,11 +117,20 @@ func fenceFor(code, info string) string {
 }
 
 // codeSpanFor wraps text in a backtick run one longer than its longest
-// interior run (minimum one). Content abutting the delimiters with a
-// backtick is space-padded, per the CommonMark code-span rule.
+// interior run (minimum one). CommonMark strips one padding space from each
+// end of a code span when the content both begins and ends with a space and
+// is not all spaces, so any content abutting the delimiters with a backtick
+// or a space is padded on both sides to make that stripping a no-op. All-space
+// content is left unpadded: CommonMark does not strip it, and padding would
+// grow the content on every save.
 func codeSpanFor(text string) string {
 	fence := tickRun(text, 1)
-	if strings.HasPrefix(text, "`") || strings.HasSuffix(text, "`") {
+	if text == "" {
+		return fence + fence
+	}
+	needsPad := strings.HasPrefix(text, "`") || strings.HasSuffix(text, "`") ||
+		strings.HasPrefix(text, " ") || strings.HasSuffix(text, " ")
+	if needsPad && strings.Trim(text, " ") != "" {
 		return fence + " " + text + " " + fence
 	}
 	return fence + text + fence
@@ -274,8 +284,10 @@ const (
 // the hard breaks written so far. Offsets record the start of the line
 // after each break; serializeInline's line-start pass visits them.
 type inlineState struct {
-	mode   inlineMode
-	breaks []int
+	mode       inlineMode
+	breaks     []int
+	inLink     bool
+	tickCounts map[int]int
 }
 
 // writeBreak writes one hard break into b and records where the next line
@@ -312,7 +324,7 @@ func serializeParagraphGLFM(block Node, b *strings.Builder) {
 		if strings.Contains(s, "\n") {
 			// A setext heading is the only heading form goldmark reads a
 			// hard break from; ATX cannot hold one.
-			b.WriteString(s)
+			b.WriteString(escapeFirstLineBlockStart(s))
 			b.WriteByte('\n')
 			if hl == 1 {
 				b.WriteString("===")
@@ -348,7 +360,7 @@ func serializeParagraphGLFM(block Node, b *strings.Builder) {
 	}
 	if marker := flatListMarker(lt); marker != "" {
 		var body strings.Builder
-		serializeInline(block, &body, inlineParagraph)
+		serializeInlineAt(block, &body, inlineParagraph, true)
 		b.WriteString(hangIndent(marker, body.String()))
 		return
 	}
@@ -579,18 +591,40 @@ func peelTrailingSpace(r *emphRun) string {
 // emission has one source of truth. Block-level prefixes (heading hashes,
 // list markers) are the caller's responsibility.
 func serializeBlockBody(block Node, b *strings.Builder) {
-	serializeInline(block, b, inlineParagraph)
+	escapeFirst := true
+	for _, ch := range block.Children() {
+		if tr, ok := ch.(*TextRunNode); ok && tr.Text() == "" {
+			continue
+		}
+		if _, ok := ch.(*EmbedNode); ok {
+			// Embeds write block-level markup of their own (raw HTML, a
+			// fence, a table, a task box); their opening line is not literal
+			// paragraph text and must not be escaped.
+			escapeFirst = false
+		}
+		break
+	}
+	serializeInlineAt(block, b, inlineParagraph, escapeFirst)
 }
 
-// serializeInline writes a block's inline content in the given mode and
-// then runs the line-start pass: for each written hard break, the line that
-// follows it is checked for a block start goldmark would read there, and one
-// backslash is inserted where needed. Offsets are processed last to first so
-// earlier offsets stay valid while the string is edited.
+// serializeInline writes a block's inline content in the given mode without
+// treating its first line as a block start. serializeInlineAt does that; this
+// wrapper is for callers that prepend their own block marker (ATX headings,
+// single-line headings).
 func serializeInline(block Node, b *strings.Builder, mode inlineMode) {
-	st := &inlineState{mode: mode}
+	serializeInlineAt(block, b, mode, false)
+}
+
+// serializeInlineAt writes a block's inline content in the given mode and
+// then runs the line-start pass over every line: the first line too when
+// escapeFirst is true, and every line after a hard break. A line goldmark
+// would read as a new block gets one backslash inserted to keep it text.
+// Offsets are processed last to first so earlier offsets stay valid while
+// the string is edited.
+func serializeInlineAt(block Node, b *strings.Builder, mode inlineMode, escapeFirst bool) {
+	st := &inlineState{mode: mode, tickCounts: countBacktickRuns(block)}
 	serializeInlineLeaves(block.Children(), b, st)
-	if len(st.breaks) == 0 {
+	if len(st.breaks) == 0 && !escapeFirst {
 		return
 	}
 	s := b.String()
@@ -623,7 +657,18 @@ func serializeInline(block Node, b *strings.Builder, mode inlineMode) {
 			line = line[:end]
 		}
 		if esc := lineStartEscapeIndex(line); esc >= 0 {
-			s = s[:off+esc] + "\\" + s[off+esc:]
+			s = insertLineStartEscape(s, off+esc)
+			changed = true
+		}
+	}
+	if escapeFirst && len(s) > 0 {
+		end := strings.IndexByte(s, '\n')
+		line := s
+		if end >= 0 {
+			line = s[:end]
+		}
+		if esc := lineStartEscapeIndex(line); esc >= 0 {
+			s = insertLineStartEscape(s, esc)
 			changed = true
 		}
 	}
@@ -633,10 +678,31 @@ func serializeInline(block Node, b *strings.Builder, mode inlineMode) {
 	}
 }
 
+// insertLineStartEscape puts a backslash at at so the block marker there is
+// literal.
+func insertLineStartEscape(s string, at int) string {
+	return s[:at] + "\\" + s[at:]
+}
+
+// escapeFirstLineBlockStart inserts a line-start escape on s's first line
+// when that line would otherwise open a new block.
+func escapeFirstLineBlockStart(s string) string {
+	end := strings.IndexByte(s, '\n')
+	line := s
+	if end >= 0 {
+		line = s[:end]
+	}
+	if esc := lineStartEscapeIndex(line); esc >= 0 {
+		return insertLineStartEscape(s, esc)
+	}
+	return s
+}
+
 // serializeInlineLeaves writes a sequence of leaf nodes into b: embeds
 // from their attrs, links as whole spans (see writeLinkSpan), code spans
 // and emphasis groups.
 func serializeInlineLeaves(children []Node, b *strings.Builder, st *inlineState) {
+	children = mergeAdjacentTextRuns(children)
 	for i := 0; i < len(children); i++ {
 		leaf := children[i]
 		if !leaf.IsLeaf() {
@@ -747,6 +813,12 @@ func serializeInlineLeaves(children []Node, b *strings.Builder, st *inlineState)
 				raw = true
 				txt = rawEmbedText(eb)
 			}
+			if !raw {
+				curLink, _ := children[i].Attr("linkURL").(string)
+				prevCtx := neighborTextRune(children, i, -1, m, curLink)
+				nextCtx := neighborTextRune(children, i, 1, m, curLink)
+				txt = escapeInlineText(txt, m, st.inLink, st.tickCounts, prevCtx, nextCtx)
+			}
 			runs = append(runs, emphRun{marks: m, text: txt, raw: raw})
 		}
 		emitEmphasis(runs, 0, b, st)
@@ -829,7 +901,10 @@ func writeLinkSpan(children []Node, i int, b *strings.Builder, st *inlineState) 
 		inside = append(inside, cl)
 	}
 	b.WriteByte('[')
+	oldInLink := st.inLink
+	st.inLink = true
 	serializeInlineLeaves(inside, b, st)
+	st.inLink = oldInLink
 	b.WriteString("](")
 	b.WriteString(url)
 	if title != "" {
@@ -980,6 +1055,433 @@ func linkSpanSideMatches(children []Node, start, step, lo int, url, title string
 		return u == url && t == title
 	}
 	return false
+}
+
+// escapeInlineText backslash-escapes literal punctuation in a text run at
+// the positions where leaving it bare would change how the line parses.
+// Existing backslash escapes already carried by a parsed leaf (the parser
+// keeps their backslash in the text) are passed through unchanged, so an
+// accepted escape is never doubled. Boundary characters are taken as
+// punctuation when the run will sit inside generated emphasis or link
+// delimiters, because those delimiters can otherwise merge with a literal
+// run at the edge.
+func escapeInlineText(text string, marks inlineMarks, inLink bool, tickCounts map[int]int, prevCtx, nextCtx rune) string {
+	if text == "" {
+		return text
+	}
+	rs := []rune(text)
+	boundaryPunct := marks != 0 || inLink
+	prevAt := func(i int) rune {
+		if i > 0 {
+			if isEscapedPunctAt(rs, i-1) {
+				return ' '
+			}
+			return rs[i-1]
+		}
+		if prevCtx != 0 {
+			return prevCtx
+		}
+		if boundaryPunct {
+			return '*'
+		}
+		return ' '
+	}
+	nextAt := func(i int) rune {
+		if i < len(rs) {
+			if isEscapedPunctAt(rs, i) {
+				return ' '
+			}
+			return rs[i]
+		}
+		if nextCtx != 0 {
+			return nextCtx
+		}
+		if boundaryPunct {
+			return '*'
+		}
+		return ' '
+	}
+	var b strings.Builder
+	b.Grow(len(text) + 8)
+	for i := 0; i < len(rs); {
+		r := rs[i]
+		if r == '\\' {
+			if i+1 < len(rs) && isASCIIPunct(rs[i+1]) {
+				b.WriteRune(rs[i])
+				b.WriteRune(rs[i+1])
+				i += 2
+				continue
+			}
+			b.WriteRune(r)
+			i++
+			continue
+		}
+		if !isASCIIPunct(r) {
+			b.WriteRune(r)
+			i++
+			continue
+		}
+		switch r {
+		case '*', '_', '~':
+			j := i + 1
+			for j < len(rs) && rs[j] == r {
+				j++
+			}
+			risky := delimiterRunRisk(r, prevAt(i), nextAt(j))
+			if risky {
+				for k := i; k < j; k++ {
+					b.WriteByte('\\')
+					b.WriteRune(r)
+				}
+			} else {
+				for k := i; k < j; k++ {
+					b.WriteRune(r)
+				}
+			}
+			i = j
+		case '`':
+			j := i + 1
+			for j < len(rs) && rs[j] == '`' {
+				j++
+			}
+			n := j - i
+			if tickCounts != nil && tickCounts[n] >= 2 {
+				for k := i; k < j; k++ {
+					b.WriteByte('\\')
+					b.WriteRune('`')
+				}
+			} else {
+				for k := i; k < j; k++ {
+					b.WriteRune('`')
+				}
+			}
+			i = j
+		case '[':
+			if inLink || bracketStartsLink(rs, i) {
+				b.WriteString(`\[`)
+			} else {
+				b.WriteRune(r)
+			}
+			i++
+		case ']':
+			if inLink {
+				b.WriteString(`\]`)
+			} else {
+				b.WriteRune(r)
+			}
+			i++
+		case '<':
+			if i+1 < len(rs) && (isASCIILetter(rs[i+1]) || rs[i+1] == '/' || rs[i+1] == '!' || rs[i+1] == '?') {
+				b.WriteString(`\<`)
+			} else {
+				b.WriteRune(r)
+			}
+			i++
+		case '&':
+			if looksLikeEntity(rs, i) {
+				b.WriteString(`\&`)
+			} else {
+				b.WriteRune(r)
+			}
+			i++
+		default:
+			b.WriteRune(r)
+			i++
+		}
+	}
+	return b.String()
+}
+
+func isASCIIPunct(r rune) bool {
+	return (r >= '!' && r <= '/') || (r >= ':' && r <= '@') ||
+		(r >= '[' && r <= '`') || (r >= '{' && r <= '~')
+}
+
+func isASCIILetter(r rune) bool {
+	return (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z')
+}
+
+// isEscapedPunctAt reports whether rs[idx] is ASCII punctuation preceded by
+// an odd backslash run, i.e. already carried as a literal escape.
+func isEscapedPunctAt(rs []rune, idx int) bool {
+	if idx < 0 || idx >= len(rs) || !isASCIIPunct(rs[idx]) {
+		return false
+	}
+	n := 0
+	for k := idx - 1; k >= 0 && rs[k] == '\\'; k-- {
+		n++
+	}
+	return n%2 == 1
+}
+
+func isDelimPunct(r rune) bool {
+	return isASCIIPunct(r) || unicode.IsPunct(r)
+}
+
+// delimiterRunRisk applies CommonMark's left/right-flanking rules and, for
+// underscores, the additional intraword restriction. An inert run surrounded
+// by whitespace (or an intraword underscore run) is safe literal punctuation.
+func delimiterRunRisk(r, prev, next rune) bool {
+	left := !unicode.IsSpace(next) && (!isDelimPunct(next) || unicode.IsSpace(prev) || isDelimPunct(prev))
+	right := !unicode.IsSpace(prev) && (!isDelimPunct(prev) || unicode.IsSpace(next) || isDelimPunct(next))
+	if r == '_' {
+		canOpen := left && (!right || isDelimPunct(prev))
+		canClose := right && (!left || isDelimPunct(next))
+		return canOpen || canClose
+	}
+	return left || right
+}
+
+// bracketStartsLink reports whether rs[i] opens a complete inline link or
+// image label, a reference link label, a link reference definition, or an
+// image marker that can be read as markup on re-parse. An unmatched or
+// incomplete bracket (e.g. "[Setup](") is literal text.
+func bracketStartsLink(rs []rune, i int) bool {
+	depth := 1
+	j := i + 1
+	for j < len(rs) {
+		if rs[j] == '\\' && j+1 < len(rs) && isASCIIPunct(rs[j+1]) {
+			j += 2
+			continue
+		}
+		switch rs[j] {
+		case '[':
+			depth++
+		case ']':
+			depth--
+			if depth == 0 {
+				goto closed
+			}
+		}
+		j++
+	}
+	return false
+closed:
+	k := j + 1
+	if k >= len(rs) {
+		return false
+	}
+	switch rs[k] {
+	case '(':
+		depth = 1
+		for k++; k < len(rs); k++ {
+			if rs[k] == '\n' {
+				return false
+			}
+			if rs[k] == '\\' && k+1 < len(rs) && isASCIIPunct(rs[k+1]) {
+				k++
+				continue
+			}
+			switch rs[k] {
+			case '(':
+				depth++
+			case ')':
+				depth--
+				if depth == 0 {
+					return true
+				}
+			}
+		}
+		return false
+	case '[':
+		k++
+		for ; k < len(rs); k++ {
+			if rs[k] == '\\' && k+1 < len(rs) && isASCIIPunct(rs[k+1]) {
+				k++
+				continue
+			}
+			if rs[k] == ']' {
+				return true
+			}
+			if rs[k] == '[' || rs[k] == '\n' {
+				return false
+			}
+		}
+		return false
+	case ':':
+		return true
+	}
+	return false
+}
+
+// countBacktickRuns tallies the backtick delimiter runs the block's inline
+// content will emit: literal runs in text leaves plus two delimiters for each
+// code-span leaf. A literal run is escaped only when another run of the same
+// length exists to pair with it (or with a generated code span).
+func countBacktickRuns(block Node) map[int]int {
+	counts := map[int]int{}
+	for _, ch := range mergeAdjacentTextRuns(block.Children()) {
+		tr, ok := ch.(*TextRunNode)
+		if !ok {
+			continue
+		}
+		if code, _ := tr.Attr("code").(bool); code {
+			fence := tickRun(tr.Text(), 1)
+			counts[len(fence)] += 2
+			continue
+		}
+		rs := []rune(tr.Text())
+		for i := 0; i < len(rs); {
+			if rs[i] == '\\' && i+1 < len(rs) && isASCIIPunct(rs[i+1]) {
+				i += 2
+				continue
+			}
+			if rs[i] == '`' {
+				j := i + 1
+				for j < len(rs) && rs[j] == '`' {
+					j++
+				}
+				counts[j-i]++
+				i = j
+				continue
+			}
+			i++
+		}
+	}
+	if len(counts) == 0 {
+		return nil
+	}
+	return counts
+}
+
+// mergeAdjacentTextRuns combines neighboring plain text leaves that carry
+// the same inline marks and link target. Goldmark splits a text line at
+// escapes and delimiter runs; escaping the punctuation in the joined text
+// must see a delimiter run that spans those pieces as one run. Code spans
+// stay separate (adjacent spans keep their own delimiters).
+func mergeAdjacentTextRuns(children []Node) []Node {
+	if len(children) < 2 {
+		return children
+	}
+	out := make([]Node, 0, len(children))
+	for _, ch := range children {
+		tr, ok := ch.(*TextRunNode)
+		if !ok || tr.Text() == "" {
+			out = append(out, ch)
+			continue
+		}
+		if len(out) > 0 {
+			if prev, ok := out[len(out)-1].(*TextRunNode); ok && mergeableTextRuns(prev, tr) {
+				merged := prev.CloneFresh()
+				merged.SetText(prev.Text() + tr.Text())
+				out[len(out)-1] = merged
+				continue
+			}
+		}
+		out = append(out, ch)
+	}
+	return out
+}
+
+func mergeableTextRuns(a, b *TextRunNode) bool {
+	if a.Text() == "" || b.Text() == "" {
+		return false
+	}
+	if code, _ := a.Attr("code").(bool); code {
+		return false
+	}
+	if code, _ := b.Attr("code").(bool); code {
+		return false
+	}
+	if leafMarks(a) != leafMarks(b) {
+		return false
+	}
+	ua, _ := a.Attr("linkURL").(string)
+	ub, _ := b.Attr("linkURL").(string)
+	if ua != ub {
+		return false
+	}
+	ta, _ := a.Attr("linkTitle").(string)
+	tb, _ := b.Attr("linkTitle").(string)
+	return ta == tb
+}
+
+// neighborTextRune returns the inline character that will sit immediately
+// beside leaf idx in direction step, as far as escaping flanking rules need
+// it: neighboring literal text, generated mark/link/code delimiters, or the
+// line/block boundary (0, resolved by the caller's boundary rule).
+func neighborTextRune(children []Node, idx, step int, curMarks inlineMarks, curLink string) rune {
+	for j := idx + step; j >= 0 && j < len(children); j += step {
+		ch := children[j]
+		if tr, ok := ch.(*TextRunNode); ok {
+			if tr.Text() == "" {
+				continue
+			}
+			if leafMarks(tr) != curMarks {
+				return '*'
+			}
+			u, _ := tr.Attr("linkURL").(string)
+			if u != curLink {
+				if step < 0 {
+					return ')'
+				}
+				return '['
+			}
+			if code, _ := tr.Attr("code").(bool); code {
+				return '`'
+			}
+			rs := []rune(tr.Text())
+			if step < 0 {
+				last := len(rs) - 1
+				if isEscapedPunctAt(rs, last) {
+					return ' '
+				}
+				return rs[last]
+			}
+			if len(rs) > 1 && rs[0] == '\\' && isASCIIPunct(rs[1]) {
+				return ' '
+			}
+			return rs[0]
+		}
+		if isHardBreak(ch) {
+			return ' '
+		}
+		if eb, ok := ch.(*EmbedNode); ok {
+			if eb.Kind() == "raw" {
+				if txt := rawEmbedText(eb); txt != "" {
+					rs := []rune(txt)
+					if step < 0 {
+						return rs[len(rs)-1]
+					}
+					return rs[0]
+				}
+			}
+			return ')'
+		}
+	}
+	return 0
+}
+
+// looksLikeEntity reports whether rs[i:] begins a CommonMark character
+// reference (&name; or &#digits;/&#xhex;).
+func looksLikeEntity(rs []rune, i int) bool {
+	if i+1 >= len(rs) {
+		return false
+	}
+	j := i + 1
+	if rs[j] == '#' {
+		j++
+		if j < len(rs) && (rs[j] == 'x' || rs[j] == 'X') {
+			j++
+			start := j
+			for j < len(rs) && ((rs[j] >= '0' && rs[j] <= '9') || (rs[j] >= 'a' && rs[j] <= 'f') || (rs[j] >= 'A' && rs[j] <= 'F')) {
+				j++
+			}
+			return j > start && j < len(rs) && rs[j] == ';'
+		}
+		start := j
+		for j < len(rs) && rs[j] >= '0' && rs[j] <= '9' {
+			j++
+		}
+		return j > start && j < len(rs) && rs[j] == ';'
+	}
+	if !isASCIILetter(rs[j]) {
+		return false
+	}
+	for j < len(rs) && (isASCIILetter(rs[j]) || (rs[j] >= '0' && rs[j] <= '9')) {
+		j++
+	}
+	return j < len(rs) && rs[j] == ';'
 }
 
 // lineStartEscapeIndex reports where a backslash must be inserted in line so

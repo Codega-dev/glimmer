@@ -1,9 +1,12 @@
 package prompts
 
 import (
+	"strings"
 	"testing"
 
+	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/inputs"
+	"github.com/ricochet2200/glimmer/testutil"
 	"github.com/ricochet2200/glimmer/theme"
 )
 
@@ -143,5 +146,93 @@ func TestConfirm_NilAnchorShowsWithoutPanic(t *testing.T) {
 	d.Close()
 	if d.IsOpen() {
 		t.Errorf("dialog should be hidden after Hide")
+	}
+}
+
+// TestConfirmDialogsAliveTogetherHaveDistinctIds is the regression lock for the
+// collision the fixed id caused: two confirms alive at once — a nested
+// confirm, or a second opened before the first is dismissed — each had to own
+// its dialog id and its actions-group id, and each had to resolve its own
+// answer.
+func TestConfirmDialogsAliveTogetherHaveDistinctIds(t *testing.T) {
+	firstConfirmed, secondConfirmed := 0, 0
+
+	first := newConfirmDialog("Delete row?", "Delete", func() { firstConfirmed++ })
+	second := newConfirmDialog("Delete column?", "Delete", func() { secondConfirmed++ })
+
+	if first.ID() == second.ID() {
+		t.Fatalf("both dialogs are id %q; two confirms alive together must not collide", first.ID())
+	}
+	if !strings.HasPrefix(first.ID(), "prompt-confirm-") || !strings.HasPrefix(second.ID(), "prompt-confirm-") {
+		t.Errorf("dialog ids: got %q and %q, want the prompt-confirm-<n> shape", first.ID(), second.ID())
+	}
+
+	firstGroup, secondGroup := first.Actions[0].(*inputs.ButtonGroup), second.Actions[0].(*inputs.ButtonGroup)
+	if firstGroup == nil || secondGroup == nil {
+		t.Fatalf("footer: got %T and %T, want *inputs.ButtonGroup on both", first.Actions[0], second.Actions[0])
+	}
+	if firstGroup.ID() == secondGroup.ID() {
+		t.Fatalf("both footer groups are id %q; two confirms alive together must not collide", firstGroup.ID())
+	}
+	if !strings.HasSuffix(firstGroup.ID(), "-actions") || !strings.HasSuffix(secondGroup.ID(), "-actions") {
+		t.Errorf("group ids: got %q and %q, want the <dialog id>-actions shape", firstGroup.ID(), secondGroup.ID())
+	}
+
+	// The actions-group id is derived from the dialog's own id, so the pair
+	// stays resolvable from either side.
+	if want := first.ID() + "-actions"; firstGroup.ID() != want {
+		t.Errorf("footer group id: got %q, want %q", firstGroup.ID(), want)
+	}
+	if want := second.ID() + "-actions"; secondGroup.ID() != want {
+		t.Errorf("footer group id: got %q, want %q", secondGroup.ID(), want)
+	}
+
+	// Each dialog resolves its own answer: confirming the second leaves the
+	// first's callback untouched, and vice versa.
+	first.Show(800, 600)
+	second.Show(800, 600)
+	if !first.IsOpen() || !second.IsOpen() {
+		t.Fatalf("both dialogs should be open after Show: first=%v second=%v", first.IsOpen(), second.IsOpen())
+	}
+
+	secondGroup.Button(1).TriggerClick() // Delete, on the second dialog
+	if secondConfirmed != 1 {
+		t.Errorf("second onConfirm fired %d times, want 1", secondConfirmed)
+	}
+	if firstConfirmed != 0 {
+		t.Errorf("first onConfirm fired %d times when the second was confirmed, want 0", firstConfirmed)
+	}
+	if second.IsOpen() {
+		t.Errorf("second dialog should be hidden after its own confirm")
+	}
+	if !first.IsOpen() {
+		t.Errorf("first dialog was closed by the second's confirm; each resolves its own answer")
+	}
+
+	firstGroup.Button(0).TriggerClick() // Cancel, on the first dialog
+	if first.IsOpen() {
+		t.Errorf("first dialog should be hidden after its own Cancel")
+	}
+	if firstConfirmed != 0 {
+		t.Errorf("first onConfirm fired %d times after Cancel, want 0", firstConfirmed)
+	}
+
+	// The two ids are reachable from a tree walk: a host resolving either one
+	// gets that dialog, not the other's. Attach both footers to one root and
+	// look each id up.
+	root := testutil.NewFakeContainer("confirm-root")
+	root.AddChild(first)
+	root.AddChild(second)
+	if got := core.FindByID(root, first.ID()); got != core.Widget(first) {
+		t.Errorf("FindByID(%q): got %v, want the first dialog", first.ID(), got)
+	}
+	if got := core.FindByID(root, second.ID()); got != core.Widget(second) {
+		t.Errorf("FindByID(%q): got %v, want the second dialog", second.ID(), got)
+	}
+	if got := core.FindByID(root, firstGroup.ID()); got != core.Widget(firstGroup) {
+		t.Errorf("FindByID(%q): got %v, want the first dialog's footer group", firstGroup.ID(), got)
+	}
+	if got := core.FindByID(root, secondGroup.ID()); got != core.Widget(secondGroup) {
+		t.Errorf("FindByID(%q): got %v, want the second dialog's footer group", secondGroup.ID(), got)
 	}
 }

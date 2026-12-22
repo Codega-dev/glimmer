@@ -1,10 +1,20 @@
 package prompts
 
 import (
+	"strconv"
+	"sync/atomic"
+
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/dialogs"
 	"github.com/ricochet2200/glimmer/inputs"
 )
+
+// confirmSeq numbers the confirm dialogs, so two of them alive at once — a
+// nested confirm, or a second opened before the first is dismissed — do not
+// collide in core.FindByID or in anything else keyed by id. Atomic because a
+// confirm can be raised from a widget callback on any goroutine the host
+// drives.
+var confirmSeq atomic.Uint64
 
 // Confirm shows a modal dialog titled message with Cancel / confirmLabel
 // actions, sized to the running app via anchor's root bounds, and calls
@@ -29,12 +39,17 @@ func Confirm(anchor core.Widget, message, confirmLabel string, onConfirm func())
 }
 
 // newConfirmDialog builds the Confirm dialog without showing it, so tests can
-// drive the footer headlessly (button clicks, footer geometry, re-show).
+// drive the footer headlessly (button clicks, footer geometry, re-show). Each
+// dialog and its actions group take their own id from confirmSeq: with one
+// fixed id, two confirms alive together — a nested confirm, or a second one
+// opened before the first is dismissed — collided in core.FindByID and in
+// anything else keyed by id.
 func newConfirmDialog(message, confirmLabel string, onConfirm func()) *dialogs.Dialog {
-	d := dialogs.NewDialog("prompt-confirm")
+	id := "prompt-confirm-" + strconv.FormatUint(confirmSeq.Add(1), 10)
+	d := dialogs.NewDialog(id)
 	d.Title = message
 
-	actions := inputs.NewDialogActionsGroup("prompt-confirm-actions", "Cancel", confirmLabel,
+	actions := inputs.NewDialogActionsGroup(id+"-actions", "Cancel", confirmLabel,
 		func() { d.Close() },
 		func() {
 			d.Close()
