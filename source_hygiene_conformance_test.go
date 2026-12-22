@@ -126,11 +126,25 @@ func MakeAlsoBad() {}
 	}
 }
 
+// reflectAllowEntry records why a package directory may import reflect.
+// RequireImport makes the entry exact: a required entry whose directory no
+// longer imports reflect fails until removed. Vendored snapshots are allowed
+// to stay listed because a vendor refresh can add or drop the import.
+type reflectAllowEntry struct {
+	Reason        string
+	RequireImport bool
+}
+
 // reflectAllowlist names the non-test package directories that may import
-// reflect, with the reason. It is exact: an entry whose directory no longer
-// imports reflect fails until removed.
-var reflectAllowlist = map[string]string{
-	"cmd/genfieldcodec": "build-time generator that writes reflection-free field codecs; it introspects struct types at generation time",
+// reflect, with the reason.
+var reflectAllowlist = map[string]reflectAllowEntry{
+	"cmd/genfieldcodec": {
+		Reason:        "build-time generator that writes reflection-free field codecs; it introspects struct types at generation time",
+		RequireImport: true,
+	},
+	"icons/svg/internal/oksvg": {
+		Reason: "vendored upstream SVG reader; vendored third-party code is outside the framework discipline",
+	},
 }
 
 // TestNoReflectInFramework forbids non-test framework files from importing
@@ -147,7 +161,7 @@ func TestNoReflectInFramework(t *testing.T) {
 
 // reflectOffenders returns non-test files outside the allow-list that import
 // reflect, plus stale allow-list entries that no longer do.
-func reflectOffenders(files []trackedGoFile, allowlist map[string]string) []string {
+func reflectOffenders(files []trackedGoFile, allowlist map[string]reflectAllowEntry) []string {
 	used := map[string]bool{}
 	var bad []string
 	for _, f := range files {
@@ -169,14 +183,14 @@ func reflectOffenders(files []trackedGoFile, allowlist map[string]string) []stri
 		}
 	}
 	var stale []string
-	for dir := range allowlist {
-		if !used[dir] {
+	for dir, entry := range allowlist {
+		if entry.RequireImport && !used[dir] {
 			stale = append(stale, dir)
 		}
 	}
 	sort.Strings(stale)
 	for _, dir := range stale {
-		bad = append(bad, fmt.Sprintf("stale reflect allowlist entry %q (%s): it no longer imports reflect, remove it", dir, allowlist[dir]))
+		bad = append(bad, fmt.Sprintf("stale reflect allowlist entry %q (%s): it no longer imports reflect, remove it", dir, allowlist[dir].Reason))
 	}
 	return bad
 }
@@ -186,7 +200,7 @@ func reflectOffenders(files []trackedGoFile, allowlist map[string]string) []stri
 // generators, string mentions and a used allow-list entry pass. A stale
 // allow-list entry is reported.
 func TestNoReflectInFrameworkFixtures(t *testing.T) {
-	allow := map[string]string{"cmd/gen": "fixture generator"}
+	allow := map[string]reflectAllowEntry{"cmd/gen": {Reason: "fixture generator", RequireImport: true}}
 	clean := []trackedGoFile{
 		fixtureGoFile(t, "widgets/clean.go", "package widgets\n\nimport \"fmt\"\n\nvar _ = fmt.Sprint\n"),
 		fixtureGoFile(t, "widgets/string_only.go", "package widgets\n\nvar kind = \"reflect\"\n"),

@@ -629,11 +629,14 @@ binary and parses every tracked `.go` file with comments. They run under
   feeds clean constructors, tests, methods, review mutants and a violating
   `Make*` function.
 - **`no reflection in the framework`** — `TestNoReflectInFramework` forbids
-  non-test files from importing `reflect`, except the exact allow-list
-  `cmd/genfieldcodec` (a build-time generator). An allow-list entry whose
-  directory no longer imports `reflect` fails until removed.
-  `TestNoReflectInFrameworkFixtures` covers framework imports, test files,
-  allow-listed generators, string mentions and stale entries.
+  non-test files from importing `reflect`, except the allow-list:
+  `cmd/genfieldcodec` (a build-time generator) and
+  `icons/svg/internal/oksvg` (vendored upstream SVG reader). The generator
+  entry is exact: it fails until removed if its directory no longer imports
+  `reflect`. The vendored entry stays listed because a vendor refresh can
+  change its imports. `TestNoReflectInFrameworkFixtures` covers framework
+  imports, test files, allow-listed generators, string mentions and stale
+  entries.
 
 ### Headless renders need a theme
 
