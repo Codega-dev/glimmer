@@ -93,7 +93,8 @@ The backlog `callbackFieldBacklog` lists the 15 `<Type>.<Field>` entries present
 when the gate landed (`Editor` 5, `FileExplorer` 6, `OpenFileDialog` 3,
 `Graph` 1), each to be replaced by a `Subscribe` method. It only shrinks: an
 unlisted finding and a listed entry that no longer fires both fail the gate.
-`TestNoNewCallbackFieldsFlags` unit-tests the scan over in-memory sources.
+`TestNoNewCallbackFieldsFlags` unit-tests the scan over in-memory sources and
+`TestCallbackFieldBacklogCompare` the backlog comparison.
 
 ## Adding a rule
 

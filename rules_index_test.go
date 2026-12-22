@@ -255,7 +255,7 @@ var gateRules = []gateRule{
 		Name:     "signals are subscriptions, not callback fields",
 		Severity: "Blocking",
 		Scope:    []string{"glimmer/..."},
-		Tests:    []string{"TestNoNewCallbackFields", "TestNoNewCallbackFieldsFlags"},
+		Tests:    []string{"TestNoNewCallbackFields", "TestNoNewCallbackFieldsFlags", "TestCallbackFieldBacklogCompare"},
 		Page:     "rules.md#signals-are-subscriptions-not-callback-fields",
 		Backlog:  func() int { return len(callbackFieldBacklog) },
 	},

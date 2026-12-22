@@ -25,21 +25,12 @@ import (
 // both fail the gate.
 func TestNoNewCallbackFields(t *testing.T) {
 	found, where := callbackFieldFindings(trackedGoFiles(t))
-	listed := map[string]bool{}
-	for _, key := range callbackFieldBacklog {
-		listed[key] = true
+	unlisted, stale := callbackFieldProblems(found, callbackFieldBacklog)
+	for _, key := range unlisted {
+		t.Errorf("%s (%s): exported On* func field; expose it as Subscribe<Name> over a private core.Publisher instead, or add to callbackFieldBacklog with a reason", key, where[key])
 	}
-	seen := map[string]bool{}
-	for _, key := range found {
-		seen[key] = true
-		if !listed[key] {
-			t.Errorf("%s (%s): exported On* func field; expose it as Subscribe<Name> over a private core.Publisher instead, or add to callbackFieldBacklog with a reason", key, where[key])
-		}
-	}
-	for _, key := range callbackFieldBacklog {
-		if !seen[key] {
-			t.Errorf("stale callbackFieldBacklog entry %q: remove it", key)
-		}
+	for _, key := range stale {
+		t.Errorf("stale callbackFieldBacklog entry %q: remove it", key)
 	}
 }
 
@@ -102,6 +93,48 @@ func packageOf(tf trackedGoFile) string {
 		return ""
 	}
 	return tf.AST.Name.Name
+}
+
+// callbackFieldProblems applies the backlog to the findings: unlisted keys are
+// new debt and listed keys with no finding are stale entries. It is pure, so
+// the gate and its fixture test share one implementation.
+func callbackFieldProblems(found, backlog []string) (unlisted, stale []string) {
+	listed := map[string]bool{}
+	for _, key := range backlog {
+		listed[key] = true
+	}
+	seen := map[string]bool{}
+	for _, key := range found {
+		seen[key] = true
+		if !listed[key] {
+			unlisted = append(unlisted, key)
+		}
+	}
+	for _, key := range backlog {
+		if !seen[key] {
+			stale = append(stale, key)
+		}
+	}
+	sort.Strings(unlisted)
+	sort.Strings(stale)
+	return unlisted, stale
+}
+
+// TestCallbackFieldBacklogCompare unit-tests the callback backlog comparison:
+// an exact match passes silent, an unlisted finding reports, and an entry that
+// no longer fires reports stale.
+func TestCallbackFieldBacklogCompare(t *testing.T) {
+	backlog := []string{"A.OnOne", "B.OnTwo"}
+	if unlisted, stale := callbackFieldProblems([]string{"A.OnOne", "B.OnTwo"}, backlog); len(unlisted)+len(stale) != 0 {
+		t.Fatalf("exact match: unlisted %q stale %q, want none", unlisted, stale)
+	}
+	unlisted, stale := callbackFieldProblems([]string{"A.OnOne", "C.OnNew"}, backlog)
+	if got := strings.Join(unlisted, ","); got != "C.OnNew" {
+		t.Errorf("new finding: unlisted = %q, want C.OnNew", got)
+	}
+	if got := strings.Join(stale, ","); got != "B.OnTwo" {
+		t.Errorf("dead entry: stale = %q, want B.OnTwo", got)
+	}
 }
 
 // TestNoNewCallbackFieldsFlags unit-tests the callback-field scan over
