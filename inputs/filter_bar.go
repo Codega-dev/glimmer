@@ -212,11 +212,22 @@ func (b *FilterBar) Close() {
 // holds controls and filters only. The column funnel captions it, in a popup
 // with room for the note.
 func (b *FilterBar) rebuild() {
-	for _, c := range append([]core.Widget(nil), b.Children()...) {
-		b.RemoveChild(c)
+	host, hasSaved := b.target.(savedFilterHost)
+	keepSaved := hasSaved && host != nil && host.HasSavedFilterStore()
+	// The add button and a still-valid saved picker are persistent controls
+	// re-attached below: detach them so the clear does not unmount them. The
+	// previous chips are transient and cleared terminally.
+	b.DetachChild(b.addBtn)
+	if b.savedPicker != nil {
+		if keepSaved {
+			b.DetachChild(b.savedPicker)
+		} else {
+			b.RemoveChild(b.savedPicker)
+		}
 	}
+	b.ClearChildren()
 	b.chips = map[int]*Chip{}
-	if host, ok := b.target.(savedFilterHost); ok && host != nil && host.HasSavedFilterStore() {
+	if keepSaved {
 		if b.savedPicker == nil {
 			b.savedPicker = newSavedFilterPicker(b.ID()+"-saved", host)
 		}

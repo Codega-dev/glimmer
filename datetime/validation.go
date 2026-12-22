@@ -49,6 +49,11 @@ const (
 	// ErrFuture is returned when DisableFuture is set and the value is
 	// strictly after "now" under the widget's normaliser.
 	ErrFuture
+
+	// ErrNoSuchDate is returned when a segmented field's typed day does
+	// not exist in its month and year (e.g. 31 February). It is a real
+	// validation error, not an incomplete value.
+	ErrNoSuchDate
 )
 
 // String returns a stable identifier for the error, suitable for use as
@@ -69,6 +74,8 @@ func (e TemporalError) String() string {
 		return "past"
 	case ErrFuture:
 		return "future"
+	case ErrNoSuchDate:
+		return "no-such-date"
 	}
 	return "unknown"
 }

@@ -181,10 +181,10 @@ func (g *Graph) SetNodeParent(childID, parentID string) error {
 		g.childrenOf[parentID] = append(g.childrenOf[parentID], childID)
 	}
 	// Move the child's frame to the end of g.Children() so it is hit-tested
-	// before its new parent. RemoveChild + AddChild re-parents in glimmer's
-	// child list.
+	// before its new parent. DetachChild + AddChild re-parents in glimmer's
+	// child list without unmounting the frame.
 	if f := g.frames[childID]; f != nil {
-		g.RemoveChild(f)
+		g.DetachChild(f)
 		g.AddChild(f)
 	}
 	g.relayout()
@@ -365,9 +365,12 @@ func (g *Graph) SetNodeWidget(id string, w core.Widget) {
 	}
 	n.Widget = w
 	f.scaled.inner = w
-	f.ClearChildren()
+	// SetChildren unmounts a replaced widget and leaves the same widget
+	// untouched if it is set again.
 	if w != nil {
-		f.AddChild(w)
+		f.SetChildren([]core.Widget{w})
+	} else {
+		f.SetChildren(nil)
 	}
 	f.scaled.resetCache()
 	g.invalidateRoutes()

@@ -288,7 +288,7 @@ func (p *DateRangePicker) initStatic(id string, n int, h pickerHooks[Range]) {
 	for i := 0; i < n; i++ {
 		c := NewCalendar(id + "-cal" + string(rune('0'+i)))
 		c.RangeMode = true
-		c.SetDisplay(now.AddDate(0, i, 0)) // staggered months
+		c.SetDisplay(monthOffset(now, i)) // staggered months
 		idx := i
 		c.SubscribeRangeChanged(func(r Range) {
 			p.value = r
@@ -312,7 +312,7 @@ func (p *DateRangePicker) initStatic(id string, n int, h pickerHooks[Range]) {
 		}
 		if !anchor.IsZero() {
 			for i, c := range p.cals {
-				c.SetDisplay(anchor.AddDate(0, i, 0))
+				c.SetDisplay(monthOffset(anchor, i))
 			}
 		}
 	}

@@ -142,7 +142,7 @@ func (g *DockGroup) removePanel(p *DockPanel) bool {
 			continue
 		}
 		g.panels = append(g.panels[:i], g.panels[i+1:]...)
-		g.stack.RemovePage(i)
+		g.stack.DetachPage(i)
 		if g.active >= len(g.panels) {
 			g.active = len(g.panels) - 1
 		}
@@ -545,8 +545,13 @@ func (g *DockGroup) HandleTabClick(p render.Point) bool {
 	if closeHit {
 		if g.area != nil {
 			g.area.ClosePanel(g.panels[idx])
-		} else {
-			g.removePanel(g.panels[idx])
+		} else if p := g.panels[idx]; p != nil {
+			g.removePanel(p)
+			if p.Content != nil {
+				core.FireUnmount(p.Content)
+				p.Content.SetParent(nil)
+			}
+			p.host = nil
 		}
 		return true
 	}

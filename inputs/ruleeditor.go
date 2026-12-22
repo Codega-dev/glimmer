@@ -126,7 +126,20 @@ func NewRuleEditor(id string, schema predicate.Schema, init predicate.Node) *Rul
 func (e *RuleEditor) Build() {
 	e.SetLayout(layout.NewVerticalLayout(theme.Active().Tokens.Space(e.GapMult)))
 	e.SetStretch(1, 0)
-	e.ClearChildren()
+	e.clearView()
+}
+
+// clearView empties the rendered children: the cached rule tree is detached
+// so it can be re-attached live, while everything else (an ephemeral
+// collapsed label) is torn down terminally.
+func (e *RuleEditor) clearView() {
+	for _, ch := range append([]core.Widget(nil), e.Base().Children()...) {
+		if e.tree != nil && ch == core.Widget(e.tree) {
+			e.DetachChild(ch)
+		} else {
+			e.RemoveChild(ch)
+		}
+	}
 }
 
 // Node reports the edited tree as a deep copy.
@@ -398,7 +411,7 @@ func (e *RuleEditor) nextID() string {
 // refresh rebuilds the view from the model: a collapsed sentence, or
 // the rule Tree with rows mirrored from the predicate tree.
 func (e *RuleEditor) refresh() {
-	e.ClearChildren()
+	e.clearView()
 	if e.density == RuleCollapsed {
 		lbl := NewLabel(e.nextID(), e.Summary())
 		lbl.Truncate = TruncateEllipsis
