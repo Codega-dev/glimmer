@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"sync"
 
@@ -509,6 +510,8 @@ func UnregisterOwner(owner string) {
 // OwnerVariants returns every registered variant shipped by owner, sorted by
 // (Base, Name). It is the authoritative set a single owner persists — a
 // project file holds only its own owner's variants, never another owner's.
+// Each element is a deep copy: no slice or map in a result shares storage with
+// the registry.
 func OwnerVariants(owner string) []Variant {
 	variantMu.RLock()
 	defer variantMu.RUnlock()
@@ -516,7 +519,7 @@ func OwnerVariants(owner string) []Variant {
 	for _, m := range variantReg {
 		for _, v := range m {
 			if v.Owner == owner {
-				out = append(out, v)
+				out = append(out, cloneVariant(v))
 			}
 		}
 	}
@@ -655,24 +658,30 @@ func ApplyDescendantStyles(root core.Widget, rules []DescendantRule) error {
 // their own: enum metadata, field pickers, and value editors all resolve
 // through the parent. Consumers mapping a kind to themselves (TreeCell →
 // the Tree) share this path with the tooling.
+//
+// VirtualChildSpecs is goroutine-safe. The returned specs are a deep copy: no
+// slice or map in them shares storage with the registry.
 func VirtualChildSpecs(kind string) (parent string, specs []FieldSpec, ok bool) {
 	w, kk, ok := childKindOf(kind)
 	if !ok {
 		return "", nil, false
 	}
-	return w.Name, kk.Specs, true
+	return w.Name, cloneFieldSpecs(kk.Specs), true
 }
 
 // childKindOf resolves a virtual child-kind Base to its owning widget
 // and kind descriptor. Kind names share the global Base namespace (see
 // Register), so at most one owner exists; the registry indexes them at
-// Register time.
+// Register time. Internal callers must treat the returned slices as
+// read-only; exported readers clone them.
 func childKindOf(kind string) (parent Widget, k ChildKind, ok bool) {
-	owner, found := kindOwner(kind)
+	mu.RLock()
+	defer mu.RUnlock()
+	owner, found := kindOwners[kind]
 	if !found {
 		return Widget{}, ChildKind{}, false
 	}
-	w, found := Get(owner)
+	w, found := entries[owner]
 	if !found {
 		return Widget{}, ChildKind{}, false
 	}
@@ -688,14 +697,19 @@ func childKindOf(kind string) (parent Widget, k ChildKind, ok bool) {
 // named parent widget (e.g. parent "Tree", kind "TreeCell"). Consumers
 // mapping a kind to themselves (TreeCell → the Tree) resolve the specs
 // here and apply them to the owning instance.
+//
+// ChildKindSpecs is goroutine-safe. The returned specs are a deep copy: no
+// slice or map in them shares storage with the registry.
 func ChildKindSpecs(parent, kind string) ([]FieldSpec, bool) {
-	w, ok := Get(parent)
+	mu.RLock()
+	defer mu.RUnlock()
+	w, ok := entries[parent]
 	if !ok {
 		return nil, false
 	}
 	for _, kk := range w.ChildKinds {
 		if kk.Name == kind {
-			return kk.Specs, true
+			return cloneFieldSpecs(kk.Specs), true
 		}
 	}
 	return nil, false
@@ -799,17 +813,32 @@ func Variants(base string) []string {
 	return out
 }
 
-// cloneVariant copies the slices and map a Variant carries, so a caller that
-// edits a returned value cannot write through to the registry.
+// cloneVariant copies the slices and map a Variant carries — including the
+// slices nested in its rules — so a caller that edits a returned value cannot
+// write through to the registry.
 func cloneVariant(v Variant) Variant {
-	v.FieldOverrides = append([]FieldOverride(nil), v.FieldOverrides...)
-	v.InspectorFields = append([]string(nil), v.InspectorFields...)
-	v.Descendants = append([]DescendantRule(nil), v.Descendants...)
-	v.ChildRules = append([]CondRule(nil), v.ChildRules...)
+	v.FieldOverrides = slices.Clone(v.FieldOverrides)
+	v.InspectorFields = slices.Clone(v.InspectorFields)
+	if v.Descendants != nil {
+		ds := make([]DescendantRule, len(v.Descendants))
+		for i, d := range v.Descendants {
+			d.Overrides = slices.Clone(d.Overrides)
+			ds[i] = d
+		}
+		v.Descendants = ds
+	}
+	if v.ChildRules != nil {
+		rs := make([]CondRule, len(v.ChildRules))
+		for i, r := range v.ChildRules {
+			r.Values = slices.Clone(r.Values)
+			rs[i] = r
+		}
+		v.ChildRules = rs
+	}
 	if v.FieldConditionals != nil {
 		m := make(map[string][]Conditional, len(v.FieldConditionals))
 		for k, c := range v.FieldConditionals {
-			m[k] = append([]Conditional(nil), c...)
+			m[k] = slices.Clone(c)
 		}
 		v.FieldConditionals = m
 	}
@@ -890,7 +919,8 @@ func VariantsInfo(base string) []VariantInfo {
 // all bases, sorted by (Base, Name). It is the authoritative set a consumer
 // persists — a project's own variants, excluding the shipped built-ins. Because
 // all authoring mutations go through this registry, it stays consistent across
-// a consumer's multiple views of the same project.
+// a consumer's multiple views of the same project. Each element is a deep copy:
+// no slice or map in a result shares storage with the registry.
 func CustomVariants() []Variant {
 	variantMu.RLock()
 	defer variantMu.RUnlock()
@@ -898,7 +928,7 @@ func CustomVariants() []Variant {
 	for _, m := range variantReg {
 		for _, v := range m {
 			if !v.BuiltIn {
-				out = append(out, v)
+				out = append(out, cloneVariant(v))
 			}
 		}
 	}
@@ -913,6 +943,9 @@ func CustomVariants() []Variant {
 
 // LookupVariant returns the stored Variant for (base, name). ok=false when the
 // base or the variant is unknown.
+//
+// LookupVariant is goroutine-safe and returns a deep copy: no slice or map in
+// the result shares storage with the registry.
 func LookupVariant(base, name string) (Variant, bool) {
 	bw, ok := Get(base)
 	if !ok {
@@ -921,12 +954,16 @@ func LookupVariant(base, name string) (Variant, bool) {
 	variantMu.RLock()
 	defer variantMu.RUnlock()
 	v, ok := variantReg[bw.Name][name]
-	return v, ok
+	if !ok {
+		return Variant{}, false
+	}
+	return cloneVariant(v), true
 }
 
 // InspectorFields returns the per-variant field allow-list for (base, name).
 // ok=false when the variant is unknown. A known variant with no allow-list
-// returns (nil, true), meaning "show the base's full Fields set".
+// returns (nil, true), meaning "show the base's full Fields set". The returned
+// slice is a fresh copy that shares no storage with the registry.
 func InspectorFields(base, name string) ([]string, bool) {
 	v, ok := LookupVariant(base, name)
 	if !ok {
