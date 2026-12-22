@@ -243,6 +243,22 @@ var gateRules = []gateRule{
 		Page:     "../testing-and-conformance.md#source-hygiene-gates",
 		Backlog:  func() int { return 0 },
 	},
+	{
+		Name:     "no raw colours in widgets",
+		Severity: "Blocking",
+		Scope:    []string{"glimmer/..."},
+		Tests:    []string{"TestNoRawColourLiterals", "TestRawColourBacklogCompare", "TestRawColourFindingsFlags", "TestRawColourExemptions"},
+		Page:     "rules.md#no-raw-colours-in-widgets",
+		Backlog:  func() int { return len(rawColourBacklog) },
+	},
+	{
+		Name:     "signals are subscriptions, not callback fields",
+		Severity: "Blocking",
+		Scope:    []string{"glimmer/..."},
+		Tests:    []string{"TestNoNewCallbackFields", "TestNoNewCallbackFieldsFlags"},
+		Page:     "rules.md#signals-are-subscriptions-not-callback-fields",
+		Backlog:  func() int { return len(callbackFieldBacklog) },
+	},
 }
 
 func TestGateRulesIndex(t *testing.T) {
