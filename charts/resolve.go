@@ -418,13 +418,22 @@ func applyRegression(s *series, l Layer) {
 
 // applyPolyRegression is applyRegression for a polynomial of Layer.Degree.
 func applyPolyRegression(s *series, l Layer) {
-	coef, ok := stats.PolyFit(s.xs, s.ys, l.Degree)
-	if !ok {
+	lo, hi := finiteRange(s.xs)
+	if !(hi > lo) {
 		s.xs, s.ys = nil, nil
 		return
 	}
-	lo, hi := finiteRange(s.xs)
-	if !(hi > lo) {
+	// Fit in a centred, scaled coordinate u = (x - c) / half so the Gram
+	// matrix stays well-conditioned on wide x ranges (e.g. epoch millis).
+	c := (lo + hi) / 2
+	half := (hi - lo) / 2
+
+	ux := make([]float64, len(s.xs))
+	for i := range s.xs {
+		ux[i] = (s.xs[i] - c) / half
+	}
+	coef, ok := stats.PolyFit(ux, s.ys, l.Degree)
+	if !ok {
 		s.xs, s.ys = nil, nil
 		return
 	}
@@ -433,7 +442,8 @@ func applyPolyRegression(s *series, l Layer) {
 	for i := range xs {
 		t := float64(i) / float64(regressionSamples-1)
 		xs[i] = lo + t*(hi-lo)
-		ys[i] = stats.PolyAt(coef, xs[i])
+		u := (xs[i] - c) / half
+		ys[i] = stats.PolyAt(coef, u)
 	}
 	s.xs, s.ys = xs, ys
 }
@@ -510,6 +520,7 @@ func applySpreadBand(s *series, l Layer, spread, counts []float64) {
 	level := l.level()
 	s.los = make([]float64, len(s.ys))
 	s.his = make([]float64, len(s.ys))
+	tqCache := make(map[int]float64)
 	for i := range s.ys {
 		sd := spread[i]
 		if math.IsNaN(sd) || math.IsNaN(s.ys[i]) {
@@ -527,9 +538,21 @@ func applySpreadBand(s *series, l Layer, spread, counts []float64) {
 		case UncertaintySEM:
 			hw = sd / math.Sqrt(n)
 		case UncertaintyCI:
-			hw = stats.TQuantile(level, int(n)-1) * sd / math.Sqrt(n)
+			df := int(n) - 1
+			tq, ok := tqCache[df]
+			if !ok {
+				tq = stats.TQuantile(level, df)
+				tqCache[df] = tq
+			}
+			hw = tq * sd / math.Sqrt(n)
 		case UncertaintyPI:
-			hw = stats.TQuantile(level, int(n)-1) * sd * math.Sqrt(1+1/n)
+			df := int(n) - 1
+			tq, ok := tqCache[df]
+			if !ok {
+				tq = stats.TQuantile(level, df)
+				tqCache[df] = tq
+			}
+			hw = tq * sd * math.Sqrt(1+1/n)
 		default:
 			// MinMax, IQR and the percentile bands describe a distribution
 			// this column cannot reconstruct; a symmetric spread is the
@@ -553,6 +576,7 @@ func applyWindowBand(s *series, l Layer) {
 	s.los = make([]float64, n)
 	s.his = make([]float64, n)
 	level := l.level()
+	tqCache := make(map[int]float64)
 
 	for i := 0; i < n; i++ {
 		w := windowSlice(s.ys, i, k)
@@ -581,9 +605,21 @@ func applyWindowBand(s *series, l Layer) {
 			case UncertaintySEM:
 				hw = sd / math.Sqrt(cnt)
 			case UncertaintyCI:
-				hw = stats.TQuantile(level, int(cnt)-1) * sd / math.Sqrt(cnt)
+				df := int(cnt) - 1
+				tq, ok := tqCache[df]
+				if !ok {
+					tq = stats.TQuantile(level, df)
+					tqCache[df] = tq
+				}
+				hw = tq * sd / math.Sqrt(cnt)
 			case UncertaintyPI:
-				hw = stats.TQuantile(level, int(cnt)-1) * sd * math.Sqrt(1+1/cnt)
+				df := int(cnt) - 1
+				tq, ok := tqCache[df]
+				if !ok {
+					tq = stats.TQuantile(level, df)
+					tqCache[df] = tq
+				}
+				hw = tq * sd * math.Sqrt(1+1/cnt)
 			}
 			s.los[i], s.his[i] = s.ys[i]-hw, s.ys[i]+hw
 		}
