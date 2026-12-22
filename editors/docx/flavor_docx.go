@@ -1,20 +1,9 @@
 package docx
 
 import (
-	"bytes"
+	"github.com/ricochet2200/glimmer/canvas"
 	"github.com/ricochet2200/glimmer/editors"
 	"image"
-
-	// Register image decoders for the DOCX media loader: Word embeds PNG,
-	// JPEG, GIF, TIFF, BMP, and WebP. All pure Go (stdlib + x/image) —
-	// no cgo, so wasm and headless builds keep working. (TIFF comes from
-	// x/image: this toolchain's stdlib omits image/tiff.)
-	_ "golang.org/x/image/bmp"
-	_ "golang.org/x/image/tiff"
-	_ "golang.org/x/image/webp"
-	_ "image/gif"
-	_ "image/jpeg"
-	_ "image/png"
 )
 
 // DocxFlavor reads and writes Word .docx (OOXML) documents. It embeds
@@ -147,14 +136,14 @@ func (f *DocxFlavor) wireMedia() {
 func (f *DocxFlavor) loadMedia(url string) image.Image {
 	if f != nil && f.media != nil {
 		if data, ok := f.media[url]; ok {
-			if img, _, err := image.Decode(bytes.NewReader(data)); err == nil {
+			if img, err := canvas.DecodeImage(data); err == nil {
 				return img
 			}
 			return nil
 		}
 		// Bare filenames resolve against the media folder.
 		if data, ok := f.media["word/media/"+url]; ok {
-			if img, _, err := image.Decode(bytes.NewReader(data)); err == nil {
+			if img, err := canvas.DecodeImage(data); err == nil {
 				return img
 			}
 			return nil
