@@ -219,6 +219,14 @@ var gateRules = []gateRule{
 		Page:     "../testing-and-conformance.md#claudemd-gate",
 		Backlog:  func() int { return 0 },
 	},
+	{
+		Name:     "documentation-links-resolve",
+		Severity: "Blocking",
+		Scope:    []string{"glimmer"},
+		Tests:    []string{"TestDocsLinksResolve", "TestDocsLinksResolveDetectsBroken"},
+		Page:     "../testing-and-conformance.md#documentation-link-gate",
+		Backlog:  func() int { return docsNotesBrokenTotal },
+	},
 }
 
 func TestGateRulesIndex(t *testing.T) {

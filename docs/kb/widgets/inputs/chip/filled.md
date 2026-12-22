@@ -54,6 +54,70 @@ Widget overview: [index.md](index.md).
 
 **Expect:** As the base shot, with the Enabled setting disabled.
 
+## editable-true
+
+![editable-true](filled.assets/editable-true.png)
+
+**Config:** Filled variant with Editable = true.
+
+**Expect:** Enables in-place editing: double-click the label to edit its text.
+
+## flat-true
+
+![flat-true](filled.assets/flat-true.png)
+
+**Config:** Filled variant with Flat = true.
+
+**Expect:** Icon-button flat treatment: hover/press shift the icon tint only — no state-layer rect, no focus ring.
+
+## full-width-true
+
+![full-width-true](filled.assets/full-width-true.png)
+
+**Config:** Filled variant with FullWidth = true.
+
+**Expect:** As the base shot, with the FullWidth setting enabled.
+
+## icon-above-true
+
+![icon-above-true](filled.assets/icon-above-true.png)
+
+**Config:** Filled variant with IconAbove = true.
+
+**Expect:** Stacks the start icon above the text instead of beside it.
+
+## loading-true
+
+![loading-true](filled.assets/loading-true.png)
+
+**Config:** Filled variant with Loading = true.
+
+**Expect:** As the base shot, with the Loading setting enabled.
+
+## wrap-true
+
+![wrap-true](filled.assets/wrap-true.png)
+
+**Config:** Filled variant with Wrap = true.
+
+**Expect:** As the base shot, with the Wrap setting enabled.
+
+## icon-tint-true
+
+![icon-tint-true](filled.assets/icon-tint-true.png)
+
+**Config:** Filled variant with IconTint = true.
+
+**Expect:** Recolors the icon to the button's resolved text color instead of painting its raw white mask.
+
+## suppress-tab-indicator-true
+
+![suppress-tab-indicator-true](filled.assets/suppress-tab-indicator-true.png)
+
+**Config:** Filled variant with SuppressTabIndicator = true.
+
+**Expect:** With Variant Tab and a checked button, skips the self-painted 3dp Primary underline.
+
 ## chip-variant-outlined
 
 ![chip-variant-outlined](filled.assets/chip-variant-outlined.png)
@@ -125,6 +189,214 @@ Widget overview: [index.md](index.md).
 **Config:** Filled variant with Color = 4.
 
 **Expect:** As the base shot, with Color set to 4.
+
+## align-left
+
+![align-left](filled.assets/align-left.png)
+
+**Config:** Filled variant with Align = 0.
+
+**Expect:** As the base shot, with Align set to 0.
+
+## align-right
+
+![align-right](filled.assets/align-right.png)
+
+**Config:** Filled variant with Align = 2.
+
+**Expect:** As the base shot, with Align set to 2.
+
+## size-small
+
+![size-small](filled.assets/size-small.png)
+
+**Config:** Filled variant with Size = 1.
+
+**Expect:** As the base shot, with Size set to 1.
+
+## size-large
+
+![size-large](filled.assets/size-large.png)
+
+**Config:** Filled variant with Size = 2.
+
+**Expect:** As the base shot, with Size set to 2.
+
+## truncate-none
+
+![truncate-none](filled.assets/truncate-none.png)
+
+**Config:** Filled variant with Truncate = 0.
+
+**Expect:** As the base shot, with Truncate set to 0.
+
+## truncate-wrap
+
+![truncate-wrap](filled.assets/truncate-wrap.png)
+
+**Config:** Filled variant with Truncate = 2.
+
+**Expect:** As the base shot, with Truncate set to 2.
+
+## typography-inherit
+
+![typography-inherit](filled.assets/typography-inherit.png)
+
+**Config:** Filled variant with Typography = 0.
+
+**Expect:** As the base shot, with Typography set to 0.
+
+## typography-display-large
+
+![typography-display-large](filled.assets/typography-display-large.png)
+
+**Config:** Filled variant with Typography = 12.
+
+**Expect:** As the base shot, with Typography set to 12.
+
+## typography-display-medium
+
+![typography-display-medium](filled.assets/typography-display-medium.png)
+
+**Config:** Filled variant with Typography = 13.
+
+**Expect:** As the base shot, with Typography set to 13.
+
+## typography-display-small
+
+![typography-display-small](filled.assets/typography-display-small.png)
+
+**Config:** Filled variant with Typography = 9.
+
+**Expect:** As the base shot, with Typography set to 9.
+
+## typography-headline
+
+![typography-headline](filled.assets/typography-headline.png)
+
+**Config:** Filled variant with Typography = 10.
+
+**Expect:** As the base shot, with Typography set to 10.
+
+## typography-title
+
+![typography-title](filled.assets/typography-title.png)
+
+**Config:** Filled variant with Typography = 1.
+
+**Expect:** As the base shot, with Typography set to 1.
+
+## typography-subtitle
+
+![typography-subtitle](filled.assets/typography-subtitle.png)
+
+**Config:** Filled variant with Typography = 2.
+
+**Expect:** As the base shot, with Typography set to 2.
+
+## typography-body
+
+![typography-body](filled.assets/typography-body.png)
+
+**Config:** Filled variant with Typography = 3.
+
+**Expect:** As the base shot, with Typography set to 3.
+
+## typography-strong
+
+![typography-strong](filled.assets/typography-strong.png)
+
+**Config:** Filled variant with Typography = 11.
+
+**Expect:** As the base shot, with Typography set to 11.
+
+## typography-label
+
+![typography-label](filled.assets/typography-label.png)
+
+**Config:** Filled variant with Typography = 4.
+
+**Expect:** As the base shot, with Typography set to 4.
+
+## typography-caption
+
+![typography-caption](filled.assets/typography-caption.png)
+
+**Config:** Filled variant with Typography = 5.
+
+**Expect:** As the base shot, with Typography set to 5.
+
+## typography-overline
+
+![typography-overline](filled.assets/typography-overline.png)
+
+**Config:** Filled variant with Typography = 7.
+
+**Expect:** As the base shot, with Typography set to 7.
+
+## typography-placeholder
+
+![typography-placeholder](filled.assets/typography-placeholder.png)
+
+**Config:** Filled variant with Typography = 8.
+
+**Expect:** As the base shot, with Typography set to 8.
+
+## variant-filled
+
+![variant-filled](filled.assets/variant-filled.png)
+
+**Config:** Filled variant with Variant = 0.
+
+**Expect:** As the base shot, with Variant set to 0.
+
+## variant-outlined
+
+![variant-outlined](filled.assets/variant-outlined.png)
+
+**Config:** Filled variant with Variant = 1.
+
+**Expect:** As the base shot, with Variant set to 1.
+
+## variant-elevated
+
+![variant-elevated](filled.assets/variant-elevated.png)
+
+**Config:** Filled variant with Variant = 2.
+
+**Expect:** As the base shot, with Variant set to 2.
+
+## variant-tab
+
+![variant-tab](filled.assets/variant-tab.png)
+
+**Config:** Filled variant with Variant = 4.
+
+**Expect:** As the base shot, with Variant set to 4.
+
+## variant-icon
+
+![variant-icon](filled.assets/variant-icon.png)
+
+**Config:** Filled variant with Variant = 5.
+
+**Expect:** As the base shot, with Variant set to 5.
+
+## variant-nav
+
+![variant-nav](filled.assets/variant-nav.png)
+
+**Config:** Filled variant with Variant = 6.
+
+**Expect:** As the base shot, with Variant set to 6.
+
+## variant-close
+
+![variant-close](filled.assets/variant-close.png)
+
+**Config:** Filled variant with Variant = 7.
+
+**Expect:** As the base shot, with Variant set to 7.
 
 ## focused
 

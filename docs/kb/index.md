@@ -16,7 +16,9 @@ This knowledge base is organized in three tiers. If you're new, read them in ord
   expressed as variants, overridable themes, and first-class custom widgets.
 - **[Architecture](architecture.md)** — the widget tree, the layout and paint passes,
   input dispatch, and how the packages fit together.
-- **[Ecosystem primer](../../../garnish/docs/kb/garnish.md)** — garnish's overview of the ecosystem and where each question is answered (present only when garnish is checked out beside glimmer).
+- **Ecosystem primer** — garnish's `docs/kb/garnish.md` gives its overview of
+  the ecosystem and where each question is answered (present only when garnish
+  is checked out beside glimmer).
 
 ## Subsystems — how it works
 

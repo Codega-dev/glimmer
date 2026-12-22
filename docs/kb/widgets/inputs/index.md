@@ -70,7 +70,7 @@ not a `SelectableList`.
   connected segments, single-select.
 - **[Chip](chip/index.md)** — Compact pill label with optional icon and delete affordance. MUI Chip.
 - **[Slider](slider/index.md)** — Single or range value slider.
-- **[DrawOverlay](drawoverlay/index.md)** — Freehand strokes and numbered marks over any content child; Overlay and ReadOnly variants.
+- **[DrawOverlay](draw-overlay/index.md)** — Freehand strokes and numbered marks over any content child; Overlay and ReadOnly variants.
 
 ## Text & numbers
 

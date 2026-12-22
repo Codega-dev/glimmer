@@ -18,8 +18,8 @@ this from the repo + this file alone.
 - `buildTheme(t theme.Tokens) *theme.Theme` (line 289) — assembles the
   `*theme.Theme`: component style tables, then `Tokens: t` (line 541).
 
-The bug: [glimmer/themes/light.go](themes/light.go) (line 97) and
-[glimmer/themes/dark.go](themes/dark.go) (line 99) both end with
+The bug: [glimmer/themes/light.go](../../themes/light.go) (line 97) and
+[glimmer/themes/dark.go](../../themes/dark.go) (line 99) both end with
 `return buildTheme(t)` — calling `buildTheme` **directly**, skipping
 `normalizeTokens`.
 
@@ -67,7 +67,7 @@ every colour is already set explicitly — so the fix changes *only* the
 component-sizing / typography / motion / tooltip tokens above.
 
 Note: `theme.Tokens.Typography` is a fixed-size array
-(`[typographyVariantCount]TypographyStyle`, see [theme.go](../glimmer/theme/theme.go) line 223),
+(`[typographyVariantCount]TypographyStyle`, see [theme.go](../../theme/theme.go) line 223),
 not a map — so `normalizeTokens` writing into it is panic-safe even from the
 Light/Dark path.
 
@@ -77,7 +77,7 @@ Light/Dark path.
 
 Make normalization impossible to bypass by moving it inside `buildTheme`:
 
-1. **`buildTheme`** ([build.go](themes/build.go) line 289) — make the first
+1. **`buildTheme`** ([build.go](../../themes/build.go) line 289) — make the first
    statement `t = normalizeTokens(t)`. Now Light, Dark, and Build all funnel
    through it.
 2. **`Build`** (line 17) — simplify to `return buildTheme(t)` (drop the now-
@@ -106,11 +106,11 @@ Verified examples:
 
 - `inputs.NewIconButton` ([iconbutton.go](../glimmer/inputs/iconbutton.go) line 43):
   `size := tk.IconSizeMd; if size == 0 { size = 20 }` — fallback 20 == default.
-- `inputs.TextInput.themedStyle` ([textinput.go](../glimmer/inputs/textinput.go) line 887):
+- `inputs.TextInput.themedStyle` ([textinput.go](../../inputs/textinput.go) line 887):
   `compact := Tokens.SpacingCompact; if compact == 0 { compact = 2 }` — 2 == default.
 
 The **genuine visible change is Typography**. `display.Label.effectiveAttr()`
-([label.go](../glimmer/display/label.go) line 105) returns `nil` when
+([label.go](../../inputs/label.go) line 105) returns `nil` when
 `Tokens.Typography[Variant].FontSize == 0` — so today *every* Label with a
 non-default `Variant` (H1…H6, Subtitle, Caption, Overline, Button) renders at
 the **default** font instead of the variant size. After normalization those
@@ -137,7 +137,7 @@ and classify every reader:
 
 Known **(b)** candidates to check explicitly:
 - `display.Label` Typography (described above) — expected, desired.
-- `inputs.ColorField` ([colorfield.go](../glimmer/inputs/colorfield.go) line 92):
+- `inputs.ColorField` ([colorfield.go](../../inputs/colorfield.go) line 92):
   `size := tk.IconSizeLg` in the constructor — confirm whether it is guarded.
 - Any reader of `DropIndicator` / `DialogBackdropOpacity` (drag-over tint,
   modal scrim) — these are `0`→real now.
@@ -164,7 +164,7 @@ go test ./...        # includes conformance
 Theme-environment note: tests that never call `theme.SetTheme` still get a
 zero-token `theme.Active()` — unchanged. Tests that build via `Light()`/
 `Dark()` or `Build()` now see normalized values; check theme/typography tests
-(e.g. [label_typography_test.go](../glimmer/display/label_typography_test.go),
+(e.g. [label_typography_test.go](../../inputs/label_typography_test.go),
 [themes/build_*_test.go](../glimmer/themes/)) and update expectations only
 where the new value is correct.
 
@@ -180,9 +180,9 @@ also the safety net for the no-theme test path, so leaving them is defensible.
 
 | File | Change |
 |---|---|
-| [glimmer/themes/build.go](themes/build.go) | `buildTheme` normalizes; `Build` simplified |
-| [glimmer/themes/light.go](themes/light.go) | remove stopgap `IconLabelGap`/`CellPadding` lines |
-| [glimmer/themes/dark.go](themes/dark.go) | remove stopgap `IconLabelGap`/`CellPadding` lines |
+| [glimmer/themes/build.go](../../themes/build.go) | `buildTheme` normalizes; `Build` simplified |
+| [glimmer/themes/light.go](../../themes/light.go) | remove stopgap `IconLabelGap`/`CellPadding` lines |
+| [glimmer/themes/dark.go](../../themes/dark.go) | remove stopgap `IconLabelGap`/`CellPadding` lines |
 | `docs/shots/*.png` | regenerated (review the diff) |
 | widget files | only if §4.2 finds a **(b)** reader that needs adjusting |
 

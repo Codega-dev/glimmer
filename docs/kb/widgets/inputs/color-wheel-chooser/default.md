@@ -14,3 +14,11 @@ Widget overview: [index.md](index.md).
 
 **Expect:** Wheel plus alpha track, H/S/L inputs and hex field; the widget has no look to vary.
 
+## show-alpha-false
+
+![show-alpha-false](default.assets/show-alpha-false.png)
+
+**Config:** Default variant with ShowAlpha = false.
+
+**Expect:** Shows the alpha caption and track.
+

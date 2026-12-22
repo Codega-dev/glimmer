@@ -52,12 +52,12 @@ The arrow button beside the pill steps to the next row that has somewhere to go,
 
 | None | A few |
 | --- | --- |
-| ![](../../../shots/diagnostics-pill-none.png) | ![](../../../shots/diagnostics-pill-few.png) |
+| ![](../../../../shots/diagnostics-pill-none.png) | ![](../../../../shots/diagnostics-pill-few.png) |
 
 | Warnings only | Many |
 | --- | --- |
-| ![](../../../shots/diagnostics-pill-warnings.png) | ![](../../../shots/diagnostics-pill-many.png) |
+| ![](../../../../shots/diagnostics-pill-warnings.png) | ![](../../../../shots/diagnostics-pill-many.png) |
 
 | The list |
 | --- |
-| ![](../../../shots/diagnostics-pill-open.png) |
+| ![](../../../../shots/diagnostics-pill-open.png) |

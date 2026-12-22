@@ -51,10 +51,10 @@ layer:
 
 | Component | Was | Now (M3) | Where |
 |---|---|---|---|
-| **Common buttons** (Filled, Tonal, Outlined, Elevated, Text) | `RadiusXS` (4dp) | **`RadiusFull`** (pill) — M3 common-button shape is Full | [themes/build.go](../glimmer/themes/build.go) button factory (`btnRadius`) |
-| **IconButton** | full-bounds state layer → pill when row-stretched; 20dp icon | centred **circle** state layer; **24dp** icon in **40dp** container | [inputs/button_icon.go](../glimmer/inputs/button_icon.go) |
-| **RadiusSm fallback** | 4 | **8** (M3 Small) | [themes/build.go](../glimmer/themes/build.go) |
-| **IconButton Tonal variant** | missing | added `IconButtonTonal` (SecondaryContainer circle, OnSecondaryContainer icon) — M3 lists 4 icon-button variants | [theme/theme.go](../glimmer/theme/theme.go) + [themes/build.go](../glimmer/themes/build.go) |
+| **Common buttons** (Filled, Tonal, Outlined, Elevated, Text) | `RadiusXS` (4dp) | **`RadiusFull`** (pill) — M3 common-button shape is Full | [themes/build.go](../../themes/build.go) button factory (`btnRadius`) |
+| **IconButton** | full-bounds state layer → pill when row-stretched; 20dp icon | centred **circle** state layer; **24dp** icon in **40dp** container | [inputs/button_icon.go](../../inputs/button_icon.go) |
+| **RadiusSm fallback** | 4 | **8** (M3 Small) | [themes/build.go](../../themes/build.go) |
+| **IconButton Tonal variant** | missing | added `IconButtonTonal` (SecondaryContainer circle, OnSecondaryContainer icon) — M3 lists 4 icon-button variants | [theme/theme.go](../../theme/theme.go) + [themes/build.go](../../themes/build.go) |
 
 > Garnish exposes IconButton's `Variant` enum via generated widgetschema —
 > run `go generate ./app/widgetschema/...` in garnish to surface Tonal in the
@@ -67,9 +67,9 @@ layer:
 
 | Component | Was | Now (M3) | Where |
 |---|---|---|---|
-| **Chip** | pill (`height/2`, hardcoded) + pill-curve icon padding | **Small 8dp** (`tok.RadiusSm`) + flat padding; removed dead `edgeGap`/`curveInset` | [inputs/chip.go](../glimmer/inputs/chip.go) |
-| **Filled text field** | 4dp all corners | **4dp top corners only** (square bottom for the underline) via per-corner `BorderRadiusTL/TR` | [themes/build.go](../glimmer/themes/build.go) `filledField` |
-| **Extended FAB** | `RadiusFull` (pill) | **`RadiusLg` (16dp)** — M3 extended-FAB shape = Large | [inputs/fab.go](../glimmer/inputs/fab.go) |
+| **Chip** | pill (`height/2`, hardcoded) + pill-curve icon padding | **Small 8dp** (`tok.RadiusSm`) + flat padding; removed dead `edgeGap`/`curveInset` | [inputs/chip.go](../../inputs/chip.go) |
+| **Filled text field** | 4dp all corners | **4dp top corners only** (square bottom for the underline) via per-corner `BorderRadiusTL/TR` | [themes/build.go](../../themes/build.go) `filledField` |
+| **Extended FAB** | `RadiusFull` (pill) | **`RadiusLg` (16dp)** — M3 extended-FAB shape = Large | [inputs/fab.go](../../inputs/fab.go) |
 
 Verified visually: chip is an 8dp rounded rect; filled field rounds only the
 top; extended FAB has 16dp corners. Outlined text field (4dp all corners) and
@@ -80,8 +80,8 @@ FAB sizes (small 12 / regular 16 / large 28) were already compliant.
 | Component | Was | Now (M3) | Where |
 |---|---|---|---|
 | **Switch** | MUI-styled (34×14 track, 20dp thumb, no outline) | **M3**: 52×32 track, handle 16dp → 24dp (grows + travels), **outlined off-state** (SurfaceContainerHighest fill + Outline stroke), Primary on-state, optional thumb `Icon` | [inputs/switch.go](../glimmer/inputs/switch.go) (full rewrite) |
-| **Navigation drawer (modal)** | square | **16dp trailing corners** (anchor-dependent, Temporary variant only); modal divider removed (M3 modal floats on a scrim) | [containers/drawer.go](../glimmer/containers/drawer.go) |
-| **Slider** | — | verified M3-compliant (Primary active track + handle, Primary/OnPrimary value label); no change needed | [inputs/slider.go](../glimmer/inputs/slider.go) |
+| **Navigation drawer (modal)** | square | **16dp trailing corners** (anchor-dependent, Temporary variant only); modal divider removed (M3 modal floats on a scrim) | [containers/drawer.go](../../inputs/drawer.go) |
+| **Slider** | — | verified M3-compliant (Primary active track + handle, Primary/OnPrimary value label); no change needed | [inputs/slider.go](../../inputs/slider.go) |
 
 Verified visually: switch off = outlined track + small dim handle; on =
 Primary track + grown white handle; disabled dims correctly. Slider minor
@@ -124,7 +124,7 @@ From the build.go style tables (M3 spec in parens):
 | Bottom sheet | ExtraLarge 28 (top corners) | RadiusXL top | ✅ (added recently) |
 
 **Top open shape item:** Chip → 8dp (currently pill). Not a one-liner:
-[inputs/chip.go](../glimmer/inputs/chip.go) `Draw` hardcodes
+[inputs/chip.go](../../inputs/chip.go) `Draw` hardcodes
 `radius := d.height / 2` (a pill) and **ignores** `theme.ChipStyles.
 BorderRadius`, and its leading-icon padding (`edgeGap`/`curveInset`) is
 derived from that pill curve. A proper fix reads the token AND reworks the

@@ -185,7 +185,7 @@ widget and opens the drawer under the Drawer variant.
 ## See also
 
 - [Navigation](../../navigation.md) — every widget's URL and the `Revealer` walk.
-- [Layout](../layout.md) — the layout engines containers feed their children to.
+- [Layout](../../layout.md) — the layout engines containers feed their children to.
 - [Widget reference](index.md) · [Back to the KB index](../index.md)
 
 ## Not yet written up

@@ -546,7 +546,7 @@ styling rules to be enforced from a host's CI rather than from
 [Contributing](contributing.md).
 The six button rules walk a laid-out page rather than scan source.
 The complete list, with what each rule misses, is garnish's
-[`docs/kb/conformance/rules.md`](../../garnish/docs/kb/conformance/rules.md).
+`docs/kb/conformance/rules.md`.
 
 ### Clock gate
 
@@ -609,6 +609,24 @@ not contain `docs/kb/index.md`, names a backticked path (a token containing
 item, or has more than one `# ` or more than one `## ` heading. The reason: a
 model reads CLAUDE.md first, so a rule written there forks the kb. Every rule
 lives in `docs/kb`, and CLAUDE.md only points at `docs/kb/index.md`.
+
+### Documentation link gate
+
+Rules: `documentation-links-resolve`.
+
+A sibling gate, **`TestDocsLinksResolve`**
+(`docs_links_conformance_test.go`, package `glimmer_test`, at the repository
+root), checks every relative markdown link, image link and reference-style
+definition in `docs/**/*.md`, `README.md` and `CLAUDE.md`: the target must be
+an existing file inside the repository, and any `#anchor` must match a heading
+in the target (GitHub slug rules). Absolute URLs, `mailto:` and links inside
+fenced or inline code are skipped. Everything under `docs/kb`, plus `README.md`
+and `CLAUDE.md`, must be clean; `docs/notes` is historical working notes held
+to an exact shrink-only backlog (`docsNotesBrokenLinks`, currently 83 broken
+links across six files) that fails when a file gains links, drops below its
+recorded count, or is unlisted. **`TestDocsLinksResolveDetectsBroken`** is its
+in-memory self-test showing a broken file link and a broken anchor are both
+reported.
 
 ### Headless renders need a theme
 

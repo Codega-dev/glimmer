@@ -102,7 +102,7 @@ Interactive form controls, data rows, and document/file surfaces.
 - [ChatTabs](inputs/chat-tabs/index.md)
 - [Checkbox](inputs/checkbox/index.md)
 - [Chip](inputs/chip/index.md)
-- [DrawOverlay](inputs/drawoverlay/index.md)
+- [DrawOverlay](inputs/draw-overlay/index.md)
 - [ColorField](inputs/color-field/index.md)
 - [ColorWheel](inputs/color-wheel/index.md)
 - [ColorWheelChooser](inputs/color-wheel-chooser/index.md)
