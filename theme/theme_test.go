@@ -227,3 +227,22 @@ func TestTokens_UnmarshalOldEditorTextStylesArray(t *testing.T) {
 		t.Errorf("Code = %+v, want FontSize 13 Weight 500", c)
 	}
 }
+
+// A cancelled hook releases its closure at once. The closure usually holds
+// its subscriber (a garnish shell or page), so keeping it until the next
+// SetTheme kept every torn-down shell reachable (garnish's
+// TestShell_IsFreedWhenItsTestEnds failed after glimmer ebc4fcf3).
+func TestSubscribeThemeChange_CancelReleasesClosure(t *testing.T) {
+	saved := append([]*themeChangeHook(nil), themeChangeHooks...)
+	defer func() { themeChangeHooks = saved }()
+	themeChangeHooks = nil
+
+	cancel := SubscribeThemeChange(func() {})
+	cancel()
+	if len(themeChangeHooks) != 1 {
+		t.Fatalf("want 1 hook record before compaction, got %d", len(themeChangeHooks))
+	}
+	if themeChangeHooks[0].fn != nil {
+		t.Fatal("cancelled hook still holds its closure; it must be released on cancel, not at the next SetTheme")
+	}
+}
