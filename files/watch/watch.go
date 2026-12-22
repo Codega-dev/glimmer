@@ -70,7 +70,18 @@ func (w *Watcher) Start(dir string) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.ensureLocked()
-	if w.watcher == nil || w.watched[dir] {
+	w.addLocked(dir)
+}
+
+// addLocked makes sure fsnotify is watching dir and records it in watched.
+// A path still in watched whose fsnotify watch was dropped is added again.
+// w.mu must be held.
+func (w *Watcher) addLocked(dir string) {
+	if w.watcher == nil {
+		return
+	}
+	if w.fsWatchesLocked(dir) {
+		w.watched[dir] = true
 		return
 	}
 	if err := w.watcher.Add(dir); err == nil {
@@ -93,9 +104,7 @@ func (w *Watcher) SwitchTo(dir string) {
 		_ = w.watcher.Remove(p)
 		delete(w.watched, p)
 	}
-	if err := w.watcher.Add(dir); err == nil {
-		w.watched[dir] = true
-	}
+	w.addLocked(dir)
 }
 
 // RemoveSubtree drops dir and every watched path nested under it.
