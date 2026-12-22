@@ -68,7 +68,37 @@ func serializeBlocksGLFM(blocks []Node) string {
 // lines) and "\n\n" for loose lists.
 func serializeBlocksSep(blocks []Node, sep string) string {
 	parts := make([]string, 0, len(blocks))
+	// Two adjacent lists of the same type need different markers, or a
+	// CommonMark reader folds them into one list (and a blank line makes it
+	// loose). Alternate marker and delimiter so each stays its own list.
+	bullet, orderedDelim := byte('-'), byte('.')
+	prevOrdered, prevList := false, false
 	for _, ch := range blocks {
+		if list, ok := ch.(*ListNode); ok {
+			if prevList && list.Ordered() == prevOrdered {
+				if list.Ordered() {
+					if orderedDelim == '.' {
+						orderedDelim = ')'
+					} else {
+						orderedDelim = '.'
+					}
+				} else if bullet == '-' {
+					bullet = '*'
+				} else {
+					bullet = '-'
+				}
+			} else {
+				if list.Ordered() {
+					orderedDelim = '.'
+				} else {
+					bullet = '-'
+				}
+			}
+			prevList, prevOrdered = true, list.Ordered()
+			parts = append(parts, serializeListGLFM(list, bullet, orderedDelim))
+			continue
+		}
+		prevList = false
 		parts = append(parts, serializeBlockGLFM(ch))
 	}
 	return strings.Join(parts, sep)
@@ -85,7 +115,7 @@ func serializeBlockGLFM(block Node) string {
 		return "---"
 
 	case *ListNode:
-		return serializeListGLFM(n)
+		return serializeListGLFM(n, '-', '.')
 
 	case *ContainerNode:
 		if n.ChromeKind() == "blockquote" {
@@ -119,10 +149,10 @@ func fenceFor(code, info string) string {
 // codeSpanFor wraps text in a backtick run one longer than its longest
 // interior run (minimum one). CommonMark strips one padding space from each
 // end of a code span when the content both begins and ends with a space and
-// is not all spaces, so any content abutting the delimiters with a backtick
-// or a space is padded on both sides to make that stripping a no-op. All-space
-// content is left unpadded: CommonMark does not strip it, and padding would
-// grow the content on every save.
+// is not all whitespace, so any content abutting the delimiters with a
+// backtick or a space is padded on both sides to make that stripping a
+// no-op. Whitespace-only content is left unpadded: CommonMark does not strip
+// it, and padding would grow the content on every save.
 func codeSpanFor(text string) string {
 	fence := tickRun(text, 1)
 	if text == "" {
@@ -130,7 +160,7 @@ func codeSpanFor(text string) string {
 	}
 	needsPad := strings.HasPrefix(text, "`") || strings.HasSuffix(text, "`") ||
 		strings.HasPrefix(text, " ") || strings.HasSuffix(text, " ")
-	if needsPad && strings.Trim(text, " ") != "" {
+	if needsPad && strings.TrimSpace(text) != "" {
 		return fence + " " + text + " " + fence
 	}
 	return fence + text + fence
@@ -190,7 +220,7 @@ func quoteTitle(title string) string {
 // body hang-indented under that marker, so nested lists and multi-block
 // (loose) items indent correctly. Tight lists pack items on consecutive
 // lines; loose lists separate them with a blank line.
-func serializeListGLFM(list *ListNode) string {
+func serializeListGLFM(list *ListNode, bullet, orderedDelim byte) string {
 	items := list.Children()
 	sep := "\n"
 	if !list.Tight() {
@@ -198,32 +228,64 @@ func serializeListGLFM(list *ListNode) string {
 	}
 	parts := make([]string, 0, len(items))
 	for i, it := range items {
-		marker := listMarkerGLFM(list, i, it)
+		marker := listMarkerGLFM(list, i, it, bullet, orderedDelim)
 		// An item's own blocks (paragraph + nested sublist, or multiple
 		// paragraphs in a loose item) join with the same separator as the
 		// list's items — single newline when tight.
 		body := serializeBlocksSep(it.Children(), sep)
 		parts = append(parts, hangIndent(marker, body))
 	}
-	return strings.Join(parts, sep)
+	return fixNestedListBreaks(strings.Join(parts, sep))
+}
+
+// fixNestedListBreaks changes one bullet marker on a chain of three or more
+// single-marker nested list items on one line ("- - -"): CommonMark reads
+// that as a thematic break, not a list. Mixed bullet markers still nest the
+// same lists.
+func fixNestedListBreaks(s string) string {
+	lines := strings.Split(s, "\n")
+	for i, line := range lines {
+		b := strings.TrimLeft(line, " ")
+		fields := strings.Fields(b)
+		if len(fields) < 3 || (fields[0] != "-" && fields[0] != "*") {
+			continue
+		}
+		same := true
+		for _, f := range fields {
+			if f != fields[0] {
+				same = false
+				break
+			}
+		}
+		if !same {
+			continue
+		}
+		alt := "*"
+		if fields[0] == "*" {
+			alt = "-"
+		}
+		at := len(line) - len(b)
+		lines[i] = line[:at] + alt + line[at+1:]
+	}
+	return strings.Join(lines, "\n")
 }
 
 // listMarkerGLFM returns the leading marker for item i: a task checkbox
 // when the item carries task state, an ordered number counting from the
 // list's Start, or a bullet.
-func listMarkerGLFM(list *ListNode, i int, item Node) string {
+func listMarkerGLFM(list *ListNode, i int, item Node, bullet, orderedDelim byte) string {
 	if li, ok := item.(*ListItemNode); ok {
 		switch li.Task() {
 		case "checked":
-			return "- [x] "
+			return string(bullet) + " [x] "
 		case "unchecked":
-			return "- [ ] "
+			return string(bullet) + " [ ] "
 		}
 	}
 	if list.Ordered() {
-		return fmt.Sprintf("%d. ", list.Start()+i)
+		return fmt.Sprintf("%d%c ", list.Start()+i, orderedDelim)
 	}
-	return "- "
+	return string(bullet) + " "
 }
 
 // hangIndent prefixes the first line of body with marker and every
@@ -333,6 +395,7 @@ func serializeParagraphGLFM(block Node, b *strings.Builder) {
 			}
 			return
 		}
+		s = escapeHeadingClose(s)
 		for k := 0; k < hl; k++ {
 			b.WriteByte('#')
 		}
@@ -345,17 +408,17 @@ func serializeParagraphGLFM(block Node, b *strings.Builder) {
 		return
 	}
 	if hl > 2 {
+		var body strings.Builder
+		serializeInline(block, &body, inlineSingleLine)
+		s := body.String()
+		if marker := flatListMarker(lt); marker != "" {
+			s = hangIndent(marker, s)
+		}
 		for k := 0; k < hl && k < 6; k++ {
 			b.WriteByte('#')
 		}
 		b.WriteByte(' ')
-		if marker := flatListMarker(lt); marker != "" {
-			var body strings.Builder
-			serializeInline(block, &body, inlineSingleLine)
-			b.WriteString(hangIndent(marker, body.String()))
-		} else {
-			serializeInline(block, b, inlineSingleLine)
-		}
+		b.WriteString(escapeHeadingClose(s))
 		return
 	}
 	if marker := flatListMarker(lt); marker != "" {
@@ -394,8 +457,159 @@ var markDelims = []struct {
 type emphRun struct {
 	marks inlineMarks
 	text  string
+	src   string
 	raw   bool
+	code  bool
 	brk   bool
+	// tildeOpen and tildeClose mark a strike span whose delimiter fuses
+	// with a literal tilde beside it (the single-tilde form), so the two
+	// runs read as one literal tilde plus a one-tilde span.
+	tildeOpen  bool
+	tildeClose bool
+}
+
+// crossingEmphasis reports whether two emphasis marks have partially
+// overlapping spans among runs, a shape CommonMark's nested delimiters
+// cannot spell without literal markers surviving the next read.
+func crossingEmphasis(runs []emphRun) bool {
+	type iv struct{ s, e int }
+	intervals := func(bit inlineMarks) []iv {
+		var out []iv
+		for i := 0; i < len(runs); {
+			if runs[i].marks&bit == 0 || runs[i].brk {
+				i++
+				continue
+			}
+			j := i + 1
+			for j < len(runs) && runs[j].marks&bit != 0 && !runs[j].brk {
+				j++
+			}
+			out = append(out, iv{i, j})
+			i = j
+		}
+		return out
+	}
+	marks := []inlineMarks{markBold, markItalic, markStrike}
+	for a := 0; a < len(marks); a++ {
+		as := intervals(marks[a])
+		for b := a + 1; b < len(marks); b++ {
+			bs := intervals(marks[b])
+			for _, x := range as {
+				for _, y := range bs {
+					if x.s < y.s && y.s < x.e && x.e < y.e {
+						return true
+					}
+					if y.s < x.s && x.s < y.e && y.e < x.e {
+						return true
+					}
+				}
+			}
+		}
+	}
+	return false
+}
+
+// plainEmphasisRuns drops the emphasis marks from a crossing group: the
+// text, code spans, embeds and breaks stay, written as plain escaped text.
+func plainEmphasisRuns(runs []emphRun, st *inlineState) []emphRun {
+	var out []emphRun
+	for i := 0; i < len(runs); {
+		r := runs[i]
+		if r.brk || r.raw || r.code {
+			r.marks = 0
+			r.tildeOpen, r.tildeClose = false, false
+			out = append(out, r)
+			i++
+			continue
+		}
+		var plain strings.Builder
+		j := i
+		for j < len(runs) && !runs[j].brk && !runs[j].raw && !runs[j].code {
+			plain.WriteString(runs[j].src)
+			j++
+		}
+		prev, next := rune(0), rune(0)
+		if n := len(out); n > 0 {
+			prev = runBoundary(&out[n-1], true)
+		}
+		if j < len(runs) {
+			next = runBoundary(&runs[j], false)
+		}
+		txt := escapeInlineText(plain.String(), 0, st.inLink, st.tickCounts, prev, next)
+		out = append(out, emphRun{text: txt})
+		i = j
+	}
+	return out
+}
+
+func runBoundary(r *emphRun, prev bool) rune {
+	if r.brk {
+		return ' '
+	}
+	if r.code {
+		return '`'
+	}
+	if r.text == "" {
+		return 0
+	}
+	if prev {
+		return lastRune(r.text)
+	}
+	return firstRune(r.text)
+}
+
+func firstRune(s string) rune {
+	for _, r := range s {
+		return r
+	}
+	return 0
+}
+
+func lastRune(s string) rune {
+	var last rune
+	for _, r := range s {
+		last = r
+	}
+	return last
+}
+
+// fuseStrikeTildes joins a literal tilde directly beside a strike span into
+// the single-tilde delimiter form. A backslash before the span's delimiter
+// stops goldmark reading it as strikethrough, so escaping the literal tilde
+// would turn the span into plain text; fusing leaves the literal tilde and
+// uses one tilde for the delimiter instead.
+func fuseStrikeTildes(runs []emphRun) {
+	for i := 0; i < len(runs); i++ {
+		if runs[i].marks&markStrike == 0 {
+			continue
+		}
+		if i > 0 && runs[i-1].marks&markStrike == 0 && stripTrailingTildeEscape(&runs[i-1]) {
+			runs[i].tildeOpen = true
+		}
+		if i+1 < len(runs) && runs[i+1].marks&markStrike == 0 && stripLeadingTildeEscape(&runs[i+1]) {
+			runs[i].tildeClose = true
+		}
+	}
+}
+
+func stripTrailingTildeEscape(r *emphRun) bool {
+	if r.raw || r.brk || !strings.HasSuffix(r.text, "~") {
+		return false
+	}
+	if n := len(r.text); n >= 2 && r.text[n-2] == '\\' {
+		r.text = r.text[:n-2] + "~"
+	}
+	return true
+}
+
+func stripLeadingTildeEscape(r *emphRun) bool {
+	if r.raw || r.brk || !strings.HasPrefix(r.text, "~") && !strings.HasPrefix(r.text, `\~`) {
+		return false
+	}
+	if strings.HasPrefix(r.text, `\~`) {
+		r.text = "~" + r.text[2:]
+	}
+	return true
 }
 
 // leafMarks extracts the emphasis marks stamped on a leaf.
@@ -446,10 +660,11 @@ func nearestInlineMarks(children []Node, i, step int) (inlineMarks, bool) {
 }
 
 // emphasisRun reports the emphasis marks of the leaf at children[i], and
-// whether the leaf belongs to an emphasis group at all. Embeds, code spans,
-// links and empty runs do not: their delimiters bracket exactly one span
-// each, so two adjacent code spans must stay two rather than collapsing into
-// one. A hard break joins the group with the marks common to its neighbours.
+// whether the leaf belongs to an emphasis group at all. Embeds, links and
+// empty runs do not: their delimiters bracket exactly one span each. A code
+// span joins a group but keeps its own run and backtick delimiter, so two
+// adjacent code spans stay two, and the emphasis marks nest around them. A
+// hard break joins the group with the marks common to its neighbours.
 func emphasisRun(children []Node, i int) (inlineMarks, bool) {
 	n := children[i]
 	if isHardBreak(n) {
@@ -468,9 +683,6 @@ func emphasisRun(children []Node, i int) (inlineMarks, bool) {
 		return 0, false
 	}
 	if url, _ := n.Attr("linkURL").(string); url != "" {
-		return 0, false
-	}
-	if code, _ := n.Attr("code").(bool); code {
 		return 0, false
 	}
 	return leafMarks(n), true
@@ -499,18 +711,24 @@ func emitEmphasis(runs []emphRun, active inlineMarks, b *strings.Builder, st *in
 		}
 		var mark inlineMarks
 		var delim string
+		best := 0
 		for _, d := range markDelims {
-			if open&d.mark != 0 {
-				mark, delim = d.mark, d.delim
-				break
+			if open&d.mark == 0 {
+				continue
+			}
+			j := i
+			for j < len(runs) && runs[j].marks&d.mark != 0 {
+				j++
+			}
+			if j-i > best {
+				best, mark, delim = j-i, d.mark, d.delim
 			}
 		}
-		j := i
-		for j < len(runs) && runs[j].marks&mark != 0 {
-			j++
+		if mark == markStrike && (runs[i].tildeOpen || runs[i+best-1].tildeClose) {
+			delim = "~"
 		}
-		emitMarkedSpan(runs[i:j], active|mark, delim, b, st)
-		i = j
+		emitMarkedSpan(runs[i:i+best], active|mark, delim, b, st)
+		i += best
 	}
 }
 
@@ -698,6 +916,27 @@ func escapeFirstLineBlockStart(s string) string {
 	return s
 }
 
+// escapeHeadingClose keeps an ATX heading's trailing # run from being read
+// as its optional closing sequence: a run at the start of the body or after
+// a space is escaped once, so the next read keeps the hashes as text.
+func escapeHeadingClose(s string) string {
+	end := len(s)
+	for end > 0 && (s[end-1] == ' ' || s[end-1] == '\t') {
+		end--
+	}
+	start := end
+	for start > 0 && s[start-1] == '#' {
+		start--
+	}
+	if start == end {
+		return s
+	}
+	if start > 0 && s[start-1] != ' ' && s[start-1] != '\t' {
+		return s
+	}
+	return s[:start] + "\\" + s[start:]
+}
+
 // serializeInlineLeaves writes a sequence of leaf nodes into b: embeds
 // from their attrs, links as whole spans (see writeLinkSpan), code spans
 // and emphasis groups.
@@ -777,13 +1016,6 @@ func serializeInlineLeaves(children []Node, b *strings.Builder, st *inlineState)
 			i = next - 1 // the outer loop's i++ advances past the stretch
 			continue
 		}
-		// Code spans bracket exactly one run each and take precedence
-		// over emphasis; the emphasis marks nest inside, in markDelims
-		// order.
-		if v, _ := leaf.Attr("code").(bool); v {
-			b.WriteString(codeSpanFor(text))
-			continue
-		}
 		// Emphasis delimiters bracket a span, not a run, so the whole
 		// adjacent group is gathered and emitted together — see
 		// emitEmphasis. emphasisRun returns false for any leaf with a
@@ -807,9 +1039,15 @@ func serializeInlineLeaves(children []Node, b *strings.Builder, st *inlineState)
 				}
 				continue
 			}
-			txt := children[i].Text()
+			src := children[i].Text()
+			txt := src
 			raw := false
-			if eb, ok := children[i].(*EmbedNode); ok && eb.Kind() == "raw" {
+			code := false
+			if isCode, _ := children[i].Attr("code").(bool); isCode {
+				raw = true
+				code = true
+				txt = codeSpanFor(txt)
+			} else if eb, ok := children[i].(*EmbedNode); ok && eb.Kind() == "raw" {
 				raw = true
 				txt = rawEmbedText(eb)
 			}
@@ -819,8 +1057,12 @@ func serializeInlineLeaves(children []Node, b *strings.Builder, st *inlineState)
 				nextCtx := neighborTextRune(children, i, 1, m, curLink)
 				txt = escapeInlineText(txt, m, st.inLink, st.tickCounts, prevCtx, nextCtx)
 			}
-			runs = append(runs, emphRun{marks: m, text: txt, raw: raw})
+			runs = append(runs, emphRun{marks: m, text: txt, src: src, raw: raw, code: code})
 		}
+		if crossingEmphasis(runs) {
+			runs = plainEmphasisRuns(runs, st)
+		}
+		fuseStrikeTildes(runs)
 		emitEmphasis(runs, 0, b, st)
 		i-- // the outer loop's i++ must re-examine the child that stopped us
 	}
@@ -1066,6 +1308,22 @@ func linkSpanSideMatches(children []Node, start, step, lo int, url, title string
 // delimiters, because those delimiters can otherwise merge with a literal
 // run at the edge.
 func escapeInlineText(text string, marks inlineMarks, inLink bool, tickCounts map[int]int, prevCtx, nextCtx rune) string {
+	// The parser keeps an escape's backslash in the text, so the escaped
+	// text is also what the next save reads back. Escape until a pass adds
+	// nothing: escaping one bracket can expose an earlier one as the start
+	// of a reference link, and the first save must already be the fixed
+	// point the next save keeps.
+	for i := 0; i < 16; i++ {
+		next := escapeInlineTextOnce(text, marks, inLink, tickCounts, prevCtx, nextCtx)
+		if next == text {
+			return text
+		}
+		text = next
+	}
+	return text
+}
+
+func escapeInlineTextOnce(text string, marks inlineMarks, inLink bool, tickCounts map[int]int, prevCtx, nextCtx rune) string {
 	if text == "" {
 		return text
 	}

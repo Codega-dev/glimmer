@@ -57,6 +57,7 @@ func (f MarkdownFlavor) mapBlock(n gast.Node, src []byte) Node {
 		EnsureHardBreakRuns(para)
 		ensureNonEmptyPara(para)
 		padInlineRawEdges(para)
+		trimTrailingTextSpace(para)
 		return para
 
 	case *gast.Paragraph:
@@ -65,6 +66,7 @@ func (f MarkdownFlavor) mapBlock(n gast.Node, src []byte) Node {
 		EnsureHardBreakRuns(para)
 		ensureNonEmptyPara(para)
 		padInlineRawEdges(para)
+		trimTrailingTextSpace(para)
 		return para
 
 	case *gast.TextBlock:
@@ -75,6 +77,7 @@ func (f MarkdownFlavor) mapBlock(n gast.Node, src []byte) Node {
 		EnsureHardBreakRuns(para)
 		ensureNonEmptyPara(para)
 		padInlineRawEdges(para)
+		trimTrailingTextSpace(para)
 		return para
 
 	case *gast.FencedCodeBlock:
@@ -515,6 +518,25 @@ func leadingTaskCheckbox(block gast.Node) (checked bool, ok bool) {
 		return cb.IsChecked, true
 	}
 	return false, false
+}
+
+// trimTrailingTextSpace drops trailing spaces/tabs from a block's last text
+// run: CommonMark does not carry trailing line whitespace into the block's
+// content, and leaving one in the model (for instance before a silent empty
+// link) made the writer emit a trailing space the next read strips.
+func trimTrailingTextSpace(para *ParagraphNode) {
+	kids := para.Children()
+	if len(kids) == 0 {
+		return
+	}
+	last, ok := kids[len(kids)-1].(*TextRunNode)
+	if !ok {
+		return
+	}
+	if code, _ := last.Attr("code").(bool); code {
+		return
+	}
+	last.SetText(strings.TrimRight(last.Text(), " \t"))
 }
 
 // ensureNonEmptyPara guarantees a paragraph has at least one leaf so the
