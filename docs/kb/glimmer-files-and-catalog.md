@@ -107,8 +107,8 @@ own surface, never any consumer's UI. The fields you'll reach for first:
   for the variant mechanism.
 - **`Category`** — a grouping string that matches the widget's glimmer package
   directory (`"inputs"`, `"display"`, `"containers"`, …). Categories are
-  free-form, so a consumer can invent its own (`catalog.CategoryCustom`,
-  `catalog.CategoryOther`).
+  free-form, so a consumer can invent its own (the shipped suggestion for
+  consumer-registered widgets is `catalog.CategoryCustom`).
 - **`New func(id string) core.Widget`** — the factory. This is what makes the
   catalog *instantiable*: a tool calls `entry.New(id)` to get a fresh widget
   with default state, without knowing the concrete type.
@@ -226,7 +226,7 @@ designer and any hand-written tool equally.
 > children by id and may cache them in fields. A child that exists only some
 > of the time is declared in `Build()` hidden and shown by behaviour, never
 > mounted later. Exemplars: `files/open_file_dialog.glimmer.go`,
-> `inputs/color_field.glimmer.go`, `inputs/alert_group.glimmer.go`.
+> `inputs/color_field.glimmer.go`.
 
 ### Designed files: Build + Wires + Data
 

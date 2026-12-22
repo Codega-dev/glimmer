@@ -246,8 +246,8 @@ Two things check it, one in each repo:
 - **`mci variant-audit`** measures the same surface statically across the
   catalog and adds what the registry cannot know: fields `Draw` reads that have
   no `FieldSpec` (needs-spec) and registered specs `Draw` never reads (dead).
-  Its table is the worklist for the sweep that burns the backlog down
-  (`mci/docs/kb/plugins/mci/variant-audit.md`).
+  Its table is the worklist for the sweep that burns the backlog down (the
+  mci knowledge base's variant-audit plugin page).
 
 ## See also
 

@@ -172,7 +172,7 @@ blocks. The roles, the code geometry and the editor's block treatments and
 inline marks are in [Typography](typography.md).
 
 No other sizing token exists. There is no SpacingXS … SpacingXXL ladder, no
-SpacingCompact, no IconSizeMd, no RowHeightDense, no ScrollbarWidth, no
+compact-spacing token, no IconSizeMd, no RowHeightDense, no ScrollbarWidth, no
 CellPadding, no ButtonH, no ChipH, and no Accent / Border / Disabled token:
 component sizing is always a `Space` multiple owned by the widget, and
 disabled / border treatments are derived overlays (see below), not seeds.

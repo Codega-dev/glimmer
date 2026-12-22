@@ -164,8 +164,8 @@ func TestEditorToolbar_ButtonClickAppliesCommand(t *testing.T) {
 	if boldIdx < 0 {
 		t.Fatal("no Bold button in toolbar commands")
 	}
-	// Toolbar buttons are now real Button/IconButton children — fire the
-	// click publisher directly instead of routing through a synthetic
+	// Toolbar buttons are now real Button children (Icon variant for icon-only
+	// actions) — fire the click publisher directly instead of routing through a synthetic
 	// mouse event on the toolbar shell.
 	clicker, ok := tb.btns[boldIdx].(interface{ TriggerClick() })
 	if !ok {

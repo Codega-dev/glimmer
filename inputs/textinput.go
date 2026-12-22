@@ -77,7 +77,7 @@ type TextInput struct {
 	Align TextAlign
 
 	// RevealToggle, when true and Type is Password, installs an eye
-	// IconButton as the EndAdornment that peeks at the text. It shows only
+	// Button (the Icon variant) as the EndAdornment that peeks at the text. It shows only
 	// while the field has text and no other end adornment is in use. Write
 	// it via SetRevealToggle so the adornment follows.
 	RevealToggle bool

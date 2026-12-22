@@ -16,7 +16,8 @@ page describes the chain.
 3. `theme.UIText` (`theme/uitext.go`, which `inputs.UITextAttr` delegates
    to) hands `ts.FontSize` straight into `render.TextAttr.FontSize` — no
    rescaling.
-4. `render.emForHeight` (`render/font.go`) maps that to a physical pixel em:
+4. The render package's height-to-em conversion (`emForHeight` in
+   `render/font.go`) maps that to a physical pixel em:
 
    `painted em = baseEmPx × FontSize / basicTextHeightLogical`
 

@@ -130,10 +130,9 @@ on/off or multi-state → `Switch`, moving between pages → `Navigation`,
 a primary action with close alternatives → `Split`,
 commands → the action-bar looks.
 
-**Folded in:** `ToggleButtonGroup` and the `RadioButton` Segmented face —
-`SelectableList`'s hand-painted `SelectableIndicatorButtonFill` — were
-folded into this widget: one implementation, with the differences
-specified via variants.
+**Folded in:** `ToggleButtonGroup` and the `RadioButton` Segmented face were
+folded into this widget: one implementation, with the differences specified
+via variants.
 
 Shipped structural presets (see `buttongroup_presets.go`) pre-populate the
 heterogeneous rails a catalog field-variant cannot express (mixed per-button

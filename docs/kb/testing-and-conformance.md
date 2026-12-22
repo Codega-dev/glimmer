@@ -628,6 +628,22 @@ recorded count, or is unlisted. **`TestDocsLinksResolveDetectsBroken`** is its
 in-memory self-test showing a broken file link and a broken anchor are both
 reported.
 
+### Documentation identifier gate
+
+Rules: `documentation-names-real-identifiers`.
+
+A sibling gate, **`TestDocsNameRealIdentifiers`**
+(`docs_identifiers_conformance_test.go`, package `glimmer_test`, at the
+repository root), checks the knowledge base's own identifiers and paths. Every
+inline-code span under `docs/kb` of the form `pkg.Name`, where `pkg` is a
+glimmer package name, must name an exported identifier of that package; and
+every repository-relative `.go` or `.md` path in inline code must exist. Bare
+identifiers without a package qualifier are not checked, filename-like spans
+and fenced code blocks are skipped, and there is no `docs/kb` backlog: pages
+are fixed rather than grandfathered. It runs under `-short`.
+**`TestDocsNameRealIdentifiersDetectsBroken`** is its in-memory self-test
+showing that `pkg.Missing` and a missing file path are both reported.
+
 ### Headless renders need a theme
 
 With no theme installed every token is zero, so a render succeeds and returns

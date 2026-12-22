@@ -227,6 +227,14 @@ var gateRules = []gateRule{
 		Page:     "../testing-and-conformance.md#documentation-link-gate",
 		Backlog:  func() int { return docsNotesBrokenTotal },
 	},
+	{
+		Name:     "documentation-names-real-identifiers",
+		Severity: "Blocking",
+		Scope:    []string{"glimmer"},
+		Tests:    []string{"TestDocsNameRealIdentifiers", "TestDocsNameRealIdentifiersDetectsBroken"},
+		Page:     "../testing-and-conformance.md#documentation-identifier-gate",
+		Backlog:  func() int { return 0 },
+	},
 }
 
 func TestGateRulesIndex(t *testing.T) {

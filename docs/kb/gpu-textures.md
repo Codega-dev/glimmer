@@ -24,8 +24,9 @@ page, so it can never strand one.
 ## The rule
 
 Every render target glimmer hands out — `EbitenSurface.NewLayer`, the
-`acquireScratch` work texture, `mainwindow`'s `OffscreenSurfaceFactory` — is
-built by `gpu.NewRenderTarget` in `gpu/texture.go`. Nothing else creates an
+`acquireScratch` work texture, the offscreen factory `mainwindow` installs
+(`core.OffscreenSurfaceFactory`) — is built by `gpu.NewRenderTarget` in
+`gpu/texture.go`. Nothing else creates an
 ebiten image: `TestGPUTextureConformance` fails any call to `NewImage`,
 `NewImageWithOptions`, `NewImageFromImage` or
 `NewImageFromImageWithOptions` outside `gpu/texture.go` (and `cmd/`), and
@@ -100,8 +101,9 @@ grew to 4093 x 4093. Each corner needs its own small path.
 `di.TotalGPUImageMemoryUsageInBytes`. The `texture budget` scenario in
 `cmd/gpu-parity` builds the measured garnish layer mix (one 1840 x 994,
 sixteen 454 x 950, forty 430 x 96, one hundred sixty 398 x 16, composited onto
-1920 x 1009) and fails when usage exceeds 4 x pow2(w) x pow2(h) per layer plus
-128 MiB for the stencil buffer and the source page. It needs a display: run
+1920 x 1009) and fails when usage exceeds 4 x pow2(w) x pow2(h) per render
+target (including the composite) plus 128 MiB for the stencil buffer and the
+source page. It needs a display: run
 `GLIMMER_GPU_PARITY=1 go test ./tests -run TestGPUParity` on a machine with
 a window.
 

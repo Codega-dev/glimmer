@@ -118,7 +118,7 @@ const (
 // needs a bespoke icon size passes its own multiple to Space instead.
 const (
 	IconUnitSm = 4  // 16dp — dense rows, table cells
-	IconUnitMd = 5  // 20dp — IconButton default content
+	IconUnitMd = 5  // 20dp — Button's Icon variant default content
 	IconUnitLg = 6  // 24dp — list-item / app-bar icons, small/medium FAB
 	IconUnitXL = 10 // 40dp — large FAB icon
 )
@@ -643,8 +643,7 @@ const (
 	// Pill shape role, tight equal padding, OnSurfaceVariant icon). It renders
 	// through the normal Button/Label path — a no-text button sizes to the
 	// 40dp circular container, and any label the caller adds renders inside
-	// the resulting pill. Distinct from the dedicated IconButton, which uses
-	// a separate icon-only render path.
+	// the resulting pill.
 	ButtonIcon
 	// ButtonNav is the Material 3 navigation-rail cell: a transparent,
 	// icon-above-label destination with an OnSurfaceVariant glyph that lights
@@ -1022,7 +1021,7 @@ type EditorToolbarStyles struct {
 	// so member buttons keep their explicit toolbar chrome.
 	ButtonGap int
 	// ButtonSize is the square hit-target for icon buttons. Default 32dp
-	// (MUI "small" IconButton density).
+	// (MUI "small" icon-button density).
 	ButtonSize int
 	// IconSize is the rendered icon glyph size inside each button. Default
 	// theme.Space(theme.IconUnitMd) (20dp).

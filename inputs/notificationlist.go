@@ -959,7 +959,7 @@ func (n *NotificationList) actionCell(node *TreeNode) core.Widget {
 }
 
 // dismissCell builds the row's dismiss affordance: a Button in the dense
-// Close variant (an Alert-style ✕), never an IconButton.
+// Close variant (an Alert-style ✕), never the Button's Icon variant.
 func (n *NotificationList) dismissCell(node *TreeNode) core.Widget {
 	b := NewButton(n.cellBase(node, notificationDismissCol), "")
 	b.SetVariant(theme.ButtonClose)

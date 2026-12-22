@@ -146,4 +146,4 @@ single variant's chrome.
 The chrome composites existing widgets rather than repainting: the destinations
 are a `ButtonGroup`, the pages a `StackedWidget`, the drawer a `Drawer`. Its
 surfaces read theme tokens (`SurfaceLow` for the rail/sidebar/bar), its spacing
-comes from `theme.Space` units, and no colour is written as a literal.
+comes from `Tokens.Space` units, and no colour is written as a literal.

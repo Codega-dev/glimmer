@@ -35,6 +35,7 @@ The framework's scan engine — the package that walks the tree, parses each fil
 | `editors-browser-build` | Blocking | `glimmer/editors/golang` | `.:TestEditorsGolangBuildsForBrowser` | empty | [testing-and-conformance.md](../testing-and-conformance.md#running-the-tests) |
 | `claude-md-pointer` | Blocking | `glimmer` | `.:TestClaudeMdIsAPointer` | empty | [testing-and-conformance.md](../testing-and-conformance.md#claudemd-gate) |
 | `documentation-links-resolve` | Blocking | `glimmer` | `.:TestDocsLinksResolve` | listed | [testing-and-conformance.md](../testing-and-conformance.md#documentation-link-gate) |
+| `documentation-names-real-identifiers` | Blocking | `glimmer` | `.:TestDocsNameRealIdentifiers` | empty | [testing-and-conformance.md](../testing-and-conformance.md#documentation-identifier-gate) |
 
 The `documentation-links-resolve` gate holds `docs/notes` at an exact docs/notes backlog: 83 broken links across six files (historical notes whose targets were deleted or live in a sibling checkout); the map fails when a file gains links, drops below its recorded count, or is unlisted.
 
