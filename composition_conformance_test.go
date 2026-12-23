@@ -20,13 +20,13 @@ import (
 // covers widgets that paint as well as widgets that do not: a Draw method no
 // longer exempts a type, and children built in the New<Name> constructor, in
 // methods, or in embedded widgets from other packages are all counted.
-// Widget-ness is one fixpoint over all ten packages together, by base type
+// Widget-ness is one fixpoint over all compositionPackages together, by base type
 // name with the package qualifier dropped, resolved through generic
 // instantiations and unexported shells (datetime's pickerShell[V] makes its
 // four pickers widgets).
 //
 // Candidate rule (all must hold): the type is an exported struct in the widget
-// set (BaseWidget, transitively, across all ten packages together), has an
+// set (BaseWidget, transitively, across all compositionPackages together), has an
 // exported New<Name> constructor, has no func (...T) Build() in a
 // .glimmer.go file of the same directory, and either has no Draw method while
 // some method calls any New...( (other than New() (the old clause), or has at
@@ -99,9 +99,33 @@ func TestCompositionConformance(t *testing.T) {
 }
 
 // compositionPackages are the glimmer widget packages the composition rule
-// covers. Editors is included: its document-model types filter themselves
-// out (no BaseWidget embedding, no NewX constructor).
+// covers: every package that defines a widget type, or an explicit exclusion
+// with a reason in widget_scope_conformance_test.go. Editors is included: its
+// document-model types filter themselves out (no BaseWidget embedding, no
+// NewX constructor).
 var compositionPackages = []string{
+	"charts",
+	"datetime",
+	"diagram/view",
+	"dialogs",
+	"dnd",
+	"dock",
+	"editors",
+	"files",
+	"graphs",
+	"inputs",
+	"layout",
+	"menus",
+	"print/book",
+	"uml",
+}
+
+// treeBindingsPackages are the packages TestTreeBindingsConformance scans; it
+// keeps the original ten-package surface and does not widen with
+// compositionPackages.
+var treeBindingsPackages = []string{
+	"charts",
+	"datetime",
 	"dialogs",
 	"dock",
 	"editors",
@@ -110,8 +134,22 @@ var compositionPackages = []string{
 	"inputs",
 	"menus",
 	"uml",
-	"datetime",
+}
+
+// receiverAssignPackages are the packages TestGlimmerBuildReceiverAssignments
+// scans; it keeps the original ten-package surface and does not widen with
+// compositionPackages.
+var receiverAssignPackages = []string{
 	"charts",
+	"datetime",
+	"dialogs",
+	"dock",
+	"editors",
+	"files",
+	"graphs",
+	"inputs",
+	"menus",
+	"uml",
 }
 
 // TestTreeBindingsConformance is the bindings half of the composition gate:
@@ -134,7 +172,7 @@ func TestTreeBindingsConformance(t *testing.T) {
 		t.Fatalf("resolve repo root: %v", err)
 	}
 	found := map[string]bool{}
-	for _, pkgRel := range compositionPackages {
+	for _, pkgRel := range treeBindingsPackages {
 		for _, suffix := range unboundTrees(t, repoRoot, pkgRel) {
 			key := pkgRel + "/" + suffix
 			found[key] = true
@@ -329,8 +367,9 @@ func compIDSuffix(e ast.Expr) (string, bool) {
 // The rule covers widgets that paint as well as widgets that do not: children
 // are counted even in types with a Draw method, including children built in
 // New<Name> constructors, children built in methods, and widgets embedded
-// from other packages — embedded widget-ness resolves across all ten
-// packages together by base type name, through generic instantiations.
+// from other packages — embedded widget-ness resolves across all
+// compositionPackages together by base type name, through generic
+// instantiations.
 // Data-driven sites are exempt exactly by D1-D4, and a Build counts only when
 // declared in a same-directory .glimmer.go file.
 var compositionBacklog = map[string]string{
@@ -410,7 +449,7 @@ type typeRec struct {
 	sites      []string
 }
 
-// compositionFindings scans all files of all ten packages together and reports
+// compositionFindings scans all files of all compositionPackages together and reports
 // composite widget types missing a .glimmer.go Build. files is keyed by file
 // name (or relative path); fset provides positions.
 func compositionFindings(files map[string]*ast.File, fset *token.FileSet) []compFinding {
@@ -1012,7 +1051,7 @@ func TestGlimmerBuildReceiverAssignments(t *testing.T) {
 	if err != nil {
 		t.Fatalf("resolve repo root: %v", err)
 	}
-	for _, pkgRel := range compositionPackages {
+	for _, pkgRel := range receiverAssignPackages {
 		for _, msg := range receiverRootedAssignments(t, filepath.Join(repoRoot, filepath.FromSlash(pkgRel))) {
 			t.Errorf("%s/%s", pkgRel, msg)
 		}

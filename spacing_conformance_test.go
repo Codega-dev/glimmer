@@ -25,19 +25,24 @@ import (
 // inset jobs. A plain unit count is only for geometry private to the widget
 // (a size, an offset that belongs to one drawing).
 
-// spacingPackages are the ten widget packages garnish's custom-spacing rule
-// scans. The gates below must agree with that rule's surface.
+// spacingPackages are the glimmer widget packages the spacing gates scan:
+// every package that defines a widget type, or an explicit exclusion with a
+// reason in widget_scope_conformance_test.go (diagram/view is pending its
+// pre-existing raw spacing constants).
 var spacingPackages = []string{
+	"charts",
+	"datetime",
 	"dialogs",
+	"dnd",
 	"dock",
 	"editors",
 	"files",
 	"graphs",
 	"inputs",
+	"layout",
 	"menus",
+	"print/book",
 	"uml",
-	"datetime",
-	"charts",
 }
 
 // spacingPkgFiles parses every non-test `.go` file (including `.glimmer.go`)

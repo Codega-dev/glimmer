@@ -8,6 +8,7 @@ import (
 	"github.com/ricochet2200/glimmer/canvas"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
+
 	"github.com/ricochet2200/glimmer/core"
 )
 
@@ -63,7 +64,6 @@ func assertThumbShape(t *testing.T, img *image.RGBA, r render.Rect, behind color
 }
 
 var shapeRoles = map[string]render.ShapeRole{"soft": render.Soft, "sharp": render.Sharp}
-
 
 type shapeBody struct{ *core.BaseWidget }
 
