@@ -83,9 +83,6 @@ func graphAudits(t *testing.T) (map[string]graphs.RouteAudit, []string) {
 func TestLabels_ClearOfLinesAndLabels(t *testing.T) {
 	audits, names := graphAudits(t)
 	least := 498
-	if testing.Short() {
-		least = 498
-	}
 	if len(audits) < least {
 		t.Fatalf("only %d diagrams in the corpora", len(audits))
 	}

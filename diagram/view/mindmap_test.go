@@ -470,12 +470,9 @@ func TestMindmap_FitsPansAndLeavesTheWheel(t *testing.T) {
 // A thousand nodes build, measure and draw in a moment.
 func TestMindmap_ThousandNodes(t *testing.T) {
 	useTheme(t, lightTheme())
-	// A full run builds the tree it always has: a wide flat fan off the root,
-	// 999 children of which every tenth has one child of its own. Its branches
-	// each span the whole height of the picture, so it is laid out at 900 but
-	// painted in a narrow room. Under -short the tree is forty branches of
-	// twenty-four: more than a thousand nodes, but the branches are short, so
-	// painting it costs what a picture of its width costs.
+	// Without -short: a root with 999 children, every tenth of which has one
+	// child of its own; measured, laid out and painted at 900. Under -short:
+	// forty branches of twenty-four (still over 1000 nodes), painted at 900.
 	var b strings.Builder
 	b.WriteString("mindmap\n  root\n")
 	if testing.Short() {

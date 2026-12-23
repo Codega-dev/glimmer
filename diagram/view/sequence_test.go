@@ -107,20 +107,17 @@ func TestSeqView_Corpora(t *testing.T) {
 				if f.TextSummary() != Summary(d) {
 					t.Errorf("%s: summary %q", name, f.TextSummary())
 				}
+				// The half-width pass reuses the natural-size figure.
+				if !(testing.Short() && i > 0) {
+					half := max(1, sz.W/2)
+					_, hsz := seqShot(f, half)
+					if hsz.W > half || hsz.H > sz.H {
+						t.Errorf("%s: at half width %d it measures %+v (natural %+v)", name, half, hsz, sz)
+					}
+				}
 			}
 			if testing.Short() && i > 0 {
 				continue
-			}
-			f := figureOfSeq(t, d, nil)
-			sz := f.Measure(render.Constraints{MaxW: 4000})
-			if sz.W <= 0 || sz.H <= 0 {
-				t.Errorf("%s: measures %+v", name, sz)
-				continue
-			}
-			half := max(1, sz.W/2)
-			_, hsz := seqShot(f, half)
-			if hsz.W > half || hsz.H > sz.H {
-				t.Errorf("%s: at half width %d it measures %+v (natural %+v)", name, half, hsz, sz)
 			}
 		}
 	}
