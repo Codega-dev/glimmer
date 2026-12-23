@@ -1,10 +1,27 @@
 package imagediff
 
 import (
+	"errors"
 	"image"
 	"image/color"
+	"io"
+	"os"
+	"path/filepath"
 	"testing"
 )
+
+// errFake is the sentinel the fake closer below fails with.
+var errFake = errors.New("fake write failure")
+
+// fakeCloser stands in for the golden file: writes succeed, Close fails.
+// It records whether it was closed so the test can prove the writer did try.
+type fakeCloser struct {
+	f      *os.File
+	closed bool
+}
+
+func (c *fakeCloser) Write(p []byte) (int, error) { return c.f.Write(p) }
+func (c *fakeCloser) Close() error                { c.closed = true; return errFake }
 
 func solid(w, h int, c color.RGBA) *image.RGBA {
 	img := image.NewRGBA(image.Rect(0, 0, w, h))
@@ -86,5 +103,67 @@ func TestCompare_SizeMismatch(t *testing.T) {
 	}
 	if r.Diff != nil {
 		t.Fatal("Diff should be nil on size mismatch")
+	}
+}
+
+func TestCompareExact(t *testing.T) {
+	a := solid(8, 8, color.RGBA{100, 100, 100, 255})
+	b := solid(8, 8, color.RGBA{100, 100, 100, 255})
+	b.SetRGBA(3, 2, color.RGBA{101, 100, 100, 255}) // one step in one channel, one pixel
+	if r := Compare(a, b, Tolerance{}); r.Changed() {
+		t.Fatalf("default mode reported a one-step drift changed: %+v (MaxChannelDelta=%d)", r, r.MaxChannelDelta)
+	}
+	r := Compare(a, b, Tolerance{Exact: true})
+	if !r.Changed() {
+		t.Fatal("exact mode did not report a one-step, one-channel, one-pixel difference")
+	}
+	if r.ChangedPixels != 1 || r.MaxChannelDelta != 1 {
+		t.Fatalf("exact changed=%d maxDelta=%d, want 1/1", r.ChangedPixels, r.MaxChannelDelta)
+	}
+	// Exact ignores the noise floor and size differences are reported too.
+	n := solid(8, 8, color.RGBA{100, 100, 100, 255})
+	n.SetRGBA(7, 7, color.RGBA{101, 100, 100, 255})
+	if c := Compare(a, n, Tolerance{Exact: true, NoiseFloor: 5}); !c.Changed() {
+		t.Fatal("exact mode honoured a noise floor")
+	}
+	if c := Compare(solid(8, 8, white), solid(8, 9, white), Tolerance{Exact: true}); !c.Changed() || !c.SizeMismatch {
+		t.Fatalf("exact mode missed a size difference: %+v", c)
+	}
+	// Identical images still report no change in exact mode.
+	if c := Compare(a, a, Tolerance{Exact: true}); c.Changed() {
+		t.Fatalf("exact mode reported identical images changed: %+v", c)
+	}
+}
+
+// TestWriteGoldenReportsCloseError drives the newGoldenFile seam with a writer
+// whose Close fails, and checks WriteGolden returns that close error rather
+// than reporting success for a golden that never flushed. It also checks the
+// truncated file is removed so a re-bless cannot land on a broken golden.
+func TestWriteGoldenReportsCloseError(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "golden.png")
+
+	// Back the fake with a real file so we can prove WriteGolden removes it
+	// after a failed close.
+	real, err := os.Create(path)
+	if err != nil {
+		t.Fatalf("create backing file: %v", err)
+	}
+	fc := &fakeCloser{f: real}
+
+	orig := newGoldenFile
+	newGoldenFile = func(string) (io.WriteCloser, error) { return fc, nil }
+	t.Cleanup(func() { newGoldenFile = orig; real.Close() })
+
+	if err := WriteGolden(path, solid(2, 2, white)); err == nil {
+		t.Fatal("WriteGolden reported success despite a failed Close")
+	} else if !errors.Is(err, errFake) {
+		t.Fatalf("WriteGolden returned %v, want the close error %v", err, errFake)
+	}
+	if !fc.closed {
+		t.Fatal("WriteGolden did not close the file")
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("truncated golden left behind: stat err=%v", err)
 	}
 }
