@@ -132,8 +132,9 @@ scale rather than the panel: if the whole group only ever shows one series it
 is still `Primary`. Slots are handed out first-come and never renumbered, so a
 late arrival never shuffles the colours someone is already reading.
 
-Chrome comes from `theme.ChartStyles`. Spacing resolves through `tk.Space(mult)`
-with per-widget multiples, so a global grid retune moves every chart.
+Chrome derives from the active theme's tokens (the plot palette in
+`charts/chartstyles.go`). Spacing resolves through `tk.Space(mult)` with
+per-widget multiples, so a global grid retune moves every chart.
 
 > **A note on translucency:** bands, areas, grid lines and the selection wash
 > are drawn as straight-alpha colours and composited by the canvas seam

@@ -278,7 +278,7 @@ all when the drag ends; the `*Kanban` stays the one `DropTarget`. A point
 inside a row resolves to that row's target, a point elsewhere in a lane with
 exactly one row to it, anything else is refused. Every row draws the faint
 armed ring while a drag is active and the resolved row the solid ring (see
-[Drag and drop](../../../drag-and-drop.md#showing-where-a-drop-may-land));
+[Drag and drop](../../../drag-and-drop.md#showing-where-a-drag-may-land));
 the cursor keeps its ghost — a fresh picture of the pressed tile
 (`CardDragGhost`), never a cached image of the board. `StageCardDrag` and
 `EndStagedDrag` stage the rows for shots, the way the Tree stages its filter

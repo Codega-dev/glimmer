@@ -168,7 +168,10 @@ are Advisory:
   reproduce either pixel-for-pixel. A variant is one `catalog.Variant` with
   three independent sections (structural `FieldOverrides`, `Descendants` for
   children built in code, and the `InspectorFields` allow-list); a variant
-  never pins data; pre-populated shapes are presets, not variants.
+  never pins data. A variant may change structure through its `FieldOverrides`,
+  which drive the widget's own setters (the `Tree` variants are the exemplar),
+  but a variant itself does not add children; constructors such as `NewTable`,
+  `NewList` and `NewDialogActionsGroup` build a widget's initial shape.
   [Variants & styles](variants-and-styles.md) is normative for all of this,
   including the Fields / Features / Style split and the style-field recipe
   every widget follows (a derivation function over tokens, `ColorValue` /

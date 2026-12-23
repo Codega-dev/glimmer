@@ -32,7 +32,7 @@ func (t *TextInput) Masked() bool {
 
 const iconVisibilityOff = "visibility_off"
 
-// syncRevealToggle installs or removes the eye IconButton so it exists exactly
+// syncRevealToggle installs or removes the eye Button (the Icon variant) so it exists exactly
 // when RevealToggle is set, Type is Password and the field has text. It never
 // replaces an end adornment it did not install (a caller's trailing icon wins).
 func (t *TextInput) syncRevealToggle() {

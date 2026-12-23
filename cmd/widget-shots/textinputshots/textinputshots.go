@@ -486,8 +486,8 @@ var _ = inputs.StateHoverOpacity
 // visibility marker). It measures to exactly the icon's pixel size with
 // a small horizontal halo so the field's existing padding governs the
 // gap between icon and text. For genuinely-clickable adornments (a
-// real password-visibility toggle), use inputs.IconButton with a small
-// SetIconSize instead — this widget is purely visual.
+// real password-visibility toggle), use a Button in its Icon variant with a
+// small SetIconSize instead — this widget is purely visual.
 type iconAdornment struct {
 	*core.BaseWidget
 	name string

@@ -16,7 +16,7 @@ only a control that fires `RowAction{Col}`.
 - `ActionsOverflowNarrow` folds when the granted width is smaller than the data
   columns' minimum widths plus the action columns' natural widths, and
   re-decides on every `Layout`, so widening the Tree unfolds them.
-- `ActionsOverflowAlways` always folds: the dense preset.
+- `ActionsOverflowAlways` always folds: the dense setting.
 
 The fit rule is content-driven, not tier-driven (see
 [Breakpoints](../../../breakpoints.md)): folding shrinks the grid, but

@@ -33,14 +33,14 @@ root.AddChild(inputs.NewLabel("hello", "Hello, glimmer!"))
 root.AddChild(inputs.NewButton("ok", "OK"))
 
 mw := mainwindow.NewMainWindow(root)
-ebiten.SetWindowSize(400, 300)
-ebiten.SetWindowTitle("glimmer")
-log.Fatal(ebiten.RunGame(&game{mw: mw}))
+if err := mainwindow.NewGame(mw).Run("glimmer", 400, 300); err != nil {
+	log.Fatal(err)
+}
 ```
 
-`game` wraps `*mainwindow.MainWindow` with the `ebiten.Game` methods
-(`Update`, `Draw`, `Layout`) that drive it each frame — see `cmd/demo` for the
-full wiring.
+`mainwindow.NewGame` returns the `ebiten.Game` adapter that drives the window
+(`Update`, `Draw`, `Layout`); `Run` opens a resizable window and runs the game
+loop — see `cmd/demo` for the full wiring.
 
 ## Running the demos
 

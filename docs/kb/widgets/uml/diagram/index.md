@@ -6,9 +6,9 @@ UML class diagram canvas. No MUI counterpart.
 
 **Variants:**
 
-- [`Standard`](standard.md) â€” 50-unit grid, relationship labels always shown (the
+- [`Standard`](../../display/diagram/standard.md) â€” 50-unit grid, relationship labels always shown (the
   resting look). Shows every field in the inspector.
-- [`Dense`](dense.md) â€” a finer 25-unit grid and relationship labels only on hover,
+- [`Dense`](../../display/diagram/dense.md) â€” a finer 25-unit grid and relationship labels only on hover,
   for a diagram with many classes and edges. The inspector narrows to `ShowGrid`.
 
 - [`Figure`](../../display/diagram/figure.md) — a read-only class diagram for a page:

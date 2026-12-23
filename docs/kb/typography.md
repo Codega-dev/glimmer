@@ -4,8 +4,8 @@ The text roles a theme carries, the one look of code, and how the editor's
 styling divides. The token vocabulary they belong to is in
 [Theme & tokens](theme-and-tokens.md).
 
- **Typography** lives on the token set too, as arrays of `TextStyle`
-presets: `UITextStyles` (interface chrome — Title, Subtitle, Body, Strong,
+ **Typography** lives on the token set too, as named `TextStyle` sets:
+`UITextStyles` (interface chrome — Title, Subtitle, Body, Strong,
 Label, Caption, Button, …) and `EditorTextStyles` (document content — H1–H6,
 Paragraph, Code). A single `BaseFontSize` token (18 by
 default) acts as 1 rem; each style's `Rem` multiplies it, so changing the

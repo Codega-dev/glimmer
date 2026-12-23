@@ -634,7 +634,7 @@ styling rules to be enforced from a host's CI rather than from
 [Contributing](contributing.md).
 The six button rules walk a laid-out page rather than scan source.
 The complete list, with what each rule misses, is garnish's
-[`docs/kb/conformance/rules.md`](../../garnish/docs/kb/conformance/rules.md).
+`docs/kb/conformance/rules.md`.
 
 ### Clock gate
 
@@ -697,6 +697,57 @@ not contain `docs/kb/index.md`, names a backticked path (a token containing
 item, or has more than one `# ` or more than one `## ` heading. The reason: a
 model reads CLAUDE.md first, so a rule written there forks the kb. Every rule
 lives in `docs/kb`, and CLAUDE.md only points at `docs/kb/index.md`.
+
+### Documentation link gate
+
+Rules: `documentation-links-resolve`.
+
+A sibling gate, **`TestDocsLinksResolve`**
+(`docs_links_conformance_test.go`, package `glimmer_test`, at the repository
+root), checks every relative markdown link, image link and reference-style
+definition in `docs/**/*.md`, `README.md` and `CLAUDE.md`: the target must be
+an existing file inside the repository, and any `#anchor` must match a heading
+in the target (GitHub slug rules). Absolute URLs, `mailto:` and links inside
+fenced or inline code are skipped. Everything under `docs/kb`, plus `README.md`
+and `CLAUDE.md`, must be clean; `docs/notes` is historical working notes held
+to an exact shrink-only backlog (`docsNotesBrokenLinks`, currently 83 broken
+links across six files) that fails when a file gains links, drops below its
+recorded count, or is unlisted. **`TestDocsLinksResolveDetectsBroken`** is its
+in-memory self-test showing a broken file link and a broken anchor are both
+reported.
+
+### Documentation identifier gate
+
+Rules: `documentation-names-real-identifiers`.
+
+A sibling gate, **`TestDocsNameRealIdentifiers`**
+(`docs_identifiers_conformance_test.go`, package `glimmer_test`, at the
+repository root), checks the knowledge base's own identifiers and paths. Every
+inline-code span under `docs/kb` of the form `pkg.Name`, where `pkg` is a
+glimmer package name, must name an exported identifier of that package; and
+every repository-relative `.go` or `.md` path in inline code must exist. Bare
+identifiers without a package qualifier are not checked, filename-like spans
+and fenced code blocks are skipped, and there is no `docs/kb` backlog: pages
+are fixed rather than grandfathered. It runs under `-short`.
+**`TestDocsNameRealIdentifiersDetectsBroken`** is its in-memory self-test
+showing that `pkg.Missing` and a missing file path are both reported.
+
+### Documentation page gate
+
+Rules: `catalog-widget-has-page`.
+
+A sibling gate, **`TestEveryCatalogWidgetHasAPage`**
+(`docs_pages_conformance_test.go`, package `glimmer_test`, at the repository
+root), checks that the widget reference covers what ships: every widget in
+`catalog.All()` with a catalog category has a page directory under
+`docs/kb/widgets/`, matched by the kebab-case naming convention the existing
+pages follow (`BadgeOverlay` → `badge-overlay`; `widgetPageNames` holds only
+the exceptions the convention cannot derive), and no index page there is a
+stub — fewer than three sentences of prose and no field or variant table. It
+runs under `-short` (it reads the checked-in docs, nothing else).
+**`TestWidgetPageKebab`** pins the naming convention and
+**`TestWidgetPageStubRule`** is the in-memory self-test showing a seeded
+one-liner is a stub while three sentences of prose or a field table is not.
 
 ### Source hygiene gates
 
@@ -844,11 +895,11 @@ does not:
   `TestNoTwoShotsRenderIdentically`, `TestSubjectsStayOffTheCanvasEdge`) —
   need the committed PNG set and render every scene through the CPU
   rasteriser.
-- **`theme.TestTokensGenDrift`** — runs the external generator `go run
+- **`TestTokensGenDrift`** in `theme` — runs the external generator `go run
   ./cmd/gentokens`.
 - **`tests.TestGPUParity`** — the windowed GPU parity harness, also gated on
   `GLIMMER_GPU_PARITY=1`; needs the GPU.
-- **`inputs.TestTree_CellFitAcrossWidthsAndTextShapes`** — the exhaustive
+- **`TestTree_CellFitAcrossWidthsAndTextShapes`** in `inputs` — the exhaustive
   cell-fit layout sweep over a few thousand trees on the CPU; its `-short`
   stand-in `TestTree_WrappedCellFitsTheRowItWasMeasuredFor` asserts the same
   invariant over the reported shapes.

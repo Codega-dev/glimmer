@@ -32,18 +32,18 @@ inspector, registered for both Light and Dark themes):
 | Widget | File | MUI counterpart |
 |---|---|---|
 | Switch | [inputs/switch.go](../glimmer/inputs/switch.go) | https://mui.com/material-ui/react-switch/ |
-| Chip | [inputs/chip.go](../glimmer/inputs/chip.go) | https://mui.com/material-ui/react-chip/ |
-| Avatar | [display/avatar.go](../glimmer/display/avatar.go) | https://mui.com/material-ui/react-avatar/ |
+| Chip | [inputs/chip.go](../../inputs/chip.go) | https://mui.com/material-ui/react-chip/ |
+| Avatar | [display/avatar.go](../../inputs/avatar.go) | https://mui.com/material-ui/react-avatar/ |
 | Alert | [display/alert.go](../glimmer/display/alert.go) | https://mui.com/material-ui/react-alert/ |
 | Rating | [inputs/rating.go](../glimmer/inputs/rating.go) | https://mui.com/material-ui/react-rating/ |
 | ToggleButtonGroup | [inputs/togglebutton.go](../glimmer/inputs/togglebutton.go) | https://mui.com/material-ui/react-toggle-button/ |
 | Snackbar | [display/snackbar.go](../glimmer/display/snackbar.go) | https://mui.com/material-ui/react-snackbar/ |
-| Stepper | [display/stepper.go](../glimmer/display/stepper.go) | https://mui.com/material-ui/react-stepper/ |
+| Stepper | [display/stepper.go](../../inputs/stepper.go) | https://mui.com/material-ui/react-stepper/ |
 | Pagination | [inputs/pagination.go](../glimmer/inputs/pagination.go) | https://mui.com/material-ui/react-pagination/ |
-| Backdrop | [display/backdrop.go](../glimmer/display/backdrop.go) | https://mui.com/material-ui/react-backdrop/ |
-| Skeleton | [display/skeleton.go](../glimmer/display/skeleton.go) | https://mui.com/material-ui/react-skeleton/ |
+| Backdrop | [display/backdrop.go](../../inputs/backdrop.go) | https://mui.com/material-ui/react-backdrop/ |
+| Skeleton | [display/skeleton.go](../../inputs/skeleton.go) | https://mui.com/material-ui/react-skeleton/ |
 | BottomNavigation | [containers/bottomnavigation.go](../glimmer/containers/bottomnavigation.go) | https://mui.com/material-ui/react-bottom-navigation/ |
-| Drawer | [containers/drawer.go](../glimmer/containers/drawer.go) | https://mui.com/material-ui/react-drawer/ |
+| Drawer | [containers/drawer.go](../../inputs/drawer.go) | https://mui.com/material-ui/react-drawer/ |
 
 Side-by-side PNGs live under [docs/shots/](shots/).
 
@@ -57,7 +57,7 @@ Side-by-side PNGs live under [docs/shots/](shots/).
   widget defaults take effect.
 - ✅ Stepper completed step rendered Unicode "✓" — falls back to tofu in the
   UI font. Switched to the Material `check` icon via `theme.Active().Icons`
-  ([display/stepper.go](../glimmer/display/stepper.go) `drawCircle`).
+  ([display/stepper.go](../../inputs/stepper.go) `drawCircle`).
 - ✅ Stepper horizontal connectors didn't span the gap between circles —
   fixed equal-column layout in `Draw`; inline-label mode starts the
   connector after the label end, alt-label mode starts after the circle.
@@ -70,7 +70,7 @@ Side-by-side PNGs live under [docs/shots/](shots/).
   35% opacity on the OnSurfaceVariant tone ([inputs/rating.go](../glimmer/inputs/rating.go)).
 - ✅ Skeleton too faint at small scale (MUI's 0.11 alpha vs surface gives
   ~Δ25 RGB delta, invisible on PNG previews). Bumped base to 0.22 with a
-  0.18–0.28 Pulse range ([display/skeleton.go](../glimmer/display/skeleton.go));
+  0.18–0.28 Pulse range ([display/skeleton.go](../../inputs/skeleton.go));
   Wave now actually animates a horizontal highlight band.
 
 ### Round 2 fixes (still 2026-05-15)
@@ -107,12 +107,12 @@ Side-by-side PNGs live under [docs/shots/](shots/).
 | Widget | Delta | Where to fix |
 |---|---|---|
 | Switch | No ripple animation on click — instant state change. | [inputs/switch.go](../glimmer/inputs/switch.go) — track-layer pulse on toggle |
-| Snackbar | Uses `InverseSurface`/`InverseOnSurface`/`InversePrimary` — may not be populated in custom themes (falls back gracefully). No slide-in transition. | [display/snackbar.go](../glimmer/display/snackbar.go); theme tokens to seed in [themes/build.go](../glimmer/themes/build.go) |
-| Stepper | No StepContent (child-widget body slot for vertical content; `Descriptions` covers the simple supporting-text case). No nonlinear-mode click navigation. | [display/stepper.go](../glimmer/display/stepper.go) |
-| Drawer | No SwipeArea / swipe-to-open (mobile gesture). | [containers/drawer.go](../glimmer/containers/drawer.go) |
-| Avatar | No `src` (image URL) — compose with Image widget instead. No AvatarGroup wrapper for overlapping avatars. | [display/avatar.go](../glimmer/display/avatar.go) |
+| Snackbar | Uses `InverseSurface`/`InverseOnSurface`/`InversePrimary` — may not be populated in custom themes (falls back gracefully). No slide-in transition. | [display/snackbar.go](../glimmer/display/snackbar.go); theme tokens to seed in [themes/build.go](../../themes/build.go) |
+| Stepper | No StepContent (child-widget body slot for vertical content; `Descriptions` covers the simple supporting-text case). No nonlinear-mode click navigation. | [display/stepper.go](../../inputs/stepper.go) |
+| Drawer | No SwipeArea / swipe-to-open (mobile gesture). | [containers/drawer.go](../../inputs/drawer.go) |
+| Avatar | No `src` (image URL) — compose with Image widget instead. No AvatarGroup wrapper for overlapping avatars. | [display/avatar.go](../../inputs/avatar.go) |
 | Skeleton | No `inferChildren` mode (wrapping children with auto-derived placeholders). | Out of scope — composition concern |
-| Stepper | Connector vertical line is 1dp; MUI uses 2dp dashed default. | [display/stepper.go](../glimmer/display/stepper.go) |
+| Stepper | Connector vertical line is 1dp; MUI uses 2dp dashed default. | [display/stepper.go](../../inputs/stepper.go) |
 | BottomNavigation | Pill width is fixed at 64dp; MUI scales to label width. | [containers/bottomnavigation.go](../glimmer/containers/bottomnavigation.go) |
 
 ## Visual fidelity log
@@ -143,11 +143,11 @@ page. Keep entries one-line and reference `file:line` for the fix site.
 | 2026-05-15 | Garnish inspector field rows | Each row wrapped in `containers.NewContainer` → carded surface + outlined border per field; the inspector body is itself a Card so this stacks "carded rows inside a card" | [../garnish/pages/inspector_fields.go:fieldStackedRow/fieldInlineRow](../../garnish/pages/inspector_fields.go) | ✅ (BaseWidget for layout-only) |
 | 2026-05-15 | Garnish inspector | 0 vertical spacing between field rows | [../garnish/pages/designer_wiring.go:populateInspector](../../garnish/pages/designer_wiring.go) | ✅ (SpacingMd between rows) |
 | 2026-05-15 | Garnish UML card rows | `fieldRowEditor` / `subscriberRowEditor` row + center wrappers were carded Containers nested inside an already-carded section body | [../garnish/widgets/domain_nodes.go](../../garnish/widgets/domain_nodes.go) | ✅ (BaseWidget) |
-| 2026-05-15 | uml.Card section body | `buildSectionBody` used `containers.NewContainer` so every section painted its own tonal surface inside the card chrome | [uml/card.go:buildSectionBody](../glimmer/uml/card.go) | ✅ (BaseWidget) |
-| 2026-05-15 | ComboBox dropdown arrow | `▾` / `▴` glyphs render as tofu in the mono UI font on systems whose glyph table doesn't carry them | [inputs/combobox.go:Draw](../glimmer/inputs/combobox.go) | ✅ (Material `expand_more` / `expand_less` icon) |
+| 2026-05-15 | uml.Card section body | `buildSectionBody` used `containers.NewContainer` so every section painted its own tonal surface inside the card chrome | [uml/card.go:buildSectionBody](../../uml/card.go) | ✅ (BaseWidget) |
+| 2026-05-15 | ComboBox dropdown arrow | `▾` / `▴` glyphs render as tofu in the mono UI font on systems whose glyph table doesn't carry them | [inputs/combobox.go:Draw](../../inputs/combobox.go) | ✅ (Material `expand_more` / `expand_less` icon) |
 | 2026-05-15 | Garnish ConfirmDelete dialog | Both action buttons rendered as Filled Primary — destructive action visually indistinguishable from Cancel | [../garnish/widgets/confirm_dialog.go](../../garnish/widgets/confirm_dialog.go) | ✅ (Text variants, Delete tinted with `tok.Error`) |
-| 2026-05-15 | TextInput | Renders text via `render.DrawBasicText` (mono `MainFace`); MUI TextField uses sans-serif (Roboto) for form inputs | [inputs/textinput.go](../glimmer/inputs/textinput.go) | open (widget-wide migration to `DrawUIText` + UIText metrics — affects cursor positioning, width measurement) |
-| 2026-05-15 | FileExplorer | Row labels rendered through `DrawBasicText` (mono `MainFace`) — file tree read as "old-school terminal" rather than M3 list | [files/file_explorer.go:Draw](../glimmer/files/file_explorer.go) | ✅ (`DrawUIText` + `UITextHeight`/`UITextBaseline`) |
+| 2026-05-15 | TextInput | Renders text via `render.DrawBasicText` (mono `MainFace`); MUI TextField uses sans-serif (Roboto) for form inputs | [inputs/textinput.go](../../inputs/textinput.go) | open (widget-wide migration to `DrawUIText` + UIText metrics — affects cursor positioning, width measurement) |
+| 2026-05-15 | FileExplorer | Row labels rendered through `DrawBasicText` (mono `MainFace`) — file tree read as "old-school terminal" rather than M3 list | [files/file_explorer.go:Draw](../../files/file_explorer.go) | ✅ (`DrawUIText` + `UITextHeight`/`UITextBaseline`) |
 
 
 
@@ -159,18 +159,18 @@ Grouped by package. Each entry is `path/file.go — Widget — gap vs MUI`.
 
 ### glimmer/inputs/
 
-- [button.go](../glimmer/inputs/button.go) — **Button** — Phase 3 ✅:
+- [button.go](../../inputs/button.go) — **Button** — Phase 3 ✅:
   Size (Small / Medium / Large) via `SetSize`, `StartIcon` / `EndIcon`
   via `SetStartIcon` / `SetEndIcon` (Label gained an EndIcon slot),
   `Loading` state via `SetLoading` (renders an indeterminate
   CircularProgress and blocks click dispatch), `FullWidth` opt-in via
   `SetFullWidth`. M3 variants Filled / Tonal / Outlined / Elevated /
   Text were already present.
-- [checkbox.go](../glimmer/inputs/checkbox.go) — **Checkbox** — Phase 7
+- [checkbox.go](../../inputs/checkbox.go) — **Checkbox** — Phase 7
   ✅: `Size` (Medium 18dp / Small 14dp box) and `Color` prop (WidgetColor)
   resolve through the shared `tokenPair` helper. Row height auto-adjusts
   per Size when RowHeight is unset. State-layer scales with the box.
-- [combobox.go](../glimmer/inputs/combobox.go) — **ComboBox / Select** —
+- [combobox.go](../../inputs/combobox.go) — **ComboBox / Select** —
   Phase 6 ✅: `Multiple bool` enables multi-select (rows toggle in/out
   of `Selection()` and the dropdown stays open across picks),
   `GroupBy func(idx, value) string` clusters adjacent matches under a
@@ -183,7 +183,7 @@ Grouped by package. Each entry is `path/file.go — Widget — gap vs MUI`.
   (no-op since glimmer always paints into the overlay layer), row
   height now reads `Tokens.RowHeightDense` (replaces the
   `autocompleteRowH = 36` magic constant). FreeSolo unchanged.
-- [slider.go](../glimmer/inputs/slider.go) — **Slider** — Phase 4 ✅:
+- [slider.go](../../inputs/slider.go) — **Slider** — Phase 4 ✅:
   `Step` (snap to multiples), `Marks []SliderMark` + `MarksAuto` (tick
   dots with optional labels), `Range` + `Value2` (dual-handle with
   invariant-preserving swap on drag), `ValueLabelDisplay`
@@ -192,20 +192,20 @@ Grouped by package. Each entry is `path/file.go — Widget — gap vs MUI`.
   keyboard focus. Sprint C ✅: `Track SliderTrackVariant`
   (Normal / Inverted / False) — Inverted swaps base/fill colours, False
   suppresses both rects (handle still renders).
-- [radiobutton.go](../glimmer/inputs/radiobutton.go) — **Radio** —
+- [radiobutton.go](../../inputs/radiobutton.go) — **Radio** —
   Phase 7 ✅: `Size` (Medium 20dp / Small 16dp ring) and `Color` prop
   (WidgetColor — Primary / Secondary / Success / Warning / Error / Info)
   resolve through the shared `tokenPair` helper. Row height auto-adjusts
   per Size when RowHeight is unset. `FormControlLabel` wrapper still
   open (glimmer's options-list API renders labels inline).
-- [textinput.go](../glimmer/inputs/textinput.go) — **TextField** — Phase 2
+- [textinput.go](../../inputs/textinput.go) — **TextField** — Phase 2
   ✅: Variant (Outlined / Filled / Standard), Size (Medium / Small),
   Label (with notched-outline animation for Outlined), HelperText,
   ErrorText, Required asterisk, Multiline / MinRows / MaxRows, Type
   (Text / Password / Number / Email), MaxLength, ShowCounter,
   StartAdornment / EndAdornment. EditableLabel now defaults to
   Standard + Small for compact in-row use.
-- [number_input.go](../glimmer/inputs/number_input.go) — **TextField
+- [number_input.go](../../inputs/number_input.go) — **TextField
   type=number** — Phase 7 ✅: Min/Max/Step props were already present;
   added `HelperText` (rendered below the field in OnSurfaceVariant) and
   `ErrorText` (rendered in the Error tone when Error=true). Typing a
@@ -218,10 +218,10 @@ Grouped by package. Each entry is `path/file.go — Widget — gap vs MUI`.
   default. `OnTooltipOpen` / `OnTooltipClose` callbacks per action fire
   on the frame the tooltip's visibility changes (driven by Update()).
 - [color_chooser.go](../glimmer/inputs/color_chooser.go),
-  [colorpicker.go](../glimmer/inputs/colorpicker.go) — no MUI equivalent
+  [colorpicker.go](../../inputs/colorpicker.go) — no MUI equivalent
   (MUI ColorPicker is a separate package). Standalone is fine; magic
   geometry constants (`gap = 6`, `hueW = 18`, etc.) should move to tokens.
-- [buttongroup.go](../glimmer/inputs/buttongroup.go) — **ButtonGroup** —
+- [buttongroup.go](../../inputs/buttongroup.go) — **ButtonGroup** —
   Phase 6 ✅: `SetColor(ButtonGroupColor)` (Primary / Secondary /
   Success / Warning / Error / Info) maps to token roles and recolours
   every member; Filled / Tonal / Elevated swap background, Outlined /
@@ -233,14 +233,14 @@ Grouped by package. Each entry is `path/file.go — Widget — gap vs MUI`.
 
 ### glimmer/display/
 
-- [label.go](../glimmer/display/label.go) — **Typography** — Phase 4 ✅:
+- [label.go](../../inputs/label.go) — **Typography** — Phase 4 ✅:
   `Label.Variant theme.TypographyVariant` reads
   `Tokens.Typography[variant]` (FontSize / Bold / Italic / Underline /
   UpperCase) and renders at the variant's font size + weight via the
   scaled-text path. M3 / MUI defaults populated in `themes/build.go`
   for H1-H6, Subtitle1/2, Body1/2, Caption, Overline (uppercase),
   Button (uppercase + bold). `TextAttr` still wins when set explicitly.
-- [progressbar.go](../glimmer/display/progressbar.go) —
+- [progressbar.go](../../inputs/progressbar.go) —
   **LinearProgress** — Phase 5 ✅: `Variant ProgressVariant` (Default /
   Secondary / Success / Warning / Error / Info) reads
   `Tokens.{Primary,Secondary,Success,Warning,Error,Tertiary}` for the
@@ -251,18 +251,18 @@ Grouped by package. Each entry is `path/file.go — Widget — gap vs MUI`.
   `ProgressVariant` with LinearProgress), per-instance `Thickness` ring
   width, `Size` diameter. Sprint C ✅: `Rounded bool` adds half-disk
   caps at the arc start and end (MUI `strokeLinecap="round"`).
-- [tooltip.go](../glimmer/display/tooltip.go) — **Tooltip** — Phase 3
+- [tooltip.go](../../inputs/tooltip.go) — **Tooltip** — Phase 3
   ✅: max-width now via `Tokens.TooltipMaxWidth` (default 300dp;
   per-instance override via `MaxWidth`), `LeaveDelay` field +
   `Tokens.TooltipLeaveDelay` for interactive tooltips, focus-listener
   activation (shows on keyboard focus), `DisableFocusListener` opt-out.
-- [separator.go](../glimmer/display/separator.go) — **Divider** —
+- [separator.go](../../inputs/separator.go) — **Divider** —
   Phase 7 ✅: `Variant` (FullWidth / Middle / Inset) controls leading
   and trailing inset (Middle insets both ends by SpacingLg, Inset only
   the leading edge); `Text` + `TextAlign` (Left / Center / Right)
   embed an OnSurfaceVariant label in the line with M3 8dp gap on each
   side. Text-bearing dividers grow vertically to fit the label.
-- [image.go](../glimmer/display/image.go) — **CardMedia (image)** —
+- [image.go](../../inputs/image.go) — **CardMedia (image)** —
   Sprint C ✅: `AspectRatio float64` enforced in Measure (clamps W/H);
   `Loading bool` paints a centered indeterminate CircularProgress
   placeholder while async source loads. `srcSet` deferred until a
@@ -270,7 +270,7 @@ Grouped by package. Each entry is `path/file.go — Widget — gap vs MUI`.
 
 ### glimmer/containers/
 
-- [accordion.go](../glimmer/containers/accordion.go) — **Accordion** —
+- [accordion.go](../../inputs/accordion.go) — **Accordion** —
   Phase 5 ✅: expand / collapse animation driven by `Update()` over
   `Tokens.MotionDurationShort` frames. Body stays in `Children()` and
   laid out at full natural height while `revealed > 0`; `Draw` clips
@@ -285,7 +285,7 @@ Grouped by package. Each entry is `path/file.go — Widget — gap vs MUI`.
 - [appbar.go](../glimmer/containers/appbar.go) — **AppBar** — Sprint C
   ✅: elevation already wired via per-variant `Style.Elevation` table
   (Primary=4, Surface=2, Transparent=0). No new tokens required.
-- [tabview.go](../glimmer/containers/tabview.go) — **Tabs + TabPanel** —
+- [tabview.go](../../inputs/tabview.go) — **Tabs + TabPanel** —
   Sprint D ✅: `Variant TabVariant` (Standard / FullWidth / Scrollable)
   + `Centered bool` distribute the strip per-MUI; `SetTabIcon(idx,
   name)` attaches a Material Symbols icon via the underlying Button's
@@ -295,13 +295,13 @@ Grouped by package. Each entry is `path/file.go — Widget — gap vs MUI`.
 - MUI Grid → `layout.NewAutoGridLayout` (auto-fit columns, `Span n` /
   `SpanFull`); no per-breakpoint spans, offsets or hidden flags (possible
   follow-up).
-- [splitter.go](../glimmer/containers/splitter.go) — no MUI equivalent
+- [splitter.go](../../inputs/splitter.go) — no MUI equivalent
   (resizer is third-party in MUI). Keep, but consider double-click
   collapse.
 
 ### glimmer/dialogs/
 
-- [dialog.go](../glimmer/dialogs/dialog.go) — **Dialog** — Phase 5 ✅:
+- [dialog.go](../../dialogs/dialog.go) — **Dialog** — Phase 5 ✅:
   `MaxWidthVariant DialogMaxWidth` (XS=444 / SM=600 / MD=960 / LG=1280
   / XL=1920) caps width at named MUI breakpoints; `MaxWidthPx` for a
   literal pixel cap (wins over the variant). `Scrollable bool` (default
@@ -346,7 +346,7 @@ wrappers as appropriate.
 
 ### glimmer/menus/
 
-- [menu.go](../glimmer/menus/menu.go) — **Menu / MenuItem** — Phase 3
+- [menu.go](../../menus/menu.go) — **Menu / MenuItem** — Phase 3
   ✅: `MenuItem.Disabled` (greys text, suppresses OnClick, keeps menu
   open after the dead click), `MenuItem.IconName` (Material Symbols
   icon rendered before the label, tinted with the row's text colour).
@@ -371,40 +371,40 @@ remain open.
 
 ### glimmer/editors/ (was ~20 violations)
 
-- [completion_popup.go:283-309](../glimmer/editors/completion_popup.go) —
+- [completion_popup.go:283-309](../../editors/completion_popup.go) —
   surface / border / highlight / label / detail colors → moved to
   `EditorStyles.Completion*`.
-- [editor.go:742-750](../glimmer/editors/editor.go) — remote-cursor
+- [editor.go:742-750](../../editors/editor.go) — remote-cursor
   palette (8 named colours) — still hardcoded; M3 has no canonical
   collaboration palette. Tracked for follow-up.
-- [editor.go:951, :1149, :1155, :1181, :1412-1427](../glimmer/editors/editor.go)
+- [editor.go:951, :1149, :1155, :1181, :1412-1427](../../editors/editor.go)
   — caret / placeholder / selection / diag colors → moved to
   `EditorStyles.{Caret, Selection, Diag*, Placeholder}`.
-- [gutter.go:71-92](../glimmer/editors/gutter.go) — gutter background /
+- [gutter.go:71-92](../../editors/gutter.go) — gutter background /
   line-number / active-line → moved to
   `EditorStyles.{GutterBackground, GutterText, GutterActiveText}`.
-- [hover_popup.go:158-165](../glimmer/editors/hover_popup.go) — popup
+- [hover_popup.go:158-165](../../editors/hover_popup.go) — popup
   surface / border / text → moved to `EditorStyles.HoverPopup*`.
-- [scroll.go:156-157](../glimmer/editors/scroll.go) — scrollbar track /
+- [scroll.go:156-157](../../editors/scroll.go) — scrollbar track /
   thumb → moved to `EditorStyles.{ScrollbarTrack, ScrollbarThumb}`;
   `scrollbarWidth = 8` → `Tokens.ScrollbarWidth`.
-- [node.go:313, :438, :498](../glimmer/editors/node.go) — text fallbacks
+- [node.go:313, :438, :498](../../editors/node.go) — text fallbacks
   → moved to `Tokens.OnSurface`.
-- [toolbar.go:68-91](../glimmer/editors/toolbar.go) — toolbar bg / button
+- [toolbar.go:68-91](../../editors/toolbar.go) — toolbar bg / button
   colors → moved to existing `Tokens.SurfaceContainer*` / `Primary`.
 
 ### glimmer/inputs/
 
-- [checkbox.go:116-119](../glimmer/inputs/checkbox.go) — border / fill /
+- [checkbox.go:116-119](../../inputs/checkbox.go) — border / fill /
   check / text → `CheckboxStyles` widened; pulls `Primary`,
   `OnPrimary`, `OnSurface`, `Outline`. ✅
-- [checkbox.go:143](../glimmer/inputs/checkbox.go) — `40x40` hover circle
+- [checkbox.go:143](../../inputs/checkbox.go) — `40x40` hover circle
   → `Tokens.IconSizeMd * 2` with `Tokens.RadiusFull`. ✅
-- [slider.go:51-52](../glimmer/inputs/slider.go) — `HandleSize: 20` /
+- [slider.go:51-52](../../inputs/slider.go) — `HandleSize: 20` /
   `TrackThick: 4` → `Tokens.SliderHandleSize` / `Tokens.SliderTrackThick`. ✅
-- [slider.go:176-178](../glimmer/inputs/slider.go) — primary / secondary
+- [slider.go:176-178](../../inputs/slider.go) — primary / secondary
   container colors → `Tokens.Primary` / `Tokens.SecondaryContainer`. ✅
-- [slider.go:241-242](../glimmer/inputs/slider.go) — `40x40` / radius 20
+- [slider.go:241-242](../../inputs/slider.go) — `40x40` / radius 20
   hover overlay → tokens. ✅
 - [autocomplete.go:46](../glimmer/inputs/autocomplete.go) —
   `autocompleteRowH = 36` → `Tokens.RowHeightDense`. ✅ (Phase 6)
@@ -415,14 +415,14 @@ remain open.
 
 ### glimmer/display/
 
-- [progressbar.go:64](../glimmer/display/progressbar.go) — `0x6750a4`
+- [progressbar.go:64](../../inputs/progressbar.go) — `0x6750a4`
   fill → `Tokens.Primary`. ✅
 - [circularprogress.go:53, :77](../glimmer/display/circularprogress.go)
   — `0x6750a4` fill / empty RGBA → `Tokens.Primary` /
   `Tokens.SurfaceContainerHighest`. ✅
-- [label.go:148](../glimmer/display/label.go) — `0xffffff` fallback →
+- [label.go:148](../../inputs/label.go) — `0xffffff` fallback →
   `Tokens.OnSurface`. ✅
-- [separator.go:59, :65](../glimmer/display/separator.go) — `0x808080`
+- [separator.go:59, :65](../../inputs/separator.go) — `0x808080`
   → `Tokens.OutlineVariant`. ✅
 
 ### glimmer/lists/
@@ -434,7 +434,7 @@ remain open.
 
 ### glimmer/graphs/
 
-- [graph.go:931, :999, :1025, :1051-1054, :1069, :1574](../glimmer/graphs/graph.go)
+- [graph.go:931, :999, :1025, :1051-1054, :1069, :1574](../../graphs/graph.go)
   — edge / port / selection colors. ✅ (Phase 7 verified): paths now
   read from `GraphStyles.{Edge,EdgeWidth,Arrowhead,EdgeLabel,Selection,
   PortHandle,Grid,...}` with token fallbacks; the root conformance test is
@@ -448,27 +448,27 @@ remain open.
 
 ### glimmer/dock/, glimmer/files/
 
-- [dock/group.go:425](../glimmer/dock/group.go) — drop-zone preview
+- [dock/group.go:425](../../dock/group.go) — drop-zone preview
   opacity calc. ✅ (Phase 7): now reads from
   `DockStyles.DropZoneHot.BackgroundColor` first; the inline 0x55-alpha
   Primary calc is just a fallback for themes that haven't populated
   that style.
-- [files/file_explorer.go:84](../glimmer/files/file_explorer.go) — hover
+- [files/file_explorer.go:84](../../files/file_explorer.go) — hover
   overlay opacity → `Tokens.StateHoverOpacity`. ✅
 
 ### Magic geometry
 
-- [editors/scroll.go:26](../glimmer/editors/scroll.go) `scrollbarWidth =
+- [editors/scroll.go:26](../../editors/scroll.go) `scrollbarWidth =
   8` → `Tokens.ScrollbarWidth`. ✅
-- [editors/scroll.go:31](../glimmer/editors/scroll.go) `wheelLineStep =
+- [editors/scroll.go:31](../../editors/scroll.go) `wheelLineStep =
   32` → `Tokens.ScrollWheelLineStep`. ✅ (Sprint B): editor reads from
   the token, defaulting to 32 when the theme doesn't set it.
-- [editors/hover_popup.go:18](../glimmer/editors/hover_popup.go)
+- [editors/hover_popup.go:18](../../editors/hover_popup.go)
   `hoverIdleThreshold = 36` (frames) → `Tokens.MotionDurationLong` /
   60. (open — not strictly motion, it's a debounce; acceptable)
-- [editors/editor.go:165](../glimmer/editors/editor.go) `debounceFrames =
+- [editors/editor.go:165](../../editors/editor.go) `debounceFrames =
   18` → similar; debounce, not motion. (open)
-- [inputs/slider.go:51-52](../glimmer/inputs/slider.go) — covered above.
+- [inputs/slider.go:51-52](../../inputs/slider.go) — covered above.
   ✅
 - [inputs/autocomplete.go:46](../glimmer/inputs/autocomplete.go) —
   covered above. ✅ (Phase 6)
@@ -529,7 +529,7 @@ Common findings (all ✅ fixed):
   `core.NewBaseWidget` (no themed chrome) at:
   - [pages/inspector_fields.go:fieldStackedRow/fieldInlineRow](../../garnish/pages/inspector_fields.go)
   - [widgets/domain_nodes.go:fieldRowEditor/subscriberRowEditor](../../garnish/widgets/domain_nodes.go)
-  - [glimmer/uml/card.go:buildSectionBody](../glimmer/uml/card.go)
+  - [glimmer/uml/card.go:buildSectionBody](../../uml/card.go)
 
 - **PaletteItem tonal pill.** Each draggable palette row carried a
   `SurfaceContainer` background + `RadiusMd` rounded corners, so a
@@ -561,7 +561,7 @@ Common findings (all ✅ fixed):
   doesn't carry them on every platform — they came out as tofu in the
   inspector's Variant row. Fix: use the Material `expand_more` /
   `expand_less` icon at
-  [inputs/combobox.go:Draw](../glimmer/inputs/combobox.go).
+  [inputs/combobox.go:Draw](../../inputs/combobox.go).
 
 - **Accordion was unusable in garnish's canvas.** Three independent
   bugs converged: (1) the header's `OnMouseDown` set `ev.Handled = true`,
@@ -573,7 +573,7 @@ Common findings (all ✅ fixed):
   accordion was a header strip with no drop target — and dragging
   children into a non-existent body was the user's only way to
   populate one. Fixes at
-  [containers/accordion.go](../glimmer/containers/accordion.go):
+  [containers/accordion.go](../../inputs/accordion.go):
     - Header click toggles `expanded` but no longer marks the event
       handled — production has no listening ancestor, so bubbling is
       harmless, and design-time wrappers now receive the click.
@@ -614,7 +614,7 @@ Common findings (all ✅ fixed):
   the mono `MainFace`. That face is reserved for the code editor; in
   a file tree it reads as a `1990s terminal` rather than an M3 list.
   Fix: switched to `DrawUIText` + `UITextHeight` / `UITextBaseline` at
-  [files/file_explorer.go:Draw](../glimmer/files/file_explorer.go). The
+  [files/file_explorer.go:Draw](../../files/file_explorer.go). The
   toolbar buttons in the same file were already using `DrawUIText`;
   this brings the row labels into line.
 
@@ -644,9 +644,9 @@ Common findings (all ✅ fixed):
   + dividers read as five outlined boxes — MUI's `<Menu>` items are
   flat, with hover state-layer alone separating them. Fix: added
   `Tree.MinimalChrome bool` at
-  [lists/tree.go](../glimmer/lists/tree.go) that gates both effects;
+  [lists/tree.go](../../inputs/tree.go) that gates both effects;
   the file-explorer context menu opts in at
-  [files/file_explorer.go:newListContextMenu](../glimmer/files/file_explorer.go).
+  [files/file_explorer.go:newListContextMenu](../../files/file_explorer.go).
   Tables / DataGrid usages keep the existing zebra+divider chrome.
 
 - **SpeedDial cluster read as muddy grey discs around a pale-pink anchor.**
@@ -671,7 +671,7 @@ Common findings (all ✅ fixed):
        square shadow halo around each circle (the corner cut-off was
        obvious against the surrounding canvas). Fix: added
        `render.DrawElevationShadowRounded(r, radius, level)` at
-       [render/draw.go](../glimmer/render/draw.go) which paints
+       [render/draw.go](../../render/draw.go) which paints
        radius-matched rounded shadows. SpeedDial now passes
        `s.FABSize/2` / `s.ActionSize/2` so the shadow hugs the circle.
        `DrawElevationShadow` is preserved as a thin alias
@@ -692,7 +692,7 @@ Common findings (all ✅ fixed):
        `DrawRoundedFilled` (Switch / Chip / RadioButton hover halos)
        also benefit.
   Fix site: [inputs/speeddial.go:Draw/DrawOverlay](../glimmer/inputs/speeddial.go),
-  [render/draw.go:DrawRoundedFilled](../glimmer/render/draw.go).
+  [render/draw.go:DrawRoundedFilled](../../render/draw.go).
 
 Still open (deferred — wider refactors):
 
@@ -746,7 +746,7 @@ inline rows is tracked separately.
 The conformance test now scans widget-package `.go` files (excluding
 tests, `theme/`, `themes/`, `render/`) for raw `color.RGBA{` / hex
 literals. Violations fail CI. See
-[glimmer/conformance_test.go](../glimmer/conformance_test.go).
+[glimmer/conformance_test.go](../../conformance_test.go).
 
 Files with known-still-open violations are listed in the test's
 `knownColorLiteralExemptions` allowlist. The list is shrink-only — no
@@ -798,7 +798,7 @@ tokens so any theme that calls `themes.Build` gets sensible defaults.
 
 ### Tokens deferred to later passes
 
-Per [CLAUDE.md §4](../CLAUDE.md) "YAGNI escape hatches", these tokens are
+Per [CLAUDE.md §4](../../CLAUDE.md) "YAGNI escape hatches", these tokens are
 **not** added until a widget actually consumes them:
 - **Motion easings** (`MotionEasingStandard`, `MotionEasingEmphasized`)
   — current animations use linear interpolation. Add when a widget

@@ -98,8 +98,8 @@ func TestTree_DeleteKey_DoesNothing(t *testing.T) {
 }
 
 // TestTree_DeleteButton_HoverRevealedAndRemovesRow covers the pointer
-// path: the hovered row exposes an IconButton in Children() / lays it out
-// in rowDeleteRect, and triggering that button removes the row.
+// path: the hovered row exposes a Button (Icon variant) in Children() / lays
+// it out in rowDeleteRect, and triggering that button removes the row.
 func TestTree_DeleteButton_HoverRevealedAndRemovesRow(t *testing.T) {
 	tt := NewTree("tt")
 	tt.SetColumns([]TreeColumn{{Title: "Name"}})

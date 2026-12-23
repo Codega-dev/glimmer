@@ -106,7 +106,7 @@ the fraction given to the first child; dragging the handle updates it (clamped t
 or `SplitterHorizontal` (stacked top/bottom).
 
 **Key API:** `NewSplitter(id, orientation)`; `SetChildren(first, second)` (or the
-generic `AddChild`, which fills `First` then `Second`); `Ratio`; `HandleSize`.
+generic `AddChild`, which fills `First` then `Second`); `Ratio`; `HandleMult`.
 
 **Use when:** a resizable two-pane layout (editor + preview, list + detail).
 
@@ -138,8 +138,7 @@ horizontal strips and a left-edge vertical rail (the navigation-rail shape).
 **Variants:**
 
 - `Variant` (horizontal only): `TabVariantStandard` (natural label widths,
-  default) / `TabVariantFullWidth` (equal share each) / `TabVariantScrollable`
-  (natural widths, wheel-scroll with edge chevrons).
+  default) / `TabVariantFullWidth` (equal share each).
 - `Emphasis`: `TabSecondary` (default, full-width 3dp indicator) / `TabPrimary`
   (label-width indicator, rounded top corners).
 - Layout/treatment flags: `Vertical` (left-edge rail), `IconOnly` (vertical —
@@ -150,7 +149,7 @@ horizontal strips and a left-edge vertical rail (the navigation-rail shape).
 **Key API:** `NewTabView(id)`; `AddTab(label, content)`; `AddActionTab` /
 `AddMenuAction` / `AddSpacer` for rail composition; `Select(idx)` / `Active()`;
 `SetTabIcon` / `SetTabLabel` / `SetTabBadge` / `SetTabTooltip`;
-`SubscribeTabChanged(fn)`; `OnTabClose`.
+`SubscribeTabChanged(fn)`; `SubscribeTabClose(fn)`.
 
 **Use when:** top-level page navigation, document tabs, or a navigation rail.
 
@@ -184,7 +183,7 @@ widget and opens the drawer under the Drawer variant.
 ## See also
 
 - [Navigation](../../navigation.md) — every widget's URL and the `Revealer` walk.
-- [Layout](../layout.md) — the layout engines containers feed their children to.
+- [Layout](../../layout.md) — the layout engines containers feed their children to.
 - [Widget reference](index.md) · [Back to the KB index](../index.md)
 
 ## Not yet written up

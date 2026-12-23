@@ -1,6 +1,6 @@
 # DateRangePicker — Toolbar
 
-A toolbar button with a preset rail and a two-month popover; Apply commits.
+A toolbar button with a shortcut rail and a two-month popover; Apply commits.
 
 Widget overview: [index.md](index.md).
 
@@ -12,7 +12,7 @@ Widget overview: [index.md](index.md).
 
 **Config:** Toolbar variant defaults (PickerMode=4).
 
-**Expect:** A toolbar button with a preset rail and a two-month popover; Apply commits.
+**Expect:** A toolbar button with a shortcut rail and a two-month popover; Apply commits.
 
 ## enabled-false
 
