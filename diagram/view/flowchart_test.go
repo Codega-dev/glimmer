@@ -102,6 +102,9 @@ func TestFlowchartView_WikiCorpus(t *testing.T) {
 			if sz.W <= 0 || sz.H <= 0 || !drawn {
 				t.Errorf("%s: size %v, drew something: %v", name, sz, drawn)
 			}
+			if f.TextSummary() != Summary(d) {
+				t.Errorf("%s: summary %q", name, f.TextSummary())
+			}
 			if sz.W > 800 {
 				t.Errorf("%s: %d wide at a width of 800", name, sz.W)
 			}

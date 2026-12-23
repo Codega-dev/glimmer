@@ -107,6 +107,9 @@ func TestStateView_Corpus(t *testing.T) {
 			if sz.W < 0 || sz.H < 0 || sz.W > 800 {
 				t.Errorf("%s: size %v at width 800", name, sz)
 			}
+			if f.TextSummary() != Summary(d) {
+				t.Errorf("%s: summary %q", name, f.TextSummary())
+			}
 			if d.Graph == nil {
 				continue
 			}

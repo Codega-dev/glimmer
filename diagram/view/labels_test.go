@@ -40,8 +40,12 @@ func graphCorpus(t *testing.T) map[string]string {
 // auditOf builds src, settles it at width 800 and audits its labels.
 func auditOf(t *testing.T, src string) graphs.RouteAudit {
 	t.Helper()
-	f := figureOf(t, mermaid.Parse(src), nil)
+	d := mermaid.Parse(src)
+	f := figureOf(t, d, nil)
 	settle(f, 800)
+	if f.TextSummary() != Summary(d) {
+		t.Errorf("summary %q", f.TextSummary())
+	}
 	return f.graph.AuditRoutes()
 }
 
