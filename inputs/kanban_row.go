@@ -127,6 +127,7 @@ func (l *kanbanRowLayout) plan(children []core.Widget, innerW, innerH int) (widt
 	overflow := l.contentWidth(widths) - innerW
 	if innerW > 0 && overflow > 0 {
 		overflow = l.shrinkRole(widths, minW, kanbanRowSpacer, overflow, false)
+		overflow = l.dropEmptySpacer(widths, innerW, overflow)
 		overflow = l.shrinkRole(widths, minW, kanbanRowCaption, overflow, false)
 		if l.Compact {
 			overflow = l.shrinkRole(widths, minW, kanbanRowProgress, overflow, true)
@@ -152,6 +153,27 @@ func (l *kanbanRowLayout) plan(children []core.Widget, innerW, innerH int) (widt
 		sizes[i] = ch.Measure(render.Constraints{MaxW: widths[i], MaxH: innerH})
 	}
 	return widths, sizes
+}
+
+// dropEmptySpacer takes back the gap beside a spacer that has no width left.
+// A spacer already at zero has nothing more to give as width, yet it still
+// holds a gap on each side of it; while the row overflows, that gap is the
+// next thing to go, before a caption, a chip or the badge loses any of its own
+// width. Without it a row one pixel too narrow for its pieces (a lane at its
+// minimum width, a badge a pixel wider under another text engine) took that
+// pixel from the badge, which must keep its natural width.
+func (l *kanbanRowLayout) dropEmptySpacer(widths []int, innerW, overflow int) int {
+	for i := range widths {
+		if overflow <= 0 {
+			break
+		}
+		if l.role(i) != kanbanRowSpacer || l.dropped[i] || widths[i] != 0 {
+			continue
+		}
+		l.dropped[i] = true
+		overflow = l.contentWidth(widths) - innerW
+	}
+	return overflow
 }
 
 // shrinkRole takes up to overflow from the children of one piece, each down
