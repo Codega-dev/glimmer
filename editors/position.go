@@ -1,5 +1,7 @@
 package editors
 
+import "github.com/ricochet2200/glimmer/render"
+
 // Position identifies a location inside the document tree by the stable ID of
 // a leaf (typically a TextRunNode) plus a rune offset within that leaf's
 // Text(). NodeIDs survive concurrent edits cleanly, which is what makes this
@@ -153,8 +155,12 @@ func navigableLeaves(root Node) []Node {
 	return out
 }
 
-// NextPosition returns the position one rune to the right of p, walking into
-// the next leaf when at end-of-leaf. Returns p unchanged when already at the
+// NextPosition returns the position one visible character to the right of p,
+// walking into the next leaf when at end-of-leaf. Inside a text run the step is
+// a grapheme cluster (render.NextGrapheme), so a family emoji, a flag or a
+// combining accent moves as one character; run boundaries stay a stop of their
+// own, and a character split over two runs (an accent with another style) is
+// crossed by two steps, one per run. Returns p unchanged when already at the
 // end of the document. The rune stream's HardBreakNode slots have no caret
 // position: (run before, len) steps straight to (run after, 0).
 func NextPosition(doc Node, p Position) Position {
@@ -164,7 +170,7 @@ func NextPosition(doc Node, p Position) Position {
 		return p
 	}
 	if p.Offset < leaf.RuneCount() {
-		return Position{NodeID: p.NodeID, Offset: p.Offset + 1}
+		return Position{NodeID: p.NodeID, Offset: nextGraphemeOffset(leaf, p.Offset)}
 	}
 	leaves := navigableLeaves(doc)
 	for i, l := range leaves {
@@ -175,12 +181,18 @@ func NextPosition(doc Node, p Position) Position {
 	return p
 }
 
-// PrevPosition is the inverse of NextPosition. (run after, 0) steps straight
-// to (run before, len), skipping the HardBreakNode between them.
+// PrevPosition is the inverse of NextPosition: one visible character to the
+// left, a grapheme cluster inside a text run and a run boundary between runs.
+// (run after, 0) steps straight to (run before, len), skipping the
+// HardBreakNode between them.
 func PrevPosition(doc Node, p Position) Position {
 	p = normalizePosition(doc, p)
 	if p.Offset > 0 {
-		return Position{NodeID: p.NodeID, Offset: p.Offset - 1}
+		leaf := FindNode(doc, p.NodeID)
+		if leaf == nil {
+			return p
+		}
+		return Position{NodeID: p.NodeID, Offset: prevGraphemeOffset(leaf, p.Offset)}
 	}
 	leaf := FindNode(doc, p.NodeID)
 	if leaf == nil {
@@ -194,6 +206,41 @@ func PrevPosition(doc Node, p Position) Position {
 		}
 	}
 	return p
+}
+
+// nextGraphemeOffset is the caret offset one visible character after off in
+// leaf: a grapheme cluster step in a text run, one code point for any other
+// leaf (an embed or a hard break is a single slot) and for an offset past the
+// run's end (a stale position, taken as written).
+func nextGraphemeOffset(leaf Node, off int) int {
+	if leaf == nil || !isTextRun(leaf) || off >= leaf.RuneCount() {
+		return off + 1
+	}
+	return render.NextGrapheme([]rune(leaf.Text()), off)
+}
+
+// prevGraphemeOffset is nextGraphemeOffset's backward twin.
+func prevGraphemeOffset(leaf Node, off int) int {
+	if leaf == nil || !isTextRun(leaf) || off > leaf.RuneCount() {
+		return off - 1
+	}
+	return render.PrevGrapheme([]rune(leaf.Text()), off)
+}
+
+// snapPosition pulls a locally produced position (a click or a drag) back to
+// the nearest visible-character boundary, so the caret never lands inside a
+// grapheme cluster. It is applied to positions the editor derives from a
+// mouse point, not to positions arriving from a peer or an operation: those
+// are taken as written.
+func snapPosition(doc Node, p Position) Position {
+	if p.IsZero() {
+		return p
+	}
+	leaf := FindNode(doc, p.NodeID)
+	if leaf == nil || !isTextRun(leaf) || p.Offset <= 0 {
+		return p
+	}
+	return Position{NodeID: p.NodeID, Offset: render.SnapGrapheme([]rune(leaf.Text()), p.Offset)}
 }
 
 // normalizePosition maps a Position that names a HardBreakNode to a canonical

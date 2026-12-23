@@ -593,8 +593,20 @@ func (t *TextInput) SetShotState(s catalog.ShotState) bool {
 func (t *TextInput) CaretPosition() int { return t.caretPos }
 
 // SetCaretPosition moves the caret to the given rune index. Callers should
-// ensure pos is within [0, len(runes(Text))]; the widget clamps on draw.
-func (t *TextInput) SetCaretPosition(pos int) { t.caretPos = pos }
+// ensure pos is within [0, len(runes(Text))]; the widget clamps on draw. An
+// index that falls inside a visible character (a caller that counted bytes,
+// or split a cluster in half) is moved back to that character's start, so the
+// caret never paints between two code points of one grapheme cluster.
+func (t *TextInput) SetCaretPosition(pos int) {
+	runes := []rune(t.text)
+	if pos < 0 {
+		pos = 0
+	}
+	if pos > len(runes) {
+		pos = len(runes)
+	}
+	t.caretPos = render.SnapGrapheme(runes, pos)
+}
 
 // SetContentInsetX sets the horizontal content inset (see ContentInsetX).
 // Implements the inset-editor interface a Tree uses to lay an editor
@@ -710,7 +722,9 @@ func NewTextInput(id string) *TextInput {
 			return
 		}
 		pos := w.caretFromXY(ev.Pos.X, ev.Pos.Y)
-		w.caretPos = pos
+		// caretFromXY already answers at a character boundary; the snap is
+		// the guard that keeps it so.
+		w.caretPos = render.SnapGrapheme([]rune(w.text), pos)
 		if !ev.Modifiers.Has(core.ModShift) {
 			w.selAnchor = pos
 		}
@@ -729,7 +743,7 @@ func NewTextInput(id string) *TextInput {
 			w.dragging = false
 			return
 		}
-		w.caretPos = w.caretFromXY(ev.Pos.X, ev.Pos.Y)
+		w.caretPos = render.SnapGrapheme([]rune(w.text), w.caretFromXY(ev.Pos.X, ev.Pos.Y))
 		w.caretBlink = 0
 		w.Repaint()
 	}

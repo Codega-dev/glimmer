@@ -6,6 +6,7 @@ import (
 
 	"github.com/ricochet2200/glimmer/clipboard"
 	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
 )
 
@@ -169,24 +170,30 @@ func (t *TextInput) SelectAll() {
 // end and the anchor at start, so the next keystroke replaces the range
 // (matching standard text-input behaviour for typing-over-selection). Out-
 // of-range values are clamped. Pass start == end to place a bare caret.
+//
+// Either index may fall inside a visible character (a caller that counted
+// bytes, or split a cluster in half); it is moved back to the boundary the
+// eye sees, so a selection edge never cuts a character in two.
 func (t *TextInput) SetSelection(start, end int) {
-	n := len([]rune(t.text))
-	if start < 0 {
-		start = 0
-	}
-	if end < 0 {
-		end = 0
-	}
-	if start > n {
-		start = n
-	}
-	if end > n {
-		end = n
-	}
+	rs := t.caretRunes()
+	start = clampCaretIndex(rs, start)
+	end = clampCaretIndex(rs, end)
 	t.selAnchor = start
 	t.caretPos = end
 	t.caretBlink = 0
 	t.Repaint()
+}
+
+// clampCaretIndex clips i into [0, len(rs)] and pulls it back to the start of
+// the visible character it landed in.
+func clampCaretIndex(rs []rune, i int) int {
+	if i < 0 {
+		return 0
+	}
+	if i > len(rs) {
+		return len(rs)
+	}
+	return render.SnapGrapheme(rs, i)
 }
 
 // SelectionRange returns the [start, end) rune indices of the current
@@ -256,15 +263,22 @@ func (t *TextInput) handleKey(ev *core.KeyEvent) {
 			a, _ := t.SelectionRange()
 			t.moveCaretAbs(a, false)
 		} else if t.caretPos > 0 {
-			t.moveCaretAbs(t.caretPos-1, extend)
+			// One code point back, snapped to the character it lands in:
+			// from inside a cluster the caret stays at its start rather
+			// than resting between two of its code points. Ctrl+F is the
+			// mirror image and steps a whole character instead.
+			t.moveCaretAbs(snapCaretBack(t, t.caretPos), extend)
 		}
 	case mac && ev.Modifiers == core.ModCtrl && ev.Key == core.KeyF:
-		runes := []rune(t.text)
+		runes := t.caretRunes()
 		if !extend && t.hasSelection() {
 			_, b := t.SelectionRange()
 			t.moveCaretAbs(b, false)
 		} else if t.caretPos < len(runes) {
-			t.moveCaretAbs(t.caretPos+1, extend)
+			// One whole visible character forward, like the right arrow:
+			// from inside a cluster the caret steps over the whole
+			// character instead of sticking at its start.
+			t.moveCaretAbs(caretStepFwd(t), extend)
 		}
 	case mac && ev.Modifiers == core.ModCtrl && ev.Key == core.KeyP && t.Multiline:
 		t.moveCaretAbs(t.caretAboveBelow(-1), extend)
@@ -277,7 +291,7 @@ func (t *TextInput) handleKey(ev *core.KeyEvent) {
 	case mac && ev.Modifiers == core.ModCtrl && ev.Key == core.KeyK:
 		if t.hasSelection() {
 			t.replaceSelection("")
-		} else if runes := []rune(t.text); t.caretPos < len(runes) {
+		} else if runes := t.caretRunes(); t.caretPos < len(runes) {
 			end := t.paragraphEnd(t.caretPos)
 			if t.caretPos == end {
 				// At a paragraph's end the caret sits on the '\n'.
@@ -301,17 +315,21 @@ func (t *TextInput) handleKey(ev *core.KeyEvent) {
 			a, _ := t.SelectionRange()
 			t.moveCaretAbs(a, false)
 		} else if t.caretPos > 0 {
-			t.moveCaretAbs(t.caretPos-1, shift)
+			// One visible character back: from inside a cluster the
+			// caret lands on its start, so it never rests between two
+			// of the character's code points.
+			t.moveCaretAbs(caretStepBack(t), shift)
 		}
 	case ev.Key == core.KeyArrowRight && ctrl:
 		t.moveCaret(t.nextWordBoundary(t.caretPos), shift)
 	case ev.Key == core.KeyArrowRight:
-		runes := []rune(t.text)
+		runes := t.caretRunes()
 		if !shift && t.hasSelection() {
 			_, b := t.SelectionRange()
 			t.moveCaretAbs(b, false)
 		} else if t.caretPos < len(runes) {
-			t.moveCaretAbs(t.caretPos+1, shift)
+			// The same rule forward: one whole character.
+			t.moveCaretAbs(caretStepFwd(t), shift)
 		}
 	case ev.Key == core.KeyHome:
 		t.moveCaretAbs(t.lineStart(t.caretPos), shift)
@@ -392,7 +410,7 @@ func (t *TextInput) handleKey(ev *core.KeyEvent) {
 		// MaxLength truncation applies after filtering, as before.
 		s = t.filterPastedText(s)
 		if t.MaxLength > 0 {
-			cur := len([]rune(t.text))
+			cur := len(t.caretRunes())
 			a, b := t.SelectionRange()
 			ins := []rune(s)
 			projected := cur - (b - a) + len(ins)
@@ -403,7 +421,12 @@ func (t *TextInput) handleKey(ev *core.KeyEvent) {
 					return
 				}
 				if len(ins) > room {
-					ins = ins[:room]
+					// Back to the last whole character that fits: a cut
+					// inside a cluster would leave half a family emoji,
+					// a flag or a combining accent in the value. room
+					// counts code points of the pasted text, which is
+					// the same thing for the string being cut.
+					ins = ins[:render.SnapGrapheme(ins, room)]
 				}
 				s = string(ins)
 			}
@@ -449,6 +472,19 @@ func (t *TextInput) moveCaret(to int, extend bool) {
 	t.moveCaretAbs(to, extend)
 }
 func (t *TextInput) moveCaretAbs(to int, extend bool) {
+	// The target is a code point index and may sit inside a visible
+	// character: a word jump, an anchor snap or a hit-test can all hand us
+	// one. The caret never paints between two code points of a cluster.
+	// (An extend keeps the anchor where the caller put it; it is not a
+	// caret position and is not snapped here.)
+	runes := t.caretRunes()
+	if to > 0 && to < len(runes) {
+		to = render.SnapGrapheme(runes, to)
+	} else if to < 0 {
+		to = 0
+	} else if to > len(runes) {
+		to = len(runes)
+	}
 	t.caretPos = to
 	if !extend {
 		t.selAnchor = to
@@ -569,24 +605,26 @@ func (t *TextInput) recordEdit(prevText string, prevCaret, prevAnchor, prevScrol
 	t.lastEditTick = t.frameTick
 }
 
-// deleteOne deletes one rune in dir (-1 backspace, +1 delete) when there is
-// no selection. With a selection, both directions just delete the selection.
+// deleteOne deletes one visible character in dir (-1 backspace, +1 delete)
+// when there is no selection. With a selection, both directions just delete
+// the selection. Backspace walks back a whole grapheme cluster like Delete
+// walks forward one, so a family emoji or a flag goes in a single keystroke.
 func (t *TextInput) deleteOne(dir int) {
 	if t.hasSelection() {
 		t.replaceSelection("")
 		return
 	}
-	runes := []rune(t.text)
+	runes := t.caretRunes()
 	if dir < 0 {
 		if t.caretPos <= 0 {
 			return
 		}
-		t.selAnchor = t.caretPos - 1
+		t.selAnchor = render.PrevGrapheme(runes, t.caretPos)
 	} else {
 		if t.caretPos >= len(runes) {
 			return
 		}
-		t.selAnchor = t.caretPos + 1
+		t.selAnchor = render.NextGrapheme(runes, t.caretPos)
 	}
 	t.replaceSelection("")
 }
@@ -620,7 +658,7 @@ func (t *TextInput) prevWordBoundary(from int) int {
 	for i > 0 && !isWordSep(runes[i-1]) {
 		i--
 	}
-	return i
+	return render.SnapGrapheme(runes, i)
 }
 
 // nextWordBoundary returns the rune index just past the word starting at
@@ -637,6 +675,11 @@ func (t *TextInput) nextWordBoundary(from int) int {
 	}
 	for i < len(runes) && isWordSep(runes[i]) {
 		i++
+	}
+	// A boundary inside a visible character moves forward past it, so the
+	// word step always makes progress and never ends inside a cluster.
+	if sn := render.SnapGrapheme(runes, i); sn < i {
+		i = render.NextGrapheme(runes, sn)
 	}
 	return i
 }
@@ -668,9 +711,11 @@ func (t *TextInput) lineEnd(pos int) int {
 
 // paragraphStart walks back from pos to the previous '\n' (or 0): the start
 // of the \n-separated paragraph Cocoa's Ctrl+A/K commands operate on, even
-// when the paragraph is painted across several wrapped rows.
+// when the paragraph is painted across several wrapped rows. The result is
+// snapped to a character boundary: a paragraph break inside a cluster
+// (there is none in practice, but the walk is rune-by-rune) stays whole.
 func (t *TextInput) paragraphStart(pos int) int {
-	runes := []rune(t.text)
+	runes := t.caretRunes()
 	if pos > len(runes) {
 		pos = len(runes)
 	}
@@ -678,13 +723,13 @@ func (t *TextInput) paragraphStart(pos int) int {
 	for i > 0 && runes[i-1] != '\n' {
 		i--
 	}
-	return i
+	return render.SnapGrapheme(runes, i)
 }
 
 // paragraphEnd walks forward from pos to the next '\n' (or len): the index
 // of the paragraph's trailing '\n', or the end of the text.
 func (t *TextInput) paragraphEnd(pos int) int {
-	runes := []rune(t.text)
+	runes := t.caretRunes()
 	if pos < 0 {
 		pos = 0
 	}
