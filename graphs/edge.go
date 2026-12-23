@@ -822,7 +822,7 @@ func drawEdgeLabelScaled(target canvas.Surface, at pointF, s string, placement E
 
 // labelBackingPad is the margin of canvas colour around an on-line label, so
 // the line stops visibly short of the glyphs.
-const labelBackingPad = 3 // conformance:ignore custom-spacing world-unit margin around label glyphs, not theme spacing
+const labelBackingPad = 3 // conformance:ignore custom-spacing -- world-unit margin around label glyphs, not theme spacing
 
 // drawEdgeEndLabel renders an endpoint label (e.g. multiplicity) near pts[end].
 // atStart=true places the label near pts[0], otherwise near pts[len-1]. The

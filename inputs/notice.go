@@ -387,7 +387,7 @@ func (n *Notice) effectiveBorderWidth() int {
 		return n.BorderWidth.Resolve(theme.Active().Tokens)
 	}
 	if n.Surface == NoticeOutlined {
-		// conformance:ignore custom-spacing Outlined hairline ring is fixed at 1px by design
+		// conformance:ignore custom-spacing -- Outlined hairline ring is fixed at 1px by design
 		return 1
 	}
 	return 0

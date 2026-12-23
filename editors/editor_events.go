@@ -33,7 +33,7 @@ func (e *Editor) embedAtPoint(local render.Point) string {
 // area is padded so the small (12px) box is comfortable to click. Bounds are
 // populated by RenderCtx.OnPaintTaskMarker each Draw.
 func (e *Editor) taskMarkerAtPoint(local render.Point) string {
-	const pad = 4 // conformance:ignore custom-spacing hit slop around the task checkbox, not layout spacing
+	const pad = 4 // conformance:ignore custom-spacing -- hit slop around the task checkbox, not layout spacing
 	for id, r := range e.taskMarkerBounds {
 		hit := render.Rect{X: r.X - pad, Y: r.Y - pad, W: r.W + 2*pad, H: r.H + 2*pad}
 		if hit.ContainsPoint(local) {

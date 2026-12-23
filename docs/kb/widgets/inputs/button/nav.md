@@ -14,6 +14,14 @@ Widget overview: [index.md](index.md).
 
 **Expect:** Navigation-rail cell (icon above label).
 
+## checked-true
+
+![checked-true](nav.assets/checked-true.png)
+
+**Config:** Nav variant with Checked = true.
+
+**Expect:** The checked state of a checkable button.
+
 ## enabled-false
 
 ![enabled-false](nav.assets/enabled-false.png)
@@ -53,6 +61,46 @@ Widget overview: [index.md](index.md).
 **Config:** Nav variant with Loading = true.
 
 **Expect:** As the base shot, with the Loading setting enabled.
+
+## editable-true
+
+![editable-true](nav.assets/editable-true.png)
+
+**Config:** Nav variant with Editable = true.
+
+**Expect:** Enables in-place editing: double-click the label to edit its text.
+
+## flat-true
+
+![flat-true](nav.assets/flat-true.png)
+
+**Config:** Nav variant with Flat = true.
+
+**Expect:** Icon-button flat treatment: hover/press shift the icon tint only — no state-layer rect, no focus ring.
+
+## wrap-true
+
+![wrap-true](nav.assets/wrap-true.png)
+
+**Config:** Nav variant with Wrap = true.
+
+**Expect:** As the base shot, with the Wrap setting enabled.
+
+## icon-tint-true
+
+![icon-tint-true](nav.assets/icon-tint-true.png)
+
+**Config:** Nav variant with IconTint = true.
+
+**Expect:** Recolors the icon to the button's resolved text color instead of painting its raw white mask.
+
+## suppress-tab-indicator-true
+
+![suppress-tab-indicator-true](nav.assets/suppress-tab-indicator-true.png)
+
+**Config:** Nav variant with SuppressTabIndicator = true.
+
+**Expect:** With Variant Tab and a checked button, skips the self-painted 3dp Primary underline.
 
 ## variant-filled
 
@@ -125,6 +173,142 @@ Widget overview: [index.md](index.md).
 **Config:** Nav variant with Size = 2.
 
 **Expect:** As the base shot, with Size set to 2.
+
+## align-left
+
+![align-left](nav.assets/align-left.png)
+
+**Config:** Nav variant with Align = 0.
+
+**Expect:** As the base shot, with Align set to 0.
+
+## align-right
+
+![align-right](nav.assets/align-right.png)
+
+**Config:** Nav variant with Align = 2.
+
+**Expect:** As the base shot, with Align set to 2.
+
+## truncate-none
+
+![truncate-none](nav.assets/truncate-none.png)
+
+**Config:** Nav variant with Truncate = 0.
+
+**Expect:** As the base shot, with Truncate set to 0.
+
+## truncate-wrap
+
+![truncate-wrap](nav.assets/truncate-wrap.png)
+
+**Config:** Nav variant with Truncate = 2.
+
+**Expect:** As the base shot, with Truncate set to 2.
+
+## typography-inherit
+
+![typography-inherit](nav.assets/typography-inherit.png)
+
+**Config:** Nav variant with Typography = 0.
+
+**Expect:** As the base shot, with Typography set to 0.
+
+## typography-display-large
+
+![typography-display-large](nav.assets/typography-display-large.png)
+
+**Config:** Nav variant with Typography = 12.
+
+**Expect:** As the base shot, with Typography set to 12.
+
+## typography-display-medium
+
+![typography-display-medium](nav.assets/typography-display-medium.png)
+
+**Config:** Nav variant with Typography = 13.
+
+**Expect:** As the base shot, with Typography set to 13.
+
+## typography-display-small
+
+![typography-display-small](nav.assets/typography-display-small.png)
+
+**Config:** Nav variant with Typography = 9.
+
+**Expect:** As the base shot, with Typography set to 9.
+
+## typography-headline
+
+![typography-headline](nav.assets/typography-headline.png)
+
+**Config:** Nav variant with Typography = 10.
+
+**Expect:** As the base shot, with Typography set to 10.
+
+## typography-title
+
+![typography-title](nav.assets/typography-title.png)
+
+**Config:** Nav variant with Typography = 1.
+
+**Expect:** As the base shot, with Typography set to 1.
+
+## typography-subtitle
+
+![typography-subtitle](nav.assets/typography-subtitle.png)
+
+**Config:** Nav variant with Typography = 2.
+
+**Expect:** As the base shot, with Typography set to 2.
+
+## typography-body
+
+![typography-body](nav.assets/typography-body.png)
+
+**Config:** Nav variant with Typography = 3.
+
+**Expect:** As the base shot, with Typography set to 3.
+
+## typography-strong
+
+![typography-strong](nav.assets/typography-strong.png)
+
+**Config:** Nav variant with Typography = 11.
+
+**Expect:** As the base shot, with Typography set to 11.
+
+## typography-label
+
+![typography-label](nav.assets/typography-label.png)
+
+**Config:** Nav variant with Typography = 4.
+
+**Expect:** As the base shot, with Typography set to 4.
+
+## typography-caption
+
+![typography-caption](nav.assets/typography-caption.png)
+
+**Config:** Nav variant with Typography = 5.
+
+**Expect:** As the base shot, with Typography set to 5.
+
+## typography-overline
+
+![typography-overline](nav.assets/typography-overline.png)
+
+**Config:** Nav variant with Typography = 7.
+
+**Expect:** As the base shot, with Typography set to 7.
+
+## typography-placeholder
+
+![typography-placeholder](nav.assets/typography-placeholder.png)
+
+**Config:** Nav variant with Typography = 8.
+
+**Expect:** As the base shot, with Typography set to 8.
 
 ## hover
 

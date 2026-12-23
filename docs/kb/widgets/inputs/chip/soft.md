@@ -54,6 +54,70 @@ Widget overview: [index.md](index.md).
 
 **Expect:** As the base shot, with the Enabled setting disabled.
 
+## editable-true
+
+![editable-true](soft.assets/editable-true.png)
+
+**Config:** Soft variant with Editable = true.
+
+**Expect:** Enables in-place editing: double-click the label to edit its text.
+
+## flat-true
+
+![flat-true](soft.assets/flat-true.png)
+
+**Config:** Soft variant with Flat = true.
+
+**Expect:** Icon-button flat treatment: hover/press shift the icon tint only — no state-layer rect, no focus ring.
+
+## full-width-true
+
+![full-width-true](soft.assets/full-width-true.png)
+
+**Config:** Soft variant with FullWidth = true.
+
+**Expect:** As the base shot, with the FullWidth setting enabled.
+
+## icon-above-true
+
+![icon-above-true](soft.assets/icon-above-true.png)
+
+**Config:** Soft variant with IconAbove = true.
+
+**Expect:** Stacks the start icon above the text instead of beside it.
+
+## loading-true
+
+![loading-true](soft.assets/loading-true.png)
+
+**Config:** Soft variant with Loading = true.
+
+**Expect:** As the base shot, with the Loading setting enabled.
+
+## wrap-true
+
+![wrap-true](soft.assets/wrap-true.png)
+
+**Config:** Soft variant with Wrap = true.
+
+**Expect:** As the base shot, with the Wrap setting enabled.
+
+## icon-tint-true
+
+![icon-tint-true](soft.assets/icon-tint-true.png)
+
+**Config:** Soft variant with IconTint = true.
+
+**Expect:** Recolors the icon to the button's resolved text color instead of painting its raw white mask.
+
+## suppress-tab-indicator-true
+
+![suppress-tab-indicator-true](soft.assets/suppress-tab-indicator-true.png)
+
+**Config:** Soft variant with SuppressTabIndicator = true.
+
+**Expect:** With Variant Tab and a checked button, skips the self-painted 3dp Primary underline.
+
 ## chip-variant-outlined
 
 ![chip-variant-outlined](soft.assets/chip-variant-outlined.png)
@@ -125,6 +189,214 @@ Widget overview: [index.md](index.md).
 **Config:** Soft variant with Color = 4.
 
 **Expect:** As the base shot, with Color set to 4.
+
+## align-left
+
+![align-left](soft.assets/align-left.png)
+
+**Config:** Soft variant with Align = 0.
+
+**Expect:** As the base shot, with Align set to 0.
+
+## align-right
+
+![align-right](soft.assets/align-right.png)
+
+**Config:** Soft variant with Align = 2.
+
+**Expect:** As the base shot, with Align set to 2.
+
+## size-small
+
+![size-small](soft.assets/size-small.png)
+
+**Config:** Soft variant with Size = 1.
+
+**Expect:** As the base shot, with Size set to 1.
+
+## size-large
+
+![size-large](soft.assets/size-large.png)
+
+**Config:** Soft variant with Size = 2.
+
+**Expect:** As the base shot, with Size set to 2.
+
+## truncate-none
+
+![truncate-none](soft.assets/truncate-none.png)
+
+**Config:** Soft variant with Truncate = 0.
+
+**Expect:** As the base shot, with Truncate set to 0.
+
+## truncate-wrap
+
+![truncate-wrap](soft.assets/truncate-wrap.png)
+
+**Config:** Soft variant with Truncate = 2.
+
+**Expect:** As the base shot, with Truncate set to 2.
+
+## typography-inherit
+
+![typography-inherit](soft.assets/typography-inherit.png)
+
+**Config:** Soft variant with Typography = 0.
+
+**Expect:** As the base shot, with Typography set to 0.
+
+## typography-display-large
+
+![typography-display-large](soft.assets/typography-display-large.png)
+
+**Config:** Soft variant with Typography = 12.
+
+**Expect:** As the base shot, with Typography set to 12.
+
+## typography-display-medium
+
+![typography-display-medium](soft.assets/typography-display-medium.png)
+
+**Config:** Soft variant with Typography = 13.
+
+**Expect:** As the base shot, with Typography set to 13.
+
+## typography-display-small
+
+![typography-display-small](soft.assets/typography-display-small.png)
+
+**Config:** Soft variant with Typography = 9.
+
+**Expect:** As the base shot, with Typography set to 9.
+
+## typography-headline
+
+![typography-headline](soft.assets/typography-headline.png)
+
+**Config:** Soft variant with Typography = 10.
+
+**Expect:** As the base shot, with Typography set to 10.
+
+## typography-title
+
+![typography-title](soft.assets/typography-title.png)
+
+**Config:** Soft variant with Typography = 1.
+
+**Expect:** As the base shot, with Typography set to 1.
+
+## typography-subtitle
+
+![typography-subtitle](soft.assets/typography-subtitle.png)
+
+**Config:** Soft variant with Typography = 2.
+
+**Expect:** As the base shot, with Typography set to 2.
+
+## typography-body
+
+![typography-body](soft.assets/typography-body.png)
+
+**Config:** Soft variant with Typography = 3.
+
+**Expect:** As the base shot, with Typography set to 3.
+
+## typography-strong
+
+![typography-strong](soft.assets/typography-strong.png)
+
+**Config:** Soft variant with Typography = 11.
+
+**Expect:** As the base shot, with Typography set to 11.
+
+## typography-label
+
+![typography-label](soft.assets/typography-label.png)
+
+**Config:** Soft variant with Typography = 4.
+
+**Expect:** As the base shot, with Typography set to 4.
+
+## typography-caption
+
+![typography-caption](soft.assets/typography-caption.png)
+
+**Config:** Soft variant with Typography = 5.
+
+**Expect:** As the base shot, with Typography set to 5.
+
+## typography-overline
+
+![typography-overline](soft.assets/typography-overline.png)
+
+**Config:** Soft variant with Typography = 7.
+
+**Expect:** As the base shot, with Typography set to 7.
+
+## typography-placeholder
+
+![typography-placeholder](soft.assets/typography-placeholder.png)
+
+**Config:** Soft variant with Typography = 8.
+
+**Expect:** As the base shot, with Typography set to 8.
+
+## variant-filled
+
+![variant-filled](soft.assets/variant-filled.png)
+
+**Config:** Soft variant with Variant = 0.
+
+**Expect:** As the base shot, with Variant set to 0.
+
+## variant-outlined
+
+![variant-outlined](soft.assets/variant-outlined.png)
+
+**Config:** Soft variant with Variant = 1.
+
+**Expect:** As the base shot, with Variant set to 1.
+
+## variant-elevated
+
+![variant-elevated](soft.assets/variant-elevated.png)
+
+**Config:** Soft variant with Variant = 2.
+
+**Expect:** As the base shot, with Variant set to 2.
+
+## variant-tab
+
+![variant-tab](soft.assets/variant-tab.png)
+
+**Config:** Soft variant with Variant = 4.
+
+**Expect:** As the base shot, with Variant set to 4.
+
+## variant-icon
+
+![variant-icon](soft.assets/variant-icon.png)
+
+**Config:** Soft variant with Variant = 5.
+
+**Expect:** As the base shot, with Variant set to 5.
+
+## variant-nav
+
+![variant-nav](soft.assets/variant-nav.png)
+
+**Config:** Soft variant with Variant = 6.
+
+**Expect:** As the base shot, with Variant set to 6.
+
+## variant-close
+
+![variant-close](soft.assets/variant-close.png)
+
+**Config:** Soft variant with Variant = 7.
+
+**Expect:** As the base shot, with Variant set to 7.
 
 ## focused
 

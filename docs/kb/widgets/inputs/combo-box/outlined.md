@@ -70,6 +70,30 @@ Widget overview: [index.md](index.md).
 
 **Expect:** No editing, value selectable, faint outline; distinct from Enabled.
 
+## chip-display-true
+
+![chip-display-true](outlined.assets/chip-display-true.png)
+
+**Config:** Outlined variant with ChipDisplay = true.
+
+**Expect:** Multiple only: show the picked options as chips in the trigger.
+
+## create-new-true
+
+![create-new-true](outlined.assets/create-new-true.png)
+
+**Config:** Outlined variant with CreateNew = true.
+
+**Expect:** Editable modes only: offer a "+ Create new" row for typed text that matches no option.
+
+## open-above-true
+
+![open-above-true](outlined.assets/open-above-true.png)
+
+**Config:** Outlined variant with OpenAbove = true.
+
+**Expect:** Open the dropdown above the trigger instead of below.
+
 ## combo-variant-autocomplete
 
 ![combo-variant-autocomplete](outlined.assets/combo-variant-autocomplete.png)

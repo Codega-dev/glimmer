@@ -109,7 +109,7 @@ func (g *Graph) spreadBundle(lines []bundleLine, ids []string) {
 	if vert {
 		lo, hi = max(a.X, b.X), min(a.Right(), b.Right())
 	}
-	corner := uiPx(8) // conformance:ignore custom-spacing world-unit port-routing inset, not theme spacing
+	corner := uiPx(8) // conformance:ignore custom-spacing -- world-unit port-routing inset, not theme spacing
 	total := to[len(to)-1]
 	low, high := float64(lo)+corner, float64(hi)-corner-total
 	if low > high {

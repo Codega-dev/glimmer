@@ -28,20 +28,47 @@ import (
 //
 // It has no backlog: step 2 of the plan leaves nothing to grandfather.
 func TestGPUTextureConformance(t *testing.T) {
-	if testing.Short() {
-		t.Skip("conformance test skipped under -short")
-	}
-	repoRoot, err := filepath.Abs(".")
-	if err != nil {
-		t.Fatalf("resolve repo root: %v", err)
-	}
-	hits, err := gpuTextureHits(repoRoot)
-	if err != nil {
-		t.Fatalf("scan gpu texture hits: %v", err)
-	}
-	for _, h := range hits {
+	for _, h := range gpuTextureTrackedHits(trackedGoFiles(t)) {
 		t.Errorf("%s", h)
 	}
+}
+
+// gpuTextureTrackedHits applies both GPU texture rules to the shared tracked
+// tree.
+func gpuTextureTrackedHits(files []trackedGoFile) []string {
+	var hits []string
+	var texture *trackedGoFile
+	for i := range files {
+		tf := &files[i]
+		if tf.IsTest {
+			continue
+		}
+		if tf.Path == "gpu/texture.go" {
+			texture = tf
+		}
+		skipped := false
+		for _, dir := range slashAncestors(tf.Path) {
+			if gpuTextureSkip[trackedBaseDir(dir)] {
+				skipped = true
+				break
+			}
+		}
+		if skipped {
+			continue
+		}
+		ebitenLocal := gpuEbitenLocalName(tf.AST)
+		if ebitenLocal == "" || tf.Path == "gpu/texture.go" {
+			continue
+		}
+		hits = append(hits, gpuTextureCallsInFile(tf.Fset, tf.AST, tf.Path, ebitenLocal)...)
+	}
+	if texture == nil {
+		hits = append(hits, "gpu/texture.go: missing (create render targets with gpu.NewRenderTarget; an ebiten image created elsewhere is managed and shares an atlas page that can grow to 1 GB)")
+	} else {
+		hits = append(hits, gpuRenderTargetBodyHitsFile(texture.AST)...)
+	}
+	sort.Strings(hits)
+	return hits
 }
 
 // gpuTextureSkip names the top-level directories the texture scan does not
@@ -189,6 +216,11 @@ func gpuRenderTargetBodyHits(repoRoot string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	return gpuRenderTargetBodyHitsFile(f), nil
+}
+
+// gpuRenderTargetBodyHitsFile checks rule 2 on the parsed gpu/texture.go.
+func gpuRenderTargetBodyHitsFile(f *ast.File) []string {
 	ebitenLocal := gpuEbitenLocalName(f)
 	if ebitenLocal == "" {
 		ebitenLocal = "ebiten"
@@ -203,7 +235,7 @@ func gpuRenderTargetBodyHits(repoRoot string) ([]string, error) {
 		break
 	}
 	if body == nil {
-		return []string{"gpu/texture.go: NewRenderTarget missing (create render targets with gpu.NewRenderTarget; an ebiten image created elsewhere is managed and shares an atlas page that can grow to 1 GB)"}, nil
+		return []string{"gpu/texture.go: NewRenderTarget missing (create render targets with gpu.NewRenderTarget; an ebiten image created elsewhere is managed and shares an atlas page that can grow to 1 GB)"}
 	}
 	hasUnmanaged := false
 	hasNewImage := false
@@ -248,7 +280,7 @@ func gpuRenderTargetBodyHits(repoRoot string) ([]string, error) {
 	if hasNewImage {
 		out = append(out, "gpu/texture.go: NewRenderTarget must not call ebiten.NewImage (create render targets with gpu.NewRenderTarget; an ebiten image created elsewhere is managed and shares an atlas page that can grow to 1 GB)")
 	}
-	return out, nil
+	return out
 }
 
 // TestGPUTextureScan exercises the texture scan on two small sources: one
