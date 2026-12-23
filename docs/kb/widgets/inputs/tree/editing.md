@@ -144,3 +144,16 @@ chip in the trigger (and joins the list as a neutral chip option). Options a hos
 returns from `CellDropdownFor` are decorated the same way, a host's own label is
 kept, and bulk edit offers the same options. A commit is always the option's raw
 `Value`.
+
+## Dropdown cells and sorting
+
+A cell built from `Designer.CellDropdownFor` sorts by the text it shows, not by
+`Texts` or `Record`: the option label matching the value, else `Display`, else
+the raw value. A committed pick in the sort column re-places the row at once,
+with no reload. When the sort is pushed to a `SortingSource`, the source owns
+the order and the host's reload re-places the row. The host's `CellDropdownFor`
+must reflect the committed value by the time `UpdateCell` returns, and is called
+once per row per in-memory sort pass, so it must be cheap. A dropdown that is
+`Disabled` or carries no `Options` renders a read-only `Label` showing its
+current text rather than an inert dropdown, rebuilt by the host's rerun of
+`CellDropdownFor` once options land.
