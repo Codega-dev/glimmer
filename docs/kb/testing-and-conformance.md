@@ -564,6 +564,33 @@ version twice must produce an empty report: `no scene differs`, `metrics.json:
 identical`. It needs a display (the dump opens a window) and runs one window
 at a time; on WSL `DISPLAY=:0` works.
 
+The replace's left side is always the path glimmer's `go.mod` requires
+(`github.com/hajimehoshi/ebiten/v2`), whatever path the version is read from,
+so the fork (`github.com/ricochet2200/ebiten/v2@<pseudo-version>`) can be
+compared too: a replace of a path that is not a dependency is ignored without
+a word, which would compare the checkout with itself. The tool reports each
+later version against the first only; to see two later versions against each
+other, give the earlier one first. [Ebiten upgrade](ebiten-upgrade.md) has the
+comparison of the three versions glimmer cares about.
+
+#### Expected values that depend on the typesetting release
+
+The Ebiten glimmer is built with decides which `go-text/typesetting` it links
+(Ebiten 2.9.9 brings v0.3.0, newer Ebiten brings v0.3.5), and the two shape the
+same font to different advances. A test that pins a text width, a rune offset,
+a wrapped line count, a picture or its hash therefore has one exact expected
+value per release, chosen with `internal/typesetting`:
+
+```go
+want := typesetting.Pick(map[string]int{"v0.3.0": 46, "v0.3.5": 47})
+```
+
+`Pick` panics for a release it has no value for, so a new release is a decision,
+not a silent pass; never widen a tolerance to cover both. Goldens that differ by
+release keep the BASE file as it was and add a `_ts035` file beside it. The
+probe reads the release from a measurement (a test binary carries no module
+list), so a package that is itself under `canvas` cannot use it.
+
 ### Text-role gate
 
 Rules: `text-reads-role`.
