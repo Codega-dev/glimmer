@@ -29,6 +29,8 @@ func snapCaretBack(t *TextInput, prev int) int {
 }
 
 // snapCaretFwd is next at a grapheme boundary: the same rule walked forward.
+// A boundary index at or after next stays put; an index inside a character
+// lands on that character's end.
 func snapCaretFwd(t *TextInput, next int) int {
 	rs := t.caretRunes()
 	if next <= 0 {

@@ -197,11 +197,18 @@ func TestTextInputGraphemeMacKeys(t *testing.T) {
 	}
 
 	ti2 := newGraphemeField("ti2", text)
-	ti2.SetSelection(famStart+1, famStart+1)
+	ti2.SetSelection(famStart, famStart)
 	pressKey(ti2, core.KeyF, core.ModCtrl)
-	caretOnBoundary(t, ti2, "Ctrl+F from inside the family")
-	if ti2.caretPos != famStart {
-		t.Errorf("Ctrl+F from inside the family: caret = %d, want the cluster start %d", ti2.caretPos, famStart)
+	caretOnBoundary(t, ti2, "Ctrl+F from the family's start")
+	if ti2.caretPos != famEnd {
+		t.Errorf("Ctrl+F from the family's start: caret = %d, want the cluster end %d", ti2.caretPos, famEnd)
+	}
+	ti2In := newGraphemeField("ti2", text)
+	ti2In.SetSelection(famStart+1, famStart+1)
+	pressKey(ti2In, core.KeyF, core.ModCtrl)
+	caretOnBoundary(t, ti2In, "Ctrl+F from inside the family")
+	if ti2In.caretPos != famEnd {
+		t.Errorf("Ctrl+F from inside the family: caret = %d, want the cluster end %d", ti2In.caretPos, famEnd)
 	}
 	ti2Out := newGraphemeField("ti2", text)
 	ti2Out.SetSelection(famEnd, famEnd)
@@ -385,7 +392,7 @@ func TestTextInputGraphemePasteCutByMaxLength(t *testing.T) {
 		if snap := render.SnapGrapheme(got, len(got)); snap != len(got) {
 			t.Errorf("%s: value %q ends inside a character", c.name, ti.Text())
 		}
-		if want := []rune(c.want); string(got) != c.want && len(got) != len(want) {
+		if string(got) != c.want {
 			t.Errorf("%s: text = %q, want %q", c.name, ti.Text(), c.want)
 		}
 	}

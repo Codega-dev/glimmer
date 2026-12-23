@@ -265,7 +265,8 @@ func (t *TextInput) handleKey(ev *core.KeyEvent) {
 		} else if t.caretPos > 0 {
 			// One code point back, snapped to the character it lands in:
 			// from inside a cluster the caret stays at its start rather
-			// than resting between two of its code points.
+			// than resting between two of its code points. Ctrl+F is the
+			// mirror image and steps a whole character instead.
 			t.moveCaretAbs(snapCaretBack(t, t.caretPos), extend)
 		}
 	case mac && ev.Modifiers == core.ModCtrl && ev.Key == core.KeyF:
@@ -274,7 +275,10 @@ func (t *TextInput) handleKey(ev *core.KeyEvent) {
 			_, b := t.SelectionRange()
 			t.moveCaretAbs(b, false)
 		} else if t.caretPos < len(runes) {
-			t.moveCaretAbs(snapCaretFwd(t, t.caretPos+1), extend)
+			// One whole visible character forward, like the right arrow:
+			// from inside a cluster the caret steps over the whole
+			// character instead of sticking at its start.
+			t.moveCaretAbs(caretStepFwd(t), extend)
 		}
 	case mac && ev.Modifiers == core.ModCtrl && ev.Key == core.KeyP && t.Multiline:
 		t.moveCaretAbs(t.caretAboveBelow(-1), extend)
