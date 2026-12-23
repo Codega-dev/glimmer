@@ -525,6 +525,45 @@ display and runs via `GLIMMER_GPU_PARITY=1 go test ./tests -run TestGPUParity`.
 
 The `large rounded` scene in `cmd/gpu-parity` paints a half-transparent fill, a two-rounded-corners fill and width-1 and width-2 frame rings at split size on a 640 x 400 target and holds the GPU split render to the CPU single-path render within the harness's arc tolerance, with the frame rings asserted exact.
 
+#### Dumping the GPU's pictures: `-dump` and `ebiten-compare`
+
+The parity assertions compare the GPU against the CPU on one installed
+Ebiten. To see what a *different* Ebiten does, `cmd/gpu-parity -dump DIR`
+records instead of judging: it draws its own scenes and every registered
+widget scene on the GPU backend and on the CPU backend, reads the pixels
+back, and writes `DIR/gpu/<scene>.png`, `DIR/cpu/<scene>.png` and
+`DIR/metrics.json`. Scenes are staged exactly as the scene sweep stages them
+(`scenes.Place` for the one measure-and-place path, the page fill, and the
+overlay pass), under the sweep's pinned clock, so two runs of one version
+give the same bytes. `metrics.json` holds the Ebiten version from
+`debug.ReadBuildInfo`, the graphics library, for each theme text style the
+advance of a fixed set of strings (Latin, an accent, CJK, an emoji, a tab)
+plus its line height and ascent, and the texture memory from
+`ebiten.ReadDebugInfo` after the sweep. It is not a gate: no difference
+fails it, a scene that panics is reported and the rest still run.
+
+`cmd/ebiten-compare` takes two or more module versions as `path@version`:
+
+```
+go run ./cmd/ebiten-compare github.com/hajimehoshi/ebiten/v2@v2.9.9 github.com/hajimehoshi/ebiten/v2@v2.11.0-alpha
+```
+
+The first version is the baseline. For each version it copies glimmer's
+`go.mod` and `go.sum` into a temporary directory, makes relative replace
+paths absolute, sets the Ebiten replace there (with `go 1.26.0` and no
+toolchain line), builds `cmd/gpu-parity` from the checkout with `-modfile`
+and `-mod=mod`, and runs it with `-dump`. The checkout's own module files are
+never written. Then it compares each version's pictures and metrics with the
+first one's and writes `report.md` under `-out` (default: a fresh directory
+under the system temp dir): per scene, GPU and CPU, the number of differing
+pixels, the total and the worst channel delta, and for every scene that
+differs a side-by-side PNG `<backend>-<scene>.png` holding the baseline, the
+candidate and the magenta difference image. Metrics differences are listed
+field by field (`textStyles[Body].advance.latin: 94 -> 97`). Giving the same
+version twice must produce an empty report: `no scene differs`, `metrics.json:
+identical`. It needs a display (the dump opens a window) and runs one window
+at a time; on WSL `DISPLAY=:0` works.
+
 ### Text-role gate
 
 Rules: `text-reads-role`.

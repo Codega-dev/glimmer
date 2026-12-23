@@ -117,6 +117,21 @@ sixteen 454 x 950, forty 430 x 96, one hundred sixty 398 x 16, composited onto
 `GLIMMER_GPU_PARITY=1 go test ./tests -run TestGPUParity` on a machine with
 a window.
 
+## Recording the reading: `gpu-parity -dump`
+
+`cmd/gpu-parity -dump DIR` runs the same window without the assertions and
+writes what it drew and measured: every scene's GPU render to
+`DIR/gpu/<scene>.png` and its CPU render to `DIR/cpu/<scene>.png`, and
+`DIR/metrics.json` with the Ebiten version, the text measurements and
+`textureMemory` (`bytes` from `TotalGPUImageMemoryUsageInBytes`, plus the same
+number in MiB) read after the whole sweep. Because every layer of the sweep has
+been drawn and dropped by then, the reading counts the textures still
+referenced, not the ones merely uncollected: the harness runs the collector and
+a read-back between scenes for that reason, so two runs of one version report
+the same number. `cmd/ebiten-compare` builds this command against several
+Ebiten versions and compares the dumps; see [Testing &
+conformance](testing-and-conformance.md#dumping-the-gpus-pictures--dump-and-ebiten-compare).
+
 ## See also
 
 - [Rendering](rendering.md) — the anti-aliased drawing layer beneath the theme.
