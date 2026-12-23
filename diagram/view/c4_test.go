@@ -60,7 +60,6 @@ func c4MeasureCorpus(t *testing.T) map[string]c4Counts {
 		names = append(names, n)
 	}
 	sort.Strings(names)
-	names = shortEveryOther(names)
 	themes := []*theme.Theme{lightTheme(), darkTheme()}
 	if testing.Short() {
 		themes = []*theme.Theme{lightTheme()}
@@ -73,6 +72,9 @@ func c4MeasureCorpus(t *testing.T) map[string]c4Counts {
 				d := mermaid.Parse(src)
 				f := figureOf(t, d, nil)
 				sz, _ := settle(f, width)
+				if f.TextSummary() != Summary(d) {
+					t.Errorf("%s: summary %q", name, f.TextSummary())
+				}
 				if sz.W < 0 || sz.H < 0 || sz.W > width {
 					t.Errorf("%s: size %v at width %d", name, sz, width)
 				}

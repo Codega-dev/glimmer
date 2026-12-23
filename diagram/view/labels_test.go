@@ -61,7 +61,7 @@ func graphAudits(t *testing.T) (map[string]graphs.RouteAudit, []string) {
 		}
 		sort.Strings(all)
 		audits := map[string]graphs.RouteAudit{}
-		for _, n := range shortEveryOther(all) {
+		for _, n := range all {
 			audits[n] = auditOf(t, corpus[n])
 		}
 		corpusAudits = audits
@@ -78,9 +78,9 @@ func graphAudits(t *testing.T) (map[string]graphs.RouteAudit, []string) {
 // of the corpora, no label meets another label, a foreign line or a node.
 func TestLabels_ClearOfLinesAndLabels(t *testing.T) {
 	audits, names := graphAudits(t)
-	least := 400
+	least := 498
 	if testing.Short() {
-		least = 200
+		least = 498
 	}
 	if len(audits) < least {
 		t.Fatalf("only %d diagrams in the corpora", len(audits))

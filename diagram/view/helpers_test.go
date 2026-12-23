@@ -89,20 +89,6 @@ func sweepSeeds(first, last int64) []int64 {
 	return out
 }
 
-// shortEveryOther returns xs unchanged without -short, and every other element
-// under -short: a corpus test still builds each kind of diagram for half the
-// cost.
-func shortEveryOther[T any](xs []T) []T {
-	if !testing.Short() || len(xs) < 2 {
-		return xs
-	}
-	out := make([]T, 0, (len(xs)+1)/2)
-	for i := 0; i < len(xs); i += 2 {
-		out = append(out, xs[i])
-	}
-	return out
-}
-
 // shortWidths returns all widths, or only the first one under -short, for a
 // layout-only corpus pass that repeats itself at a second width.
 func shortWidths(all []int) []int {

@@ -82,7 +82,6 @@ func TestSeqView_Corpora(t *testing.T) {
 		names = append(names, n)
 	}
 	sort.Strings(names)
-	names = shortEveryOther(names)
 	themes := []*theme.Theme{lightTheme(), darkTheme()}
 	if testing.Short() {
 		themes = themes[:1]
@@ -105,6 +104,9 @@ func TestSeqView_Corpora(t *testing.T) {
 				if len(s.Participants) > 0 && inkCount(img, render.Rect{W: sz.W, H: sz.H}, seqBackground()) == 0 {
 					t.Errorf("%s: painted nothing", name)
 				}
+				if f.TextSummary() != Summary(d) {
+					t.Errorf("%s: summary %q", name, f.TextSummary())
+				}
 			}
 			if testing.Short() && i > 0 {
 				continue
@@ -116,8 +118,7 @@ func TestSeqView_Corpora(t *testing.T) {
 				continue
 			}
 			half := max(1, sz.W/2)
-			g := figureOfSeq(t, d, nil)
-			_, hsz := seqShot(g, half)
+			_, hsz := seqShot(f, half)
 			if hsz.W > half || hsz.H > sz.H {
 				t.Errorf("%s: at half width %d it measures %+v (natural %+v)", name, half, hsz, sz)
 			}

@@ -324,7 +324,7 @@ var layeredSpares = map[string]struct {
 func TestLayeredView_RulesOnTheCorpus(t *testing.T) {
 	corpus := layeredCorpus(t)
 	total, edges, files := map[diagram.Kind]*layeredFaults{}, map[diagram.Kind]int{}, map[diagram.Kind]int{}
-	for _, n := range shortEveryOther(sortedKeys(corpus)) {
+	for _, n := range sortedKeys(corpus) {
 		d := mermaid.Parse(corpus[n])
 		if d.Graph == nil || len(d.Graph.Nodes)+len(d.Graph.Groups) == 0 {
 			continue

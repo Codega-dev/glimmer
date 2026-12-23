@@ -138,7 +138,7 @@ func TestBlockView_Corpora(t *testing.T) {
 			}
 		}
 	}
-	if least := 400; (testing.Short() && drawn < least/2) || (!testing.Short() && drawn < least) {
+	if (testing.Short() && drawn < 277) || (!testing.Short() && drawn < 400) {
 		t.Errorf("only %d drawings", drawn)
 	}
 }

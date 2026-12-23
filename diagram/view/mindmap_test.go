@@ -129,7 +129,7 @@ func TestMindmap_Corpora(t *testing.T) {
 			}
 		}
 	}
-	if least := 200; (testing.Short() && drawn < least/2) || (!testing.Short() && drawn < least) {
+	if (testing.Short() && drawn < 145) || (!testing.Short() && drawn < 200) {
 		t.Errorf("only %d drawings", drawn)
 	}
 }
@@ -479,6 +479,7 @@ func TestMindmap_ThousandNodes(t *testing.T) {
 	var b strings.Builder
 	b.WriteString("mindmap\n  root\n")
 	if testing.Short() {
+		// Under -short a smaller tree (still over 1000 nodes) is used to save time.
 		for i := 0; i < 40; i++ {
 			fmt.Fprintf(&b, "    branch %d\n", i)
 			for j := 0; j < 24; j++ {
@@ -505,17 +506,12 @@ func TestMindmap_ThousandNodes(t *testing.T) {
 			t.Errorf("%d nodes, %+v", len(f.nodes), sz)
 		}
 	} else {
-		// Laid out at 900 to show it fits, but painted in a narrow room: what is
-		// drawn is the whole picture at a smaller zoom, and a thousand-node picture
-		// is 22520 px tall, so painting it at full width costs more than the test
-		// is worth.
-		sz = f.Measure(render.Constraints{MaxW: 900})
-		if sz.W > 900 {
-			t.Errorf("a thousand nodes measure %+v at 900", sz)
-		}
-		f.Layout(render.Rect{W: sz.W, H: sz.H})
-		img, _ := mindShot(f, 240)
-		if len(f.nodes) < 1000 || !anyInk(img) {
+		// Full run: the same as before Epic 1143.2 - a root with 999 children,
+		// every tenth of which has one child of its own, measured, laid out and
+		// painted at 900.
+		var img *image.RGBA
+		img, sz = mindShot(f, 900)
+		if len(f.nodes) < 1000 || differing(img) == 0 || sz.W > 900 {
 			t.Errorf("%d nodes, %+v", len(f.nodes), sz)
 		}
 	}

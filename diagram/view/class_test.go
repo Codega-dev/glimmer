@@ -61,7 +61,7 @@ func TestClassView_Corpus(t *testing.T) {
 	if len(corpus) < 300 {
 		t.Fatalf("only %d class diagrams in the corpora", len(corpus))
 	}
-	names := shortEveryOther(sortedKeys(corpus))
+	names := sortedKeys(corpus)
 	themes := []*theme.Theme{lightTheme(), darkTheme()}
 	if testing.Short() {
 		themes = []*theme.Theme{lightTheme()}
@@ -74,6 +74,9 @@ func TestClassView_Corpus(t *testing.T) {
 			sz, _ := settle(f, 800)
 			if sz.W < 0 || sz.H < 0 || sz.W > 800 {
 				t.Errorf("%s: size %v at width 800", name, sz)
+			}
+			if f.TextSummary() != Summary(d) {
+				t.Errorf("%s: summary %q", name, f.TextSummary())
 			}
 			if d.Graph == nil {
 				continue
@@ -107,7 +110,7 @@ func TestClassView_Corpus(t *testing.T) {
 // of a class draw over each other.
 func TestClassView_AuditsClean(t *testing.T) {
 	corpus := classCorpus(t)
-	names := shortEveryOther(sortedKeys(corpus))
+	names := sortedKeys(corpus)
 	labels := 0
 	for _, name := range names {
 		a := auditOf(t, corpus[name])
