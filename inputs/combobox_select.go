@@ -403,3 +403,73 @@ func (c *ComboBox) revalidateAfterChange() {
 // (filled-cell focus outline) while its label stays aligned with plain
 // cells. Implements the same inset-editor interface as TextInput.
 func (c *ComboBox) SetContentInsetX(px int) { c.input.ContentInsetX = px }
+
+// retainSelectionOnOptionChange keeps the combo's selection across an option-list
+// replacement (called by SetOptions / SetOptionPairs after the new list is in
+// place). oldSingle is the previously reported single value ("" when nothing was
+// selected); oldMulti is the previous multi-select value set.
+func (c *ComboBox) retainSelectionOnOptionChange(oldSingle string, oldMulti []string) {
+	if c.Multiple {
+		newVals := make([]string, 0, len(oldMulti))
+		removed := ""
+		removedFound := false
+		for _, v := range oldMulti {
+			if c.freeSolo && c.indexOfValue(v) < 0 {
+				newVals = append(newVals, v)
+				continue
+			}
+			if c.indexOfValue(v) >= 0 {
+				newVals = append(newVals, v)
+			} else if !removedFound {
+				removed = v
+				removedFound = true
+			}
+		}
+		shrunk := len(newVals) < len(oldMulti)
+		c.selectedVals = newVals
+		if shrunk {
+			c.changed.Publish(ComboChangeEvent{Index: c.indexOfValue(removed), Value: removed, Selected: c.Selection()})
+			c.multiChanged.Publish(c.Values())
+			c.revalidateAfterChange()
+		}
+		return
+	}
+	c.selectedVals = nil
+	if oldSingle == "" {
+		// nothing was selected: keep today's clamp-only behavior
+		if c.Selected >= len(c.options) {
+			c.Selected = len(c.options) - 1
+		}
+		return
+	}
+	if c.filtering {
+		if idx := c.indexOfValue(oldSingle); idx >= 0 {
+			c.Selected = idx
+			c.committedValue = oldSingle
+			return
+		}
+		if c.freeSolo {
+			c.Selected = -1
+			c.committedValue = oldSingle
+			return
+		}
+		// Autocomplete without freeSolo: clear
+		c.committedValue = ""
+		c.setTriggerText("")
+		c.Selected = -1
+		c.changed.Publish(ComboChangeEvent{Index: -1, Value: "", Selected: nil})
+		c.revalidateAfterChange()
+		return
+	}
+	// ComboSelect
+	if idx := c.indexOfValue(oldSingle); idx >= 0 {
+		c.Selected = idx
+		return
+	}
+	// missing: clear
+	c.Selected = -1
+	c.committedValue = ""
+	c.setTriggerText("")
+	c.changed.Publish(ComboChangeEvent{Index: -1, Value: "", Selected: nil})
+	c.revalidateAfterChange()
+}

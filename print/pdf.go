@@ -20,10 +20,14 @@ const pdfPointsPerInch = 72
 // The writer is stdlib-only (no PDF dependency, no cgo): catalog, page
 // tree, per-page image XObjects (DCTDecode) and content streams, with a
 // validated cross-reference table. It returns an error when res holds no
-// pages.
+// pages, and when spec cannot describe a page: a non-positive PageW, PageH or
+// DPI would scale every sheet to an infinite dimension.
 func WritePDF(w io.Writer, res Rendered, spec PageSpec) error {
 	if len(res.Images) == 0 {
 		return fmt.Errorf("print.WritePDF: no pages to write")
+	}
+	if err := spec.checkPage("WritePDF"); err != nil {
+		return err
 	}
 	pw := float64(spec.PageW) * pdfPointsPerInch / float64(spec.DPI)
 	ph := float64(spec.PageH) * pdfPointsPerInch / float64(spec.DPI)

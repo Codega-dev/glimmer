@@ -39,7 +39,7 @@ const (
 var repeatableKeys = []core.Key{
 	core.KeyBackspace, core.KeyDelete,
 	core.KeyArrowLeft, core.KeyArrowRight, core.KeyArrowUp, core.KeyArrowDown,
-	core.KeyHome, core.KeyEnd,
+	core.KeyHome, core.KeyEnd, core.KeyPageUp, core.KeyPageDown,
 	core.KeyEnter, core.KeyTab,
 }
 
@@ -80,6 +80,7 @@ type Dispatcher struct {
 	downTargets  [3]core.Widget
 	downPos      [3]render.ScreenPoint
 	downPointer  [3]core.PointerKind
+	mousePresses [3]mousePressRecord
 	lastClicks   [3]clickRecord
 	pointer      touchPointer
 	touchPan     touchPanState
@@ -111,6 +112,21 @@ type Dispatcher struct {
 type clickRecord struct {
 	when time.Time
 	pos  render.ScreenPoint
+}
+
+// mousePressRecord is the mouse press for one button, kept apart from the
+// shared downTargets/downPos/downPointer slots because a touch press is
+// delivered through the left-button slot and would overwrite them while the
+// mouse press is still outstanding. It also remembers whether the press armed
+// a drag, started a resize, or added a mouse capture, so a dropped release can
+// undo only what belongs to the mouse press.
+type mousePressRecord struct {
+	active  bool
+	target  core.Widget
+	pos     render.ScreenPoint
+	capture core.Widget
+	resize  bool
+	drag    bool
 }
 
 func NewDispatcher() *Dispatcher { return &Dispatcher{} }
@@ -250,6 +266,10 @@ func (d *Dispatcher) DispatchFrame(root core.Widget) {
 	pf := d.pointer.resolveFrame(rawMouse, touches)
 	cursor := pf.cursor
 
+	// Let go of focus, hover and capture held by widgets that left the tree
+	// since the last frame, before this frame's events are routed.
+	d.dropStaleTargets(root, cursor, when, pf.kind)
+
 	// Input is a frame change in itself: hover highlights, drag ghosts and
 	// pointer-tracking widgets paint from it, so a frame with input is never
 	// skipped (core.MarkFrameDirty). The per-kind marks sit below.
@@ -366,6 +386,101 @@ func (d *Dispatcher) DispatchFrame(root core.Widget) {
 	d.cursorValid = true
 }
 
+// widgetAttached reports whether w is still part of the tree the dispatcher
+// routes input for: its Parent() chain reaches root, or a widget registered
+// as an open overlay or popup. A shown modal dialog detaches from the page on
+// Show and is re-rooted on the overlay layer instead, so its subtree stays
+// attached; a widget removed from the tree has a chain ending at nil and is
+// not. Only the chain is walked — at most a handful of widgets — never the
+// tree's children.
+func (d *Dispatcher) widgetAttached(w, root core.Widget) bool {
+	var top core.Widget
+	for x := w; x != nil; x = x.Parent() {
+		if sameWidget(x, root) || d.overlayIsRegistered(x) {
+			return true
+		}
+		top = x
+	}
+	if top == nil {
+		return false
+	}
+	// A registered popup lives on the popup layer, detached from the page
+	// tree, so its chain ends at the popup itself.
+	return d.popupIsRegistered(top)
+}
+
+// sameWidget compares two widgets by their underlying BaseWidget. A widget's
+// Parent() chain reaches the root's embedded BaseWidget, not the outer widget
+// that embeds it (root may be an app struct like *orderlines.OrderLines), so
+// interface identity alone misses the root.
+func sameWidget(a, b core.Widget) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
+	}
+	return a.Base() == b.Base()
+}
+
+// popupIsRegistered reports whether w is a live popup on the attached popup
+// layer. PopupLayer exposes no registry query, so an optional IsRegistered
+// extension is asked first; otherwise the layer is hit-tested at the centre
+// of w's bounds and w is registered when that hit lies in w's subtree. A
+// dismissed popup is no longer on the layer and absorbs no hit, so its stale
+// subtree reports false.
+func (d *Dispatcher) popupIsRegistered(w core.Widget) bool {
+	if w == nil || d.popupLayer == nil {
+		return false
+	}
+	type registry interface {
+		IsRegistered(core.Widget) bool
+	}
+	if r, ok := d.popupLayer.(registry); ok {
+		return r.IsRegistered(w)
+	}
+	r := w.Bounds()
+	if r.W <= 0 || r.H <= 0 {
+		return false
+	}
+	at := render.ScreenPoint{X: r.X + r.W/2, Y: r.Y + r.H/2}
+	hit := d.popupLayer.HitTest(at)
+	for x := hit; x != nil; x = x.Parent() {
+		if x == w {
+			return true
+		}
+	}
+	return false
+}
+
+// dropStaleTargets releases focus, hover and mouse capture held by widgets
+// that are no longer attached to the frame's tree. It runs once per
+// DispatchFrame before any event is routed, so a removed widget still gets
+// the OnFocus(Gained: false) / OnHover(Entered: false) exit it would normally
+// receive, and a removed capturer stops swallowing the pointer (the capture
+// entry under it regains capture, as ReleaseMouseFor does).
+//
+// Press targets (downTargets) are deliberately left alone: a gesture whose
+// press landed on a widget removed mid-drag must still deliver its release
+// through to the attached capturer.
+func (d *Dispatcher) dropStaleTargets(root core.Widget, cursor render.ScreenPoint, when time.Time, pointer core.PointerKind) {
+	if d.focused != nil && !d.widgetAttached(d.focused, root) {
+		d.SetFocus(nil)
+	}
+	if len(d.captureStack) > 0 {
+		kept := d.captureStack[:0]
+		for _, w := range d.captureStack {
+			if d.widgetAttached(w, root) {
+				kept = append(kept, w)
+			}
+		}
+		for i := len(kept); i < len(d.captureStack); i++ {
+			d.captureStack[i] = nil
+		}
+		d.captureStack = kept
+	}
+	if d.hoverTarget != nil && !d.widgetAttached(d.hoverTarget, root) {
+		d.clearHover(cursor, when, pointer)
+	}
+}
+
 func (d *Dispatcher) updateHover(root core.Widget, cursor render.ScreenPoint, when time.Time) {
 	d.updateHoverKind(root, cursor, when, core.PointerMouse)
 }
@@ -469,10 +584,34 @@ func (d *Dispatcher) dispatchMouseMoveKind(root core.Widget, cursor render.Scree
 
 func (d *Dispatcher) dispatchMouseButtons(root core.Widget, pf pointerFrame, mods core.Modifiers, when time.Time) {
 	for _, btn := range []core.MouseButton{core.MouseButtonLeft, core.MouseButtonRight, core.MouseButtonMiddle} {
-		if pf.droppedReleases.IsPressed(btn) {
+		if !pf.droppedReleases.IsPressed(btn) {
+			continue
+		}
+		rec := d.mousePresses[btn]
+		if !rec.active && d.downPointer[btn] == core.PointerMouse {
+			// Defensive fallback for a press that was not tracked separately.
+			rec = mousePressRecord{active: true, target: d.downTargets[btn], pos: d.downPos[btn]}
+		}
+		d.mousePresses[btn] = mousePressRecord{}
+		// Clear the shared press slot only when it still belongs to the mouse
+		// press; a live touch owns the left-button slot and must keep it.
+		if d.downPointer[btn] == core.PointerMouse {
 			d.downTargets[btn] = nil
 			d.downPos[btn] = render.ScreenPoint{}
 			d.downPointer[btn] = core.PointerMouse
+		}
+		if rec.resize && d.resizeLayer != nil && d.resizeLayer.Active() {
+			d.resizeLayer.Finish()
+		}
+		if rec.drag && d.dragLayer != nil && d.dragLayer.Active() {
+			d.dragLayer.Cancel()
+		}
+		d.deliverCancelledMouseUp(root, btn, rec.target, core.PointerMouse, pf.rawMouse, mods, when)
+		if rec.target != nil {
+			d.ReleaseMouseFor(rec.target)
+		}
+		if rec.capture != nil && rec.capture != rec.target {
+			d.ReleaseMouseFor(rec.capture)
 		}
 	}
 	if pf.touchRelease {
@@ -525,6 +664,17 @@ func (d *Dispatcher) handleMouseDownKind(root core.Widget, btn core.MouseButton,
 	d.downTargets[btn] = target
 	d.downPos[btn] = cursor
 	d.downPointer[btn] = pointer
+	if pointer == core.PointerMouse {
+		captureBefore := d.Captured()
+		d.mousePresses[btn] = mousePressRecord{active: true, target: target, pos: cursor}
+		defer func() {
+			if d.mousePresses[btn].active {
+				if after := d.Captured(); after != captureBefore {
+					d.mousePresses[btn].capture = after
+				}
+			}
+		}()
+	}
 	if btn == core.MouseButtonLeft {
 		d.handleFocusOnClick(target)
 		// Runtime resize handle wins over drag-start and user handlers.
@@ -533,10 +683,22 @@ func (d *Dispatcher) handleMouseDownKind(root core.Widget, btn core.MouseButton,
 		// queued as a potential drag-source threshold-cross.
 		ev := &core.MouseEvent{ID: core.NextEventID(), Pos: render.Point(cursor), ScreenPos: render.Point(cursor), Button: btn, Modifiers: mods, Pointer: pointer, When: when}
 		if d.resizeLayer != nil && d.resizeLayer.TryStart(target, ev) {
+			if pointer == core.PointerMouse {
+				d.mousePresses[btn].resize = true
+			} else if d.mousePresses[btn].active {
+				// The touch press now owns the resize.
+				d.mousePresses[btn].resize = false
+			}
 			return
 		}
 		if d.dragLayer != nil {
 			d.dragLayer.OnMouseDown(target, render.Point(cursor))
+			if pointer == core.PointerMouse {
+				d.mousePresses[btn].drag = true
+			} else if d.mousePresses[btn].active {
+				// OnMouseDown reset the drag controller to the touch press.
+				d.mousePresses[btn].drag = false
+			}
 		}
 	}
 	if target == nil {
@@ -562,7 +724,16 @@ func (d *Dispatcher) handleMouseUp(root core.Widget, btn core.MouseButton, curso
 
 func (d *Dispatcher) handleMouseUpKind(root core.Widget, btn core.MouseButton, cursor render.ScreenPoint, mods core.Modifiers, when time.Time, pointer core.PointerKind) {
 	downTarget := d.downTargets[btn]
+	downPos := d.downPos[btn]
 	pressPointer := d.downPointer[btn]
+	if pointer == core.PointerMouse {
+		if rec := d.mousePresses[btn]; rec.active {
+			downTarget = rec.target
+			downPos = rec.pos
+			pressPointer = core.PointerMouse
+			d.mousePresses[btn] = mousePressRecord{}
+		}
+	}
 	d.downTargets[btn] = nil
 	d.downPointer[btn] = core.PointerMouse
 
@@ -640,7 +811,7 @@ func (d *Dispatcher) handleMouseUpKind(root core.Widget, btn core.MouseButton, c
 	// just below. See clickPairs for what qualifies as "in place". downPos is
 	// only meaningful while the button is held, which downTarget != nil
 	// already guarantees.
-	if downTarget == nil || !clickPairs(downTarget, d.downPos[btn], cursor) {
+	if downTarget == nil || !clickPairs(downTarget, downPos, cursor) {
 		return
 	}
 	// Right-click on the same target: synthesize OnContextMenu in addition
@@ -1349,29 +1520,70 @@ func ReleaseMouseFor(w core.Widget) {
 // order for the widget tree: interactive controls in layout order, with
 // static text skipped (labels stay click-focusable for selection copy,
 // but tabbing through every caption would stall keyboard navigation).
+//
+// A widget is skipped when it is not visible, when it is not enabled, or
+// when any ancestor up to (but not including) the scope top is not
+// visible: a hidden subtree contributes nothing to the tab order, and a
+// hidden parent hides its descendants. Disabled is NOT inherited — a
+// disabled container leaves its enabled children in the order, because
+// SetEnabled does not propagate to descendants (glimmer does not treat
+// disabled as inherited).
 func collectFocusable(root core.Widget) []core.Widget {
 	var out []core.Widget
-	var walk func(core.Widget)
-	walk = func(w core.Widget) {
+	var walk func(core.Widget, bool)
+	walk = func(w core.Widget, ancestorsVisible bool) {
 		if w == nil {
 			return
 		}
-		if w.Base().Focusable && !w.Base().SkipTabStop {
+		visible := ancestorsVisible && w.Base().IsVisible()
+		if visible && w.Base().Focusable && !w.Base().SkipTabStop && w.Base().IsEnabled() {
 			out = append(out, w)
 		}
 		for _, ch := range w.Children() {
-			walk(ch)
+			walk(ch, visible)
 		}
 	}
-	walk(root)
+	walk(root, true)
 	return out
 }
 
 // tabToNext moves keyboard focus to the next focusable widget in tree order,
 // wrapping from last to first. Called by dispatchKeyboard when Tab is pressed
 // and not consumed by a widget's own OnKeyDown handler.
+// tabScope returns the root of the tree Tab cycles within for a key-down
+// whose page root is root: the tree the focused widget belongs to, found by
+// walking Parent() to its top. When nothing is focused, the topmost shown
+// modal overlay (a dialog always takes focus in Show, so this is the
+// fallback) when one is open, else the page root. A widget whose top is the
+// page root keeps today's root-wide behaviour, which is what a non-modal
+// (non-detached) dialog gets.
+func (d *Dispatcher) tabScope(root core.Widget) core.Widget {
+	if d.focused != nil {
+		top := d.focused
+		for top != nil && top.Parent() != nil {
+			top = top.Parent()
+		}
+		if top != nil && top != root {
+			return top
+		}
+		return root
+	}
+	// Nothing focused: prefer the topmost captured overlay, if any.
+	if c := d.Captured(); c != nil {
+		top := c
+		for top != nil && top.Parent() != nil {
+			top = top.Parent()
+		}
+		if top != nil && top != root {
+			return top
+		}
+	}
+	return root
+}
+
 func (d *Dispatcher) tabToNext(root core.Widget) {
-	focusable := collectFocusable(root)
+	scope := d.tabScope(root)
+	focusable := collectFocusable(scope)
 	if len(focusable) == 0 {
 		return
 	}
@@ -1391,7 +1603,8 @@ func (d *Dispatcher) tabToNext(root core.Widget) {
 // tabToPrev moves keyboard focus to the previous focusable widget in tree
 // order, wrapping from first to last. Called for Shift+Tab.
 func (d *Dispatcher) tabToPrev(root core.Widget) {
-	focusable := collectFocusable(root)
+	scope := d.tabScope(root)
+	focusable := collectFocusable(scope)
 	n := len(focusable)
 	if n == 0 {
 		return

@@ -700,3 +700,13 @@ func TestMutation_MindmapNeverBreaksSource(t *testing.T) {
 		runMutation(t, dir, diagram.KindMindmap, mindMutate)
 	}
 }
+
+// FuzzMindmap: whatever the text, Parse returns without panicking or hanging
+// within a deadline bounded by the input, and an accepted document writes
+// canonically.
+func FuzzMindmap(f *testing.F) {
+	addFuzzCorpus(f, mindCorpusDirs...)
+	f.Fuzz(func(t *testing.T, src string) {
+		fuzzParseRoundTrip(t, diagram.KindMindmap, src)
+	})
+}

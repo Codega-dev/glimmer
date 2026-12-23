@@ -1012,6 +1012,7 @@ func (g *Graph) InvalidateNodeSize(nodeID string) {
 	}
 	f.scaled.invalidateNativeSize()
 	g.routesDirty = true
+	g.Repaint()
 }
 
 // resolveAnchorWorldY returns the world Y for an anchor on n's

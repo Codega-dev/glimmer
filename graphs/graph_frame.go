@@ -76,7 +76,7 @@ func newGraphNodeFrame(g *Graph, n *GraphNode) *graphNodeFrame {
 		} else if f.scaled.parent.hoverNodeID == f.nodeID {
 			f.scaled.parent.hoverNodeID = ""
 		}
-		f.scaled.parent.Repaint()
+		f.scaled.parent.repaintTransient()
 	}
 	f.OnMouseDown = func(ev *core.MouseEvent) {
 		f.scaled.parent.handleNodeMouseDown(f.nodeID, ev)

@@ -91,9 +91,9 @@ func LayoutStyledRuns(runs []StyledRun, maxW int) []RunLine {
 	width := func(lo, hi int) int {
 		// First pass: touched runs and their estimate contribution.
 		type touched struct {
-			r   int
-			ls  int
-			le  int
+			r  int
+			ls int
+			le int
 		}
 		var ts []touched
 		est := 0

@@ -28,7 +28,6 @@ func registerFileExplorerVariants() {
 	})
 }
 
-
 // registerOpenFileDialogVariants registers OpenFileDialog's built-in variants.
 // Called from the init in catalog_register.go, right after the base registers,
 // so base and variants are one registration order in one function and never

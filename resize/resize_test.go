@@ -140,3 +140,84 @@ func TestRuntimeResize_HonorsHintsMin(t *testing.T) {
 	}
 	h.Finish()
 }
+
+// zoomTransformer is a CursorTransformer that maps screen points into a
+// node-local space with a fixed origin and zoom 2 — the same shape a graph node
+// frame uses. Lets the resize tests exercise a Resizable widget laid out inside
+// a coordinate-remapping subtree.
+type zoomTransformer struct {
+	*core.BaseWidget
+}
+
+func (z *zoomTransformer) TransformCursor(p render.ScreenPoint) render.Point {
+	return render.Point{X: (p.X - 100) / 2, Y: (p.Y - 50) / 2}
+}
+
+func newTransformedResizable() (*zoomTransformer, *core.BaseWidget) {
+	zoom := &zoomTransformer{BaseWidget: core.NewBaseWidget("z")}
+	zoom.SetSelf(zoom)
+	zoom.SetBounds(render.Rect{X: 100, Y: 50, W: 400, H: 200})
+	c := core.NewBaseWidget("c")
+	c.Resizable = true
+	c.Layout(render.Rect{X: 0, Y: 0, W: 200, H: 100})
+	zoom.AddChild(c)
+	return zoom, c
+}
+
+func TestRuntimeResize_TransformedParent_HitsPaintedHandle(t *testing.T) {
+	zoom, c := newTransformedResizable()
+	_ = zoom
+
+	handle := HandleRect(c)
+	local := render.Point{X: handle.X + handle.W/2, Y: handle.Y + handle.H/2}
+	// TransformCursor maps p to ((p.X-100)/2, (p.Y-50)/2), so its inverse
+	// places the local handle at (100+2*x, 50+2*y) on screen.
+	painted := render.Point{X: 100 + 2*local.X, Y: 50 + 2*local.Y}
+
+	h, captured, _ := newHandler()
+	if !h.TryStart(c, &core.MouseEvent{Pos: painted, Button: core.MouseButtonLeft}) {
+		t.Fatalf("expected resize drag to start at the painted handle %+v (local %+v)", painted, local)
+	}
+	if !h.Active() {
+		t.Fatalf("Active should be true mid-drag")
+	}
+	if *captured != core.Widget(c) {
+		t.Fatalf("expected captureMouse called with child, got %v", *captured)
+	}
+	if got := h.current.startMouse; got != local {
+		t.Fatalf("startMouse should hold the local-space press, got %+v want %+v", got, local)
+	}
+	h.Finish()
+
+	fresh, _, _ := newHandler()
+	if fresh.TryStart(c, &core.MouseEvent{Pos: local, Button: core.MouseButtonLeft}) {
+		t.Fatalf("press at the untransformed handle position must not start a drag")
+	}
+	if fresh.Active() {
+		t.Fatalf("Active must remain false")
+	}
+}
+
+func TestRuntimeResize_TransformedParent_DeltaInLocalSpace(t *testing.T) {
+	zoom, c := newTransformedResizable()
+	_ = zoom
+	c.Hints.Preferred.W = 200
+
+	handle := HandleRect(c)
+	local := render.Point{X: handle.X + handle.W/2, Y: handle.Y + handle.H/2}
+	start := render.Point{X: 100 + 2*local.X, Y: 50 + 2*local.Y}
+
+	h, _, _ := newHandler()
+	if !h.TryStart(c, &core.MouseEvent{Pos: start, Button: core.MouseButtonLeft}) {
+		t.Fatalf("expected resize drag to start at the painted handle")
+	}
+	// 40 screen px right is 20 node-local px at zoom 2.
+	h.ApplyDelta(render.Point{X: start.X + 40, Y: start.Y})
+	if c.Hints.Preferred.W != 220 {
+		t.Errorf("Preferred.W should grow by exactly 20 (40 screen px at zoom 2): got %d", c.Hints.Preferred.W)
+	}
+	if c.Hints.Preferred.H != 100 {
+		t.Errorf("Preferred.H should be unchanged, got %d", c.Hints.Preferred.H)
+	}
+	h.Finish()
+}

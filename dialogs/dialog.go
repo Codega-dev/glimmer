@@ -336,12 +336,18 @@ type Dialog struct {
 	// parent-detach. Pure render/layout toggle — adds no runtime state.
 	DesignMode bool
 
-	open      bool
-	bgClicker *DialogBackdrop
-	dismissed core.Publisher[struct{}]
-	scrollY   int // current scroll offset in px
-	contentH  int // last measured natural content height
-	bodyRect  render.Rect
+	open bool
+	// prevFocus remembers the widget that held keyboard focus before this
+	// dialog took it in Show, so Close can give focus back. prevFocusTop is
+	// the top of that widget's tree at Show time, used to decide whether it
+	// is still attached to a live tree at Close time.
+	prevFocus    core.Widget
+	prevFocusTop core.Widget
+	bgClicker    *DialogBackdrop
+	dismissed    core.Publisher[struct{}]
+	scrollY      int // current scroll offset in px
+	contentH     int // last measured natural content height
+	bodyRect     render.Rect
 
 	// screenW/screenH are the screen size Show was given. Kept so the frame can
 	// be re-sized against the same screen when the content changes height —
@@ -660,6 +666,11 @@ func (d *Dialog) Show(screenW, screenH int) {
 	overlay.PushOverlay(d)
 	dispatch.CaptureMouse(d)
 	if dispatcher := dispatch.ActiveDispatcher(); dispatcher != nil {
+		d.prevFocus = dispatcher.Focused()
+		d.prevFocusTop = d.prevFocus
+		for d.prevFocusTop != nil && d.prevFocusTop.Parent() != nil {
+			d.prevFocusTop = d.prevFocusTop.Parent()
+		}
 		dispatcher.SetFocus(d)
 	}
 	d.Repaint()
@@ -810,7 +821,59 @@ func (d *Dialog) Close() {
 	dispatch.ReleaseMouseFor(d)
 	overlay.PopOverlay(d)
 	d.dismissed.Publish(struct{}{})
+	d.restoreFocus()
 	d.Repaint()
+}
+
+// restoreFocus gives keyboard focus back to the widget that held it before
+// this dialog was shown, when that widget is still attached to a live tree
+// and visible. If it has been removed (or is no longer visible) focus is
+// cleared. A dialog that is not the current focus owner does not steal
+// focus back.
+func (d *Dialog) restoreFocus() {
+	prev := d.prevFocus
+	top := d.prevFocusTop
+	d.prevFocus = nil
+	d.prevFocusTop = nil
+	if prev == nil {
+		return
+	}
+	dispatcher := dispatch.ActiveDispatcher()
+	if dispatcher == nil {
+		return
+	}
+	cur := dispatcher.Focused()
+	// Only restore when this dialog (or one of its descendants) still owns
+	// focus; otherwise focus moved elsewhere on purpose and must stay.
+	owner := false
+	if cur == d {
+		owner = true
+	} else if cur != nil {
+		c := cur
+		for c != nil && c.Parent() != nil {
+			c = c.Parent()
+		}
+		if c == d {
+			owner = true
+		}
+	}
+	if !owner {
+		return
+	}
+	// Attached to a live tree: its top must match the top recorded at Show.
+	nowTop := prev
+	for nowTop != nil && nowTop.Parent() != nil {
+		nowTop = nowTop.Parent()
+	}
+	if nowTop != top {
+		dispatcher.SetFocus(nil)
+		return
+	}
+	if !prev.Base().IsVisible() {
+		dispatcher.SetFocus(nil)
+		return
+	}
+	dispatcher.SetFocus(prev)
 }
 
 // Measure returns the full dialog box (title band + body content + actions

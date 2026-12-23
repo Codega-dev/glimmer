@@ -190,14 +190,23 @@ type cpuFaceKey struct {
 }
 
 // faceCacheMax bounds the face cache. The key holds the exact size, and a zoom
-// can ask for a new one every frame; like a face's advance memo the cache is
-// cleared wholesale when it fills, since a face rebuilt is the same face.
+// can ask for a new one every frame; when full the least recently used face is
+// evicted, so the sizes in current use survive instead of the whole cache
+// rebuilding in one frame.
 const faceCacheMax = 512
 
+// cpuFaceEntry is one cached face and the tick it was last used. The entry is
+// allocated only on insert, so a cache hit updates lastUsed without allocating.
+type cpuFaceEntry struct {
+	face     *goTextFace
+	lastUsed uint64
+}
+
 var faceCache = struct {
-	mu sync.Mutex
-	m  map[cpuFaceKey]*goTextFace
-}{m: map[cpuFaceKey]*goTextFace{}}
+	mu    sync.Mutex
+	clock uint64
+	m     map[cpuFaceKey]*cpuFaceEntry
+}{m: map[cpuFaceKey]*cpuFaceEntry{}}
 
 // cpuFaceFor returns a cached CPU face for (family, size, weight, italic).
 //
@@ -213,14 +222,29 @@ func cpuFaceFor(fam Family, sizePx float64, weight int, italic bool) *goTextFace
 	key := cpuFaceKey{fam: fam, sizePx: sizePx, weight: weight, italic: italic}
 	faceCache.mu.Lock()
 	defer faceCache.mu.Unlock()
-	if f, ok := faceCache.m[key]; ok {
-		return f
+	if e, ok := faceCache.m[key]; ok {
+		faceCache.clock++
+		e.lastUsed = faceCache.clock
+		return e.face
 	}
 	f := newGoTextFace(bundledSource(fam, italic), sizePx, weight, italic)
 	if len(faceCache.m) >= faceCacheMax {
-		clear(faceCache.m)
+		var (
+			victim     cpuFaceKey
+			oldest     uint64
+			haveVictim bool
+		)
+		for k, e := range faceCache.m {
+			if !haveVictim || e.lastUsed < oldest {
+				victim, oldest, haveVictim = k, e.lastUsed, true
+			}
+		}
+		if haveVictim {
+			delete(faceCache.m, victim)
+		}
 	}
-	faceCache.m[key] = f
+	faceCache.clock++
+	faceCache.m[key] = &cpuFaceEntry{face: f, lastUsed: faceCache.clock}
 	return f
 }
 

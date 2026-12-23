@@ -315,7 +315,7 @@ func TestMDShortcut_DoesNotFire(t *testing.T) {
 		e := mdEditor("")
 		e.Suggesting = true
 		typeText(e, "# a")
-		if got, want := e.Source(), "# a"; got != want {
+		if got, want := e.Source(), `\# a`; got != want {
 			t.Errorf("source %q, want %q", got, want)
 		}
 		assertPlainParagraph(t, e)
@@ -335,7 +335,7 @@ func TestMDShortcut_DoesNotFire(t *testing.T) {
 		if !defaultEditorKeymap.Match(core.KeyV, core.ModCtrl, e) {
 			t.Fatal("Ctrl+V did not consume the key")
 		}
-		if got, want := e.Source(), canon("# a"); got != want {
+		if got, want := e.Source(), `\# a`; got != want {
 			t.Errorf("source %q, want %q", got, want)
 		}
 		assertPlainParagraph(t, e)

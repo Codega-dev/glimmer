@@ -307,8 +307,9 @@ func TestDocx_SecondCycleStable(t *testing.T) { // One-way degradations (nested 
 // regression: two blank-separated "2. " lists merged into one on read
 // (the second renumbering to "3. ") because every ordered list shared a
 // num. Every ListNode now owns its num, so the second cycle is stable.
-// (The first cycle still normalizes: goldmark itself merges the input
-// into one loose list, and OOXML numbering has no loose/tight shape.)
+// The markdown serializer alternates "." and ")" delimiters for adjacent
+// ordered lists (the second list is written with ")"), so markdown keeps
+// them separate when parsed again.
 func TestDocx_AdjacentSameStartListsStaySeparate(t *testing.T) {
 	// Two sibling ordered lists both starting at 2 (goldmark merges
 	// same-marker input, so build the tree directly): shared nums used
@@ -336,8 +337,59 @@ func TestDocx_AdjacentSameStartListsStaySeparate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
-	if got := (editors.MarkdownFlavor{}).Serialize(doc2); got != "2. a\n\n2. b" {
+	// Structure: two top-level ordered lists, each starting at 2 with
+	// one item ("a" then "b").
+	kids := doc2.Children()
+	if len(kids) != 2 {
+		t.Fatalf("top-level children = %d, want 2", len(kids))
+	}
+	wantTexts := []string{"a", "b"}
+	for i, kid := range kids {
+		l, ok := kid.(*editors.ListNode)
+		if !ok {
+			t.Fatalf("child %d is %T, want *editors.ListNode", i, kid)
+		}
+		if !l.Ordered() {
+			t.Errorf("list %d is not ordered", i)
+		}
+		if s := l.Start(); s != 2 {
+			t.Errorf("list %d Start() = %d, want 2", i, s)
+		}
+		items := l.Children()
+		if len(items) != 1 {
+			t.Fatalf("list %d has %d items, want 1", i, len(items))
+		}
+		var got string
+		for _, leaf := range editors.LeavesInOrder(items[0]) {
+			got += leaf.Text()
+		}
+		if got != wantTexts[i] {
+			t.Errorf("list %d text = %q, want %q", i, got, wantTexts[i])
+		}
+	}
+	// Markdown: the second list uses ")" so a CommonMark reader keeps the
+	// two lists separate.
+	if got := (editors.MarkdownFlavor{}).Serialize(doc2); got != "2. a\n\n2) b" {
 		t.Errorf("lists merged or renumbered: %q", got)
+	}
+	// Parse that markdown back: it must still yield two ordered lists
+	// that each start at 2.
+	doc3 := (editors.MarkdownFlavor{}).Parse("2. a\n\n2) b")
+	kids3 := doc3.Children()
+	if len(kids3) != 2 {
+		t.Fatalf("re-parsed markdown top-level children = %d, want 2", len(kids3))
+	}
+	for i, kid := range kids3 {
+		l, ok := kid.(*editors.ListNode)
+		if !ok {
+			t.Fatalf("re-parsed child %d is %T, want *editors.ListNode", i, kid)
+		}
+		if !l.Ordered() {
+			t.Errorf("re-parsed list %d is not ordered", i)
+		}
+		if s := l.Start(); s != 2 {
+			t.Errorf("re-parsed list %d Start() = %d, want 2", i, s)
+		}
 	}
 }
 

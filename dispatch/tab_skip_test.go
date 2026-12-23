@@ -53,3 +53,43 @@ func idOf(w core.Widget) string {
 	}
 	return w.ID()
 }
+
+// TestTabSkipsHiddenAndDisabled verifies that hidden and disabled widgets (and
+// any widget under a hidden parent) are skipped by the Tab cycle, alongside
+// SkipTabStop labels.
+func TestTabSkipsHiddenAndDisabled(t *testing.T) {
+	d := dispatch.NewDispatcher()
+	prev := dispatch.SetActiveDispatcher(d)
+	t.Cleanup(func() { dispatch.SetActiveDispatcher(prev) })
+
+	root := core.NewBaseWidget("root")
+	first := testutil.NewFakeLeaf("first", 60, 20)
+	first.Base().Focusable = true
+	hidden := testutil.NewFakeLeaf("hidden", 60, 20)
+	hidden.Base().Focusable = true
+	hidden.Base().SetVisible(false)
+	disabled := testutil.NewFakeLeaf("disabled", 60, 20)
+	disabled.Base().Focusable = true
+	disabled.Base().SetEnabled(false)
+	hiddenParent := core.NewBaseWidget("hiddenParent")
+	hiddenParent.Base().SetVisible(false)
+	underHidden := testutil.NewFakeLeaf("underHidden", 60, 20)
+	underHidden.Base().Focusable = true
+	hiddenParent.AddChild(underHidden)
+	last := testutil.NewFakeLeaf("last", 60, 20)
+	last.Base().Focusable = true
+	root.AddChild(first)
+	root.AddChild(hidden)
+	root.AddChild(disabled)
+	root.AddChild(hiddenParent)
+	root.AddChild(last)
+
+	d.SimulateKeyDown(root, core.KeyTab, 0)
+	if d.Focused() != first {
+		t.Fatalf("first Tab focused %v, want first", idOf(d.Focused()))
+	}
+	d.SimulateKeyDown(root, core.KeyTab, 0)
+	if d.Focused() != last {
+		t.Fatalf("second Tab focused %v, want last (skipping hidden/disabled/under-hidden)", idOf(d.Focused()))
+	}
+}

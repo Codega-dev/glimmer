@@ -578,3 +578,13 @@ func TestFlowchartRead_LexerQuirks(t *testing.T) {
 		t.Errorf("direction quirk: raw %q nodes %v", rawTexts(d), nodeIDs(d))
 	}
 }
+
+// FuzzFlowchart: whatever the text, Parse returns without panicking or hanging
+// within a deadline bounded by the input, and an accepted document writes
+// canonically.
+func FuzzFlowchart(f *testing.F) {
+	addFuzzCorpus(f, "wiki", "mermaid-12.4.1/flowchart")
+	f.Fuzz(func(t *testing.T, src string) {
+		fuzzParseRoundTrip(t, diagram.KindFlowchart, src)
+	})
+}

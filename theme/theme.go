@@ -1180,8 +1180,11 @@ func SubscribeThemeChange(f func()) (cancel func()) {
 	h := &themeChangeHook{fn: f, active: true}
 	themeChangeHooks = append(themeChangeHooks, h)
 	return func() {
-		h.fn = nil
+		// Drop the closure now, not at the next SetTheme: it usually holds
+		// the subscriber (a page, a shell), and a cancelled hook must not
+		// keep it reachable until the theme next changes.
 		h.active = false
+		h.fn = nil
 	}
 }
 

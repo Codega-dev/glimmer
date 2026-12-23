@@ -899,8 +899,8 @@ func itoa(i int) string {
 
 func shotLayoutStackHero() Shot {
 	return Shot{
-		Name:   "layout-stack-hero", W: 400, H: 300,
-		Desc:   "Stack layout with children aligned by StackAlignH/StackAlignV: stretched photo, scrim, centered label, chip at end",
+		Name: "layout-stack-hero", W: 400, H: 300,
+		Desc: "Stack layout with children aligned by StackAlignH/StackAlignV: stretched photo, scrim, centered label, chip at end",
 		Make: func() core.Widget {
 			// Build a simple striped image for the photo stand-in.
 			// 200x200 with vertical black/white stripes.

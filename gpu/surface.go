@@ -108,6 +108,16 @@ func (s *EbitenSurface) NewLayer(w, h int) canvas.Surface {
 	return &EbitenSurface{dst: NewRenderTarget(w, h)}
 }
 
+// Release frees the unmanaged texture behind s now rather than waiting for
+// the garbage collector to finalise the image wrapper. The surface must not
+// be used again.
+func (s *EbitenSurface) Release() {
+	if s.dst != nil {
+		s.dst.Deallocate()
+		s.dst = nil
+	}
+}
+
 // OwnsLayer reports whether src is an ebiten surface, the only source the
 // ebiten blits composite (see canvas.LayerOwner).
 func (s *EbitenSurface) OwnsLayer(src canvas.Surface) bool {
