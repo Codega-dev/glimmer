@@ -723,6 +723,14 @@ go test -short ./...
 all read the shared parsed tree (`trackedGoFiles`, parsed once per test
 binary), so enabling them adds AST scans, not extra tree walks or parses.
 
+Measured on the development machine on 2026-12-22 with `-count=1`:
+`go test -short -count=1 .` took about 6.81 s for the test binary (9.24 s
+wall) before this change, and about 5.36 s (8.93 s wall) after every
+source-only root gate moved onto the shared parsed tree and stopped skipping
+under `-short`. That is below the 60-second target; sharing one parse meant
+enabling the gates also removed the duplicate tree walks older backlog
+checks were doing under `-short`.
+
 A further check, `TestEditorsGolangBuildsForBrowser` in
 `browser_build_conformance_test.go`, vet-checks `./editors/golang/` for
 `GOOS=js GOARCH=wasm` so the Go editor stays compilable in the browser
