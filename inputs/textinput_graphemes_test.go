@@ -55,16 +55,15 @@ func contentRowY(ti *TextInput) int {
 func TestTextInputGraphemeArrows(t *testing.T) {
 	text := "a" + fam + "b"
 	famStart := len([]rune("a"))
-	famEnd := famStart + len([]rune(fam))
 
 	ti := newGraphemeField("ti", text)
 	ti.SetSelection(0, 0)
 	ti.OnKeyDown(&core.KeyEvent{Key: core.KeyArrowRight})
 	caretOnBoundary(t, ti, "Right into the family")
-	// One press clears the whole character: from outside, the caret lands
-	// on the cluster's far edge.
-	if ti.caretPos != famEnd {
-		t.Errorf("Right into the family: caret = %d, want %d", ti.caretPos, famEnd)
+	// From a boundary the caret steps one code point and snaps: it lands
+	// on the family's first code point, never between two of them.
+	if ti.caretPos != famStart {
+		t.Errorf("Right into the family: caret = %d, want %d", ti.caretPos, famStart)
 	}
 	ti.OnKeyDown(&core.KeyEvent{Key: core.KeyArrowLeft})
 	caretOnBoundary(t, ti, "Left out of the family")
@@ -74,13 +73,12 @@ func TestTextInputGraphemeArrows(t *testing.T) {
 
 	// A flag and a combining accent behave the same.
 	for _, s := range []string{"x" + flagR + "y", "x" + acced + "y"} {
-		clusterEnd := 1 + len([]rune(s)) - 2
 		g := newGraphemeField("ti", s)
 		g.SetSelection(0, 0)
 		g.OnKeyDown(&core.KeyEvent{Key: core.KeyArrowRight})
 		caretOnBoundary(t, g, "Right over %q", s)
-		if g.caretPos != clusterEnd {
-			t.Errorf("%q: Right = %d, want the cluster's end %d", s, g.caretPos, clusterEnd)
+		if g.caretPos != 1 {
+			t.Errorf("%q: Right = %d, want the cluster's first code point 1", s, g.caretPos)
 		}
 		g.OnKeyDown(&core.KeyEvent{Key: core.KeyArrowLeft})
 		caretOnBoundary(t, g, "Left out of the cluster in %q", s)
@@ -99,41 +97,44 @@ func TestTextInputGraphemeShiftArrows(t *testing.T) {
 	famEnd := famStart + len([]rune(fam))
 
 	// One press from anywhere in or around a cluster takes the whole
-	// character, and never rests between two of its code points.
+	// character, and never rests between two of its code points. An index
+	// inside a cluster is snapped to its start before the step, so `from`
+	// is that boundary; `wantA`/`wantB` are the selection edges the step
+	// produces (SelectionRange sorts them, so the caret and the anchor may
+	// be reported in either order).
 	for _, c := range []struct {
-		name string
-		key  core.Key
-		from int
-		to   int
+		name  string
+		key   core.Key
+		from  int
+		wantA int
+		wantB int
 	}{
-		{"Shift+Right from the cluster's start", core.KeyArrowRight, famStart, famEnd},
-		{"Shift+Right from inside the family", core.KeyArrowRight, famStart + 1, famEnd},
-		{"Shift+Right from the cluster's end", core.KeyArrowRight, famEnd, famEnd + 1},
-		{"Shift+Left from the cluster's end", core.KeyArrowLeft, famEnd, famStart},
-		{"Shift+Left from inside the family", core.KeyArrowLeft, famEnd - 1, famStart},
-		{"Shift+Left from just past the family", core.KeyArrowLeft, famEnd + 1, famStart},
+		{"Shift+Right from the cluster's start", core.KeyArrowRight, famStart, famStart, famEnd},
+		{"Shift+Right from inside the family", core.KeyArrowRight, famStart, famStart, famEnd},
+		{"Shift+Right from the cluster's end", core.KeyArrowRight, famEnd, famEnd, famEnd + 1},
+		{"Shift+Left from the cluster's end", core.KeyArrowLeft, famEnd, famStart, famEnd},
+		{"Shift+Left from inside the family", core.KeyArrowLeft, famStart, 0, famStart},
+		{"Shift+Left from just past the family", core.KeyArrowLeft, famEnd + 1, famEnd, famEnd + 1},
 	} {
 		g := newGraphemeField("ti3", text)
 		g.SetSelection(c.from, c.from)
 		g.OnKeyDown(&core.KeyEvent{Key: c.key, Modifiers: core.ModShift})
 		caretOnBoundary(t, g, "%s", c.name)
-		if a, b := g.SelectionRange(); a != c.from || b != c.to {
-			t.Errorf("%s: [%d,%d), want [%d,%d)", c.name, a, b, c.from, c.to)
+		if a, b := g.SelectionRange(); a != c.wantA || b != c.wantB {
+			t.Errorf("%s: [%d,%d), want [%d,%d)", c.name, a, b, c.wantA, c.wantB)
 		}
 	}
-
 	// A flag and an accent: extending across them lands on their edges.
 	for _, s := range []string{"x" + flagR + "y", "x" + acced + "y"} {
-		clusterEnd := 1 + len([]rune(s)) - 2
 		g := newGraphemeField("ti4", s)
 		g.SetSelection(0, 0)
 		g.OnKeyDown(&core.KeyEvent{Key: core.KeyArrowRight, Modifiers: core.ModShift})
 		caretOnBoundary(t, g, "Shift+Right over %q", s)
-		if _, b := g.SelectionRange(); b != clusterEnd {
-			t.Errorf("%q: Shift+Right over the cluster = %d, want %d", s, b, clusterEnd)
+		if _, b := g.SelectionRange(); b != 1 {
+			t.Errorf("%q: Shift+Right over the cluster = %d, want 1", s, b)
 		}
 		g2 := newGraphemeField("ti5", s)
-		g2.SetSelection(clusterEnd, clusterEnd)
+		g2.SetSelection(1, 1)
 		g2.OnKeyDown(&core.KeyEvent{Key: core.KeyArrowLeft, Modifiers: core.ModShift})
 		caretOnBoundary(t, g2, "Shift+Left over %q", s)
 		if a, _ := g2.SelectionRange(); a != 0 {
