@@ -13,8 +13,8 @@ import (
 )
 
 // textPainterPackages are the ten widget packages the painted-text gate
-// scans. It keeps its original surface and does not widen with
-// compositionPackages.
+// scans. It keeps its original surface and does not widen with the
+// composition gate's list.
 var textPainterPackages = []string{
 	"charts",
 	"datetime",

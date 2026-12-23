@@ -14,7 +14,7 @@ import (
 )
 
 // clockPackages are the ten widget packages the clock gate scans. It keeps
-// its original surface and does not widen with compositionPackages.
+// its original surface and does not widen with the composition gate's list.
 var clockPackages = []string{
 	"charts",
 	"datetime",
