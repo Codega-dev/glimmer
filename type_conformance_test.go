@@ -42,9 +42,6 @@ import (
 // same line or the line above) is skipped for that rule. Findings whose "path:rule"
 // key is in typeBacklog pass; a backlog entry with no finding fails as stale.
 func TestUITextReadsARole(t *testing.T) {
-	if testing.Short() {
-		t.Skip("conformance test skipped under -short")
-	}
 	found := typeScanRepo(t)
 	seen := map[string]bool{}
 	for _, f := range found {

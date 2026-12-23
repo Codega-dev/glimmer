@@ -33,9 +33,6 @@ import (
 // a reason; a stale entry — one that no longer fires — fails the test, so the
 // list cannot outlive the work. Never add; burn down.
 func TestGlyphConformance(t *testing.T) {
-	if testing.Short() {
-		t.Skip("conformance test skipped under -short")
-	}
 	hits, err := glyphHits(trackedGoFiles(t))
 	if err != nil {
 		t.Fatalf("scan glyph hits: %v", err)

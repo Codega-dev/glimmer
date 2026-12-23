@@ -57,9 +57,6 @@ var hygienePackages = []string{
 //   - re-assigning constructor-provided values (Checkbox Options passed to
 //     NewCheckbox then overwritten with the same literal).
 func TestBuildNoRuntimeStateWrites(t *testing.T) {
-	if testing.Short() {
-		t.Skip("conformance test skipped under -short")
-	}
 	all := trackedGoFiles(t)
 	found := map[string]bool{}
 	for _, pkgRel := range hygienePackages {
@@ -98,9 +95,6 @@ var stateWriteBacklog = map[string]string{}
 // are currently skipped by that rule. Backlogged pre-existing debt only;
 // new files must be clean.
 func TestBuildLayoutGapsAreTokens(t *testing.T) {
-	if testing.Short() {
-		t.Skip("conformance test skipped under -short")
-	}
 	all := trackedGoFiles(t)
 	found := map[string]bool{}
 	for _, pkgRel := range hygienePackages {
@@ -135,9 +129,6 @@ var layoutGapBacklog = map[string]string{}
 //     (spacer, cancel, open), never spacer-between (cancel, spacer, open).
 //     Reordering changes the visual, so the gate reports rather than fixes.
 func TestBuildDialogConventions(t *testing.T) {
-	if testing.Short() {
-		t.Skip("conformance test skipped under -short")
-	}
 	all := trackedGoFiles(t)
 	foundID := map[string]bool{}
 	foundRow := map[string]bool{}

@@ -28,9 +28,6 @@ import (
 //
 // It has no backlog: step 2 of the plan leaves nothing to grandfather.
 func TestGPUTextureConformance(t *testing.T) {
-	if testing.Short() {
-		t.Skip("conformance test skipped under -short")
-	}
 	for _, h := range gpuTextureTrackedHits(trackedGoFiles(t)) {
 		t.Errorf("%s", h)
 	}

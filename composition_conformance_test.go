@@ -52,9 +52,6 @@ import (
 // conformance) because it needs no consumer concepts - only AST and the
 // filesystem.
 func TestCompositionConformance(t *testing.T) {
-	if testing.Short() {
-		t.Skip("conformance test skipped under -short")
-	}
 	wanted := map[string]bool{}
 	for _, pkgRel := range compositionPackages {
 		wanted[pkgRel] = true
@@ -152,9 +149,6 @@ var receiverAssignPackages = []string{
 //
 // Like the composition gate this is shrink-only with staleness enforcement.
 func TestTreeBindingsConformance(t *testing.T) {
-	if testing.Short() {
-		t.Skip("conformance test skipped under -short")
-	}
 	all := trackedGoFiles(t)
 	found := map[string]bool{}
 	for _, pkgRel := range treeBindingsPackages {
@@ -1016,9 +1010,6 @@ func compBaseIdent(e ast.Expr) string {
 // rooted at the receiver (r.f = ..., r.f.g = ...). Locals and fields of
 // locals are fine, as are method calls on the receiver.
 func TestGlimmerBuildReceiverAssignments(t *testing.T) {
-	if testing.Short() {
-		t.Skip("conformance test skipped under -short")
-	}
 	all := trackedGoFiles(t)
 	for _, pkgRel := range receiverAssignPackages {
 		for _, msg := range receiverRootedAssignments(t, all, pkgRel) {

@@ -298,7 +298,8 @@ the work. Never add; burn down. `compositionBacklog` was seeded on
 Rules: `build-gap-token`, `named-spacing-role`, `themed-spacing-constant`.
 
 Three glimmer gates lock the [spacing scale](theme-and-tokens.md#spacing-scale)
-in — all AST scans over the widget packages, all skipping under `-short`:
+in — all AST scans over the widget packages, all on the shared parsed tree,
+all running under `-short`:
 
 - **`TestNamedSpacingRoles`** (`spacing_conformance_test.go`) — a
   `Space(<literal>)` layout gap (units 1, 2, 3) or container inset (units
@@ -424,7 +425,7 @@ Rules: `icon-name-resolves`, `catalog-icon-resolves`, `icon-seam`.
 
 Three sibling gates lock the bundled icon set and its one resolve seam in.
 Like the gates above they scan glimmer's own source (the catalog one reads
-the registry), and all skip under `-short`:
+the registry), and all run under `-short`:
 
 - **`TestIconNameConformance`** (`icon_conformance_test.go`) — every icon
   name named in shipped Go source must resolve in the bundled Material
@@ -573,7 +574,7 @@ Rules: `widget-reports-painted-text`.
 
 A sibling gate, **`TestTextPaintersReportTheirText`**
 (`text_painter_conformance_test.go`, package `glimmer_test`, at the
-repository root, skipped under `-short`), requires every widget that paints
+repository root, running under `-short`), requires every widget that paints
 text itself to implement `core.TextPainter` (see
 [core-widget-model.md](core-widget-model.md#text-a-widget-paints-itself)),
 so a host's page checks can judge that text without drawing. Over the ten
@@ -614,10 +615,11 @@ lives in `docs/kb`, and CLAUDE.md only points at `docs/kb/index.md`.
 
 Rules: `formatted with gofmt`, `constructors are New`, `no reflection in the framework`.
 
-The source hygiene gates share `trackedGoFiles` in
+The root source gates share `trackedGoFiles` in
 `tracked_go_files_test.go`, which walks the repository tree once per test
 binary and parses every tracked `.go` file with comments. They run under
-`-short`.
+`-short`, as do the composition, spacing, variant, catalog, glyph, icon, GPU
+texture, text-role, clock, painted-text and doc-conformance gates.
 
 - **`formatted with gofmt`** — `TestGofmtClean` requires every tracked Go
   file, tests and generated output included, to equal `go/format.Source` of
@@ -705,22 +707,54 @@ stretch Label) rather than adding to the list.
 
 Rules: `editors-browser-build`.
 
-The full suite, including the conformance gate:
+The full suite:
 
 ```sh
 go test ./...
 ```
 
-A fast inner-loop run — the conformance test self-skips under `-short`:
+The fast inner-loop run:
 
 ```sh
 go test -short ./...
 ```
 
+`-short` runs every source-only conformance gate in the root package: they
+all read the shared parsed tree (`trackedGoFiles`, parsed once per test
+binary), so enabling them adds AST scans, not extra tree walks or parses.
+
 A further check, `TestEditorsGolangBuildsForBrowser` in
 `browser_build_conformance_test.go`, vet-checks `./editors/golang/` for
 `GOOS=js GOARCH=wasm` so the Go editor stays compilable in the browser
-build. It runs only in a full `go test ./...`.
+build. It runs only in a full `go test ./...` because it shells out to the
+Go toolchain.
+
+### Gates that still skip under `-short`
+
+Only these tests skip under `-short`; each needs something a source scan
+does not:
+
+- **`TestEditorsGolangBuildsForBrowser`** (root package,
+  `browser_build_conformance_test.go`) — runs the external `go vet` toolchain
+  for `js/wasm`; there is no `go` command in the browser build itself.
+- **`cmd/widget-shots` screenshot gates**
+  (`TestEveryProducerHasACommittedShot`, `TestEveryProducerHasACommittedDarkShot`,
+  `TestCommittedShotsAreCurrent`, `TestCommittedDarkShotsAreCurrent`,
+  `TestNoTwoShotsRenderIdentically`, `TestSubjectsStayOffTheCanvasEdge`) —
+  need the committed PNG set and render every scene through the CPU
+  rasteriser.
+- **`theme.TestTokensGenDrift`** — runs the external generator `go run
+  ./cmd/gentokens`.
+- **`tests.TestGPUParity`** — the windowed GPU parity harness, also gated on
+  `GLIMMER_GPU_PARITY=1`; needs the GPU.
+- **`inputs.TestTree_CellFitAcrossWidthsAndTextShapes`** — the exhaustive
+  cell-fit layout sweep over a few thousand trees on the CPU; its `-short`
+  stand-in `TestTree_WrappedCellFitsTheRowItWasMeasuredFor` asserts the same
+  invariant over the reported shapes.
+
+Other `testing.Short()` uses shrink sweep sizes rather than skipping: the
+`diagram/view` and `diagram/mermaid` sweeps, the merge3 fuzz sweeps, and the
+input layout sweeps still run under `-short` with fewer seeds or cases.
 
 CI (GitHub Actions) runs `go build`, `go test`, and `go vet` on every push and
 PR, with the conformance test joining the `go test` run automatically. Failing

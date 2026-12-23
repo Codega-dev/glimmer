@@ -12,8 +12,8 @@ import (
 // This file locks the spacing-scale migration in: role-named Space multiples
 // for layout gaps and container insets, and themed (or deliberately-fixed)
 // spacing constants. Both gates are deterministic AST scans in the style of
-// the Build hygiene gates (same package), full tier: they skip under -short
-// and run in the full `go test ./...` pass.
+// the Build hygiene gates (same package) over the shared parsed tree, so they
+// run under `-short` and in the full `go test ./...` pass alike.
 //
 // The vocabulary comes from the owner-approved scale in theme/theme.go:
 // GapUnitTight (1), GapUnitDefault (2), GapUnitLoose (3) name gap jobs;
@@ -326,9 +326,6 @@ var namedSpacingBacklog = map[string]int{
 // Backlogged per-file counts only shrink: a new file, a risen count, or a
 // stale entry fails the gate; converting a file's sites drops its entry.
 func TestNamedSpacingRoles(t *testing.T) {
-	if testing.Short() {
-		t.Skip("conformance test skipped under -short")
-	}
 	found := map[string]int{}
 	byFile := map[string][]string{}
 	for _, pkgRel := range spacingPackages {
@@ -579,9 +576,6 @@ func spacingConstFindings(t *testing.T, pkgRel string) []spacingConstFinding {
 // sizes and other values that must not scale with the theme). No backlog:
 // a finding is fixed or marked, never listed.
 func TestSpacingConstantsAreThemed(t *testing.T) {
-	if testing.Short() {
-		t.Skip("conformance test skipped under -short")
-	}
 	for _, pkgRel := range spacingPackages {
 		for _, f := range spacingConstFindings(t, pkgRel) {
 			t.Errorf("%s", f.reason)

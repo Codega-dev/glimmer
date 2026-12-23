@@ -40,9 +40,6 @@ var clockPackages = []string{
 // wallClockReads is unit-tested on in-memory sources by
 // TestWallClockReadsFlags.
 func TestWidgetCodeReadsTheClock(t *testing.T) {
-	if testing.Short() {
-		t.Skip("conformance test skipped under -short")
-	}
 	files := trackedGoFiles(t)
 	wanted := map[string]bool{}
 	for _, pkgRel := range clockPackages {

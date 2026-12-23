@@ -71,9 +71,6 @@ var iconMethodSites = []string{
 // a reason; a stale entry — one that no longer fires — fails the test, so
 // the list cannot outlive the work. Never add; burn down.
 func TestIconNameConformance(t *testing.T) {
-	if testing.Short() {
-		t.Skip("conformance test skipped under -short")
-	}
 	names := map[string]bool{}
 	for _, n := range material.Names() {
 		names[n] = true

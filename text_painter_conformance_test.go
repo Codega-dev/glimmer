@@ -42,9 +42,6 @@ var textPainterPackages = []string{
 // that does (transitively). Pre-existing painters sit in textPainterBacklog,
 // shrink-only: an entry that stops firing fails as stale.
 func TestTextPaintersReportTheirText(t *testing.T) {
-	if testing.Short() {
-		t.Skip("conformance test skipped under -short")
-	}
 	wanted := map[string]bool{}
 	for _, pkgRel := range textPainterPackages {
 		wanted[pkgRel] = true

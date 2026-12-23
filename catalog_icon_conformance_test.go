@@ -30,9 +30,6 @@ import (
 // an unknown name here would draw the missing-icon glyph with no other
 // signal.
 func TestCatalogIconValuesResolve(t *testing.T) {
-	if testing.Short() {
-		t.Skip("conformance test skipped under -short")
-	}
 	names := map[string]bool{}
 	for _, n := range material.Names() {
 		names[n] = true
@@ -65,9 +62,6 @@ var catalogIconBacklog = map[string]string{}
 // entry must still match a scan hit, or the entry is dead weight and must be
 // removed.
 func TestCatalogIconBacklogEntriesAreLive(t *testing.T) {
-	if testing.Short() {
-		t.Skip("conformance test skipped under -short")
-	}
 	names := map[string]bool{}
 	for _, n := range material.Names() {
 		names[n] = true

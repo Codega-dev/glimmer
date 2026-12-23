@@ -29,9 +29,6 @@ import (
 // path with a reason; a stale entry — one whose file no longer fires —
 // fails the test, so the list cannot outlive the adoption work.
 func TestIconsResolveThroughTheSeam(t *testing.T) {
-	if testing.Short() {
-		t.Skip("conformance test skipped under -short")
-	}
 	hits := iconSeamHitsTracked(trackedGoFiles(t), iconSeamSkipDirs)
 	live := map[string]bool{}
 	for _, h := range hits {

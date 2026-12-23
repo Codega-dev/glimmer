@@ -15,9 +15,6 @@ import (
 // gain a documented reason in pillBacklog. Shrink-only with staleness
 // enforcement, like the composition gate.
 func TestPillCandidateConformance(t *testing.T) {
-	if testing.Short() {
-		t.Skip("conformance test skipped under -short")
-	}
 	found := pillCandidates(t, "inputs")
 	for _, key := range found {
 		if _, ok := pillBacklog[key]; !ok {

@@ -26,8 +26,8 @@
 // garnish source and run in garnish CI. This file keeps only glimmer's
 // structural doc/invariant self-gate.
 //
-// Coverage is the directory walk; conformanceSkip names the exceptions. To run only the
-// fast suite, use `go test -short ./...` — this test self-skips under -short.
+// Coverage comes from the shared parsed tree; conformanceSkip names the
+// exceptions. It runs under `-short` like the other source-only gates.
 package glimmer_test
 
 import (
@@ -101,9 +101,6 @@ func conformancePackages(t *testing.T) []string {
 const keywordInvariant = "**invariant:**"
 
 func TestDocConformance(t *testing.T) {
-	if testing.Short() {
-		t.Skip("conformance test skipped under -short")
-	}
 	repoRoot, err := filepath.Abs(".")
 	if err != nil {
 		t.Fatalf("resolve repo root: %v", err)
