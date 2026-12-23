@@ -70,8 +70,11 @@ func SetClipboardAPI(c ClipboardAPI) {
 // and an error if no real clipboard adapter is installed.
 func GetClipboard() (string, error) { return clipboardImpl.Get() }
 
-// SetClipboard writes text to the clipboard. Returns an error if no real
-// clipboard adapter is installed.
+// SetClipboard writes text to the clipboard through the installed adapter.
+// With no adapter installed the package falls back to the in-memory stub,
+// whose Set always returns nil (it only stores the text in process memory);
+// the missing adapter surfaces on the next GetClipboard, which reports an
+// error until something has been written.
 func SetClipboard(s string) error { return clipboardImpl.Set(s) }
 
 // stubClipboard satisfies ClipboardAPI in-process. Useful for tests and as

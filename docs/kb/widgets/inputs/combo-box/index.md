@@ -65,6 +65,17 @@ Besides the shared TextInput fields above: Fields `Value`, `Options`,
 `MinWidth`'s default is `Space(45)` of the active theme, 180 on the default
 4px grid.
 
+## Option list changes
+
+`SetOptions` / `SetOptionPairs` keep the selection by value: when the list is
+replaced, an option whose value still exists is reselected at its new index and
+nothing publishes; a value that is gone clears the selection (`Selected = -1`
+for single-select) and publishes one change event (and one `MultiChanged` for
+multi-select). Multi-select keeps the values that survive and publishes once only
+when the set shrinks. When nothing was selected before, `Selected` is only
+clamped into range, so building with no options and filling them later keeps
+working.
+
 ## Options as chips
 
 A `ComboOption` is `{Value, Label, Detail, Icon, Tone, Chip}`. `Icon` is a

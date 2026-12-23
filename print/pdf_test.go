@@ -165,3 +165,41 @@ func TestWritePDFInfo(t *testing.T) {
 		}
 	}
 }
+
+// TestWritePDFRejectsZeroDPI pins the guard on the geometry every sheet is
+// scaled by: a spec that cannot describe a page is an error naming the field,
+// not a division by zero and a PDF with infinite dimensions.
+func TestWritePDFRejectsZeroDPI(t *testing.T) {
+	res := print.Rendered{Images: []*image.RGBA{solidPage(8, 8, color.RGBA{255, 255, 255, 255})}}
+	for name, spec := range map[string]print.PageSpec{
+		"zero DPI":     {PageW: 8, PageH: 8, DPI: 0},
+		"negative DPI": {PageW: 8, PageH: 8, DPI: -1},
+		"zero width":   {PageW: 0, PageH: 8, DPI: 96},
+		"zero height":  {PageW: 8, PageH: 0, DPI: 96},
+	} {
+		var buf bytes.Buffer
+		err := print.WritePDF(&buf, res, spec)
+		if err == nil {
+			t.Errorf("%s: WritePDF accepted %+v, want an error", name, spec)
+			continue
+		}
+		field := "spec.DPI"
+		if spec.PageW <= 0 {
+			field = "spec.PageW"
+		}
+		if spec.PageH <= 0 {
+			field = "spec.PageH"
+		}
+		if !strings.Contains(err.Error(), field) {
+			t.Errorf("%s: error %q does not name %s", name, err, field)
+		}
+		if buf.Len() != 0 {
+			t.Errorf("%s: %d bytes written before the error", name, buf.Len())
+		}
+	}
+	// A usable spec still writes.
+	var buf bytes.Buffer
+	if err := print.WritePDF(&buf, res, print.A4()); err != nil {
+		t.Errorf("A4 WritePDF: %v", err)
+	}
+}
