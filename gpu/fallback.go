@@ -58,13 +58,17 @@ func (e *ebitenFace) layout(s string) *mixedLine {
 	if !ok || base == nil {
 		return nil
 	}
-	key := lineKey{face: e.f, weight: e.weight, italic: e.italic, oblique: e.oblique, text: s}
-	if line, ok := lookupMixedLine(key); ok {
-		return line
-	}
+	// The no-fallback path is left as it was: SplitFallback decides whether the
+	// line needs the fallback font, and a line it draws alone returns before the
+	// table is built or consulted, so the common path takes no lock and
+	// allocates nothing.
 	split := canvas.SplitFallback(base.Font, s)
 	if split == nil {
 		return nil
+	}
+	key := lineKey{face: e.f, weight: e.weight, italic: e.italic, oblique: e.oblique, text: s}
+	if line, ok := lookupMixedLine(key); ok {
+		return line
 	}
 	cut := canvas.FallbackCutFor(e.weight, e.italic)
 	fb := cachedFace(faceKey{fallback: cut.File, sizePx: e.f.Size, weight: cut.Weight},

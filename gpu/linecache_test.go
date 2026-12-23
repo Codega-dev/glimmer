@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/ricochet2200/glimmer/canvas"
 )
@@ -145,5 +146,37 @@ func TestMixedLineCacheSameMetrics(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// TestMixedLineCacheNoFallbackTakesNoLock: a line the face draws alone never
+// reaches the memo table, on its first layout or on any later one. layout
+// asks canvas.SplitFallback before it builds a key, so the plain path builds
+// no key, allocates nothing and takes lineCache.mu on no call at all: a
+// layout run here must not deadlock, and the table must stay as small as it
+// was.
+func TestMixedLineCacheNoFallbackTakesNoLock(t *testing.T) {
+	before := len(lineCache.m)
+	f := NewEbitenFace(canvas.FamilySans, 14, 400, false).(*ebitenFace)
+	done := make(chan int, 1)
+	go func() {
+		n := 0
+		for _, s := range []string{"plain words", "12345 67890", "", " ", "a b\tc"} {
+			if got := f.layout(s); got != nil {
+				t.Errorf("layout(%q) returned a mixed line for a line the face draws alone", s)
+			}
+			n++
+		}
+		done <- n
+	}()
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second):
+		t.Fatal("a plain line took the line cache lock: layout consults the table before the no-fallback return")
+	}
+	lineCache.mu.Lock()
+	defer lineCache.mu.Unlock()
+	if n := len(lineCache.m); n != before {
+		t.Errorf("the table holds %d lines after laying out plain lines, %d before", n, before)
 	}
 }
