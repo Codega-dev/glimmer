@@ -273,7 +273,7 @@ still exists", closes #3677). The same bug is in v2.10.7: the `2.10` branch
 got the fix as `148c064f`.
 
 **System.** Linux amd64 (WSL), X11, OpenGL backend, but the bug is in pure Go
-(`vector/util.go`) and reproduces without a GPU.
+(Ebiten's `vector` package) and reproduces without a GPU.
 
 **Program** (standard library and Ebiten only):
 

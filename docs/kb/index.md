@@ -91,6 +91,9 @@ This knowledge base is organized in three tiers. If you're new, read them in ord
 - **[Testing & conformance](testing-and-conformance.md)** — the test layers and the
   conformance gate; every gate is a named rule in the [rule index](conformance/rules.md),
   and the root conformance tests walk the tree for rules.
+- **[Ebiten upgrade](ebiten-upgrade.md)** — glimmer on Ebiten 2.9.9 vs 2.10.7
+  vs 2.11.0-alpha (and main): what differs, why, which side is right, and
+  whether glimmer and garnish can move.
 - **[Context files & requirements](context-files.md)** — how this knowledge base
   and the per-component requirements work.
 
