@@ -130,13 +130,6 @@ func StrokeRoundedFrameParts(s Surface, r image.Rectangle, radius, width int, c 
 	s.FillRect(image.Rect(r.Min.X+run, r.Max.Y-width, r.Max.X-run, r.Max.Y), c)
 	s.FillRect(image.Rect(r.Min.X, r.Min.Y+run, r.Min.X+width, r.Max.Y-run), c)
 	s.FillRect(image.Rect(r.Max.X-width, r.Min.Y+run, r.Max.X, r.Max.Y-run), c)
-	half := float64(width) / 2
-	prad := float64(radius) - half
-	if prad < 0 {
-		prad = 0
-	}
-	k := prad * roundedSplitKappa
-	runf := float64(run)
 	corners := [4]struct {
 		cx, cy int
 		sx, sy int
@@ -147,24 +140,70 @@ func StrokeRoundedFrameParts(s Surface, r image.Rectangle, radius, width int, c 
 		{r.Min.X, r.Max.Y, 1, -1},
 	}
 	for _, cn := range corners {
-		fx := func(d float64) float32 { return float32(float64(cn.cx) + float64(cn.sx)*d) }
-		fy := func(d float64) float32 { return float32(float64(cn.cy) + float64(cn.sy)*d) }
-		var p Path
-		p.MoveTo(fx(half), fy(runf))
-		p.LineTo(fx(half), fy(half+prad))
-		if prad > 0 {
-			p.CubeTo(fx(half), fy(half+prad-k), fx(half+prad-k), fy(half), fx(half+prad), fy(half))
+		strokeFrameCorner(s, cn.cx, cn.cy, cn.sx, cn.sy, radius, width, run, c)
+	}
+	return true
+}
+
+// strokeFrameCorner strokes the frame's arc of the given radius inside the
+// run x run box at the corner point (cx, cy) reaching (sx, sy) into the
+// rectangle.
+func strokeFrameCorner(s Surface, cx, cy, sx, sy, radius, width, run int, c color.Color) {
+	half := float64(width) / 2
+	prad := max(0, float64(radius)-half)
+	k := prad * roundedSplitKappa
+	runf := float64(run)
+	fx := func(d float64) float32 { return float32(float64(cx) + float64(sx)*d) }
+	fy := func(d float64) float32 { return float32(float64(cy) + float64(sy)*d) }
+	var p Path
+	p.MoveTo(fx(half), fy(runf))
+	p.LineTo(fx(half), fy(half+prad))
+	if prad > 0 {
+		p.CubeTo(fx(half), fy(half+prad-k), fx(half+prad-k), fy(half), fx(half+prad), fy(half))
+	}
+	p.LineTo(fx(runf), fy(half))
+	// The path runs past the corner box on purpose: the stroke's round
+	// caps then fall outside the sub-surface's clip, so they never paint
+	// over the straight runs (which would double-blend a translucent
+	// colour). What stays inside the clip meets the runs edge to edge.
+	s.SubSurface(cornerBox(cx, cy, sx, sy, run, run)).Stroke(&p, float64(width), c)
+}
+
+// cornerBox is the w x h box at the corner point (cx, cy) reaching (sx, sy)
+// into the rectangle.
+func cornerBox(cx, cy, sx, sy, w, h int) image.Rectangle {
+	return image.Rect(cx, cy, cx+sx*w, cy+sy*h)
+}
+
+// strokeRoundedFrameCornerParts is StrokeRoundedFrameParts with per-corner
+// radii (top-left, top-right, bottom-right, bottom-left). A squared corner is
+// two plain rectangles, so it stays sharp. It declines (returns false, draws
+// nothing) when the corner boxes would overlap.
+func strokeRoundedFrameCornerParts(s Surface, r image.Rectangle, radii [4]int, width int, c color.Color) bool {
+	run := max(width, radii[0], radii[1], radii[2], radii[3]) + width
+	if 2*run > r.Dx() || 2*run > r.Dy() {
+		return false
+	}
+	s.FillRect(image.Rect(r.Min.X+run, r.Min.Y, r.Max.X-run, r.Min.Y+width), c)
+	s.FillRect(image.Rect(r.Min.X+run, r.Max.Y-width, r.Max.X-run, r.Max.Y), c)
+	s.FillRect(image.Rect(r.Min.X, r.Min.Y+run, r.Min.X+width, r.Max.Y-run), c)
+	s.FillRect(image.Rect(r.Max.X-width, r.Min.Y+run, r.Max.X, r.Max.Y-run), c)
+	corners := [4]struct {
+		cx, cy int
+		sx, sy int
+	}{
+		{r.Min.X, r.Min.Y, 1, 1},
+		{r.Max.X, r.Min.Y, -1, 1},
+		{r.Max.X, r.Max.Y, -1, -1},
+		{r.Min.X, r.Max.Y, 1, -1},
+	}
+	for i, cn := range corners {
+		if radii[i] > 0 {
+			strokeFrameCorner(s, cn.cx, cn.cy, cn.sx, cn.sy, radii[i], width, run, c)
+			continue
 		}
-		p.LineTo(fx(runf), fy(half))
-		// The path runs past the corner box on purpose: the stroke's round
-		// caps then fall outside the sub-surface's clip, so they never paint
-		// over the straight runs (which would double-blend a translucent
-		// colour). What stays inside the clip meets the runs edge to edge.
-		box := image.Rect(
-			min(cn.cx, cn.cx+cn.sx*run), min(cn.cy, cn.cy+cn.sy*run),
-			max(cn.cx, cn.cx+cn.sx*run), max(cn.cy, cn.cy+cn.sy*run),
-		)
-		s.SubSurface(box).Stroke(&p, float64(width), c)
+		s.FillRect(cornerBox(cn.cx, cn.cy, cn.sx, cn.sy, run, width), c)
+		s.FillRect(cornerBox(cn.cx, cn.cy+cn.sy*width, cn.sx, cn.sy, width, run-width), c)
 	}
 	return true
 }

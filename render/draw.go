@@ -149,8 +149,20 @@ func RenderBackgroundBorder(dst canvas.Surface, s *Style, r Rect) {
 		return
 	}
 
-	// Per-corner rounded path (mismatched radii or gradient). Border first as a
-	// full rounded fill, then the inner content over it.
+	if hasBorder && s.BackgroundGradient == nil && (s.BackgroundColor == nil || s.BackgroundColor.A < 0xff) {
+		// Mismatched radii with a see-through / translucent fill: the
+		// border-then-fill composition below would leave the border colour
+		// showing through the fill, so paint the fill and then only the ring.
+		if s.BackgroundColor != nil && s.BackgroundColor.A > 0 {
+			canvas.DrawRoundedFilledCornersAA(dst, ir(r), tl, tr, br, bl, *s.BackgroundColor)
+		}
+		canvas.DrawRoundedFrameCorners(dst, ir(r), tl, tr, br, bl, s.BorderWidth, *s.BorderColor)
+		return
+	}
+
+	// Per-corner rounded path (mismatched radii over an opaque fill, or a
+	// gradient). Border first as a full rounded fill, then the inner content
+	// over it.
 	if hasBorder {
 		canvas.DrawRoundedFilledCornersAA(dst, ir(r), tl, tr, br, bl, *s.BorderColor)
 	}
