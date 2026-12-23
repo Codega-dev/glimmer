@@ -658,7 +658,7 @@ func (t *TextInput) prevWordBoundary(from int) int {
 	for i > 0 && !isWordSep(runes[i-1]) {
 		i--
 	}
-	return i
+	return render.SnapGrapheme(runes, i)
 }
 
 // nextWordBoundary returns the rune index just past the word starting at
@@ -675,6 +675,11 @@ func (t *TextInput) nextWordBoundary(from int) int {
 	}
 	for i < len(runes) && isWordSep(runes[i]) {
 		i++
+	}
+	// A boundary inside a visible character moves forward past it, so the
+	// word step always makes progress and never ends inside a cluster.
+	if sn := render.SnapGrapheme(runes, i); sn < i {
+		i = render.NextGrapheme(runes, sn)
 	}
 	return i
 }

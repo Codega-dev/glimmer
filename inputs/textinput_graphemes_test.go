@@ -468,3 +468,30 @@ func TestTextInputGraphemeSetSelectionSnaps(t *testing.T) {
 		t.Errorf("SetSelection out of range: [%d,%d), want [0,%d)", a, b, len([]rune(text)))
 	}
 }
+
+// TestTextInputGraphemeWordDeleteAndJump pins that the word keys never end
+// inside a character: a separator followed by a combining mark is one
+// character, so Ctrl+Delete and Ctrl+Right clear or pass all of it.
+func TestTextInputGraphemeWordDeleteAndJump(t *testing.T) {
+	const text = "x !\u0301abc" // "!́" (2..4) is one cluster
+	ti := newGraphemeField("ti", text)
+	ti.SetSelection(2, 2)
+	pressKey(ti, core.KeyDelete, core.ModCtrl)
+	if got := ti.Text(); got != "x abc" {
+		t.Errorf("Ctrl+Delete text = %q, want %q", got, "x abc")
+	}
+	caretOnBoundary(t, ti, "Ctrl+Delete")
+
+	ti = newGraphemeField("ti", text)
+	ti.SetSelection(2, 2)
+	pressKey(ti, core.KeyArrowRight, core.ModCtrl)
+	caretOnBoundary(t, ti, "Ctrl+Right")
+	if ti.caretPos != 4 {
+		t.Errorf("Ctrl+Right caret = %d, want 4", ti.caretPos)
+	}
+
+	ti = newGraphemeField("ti", "ab"+acced+"!")
+	ti.SetSelection(5, 5)
+	pressKey(ti, core.KeyBackspace, core.ModCtrl)
+	caretOnBoundary(t, ti, "Ctrl+Backspace")
+}
