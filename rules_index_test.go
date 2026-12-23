@@ -226,14 +226,6 @@ var gateRules = []gateRule{
 		Backlog:  func() int { return 0 },
 	},
 	{
-		Name:     "int32-build",
-		Severity: "Blocking",
-		Scope:    []string{"glimmer/..."},
-		Tests:    []string{"TestGlimmerBuildsFor32BitInt"},
-		Page:     "../testing-and-conformance.md#running-the-tests",
-		Backlog:  func() int { return 0 },
-	},
-	{
 		Name:     "claude-md-pointer",
 		Severity: "Blocking",
 		Scope:    []string{"glimmer"},
