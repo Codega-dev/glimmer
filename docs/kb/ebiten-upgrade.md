@@ -384,15 +384,20 @@ upstream change, and no cause is an upstream bug, a glimmer bug or a garnish
 bug: the one real upstream bug found (StrokeCircle, Cause 6) is already fixed
 on MAIN, and the filter change (Cause 2) is upstream's intended shader change,
 with `7846f326` and `4dcb479b` being upstream's later fixes of that same shader.
+
+no glimmer fixes were needed
+
 garnish was not built here (it is not in this plan's checkout), so its move is
 judged only from the API surface it shares with glimmer: every Ebiten symbol
 glimmer maps in `mainwindow/input.go` is unchanged at TARGET.
 
-**What blocks it:** nothing for correctness. One glimmer-side issue is left
-open and is not a blocker for the Ebiten move: glimmer's CPU measurement no
-longer matches Ebiten's text advance (Cause 1/4: 110 vs 113 at 14 px), and
-`gpu/text.go` says the two engines must match to the pixel. It should be
-re-aligned before goldens are re-recorded, since that is where most of the 602
+**What blocks it:** nothing for correctness, and no glimmer fixes were
+needed: every difference the table lists is an intended upstream change, not a
+glimmer bug. One open glimmer-side issue remains and is not a blocker for the
+Ebiten move: glimmer's CPU measurement no longer matches Ebiten's text
+advance (Cause 1/4: 110 vs 113 at 14 px — the dependency bump both engines
+share), and `gpu/text.go` says the two engines must match to the pixel. It
+should be re-aligned before goldens are re-recorded, since that is where most of the 602
 differing scenes come from; otherwise every golden and screenshot will move
 once, on purpose. Moving to MAIN rather than TARGET is preferable: it fixes the
 upstream bugs, drops `text/template`, and cuts texture memory by 70 MiB and the
