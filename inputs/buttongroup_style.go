@@ -95,6 +95,7 @@ func (bg *ButtonGroup) applySwitchSegment(btn *Button) {
 // chrome from the override, not the group's Variant.
 func (bg *ButtonGroup) rebuildConnectedStyles() {
 	bg.stylesStale = false
+	bg.styledGapped = bg.Gap != 0
 	// Corner positions follow the user-visible sequence, not the raw
 	// buttons slice: a lone visible button keeps full rounding even when
 	// siblings exist but are hidden (a trailing action bar showing only
@@ -241,9 +242,10 @@ func (bg *ButtonGroup) rebuildConnectedStyles() {
 	bg.refreshOverflowTone()
 }
 
-// flushStyles restyles the members when a theme change left them stale.
+// flushStyles restyles the members when a theme change left them stale, or
+// when Gap was assigned after they were styled.
 func (bg *ButtonGroup) flushStyles() {
-	if bg.stylesStale {
+	if bg.stylesStale || bg.styledGapped != (bg.Gap != 0) {
 		bg.rebuildConnectedStyles()
 	}
 }

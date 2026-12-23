@@ -237,6 +237,11 @@ type ButtonGroup struct {
 	// first.
 	stylesStale bool
 
+	// styledGapped is whether Gap was non-zero when rebuildConnectedStyles
+	// last ran. Gap is a plain field that decides whether members join into
+	// one strip, so flushStyles rebuilds when the two disagree.
+	styledGapped bool
+
 	// actionPub broadcasts a ButtonActionEvent every time an action entry
 	// (see AddActionButton) fires — including when the entry fires from
 	// the overflow menu. It is the wireable counterpart to the per-entry

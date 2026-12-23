@@ -333,9 +333,13 @@ func (p *Path) RoundedRectCorners(r image.Rectangle, rTL, rTR, rBR, rBL int) {
 		}
 		return float64(v)
 	}
-	tl, tr, br, bl := clamp(rTL), clamp(rTR), clamp(rBR), clamp(rBL)
-	x0, y0 := float64(r.Min.X), float64(r.Min.Y)
-	x1, y1 := float64(r.Max.X), float64(r.Max.Y)
+	p.roundedRectCornersF(float64(r.Min.X), float64(r.Min.Y), float64(r.Max.X), float64(r.Max.Y),
+		clamp(rTL), clamp(rTR), clamp(rBR), clamp(rBL))
+}
+
+// roundedRectCornersF is RoundedRectCorners on float edges with radii the
+// caller has already clamped.
+func (p *Path) roundedRectCornersF(x0, y0, x1, y1, tl, tr, br, bl float64) {
 	const halfPi = math.Pi / 2
 	p.MoveTo(float32(x0+tl), float32(y0))
 	p.LineTo(float32(x1-tr), float32(y0))

@@ -106,6 +106,28 @@ func DrawRoundedFilledCornersAA(s Surface, r image.Rectangle, rTL, rTR, rBR, rBL
 	s.Fill(&p, c)
 }
 
+// DrawRoundedFrameCorners is DrawRoundedFrame with independent per-corner
+// radii (a zero radius squares that corner). It paints only the ring, so what
+// lies under the middle of r stays visible.
+func DrawRoundedFrameCorners(s Surface, r image.Rectangle, rTL, rTR, rBR, rBL, width int, c color.Color) {
+	if r.Dx() <= 0 || r.Dy() <= 0 || width <= 0 {
+		return
+	}
+	radii := [4]int{rTL, rTR, rBR, rBL}
+	if strokeRoundedFrameCornerParts(s, r, radii, width, c) {
+		return
+	}
+	// Too small to split into parts: one closed stroke along the centreline.
+	half := float64(width) / 2
+	limit := float64(min(r.Dx(), r.Dy())) / 2
+	inset := func(v int) float64 { return max(0, min(float64(v), limit)-half) }
+	var p Path
+	p.roundedRectCornersF(float64(r.Min.X)+half, float64(r.Min.Y)+half,
+		float64(r.Max.X)-half, float64(r.Max.Y)-half,
+		inset(rTL), inset(rTR), inset(rBR), inset(rBL))
+	s.Stroke(&p, float64(width), c)
+}
+
 // DrawFilledCircle fills an anti-aliased disc of the given radius centred at
 // (cx, cy).
 func DrawFilledCircle(s Surface, cx, cy, radius float64, c color.Color) {
