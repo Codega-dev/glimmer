@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/internal/typesetting"
 	"github.com/ricochet2200/glimmer/layout"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
@@ -85,10 +86,13 @@ func TestChipAndGroupedButtonsUnchanged(t *testing.T) {
 	if got, want := g.Bounds(), (render.Rect{X: 0, Y: 32, W: 600, H: 40}); got != want {
 		t.Errorf("group bounds = %+v, want %+v", got, want)
 	}
-	if got, want := g.Button(0).Bounds(), (render.Rect{X: 0, Y: 32, W: 46, H: 40}); got != want {
+	// "One" and "Two" set 46 px wide at go-text/typesetting v0.3.0 and 47 at
+	// v0.3.5 (internal/typesetting).
+	mw := typesetting.Pick(map[string]int{"v0.3.0": 46, "v0.3.5": 47})
+	if got, want := g.Button(0).Bounds(), (render.Rect{X: 0, Y: 32, W: mw, H: 40}); got != want {
 		t.Errorf("member 0 bounds = %+v, want %+v", got, want)
 	}
-	if got, want := g.Button(1).Bounds(), (render.Rect{X: 46, Y: 32, W: 46, H: 40}); got != want {
+	if got, want := g.Button(1).Bounds(), (render.Rect{X: mw, Y: 32, W: mw, H: 40}); got != want {
 		t.Errorf("member 1 bounds = %+v, want %+v", got, want)
 	}
 }

@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/ricochet2200/glimmer/canvas"
+	"github.com/ricochet2200/glimmer/internal/typesetting"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
 )
@@ -78,7 +79,14 @@ func TestGanttWholeDayChartsKeepTheirGeometry(t *testing.T) {
 			hdr.Image().SetRGBA(x, y, img.RGBAAt(600+x, y))
 		}
 	}
-	if got, want := ganttPixelHash(hdr), "d5abd666176b5641d63beda9e34d947eacd9116c9c05777386bd2744956a4d69"; got != want {
+	// The header text is drawn by go-text/typesetting, so the strip's pixels are
+	// one exact digest per release (internal/typesetting). v0.3.0's is the one
+	// recorded at the base commit.
+	want := typesetting.Pick(map[string]string{
+		"v0.3.0": "d5abd666176b5641d63beda9e34d947eacd9116c9c05777386bd2744956a4d69",
+		"v0.3.5": "f1328fe7745e7f2543deb87b8c2e9f6d389be5b7696c17487e76761c39ad05a9",
+	})
+	if got := ganttPixelHash(hdr); got != want {
 		t.Errorf("header strip digest = %s, want %s", got, want)
 	}
 }

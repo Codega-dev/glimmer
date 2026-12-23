@@ -25,6 +25,7 @@ import (
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/dispatch"
 	"github.com/ricochet2200/glimmer/inputs"
+	"github.com/ricochet2200/glimmer/internal/typesetting"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
 	"github.com/ricochet2200/glimmer/themes"
@@ -1058,6 +1059,19 @@ var plainTooltipBaseSHA256 = map[string]string{
 	"dark":  "5c9d27aac52db4c48b48ec96b95a7024301700cabd1b998c9914cda13e04fbfc",
 }
 
+// plainTooltipSHA256 is one digest per go-text/typesetting release
+// (internal/typesetting): the tooltip's text is drawn by it, so v0.3.5 sets the
+// same words at other advances and the pixels differ from the base's, which is
+// v0.3.0's. The v0.3.5 digests are the probe's output with the corner and
+// colours as at the base; only the text moved.
+var plainTooltipSHA256 = map[string]map[string]string{
+	"v0.3.0": plainTooltipBaseSHA256,
+	"v0.3.5": {
+		"light": "a378e8f5783c1c846d3fe1f99baadfaddc51ff8a4bf60eb7f924575c1ddf93c6",
+		"dark":  "754ef95d962fbe9507a0851cb6fc47fce10ca94cfaad66e44eb417d9986051bb",
+	},
+}
+
 func TestFieldRadiusRetired(t *testing.T) {
 	for _, th := range []struct {
 		name string
@@ -1082,7 +1096,7 @@ func TestFieldRadiusRetired(t *testing.T) {
 			if !ink {
 				t.Fatalf("plain tooltip painted no ink")
 			}
-			if got, want := fmt.Sprintf("%x", sha256.Sum256(img.Pix)), plainTooltipBaseSHA256[th.name]; got != want {
+			if got, want := fmt.Sprintf("%x", sha256.Sum256(img.Pix)), typesetting.Pick(plainTooltipSHA256)[th.name]; got != want {
 				t.Errorf("plain tooltip render sha256 = %s, want the base's %s (the tooltip repainted)", got, want)
 			}
 		})

@@ -8,6 +8,7 @@ import (
 	"github.com/ricochet2200/glimmer/canvas"
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/inputs"
+	"github.com/ricochet2200/glimmer/internal/typesetting"
 	"github.com/ricochet2200/glimmer/layout"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/testutil"
@@ -69,7 +70,15 @@ func TestDrawOverlay_Goldens(t *testing.T) {
 				surf := canvas.NewCPUSurface(ovW, ovH)
 				surf.FillRect(image.Rect(0, 0, ovW, ovH), theme.Active().Tokens.SurfaceDim)
 				d.Draw(surf)
-				testutil.AssertGoldenPNG(t, surf.Image(), "testdata/drawoverlay_"+vname+"_"+cname+".png")
+				// The tree carries text, so its picture is one golden per
+				// go-text/typesetting release: the unsuffixed file is the BASE
+				// golden (v0.3.0) and is kept as it was; "_ts035" is what
+				// v0.3.5 draws (internal/typesetting, docs/kb/ebiten-upgrade.md).
+				golden := "testdata/drawoverlay_" + vname + "_" + cname
+				if cname == "tree" {
+					golden += typesetting.Pick(map[string]string{"v0.3.0": "", "v0.3.5": "_ts035"})
+				}
+				testutil.AssertGoldenPNG(t, surf.Image(), golden+".png")
 			})
 		}
 	}
