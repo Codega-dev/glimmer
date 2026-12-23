@@ -57,6 +57,17 @@ func ganttPicture(f *ganttFigure, sz render.Size) *image.RGBA {
 	return paint(f.Draw, max(sz.W, 1), max(sz.H, 1))
 }
 
+// ganttPictureSize is the surface a corpus chart is painted on: its own size at
+// the wide room, or, under -short, no wider than a narrow one. What is checked
+// of the picture is that it draws, and a narrow room draws the same rows at a
+// smaller scale for a fraction of the cost.
+func ganttPictureSize(sz render.Size) render.Size {
+	if testing.Short() && sz.W > 240 {
+		return render.Size{W: 240, H: sz.H}
+	}
+	return sz
+}
+
 func ganttHash(img *image.RGBA) [32]byte { return sha256.Sum256(img.Pix) }
 
 // rowTitles lists the rows of the figure in order, indented by depth.
@@ -622,7 +633,7 @@ func TestGantt_Corpora(t *testing.T) {
 					t.Errorf("%s at %d: measured %+v", name, maxW, sz)
 					continue
 				}
-				ganttPicture(f, sz)
+				ganttPicture(f, ganttPictureSize(sz))
 				sum := f.TextSummary()
 				if !strings.HasPrefix(sum, Summary(d)) {
 					t.Errorf("%s: text %q does not begin with the summary", name, sum)
