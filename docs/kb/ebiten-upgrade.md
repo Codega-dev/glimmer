@@ -1,270 +1,401 @@
-# Ebiten upgrade: 2.9.9 → 2.10.7 → 2.11.0-alpha (and main)
+# Ebiten upgrade: BASE, ALPHA and TARGET
 
-This page is the comparison of glimmer on two Ebiten versions, so that a move
-is a decision with evidence instead of a hope. It was produced by
-`cmd/ebiten-compare` and `cmd/gpu-parity -dump`, which exist for exactly this
-(see [Testing & conformance](testing-and-conformance.md#dumping-the-gpus-pictures--dump-and-ebiten-compare)).
+This page compares glimmer on three Ebiten builds, so that a move is a decision
+with evidence. Every number on it comes from the runs and commands shown on it,
+made on 2026-12-23 against the committed tree of this branch. The pictures
+come from `cmd/ebiten-compare` and `cmd/gpu-parity -dump` (see
+[Testing & conformance](testing-and-conformance.md#dumping-the-gpus-pictures--dump-and-ebiten-compare)).
 
 ## The three versions and the command
 
-| Role | Module | Notes |
-|---|---|---|
-| BASE | `github.com/hajimehoshi/ebiten/v2@v2.9.9` | what `go.mod` requires today (tag `f65118d0`, 2026-03-03) |
-| ALPHA | `github.com/hajimehoshi/ebiten/v2@v2.10.7` | latest 2.10 release (tag `a6099c92`, 2026-12-05, on the `2.10` branch) |
-| TARGET | `github.com/hajimehoshi/ebiten/v2@v2.11.0-alpha` | latest v2.11 pre-release (tag `13dafaed`, 2026-09-05) |
-| MAIN | `github.com/hajimehoshi/ebiten/v2@v2.11.0-alpha.0.20261223170817-ec712765df19` | `main` at `ec712765`, 2026-12-23: 757 commits past TARGET |
+| Role | Module | Version | What it is |
+|---|---|---|---|
+| BASE | `github.com/ricochet2200/ebiten/v2` | `v2.0.0-20260710120053-5d4f53d7c199` | upstream v2.9.9 (`f65118d0`) plus one commit by the owner, `internal/builtinshader: build shader source without text/template`; what garnish ships |
+| ALPHA | `github.com/hajimehoshi/ebiten/v2` | `v2.11.0-alpha` | upstream tag `13dafaed`, 2026-09-05 |
+| TARGET | `github.com/ricochet2200/ebiten/v2` | `v2.0.0-20261223125316-4224c42db4ac` | upstream `main` of 2026-12-23 plus the owner's two commits of hajimehoshi/ebiten PR 4135 |
 
-TARGET is the plan's target; MAIN is added because it is what a consumer would
-get by moving to `main`, and because several fixes the plan names (259cc9b2,
-7846f326, 4dcb479b) landed *after* the TARGET tag. v2.9.9 → MAIN is 1655
-commits, which is the "about 1650" in the plan.
+Upstream `main` is mentioned only as the commit TARGET was built on
+(`458408d0bdcd`, `internal/glfw: clarify X11 pointer representations and
+ownership (#4141)`, 2026-12-22). It is not a compared version. glimmer's own
+`go.mod` requires `github.com/hajimehoshi/ebiten/v2 v2.9.9`; that is compared
+with BASE below, not as a fourth version.
 
-The command that produced the numbers (one window at a time; it needs a
-display, `DISPLAY=:0` on WSL):
+The command (it opens a window, one at a time; `DISPLAY=:0` on WSL; the module
+cache under `/home/rick/go/pkg/mod` was writable, so no copy was needed):
 
 ```
 go run ./cmd/ebiten-compare -out DIR \
-  github.com/hajimehoshi/ebiten/v2@v2.9.9 \
-  github.com/hajimehoshi/ebiten/v2@v2.10.7 \
-  github.com/hajimehoshi/ebiten/v2@v2.11.0-alpha
+  github.com/ricochet2200/ebiten/v2@v2.0.0-20260710120053-5d4f53d7c199 \
+  github.com/hajimehoshi/ebiten/v2@v2.11.0-alpha \
+  github.com/ricochet2200/ebiten/v2@v2.0.0-20261223125316-4224c42db4ac
 ```
 
-and, for MAIN, the same command with the pseudo-version as the third target.
-The module cache here is read-only, so the runs used a writable copy
-(`GOMODCACHE` set to a copy of `go/pkg/mod/cache/download`); nothing else was
-changed. Giving one version twice gives an empty report (`no difference across
-2 version(s)`), which is the control that the differences below are real.
+The tool replaces `github.com/hajimehoshi/ebiten/v2` (the path glimmer's
+`go.mod` requires) with each version, in a temporary copy of `go.mod`. The
+dump prints `ebiten v2.9.9` for all three, because a replaced module reports
+the version `go.mod` requires; the real one is the `ebiten.replace` metric
+below.
+
+**The control.** The same command with BASE given twice:
+
+```
+go run ./cmd/ebiten-compare -out DIR <BASE> <BASE>
+...
+no scene differs (688 scenes, gpu and cpu)
+metrics.json: identical
+ebiten-compare: no difference across 2 version(s); report DIR/report.md
+```
+
+**glimmer's own go.mod against BASE.** The same command with BASE and
+`github.com/hajimehoshi/ebiten/v2@v2.9.9`:
+
+```
+no scene differs (688 scenes, gpu and cpu)
+metrics ebiten.replace: v2.0.0-20260710120053-5d4f53d7c199 -> v2.9.9
+```
+
+glimmer's own Ebiten (upstream 2.9.9) and BASE draw the same, scene for scene
+and on both backends; the one-commit difference between them is the
+`text/template` removal, which changes no pixel.
 
 ## The counts
 
-688 scenes are dumped, on both backends. A scene counts as differing when at
-least one of its two backends differs from BASE.
+688 scenes are dumped, on both backends. The tool reports each version against
+the first only, so the BASE columns are from the three-version run; a scene
+counts as differing when one of its backends differs from BASE.
 
-| Version | GPU scenes | CPU scenes | Scenes differing | GPU only | CPU only |
+| Version against BASE | GPU scenes | CPU scenes | Total scenes differing | GPU only | CPU only |
 |---|---|---|---|---|---|
-| ALPHA (v2.10.7) | 602 | 602 | 603 | 1 (`chart-flow-general-dense`) | 1 (`container-plain`) |
-| TARGET (v2.11.0-alpha) | 601 | 602 | 602 | 0 | 1 (`container-plain`) |
-| MAIN (2026-12-23) | 675 | 602 | 676 | 74 | 1 (`container-plain`) |
+| ALPHA | 601 | 602 | 602 | 0 | 1 (`container-plain`) |
+| TARGET | 675 | 602 | 676 | 74 | 1 (`container-plain`) |
 
-- 602 of 688 scenes differ at TARGET. The 86 that do not are the scenes whose
-  pixels are shapes or solid fills with no text and no scaled image (see
-  below: at MAIN, `parity-concave`, `parity-large-rounded`, `parity-primitives`,
-  spacer and skeleton scenes join the differing set, so shape scenes are not
-  all stable).
-- ALPHA and TARGET differ from each other by one GPU scene
-  (`chart-flow-general-dense` differs on ALPHA only, 143 px: it is a
-  chart with animation, so its dump is not stable frame to frame) and by
-  counts on 77 of the 601 common GPU scenes: in 74 of them ALPHA differs by
-  more (up to 129 px) and in 3 by less (up to 13). 524 are identical. These
-  are sub-pixel shifts, not new features: no scene appears or disappears.
-- `metrics.json` at TARGET: `textureMemory.bytes` 786267136 → 787792896
-  (+1525760 B, +1.46 MiB; 749.8 → 751.3 MiB as the dump prints it) and 28
-  advance fields of 14 text styles: every `advance.latin` and `advance.accent`
-  grew (`Body.latin` 94 → 97, `Display Large.latin` 416 → 429,
-  `Caption.accent` 58 → 59, …). `cjk`, `emoji`, `tab`, line height and ascent
-  did not change. ALPHA reports the same 28 advances and the same texture
-  number. MAIN reports the same 28 advances but `textureMemory.bytes`
-  716489728 (−69.8 MiB against BASE).
+The tool does not report ALPHA against TARGET, so that comes from a separate
+run, `go run ./cmd/ebiten-compare -out DIR <ALPHA> <TARGET>`: 658 GPU scenes
+differ (largest 3482 px, worst channel delta 74), no CPU scene differs, and the
+metrics differ in `textureMemory.bytes` only (787792896 → 716489728). Of the
+658, 74 are the GPU-only scenes above and 584 are among the 601 that differ on
+both backends against BASE.
 
-## Grouping: what actually differs
+Metrics against BASE (`metrics.json`): ALPHA and TARGET report the same 28
+advance fields, every one larger: `textStyles[Body].advance.latin` 94 → 97,
+`[Display Large].latin` 416 → 429, `[Caption].accent` 58 → 59,
+`[Overline].latin` 89 → 91; the CJK, emoji and tab advances, the line heights
+and the ascents did not move. `textureMemory.bytes` is 786267136 at BASE,
+787792896 at ALPHA (+1.46 MiB) and 716489728 at TARGET (−66.5 MiB).
 
-Because the same scenes differ on the CPU backend, and the CPU backend does
-not touch Ebiten's drawing, the biggest group is not Ebiten's GPU at all: it is
-the text measurement Ebiten drags in.
+Of the 601 scenes that differ on both backends, the GPU and CPU pixel counts
+are close (median ratio 0.99); no ALPHA scene differs on the GPU by more than
+1.5 × its CPU count plus 50 px. The CPU pixel counts are the same at ALPHA and
+at TARGET in all 602 scenes. The CPU backend draws with glimmer's own
+rasterizer and go-text, never with Ebiten's drawing, so that group is text.
 
-### Cause 1: go-text/typesetting moved from v0.3.0 to v0.3.5 (TARGET/ALPHA module graph)
+## What differs, by cause
 
-Ebiten v2.10 and later require `github.com/go-text/typesetting v0.3.5` (BASE
-resolved v0.3.0). glimmer shapes with go-text on the CPU backend, and
-`go list -m all` in this checkout's go.mod copy with the Ebiten replace shows
-v0.3.5 in the graph, so the CPU pixels move too. The measured effect on the
-advance of `Hamburgefonstiv` at 14 px: 110 (BASE) → 113 (v0.3.5), and Ebiten's
-own text/v2 face moves the same way (110.125 → 113.094, see Cause 4: both
-engines shape with go-text, so this is one change seen twice, not two). Upstream
-commit that brought it:
-`text/v2: update go-text/typesetting and use ShapeNoExtents to calculate
-advance` (`54103ad0`, 2026-05-06) plus the later go-text bumps
-(`a8b362d3`, `4f474b00`, `a0974baf`, 2026-07-11…2026-09-05).
-**Verdict: intended upstream change** (a dependency bump; the advance really is
-the font's, and Ebiten's own measurement moved with it by the same amount:
-110.125 → 113.094, Cause 4).
+Each cause has the upstream commits that bring it, found by listing every commit
+between the two tags (`GET /repos/hajimehoshi/ebiten/compare/f65118d0bf2d...13dafaed36a4`,
+898 commits, and `13dafaed36a4...458408d0bdcd`, 754 commits) and reading the
+subjects, then confirmed by a probe where one is named. Where no probe isolates
+a commit it says so: the commits are candidates, not bisected.
 
-This is why glimmer's CPU pictures and its GPU pictures both differ: on the
-GPU path glimmer draws with Ebiten's text/v2, but it *measures* with the
-go-text face (`canvas.CPUFace`, see `render.MeasureRichText`), so a wider
-measurement re-lays-out every text-bearing scene and the GPU picture moves with
-it. Checked: `go test -short ./canvas ./render` passes on both versions, and
-`gpu/text.go` documents that the two engines are meant to match to the pixel.
-They no longer do for Latin (110 vs 113): a glimmer goal, not an Ebiten bug.
+### Cause 1: go-text/typesetting v0.3.0 → v0.3.5 (text advances; 601 scenes on both backends, `container-plain` on the CPU)
 
-### Cause 2: the built-in linear filter changed (all GPU scenes with scaled or rotated images)
+`go list -m all` in the BASE copy says `github.com/go-text/typesetting v0.3.0`;
+in the ALPHA and TARGET copies, `v0.3.5`. glimmer shapes and measures with
+go-text on the CPU and Ebiten's text/v2 draws with it on the GPU, so every
+text-bearing scene moves on both. The advance of `Hamburgefonstiv` at the Body
+size is 94 px at v0.3.0 and 97 px at v0.3.5 (the metrics above). Upstream
+commits: the bumps `afd74c61` (v0.3.2), `5129818c` (v0.3.3), `7398e080`
+(v0.3.4), `a8b362d3`, `4f474b00` and `a0974baf` (v0.3.5, 2026-09-04); which
+bump moved the advances was not bisected. `container-plain` differs on the CPU
+only: the word "Plain" changes by one glyph position there and rounds to the
+same pixels on the GPU.
+**Verdict: intended upstream change** (a dependency bump through Ebiten's
+`go.mod`). Its consequences in glimmer are the tests and the one layout bug in
+"What changed in glimmer" below.
 
-Between v2.9.9 and v2.11.0-alpha the built-in linear/pixelated filter shaders
-were regenerated: `p0 := srcPos - 1/2.0; p1 := srcPos + 1/2.0; rate :=
-fract(p1)` became `inversedScale := vec2(abs(dfdx(srcPos.x)),
-abs(dfdy(srcPos.y)))` with `p0 := srcPos - inversedScale/2.0; p1 :=
-srcPos + inversedScale/2.0; rate := clamp(fract(p1)/inversedScale, 0, 1)`
-(BASE's `imageSrc0UnsafeAt(srcPos)` single fetch also became a four-tap
-mix). Upstream commit: `internal/colormshader: extract ColorM shader logic
-from builtinshader` (`708b3d4c`, 2026-03-14) and its follow-ups `b1101bb9`
-(revert) and `b78d867e`, which moved the filter code; the texel-unit change
-`2b809fcc` (2026-06-28) and `3ba8e96a` (2026-08-22, floor at texel fetches)
-share the same shader. A standalone probe (`DrawImage` of a 4×4 checker with
-scale 1.5 and 2.5, each filter) hashes differently on BASE and TARGET for
-every linear and every pixelated scaled case; the rotated-90° linear case is
-the visible one. Upstream has since changed this shader twice more, on
-purpose: `7846f326` (#4018, rotated pixelated) and `4dcb479b` (#4084, texel
-rounding), both *after* TARGET, and MAIN's hashes differ from TARGET's for
-rotated cases.
-**Verdict: intended upstream change** (the shader is upstream's, and both
-later commits are upstream fixes of this same shader, not glimmer's).
+### Cause 2: scaled images with the linear filter (BASE → ALPHA, and again at TARGET)
 
-### Cause 3: the atlas and the source-region path changed (GPU only)
+The probe below draws a 4×4 checker at scale 1.5 and 2.5 with `FilterLinear`:
+the hashes differ between BASE and ALPHA at both scales, and between ALPHA and
+TARGET at 2.5 (not at 1.5). No glimmer scene shows it on its own: at ALPHA no
+scene's GPU difference exceeds its CPU difference, so the effect is under the
+text effect. Candidates in BASE…ALPHA: `708b3d4c`/`b78d867e` (ColorM shader
+extracted from builtinshader), `2b809fcc` and `13edcd21` (texel unit → pixel
+unit), `3ba8e96a` (floor positions at texel fetches), `c22ac2f9`/`26a90f88`
+(atlas packing); in ALPHA…TARGET: `4dcb479b` (texel rounding in linear and
+pixelated filtering, #4084) and `7846f326` (rotated pixelated, #4018). Not
+bisected.
+**Verdict: intended upstream change.**
 
-At ALPHA one scene differs only on the GPU side (`chart-flow-general-dense`,
-143 px, a chart with animation, so its dump is not stable frame to frame) and
-one only on the CPU side (`container-plain`); the other 601 common scenes
-differ on both backends. On 77 of those 601 the counts differ between ALPHA and
-TARGET without any scene changing side: in 74 ALPHA differs by more (up to
-129 px) and in 3 by less (up to 13), and 524 are identical. At TARGET no scene
-differs GPU-only; the 74 GPU-only scenes appear at MAIN, and they are Cause 6,
-not this one. So this group is the small sub-pixel shift on ALPHA's GPU path,
-absorbed at TARGET. Upstream commits in the BASE…TARGET range that
-touch this: `c22ac2f9 internal/atlas: pack images up to the edges of a page`
-and `26a90f88 internal/atlas: allow a regular image of the maximum size`
-(2026-08-22), `ff3508ba internal/atlas: bug fix: a data race in Deallocate`,
-and `3ba8e96a` (floor at texel fetches: content at the left/top edge of a
-texture now fades instead of sampling a neighbour).
-**Verdict: intended upstream change** for the atlas packing; the share of
-each scene is not attributed pixel by pixel (the difference images show
-changes spread over the drawing, not one border), so the cause is named as a
-group and not proven per pixel.
+### Cause 3: anti-aliased vector edges (ALPHA → TARGET; 658 GPU scenes, 74 of them GPU-only)
 
-### Cause 4: text advance in Ebiten's own text/v2 (GPU text scenes)
+The probe's anti-aliased fill and strokes (`FillPath`, `StrokePath` with a
+round join and cap, miter join) have the same hash at BASE and ALPHA and a new
+one at TARGET, with the same number of lit pixels: the coverage values at the
+edges moved, the footprint did not. The 74 scenes that differ on the GPU only
+are the shape scenes (avatars, badges, FABs, colour wheel, analog clock, number
+inputs, skeletons, spacers; 1 to 1231 px, worst delta 60). Candidates in
+ALPHA…TARGET: `5fab09c3` and `82257451` (snap stencil vertices to the 1/16
+pixel grid, 2026-10-05), `cfdbf6dd` (render a round line join as an arc),
+`40e2e341` (account for rounded antialiasing widths), `ec4fb6e7` (keep small
+circles non-degenerate). Not bisected.
+**Verdict: intended upstream change.**
 
-Ebiten's `Advance` went through `ShapeNoExtents` (`54103ad0`) and later a
-bidi-aware, chunked `advanceAt` (`7875dbd5`, `66068847`, `95e2e816`,
-`aa5fda04`, `435e16c4`). Measured with a probe that calls `text.Advance` on a
-`GoTextFace{Source: bundled Geist, Size: 14}`: BASE 110.125 → TARGET 113.094
-for `Hamburgefonstiv`; unchanged for CJK (67.25), emoji (8.406) and tab
-(24.453). This is the same move as Cause 1 (glimmer's go-text face: 110 → 113):
-Ebiten's text/v2 also shapes with go-text, so both engines' advances grew
-together and neither attribution stands alone.
-**Verdict: intended upstream change** (documented in the commit messages as
-making advance match the shaped output).
+### Cause 4: `vector.StrokeCircle` with a thick non-AA stroke (BASE and ALPHA only)
 
-### Cause 5: color emoji and SVG glyph support (TARGET only)
+Fixed between ALPHA and TARGET by `19df8ba0` (#3678, 2026-09-06). See the draft:
+BASE and ALPHA are affected, TARGET is not. glimmer does not call
+`StrokeCircle`.
+**Verdict: upstream bug, fixed in TARGET** (not a TARGET bug).
 
-`0012728c text/v2: support color emoji glyphs`, `f56c2f93` (do not tint color
-glyphs), `0ae736fc` (oksvg fork) are in the range. The dump's `emoji` metric
-did not move, so this is not visible in the numbers; it is listed because it
-is a text/v2 change glimmer's fallback emoji drawing could meet.
-**Verdict: intended upstream change** (no difference measured).
+### Cause 5: texture memory
 
-### Cause 6: MAIN-only GPU scenes: post-TARGET bug fixes
+`textureMemory.bytes` 786267136 (BASE), 787792896 (ALPHA), 716489728 (TARGET).
+The ALPHA rise tracks the wider text; the TARGET fall is not attributed to one
+commit (candidates in ALPHA…TARGET: `1c757806` release unused vector atlas
+images when shrinking, `a7b272f3` and `a27f35bf` resource-cache aging by ticks,
+`82d0f3d2` budget SVG glyph images by bytes; not bisected).
+**Verdict: intended upstream change** (TARGET uses less).
 
-74 GPU scenes start differing on MAIN. Upstream commits after TARGET that
-touch drawing: `19df8ba0 vector: bug fix: StrokeCircle non-AA overfilled a
-disk when the width is thick (#3678)` (2026-09-07), `59ac369a vector: bug fix:
-AddStroke into a path ending in MoveTo` (2026-09-21), `7846f326` and
-`4dcb479b` (filtering), `beaf4110 text/v2: round negative glyph origins down`
-(2026-11-11), `259cc9b2 ebiten: draw the default final screen in one pass`
-(2026-11-10).
-**Verdict: intended upstream change** for the vector/filter fixes; none of
-the 74 is a glimmer bug (the CPU counts did not change, and the scenes are
-shape/icon scenes).
-The StrokeCircle bug is real and reproducible on TARGET (see the draft
-below): `vector.StrokeCircle(dst, 32, 32, r=10, width=15, non-AA)` fills the
-centre, while the AA path draws a ring. It is fixed on MAIN.
+No scene was found whose difference is a glimmer bug in what it draws; the one
+layout bug the new text exposed is in "What changed in glimmer". No garnish
+bug was looked for: garnish was not built.
 
-### Cause 7: texture memory
+The probe (`DISPLAY=:0`, one module per version with the replace above; the
+`strokecircle` program of the draft was run the same way). It imports only the
+standard library and Ebiten:
 
-`textureMemory.bytes` 786267136 (BASE) → 787792896 (TARGET, +1.46 MiB) →
-716489728 (MAIN, −69.8 MiB). The TARGET increase tracks the wider text
-(atlas entries grow); the MAIN drop is the atlas/glyph-cache work after
-TARGET (`f32ffa21 text/v2: bug fix: unbounded growth of the glyph image
-caches`, atlas packing). **Verdict: intended upstream change** (MAIN is
-better; TARGET slightly worse).
+```go
+package main
 
-## The pictures: which side is right
+import (
+	"fmt"
+	"hash/fnv"
+	"image/color"
 
-For each differing scene the report writes baseline | candidate | difference.
-Both sides were compared with the CPU picture of the same scene (the CPU
-backend draws the same tree with glimmer's own rasterizer, so it is the
-reference for "what glimmer asked for"):
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/vector"
+)
 
-- Text-bearing scenes: the CPU picture differs too, and by a similar amount
-  (e.g. `button-filled`: GPU 340, CPU 352; `tree-empty`: GPU 54, CPU 96). The
-  difference is in the text, on both backends: the widget layout follows the
-  measurement, so the picture is *right* on both versions and only the glyph
-  positions differ. Not a bug on either side.
-- `parity-halo` and `parity-tree` (the two parity scenes that draw text) differ
-  on both backends, `parity-tree` 1120 (GPU) / 1128 (CPU) at TARGET.
-- Diagram scenes: GPU and CPU counts are close (flowchart-links 83678 vs
-  83581, sankey-energy 69111 vs 73277, sequence-wiki 60126 vs 60399,
-  er-cardinalities 53512 vs 53675) and the difference image is spread over the
-  drawing, not one edge: the GPU's filtering/atlas path, as in Cause 2/3.
-- `parity-concave`, `parity-large-rounded` and `parity-primitives` differ by a
-  few pixels on the GPU at MAIN (24, 24, 14) and not on the CPU: the filtering
-  path again (Cause 2), not a shape change.
+func main() {
+	ebiten.SetWindowSize(1, 1)
+	ebiten.RunGame(&game{})
+}
 
-No scene was found where the GPU picture differs and the CPU picture is
-identical with a difference confined to a border, which would have pointed at
-the `3ba8e96a` edge-fade specifically.
+type game struct {
+	frames int
+	done   bool
+}
 
-## Behaviour the pictures do not show
+func (g *game) Update() error {
+	g.frames++
+	if g.frames > 60 {
+		return ebiten.Termination
+	}
+	return nil
+}
 
-Probes were written against every Ebiten API glimmer and garnish call
-(`mainwindow/input.go`: `IsKeyPressed`, `KeyPressDuration`, `Wheel`,
-`AppendInputChars`, `DroppedFiles`, `AppendTouchIDs`, `TouchPosition`,
-`SetCursorShape`, `SetScreenClearedEveryFrame`, `SetWindowSize`,
-`SetWindowTitle`, `SetWindowResizingMode`, `ReadDebugInfo`, `RunGame`).
+func (g *game) Layout(_, _ int) (int, int) { return 1, 1 }
 
-| Area | BASE → TARGET result |
-|---|---|
-| Key names | `keys.go` is identical between v2.9.9 and TARGET (diff empty); no key glimmer maps changed. |
-| Key repeat | `inpututil.KeyPressDuration` unchanged; upstream only documented combined modifier keys (`5a44a966`) and fixed a gamepad read across reports (`14fac071`). No change measured. |
-| Text input | TARGET fixes IME edge cases (composition keys, stale input). `exp/textinput` is not called by glimmer; no API glimmer uses changed. |
-| Dropped files | `DroppedFiles` unchanged at TARGET (a `AbsPather` was added on MAIN). |
-| Cursor shapes | `cursor.go` unchanged at TARGET; only a mobile/console doc change. MAIN documents behaviour for Switch/PS5. |
-| Wheel | `Wheel` is unchanged at TARGET; `ScrollDelta` and pinch/rotation are new APIs on MAIN, not replacements. glimmer keeps using `Wheel` (raw values). |
-| Touch | `AppendTouchIDs`/`TouchPosition` unchanged at TARGET; `TouchPositionF` is new on MAIN. |
-| Window size / device scale | TARGET has window-size bookkeeping fixes (`5d7e0148`, `5212b54e`, `11b908a5`); MAIN adds `a7b0b5eb` (repeated size requests) and `cd110bf1` (monitor clamp). No difference measurable headless. |
-| `SetScreenClearedEveryFrame` | unchanged; glimmer turns it off in `mainwindow.Game.Run` and clears in `DrawRootIfChanged`. MAIN's `259cc9b2` changes the default final screen to one pass, which does not touch this path. |
-| Graphics library selection | `EBITENGINE_GRAPHICS_LIBRARY=opengl` and unset both report `OpenGL` on BASE and TARGET (`ReadDebugInfo().GraphicsLibrary`); a bogus value behaves the same (no window, exit 0). Same on MAIN. |
-| Frame time / allocations, showcase idle | BASE 33.0–41.9 µs/frame, 53 allocs, 12750 B; ALPHA 36.4 µs, 53 allocs, 12754 B; TARGET 34.6 µs, 53 allocs, 12754 B (100 frames each, `go test -bench`). |
-| Frame time / allocations, showcase scrolling | BASE 1.33–1.43 ms/frame, 2882 allocs, 391.7 KB; ALPHA 1.47 ms, 2891 allocs, 392.2 KB; TARGET 1.41 ms, 2891 allocs, 392.2 KB. Within run-to-run noise (±5%); +9 allocs per frame is Ebiten's own input bookkeeping. |
+// digest prints the FNV-1a hash of dst's pixels and how many are not transparent.
+func digest(name string, dst *ebiten.Image) {
+	b := dst.Bounds()
+	pix := make([]byte, 4*b.Dx()*b.Dy())
+	dst.ReadPixels(pix)
+	h := fnv.New32a()
+	h.Write(pix)
+	lit := 0
+	for i := 3; i < len(pix); i += 4 {
+		if pix[i] != 0 {
+			lit++
+		}
+	}
+	fmt.Printf("%-22s hash=%08x lit=%d\n", name, h.Sum32(), lit)
+}
 
-The frame numbers are one-shot runs (100 frames each) of a temporary
-benchmark in `cmd/showcase` that drove the same root the idle test builds;
-the benchmark was removed after measuring.
+func (g *game) Draw(*ebiten.Image) {
+	if g.done || g.frames < 2 {
+		return
+	}
+	g.done = true
+	red := color.RGBA{255, 0, 0, 255}
+	opts := func() *vector.DrawPathOptions { return &vector.DrawPathOptions{AntiAlias: true, ColorScale: colorScale(red)} }
 
-## The js/wasm build
+	dst := ebiten.NewImage(64, 64)
+	var p vector.Path
+	p.MoveTo(52, 32)
+	p.Arc(32, 32, 20, 0, 2*3.14159265, vector.Clockwise)
+	p.Close()
+	vector.FillPath(dst, &p, nil, opts())
+	digest("fill circle r=20 aa", dst)
 
-`CGO_ENABLED=0 GOOS=js GOARCH=wasm go build ./cmd/demo`:
+	dst = ebiten.NewImage(64, 64)
+	p = vector.Path{}
+	p.MoveTo(8, 8)
+	p.LineTo(40, 20)
+	p.LineTo(12, 40)
+	p.LineTo(56, 56)
+	vector.StrokePath(dst, &p, &vector.StrokeOptions{Width: 2, LineJoin: vector.LineJoinRound, LineCap: vector.LineCapRound}, opts())
+	digest("stroke w=2 round join", dst)
 
-| Version | Compiles | Size |
+	dst = ebiten.NewImage(64, 64)
+	vector.StrokePath(dst, &p, &vector.StrokeOptions{Width: 7, LineJoin: vector.LineJoinRound, LineCap: vector.LineCapRound}, opts())
+	digest("stroke w=7 round join", dst)
+
+	dst = ebiten.NewImage(64, 64)
+	vector.StrokePath(dst, &p, &vector.StrokeOptions{Width: 7, LineJoin: vector.LineJoinMiter, LineCap: vector.LineCapButt}, opts())
+	digest("stroke w=7 miter join", dst)
+
+	src := ebiten.NewImage(4, 4)
+	for y := 0; y < 4; y++ {
+		for x := 0; x < 4; x++ {
+			if (x+y)%2 == 0 {
+				src.Set(x, y, color.White)
+			}
+		}
+	}
+	for _, scale := range []float64{1.5, 2.5} {
+		dst = ebiten.NewImage(16, 16)
+		op := &ebiten.DrawImageOptions{Filter: ebiten.FilterLinear}
+		op.GeoM.Scale(scale, scale)
+		dst.DrawImage(src, op)
+		digest(fmt.Sprintf("image x%.1f linear", scale), dst)
+	}
+}
+
+func colorScale(c color.RGBA) ebiten.ColorScale {
+	var cs ebiten.ColorScale
+	cs.ScaleWithColor(c)
+	return cs
+}
+```
+
+BASE:
+
+```
+fill circle r=20 aa    hash=86f094fd lit=1302
+stroke w=2 round join  hash=64952831 lit=330
+stroke w=7 round join  hash=1ae2a569 lit=949
+stroke w=7 miter join  hash=82c7ace3 lit=883
+image x1.5 linear      hash=e14fc655 lit=34
+image x2.5 linear      hash=315ba771 lit=98
+```
+
+ALPHA:
+
+```
+fill circle r=20 aa    hash=86f094fd lit=1302
+stroke w=2 round join  hash=64952831 lit=330
+stroke w=7 round join  hash=1ae2a569 lit=949
+stroke w=7 miter join  hash=82c7ace3 lit=883
+image x1.5 linear      hash=f1cd47f5 lit=34
+image x2.5 linear      hash=e97b3f19 lit=98
+```
+
+TARGET:
+
+```
+fill circle r=20 aa    hash=01ffd83d lit=1302
+stroke w=2 round join  hash=a0b9e9b9 lit=330
+stroke w=7 round join  hash=dc264ca1 lit=949
+stroke w=7 miter join  hash=64db055b lit=883
+image x1.5 linear      hash=f1cd47f5 lit=34
+image x2.5 linear      hash=b4c316cd lit=98
+```
+
+## Settled against the fork's source and builds
+
+### (a) Which commits are PR 4135's
+
+```
+curl -s https://api.github.com/repos/hajimehoshi/ebiten/pulls/4135/commits
+7c44fbf9d0a2 all: generate built-in shader sources ahead of time                      (Rick Smith, 2026-12-16)
+4224c42db4ac internal/builtinshader, internal/colormshader, vector: make shader generators independent of their packages (Rick Smith, 2026-12-16)
+
+curl -s https://api.github.com/repos/hajimehoshi/ebiten/pulls/4135
+state closed, merged true, base 458408d0bdcd, head 4224c42db4ac, 9 files
+```
+
+TARGET is the PR's head. Everything else between v2.9.9 and TARGET is
+upstream's: the 898 commits to ALPHA, the 754 from ALPHA to `458408d0bdcd`, and
+the PR's two on top. The extracted TARGET module compared with upstream at the
+commit it was based on:
+
+```
+curl -sL https://codeload.github.com/hajimehoshi/ebiten/tar.gz/458408d0bdcd... | tar -xz -C up458
+diff -rq up458/ebiten-458408d0bdcd... $GOMODCACHE/github.com/ricochet2200/ebiten/v2@v2.0.0-20261223125316-4224c42db4ac
+Files .../internal/builtinshader/defs.go ... differ
+Files .../internal/builtinshader/gen.go ... differ
+Files .../internal/builtinshader/shader.go ... differ
+Files .../internal/colormshader/defs.go ... differ
+Files .../internal/colormshader/gen.go ... differ
+Files .../internal/colormshader/shader.go ... differ
+Files .../vector/internal/vectorpaintshader/defs.go ... differ
+Files .../vector/internal/vectorpaintshader/gen.go ... differ
+Files .../vector/internal/vectorpaintshader/shader.go ... differ
+Only in .../internal/shadercollector/testdata: localmodule
+```
+
+Nine files, the same nine the PR lists (`internal/builtinshader`,
+`internal/colormshader`, `vector/internal/vectorpaintshader`: `defs.go`,
+`gen.go`, `shader.go` each); `localmodule` is a nested module that the module
+zip leaves out. The PR generates the built-in shader sources ahead of time
+instead of rendering them with `text/template`. The probe above, built against
+the upstream tree at `458408d0bdcd` (a local `replace` of the extracted
+directory), prints the same hashes as TARGET (fill `01ffd83d`, strokes
+`a0b9e9b9`, `dc264ca1`, `64db055b`, images `f1cd47f5`, `b4c316cd`) and
+`aa=false centre r=0 a=0`, so the PR changes none of the probe's pixels. It was
+not run over all 688 scenes: Causes 2 and 3 are upstream's, with the PR's share
+shown to be zero only for the probe.
+
+### (b) Is text/template in the js/wasm build
+
+```
+cd <copy of this tree with the replace>
+GOOS=js GOARCH=wasm go list -deps ./cmd/demo | grep -cx text/template
+GOOS=js GOARCH=wasm go list -deps ./cmd/demo | grep -cx encoding/xml
+GOOS=js GOARCH=wasm go list -deps -f '{{.ImportPath}} {{join .Imports " "}}' ./cmd/demo   # importers
+```
+
+| | packages in the build | `text/template` | `encoding/xml` |
+|---|---|---|---|
+| BASE | 275 | no | no |
+| ALPHA | 300 | **yes**, from `ebiten/internal/builtinshader` and `ebiten/internal/colormshader` | yes, from `go-text/typesetting/font`, `ebiten/text/v2/internal/oksvg` and `ebiten/text/v2` |
+| TARGET | 305 | no | yes, from `go-text/typesetting/font` and `ebiten/text/v2/internal/opentypesvg` |
+
+The Epic's objective is right about ALPHA: it pulls in `text/template`. BASE
+has no `text/template` (its one extra commit removed it) and TARGET has none
+(PR 4135 does the same upstream). `encoding/xml` arrives with go-text v0.3.5 at
+ALPHA and TARGET; see the leaf test below.
+
+### (c) Size of the wasm build
+
+`CGO_ENABLED=0 GOOS=js GOARCH=wasm go build -o X.wasm ./cmd/demo`, on the
+committed tree in a copy with each version:
+
+| Version | Bytes | Against BASE |
 |---|---|---|
-| BASE | yes | 69235349 B |
-| ALPHA | yes | 71918222 B (+2.68 MB) |
-| TARGET | yes | 71911438 B (+2.68 MB) |
-| MAIN | yes | 51096218 B (−26.2%) |
+| BASE | 47984163 | |
+| ALPHA | 71989339 | +24005176 (+50.0%) |
+| TARGET | 51172312 | +3188149 (+6.6%) |
 
-`text/template` is in the dependency graph in every version, and in every
-version it comes from Ebiten itself: `internal/builtinshader` (and at TARGET
-also `internal/colormshader`) import it for their generated shader sources.
-So the answer to "is text/template in its dependencies" is yes, and it is
-Ebiten's, not glimmer's. MAIN alone drops it: `010fcd3d`/`eb712765 all:
-generate built-in shader sources ahead of time (#4135)` generates the sources
-("so that programs do not link text/template, which keeps the linker from
-removing unused methods"). That is also most of MAIN's 21 MB smaller wasm.
+TARGET is 28.9% smaller than ALPHA. ALPHA links 25 more packages than BASE,
+`text/template` among them; this page did not isolate how much of the 24 MB that
+package accounts for, only that TARGET, which drops it, is 20.8 MB smaller.
+
+### (d) Does glimmer's CPU text measurement agree with Ebiten's text/v2
+
+Yes, on all three versions, and they moved together. `gpu/advance_parity_test.go`
+(`TestEbitenAdvanceMatchesCPU`, new) compares `canvas.CPUFace` with Ebiten's
+text/v2 face (`gpu.NewEbitenFace`) for Latin, an accent, CJK, an emoji, the
+kanban badge text and a long line, in three families, six sizes, three weights
+and both slants: the advance and every caret offset are equal. It passes on
+glimmer's own go.mod, on BASE, ALPHA and TARGET. The metrics' 94 → 97 is the
+CPU face's measurement; the GPU face gives the same.
 
 ## Drafts
 
-Only one upstream bug is real and confirmed by a program, and it is already
-fixed on MAIN. Upstream has no open issue to link: the fix's issue (#3677) is
-closed by `19df8ba0`. So the draft is below, kept for the record; nothing is
-posted.
+One upstream bug was found, and TARGET does not have it.
 
 ### Title: vector: StrokeCircle with a thick non-AA stroke fills the centre of the ring
 
@@ -273,15 +404,16 @@ posted.
 antialiased call draws a ring with an empty centre.
 
 **What is expected.** The centre stays empty for `width < 2r`, as the AA path
-draws it. The hole disappears only at `width >= 2r`.
+draws it.
 
-**Versions.** Ebitengine v2.9.9 and v2.11.0-alpha (BASE and TARGET); fixed on
-`main` by `19df8ba0` (2026-09-07, "Use the regular ring path whenever the hole
-still exists", closes #3677). The same bug is in v2.10.7: the `2.10` branch
-got the fix as `148c064f`.
+**Versions.** v2.9.9 (BASE, which garnish ships) and v2.11.0-alpha are
+affected. TARGET (upstream `main` of 2026-12-23) is not: fixed by `19df8ba0`
+(#3678). This is therefore **not a TARGET bug and is not to be reported
+upstream**; the draft is kept as a note that users of v2.11.0-alpha and of
+BASE are affected.
 
-**System.** Linux amd64 (WSL), X11, OpenGL backend, but the bug is in pure Go
-(Ebiten's `vector` package) and reproduces without a GPU.
+**System.** Linux amd64 (WSL2), X11 `DISPLAY=:0`, OpenGL via EGL; the bug is in
+Ebiten's `vector` package.
 
 **Program** (standard library and Ebiten only):
 
@@ -331,74 +463,182 @@ func (g *game) Draw(*ebiten.Image) {
 }
 ```
 
-**Results.** On BASE and TARGET the program prints
+**Output**, from running exactly this file (Ebiten's `XGB` and `libEGL warning`
+lines on stderr are left out; the program prints only the `aa=` lines):
 
+BASE
 ```
 aa=true centre r=0 a=0
 aa=false centre r=255 a=255
 ```
-
-and on MAIN
-
+ALPHA
+```
+aa=true centre r=0 a=0
+aa=false centre r=255 a=255
+```
+TARGET
 ```
 aa=true centre r=0 a=0
 aa=false centre r=0 a=0
 ```
 
-The same was measured with a hash-and-centre-count probe: non-AA centre
-coverage 25/25 on BASE and TARGET, 9/25 on MAIN.
+glimmer has no workaround for it (it never calls `StrokeCircle`), so no code
+comment names this draft.
+
+## What changed in glimmer
+
+Run on TARGET before any change, the gate failed in `charts`, `cmd/widget-shots/diagramshots`,
+`diagram/view`, `editors`, `inputs` and `themes`. Every failure is below.
+
+| Finding | Verdict | What was done |
+|---|---|---|
+| `TestKanbanTileLabelsGiveWayAtLaneMinimum`: `badge width 96 < natural 97` | **glimmer bug** | `inputs/kanban_row.go` `dropEmptySpacer`: a spacer already at width 0 still held a gap on each side, so a row one pixel too narrow took the pixel from the badge. The spacer's gap now goes before any chip or badge gives width. The fixture `ORB-142  High` and the badge natural-width assertion are as on the Epic branch. New test `TestKanbanRowEmptySpacerGivesItsGapBeforeTheBadge` (inputs/kanban_row_spacer_test.go) fails without the fix (`badge width = 94, want its natural 97`) and passes with it, on any version. The original test passes on TARGET and BASE. The fix moves a board only when its row overflows with a zero-width spacer; no BASE golden or test moved. |
+| `go vet` on go 1.26.0: `diagram/view/c4_test.go:173` `%q` with a `[]RawStatement` | **glimmer bug** (test) | `%v`. It hid the whole `diagram/view` package behind a build failure in the TARGET copy. |
+| `TestStrikethroughTextColour`: 12 non-magenta ink pixels | **glimmer bug** (test) | The classifier read the premultiplied pixel `(200,0,200,200)`, a pure magenta at alpha 200, as not magenta (`R > 200`). It now reads the channels back at full alpha, for both versions; the assertion is the same. |
+| `TestArchitectureShots_DrawWhatTheyShow`: architecture-groups canvas 654 × 544, figure 640 × 528 | **glimmer bug** (shot) | The figure is 638 wide at v0.3.0 and 640 at v0.3.5, so the canvas, which is the figure and a 16 px inset, is one exact width per release: 654 and 656 (`internal/typesetting`). |
+| `TestScale_FollowsTheUIScale/state_x3` | **glimmer limitation**, stays | At v0.3.5 the self-loop of `Working` leaves the top-left corner at scales 1 and 2 and the bottom-right at scale 3: the left corner is not clear there by a pixel of the boxes' rounding and the router takes the next one (traced with the candidate list in `loopRound`; the loop was not changed). Two equally good routes; the test's tolerance (7 px) cannot span them. The v0.3.5 source names one transition `stop change`, which moves the boxes so every scale takes one corner; v0.3.0 keeps the original source. This is a per-release input, said here; the assertions are untouched. Fixing it would mean ranking equal corners by a scale-free rule, which moves routes in every diagram with a self-loop. |
+| `TestPrintTableSparseColumn`: sparse column 151, want ≥ 162 | rule behaves as documented | `printColumnMinCost` lets a column drop below its 12-em floor when holding it makes the table over 2% taller; at v0.3.5 the text is wider and it does. v0.3.0 keeps the floor assertion; v0.3.5 pins the exact widths `[849 151]`. |
+| Pinned widths, offsets, hashes: `TestEditorDocumentTextUnaffected`, `TestDocumentSizesUnchangedAtDefault` (rune offsets), `TestSelectionCoversWholeLinePitch` (wraps to 2 lines in 350 px at v0.3.0, 360 px at v0.3.5), `TestChipAndGroupedButtonsUnchanged` (46 → 47 px), `TestGanttWholeDayChartsKeepTheirGeometry` (header digest), `TestFieldRadiusRetired` (tooltip digests), `TestTruncateSmall` (`changes…` / `change…`) | intended upstream change (Cause 1) | One exact value per release, chosen by `internal/typesetting.Pick`; no tolerance changed. |
+| `TestDrawOverlay_Goldens/*_tree` | intended upstream change (Cause 1) | `inputs/testdata/drawoverlay_*_tree.png` (the BASE goldens) are untouched; `drawoverlay_*_tree_ts035.png` are new. Reason: the tree holds text, and v0.3.5 sets it at other advances; I looked at the new picture beside the old one (same layout, same marks, the labels a little wider), so it is right. |
+| `themes/leaf_deps_test.go`: `encoding/xml` reaches `core`, `themes`, `inputs`, `editors` | intended upstream change | `encoding/xml` stays in `leafBanned`. The ban now reads importers: `encoding/xml` may be imported only by packages under `github.com/go-text/typesetting/` or `github.com/hajimehoshi/ebiten/v2/` (the one path through Ebiten, named in the test's comment: go-text v0.3.5's font package, and Ebiten's text/v2 SVG readers), and any other importer fails as before. New `TestGlimmerBasePackagesDoNotImportXML` checks that no glimmer package in those graphs imports it, and that `icons/svg`, which does, is seen. |
+
+One probe serves all the pinned values: `internal/typesetting` reads the
+release from the advance of `Hamburgefonstiv` at 12 px (94 → `v0.3.0`, 97 →
+`v0.3.5`); a test binary has no module list, so the version cannot come from
+the build information. `Pick` panics for any other value. It is documented in
+[Testing & conformance](testing-and-conformance.md). The values were checked on
+glimmer's own go.mod (v0.3.0), on TARGET (v0.3.5), and on an ALPHA copy for the
+changed packages (v0.3.5; `inputs editors charts diagram/... diagramshots
+themes gpu internal/...` all `ok`).
+
+No upstream workaround was added, so no code comment names a draft.
+
+## The gate, on both versions
+
+### (1) glimmer's own go.mod (upstream Ebiten 2.9.9, go-text v0.3.0)
+
+```
+go build ./... && go vet ./... && go test -short ./...
+```
+
+```
+BUILD-OK
+VET-OK
+...
+ok  	github.com/ricochet2200/glimmer/tests	26.996s
+ok  	github.com/ricochet2200/glimmer/tests/orderlines	3.047s
+ok  	github.com/ricochet2200/glimmer/testutil	0.853s
+ok  	github.com/ricochet2200/glimmer/theme	0.180s
+ok  	github.com/ricochet2200/glimmer/themes	1.823s
+ok  	github.com/ricochet2200/glimmer/timefmt	0.006s
+ok  	github.com/ricochet2200/glimmer/uml	0.142s
+ok  	github.com/ricochet2200/glimmer/undo	0.008s
+```
+
+(`BUILD-OK` and `VET-OK` are echoed between the three commands; the `...` is
+the 85 `ok` lines between.)
+
+`ok` for 93 packages, no `FAIL`. Then:
+
+```
+go run ./cmd/gpu-parity
+```
+
+```
+primitives: worst per-pixel Δ=97, pixels beyond tol(32)=28
+concave: worst per-pixel Δ=150, pixels beyond tol(32)=168
+texture budget: measured 78.2 MiB, budget 191.0 MiB
+large rounded: worst per-pixel Δ=63, pixels beyond tol(32)=15
+dashed polyline: worst per-pixel Δ=57, pixels beyond tol(48)=30
+halo: worst per-pixel Δ=181, pixels beyond tol(48)=34
+clipped image: worst per-pixel Δ=55, pixels beyond tol(32)=10
+ok  gpu-parity: frame ring exact on both backends; primitives, concave fill/clip, dashed strokes, the text halo and the clipped image within AA tolerance
+exit=0
+```
+
+### (2) a copy of the committed tree with Ebiten replaced by TARGET
+
+The copy is `rsync -a --exclude .git` of the committed tree; only `go.mod` and
+`go.sum` differ from it: `go mod edit -go=1.26.0 -toolchain=none
+-replace=github.com/hajimehoshi/ebiten/v2=github.com/ricochet2200/ebiten/v2@v2.0.0-20261223125316-4224c42db4ac`,
+then `GOFLAGS=-mod=mod go list ./...`, which writes the requirements Ebiten's
+`go.mod` brings (go-text v0.3.5, x/image v0.47.0, purego v0.11.3, ...) into
+`go.mod` and their sums into `go.sum`. (`../ariadne`, which `go.mod` replaces,
+sits beside the copy.) The test cache is not trusted across trees (it served a
+stale `themes` result once), so the tests ran with `-count=1`.
+
+```
+go build ./... && go vet ./... && go test -short -count=1 ./...
+```
+
+```
+BUILD-OK
+VET-OK
+...
+ok  	github.com/ricochet2200/glimmer/tests/orderlines	2.867s
+ok  	github.com/ricochet2200/glimmer/testutil	0.863s
+ok  	github.com/ricochet2200/glimmer/theme	0.164s
+ok  	github.com/ricochet2200/glimmer/themes	1.656s
+ok  	github.com/ricochet2200/glimmer/timefmt	0.013s
+ok  	github.com/ricochet2200/glimmer/uml	0.133s
+ok  	github.com/ricochet2200/glimmer/undo	0.010s
+exit=0
+```
+
+(Same echoes; the `...` is the other 86 `ok` lines, and `exit=0` is the shell's status.)
+
+`ok` for 93 packages, no `FAIL`. And:
+
+```
+go run ./cmd/gpu-parity
+```
+
+```
+primitives: worst per-pixel Δ=137, pixels beyond tol(32)=29
+concave: worst per-pixel Δ=150, pixels beyond tol(32)=172
+texture budget: measured 78.2 MiB, budget 191.0 MiB
+large rounded: worst per-pixel Δ=63, pixels beyond tol(32)=16
+dashed polyline: worst per-pixel Δ=77, pixels beyond tol(48)=40
+halo: worst per-pixel Δ=133, pixels beyond tol(48)=14
+clipped image: worst per-pixel Δ=55, pixels beyond tol(32)=11
+ok  gpu-parity: frame ring exact on both backends; primitives, concave fill/clip, dashed strokes, the text halo and the clipped image within AA tolerance
+exit=0
+```
+
+Both pass. Before this branch's changes, the same gate on TARGET failed in
+`charts`, `diagramshots`, `diagram/view`, `editors`, `inputs` and `themes`.
 
 ## What was not covered
 
-- Windows (DirectX) and macOS (Metal): this run is WSL with X11 and OpenGL
-  only, and the filtering/atlas differences are backend shaders. The exact
-  commands for a run on Windows (PowerShell, from the glimmer checkout; no
-  DISPLAY is needed, the window opens natively):
-  ```
-  $env:EBITENGINE_GRAPHICS_LIBRARY = "directx"
-  go run ./cmd/ebiten-compare -out DIR `
-    github.com/hajimehoshi/ebiten/v2@v2.9.9 `
-    github.com/hajimehoshi/ebiten/v2@v2.11.0-alpha
-  ```
-  (in `cmd.exe`, `set EBITENGINE_GRAPHICS_LIBRARY=directx` and one line
-  without the backticks), and the same with the Ebiten version replaced for
-  MAIN. On macOS set `EBITENGINE_GRAPHICS_LIBRARY=metal` instead.
-- WebGL (js/wasm window): the wasm build was checked for compiling, size and
-  dependencies, not run in a browser.
-- Real input devices: key repeat, wheel values, touch and IME were read in the
-  upstream diffs and probed through the APIs, not on physical hardware.
-- Frame time on a real window: the showcase numbers are headless `go test`
-  benchmarks, not a running app's frame rate.
-- Per-pixel attribution of the atlas/edge-fade group: the group is named, its
-  members are not each proven.
-- The 74 MAIN-only scenes were counted, not inspected one by one (three were
-  inspected: analog-clock-dragging, avatar-different, badge-count-capped).
+- garnish, codega, mci and omni were not built or tested on TARGET. garnish
+  ships BASE; its own tests that pin text widths will need the same per-release
+  pins.
+- Only glimmer's code paths were probed: not Ebiten's mobile, Windows or macOS
+  backends, not the Metal and DirectX shader paths, which the PR's generated
+  shaders also reach. The dumps are OpenGL on Linux through EGL/Mesa.
+- The commits in Causes 2 and 3 are candidates found by listing and by probes,
+  not bisected, and the PR's pixel share was shown to be zero for the probe's
+  six images, not for the 688 scenes.
+- The input and window behaviour glimmer relies on (keys, IME, touch, wheel,
+  cursor, window size) was not re-probed; only pictures and measurements were
+  compared. Frame time and allocations were not measured.
+- The js/wasm build was compiled and sized, not run in a browser.
+- `docs/kb/index.md` still describes this page by its old title (2.9.9 vs
+  2.10.7 vs 2.11.0-alpha); that file is outside this task's surface.
+- ALPHA ran the changed packages only, not the whole gate.
 
 ## Verdict
 
-**Can glimmer and garnish move to the new Ebiten? Yes.** glimmer's Ebiten-facing
-packages pass `go test -short` on TARGET and MAIN (`render`, `canvas`, `graphs`,
-`mainwindow`, `gpu`, `dispatch`), the GPU/CPU parity assertions pass, and the
-wasm build of `cmd/demo` compiles. Every cause is classed as an intended
-upstream change, and no cause is an upstream bug, a glimmer bug or a garnish
-bug: the one real upstream bug found (StrokeCircle, Cause 6) is already fixed
-on MAIN, and the filter change (Cause 2) is upstream's intended shader change,
-with `7846f326` and `4dcb479b` being upstream's later fixes of that same shader.
+**glimmer can move to TARGET: yes.** On the committed tree, the full gate
+(`go build`, `go vet`, `go test -short ./...` over 93 packages) and
+`go run ./cmd/gpu-parity` pass on glimmer's own go.mod and on TARGET, and the
+kanban layout bug TARGET exposed is fixed. Nothing blocks glimmer: no TARGET
+bug was found, the one upstream bug is fixed in TARGET, and the pictures that
+differ are text widths (Cause 1) and anti-aliasing coverage (Cause 3).
 
-no glimmer fixes were needed
-
-garnish was not built here (it is not in this plan's checkout), so its move is
-judged only from the API surface it shares with glimmer: every Ebiten symbol
-glimmer maps in `mainwindow/input.go` is unchanged at TARGET.
-
-**What blocks it:** nothing for correctness, and no glimmer fixes were
-needed: every difference the table lists is an intended upstream change, not a
-glimmer bug. One open glimmer-side issue remains and is not a blocker for the
-Ebiten move: glimmer's CPU measurement no longer matches Ebiten's text
-advance (Cause 1/4: 110 vs 113 at 14 px — the dependency bump both engines
-share), and `gpu/text.go` says the two engines must match to the pixel. It
-should be re-aligned before goldens are re-recorded, since that is where most of the 602
-differing scenes come from; otherwise every golden and screenshot will move
-once, on purpose. Moving to MAIN rather than TARGET is preferable: it fixes the
-upstream bugs, drops `text/template`, and cuts texture memory by 70 MiB and the
-wasm by 26%.
+**garnish: not shown.** It was not run on TARGET, so the answer for garnish is
+"not proven", and the move of both together is **no until garnish passes its
+own gate on TARGET**. What it should expect: its tests that pin text widths,
+offsets or pictures move with go-text v0.3.5; the js/wasm build grows 6.6%
+against BASE (not the +50% of ALPHA); `encoding/xml` is in every build that
+links Ebiten's text/v2.
