@@ -4,8 +4,6 @@ Each rule is a gate test in the repository root plus its helper tests: the fixtu
 
 The columns are: Scope is the Go package pattern from the workspace root; Check is `<dir>:<Function>`, the gate test, where `.` is the repository root; Backlog is `listed` when the gate's shrink-only backlog maps hold any entry, `empty` otherwise, never a count; and Page is the section of testing-and-conformance.md that explains the gate. Every glimmer rule is Blocking: each gate fails with `t.Errorf`.
 
-The framework's scan engine — the package that walks the tree, parses each file once and hands it to rules — is documented in [engine.md](engine.md); no rule runs through it yet.
-
 ## Rule index
 
 | Rule | Severity | Scope | Check | Backlog | Page |

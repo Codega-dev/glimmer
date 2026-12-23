@@ -37,11 +37,14 @@ import (
 // read into Comments; the writer does not emit them. See
 // docx_read.go for the per-construct policy.
 //
-// **invariant:** media is nil until OpenDocx/ParseDocx runs; loadMedia
-// never panics on unknown URLs or undecodable bytes (returns nil, and the
-// embed paints its placeholder); Comments reflects the last parse (nil on
-// failure or when the archive holds no comment entries); carriedParts
-// holds every non-modeled part verbatim for re-emission on save.
+// **invariant:** a flavor belongs to one open document — parsing another
+// archive replaces its images, comments and carried parts, so a host opens
+// each file with OpenDocx; media is nil until OpenDocx/ParseDocx runs;
+// loadMedia never panics on unknown URLs or undecodable bytes (returns nil,
+// and the embed paints its placeholder); Comments reflects that one parse
+// (nil on failure or when the archive holds no comment entries);
+// carriedParts holds every non-modeled part verbatim for re-emission on
+// save.
 type DocxFlavor struct {
 	editors.MarkdownFlavor
 
@@ -100,9 +103,11 @@ func OpenDocx(data []byte) (*DocxFlavor, editors.Node, error) {
 }
 
 // ParseDocx reads a .docx archive into a document tree, wiring the flavor
-// to serve the archive's images. A corrupt archive yields a single empty
-// paragraph (the Flavor invariant: never nil, always an editable leaf);
-// use OpenDocx when the caller must distinguish failure.
+// to serve the archive's images. A flavor belongs to one open document:
+// parsing another archive replaces its images, comments and carried parts,
+// so callers open each file with OpenDocx. A corrupt archive yields a
+// single empty paragraph (the Flavor invariant: never nil, always an
+// editable leaf); use OpenDocx when the caller must distinguish failure.
 func (f *DocxFlavor) ParseDocx(data []byte) editors.Node {
 	doc, err := f.parseDocx(data)
 	if err != nil {
