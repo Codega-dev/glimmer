@@ -793,6 +793,12 @@ does not:
 - **`TestEditorsGolangBuildsForBrowser`** (root package,
   `browser_build_conformance_test.go`) — runs the external `go vet` toolchain
   for `js/wasm`; there is no `go` command in the browser build itself.
+- **`TestGlimmerBuildsFor32BitInt`** (root package,
+  `int32_build_conformance_test.go`) — rule `int32-build`. — runs `go build ./...` with
+  `GOOS=windows GOARCH=386 CGO_ENABLED=0`, a target with a 32-bit int, so
+  TinyGo's 32-bit wasm int cannot silently overflow (the constant
+  3600000000000 in `inputs/gantt_timescale.go`). Runs only in a full
+  `go test ./...` because a cold build takes over a minute.
 - **`cmd/widget-shots` screenshot gates**
   (`TestEveryProducerHasACommittedShot`, `TestEveryProducerHasACommittedDarkShot`,
   `TestCommittedShotsAreCurrent`, `TestCommittedDarkShotsAreCurrent`,

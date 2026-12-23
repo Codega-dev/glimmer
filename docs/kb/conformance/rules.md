@@ -33,6 +33,7 @@ The columns are: Scope is the Go package pattern from the workspace root; Check 
 | `widget-reads-clock` | Blocking | `glimmer/...` | `.:TestWidgetCodeReadsTheClock` | empty | [testing-and-conformance.md](../testing-and-conformance.md#clock-gate) |
 | `widget-reports-painted-text` | Blocking | `glimmer/...` | `.:TestTextPaintersReportTheirText` | listed | [testing-and-conformance.md](../testing-and-conformance.md#painted-text-gate) |
 | `editors-browser-build` | Blocking | `glimmer/editors/golang` | `.:TestEditorsGolangBuildsForBrowser` | empty | [testing-and-conformance.md](../testing-and-conformance.md#running-the-tests) |
+| `int32-build` | Blocking | `glimmer/...` | `.:TestGlimmerBuildsFor32BitInt` | empty | [testing-and-conformance.md](../testing-and-conformance.md#running-the-tests) |
 | `claude-md-pointer` | Blocking | `glimmer` | `.:TestClaudeMdIsAPointer` | empty | [testing-and-conformance.md](../testing-and-conformance.md#claudemd-gate) |
 | `formatted with gofmt` | Blocking | `glimmer/...` | `.:TestGofmtClean` | empty | [testing-and-conformance.md](../testing-and-conformance.md#source-hygiene-gates) |
 | `constructors are New` | Blocking | `glimmer/...` | `.:TestNoMakeConstructors` | empty | [testing-and-conformance.md](../testing-and-conformance.md#source-hygiene-gates) |

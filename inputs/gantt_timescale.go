@@ -226,8 +226,8 @@ func (s *GanttTimescale) Snap(date time.Time) time.Time {
 	switch s.SnapUnit {
 	case GanttSnapHour:
 		tr := date.Truncate(time.Hour)
-		extra := (tr.Hour() % step) * int(time.Hour)
-		out := tr.Add(-time.Duration(extra))
+		extra := time.Duration(tr.Hour()%step) * time.Hour
+		out := tr.Add(-extra)
 		if date.Sub(out) >= time.Duration(step)*time.Hour/2 {
 			out = out.Add(time.Duration(step) * time.Hour)
 		}

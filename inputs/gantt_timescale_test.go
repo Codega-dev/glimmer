@@ -103,3 +103,25 @@ func TestGanttAutoTimescale(t *testing.T) {
 		t.Errorf("dated span width = %d, want in (0, 1000)", w)
 	}
 }
+
+func TestGanttTimescaleSnapHourTable(t *testing.T) {
+	s := NewGanttTimescale(ganttDayAt(2024, 6, 5), 80)
+	s.SnapUnit = GanttSnapHour
+	base := ganttDayAt(2024, 6, 5)
+	cases := []struct {
+		step int
+		in   time.Time
+		want int
+	}{
+		{1, base.Add(7*time.Hour + 30*time.Minute), 8},
+		{6, base.Add(7 * time.Hour), 6},
+		{12, base.Add(7 * time.Hour), 12},
+	}
+	for _, c := range cases {
+		s.SnapValue = c.step
+		got := s.Snap(c.in)
+		if got.Hour() != c.want {
+			t.Errorf("step %d snap of %v = %d, want %d", c.step, c.in, got.Hour(), c.want)
+		}
+	}
+}
