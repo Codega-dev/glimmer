@@ -487,15 +487,18 @@ func intLitValue(e ast.Expr) (int64, bool) {
 }
 
 // hasSpacingIgnore reports whether the finding at 1-based line carries a
-// `// conformance:ignore custom-spacing <reason>` directive on its own line
+// `// conformance:ignore custom-spacing -- <reason>` directive on its own line
 // or the line above — the deliberate-exception mark for values that must not
-// scale with the theme.
+// scale with the theme. It is the shared directive parser, so a directive
+// without a rule name or a reason does not suppress anything.
 func hasSpacingIgnore(lines []string, line int) bool {
 	for _, l := range []int{line, line - 1} {
-		if l >= 1 && l <= len(lines) {
-			if strings.Contains(lines[l-1], "conformance:ignore") && strings.Contains(lines[l-1], "custom-spacing") {
-				return true
-			}
+		if l < 1 || l > len(lines) {
+			continue
+		}
+		d, ok, err := parseIgnoreDirective(lines[l-1])
+		if ok && err == nil && d.Rule == "custom-spacing" {
+			return true
 		}
 	}
 	return false

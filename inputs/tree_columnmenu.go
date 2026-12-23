@@ -16,7 +16,7 @@ import (
 // while the column has an active filter — sits one slot to its left.
 const (
 	headerAffordBox  = 16 // hit + paint box per affordance (matches IconUnitSm)
-	headerAffordRPad = 2  // conformance:ignore custom-spacing gap from the column's right edge, pinned by TestTree_HeaderAffordanceLayout pixel math; review before theming
+	headerAffordRPad = 2  // conformance:ignore custom-spacing -- gap from the column's right edge, pinned by TestTree_HeaderAffordanceLayout pixel math; review before theming
 )
 
 // SetColumnTypeOptions supplies the cell-type vocabulary the column
