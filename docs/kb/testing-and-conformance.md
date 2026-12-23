@@ -812,9 +812,30 @@ Other `testing.Short()` uses shrink sweep sizes rather than skipping: the
 `diagram/view` and `diagram/mermaid` sweeps, the merge3 fuzz sweeps, and the
 input layout sweeps still run under `-short` with fewer seeds or cases.
 
-CI (GitHub Actions) runs `go build`, `go test`, and `go vet` on every push and
-PR, with the conformance test joining the `go test` run automatically. Failing
-conformance fails CI; that is the enforcement gate.
+### Continuous integration
+
+Rules: `ci-fetches-siblings-and-gates`.
+
+GitHub Actions (`.github/workflows/ci.yml`) checks glimmer out into `glimmer/`
+with Git LFS off, then runs `.github/clone-siblings.sh` in every job that runs
+Go. The script reads `go mod edit -json` for `replace ... => ../<name>`
+entries and shallow-clones each public sibling from
+`https://github.com/${{ github.repository_owner }}/<name>` at its main branch,
+repeating for the siblings' own go.mod files. The sibling list therefore comes
+from go.mod, not from a committed list in the workflow, and a sibling change
+that breaks glimmer turns CI red on purpose.
+
+CI restores `glimmer/.git/lfs` with `actions/cache` keyed by a hash of
+`git lfs ls-files -l` before `git lfs pull`, and fails if a tracked `*.png`
+under a `testdata` directory is still an LFS pointer. On Linux it installs
+Ebiten's X11/OpenGL/ALSA build packages and runs under `xvfb-run -a`: `go
+build ./...`, `go vet ./...`, the full `go test ./...`, the race detector on
+`catalog`, `core`, `data`, `files/watch`, `undo`, `theme` and `lsp`, and a
+`GOOS=js GOARCH=wasm` build of the browser packages. A Windows job runs the
+sibling script, `go build ./...` and `go vet ./...`. The mutation job
+(`workflow_dispatch` only) runs a pinned gremlins with per-package efficacy and
+mutator-coverage thresholds. Failing conformance fails CI; that is the
+enforcement gate.
 
 The `diagram/view` random sweeps (`TestBlockView_RulesOnRandomGrids`,
 `TestArchitectureView_RulesOnRandomDiagrams`, `TestC4View_RulesOnRandomRows` and

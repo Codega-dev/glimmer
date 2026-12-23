@@ -262,7 +262,6 @@ func (t *EditorToolbar) Refresh() {
 		rail := inputs.NewButtonGroup(t.ID()+"-rail-"+strconv.Itoa(len(t.rails)), theme.ButtonText)
 		rail.Gap = s.ButtonGap
 		rail.MultiToggle = true
-		t.bar.AddChild(rail)
 		t.rails = append(t.rails, rail)
 		for _, ci := range cur {
 			t.railOfCmd[ci] = len(t.rails) - 1
@@ -295,6 +294,7 @@ func (t *EditorToolbar) Refresh() {
 			rail := t.rails[t.railOfCmd[ci]]
 			if !railSeen[rail] {
 				railSeen[rail] = true
+				t.bar.AddChild(rail) // here, not in flushRun: sections keep command order
 				// The head run (prefix + Save/Undo/Redo) never folds;
 				// flavor runs share one priority so they fold
 				// rightmost-first. Runs holding toggles compact behind

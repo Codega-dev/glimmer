@@ -313,6 +313,14 @@ var gateRules = []gateRule{
 		Page:     "rules.md#ignore-directives-name-a-rule-and-a-reason",
 		Backlog:  func() int { return 0 },
 	},
+	{
+		Name:     "ci-fetches-siblings-and-gates",
+		Severity: "Blocking",
+		Scope:    []string{"glimmer"},
+		Tests:    []string{"TestCIClonesSiblingsFromGoMod"},
+		Page:     "../testing-and-conformance.md#continuous-integration",
+		Backlog:  func() int { return 0 },
+	},
 }
 
 func TestGateRulesIndex(t *testing.T) {
