@@ -9,15 +9,24 @@
 // Unlike cmd/widget-shots (hand-authored scene factories), everything here is
 // driven from the catalog registry: catalog.All() enumerates widgets,
 // catalog.Variants + catalog.ApplyVariant produce each variant, and the
-// combination sweep flips every boolean FieldSpec off its default. Enum
-// fields are not swept yet — FieldSpec cannot enumerate enum options; lifting
-// options into the catalog is the known follow-up.
+// combination sweep flips every boolean FieldSpec off its default and sets
+// each enum option off its default.
 //
 // Rendering goes straight to a pure-Go CPU surface (canvas.NewCPUSurface), so
 // the tool is cgo-free and runs on headless Linux. Pages are regenerated
-// wholesale — do not
-// hand-edit the <variant>.md files; authored prose belongs in the widget's
-// index.md.
+// wholesale — do not hand-edit the <variant>.md files; authored prose belongs
+// in the widget's index.md.
+//
+// Determinism: the tool pins glimmer's clock to 2026-02-15 12:00 UTC
+// (shots.PinEnvironment), sets time.Local to UTC, fixes the en-US locale and
+// the Light theme, and settles Calendar view-switch cross-fades. February 2026
+// runs Sunday through Saturday under the en-US locale, so its month view shows
+// a full first and last week. A fresh widget is built per combo, so
+// frame-counter animations start at phase 0.
+//
+// A full run also writes docs/kb/widgets/shots.manifest and prunes screenshots
+// the catalog no longer produces. `go run ./cmd/variant-shots -check` compares
+// the manifest and committed screenshots with the catalog without rendering.
 package main
 
 import (
@@ -30,31 +39,19 @@ import (
 	"log"
 	"os"
 	"path/filepath"
-	"sort"
-	"strconv"
 	"strings"
-	"unicode"
 
 	"github.com/ricochet2200/glimmer/canvas"
 	"github.com/ricochet2200/glimmer/catalog"
+	"github.com/ricochet2200/glimmer/cmd/variant-shots/shots"
 	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/datetime"
+	"github.com/ricochet2200/glimmer/editors"
+	"github.com/ricochet2200/glimmer/graphs"
+	"github.com/ricochet2200/glimmer/inputs"
 	"github.com/ricochet2200/glimmer/overlay"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
-	"github.com/ricochet2200/glimmer/themes"
-
-	_ "github.com/ricochet2200/glimmer/charts"
-	_ "github.com/ricochet2200/glimmer/datetime"
-	_ "github.com/ricochet2200/glimmer/dialogs"
-	_ "github.com/ricochet2200/glimmer/dock"
-	"github.com/ricochet2200/glimmer/editors"
-	_ "github.com/ricochet2200/glimmer/editors/docx"
-	_ "github.com/ricochet2200/glimmer/editors/golang"
-	_ "github.com/ricochet2200/glimmer/editors/lsp"
-	_ "github.com/ricochet2200/glimmer/files"
-	"github.com/ricochet2200/glimmer/graphs"
-	"github.com/ricochet2200/glimmer/inputs"
-	_ "github.com/ricochet2200/glimmer/menus"
 	"github.com/ricochet2200/glimmer/uml"
 )
 
@@ -64,46 +61,38 @@ const (
 	inset = 8
 )
 
-// combo is one rendered configuration of a (widget, variant) page. The base
-// combo renders the variant's defaults; a field combo overrides exactly one
-// field (a boolean flipped off its default, or an enum set to one option); an
-// interaction-state combo forces the widget into a hover/focus/pressed/disabled
-// state for one render.
-type combo struct {
-	name  string // "base", "show-icon-true", "size-large", "hover", ...
-	field string // "" for base and state combos
-	value any    // bool for a boolean field, a Go-typed enum value for an enum field
-	doc   string
-	state catalog.ShotState // non-zero (ShotNormal is 0) selects an interaction-state combo
-}
-
-type comboResult struct {
-	combo  combo
-	pngRel string // "filled.assets/base.png", relative to the widget folder
-	err    string
-}
-
-// page is one output markdown file: a widget in one variant.
-type page struct {
-	widget  catalog.Widget
-	variant string // "" when the widget has no registered variants
-	combos  []combo
-	results []comboResult
-}
-
 func main() {
 	log.SetFlags(0)
 	out := flag.String("out", filepath.Join("docs", "kb", "widgets"), "wiki widgets root to write pages into")
 	filter := flag.String("filter", "", "only render pages whose <widget>/<variant> contains this substring")
 	list := flag.Bool("list", false, "print the page plan without rendering")
+	check := flag.Bool("check", false, "verify shots.manifest and the committed screenshots against the catalog, without rendering")
 	flag.Parse()
 
-	theme.SetTheme(themes.Light())
+	restore := shots.PinEnvironment()
+	defer restore()
 
-	pages := buildPages(*filter)
+	if *check {
+		problems, err := shots.Check(*out)
+		if err != nil {
+			log.Printf("variant-shots -check: %v", err)
+			os.Exit(1)
+		}
+		for _, p := range problems {
+			log.Printf("%s: %s (%s)", p.Kind, p.Path, p.Detail)
+		}
+		if len(problems) > 0 {
+			log.Printf("variant-shots: %d stale screenshot(s); regenerate with `go run ./cmd/variant-shots`", len(problems))
+			os.Exit(1)
+		}
+		log.Printf("variant-shots: screenshots match %s", shots.ManifestName)
+		return
+	}
+
+	pages := shots.BuildPages(*filter)
 	if *list {
 		for _, p := range pages {
-			fmt.Printf("%s/%s/%s.md  (%d shots)\n", p.widget.Category, kebab(p.widget.Name), variantSlug(p.variant), len(p.combos))
+			fmt.Printf("%s/%s/%s.md  (%d shots)\n", p.Widget.Category, shots.Kebab(p.Widget.Name), shots.VariantSlug(p.Variant), len(p.Combos))
 		}
 		return
 	}
@@ -117,16 +106,16 @@ func main() {
 	for i := range pages {
 		p := &pages[i]
 		ok := 0
-		for _, r := range p.results {
-			if r.err == "" {
+		for _, r := range p.Results {
+			if r.Err == "" {
 				ok++
 			} else {
 				failed++
-				log.Printf("FAIL %s/%s %s: %s", kebab(p.widget.Name), variantSlug(p.variant), r.combo.name, r.err)
+				log.Printf("FAIL %s/%s %s: %s", shots.Kebab(p.Widget.Name), shots.VariantSlug(p.Variant), r.Combo.Name, r.Err)
 			}
 		}
 		if ok == 0 {
-			log.Printf("skip %s/%s: no combination rendered", kebab(p.widget.Name), variantSlug(p.variant))
+			log.Printf("skip %s/%s: no combination rendered", shots.Kebab(p.Widget.Name), shots.VariantSlug(p.Variant))
 			continue
 		}
 		if err := writePage(*out, p); err != nil {
@@ -134,175 +123,54 @@ func main() {
 		}
 		written++
 	}
+	if *filter == "" {
+		if err := shots.Prune(*out, pages); err != nil {
+			log.Fatalf("variant-shots: prune: %v", err)
+		}
+		manifest := shots.ManifestForPages(pages)
+		if err := shots.WriteManifest(filepath.Join(*out, shots.ManifestName), manifest); err != nil {
+			log.Fatalf("variant-shots: write manifest: %v", err)
+		}
+		log.Printf("variant-shots: wrote %s (%d entries)", shots.ManifestName, len(manifest))
+	}
 	log.Printf("variant-shots: %d page(s) written, %d shot failure(s)", written, failed)
-}
-
-// buildPages enumerates (widget × variant) pages and their combination sweeps
-// from the catalog registry.
-func buildPages(filter string) []page {
-	var pages []page
-	for _, w := range catalog.All() {
-		if w.New == nil || w.Category == "" {
-			continue
-		}
-		variants := catalog.Variants(w.Name)
-		if len(variants) == 0 {
-			variants = []string{""}
-		}
-		for _, v := range variants {
-			key := kebab(w.Name) + "/" + variantSlug(v)
-			if filter != "" && !strings.Contains(key, filter) {
-				continue
-			}
-			pages = append(pages, page{widget: w, variant: v, combos: buildCombos(w, v)})
-		}
-	}
-	sort.Slice(pages, func(i, j int) bool {
-		a, b := pages[i], pages[j]
-		if a.widget.Category != b.widget.Category {
-			return a.widget.Category < b.widget.Category
-		}
-		if a.widget.Name != b.widget.Name {
-			return a.widget.Name < b.widget.Name
-		}
-		return a.variant < b.variant
-	})
-	return pages
-}
-
-func buildCombos(w catalog.Widget, variant string) []combo {
-	combos := []combo{{name: "base"}}
-	allow := map[string]bool{}
-	if variant != "" {
-		if fields, ok := catalog.InspectorFields(w.Name, variant); ok {
-			for _, f := range fields {
-				allow[f] = true
-			}
-		}
-	}
-	gated := func(name string) bool { return len(allow) > 0 && !allow[name] }
-
-	// Boolean sweep: flip each boolean field off its default.
-	hasDisabledField := false
-	for _, f := range w.AllFields() {
-		if f.Type != catalog.FieldBool || f.Set == nil || f.Get == nil {
-			continue
-		}
-		if gated(f.Name) {
-			continue
-		}
-		if f.Name == "Enabled" || f.Name == "Disabled" {
-			hasDisabledField = true
-		}
-		def, _ := f.Default.(bool)
-		combos = append(combos, combo{
-			name:  kebab(f.Name) + "-" + strconv.FormatBool(!def),
-			field: f.Name,
-			value: !def,
-			doc:   f.Doc,
-		})
-	}
-
-	// Enum sweep: one shot per option, skipping the option equal to the field's
-	// current/default value (that duplicates the base shot).
-	for _, f := range w.AllFields() {
-		if f.Type != catalog.FieldEnum || f.Set == nil || len(f.Options) == 0 {
-			continue
-		}
-		if gated(f.Name) {
-			continue
-		}
-		for _, opt := range f.Options {
-			if opt.Value == f.Default {
-				continue
-			}
-			combos = append(combos, combo{
-				name:  kebab(f.Name) + "-" + fileSlug(opt.Label),
-				field: f.Name,
-				value: opt.Value,
-				doc:   f.Doc,
-			})
-		}
-	}
-
-	// Interaction-state sweep: one shot per state the widget models. Only
-	// widgets implementing catalog.ShotStater participate; a fresh probe reports
-	// which states are applicable (SetShotState returns false for a state the
-	// widget has no distinct chrome for). Disabled is skipped when a bool
-	// Enabled/Disabled field already covers it above.
-	if probe, ok := newInstance(w, variant).(catalog.ShotStater); ok {
-		for _, st := range []catalog.ShotState{catalog.ShotHover, catalog.ShotFocus, catalog.ShotPressed, catalog.ShotDisabled} {
-			if st == catalog.ShotDisabled && hasDisabledField {
-				continue
-			}
-			if !probeState(probe, st) {
-				continue
-			}
-			combos = append(combos, combo{name: st.String(), state: st})
-		}
-	}
-	return combos
-}
-
-// newInstance builds a fresh widget in the given variant, or nil on failure —
-// used to probe optional capability interfaces (e.g. catalog.ShotStater).
-func newInstance(w catalog.Widget, variant string) (inst core.Widget) {
-	defer func() { recover() }()
-	inst = w.New("probe")
-	if variant != "" {
-		_ = catalog.ApplyVariant(inst, w.Name, variant)
-	}
-	return inst
-}
-
-// probeState reports whether s applies to the widget, guarding the call so a
-// widget whose SetShotState panics is simply treated as not supporting s.
-func probeState(sw catalog.ShotStater, s catalog.ShotState) (ok bool) {
-	defer func() {
-		if recover() != nil {
-			ok = false
-		}
-	}()
-	ok = sw.SetShotState(s)
-	sw.SetShotState(catalog.ShotNormal)
-	return ok
 }
 
 // renderPages draws every page's combos straight onto a pure-Go CPU surface —
 // no ebiten, no window, no GPU command queue to flush. The tool builds and runs
 // with CGO_ENABLED=0, so the wiki corpus can be regenerated on headless Linux.
-func renderPages(outDir string, pages []page) {
+func renderPages(outDir string, pages []shots.Page) {
 	for i := range pages {
 		p := &pages[i]
-		assets := variantSlug(p.variant) + ".assets"
-		dir := filepath.Join(outDir, p.widget.Category, kebab(p.widget.Name), assets)
+		assets := shots.VariantSlug(p.Variant) + ".assets"
+		dir := filepath.Join(outDir, filepath.FromSlash(p.AssetDir()))
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			log.Fatal(err)
 		}
 		var baseBytes []byte
-		for _, c := range p.combos {
-			outPath := filepath.Join(dir, c.name+".png")
-			res := comboResult{combo: c, pngRel: assets + "/" + c.name + ".png"}
+		for _, c := range p.Combos {
+			outPath := filepath.Join(dir, c.Name+".png")
+			res := shots.ComboResult{Combo: c, PngRel: assets + "/" + c.Name + ".png"}
 			if err := renderCombo(p, c, outPath); err != nil {
-				res.err = err.Error()
-				p.results = append(p.results, res)
+				res.Err = err.Error()
+				p.Results = append(p.Results, res)
 				continue
 			}
 			switch {
-			case c.name == "base":
+			case c.Name == "base":
 				baseBytes, _ = os.ReadFile(outPath)
-			case c.state != catalog.ShotNormal && baseBytes != nil && sameFile(outPath, baseBytes):
+			case c.State != catalog.ShotNormal && baseBytes != nil && sameFile(outPath, baseBytes):
 				// A forced interaction state that renders byte-identical to the
 				// resting shot shows no distinct chrome (e.g. a slider's focus,
 				// whose only cue is a value label this variant keeps hidden).
 				// Drop it so a page never implies a state looks different when it
 				// doesn't — the image-level backstop to ShotStater's own bool.
 				os.Remove(outPath)
-				fmt.Printf("skip %s/%s/%s (identical to base)\n", kebab(p.widget.Name), variantSlug(p.variant), c.name)
+				fmt.Printf("skip %s/%s/%s (identical to base)\n", shots.Kebab(p.Widget.Name), shots.VariantSlug(p.Variant), c.Name)
 				continue
 			}
-			fmt.Printf("ok  %s/%s/%s\n", kebab(p.widget.Name), variantSlug(p.variant), c.name)
-			p.results = append(p.results, res)
+			fmt.Printf("ok  %s/%s/%s\n", shots.Kebab(p.Widget.Name), shots.VariantSlug(p.Variant), c.Name)
+			p.Results = append(p.Results, res)
 		}
 	}
 }
@@ -318,26 +186,26 @@ func sameFile(path string, want []byte) bool {
 // renderCombo constructs a fresh instance for one combination and renders it
 // to a PNG. A fresh instance per combo is the cheap way to be correct:
 // ApplyVariant does not reset previously-applied fields.
-func renderCombo(p *page, c combo, outPath string) (err error) {
+func renderCombo(p *shots.Page, c shots.Combo, outPath string) (err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			err = fmt.Errorf("panic: %v", r)
 		}
 	}()
 
-	w := p.widget.New("shot")
-	if p.variant != "" {
-		if aerr := catalog.ApplyVariant(w, p.widget.Name, p.variant); aerr != nil {
+	w := p.Widget.New("shot")
+	if p.Variant != "" {
+		if aerr := catalog.ApplyVariant(w, p.Widget.Name, p.Variant); aerr != nil {
 			return aerr
 		}
 	}
-	seedText(p.widget, w)
+	seedText(p.Widget, w)
 	seedKanban(w)
 	seedFigure(w)
 	seedDiagnosticsPill(w)
-	if c.field != "" {
-		if !setField(p.widget, w, c.field, c.value) {
-			return fmt.Errorf("set %s=%v failed", c.field, c.value)
+	if c.Field != "" {
+		if !setField(p.Widget, w, c.Field, c.Value) {
+			return fmt.Errorf("set %s=%v failed", c.Field, c.Value)
 		}
 		// A field combo that turns ReadOnly on makes an empty class diagram a
 		// figure only now, after the seed above skipped it.
@@ -345,12 +213,13 @@ func renderCombo(p *page, c combo, outPath string) (err error) {
 			seedClassFigure(d)
 		}
 	}
-	if c.state != catalog.ShotNormal {
+	if c.State != catalog.ShotNormal {
 		sw, ok := w.(catalog.ShotStater)
-		if !ok || !sw.SetShotState(c.state) {
-			return fmt.Errorf("state %s not applicable", c.state)
+		if !ok || !sw.SetShotState(c.State) {
+			return fmt.Errorf("state %s not applicable", c.State)
 		}
 	}
+	settleAnimations(w)
 
 	surf := canvas.NewCPUSurface(shotW, shotH)
 	bg := theme.Active().Tokens.SurfaceDim
@@ -373,6 +242,22 @@ func renderCombo(p *page, c combo, outPath string) (err error) {
 	}
 	defer f.Close()
 	return png.Encode(f, surf.Image())
+}
+
+// settleAnimations finishes any cross-fade a variant field started (a
+// Calendar switching its view begins a fade at fraction 0) so the shot shows
+// the resting view rather than the animation's initial frame. Other widgets'
+// animations are frame-counter driven and a fresh instance per combo starts
+// them at phase 0; the pinned clock keeps time-driven state fixed too.
+func settleAnimations(w core.Widget) {
+	if c, ok := w.(*datetime.Calendar); ok {
+		for i := 0; i < 64; i++ {
+			c.Update()
+		}
+	}
+	for _, ch := range w.Children() {
+		settleAnimations(ch)
+	}
 }
 
 // seedFigure gives an empty read-only Graph (the Figure variant) a three-node
@@ -534,14 +419,14 @@ func setField(spec catalog.Widget, w core.Widget, field string, v any) (ok bool)
 
 // writePage emits <category>/<widget>/<variant>.md next to the widget's
 // index.md, one section per rendered combination.
-func writePage(outDir string, p *page) error {
-	name := variantDisplay(p.variant)
+func writePage(outDir string, p *shots.Page) error {
+	name := shots.VariantDisplay(p.Variant)
 	var b strings.Builder
-	fmt.Fprintf(&b, "# %s — %s\n\n", p.widget.Name, name)
+	fmt.Fprintf(&b, "# %s — %s\n\n", p.Widget.Name, name)
 
-	summary, overrides := p.widget.Summary, ""
-	if p.variant != "" {
-		if v, ok := catalog.LookupVariant(p.widget.Name, p.variant); ok {
+	summary, overrides := p.Widget.Summary, ""
+	if p.Variant != "" {
+		if v, ok := catalog.LookupVariant(p.Widget.Name, p.Variant); ok {
 			if v.Summary != "" {
 				summary = v.Summary
 			}
@@ -553,7 +438,7 @@ func writePage(outDir string, p *page) error {
 		}
 	}
 	b.WriteString(strings.TrimSpace(summary) + "\n\n")
-	if link, own := widgetOverviewLink(outDir, p.widget); link != "" {
+	if link, own := widgetOverviewLink(outDir, p.Widget); link != "" {
 		if own {
 			fmt.Fprintf(&b, "Widget overview: [index.md](%s).\n\n", link)
 		} else {
@@ -562,18 +447,18 @@ func writePage(outDir string, p *page) error {
 	}
 	b.WriteString("<!-- Generated by glimmer cmd/variant-shots — regenerate, don't hand-edit. Authored prose belongs in index.md. -->\n\n")
 
-	for _, r := range p.results {
-		if r.err != "" {
+	for _, r := range p.Results {
+		if r.Err != "" {
 			continue
 		}
-		c := r.combo
-		fmt.Fprintf(&b, "## %s\n\n", c.name)
-		fmt.Fprintf(&b, "![%s](%s)\n\n", c.name, r.pngRel)
+		c := r.Combo
+		fmt.Fprintf(&b, "## %s\n\n", c.Name)
+		fmt.Fprintf(&b, "![%s](%s)\n\n", c.Name, r.PngRel)
 		switch {
-		case c.state != catalog.ShotNormal:
-			fmt.Fprintf(&b, "**Config:** %s variant, forced into the %s interaction state.\n\n", name, c.state)
-			fmt.Fprintf(&b, "**Expect:** As the base shot, showing the %s state layer / chrome.\n\n", c.state)
-		case c.field == "":
+		case c.State != catalog.ShotNormal:
+			fmt.Fprintf(&b, "**Config:** %s variant, forced into the %s interaction state.\n\n", name, c.State)
+			fmt.Fprintf(&b, "**Expect:** As the base shot, showing the %s state layer / chrome.\n\n", c.State)
+		case c.Field == "":
 			cfg := name + " variant defaults"
 			if overrides != "" {
 				cfg += " (" + overrides + ")"
@@ -581,20 +466,20 @@ func writePage(outDir string, p *page) error {
 			fmt.Fprintf(&b, "**Config:** %s.\n\n", cfg)
 			fmt.Fprintf(&b, "**Expect:** %s\n\n", strings.TrimSpace(summary))
 		default:
-			fmt.Fprintf(&b, "**Config:** %s variant with %s = %v.\n\n", name, c.field, c.value)
-			expect := strings.TrimSpace(c.doc)
+			fmt.Fprintf(&b, "**Config:** %s variant with %s = %v.\n\n", name, c.Field, c.Value)
+			expect := strings.TrimSpace(c.Doc)
 			if expect == "" {
-				if bv, isBool := c.value.(bool); isBool {
-					expect = fmt.Sprintf("As the base shot, with the %s setting %s.", c.field, onOff(bv))
+				if bv, isBool := c.Value.(bool); isBool {
+					expect = fmt.Sprintf("As the base shot, with the %s setting %s.", c.Field, onOff(bv))
 				} else {
-					expect = fmt.Sprintf("As the base shot, with %s set to %v.", c.field, c.value)
+					expect = fmt.Sprintf("As the base shot, with %s set to %v.", c.Field, c.Value)
 				}
 			}
 			fmt.Fprintf(&b, "**Expect:** %s\n\n", expect)
 		}
 	}
 
-	path := filepath.Join(outDir, p.widget.Category, kebab(p.widget.Name), variantSlug(p.variant)+".md")
+	path := filepath.Join(outDir, filepath.FromSlash(p.PagePath()))
 	return os.WriteFile(path, []byte(b.String()), 0o644)
 }
 
@@ -606,11 +491,11 @@ func writePage(outDir string, p *page) error {
 // named after it), then an index page that mentions it, falling back to the
 // category overview. own is false only for that category fallback.
 func widgetOverviewLink(outDir string, w catalog.Widget) (link string, own bool) {
-	pageDir := filepath.Join(outDir, w.Category, kebab(w.Name))
+	pageDir := filepath.Join(outDir, w.Category, shots.Kebab(w.Name))
 	if _, err := os.Stat(filepath.Join(pageDir, "index.md")); err == nil {
 		return "index.md", true
 	}
-	slug := kebab(w.Name)
+	slug := shots.Kebab(w.Name)
 	var titledSlug, titled, headingMention, mentions string
 	_ = filepath.Walk(outDir, func(path string, info os.FileInfo, err error) error {
 		if err != nil || info.IsDir() || info.Name() != "index.md" {
@@ -691,23 +576,6 @@ func onOff(v bool) string {
 	return "disabled"
 }
 
-func variantSlug(v string) string {
-	if v == "" {
-		return "default"
-	}
-	// Strip spaces before kebab-casing: a multi-word variant ("Error Filled")
-	// slugs to "error-filled", not "error -filled". Names without spaces are
-	// unaffected.
-	return kebab(strings.ReplaceAll(v, " ", ""))
-}
-
-func variantDisplay(v string) string {
-	if v == "" {
-		return "Default"
-	}
-	return v
-}
-
 func min(a, b int) int {
 	if a < b {
 		return a
@@ -718,40 +586,3 @@ func min(a, b int) int {
 // kebab converts a CamelCase name to its file form: "ToggleButtonGroup" →
 // "toggle-button-group", "FAB" → "fab". Mirrors mci-catalog's contextgen so
 // widget folders and component paths agree.
-// fileSlug turns a human label (an enum option's display name, which may carry
-// spaces or punctuation — "Full width", "Files or dirs") into a filename-safe
-// slug: lowercase, with every run of non-alphanumeric characters collapsed to a
-// single dash and the ends trimmed. kebab handles CamelCase identifiers; this
-// handles free-text labels so a shot filename never contains a space.
-func fileSlug(s string) string {
-	var b strings.Builder
-	prevDash := false
-	for _, r := range strings.ToLower(s) {
-		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
-			b.WriteRune(r)
-			prevDash = false
-		} else if !prevDash {
-			b.WriteByte('-')
-			prevDash = true
-		}
-	}
-	return strings.Trim(b.String(), "-")
-}
-
-func kebab(name string) string {
-	var b strings.Builder
-	runes := []rune(name)
-	for i, r := range runes {
-		if unicode.IsUpper(r) {
-			prevLower := i > 0 && unicode.IsLower(runes[i-1])
-			nextLower := i+1 < len(runes) && unicode.IsLower(runes[i+1])
-			if i > 0 && (prevLower || nextLower) {
-				b.WriteRune('-')
-			}
-			b.WriteRune(unicode.ToLower(r))
-		} else {
-			b.WriteRune(r)
-		}
-	}
-	return b.String()
-}

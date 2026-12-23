@@ -65,13 +65,19 @@ func TestBlockView_RandomDiagrams(t *testing.T) {
 	for trial := 0; trial < trials; trial++ {
 		src := randomBlockSource(r, true)
 		d := mermaid.Parse(src)
-		for _, th := range []int{0, 1} {
+		// Under -short the first trial runs in both themes at both widths and the
+		// rest at one of each: every trial is still built, measured and drawn.
+		themes, widths := []int{0, 1}, []int{900, 300}
+		if testing.Short() && trial > 0 {
+			themes, widths = themes[:1], widths[:1]
+		}
+		for _, th := range themes {
 			if th == 0 {
 				useTheme(t, lightTheme())
 			} else {
 				useTheme(t, darkTheme())
 			}
-			for _, w := range []int{900, 300} {
+			for _, w := range widths {
 				f := figureOf(t, d, nil)
 				sz, _ := settle(f, w)
 				if sz.W > w || sz.H < 0 {

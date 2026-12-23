@@ -80,7 +80,9 @@ func erCorpus(t *testing.T) map[string]string {
 
 // TestERView_Corpus: every entity relationship diagram of the corpus builds in
 // both themes, with finite node bounds that do not overlap, and its labels
-// meet no label, line or node and whose lines run through no group title.
+// meet no label, line or node and whose lines run through no group title. Under
+// -short it runs the light theme only, so every diagram is still built, laid
+// out and checked.
 func TestERView_Corpus(t *testing.T) {
 	corpus := erCorpus(t)
 	if len(corpus) < 100 {
@@ -91,7 +93,11 @@ func TestERView_Corpus(t *testing.T) {
 		names = append(names, n)
 	}
 	sort.Strings(names)
-	for _, th := range []*theme.Theme{lightTheme(), darkTheme()} {
+	themes := []*theme.Theme{lightTheme(), darkTheme()}
+	if testing.Short() {
+		themes = []*theme.Theme{lightTheme()}
+	}
+	for _, th := range themes {
 		useTheme(t, th)
 		labels := 0
 		for _, name := range names {

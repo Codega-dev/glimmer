@@ -2,8 +2,6 @@ package glimmer_test
 
 import (
 	"go/ast"
-	"go/parser"
-	"go/token"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -172,6 +170,22 @@ var gateRules = []gateRule{
 		Backlog:  func() int { return len(iconSeamBacklog) },
 	},
 	{
+		Name:     "generated icon names are current",
+		Severity: "Blocking",
+		Scope:    []string{"glimmer/..."},
+		Tests:    []string{"TestMaterialIconNamesAreCurrent"},
+		Page:     "../testing-and-conformance.md#icon-gates",
+		Backlog:  func() int { return 0 },
+	},
+	{
+		Name:     "doc screenshots match the catalog",
+		Severity: "Blocking",
+		Scope:    []string{"glimmer"},
+		Tests:    []string{"TestDocScreenshotsMatchCatalog"},
+		Page:     "../testing-and-conformance.md#doc-screenshot-drift-check",
+		Backlog:  func() int { return 0 },
+	},
+	{
 		Name:     "gpu-texture-owner",
 		Severity: "Blocking",
 		Scope:    []string{"glimmer/..."},
@@ -305,6 +319,30 @@ var gateRules = []gateRule{
 		Scope:    []string{"glimmer/..."},
 		Tests:    []string{"TestWidgetGateScopeCoversEveryWidgetPackage", "TestWidgetGateScopeFixtures"},
 		Page:     "rules.md#widget-gates-cover-every-widget-package",
+		Backlog:  func() int { return 0 },
+	},
+	{
+		Name:     "backlogs are exact",
+		Severity: "Blocking",
+		Scope:    []string{"glimmer/..."},
+		Tests:    []string{"TestEveryBacklogIsExact", "TestBacklogVarsAreRegistered", "TestCompareBacklog", "TestRulesPageShowsBacklogSizesAndBudgets"},
+		Page:     "rules.md#backlogs-are-exact",
+		Backlog:  func() int { return len(backlogs) },
+	},
+	{
+		Name:     "ignore directives name a rule and a reason",
+		Severity: "Blocking",
+		Scope:    []string{"glimmer/..."},
+		Tests:    []string{"TestIgnoreDirectivesHaveReasonAndBudget", "TestIgnoreDirectiveParsing", "TestIgnoreBudgetFailsAboveAndBelow"},
+		Page:     "rules.md#ignore-directives-name-a-rule-and-a-reason",
+		Backlog:  func() int { return 0 },
+	},
+	{
+		Name:     "ci-fetches-siblings-and-gates",
+		Severity: "Blocking",
+		Scope:    []string{"glimmer"},
+		Tests:    []string{"TestCIClonesSiblingsFromGoMod"},
+		Page:     "../testing-and-conformance.md#continuous-integration",
 		Backlog:  func() int { return 0 },
 	},
 }
@@ -450,27 +488,16 @@ func tableCells(line string) []string {
 }
 
 func TestEveryGateTestIsRegistered(t *testing.T) {
-	files, err := filepath.Glob("*_conformance_test.go")
-	if err != nil {
-		t.Fatalf("globbing root conformance test files: %v", err)
-	}
-	files = append(files, "conformance_test.go")
-	var unique []string
-	seenFile := map[string]bool{}
-	for _, f := range files {
-		if !seenFile[f] {
-			seenFile[f] = true
-			unique = append(unique, f)
-		}
-	}
-
 	declared := map[string]string{}
-	fset := token.NewFileSet()
-	for _, name := range unique {
-		f, err := parser.ParseFile(fset, name, nil, 0)
-		if err != nil {
-			t.Fatalf("parsing %s: %v", name, err)
+	for _, tf := range trackedGoFiles(t) {
+		if !tf.IsTest || dirOf(tf.Path) != "." {
+			continue
 		}
+		if tf.Path != "conformance_test.go" && !strings.HasSuffix(tf.Path, "_conformance_test.go") {
+			continue
+		}
+		name := tf.Path
+		f := tf.AST
 		for _, decl := range f.Decls {
 			fn, ok := decl.(*ast.FuncDecl)
 			if !ok || fn.Recv != nil || !strings.HasPrefix(fn.Name.Name, "Test") {

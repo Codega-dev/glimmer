@@ -102,12 +102,6 @@ type Accordion struct {
 	// edges). Zero value AccordionRounded.
 	variant AccordionVariant
 
-	// DisableGutters, when true, suppresses the expansion margin that MUI
-	// adds above/below an expanded accordion to lift it away from siblings.
-	// Glimmer does not implement the expansion margin yet, so this field is
-	// stored and catalog-exposed for forward compatibility.
-	DisableGutters bool
-
 	// Style fields. Each overlays the colour/dimension Draw would otherwise
 	// derive from the active theme: a zero value means "follow the theme";
 	// a set value pins that slot to a theme token or a literal. This is the
@@ -220,7 +214,7 @@ func (c *Accordion) effBorderWidth() theme.DimValue {
 	if !c.BorderWidth.IsZero() {
 		return c.BorderWidth
 	}
-	return theme.DimValue{Literal: 1} // conformance:ignore custom-spacing hairline border width is fixed at 1px by design
+	return theme.DimValue{Literal: 1} // conformance:ignore custom-spacing -- hairline border width is fixed at 1px by design
 }
 
 // headerHeight is the header band: the 48px section default, the compact
@@ -234,7 +228,7 @@ func (c *Accordion) headerHeight() int {
 		if h := theme.Active().Tokens.Space(8); h > 0 {
 			return h
 		}
-		return 32 // conformance:ignore custom-spacing fixed 32px fallback keeps the compact band when the theme grid is zero
+		return 32 // conformance:ignore custom-spacing -- fixed 32px fallback keeps the compact band when the theme grid is zero
 	}
 	return accordionHeaderHeight()
 }
@@ -906,7 +900,7 @@ func (c *Accordion) Draw(s canvas.Surface) {
 		// double-stamp during a collapse. Tinted by the BorderColor slot
 		// (which derives OutlineVariant).
 		if divC := c.BorderColor.Or(tok.OutlineVariant); divC.A > 0 && c.revealed >= 0.5 {
-			s.FillRect(image.Rect(r.X, r.Y+headerH-1, r.X+r.W, r.Y+headerH), divC) // conformance:ignore custom-spacing hairline divider offset is fixed at 1px by design
+			s.FillRect(image.Rect(r.X, r.Y+headerH-1, r.X+r.W, r.Y+headerH), divC) // conformance:ignore custom-spacing -- hairline divider offset is fixed at 1px by design
 		}
 		// Clip the body's draw region to revealed * available height so
 		// the section animates open / closed instead of popping. Body is
@@ -925,7 +919,7 @@ func (c *Accordion) Draw(s canvas.Surface) {
 	// by the BorderColor slot (which derives OutlineVariant) and weighed by
 	// the BorderWidth slot (which derives 1).
 	borderC := c.BorderColor.Or(tok.OutlineVariant)
-	borderW := 1 // conformance:ignore custom-spacing hairline border default is fixed at 1px by design
+	borderW := 1 // conformance:ignore custom-spacing -- hairline border default is fixed at 1px by design
 	if !c.BorderWidth.IsZero() {
 		borderW = c.BorderWidth.Resolve(tok)
 	}

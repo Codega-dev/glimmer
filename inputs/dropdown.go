@@ -66,7 +66,7 @@ func DrawDropdownChrome(screen canvas.Surface, paper render.Rect, radius int) {
 	if theme.IsDarkGround(tok) {
 		oc := tok.OutlineVariant
 		st.BorderColor = &oc
-		// conformance:ignore custom-spacing the dark paper outline is a 1px hairline by design
+		// conformance:ignore custom-spacing -- the dark paper outline is a 1px hairline by design
 		st.BorderWidth = 1
 	}
 	render.DrawElevationShadowRounded(screen, paper, st.BorderRadius, st.Elevation)

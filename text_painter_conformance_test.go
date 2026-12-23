@@ -5,8 +5,6 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"io/fs"
-	"path/filepath"
 	"sort"
 	"strings"
 	"testing"
@@ -44,47 +42,34 @@ var textPainterPackages = []string{
 // that does (transitively). Pre-existing painters sit in textPainterBacklog,
 // shrink-only: an entry that stops firing fails as stale.
 func TestTextPaintersReportTheirText(t *testing.T) {
-	if testing.Short() {
-		t.Skip("conformance test skipped under -short")
-	}
-	repoRoot, err := filepath.Abs(".")
-	if err != nil {
-		t.Fatalf("resolve repo root: %v", err)
+	wanted := map[string]bool{}
+	for _, pkgRel := range textPainterPackages {
+		wanted[pkgRel] = true
 	}
 	fset := token.NewFileSet()
 	files := map[string]*ast.File{}
-	for _, pkgRel := range textPainterPackages {
-		pkgDir := filepath.Join(repoRoot, filepath.FromSlash(pkgRel))
-		pkgs, err := parser.ParseDir(fset, pkgDir, func(fi fs.FileInfo) bool {
-			return !strings.HasSuffix(fi.Name(), "_test.go")
-		}, 0)
-		if err != nil {
-			t.Fatalf("parse %s: %v", pkgDir, err)
+	for _, tf := range trackedGoFiles(t) {
+		if tf.IsTest || !wanted[dirOf(tf.Path)] {
+			continue
 		}
-		for _, pkg := range pkgs {
-			if strings.HasSuffix(pkg.Name, "_test") {
-				continue
-			}
-			for path, f := range pkg.Files {
-				rel, err := filepath.Rel(repoRoot, path)
-				if err != nil {
-					rel = filepath.Base(path)
-				}
-				files[filepath.ToSlash(rel)] = f
-			}
+		if tf.AST.Name != nil && strings.HasSuffix(tf.AST.Name.Name, "_test") {
+			continue
 		}
+		fset = tf.Fset
+		files[tf.Path] = tf.AST
 	}
-	found := map[string]bool{}
+	sites := map[string]string{}
+	found := map[string]int{}
 	for _, f := range textPainterFindings(files, fset) {
-		found[f.Key] = true
-		if _, ok := textPainterBacklog[f.Key]; !ok {
-			t.Errorf("%s: paints text (%s) but has no PaintedText; implement core.TextPainter or add to textPainterBacklog with a reason", f.Key, f.Site)
-		}
+		found[f.Key]++
+		sites[f.Key] = f.Site
 	}
-	for entry, reason := range textPainterBacklog {
-		if !found[entry] {
-			t.Errorf("stale textPainterBacklog entry %q (%s): remove it and lower textPainterBacklogCeiling", entry, reason)
-		}
+	unlisted, over, under, stale := compareBacklog(found, entriesAsCounts(textPainterBacklog))
+	for _, key := range unlisted {
+		t.Errorf("%s: paints text (%s) but has no PaintedText; implement core.TextPainter or add to textPainterBacklog with a reason", key, sites[key])
+	}
+	for _, key := range append(append(over, under...), stale...) {
+		t.Errorf("textPainterBacklog %s (%s): remove it and lower textPainterBacklogCeiling", key, textPainterBacklog[strings.SplitN(key, ":", 2)[0]])
 	}
 }
 

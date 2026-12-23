@@ -54,6 +54,22 @@ func mindFigOf(t testing.TB, src string) *mindFigure {
 	return newMindFigure("t", d, Summary(d))
 }
 
+// anyInk reports whether img has a pixel that is not the colour of its corner,
+// stopping at the first one: the same answer as differing(img) != 0, without
+// walking a picture as tall as a thousand-node mindmap to the end.
+func anyInk(img *image.RGBA) bool {
+	panel := img.RGBAAt(img.Bounds().Dx()/2, 3)
+	b := img.Bounds()
+	for y := b.Min.Y + 8; y < b.Max.Y-8; y++ {
+		for x := b.Min.X + 8; x < b.Max.X-8; x++ {
+			if img.RGBAAt(x, y) != panel {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // mindShot lays f out in maxW and paints it.
 func mindShot(f *mindFigure, maxW int) (*image.RGBA, render.Size) {
 	sz := f.Measure(render.Constraints{MaxW: maxW})
@@ -63,7 +79,8 @@ func mindShot(f *mindFigure, maxW int) (*image.RGBA, render.Size) {
 
 // Every mindmap of both corpora builds and draws, in both themes, wide and narrow,
 // without a panic; the figure never measures wider than the room, and its text
-// holds the diagram's own.
+// holds the diagram's own. Under -short it runs the light theme at the first
+// width only, so every diagram is still built, measured, drawn and checked.
 func TestMindmap_Corpora(t *testing.T) {
 	corpus := mindCorpus(t)
 	names := make([]string, 0, len(corpus))
@@ -72,14 +89,18 @@ func TestMindmap_Corpora(t *testing.T) {
 	}
 	sort.Strings(names)
 	drawn := 0
-	for _, th := range []*theme.Theme{lightTheme(), darkTheme()} {
+	themes := []*theme.Theme{lightTheme(), darkTheme()}
+	if testing.Short() {
+		themes = []*theme.Theme{lightTheme()}
+	}
+	for _, th := range themes {
 		useTheme(t, th)
 		for _, name := range names {
 			d := mermaid.Parse(corpus[name])
 			if !Draws(d.Kind) {
 				t.Fatalf("%s: a mindmap is not drawn", name)
 			}
-			for _, maxW := range []int{1200, 240} {
+			for _, maxW := range shortWidths([]int{1200, 240}) {
 				f := newMindFigure("t", d, Summary(d))
 				img, sz := mindShot(f, maxW)
 				if sz.W < 1 || sz.W > maxW || sz.H < 1 {
@@ -108,7 +129,7 @@ func TestMindmap_Corpora(t *testing.T) {
 			}
 		}
 	}
-	if drawn < 200 {
+	if (testing.Short() && drawn < 145) || (!testing.Short() && drawn < 200) {
 		t.Errorf("only %d drawings", drawn)
 	}
 }
@@ -449,21 +470,47 @@ func TestMindmap_FitsPansAndLeavesTheWheel(t *testing.T) {
 // A thousand nodes build, measure and draw in a moment.
 func TestMindmap_ThousandNodes(t *testing.T) {
 	useTheme(t, lightTheme())
+	// Without -short: a root with 999 children, every tenth of which has one
+	// child of its own; measured, laid out and painted at 900. Under -short:
+	// forty branches of twenty-four (still over 1000 nodes), painted at 900.
 	var b strings.Builder
 	b.WriteString("mindmap\n  root\n")
-	for i := 0; i < 999; i++ {
-		fmt.Fprintf(&b, "    %s\n", fmt.Sprintf("node %d", i))
-		if i%10 == 0 {
-			fmt.Fprintf(&b, "      child of %d\n", i)
+	if testing.Short() {
+		// Under -short a smaller tree (still over 1000 nodes) is used to save time.
+		for i := 0; i < 40; i++ {
+			fmt.Fprintf(&b, "    branch %d\n", i)
+			for j := 0; j < 24; j++ {
+				fmt.Fprintf(&b, "      node %d\n", i*24+j)
+			}
+		}
+	} else {
+		for i := 0; i < 999; i++ {
+			fmt.Fprintf(&b, "    node %d\n", i)
+			if i%10 == 0 {
+				fmt.Fprintf(&b, "      child of %d\n", i)
+			}
 		}
 	}
 	d := mermaid.Parse(b.String())
 	start := time.Now()
 	f := newMindFigure("t", d, "")
 	built := time.Since(start)
-	img, sz := mindShot(f, 900)
-	if len(f.nodes) < 1000 || differing(img) == 0 || sz.W > 900 {
-		t.Errorf("%d nodes, %+v", len(f.nodes), sz)
+	var sz render.Size
+	if testing.Short() {
+		var img *image.RGBA
+		img, sz = mindShot(f, 900)
+		if len(f.nodes) < 1000 || !anyInk(img) || sz.W > 900 {
+			t.Errorf("%d nodes, %+v", len(f.nodes), sz)
+		}
+	} else {
+		// Full run: the same as before Epic 1143.2 - a root with 999 children,
+		// every tenth of which has one child of its own, measured, laid out and
+		// painted at 900.
+		var img *image.RGBA
+		img, sz = mindShot(f, 900)
+		if len(f.nodes) < 1000 || differing(img) == 0 || sz.W > 900 {
+			t.Errorf("%d nodes, %+v", len(f.nodes), sz)
+		}
 	}
 	if built > 3*time.Second {
 		t.Errorf("building 1,000 nodes took %v", built)

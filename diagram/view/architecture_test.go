@@ -26,11 +26,17 @@ func archDoc(t testing.TB, lines ...string) *diagram.Doc {
 
 // Every architecture diagram of both corpora builds and draws, in both themes, wide
 // and narrow; the figure never measures wider than the room, and the graph holds a
-// node per service, junction and group and an edge per edge.
+// node per service, junction and group and an edge per edge. Under -short it runs
+// the light theme at the first width only, so every diagram is still built,
+// measured, drawn and summary-checked.
 func TestArchitectureView_Corpora(t *testing.T) {
 	src, names := archCorpus(t)
 	drawn := 0
-	for _, th := range []*theme.Theme{lightTheme(), darkTheme()} {
+	themes := []*theme.Theme{lightTheme(), darkTheme()}
+	if testing.Short() {
+		themes = []*theme.Theme{lightTheme()}
+	}
+	for _, th := range themes {
 		useTheme(t, th)
 		for _, name := range names {
 			d := mermaid.Parse(src[name])
@@ -39,7 +45,7 @@ func TestArchitectureView_Corpora(t *testing.T) {
 			}
 			things := len(d.Graph.Nodes) + len(d.Graph.Groups)
 			f := figureOf(t, d, nil)
-			for _, maxW := range []int{1200, 240} {
+			for _, maxW := range shortWidths([]int{1200, 240}) {
 				sz, ink := settle(f, maxW)
 				if sz.W < 0 || sz.H < 0 || sz.W > maxW {
 					t.Errorf("%s at %d: measured %+v", name, maxW, sz)
@@ -59,7 +65,7 @@ func TestArchitectureView_Corpora(t *testing.T) {
 			}
 		}
 	}
-	if drawn < 800 {
+	if (testing.Short() && drawn < 249) || (!testing.Short() && drawn < 800) {
 		t.Errorf("only %d drawings", drawn)
 	}
 }
@@ -116,7 +122,7 @@ func TestArchitectureView_GroupsHoldTheirMembers(t *testing.T) {
 			check(n, d)
 		}
 	}
-	for seed := range int64(150) {
+	for _, seed := range sweepSeeds(0, 150) {
 		rng := rand.New(rand.NewSource(seed))
 		check(fmt.Sprintf("seed %d", seed), mermaid.Parse(archRandom(rng, 3+rng.Intn(14), rng.Intn(16))))
 	}

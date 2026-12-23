@@ -74,7 +74,8 @@ func settle(f core.Widget, width int) (render.Size, bool) {
 
 // TestFlowchartView_WikiCorpus: every flowchart of the wiki corpus builds, and
 // the graph holds what the model holds: a node per node and group, an edge per
-// edge; it measures, lays out and draws something, in both themes.
+// edge; it measures, lays out and draws something, in both themes (the light
+// one only under -short).
 func TestFlowchartView_WikiCorpus(t *testing.T) {
 	n := 0
 	for name, src := range wikiCorpus(t) {
@@ -83,7 +84,11 @@ func TestFlowchartView_WikiCorpus(t *testing.T) {
 			continue
 		}
 		n++
-		for _, th := range []*theme.Theme{lightTheme(), darkTheme()} {
+		themes := []*theme.Theme{lightTheme(), darkTheme()}
+		if testing.Short() {
+			themes = []*theme.Theme{lightTheme()}
+		}
+		for _, th := range themes {
 			useTheme(t, th)
 			f := figureOf(t, d, nil)
 			g := f.graph
@@ -96,6 +101,9 @@ func TestFlowchartView_WikiCorpus(t *testing.T) {
 			sz, drawn := settle(f, 800)
 			if sz.W <= 0 || sz.H <= 0 || !drawn {
 				t.Errorf("%s: size %v, drew something: %v", name, sz, drawn)
+			}
+			if f.TextSummary() != Summary(d) {
+				t.Errorf("%s: summary %q", name, f.TextSummary())
 			}
 			if sz.W > 800 {
 				t.Errorf("%s: %d wide at a width of 800", name, sz.W)

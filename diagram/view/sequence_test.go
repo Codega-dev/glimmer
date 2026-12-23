@@ -3,6 +3,7 @@ package view
 import (
 	"image"
 	"image/color"
+	"sort"
 	"strings"
 	"testing"
 
@@ -72,31 +73,51 @@ func seqBackground() color.RGBA { return theme.Active().Tokens.SurfaceDim }
 // TestSeqView_Corpora: every sequence diagram of both corpora builds and
 // draws, in both themes, at its natural size and with half the width it needs,
 // without a panic; at natural size it paints something, and scaled it measures
-// no wider than it is given.
+// no wider than it is given. Under -short it runs in the light theme only, so
+// every diagram is still checked both ways once.
 func TestSeqView_Corpora(t *testing.T) {
 	corpus := seqCorpus(t)
-	for i, th := range []*theme.Theme{lightTheme(), darkTheme()} {
+	names := make([]string, 0, len(corpus))
+	for n := range corpus {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	themes := []*theme.Theme{lightTheme(), darkTheme()}
+	if testing.Short() {
+		themes = themes[:1]
+	}
+	for i, th := range themes {
 		useTheme(t, th)
-		for name, s := range corpus {
+		for _, name := range names {
+			s := corpus[name]
 			d := &diagram.Doc{Kind: diagram.KindSequence, Sequence: s}
-			f := figureOfSeq(t, d, nil)
-			img, sz := seqShot(f, 4000)
-			if sz.W <= 0 || sz.H <= 0 {
-				t.Errorf("%s: measures %+v", name, sz)
-				continue
+			// Under -short one theme does both passes: every diagram is still
+			// built, measured, drawn and checked at its natural size and at half
+			// the width.
+			if !testing.Short() || i == 0 {
+				f := figureOfSeq(t, d, nil)
+				img, sz := seqShot(f, 4000)
+				if sz.W <= 0 || sz.H <= 0 {
+					t.Errorf("%s: measures %+v", name, sz)
+					continue
+				}
+				if len(s.Participants) > 0 && inkCount(img, render.Rect{W: sz.W, H: sz.H}, seqBackground()) == 0 {
+					t.Errorf("%s: painted nothing", name)
+				}
+				if f.TextSummary() != Summary(d) {
+					t.Errorf("%s: summary %q", name, f.TextSummary())
+				}
+				// The half-width pass reuses the natural-size figure.
+				if !(testing.Short() && i > 0) {
+					half := max(1, sz.W/2)
+					_, hsz := seqShot(f, half)
+					if hsz.W > half || hsz.H > sz.H {
+						t.Errorf("%s: at half width %d it measures %+v (natural %+v)", name, half, hsz, sz)
+					}
+				}
 			}
-			if len(s.Participants) > 0 && inkCount(img, render.Rect{W: sz.W, H: sz.H}, seqBackground()) == 0 {
-				t.Errorf("%s: painted nothing", name)
-			}
-			// The half-width check is of layout alone, so -short runs it in one theme.
 			if testing.Short() && i > 0 {
 				continue
-			}
-			half := max(1, sz.W/2)
-			g := figureOfSeq(t, d, nil)
-			_, hsz := seqShot(g, half)
-			if hsz.W > half || hsz.H > sz.H {
-				t.Errorf("%s: at half width %d it measures %+v (natural %+v)", name, half, hsz, sz)
 			}
 		}
 	}

@@ -3,9 +3,11 @@ package inputs
 import (
 	"fmt"
 	"sort"
+	"time"
 
 	"github.com/ricochet2200/glimmer/canvas"
 	"github.com/ricochet2200/glimmer/data"
+
 	"github.com/ricochet2200/glimmer/predicate"
 )
 
@@ -491,7 +493,7 @@ func (kb *Kanban) recompileKanbanRules() {
 		if nodeEmpty(n) {
 			continue
 		}
-		if p, err := predicate.Compile(n); err == nil {
+		if p, err := predicate.CompileIn(n, time.Local); err == nil {
 			compiled[col] = p
 		}
 	}

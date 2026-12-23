@@ -6,9 +6,9 @@ DAG node/edge editor canvas.
 
 **Variants:**
 
-- [`Standard`](standard.md) — 50-unit grid, edge labels always shown (the resting
+- [`Standard`](../../display/graph/standard.md) — 50-unit grid, edge labels always shown (the resting
   look). Shows every field in the inspector.
-- [`Dense`](dense.md) — a finer 25-unit grid and edge labels only on hover, for a
+- [`Dense`](../../display/graph/dense.md) — a finer 25-unit grid and edge labels only on hover, for a
   canvas with many nodes and edges. The inspector narrows to `Fill`, `ShowGrid`
   and `EdgesVisible`.
 

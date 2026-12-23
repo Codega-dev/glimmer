@@ -295,7 +295,11 @@ func (b *c4Build) ensure(el *c4El, args []c4Arg, first int, slots []c4Slot, core
 }
 
 // open finds or creates the element named by alias in the table of its sort.
+// An empty alias has no ID in the model, so the statement is raw.
 func (b *c4Build) open(alias string, boundary bool, core int) *c4El {
+	if alias == "" {
+		return nil
+	}
 	if boundary {
 		if alias == "global" || b.shapes[alias] != nil {
 			return nil

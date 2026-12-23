@@ -111,7 +111,7 @@ func (t *Toolbar) gap() int {
 	if v := theme.Active().Tokens.Space(mult); v > 0 {
 		return v
 	}
-	// conformance:ignore custom-spacing fixed 4px fallback keeps an item gap when the theme grid is zero
+	// conformance:ignore custom-spacing -- fixed 4px fallback keeps an item gap when the theme grid is zero
 	return 4
 }
 
@@ -124,14 +124,14 @@ func (t *Toolbar) pad() int {
 	if v := theme.Active().Tokens.Space(mult); v > 0 {
 		return v
 	}
-	// conformance:ignore custom-spacing fixed 8px fallback keeps the outer pad when the theme grid is zero
+	// conformance:ignore custom-spacing -- fixed 8px fallback keeps the outer pad when the theme grid is zero
 	return 8
 }
 
 // dividerWidth is the fixed slot width of a *Separator divider child:
 // hairline plus symmetric pads.
 func (t *Toolbar) dividerWidth() int {
-	// conformance:ignore custom-spacing hairline divider stroke is fixed at 1px by design
+	// conformance:ignore custom-spacing -- hairline divider stroke is fixed at 1px by design
 	return t.gap()*2 + 1
 }
 
@@ -540,45 +540,8 @@ func (t *Toolbar) collapseToFit(sections []core.Widget, widths map[core.Widget]i
 	if t.hiddenBtns == nil {
 		t.hiddenBtns = map[*Button]bool{}
 	}
-	gap := t.gap()
-	total := func() (int, int) {
-		sum, n := 0, 0
-		for _, ch := range sections {
-			if _, ok := ch.(*Separator); ok {
-				sum += t.dividerWidth()
-				n++
-				continue
-			}
-			if g, ok := ch.(*ButtonGroup); ok {
-				if d, compacted := t.compacts[g]; compacted && d.Base().IsVisible() {
-					sum += d.Measure(render.Constraints{MaxH: h}).W
-					n++
-					continue
-				}
-				if !hasVisibleMember(g) {
-					continue // spilled dry: no slot, no width
-				}
-				// Re-measure: spilling hides member buttons, so the
-				// group's current width shrinks as it degrades.
-				sum += g.Measure(render.Constraints{MaxH: h}).W
-				n++
-				continue
-			}
-			sum += widths[ch]
-			n++
-		}
-		if t.spilling {
-			sum += t.overflowSize().W
-			n++
-		}
-		if n > 0 {
-			sum += gap * (n - 1)
-		}
-		return sum, n
-	}
 	for {
-		sum, _ := total()
-		if sum <= avail {
+		if t.rowWidth(sections, widths, h) <= avail {
 			return
 		}
 		// Lowest priority first, ties rightmost-first. Sections with
@@ -642,6 +605,63 @@ func (t *Toolbar) collapseToFit(sections []core.Widget, widths map[core.Widget]i
 	}
 }
 
+// dividerShown reports whether the divider at sections[i] takes a slot: only
+// with a visible section on each side, so a folded tail leaves no stray rule.
+func (t *Toolbar) dividerShown(sections []core.Widget, i int) bool {
+	shown := func(part []core.Widget) bool {
+		for _, ch := range part {
+			if _, ok := ch.(*Separator); ok {
+				continue
+			}
+			if g, ok := ch.(*ButtonGroup); ok && !t.groupLaidOut(g) {
+				continue
+			}
+			return true
+		}
+		return false
+	}
+	return shown(sections[:i]) && shown(sections[i+1:])
+}
+
+// rowWidth is the width of the row as it stands, folded sections included.
+//
+// **invariant:** it counts exactly the slots layoutRow hands out — a hidden
+// divider or a spilled-dry group adds neither width nor gap. A wider sum
+// folds buttons that fit.
+func (t *Toolbar) rowWidth(sections []core.Widget, widths map[core.Widget]int, h int) int {
+	sum, n := 0, 0
+	for i, ch := range sections {
+		w := widths[ch]
+		switch c := ch.(type) {
+		case *Separator:
+			if !t.dividerShown(sections, i) {
+				continue
+			}
+			w = t.dividerWidth()
+		case *ButtonGroup:
+			if !t.groupLaidOut(c) {
+				continue
+			}
+			if d, ok := t.compacts[c]; ok && d.Base().IsVisible() {
+				w = d.Measure(render.Constraints{MaxH: h}).W
+			} else {
+				// Fresh measure: the group shrinks as its members fold away.
+				w = c.Measure(render.Constraints{MaxH: h}).W
+			}
+		}
+		sum += w
+		n++
+	}
+	if t.spilling {
+		sum += t.overflowSize().W
+		n++
+	}
+	if n > 0 {
+		sum += t.gap() * (n - 1)
+	}
+	return sum
+}
+
 // layoutRow fits sections into the row, degrading by priority while the
 // natural row exceeds avail. It first restores the fully expanded row, so
 // section widths and the fold decision depend only on avail and the authored
@@ -656,49 +676,14 @@ func (t *Toolbar) layoutRow(avail int) (map[core.Widget]render.Rect, int) {
 	for _, ch := range sections {
 		widths[ch] = t.sectionWidth(ch, h)
 	}
-	natural := 0
-	for _, ch := range sections {
-		if _, ok := ch.(*Separator); ok {
-			natural += t.dividerWidth()
-		} else {
-			natural += widths[ch]
-		}
-	}
-	if len(sections) > 0 {
-		natural += t.gap() * (len(sections) - 1)
-	}
-	if avail > 0 && natural > avail {
+	if avail > 0 && t.rowWidth(sections, widths, h) > avail {
 		t.collapseToFit(sections, widths, h, avail)
-	}
-	// Hide dividers with no visible section on either side, so a folded
-	// tail leaves no stray rule. A group section counts as visible while
-	// any member button shows or its compact dropdown stands in.
-	visibleSection := func(from, to int) bool {
-		for k := from; k < to; k++ {
-			ch := sections[k]
-			if _, ok := ch.(*Separator); ok {
-				continue
-			}
-			if g, ok := ch.(*ButtonGroup); ok {
-				if d, compacted := t.compacts[g]; compacted && d.Base().IsVisible() {
-					return true
-				}
-				for _, b := range groupButtons(g) {
-					if b.Base().IsVisible() {
-						return true
-					}
-				}
-				continue
-			}
-			return true
-		}
-		return false
 	}
 	rects := make(map[core.Widget]render.Rect, len(sections)+2)
 	x := 0
 	for i, ch := range sections {
 		if _, ok := ch.(*Separator); ok {
-			if !visibleSection(0, i) || !visibleSection(i+1, len(sections)) {
+			if !t.dividerShown(sections, i) {
 				continue
 			}
 			rects[ch] = render.Rect{X: x, Y: 0, W: t.dividerWidth(), H: h}
@@ -747,7 +732,7 @@ func (t *Toolbar) Measure(c render.Constraints) render.Size {
 	if n > 0 {
 		w += t.gap() * (n - 1)
 	}
-	// conformance:ignore custom-spacing empty-bar minimum width is a fixed chrome size, not spacing
+	// conformance:ignore custom-spacing -- empty-bar minimum width is a fixed chrome size, not spacing
 	if w < pad*2+60 && len(t.AuthoredChildren()) == 0 {
 		w = pad*2 + 60
 	}
@@ -803,7 +788,9 @@ func (t *Toolbar) Draw(surf canvas.Surface) {
 		tok := theme.Active().Tokens
 		elev := t.resolvedElevation()
 		fill := t.Fill.Or(tok.SurfaceAtElevation(elev))
-		b := t.Bounds()
+		// The cached layer starts at the bar's own corner, not the screen's.
+		at := t.Bounds()
+		b := render.Rect{W: at.W, H: at.H}
 		radius := theme.ShapeRadius(t.Shape(), b.W, b.H)
 		if elev > 0 {
 			render.DrawElevationShadowRounded(layer, b, radius, elev)
@@ -827,8 +814,9 @@ func (t *Toolbar) Draw(surf canvas.Surface) {
 			if cb.W <= 0 || cb.H <= 0 {
 				continue
 			}
-			lx := cb.X + cb.W/2
-			top, bot := cb.Y+inset, cb.Y+cb.H-inset
+			lx := cb.X - at.X + cb.W/2
+			top := cb.Y - at.Y + inset
+			bot := cb.Y - at.Y + cb.H - inset
 			if bot > top {
 				layer.FillRect(image.Rect(lx, top, lx+1, bot), col)
 			}

@@ -320,3 +320,13 @@ func sankeyMutate(r *rand.Rand, d *diagram.Doc, next *int) string {
 func TestMutation_SankeyNeverBreaksSource(t *testing.T) {
 	runMutation(t, "mermaid-12.4.1/sankey", diagram.KindSankey, sankeyMutate)
 }
+
+// FuzzSankey: whatever the text, Parse returns without panicking or hanging
+// within a deadline bounded by the input, and an accepted document writes
+// canonically.
+func FuzzSankey(f *testing.F) {
+	addFuzzCorpus(f, "mermaid-12.4.1/sankey")
+	f.Fuzz(func(t *testing.T, src string) {
+		fuzzParseRoundTrip(t, diagram.KindSankey, src)
+	})
+}

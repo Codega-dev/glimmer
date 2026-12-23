@@ -55,6 +55,11 @@ func c4MeasureCorpus(t *testing.T) map[string]c4Counts {
 		t.Fatalf("only %d C4 diagrams", len(corpus))
 	}
 	out := map[string]c4Counts{}
+	names := make([]string, 0, len(corpus))
+	for n := range corpus {
+		names = append(names, n)
+	}
+	sort.Strings(names)
 	themes := []*theme.Theme{lightTheme(), darkTheme()}
 	if testing.Short() {
 		themes = []*theme.Theme{lightTheme()}
@@ -62,10 +67,14 @@ func c4MeasureCorpus(t *testing.T) map[string]c4Counts {
 	for _, th := range themes {
 		useTheme(t, th)
 		for _, width := range shortWidths([]int{900, 360}) {
-			for name, src := range corpus {
+			for _, name := range names {
+				src := corpus[name]
 				d := mermaid.Parse(src)
 				f := figureOf(t, d, nil)
 				sz, _ := settle(f, width)
+				if f.TextSummary() != Summary(d) {
+					t.Errorf("%s: summary %q", name, f.TextSummary())
+				}
 				if sz.W < 0 || sz.H < 0 || sz.W > width {
 					t.Errorf("%s: size %v at width %d", name, sz, width)
 				}

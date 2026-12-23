@@ -40,8 +40,12 @@ func graphCorpus(t *testing.T) map[string]string {
 // auditOf builds src, settles it at width 800 and audits its labels.
 func auditOf(t *testing.T, src string) graphs.RouteAudit {
 	t.Helper()
-	f := figureOf(t, mermaid.Parse(src), nil)
+	d := mermaid.Parse(src)
+	f := figureOf(t, d, nil)
 	settle(f, 800)
+	if f.TextSummary() != Summary(d) {
+		t.Errorf("summary %q", f.TextSummary())
+	}
 	return f.graph.AuditRoutes()
 }
 
@@ -54,9 +58,15 @@ var corpusAudits map[string]graphs.RouteAudit
 func graphAudits(t *testing.T) (map[string]graphs.RouteAudit, []string) {
 	t.Helper()
 	if corpusAudits == nil {
+		corpus := graphCorpus(t)
+		all := make([]string, 0, len(corpus))
+		for n := range corpus {
+			all = append(all, n)
+		}
+		sort.Strings(all)
 		audits := map[string]graphs.RouteAudit{}
-		for n, src := range graphCorpus(t) {
-			audits[n] = auditOf(t, src)
+		for _, n := range all {
+			audits[n] = auditOf(t, corpus[n])
 		}
 		corpusAudits = audits
 	}
@@ -72,7 +82,8 @@ func graphAudits(t *testing.T) (map[string]graphs.RouteAudit, []string) {
 // of the corpora, no label meets another label, a foreign line or a node.
 func TestLabels_ClearOfLinesAndLabels(t *testing.T) {
 	audits, names := graphAudits(t)
-	if len(audits) < 400 {
+	least := 498
+	if len(audits) < least {
 		t.Fatalf("only %d diagrams in the corpora", len(audits))
 	}
 	labels := 0

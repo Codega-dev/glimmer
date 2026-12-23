@@ -169,7 +169,7 @@ func (n *ListNode) Ordered() bool { v, _ := n.Attr("ordered").(bool); return v }
 
 // Start is the first ordered-marker number (default 1).
 func (n *ListNode) Start() int {
-	if v, ok := n.Attr("start").(int); ok && v != 0 {
+	if v, ok := n.Attr("start").(int); ok {
 		return v
 	}
 	return 1

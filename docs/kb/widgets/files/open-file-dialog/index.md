@@ -9,11 +9,11 @@ list on the right, and filename / filter / action rows at the bottom.
 **Variants:** one per `FileDialogMode`, each pinning `Mode` because what the dialog
 accepts is its shape.
 
-- [`FilesOnly`](files-only.md) â€” accepts a file; a directory is navigated into,
+- [`FilesOnly`](../../inputs/open-file-dialog/files-only.md) â€” accepts a file; a directory is navigated into,
   never accepted (the resting look).
-- [`DirsOnly`](dirs-only.md) â€” accepts a directory, or the current directory when
+- [`DirsOnly`](../../inputs/open-file-dialog/dirs-only.md) â€” accepts a directory, or the current directory when
   nothing is selected; a file is never accepted.
-- [`FilesOrDirs`](files-or-dirs.md) â€” accepts either.
+- [`FilesOrDirs`](../../inputs/open-file-dialog/files-or-dirs.md) â€” accepts either.
 
 `Title`, `InitialDir` and `ShowHidden` stay instance settings. The variant pages'
 shots are blank: like `Dialog`, the dialog paints only while shown, and the shot

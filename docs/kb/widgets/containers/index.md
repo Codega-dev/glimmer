@@ -56,8 +56,7 @@ vertical-layout body so it's always a valid drop target.
 
 **Variants:** none as a typed enum. Configurable treatments: `IconPosition`
 (`AccordionIconStart` / `AccordionIconEnd`) for an optional header icon, `Square`
-(flush, no corner radius). `DisableGutters` is stored but not yet implemented, so it is not
-exposed in the catalog or inspector.
+(flush, no corner radius).
 
 **Key API:** `NewAccordion(id, title)`; `SetBody` / `Body()`; `SetExpanded` /
 `Toggle`; `SubscribeToggled(fn)`; `SetTitle`.

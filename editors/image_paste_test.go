@@ -289,8 +289,8 @@ func TestPasteRemoteImageWithoutImporterPastesText(t *testing.T) {
 	e.OnClipboardImage = func() ([]byte, string, bool) { return nil, "", false }
 	paste(e, `![Logo](https://x.test/a.png)`)
 
-	if got := e.Source(); got != `![Logo](https://x.test/a.png)` {
-		t.Fatalf("text paste Source = %q, want %q", got, `![Logo](https://x.test/a.png)`)
+	if got, want := e.Source(), `!\[Logo](https://x.test/a.png)`; got != want {
+		t.Fatalf("text paste Source = %q, want %q", got, want)
 	}
 }
 

@@ -392,7 +392,7 @@ func TestLayeredView_RulesOnRandomDiagrams(t *testing.T) {
 			if f.crooked, f.bent = 0, 0; f != (layeredFaults{}) {
 				t.Errorf("kind %d seed %d: %v", kind, seed, f)
 			}
-			for _, width := range []int{300, 900} {
+			for _, width := range shortWidths([]int{300, 900}) {
 				layAt(g, width)
 				if a := g.AuditRoutes(); a.LabelsOnEdges+a.LabelsOnLabels+a.LabelsOnNodes+a.RoutesOnGroupTitles > 0 {
 					t.Errorf("kind %d seed %d at width %d: %+v", kind, seed, width, a)

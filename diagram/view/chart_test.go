@@ -127,6 +127,8 @@ func chartCorpus(t testing.TB) map[string]string {
 // Every pie and XY chart of both corpora builds and draws, in both themes,
 // wide and narrow, without a panic; the figure never measures wider than the
 // room it is given, has a height, paints something, and says what it holds.
+// Under -short it runs the light theme at the first width only, so every chart
+// is still built, measured, drawn and summary-checked.
 func TestCharts_Corpora(t *testing.T) {
 	corpus := chartCorpus(t)
 	names := make([]string, 0, len(corpus))
@@ -134,14 +136,18 @@ func TestCharts_Corpora(t *testing.T) {
 		names = append(names, n)
 	}
 	sort.Strings(names)
-	for _, th := range []*theme.Theme{lightTheme(), darkTheme()} {
+	themes := []*theme.Theme{lightTheme(), darkTheme()}
+	if testing.Short() {
+		themes = []*theme.Theme{lightTheme()}
+	}
+	for _, th := range themes {
 		useTheme(t, th)
 		for _, name := range names {
 			d := mermaid.Parse(corpus[name])
 			if !Draws(d.Kind) {
 				t.Fatalf("%s: kind %s is not drawn", name, d.Kind)
 			}
-			for _, maxW := range []int{900, 240} {
+			for _, maxW := range shortWidths([]int{900, 240}) {
 				f := chartFigOfDoc(t, d)
 				img, sz := chartShotOf(f, maxW)
 				if sz.W < 1 || sz.W > maxW || sz.H < 1 {

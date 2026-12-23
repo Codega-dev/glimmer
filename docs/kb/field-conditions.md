@@ -84,6 +84,8 @@ take) — one comparison core backs both. The rule it follows:
   `timefmt` imports only the standard library: `predicate` runs
   server-side in omni's workflow guards and must not pull in the widget
   stack.
+- Zoned text keeps its zone; screens read the rest as local time; server
+  guards read it as UTC.
 - A resolver may return an unconverted scalar (an `int` link count, a
   `bool`); it compares as its `fmt` text. Lists and objects compare as
   empty.

@@ -54,14 +54,19 @@ func sortedKeys(m map[string]string) []string {
 }
 
 // TestClassView_Corpus: every class diagram of both corpora builds in both
-// themes, with finite node bounds that do not overlap.
+// themes, with finite node bounds that do not overlap. Under -short it runs the
+// light theme only, so every diagram is still built, laid out and checked.
 func TestClassView_Corpus(t *testing.T) {
 	corpus := classCorpus(t)
 	if len(corpus) < 300 {
 		t.Fatalf("only %d class diagrams in the corpora", len(corpus))
 	}
 	names := sortedKeys(corpus)
-	for _, th := range []*theme.Theme{lightTheme(), darkTheme()} {
+	themes := []*theme.Theme{lightTheme(), darkTheme()}
+	if testing.Short() {
+		themes = []*theme.Theme{lightTheme()}
+	}
+	for _, th := range themes {
 		useTheme(t, th)
 		for _, name := range names {
 			d := mermaid.Parse(corpus[name])
@@ -69,6 +74,9 @@ func TestClassView_Corpus(t *testing.T) {
 			sz, _ := settle(f, 800)
 			if sz.W < 0 || sz.H < 0 || sz.W > 800 {
 				t.Errorf("%s: size %v at width 800", name, sz)
+			}
+			if f.TextSummary() != Summary(d) {
+				t.Errorf("%s: summary %q", name, f.TextSummary())
 			}
 			if d.Graph == nil {
 				continue
@@ -102,8 +110,9 @@ func TestClassView_Corpus(t *testing.T) {
 // of a class draw over each other.
 func TestClassView_AuditsClean(t *testing.T) {
 	corpus := classCorpus(t)
+	names := sortedKeys(corpus)
 	labels := 0
-	for _, name := range sortedKeys(corpus) {
+	for _, name := range names {
 		a := auditOf(t, corpus[name])
 		labels += a.Labels
 		if a.LabelsOnEdges+a.LabelsOnLabels+a.LabelsOnNodes > 0 {
@@ -116,7 +125,7 @@ func TestClassView_AuditsClean(t *testing.T) {
 			t.Errorf("%s: %d markers drawn over one another", name, a.MarkersOnMarkers)
 		}
 	}
-	t.Logf("%d labels in %d diagrams", labels, len(corpus))
+	t.Logf("%d labels in %d diagrams", labels, len(names))
 }
 
 // classFigure builds src and settles it at width 800.

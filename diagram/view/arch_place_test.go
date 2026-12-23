@@ -207,7 +207,7 @@ func TestArchPlace_Corpora(t *testing.T) {
 func TestArchPlace_RandomDiagrams(t *testing.T) {
 	t.Parallel()
 	edges, untrue := 0, 0
-	for seed := range int64(1500) {
+	for _, seed := range sweepSeeds(0, 1500) {
 		rng := rand.New(rand.NewSource(seed))
 		src := archRandom(rng, 3+rng.Intn(24), rng.Intn(30))
 		d := mermaid.Parse(src)

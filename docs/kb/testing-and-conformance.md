@@ -163,13 +163,16 @@ subject stays off the edge — fails as stale, so the lists can only burn
 down. Never add; a changed widget means fixing the widget or the factory,
 not the backlog.
 
-Three committed goldens draw today's date and drift at midnight:
-`docs/shots/daterange-static-1cal.png`, `docs/shots/daterange-static-2cals.png`
-and `docs/kb/widgets/datetime/calendar/standard.assets/base.png`. When they
-show up as changed, restore them with `git checkout -- <file>` and never
-commit them. Before a refactor, regenerate (`go run ./cmd/widget-shots`,
-`go run ./cmd/variant-shots`) and confirm that there is no diff. If the shots
-are stale, re-baseline them in a commit of their own first.
+Two `docs/shots` goldens draw today's date and drift at midnight:
+`docs/shots/daterange-static-1cal.png` and
+`docs/shots/daterange-static-2cals.png`. When they show up as changed, restore
+them with `git checkout -- <file>` and never commit them. The widget docs
+screenshots (`docs/kb/widgets`, `go run ./cmd/variant-shots`) render under the
+pinned clock 2026-02-15 12:00 UTC (see [Doc screenshot drift check](#doc-screenshot-drift-check)),
+so they no longer drift at midnight. Before a refactor, regenerate
+(`go run ./cmd/widget-shots`, `go run ./cmd/variant-shots`) and confirm that
+there is no diff. If the shots are stale, re-baseline them in a commit of
+their own first.
 
 To regenerate after changing a widget, from the repository root:
 
@@ -183,6 +186,41 @@ collisions first (that is what the collision test guards). **A changed
 widget means regenerate and commit `docs/shots` in the same change** — a
 stale committed shot fails the full run by name, so run both and commit
 both sets.
+
+### Doc screenshot drift check
+
+Rule: `doc screenshots match the catalog`. Gate:
+`TestDocScreenshotsMatchCatalog` (`variant_shots_conformance_test.go`), which
+runs the check `go run ./cmd/variant-shots -check` runs.
+
+`cmd/variant-shots` writes the widget reference pages and their screenshots
+under `docs/kb/widgets`, plus `docs/kb/widgets/shots.manifest`, mapping each
+screenshot path to a hash of its catalog inputs (widget name, variant, combo
+identity and value, theme, and the tool's render-settings version). The check
+recomputes those hashes from the catalog without rendering and fails listing
+screenshots that are:
+
+- **missing** — expected from the catalog but absent from the manifest or disk;
+- **orphaned** — a manifest or `.assets` screenshot whose widget, variant or
+  combination is no longer in the catalog;
+- **changed inputs** — the catalog-derived hash differs from the manifest.
+
+It does not detect a change in a widget's drawing code: that still needs a
+regeneration (`go run ./cmd/variant-shots`) and visual review. A deliberate
+change to the tool's render settings bumps `RenderSettingsVersion` in
+`cmd/variant-shots/shots/environment.go` so every affected screenshot reports
+changed inputs until regenerated. The gate is source-only and runs under
+`-short`.
+
+Rendering pins glimmer's clock to 2026-02-15 12:00 UTC, sets `time.Local` to
+UTC, fixes the en-US locale and the Light theme, and settles Calendar
+view-switch animations. The date is mid-month so a February 2026 month view
+(February 1 is Sunday, February 28 is Saturday under the en-US locale) shows a
+full first and last week. The manifest makes a regeneration cheap to verify:
+`go run ./cmd/variant-shots` rewrites the pages, prunes screenshots the catalog
+no longer produces, writes the manifest, and after a drawing change only the
+visually changed images differ. Before the pinned clock every calendar, date
+field and clock screenshot drifted whenever the tool ran on a new day.
 
 ### Widget drag gate
 
@@ -298,7 +336,8 @@ the work. Never add; burn down. `compositionBacklog` was seeded on
 Rules: `build-gap-token`, `named-spacing-role`, `themed-spacing-constant`.
 
 Three glimmer gates lock the [spacing scale](theme-and-tokens.md#spacing-scale)
-in — all AST scans over the widget packages, all skipping under `-short`:
+in — all AST scans over the widget packages, all on the shared parsed tree,
+all running under `-short`:
 
 - **`TestNamedSpacingRoles`** (`spacing_conformance_test.go`) — a
   `Space(<literal>)` layout gap (units 1, 2, 3) or container inset (units
@@ -420,11 +459,12 @@ never add.
 
 ### Icon gates
 
-Rules: `icon-name-resolves`, `catalog-icon-resolves`, `icon-seam`.
+Rules: `icon-name-resolves`, `catalog-icon-resolves`, `icon-seam`,
+`generated icon names are current`.
 
 Three sibling gates lock the bundled icon set and its one resolve seam in.
 Like the gates above they scan glimmer's own source (the catalog one reads
-the registry), and all skip under `-short`:
+the registry), and all run under `-short`:
 
 - **`TestIconNameConformance`** (`icon_conformance_test.go`) — every icon
   name named in shipped Go source must resolve in the bundled Material
@@ -444,6 +484,15 @@ the registry), and all skip under `-short`:
   `icons/` and `cmd/` goes through `theme.Active().ResolveIcon` or
   `KnownIcon`, never `IconProvider.Get` to draw. Its `iconSeamBacklog` is
   keyed by file path, shrink-only until each listed file adopts the seam.
+
+The rule `generated icon names are current` is the fourth gate:
+`TestMaterialIconNamesAreCurrent` (`icon_names_conformance_test.go`) runs
+`cmd/fetch-icons`'s generator logic in memory from the curated list (the list
+and the pure generator live in `cmd/fetch-icons/iconnames`, so no network is
+needed), compares the result with the committed
+`icons/material/names_gen.go`, and checks the list against the SVG files in
+`icons/material/assets/` one-for-one. A missing or extra asset, or a list
+change without regenerating, fails with `go run ./cmd/fetch-icons` as the fix.
 
 An unknown name is not a gap: every widget draws the missing-icon glyph
 (`theme.IconMissing`) in the same slot, so the gates fail a miss rather than
@@ -573,7 +622,7 @@ Rules: `widget-reports-painted-text`.
 
 A sibling gate, **`TestTextPaintersReportTheirText`**
 (`text_painter_conformance_test.go`, package `glimmer_test`, at the
-repository root, skipped under `-short`), requires every widget that paints
+repository root, running under `-short`), requires every widget that paints
 text itself to implement `core.TextPainter` (see
 [core-widget-model.md](core-widget-model.md#text-a-widget-paints-itself)),
 so a host's page checks can judge that text without drawing. Over the ten
@@ -665,10 +714,11 @@ one-liner is a stub while three sentences of prose or a field table is not.
 
 Rules: `formatted with gofmt`, `constructors are New`, `no reflection in the framework`.
 
-The source hygiene gates share `trackedGoFiles` in
+The root source gates share `trackedGoFiles` in
 `tracked_go_files_test.go`, which walks the repository tree once per test
 binary and parses every tracked `.go` file with comments. They run under
-`-short`.
+`-short`, as do the composition, spacing, variant, catalog, glyph, icon, GPU
+texture, text-role, clock, painted-text and doc-conformance gates.
 
 - **`formatted with gofmt`** — `TestGofmtClean` requires every tracked Go
   file, tests and generated output included, to equal `go/format.Source` of
@@ -717,6 +767,27 @@ When a check raises false alarms, make it more exact: judge what the built
 widget carries, and compare with what the file declares. Then fix what the
 sharper check finds. Never delete or relax a check.
 
+### Backlogs and ignore directives
+
+Rules: `backlogs are exact`, `ignore directives name a rule and a reason`.
+
+A backlog is a shrink-only list of known findings, and it is exact in both
+directions: an unlisted finding, a count above or below the listed one, and an
+entry whose finding is gone all fail the gate. Every backlog is registered in
+the `backlogs` slice in `backlog_conformance_test.go` with a ceiling constant
+next to it, and `TestEveryBacklogIsExact` fails when one grows past its
+ceiling and asks you to lower the ceiling when one shrinks. See
+[rules.md](conformance/rules.md#backlogs-are-exact).
+
+The one deliberate-exception mark is
+`// conformance:ignore <rule-name> -- <reason>`: the rule name must be a rule
+in the index (or one of garnish's rules, `custom-spacing` and
+`magic-geometry`), the reason must be non-empty, and the directive reaches the
+line it is on or the declaration it precedes. `TestIgnoreDirectivesHaveReasonAndBudget`
+fails a malformed directive and a per-rule count above its budget in
+`ignoreBudget`. See
+[rules.md](conformance/rules.md#ignore-directives-name-a-rule-and-a-reason).
+
 ## The clipped-content gate
 
 `scenes/all` `TestNoSceneClipsContent` (runs under `-short`) places every
@@ -735,26 +806,87 @@ stretch Label) rather than adding to the list.
 
 Rules: `editors-browser-build`.
 
-The full suite, including the conformance gate:
+The full suite:
 
 ```sh
 go test ./...
 ```
 
-A fast inner-loop run — the conformance test self-skips under `-short`:
+The fast inner-loop run:
 
 ```sh
 go test -short ./...
 ```
 
+`-short` runs every source-only conformance gate in the root package: they
+all read the shared parsed tree (`trackedGoFiles`, parsed once per test
+binary), so enabling them adds AST scans, not extra tree walks or parses.
+
+Measured on the development machine on 2026-12-22 with `-count=1`:
+`go test -short -count=1 .` took about 6.81 s for the test binary (9.24 s
+wall) before this change, and about 5.36 s (8.93 s wall) after every
+source-only root gate moved onto the shared parsed tree and stopped skipping
+under `-short`. That is below the 60-second target; sharing one parse meant
+enabling the gates also removed the duplicate tree walks older backlog
+checks were doing under `-short`.
+
 A further check, `TestEditorsGolangBuildsForBrowser` in
 `browser_build_conformance_test.go`, vet-checks `./editors/golang/` for
 `GOOS=js GOARCH=wasm` so the Go editor stays compilable in the browser
-build. It runs only in a full `go test ./...`.
+build. It runs only in a full `go test ./...` because it shells out to the
+Go toolchain.
 
-CI (GitHub Actions) runs `go build`, `go test`, and `go vet` on every push and
-PR, with the conformance test joining the `go test` run automatically. Failing
-conformance fails CI; that is the enforcement gate.
+### Gates that still skip under `-short`
+
+Only these tests skip under `-short`; each needs something a source scan
+does not:
+
+- **`TestEditorsGolangBuildsForBrowser`** (root package,
+  `browser_build_conformance_test.go`) — runs the external `go vet` toolchain
+  for `js/wasm`; there is no `go` command in the browser build itself.
+- **`cmd/widget-shots` screenshot gates**
+  (`TestEveryProducerHasACommittedShot`, `TestEveryProducerHasACommittedDarkShot`,
+  `TestCommittedShotsAreCurrent`, `TestCommittedDarkShotsAreCurrent`,
+  `TestNoTwoShotsRenderIdentically`, `TestSubjectsStayOffTheCanvasEdge`) —
+  need the committed PNG set and render every scene through the CPU
+  rasteriser.
+- **`TestTokensGenDrift`** in `theme` — runs the external generator `go run
+  ./cmd/gentokens`.
+- **`tests.TestGPUParity`** — the windowed GPU parity harness, also gated on
+  `GLIMMER_GPU_PARITY=1`; needs the GPU.
+- **`TestTree_CellFitAcrossWidthsAndTextShapes`** in `inputs` — the exhaustive
+  cell-fit layout sweep over a few thousand trees on the CPU; its `-short`
+  stand-in `TestTree_WrappedCellFitsTheRowItWasMeasuredFor` asserts the same
+  invariant over the reported shapes.
+
+Other `testing.Short()` uses shrink sweep sizes rather than skipping: the
+`diagram/view` and `diagram/mermaid` sweeps, the merge3 fuzz sweeps, and the
+input layout sweeps still run under `-short` with fewer seeds or cases.
+
+### Continuous integration
+
+Rules: `ci-fetches-siblings-and-gates`.
+
+GitHub Actions (`.github/workflows/ci.yml`) checks glimmer out into `glimmer/`
+with Git LFS off, then runs `.github/clone-siblings.sh` in every job that runs
+Go. The script reads `go mod edit -json` for `replace ... => ../<name>`
+entries and shallow-clones each public sibling from
+`https://github.com/${{ github.repository_owner }}/<name>` at its main branch,
+repeating for the siblings' own go.mod files. The sibling list therefore comes
+from go.mod, not from a committed list in the workflow, and a sibling change
+that breaks glimmer turns CI red on purpose.
+
+CI restores `glimmer/.git/lfs` with `actions/cache` keyed by a hash of
+`git lfs ls-files -l` before `git lfs pull`, and fails if a tracked `*.png`
+under a `testdata` directory is still an LFS pointer. On Linux it installs
+Ebiten's X11/OpenGL/ALSA build packages and runs under `xvfb-run -a`: `go
+build ./...`, `go vet ./...`, the full `go test ./...`, the race detector on
+`catalog`, `core`, `data`, `files/watch`, `undo`, `theme` and `lsp`, and a
+`GOOS=js GOARCH=wasm` build of the browser packages. A Windows job runs the
+sibling script, `go build ./...` and `go vet ./...`. The mutation job
+(`workflow_dispatch` only) runs a pinned gremlins with per-package efficacy and
+mutator-coverage thresholds. Failing conformance fails CI; that is the
+enforcement gate.
 
 The `diagram/view` random sweeps (`TestBlockView_RulesOnRandomGrids`,
 `TestArchitectureView_RulesOnRandomDiagrams`, `TestC4View_RulesOnRandomRows` and

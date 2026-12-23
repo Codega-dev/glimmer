@@ -9,8 +9,8 @@ mark badge per stroke above it, and nothing else. It knows strokes, marks and
 a content child; what a mark means (a comment, a ticket) is the owner's
 business.
 
-![Overlay over an image](index.assets/drawoverlay_overlay_image.png)
-![ReadOnly over a widget tree](index.assets/drawoverlay_readonly_tree.png)
+![Overlay over an image](media/drawoverlay_overlay_image.png)
+![ReadOnly over a widget tree](media/drawoverlay_readonly_tree.png)
 
 **Use when:** a reviewer should point at something on top of content you
 already render, and the annotation is yours to persist. For a plain indicator

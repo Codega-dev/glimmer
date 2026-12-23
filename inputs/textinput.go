@@ -240,7 +240,11 @@ type TextInput struct {
 func (t *TextInput) Text() string { return t.text }
 
 // SetText replaces the value, publishes Changed when it transitions, and
-// repaints. The caret is clamped to the new length.
+// repaints. The caret is clamped to the new length, and the scroll position
+// too (clampScrollLine), so the painted window always intersects the new
+// text — a multiline field scrolled to the end that receives a short text
+// (a data binding refresh, a form reset) no longer paints blank rows until
+// the user types or scrolls.
 func (t *TextInput) SetText(s string) {
 	if t.text == s {
 		return
@@ -252,6 +256,7 @@ func (t *TextInput) SetText(s string) {
 	if t.selAnchor > t.caretPos {
 		t.selAnchor = t.caretPos
 	}
+	t.clampScrollLine()
 	t.overflow.sync(s)
 	t.breakCoalesce()
 	t.syncRevealToggle()
@@ -770,14 +775,8 @@ func NewTextInput(id string) *TextInput {
 		if !w.Enabled || w.ReadOnly || w.typingOff {
 			return
 		}
-		if r < 32 || r == 127 || r == '\n' || r == '\r' || r == '\t' {
+		if !acceptsTextInputRune(w, r) {
 			return
-		}
-		// Type=Number filters input to digits, decimal point, and minus.
-		if w.Type == theme.TextInputTypeNumber {
-			if !(r >= '0' && r <= '9') && r != '.' && r != '-' {
-				return
-			}
 		}
 		// MaxLength rejects new input that would exceed the cap. Replacing
 		// a selection with a string of equal length is allowed since the
@@ -809,6 +808,21 @@ func NewTextInput(id string) *TextInput {
 		w.Repaint()
 	}
 	return w
+}
+
+// acceptsTextInputRune is the one per-rune acceptance rule for a TextInput:
+// control characters are rejected, and a Type=Number field accepts only
+// digits, decimal point, and minus. Typing (OnTextInput) and paste both run
+// their input through it, so the two can never drift: a rune the field would
+// refuse to type is a rune the field refuses to paste.
+func acceptsTextInputRune(t *TextInput, r rune) bool {
+	if r < 32 || r == 127 || r == '\n' || r == '\r' || r == '\t' {
+		return false
+	}
+	if t.Type == theme.TextInputTypeNumber {
+		return (r >= '0' && r <= '9') || r == '.' || r == '-'
+	}
+	return true
 }
 
 // scrollRowHeight is the painted row height that converts pixel deltas

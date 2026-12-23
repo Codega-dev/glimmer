@@ -1,6 +1,8 @@
 package print
 
 import (
+	"fmt"
+
 	"github.com/ricochet2200/glimmer/render"
 )
 
@@ -31,6 +33,23 @@ func (s PageSpec) ContentH() int {
 		return 0
 	}
 	return h
+}
+
+// checkPage reports an error naming the offending field when a spec cannot
+// describe a page: a non-positive PageW, PageH or DPI. Every entry point that
+// turns a spec into geometry divides by DPI or scales by the page size, and a
+// zero DPI would produce an infinite page dimension rather than a failure.
+func (s PageSpec) checkPage(fn string) error {
+	if s.PageW <= 0 {
+		return fmt.Errorf("print.%s: spec.PageW = %d, want a positive width", fn, s.PageW)
+	}
+	if s.PageH <= 0 {
+		return fmt.Errorf("print.%s: spec.PageH = %d, want a positive height", fn, s.PageH)
+	}
+	if s.DPI <= 0 {
+		return fmt.Errorf("print.%s: spec.DPI = %d, want a positive DPI", fn, s.DPI)
+	}
+	return nil
 }
 
 // printDPI is the pixel density print geometry is authored at. Screen CSS
