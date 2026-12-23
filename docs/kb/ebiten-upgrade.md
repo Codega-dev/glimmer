@@ -120,9 +120,8 @@ later commits are upstream fixes of this same shader, not glimmer's).
 
 74 scenes differ only on the GPU side at ALPHA (601 common GPU/CPU scenes
 differ on both), and many are small: a badge count differs by 1 px, a
-skeleton by 25, an avatar by 21. At TARGET the GPU-only scenes are gone
-(`parity-concave`, `parity-large-rounded`, `parity-primitives`, spacer and
-skeleton scenes now differ on both backends), so this group is an ALPHA
+skeleton by 25, an avatar by 21. At TARGET the GPU-only scenes are gone (all
+601 common scenes differ on both backends), so this group is an ALPHA
 artefact that TARGET absorbed. Upstream commits in the BASE…TARGET range that
 touch this: `c22ac2f9 internal/atlas: pack images up to the edges of a page`
 and `26a90f88 internal/atlas: allow a regular image of the maximum size`
@@ -197,8 +196,8 @@ reference for "what glimmer asked for"):
   er-cardinalities 53512 vs 53675) and the difference image is spread over the
   drawing, not one edge: the GPU's filtering/atlas path, as in Cause 2/3.
 - `parity-concave`, `parity-large-rounded` and `parity-primitives` differ by a
-  few pixels on the GPU at TARGET (24, 24, 14) and not on the CPU: the
-  filtering path again (Cause 2), not a shape change.
+  few pixels on the GPU at MAIN (24, 24, 14) and not on the CPU: the filtering
+  path again (Cause 2), not a shape change.
 
 No scene was found where the GPU picture differs and the CPU picture is
 identical with a difference confined to a border, which would have pointed at
