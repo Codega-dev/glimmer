@@ -9,7 +9,7 @@ It owns a tree whose internal nodes are `Splitter`s and whose leaves are
 root is either a single group or a splitter whose children are themselves groups
 or splitters, recursively.
 
-**Variants:** [`Standard`](standard.md) — tabbed groups split by draggable sashes,
+**Variants:** [`Standard`](../../containers/dock-area/standard.md) — tabbed groups split by draggable sashes,
 with panels that tear off into floating frames (the resting look). It is the only
 variant: the area paints nothing itself, and a `Dense` look would need the tab
 strip's fixed height (inside `DockGroup`) to become a field first.

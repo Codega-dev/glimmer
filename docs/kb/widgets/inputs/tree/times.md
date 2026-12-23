@@ -25,7 +25,7 @@ text. The adaptive form (`timefmt.Auto`) renders in local time:
 
 Month names go through the active locale (`timefmt` owns `Locale`,
 `ActiveLocale` / `SetActiveLocale`, `Render` and the month/weekday
-localisers; `datetime` keeps only its `Layout*` / `Parse*` presets), and
+localisers; `datetime` keeps only its `Layout*` / `Parse*` helpers), and
 `Clock24` picks `15:04` over `3:04 PM`. An explicit `CellType` keeps its
 meaning: `"date"` renders `Jan 2, 2006`, `"datetime"` renders
 `Jan 2, 2006 3:04 PM`, both in local time through the same machinery.

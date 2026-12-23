@@ -6,9 +6,9 @@ Tree-based file system browser.
 
 **Variants:**
 
-- [`Tree`](tree.md) â€” VS Code-style file tree: undivided rows with indent guides
+- [`Tree`](../../inputs/file-explorer/tree.md) â€” VS Code-style file tree: undivided rows with indent guides
   (the resting look). The default, so the inspector shows every field.
-- [`List`](list.md) â€” divided rows without indent guides, for a listing read top
+- [`List`](../../inputs/file-explorer/list.md) â€” divided rows without indent guides, for a listing read top
   to bottom; folders still expand. Both variants keep the hierarchy, because a
   flat explorer would strip the carets and leave folders unreachable.
 

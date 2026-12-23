@@ -162,7 +162,7 @@ comment saying it is deliberately fixed and why, or
 `// conformance:ignore custom-spacing <reason>` at the line. Everything else
 is converted to the role name or a `Space` multiple.
 
-**Typography** lives on the token set too, as arrays of `TextStyle` presets:
+**Typography** lives on the token set too, as named `TextStyle` sets:
 `UITextStyles` (interface chrome: Title, Subtitle, Body, Strong, Label,
 Caption, Button, …) and `EditorTextStyles` (document content: H1–H6,
 Paragraph, Code). Every UI text reads one of these theme styles, never a
@@ -172,7 +172,7 @@ blocks. The roles, the code geometry and the editor's block treatments and
 inline marks are in [Typography](typography.md).
 
 No other sizing token exists. There is no SpacingXS … SpacingXXL ladder, no
-SpacingCompact, no IconSizeMd, no RowHeightDense, no ScrollbarWidth, no
+compact-spacing token, no IconSizeMd, no RowHeightDense, no ScrollbarWidth, no
 CellPadding, no ButtonH, no ChipH, and no Accent / Border / Disabled token:
 component sizing is always a `Space` multiple owned by the widget, and
 disabled / border treatments are derived overlays (see below), not seeds.

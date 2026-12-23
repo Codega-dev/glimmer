@@ -130,18 +130,17 @@ on/off or multi-state → `Switch`, moving between pages → `Navigation`,
 a primary action with close alternatives → `Split`,
 commands → the action-bar looks.
 
-**Folded in:** `ToggleButtonGroup` and the `RadioButton` Segmented face —
-`SelectableList`'s hand-painted `SelectableIndicatorButtonFill` — were
-folded into this widget: one implementation, with the differences
-specified via variants.
+**Folded in:** `ToggleButtonGroup` and the `RadioButton` Segmented face were
+folded into this widget: one implementation, with the differences specified
+via variants.
 
-Shipped structural presets (see `buttongroup_presets.go`) pre-populate the
+Shipped structural constructors pre-populate the
 heterogeneous rails a catalog field-variant cannot express (mixed per-button
 emphasis + spacer + action-kind entries): `DialogActions` (Cancel + confirm)
 and `StackedActions` (vertical DialogActions). The catalog also carries
 the DialogActions / StackedActions field shapes for host-built groups, plus
 the `SegmentedMulti` several-of-N shape. The rail-with-trailing-action
-pattern needs no preset: `AddButton` / `AddSpacer` / `AddActionButton`
+pattern needs no constructor: `AddButton` / `AddSpacer` / `AddActionButton`
 already compose it.
 The `Switch` / `Segmented` builtins pin the look, `Gap` and `AllowNone`
 false (and `MultiToggle` for `SegmentedMulti`); the `Navigation` builtin pins the
@@ -184,5 +183,5 @@ toolbar is a list of groups, not a big group.
 variant — a group renders only Button children, so anything beyond
 buttons (combos, number inputs, nested groups) belongs in an
 `inputs.Toolbar`, with each ButtonGroup riding as one section. The
-code-built icon rail preset (`NewToolbarGroup`) is unchanged; the
+code-built icon rail constructor (`NewToolbarGroup`) is unchanged; the
 `ToolbarFloating` variant stays for the raised single-model rail.

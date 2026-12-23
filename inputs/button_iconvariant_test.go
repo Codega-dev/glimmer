@@ -41,7 +41,7 @@ func TestButtonIconVariant_Square(t *testing.T) {
 
 // TestButtonIconVariant_TextGrowsIntoPill confirms the variant is styling only:
 // adding a label is allowed and widens the button into a pill rather than
-// being suppressed (the dedicated IconButton would hide it).
+// being suppressed (a separate icon-only type would hide it).
 func TestButtonIconVariant_TextGrowsIntoPill(t *testing.T) {
 	prev := theme.Active()
 	theme.SetTheme(themes.Light())

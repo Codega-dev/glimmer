@@ -58,12 +58,12 @@ Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y inside the panel run the editor's `Undo` and `Re
 
 | Empty | Collapsed |
 | --- | --- |
-| ![](../../../shots/meta-panel-empty.png) | ![](../../../shots/meta-panel-collapsed.png) |
+| ![](../../../../shots/meta-panel-empty.png) | ![](../../../../shots/meta-panel-collapsed.png) |
 
 | YAML view | Invalid YAML |
 | --- | --- |
-| ![](../../../shots/meta-panel-yaml.png) | ![](../../../shots/meta-panel-invalid.png) |
+| ![](../../../../shots/meta-panel-yaml.png) | ![](../../../../shots/meta-panel-invalid.png) |
 
 | Form | Form with errors |
 | --- | --- |
-| ![](../../../shots/meta-panel-form.png) | ![](../../../shots/meta-panel-form-errors.png) |
+| ![](../../../../shots/meta-panel-form.png) | ![](../../../../shots/meta-panel-form-errors.png) |

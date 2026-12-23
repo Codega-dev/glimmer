@@ -34,6 +34,9 @@ The columns are: Scope is the Go package pattern from the workspace root; Check 
 | `widget-reports-painted-text` | Blocking | `glimmer/...` | `.:TestTextPaintersReportTheirText` | listed | [testing-and-conformance.md](../testing-and-conformance.md#painted-text-gate) |
 | `editors-browser-build` | Blocking | `glimmer/editors/golang` | `.:TestEditorsGolangBuildsForBrowser` | empty | [testing-and-conformance.md](../testing-and-conformance.md#running-the-tests) |
 | `claude-md-pointer` | Blocking | `glimmer` | `.:TestClaudeMdIsAPointer` | empty | [testing-and-conformance.md](../testing-and-conformance.md#claudemd-gate) |
+| `documentation-links-resolve` | Blocking | `glimmer` | `.:TestDocsLinksResolve` | listed | [testing-and-conformance.md](../testing-and-conformance.md#documentation-link-gate) |
+| `documentation-names-real-identifiers` | Blocking | `glimmer` | `.:TestDocsNameRealIdentifiers` | empty | [testing-and-conformance.md](../testing-and-conformance.md#documentation-identifier-gate) |
+| `catalog-widget-has-page` | Blocking | `glimmer` | `.:TestEveryCatalogWidgetHasAPage` | empty | [testing-and-conformance.md](../testing-and-conformance.md#documentation-page-gate) |
 | `formatted with gofmt` | Blocking | `glimmer/...` | `.:TestGofmtClean` | empty | [testing-and-conformance.md](../testing-and-conformance.md#source-hygiene-gates) |
 | `constructors are New` | Blocking | `glimmer/...` | `.:TestNoMakeConstructors` | empty | [testing-and-conformance.md](../testing-and-conformance.md#source-hygiene-gates) |
 | `no reflection in the framework` | Blocking | `glimmer/...` | `.:TestNoReflectInFramework` | empty | [testing-and-conformance.md](../testing-and-conformance.md#source-hygiene-gates) |
@@ -45,6 +48,8 @@ The columns are: Scope is the Go package pattern from the workspace root; Check 
 | `backlogs are exact` | Blocking | `glimmer/...` | `.:TestEveryBacklogIsExact` | listed | [rules.md](rules.md#backlogs-are-exact) |
 | `ignore directives name a rule and a reason` | Blocking | `glimmer/...` | `.:TestIgnoreDirectivesHaveReasonAndBudget` | empty | [rules.md](rules.md#ignore-directives-name-a-rule-and-a-reason) |
 | `ci-fetches-siblings-and-gates` | Blocking | `glimmer` | `.:TestCIClonesSiblingsFromGoMod` | empty | [testing-and-conformance.md](../testing-and-conformance.md#continuous-integration) |
+
+The `documentation-links-resolve` gate holds `docs/notes` at an exact docs/notes backlog: 83 broken links across six files (historical notes whose targets were deleted or live in a sibling checkout); the map fails when a file gains links, drops below its recorded count, or is unlisted.
 
 ## No raw colours in widgets
 

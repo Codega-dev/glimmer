@@ -4,7 +4,7 @@
 file name, location and width, applied as one undo step. The dialog's full
 document-model behaviour — opening rules, field validation, the host seam,
 the repair notice and the undo grouping — is documented on
-[Editor — Image dialog](../editors/editor/image-dialog.md); this page is the
+[Editor — Image dialog](../../editors/editor/image-dialog.md); this page is the
 widget's catalog view.
 
 It is an `Overlay`: it paints in the top-most overlay layer only while shown,

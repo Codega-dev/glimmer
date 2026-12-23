@@ -8,8 +8,8 @@ import (
 )
 
 // Icon-button helpers on Button. An icon button is a plain Button styled by the
-// circular, transparent ButtonIcon variant with an icon and no text — there is
-// no separate IconButton type or render path. Build one with
+// circular, transparent ButtonIcon variant with an icon and no text — Button's
+// Icon variant is the one icon-button type and render path. Build one with
 //
 //	b := NewButton(id, "")
 //	b.SetVariant(theme.ButtonIcon)

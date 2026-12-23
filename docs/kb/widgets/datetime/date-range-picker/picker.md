@@ -68,7 +68,7 @@ Widget overview: [index.md](index.md).
 
 **Config:** Picker variant with PickerMode = 0.
 
-**Expect:** How the picker presents its body: responsive (Mobile below 600dp, Desktop above), Static (calendars in place), Desktop (two fields, popup), Mobile (summary field, dialog) or Toolbar (a button opening a popover with a preset rail and Apply).
+**Expect:** How the picker presents its body: responsive (Mobile below 600dp, Desktop above), Static (calendars in place), Desktop (two fields, popup), Mobile (summary field, dialog) or Toolbar (a button opening a popover with a shortcut rail and Apply).
 
 ## picker-mode-desktop
 
@@ -76,7 +76,7 @@ Widget overview: [index.md](index.md).
 
 **Config:** Picker variant with PickerMode = 1.
 
-**Expect:** How the picker presents its body: responsive (Mobile below 600dp, Desktop above), Static (calendars in place), Desktop (two fields, popup), Mobile (summary field, dialog) or Toolbar (a button opening a popover with a preset rail and Apply).
+**Expect:** How the picker presents its body: responsive (Mobile below 600dp, Desktop above), Static (calendars in place), Desktop (two fields, popup), Mobile (summary field, dialog) or Toolbar (a button opening a popover with a shortcut rail and Apply).
 
 ## picker-mode-mobile
 
@@ -84,7 +84,7 @@ Widget overview: [index.md](index.md).
 
 **Config:** Picker variant with PickerMode = 2.
 
-**Expect:** How the picker presents its body: responsive (Mobile below 600dp, Desktop above), Static (calendars in place), Desktop (two fields, popup), Mobile (summary field, dialog) or Toolbar (a button opening a popover with a preset rail and Apply).
+**Expect:** How the picker presents its body: responsive (Mobile below 600dp, Desktop above), Static (calendars in place), Desktop (two fields, popup), Mobile (summary field, dialog) or Toolbar (a button opening a popover with a shortcut rail and Apply).
 
 ## picker-mode-toolbar
 
@@ -92,5 +92,5 @@ Widget overview: [index.md](index.md).
 
 **Config:** Picker variant with PickerMode = 4.
 
-**Expect:** How the picker presents its body: responsive (Mobile below 600dp, Desktop above), Static (calendars in place), Desktop (two fields, popup), Mobile (summary field, dialog) or Toolbar (a button opening a popover with a preset rail and Apply).
+**Expect:** How the picker presents its body: responsive (Mobile below 600dp, Desktop above), Static (calendars in place), Desktop (two fields, popup), Mobile (summary field, dialog) or Toolbar (a button opening a popover with a shortcut rail and Apply).
 

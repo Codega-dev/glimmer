@@ -8,7 +8,10 @@ Two small scales control how rounded a widget is and how tightly it's packed: a
 You don't give a widget a corner radius in pixels. You give it a *role* — a semantic
 choice — and the role names one curve. The roles are `render.ShapeRole`:
 
-- **Sharp** — square corners (radius 0). The zero value.
+- **`ShapeInherit`** — follow the active theme's global default corner shape
+  (`theme.Tokens.Shape`). This is the zero value, so a widget that does not pin
+  its own family follows the app-wide default.
+- **Sharp** — square corners (radius 0).
 - **Soft** — gently rounded; a fixed radius (the same pixels on every widget
   large enough to hold it), clamped to half the short dimension on tiny
   widgets so the corner stays a circle and never an ellipse.
@@ -31,8 +34,7 @@ a 4–8 px thumb is fully round under Soft and Pill, and square under Sharp.
 When a widget uses a shape role, the resolved radius **overrides** the
 `BorderRadius` it would otherwise take from its style-table entry — the role is the
 source of truth for migrated widgets. Widgets that haven't moved to the role system
-keep painting from their style's `BorderRadius` (Sharp is inert), so the two
-approaches coexist.
+keep painting from their style's `BorderRadius`, so the two approaches coexist.
 
 **Per-corner radii are not part of the role system.** A role rounds all four corners
 uniformly. The lower `render.Style` does carry per-corner fields
@@ -44,15 +46,16 @@ those directly, not through a role.
 Widgets that come in density steps expose a per-widget **size** enum, typically
 `Small` / `Medium` / `Large`, with Medium the default. Each widget family has its own
 typed enum rather than one shared scale: `ButtonSize` (`ButtonSizeSmall`,
-`ButtonSizeMedium`, `ButtonSizeLarge`), `TextInputSize`, `ChipSize`, `CheckboxSize`,
-`FABSize`, and so on.
+`ButtonSizeMedium`, `ButtonSizeLarge`), `TextInputSize`, `ChipSize`,
+`SelectableSize` (for Checkbox, RadioButton and SelectableList), `FABSize`, and so on.
 
-Size drives density, mostly through spacing tokens. A small Button, for instance,
-uses `SpacingCompact` for its vertical padding (~32 dp tall); Medium uses the M3
-default (~40 dp); Large steps up again. The scale mirrors MUI's `size` prop. Set it
-on the widget — `b.Size = theme.ButtonSizeSmall`, or `b.SetSize(...)` where the
-widget offers a setter. Because every spacing role resolves through the single
-`SpacingBase` grid unit (see the
+Size drives density, mostly through spacing tokens. A Small Button, for instance,
+floors at `Space(8)` (32 dp) and tightens vertical padding to `Space(0.5)`; Medium
+uses the M3 default floor `Space(10)` (40 dp); Large floors at `Space(12)` (48 dp)
+and adds `Space(3)` of vertical and horizontal padding. The scale mirrors MUI's
+`size` prop. Set it on the widget — `b.Size = theme.ButtonSizeSmall`, or
+`b.SetSize(...)` where the widget offers a setter. Because every spacing role
+resolves through the single `SpacingBase` grid unit (see the
 [spacing scale](theme-and-tokens.md#spacing-scale)), density retunes every role
 — inset, gap and screen-margin alike — through that one lever.
 

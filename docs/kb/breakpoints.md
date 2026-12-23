@@ -10,7 +10,7 @@ patterns, and what's still missing.
 `core.Breakpoint` names five viewport-width tiers on MUI's xs/sm/md/lg/xl
 scale: `BpXs` … `BpXl`, separated by `BreakpointSm = 600`, `BreakpointMd =
 900`, `BreakpointLg = 1200`, `BreakpointXl = 1536` (vars, so a host can
-retune). `BreakpointFor(c)` classifies a constraint window (`MaxW == 0` reads
+retune). `BreakpointFor(c)` classifies a constraint window (`MaxW <= 0` reads
 as unbounded → `BpXl`); `IsBelow` / `IsAtLeast` are the predicate forms. The
 tiers describe *granted width*, never the screen — a dialog and a page read
 different tiers from different constraints in the same frame.
@@ -52,10 +52,12 @@ through fit (a calendar popup is a different widget, not a folded one).
   Span, visibility or order at a named tier. The auto-fit grid covers card
   grids without them; tier overrides on top of it are a possible follow-up,
   and files carry no breakpoints today.
-- **No consumer reads the tiers**: no host code uses `BreakpointFor` nor
-  `layout.Responsive` anywhere. Fixed-width hosts have had nothing to respond
-  to, so nothing outside glimmer has needed them — until a host does, the tiers
-  serve glimmer widgets only.
+- **No consumer reads the tiers**: `BreakpointFor`, `IsBelow` and `IsAtLeast`
+  have no production caller. The responsive date/time pickers use
+  `layout.Responsive` with a direct 600dp threshold, and the demo and shot
+  harnesses use it with `BreakpointSm`. Fixed-width hosts have had nothing to
+  respond to, so nothing outside glimmer has needed the tiers — until a host
+  does, they serve glimmer demos and tests only.
 
 ## See also
 
