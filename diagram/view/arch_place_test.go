@@ -181,7 +181,7 @@ var archUntrueWhy = map[string]struct {
 func TestArchPlace_Corpora(t *testing.T) {
 	src, names := archCorpus(t)
 	edges, untrue := 0, 0
-	for _, n := range names {
+	for _, n := range shortEveryOther(names) {
 		d := mermaid.Parse(src[n])
 		if d.Graph == nil {
 			continue

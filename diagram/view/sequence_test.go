@@ -3,6 +3,7 @@ package view
 import (
 	"image"
 	"image/color"
+	"sort"
 	"strings"
 	"testing"
 
@@ -76,9 +77,20 @@ func seqBackground() color.RGBA { return theme.Active().Tokens.SurfaceDim }
 // every diagram is still checked both ways once.
 func TestSeqView_Corpora(t *testing.T) {
 	corpus := seqCorpus(t)
-	for i, th := range []*theme.Theme{lightTheme(), darkTheme()} {
+	names := make([]string, 0, len(corpus))
+	for n := range corpus {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	names = shortEveryOther(names)
+	themes := []*theme.Theme{lightTheme(), darkTheme()}
+	if testing.Short() {
+		themes = themes[:1]
+	}
+	for i, th := range themes {
 		useTheme(t, th)
-		for name, s := range corpus {
+		for _, name := range names {
+			s := corpus[name]
 			d := &diagram.Doc{Kind: diagram.KindSequence, Sequence: s}
 			// Under -short one theme does both passes: every diagram is still
 			// built, measured, drawn and checked at its natural size and at half

@@ -38,7 +38,7 @@ func TestArchitectureView_Corpora(t *testing.T) {
 	}
 	for _, th := range themes {
 		useTheme(t, th)
-		for _, name := range names {
+		for _, name := range shortEveryOther(names) {
 			d := mermaid.Parse(src[name])
 			if d.Graph == nil {
 				continue
@@ -65,7 +65,7 @@ func TestArchitectureView_Corpora(t *testing.T) {
 			}
 		}
 	}
-	if least := 800; (testing.Short() && drawn < least/4) || (!testing.Short() && drawn < least) {
+	if least := 800; (testing.Short() && drawn < least/8) || (!testing.Short() && drawn < least) {
 		t.Errorf("only %d drawings", drawn)
 	}
 }
@@ -77,7 +77,7 @@ func TestArchitectureLabels_ClearOfLinesAndLabels(t *testing.T) {
 	useTheme(t, lightTheme())
 	src, names := archCorpus(t)
 	labels := 0
-	for _, n := range names {
+	for _, n := range shortEveryOther(names) {
 		f := figureOf(t, mermaid.Parse(src[n]), nil)
 		settle(f, 800)
 		a := f.graph.AuditRoutes()
@@ -117,7 +117,7 @@ func TestArchitectureView_GroupsHoldTheirMembers(t *testing.T) {
 		}
 	}
 	src, names := archCorpus(t)
-	for _, n := range names {
+	for _, n := range shortEveryOther(names) {
 		if d := mermaid.Parse(src[n]); d.Graph != nil {
 			check(n, d)
 		}

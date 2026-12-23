@@ -61,7 +61,7 @@ func TestClassView_Corpus(t *testing.T) {
 	if len(corpus) < 300 {
 		t.Fatalf("only %d class diagrams in the corpora", len(corpus))
 	}
-	names := sortedKeys(corpus)
+	names := shortEveryOther(sortedKeys(corpus))
 	themes := []*theme.Theme{lightTheme(), darkTheme()}
 	if testing.Short() {
 		themes = []*theme.Theme{lightTheme()}
@@ -107,8 +107,9 @@ func TestClassView_Corpus(t *testing.T) {
 // of a class draw over each other.
 func TestClassView_AuditsClean(t *testing.T) {
 	corpus := classCorpus(t)
+	names := shortEveryOther(sortedKeys(corpus))
 	labels := 0
-	for _, name := range sortedKeys(corpus) {
+	for _, name := range names {
 		a := auditOf(t, corpus[name])
 		labels += a.Labels
 		if a.LabelsOnEdges+a.LabelsOnLabels+a.LabelsOnNodes > 0 {
@@ -121,7 +122,7 @@ func TestClassView_AuditsClean(t *testing.T) {
 			t.Errorf("%s: %d markers drawn over one another", name, a.MarkersOnMarkers)
 		}
 	}
-	t.Logf("%d labels in %d diagrams", labels, len(corpus))
+	t.Logf("%d labels in %d diagrams", labels, len(names))
 }
 
 // classFigure builds src and settles it at width 800.

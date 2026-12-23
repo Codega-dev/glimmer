@@ -10,11 +10,11 @@ func TestShortSweepsRunASubset(t *testing.T) {
 	}
 	t.Setenv("ROUTE_SEEDS", "")
 	got := sweepSeeds(0, 200)
-	if len(got) != 50 {
-		t.Fatalf("len = %d, want 50", len(got))
+	if len(got) != 13 {
+		t.Fatalf("len = %d, want 13", len(got))
 	}
-	if len(got) < 3 || got[0] != 0 || got[1] != 4 || got[2] != 8 {
-		t.Fatalf("prefix = %v, want 0, 4, 8", got[:min(3, len(got))])
+	if len(got) < 3 || got[0] != 0 || got[1] != 16 || got[2] != 32 {
+		t.Fatalf("prefix = %v, want 0, 16, 32", got[:min(3, len(got))])
 	}
 	for _, s := range got {
 		if s < 0 || s >= 200 {
@@ -24,7 +24,7 @@ func TestShortSweepsRunASubset(t *testing.T) {
 	for _, c := range []struct {
 		first, last int64
 		want        int
-	}{{0, 1500, 375}, {0, 150, 38}, {0, 20, 5}, {0, 200, 50}, {200, 800, 150}} {
+	}{{0, 1500, 94}, {0, 150, 10}, {0, 20, 2}, {0, 200, 13}, {200, 800, 38}} {
 		if got := len(sweepSeeds(c.first, c.last)); got != c.want {
 			t.Fatalf("len(sweepSeeds(%d, %d)) = %d, want %d", c.first, c.last, got, c.want)
 		}

@@ -54,9 +54,15 @@ var corpusAudits map[string]graphs.RouteAudit
 func graphAudits(t *testing.T) (map[string]graphs.RouteAudit, []string) {
 	t.Helper()
 	if corpusAudits == nil {
+		corpus := graphCorpus(t)
+		all := make([]string, 0, len(corpus))
+		for n := range corpus {
+			all = append(all, n)
+		}
+		sort.Strings(all)
 		audits := map[string]graphs.RouteAudit{}
-		for n, src := range graphCorpus(t) {
-			audits[n] = auditOf(t, src)
+		for _, n := range shortEveryOther(all) {
+			audits[n] = auditOf(t, corpus[n])
 		}
 		corpusAudits = audits
 	}
@@ -72,7 +78,11 @@ func graphAudits(t *testing.T) (map[string]graphs.RouteAudit, []string) {
 // of the corpora, no label meets another label, a foreign line or a node.
 func TestLabels_ClearOfLinesAndLabels(t *testing.T) {
 	audits, names := graphAudits(t)
-	if len(audits) < 400 {
+	least := 400
+	if testing.Short() {
+		least = 200
+	}
+	if len(audits) < least {
 		t.Fatalf("only %d diagrams in the corpora", len(audits))
 	}
 	labels := 0

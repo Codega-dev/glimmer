@@ -59,8 +59,8 @@ func ganttPicture(f *ganttFigure, sz render.Size) *image.RGBA {
 
 // ganttPictureSize is the surface a corpus chart is painted on: its own size at
 // the wide room, or, under -short, no wider than a narrow one. What is checked
-// of the picture is that it draws, and a narrow room draws the same rows at a
-// smaller scale for a fraction of the cost.
+// of the picture is that it draws: under -short the 1200-wide layout is painted
+// onto a 240-wide surface, so the picture is cropped, not scaled.
 func ganttPictureSize(sz render.Size) render.Size {
 	if testing.Short() && sz.W > 240 {
 		return render.Size{W: 240, H: sz.H}

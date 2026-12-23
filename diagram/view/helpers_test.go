@@ -64,9 +64,9 @@ func useTheme(t *testing.T, th *theme.Theme) {
 
 // sweepSeeds is the seed list a random sweep runs over. Without -short, or with
 // ROUTE_SEEDS set, it is every seed in [first, last). Under -short with
-// ROUTE_SEEDS unset it is every fourth seed, so the sweep keeps its behaviour
-// while costing a quarter of the time; a range of fewer than four seeds keeps
-// all of them.
+// ROUTE_SEEDS unset it is every sixteenth seed, so the sweep keeps its
+// behaviour while costing a sixteenth of the time; a range of fewer than
+// sixteen seeds keeps all of them.
 func sweepSeeds(first, last int64) []int64 {
 	if !testing.Short() || os.Getenv("ROUTE_SEEDS") != "" {
 		out := make([]int64, 0, last-first)
@@ -75,16 +75,30 @@ func sweepSeeds(first, last int64) []int64 {
 		}
 		return out
 	}
-	if last-first < 4 {
+	if last-first < 16 {
 		out := make([]int64, 0, last-first)
 		for s := first; s < last; s++ {
 			out = append(out, s)
 		}
 		return out
 	}
-	out := make([]int64, 0, (last-first+3)/4)
-	for s := first; s < last; s += 4 {
+	out := make([]int64, 0, (last-first+15)/16)
+	for s := first; s < last; s += 16 {
 		out = append(out, s)
+	}
+	return out
+}
+
+// shortEveryOther returns xs unchanged without -short, and every other element
+// under -short: a corpus test still builds each kind of diagram for half the
+// cost.
+func shortEveryOther[T any](xs []T) []T {
+	if !testing.Short() || len(xs) < 2 {
+		return xs
+	}
+	out := make([]T, 0, (len(xs)+1)/2)
+	for i := 0; i < len(xs); i += 2 {
+		out = append(out, xs[i])
 	}
 	return out
 }

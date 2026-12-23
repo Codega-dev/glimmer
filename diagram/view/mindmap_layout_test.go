@@ -60,15 +60,18 @@ func segsCross(a, b, c, d [2]float64) bool {
 	return (d1 > eps && d2 < -eps || d1 < -eps && d2 > eps) && (d3 > eps && d4 < -eps || d3 < -eps && d4 > eps)
 }
 
-// branchPoly samples a branch into a polyline, at a step of an eighth: the
-// curve is smooth, so a crossing of two of them still falls between samples,
-// and a thousand-node tree has 64 times fewer segment pairs to test than at a
-// thirty-second.
+// branchPoly samples a branch into a polyline, at a thirty-second by default,
+// or at an eighth under -short: the curve is smooth, so a crossing of two of
+// them still falls between the coarser samples, and a thousand-node tree then
+// has 64 times fewer segment pairs to test.
 func branchPoly(b mindBranch) [][2]float64 {
-	const steps = 8
+	steps := 32
+	if testing.Short() {
+		steps = 8
+	}
 	pts := make([][2]float64, steps+1)
 	for i := range pts {
-		pts[i] = b.At(float64(i) / steps)
+		pts[i] = b.At(float64(i) / float64(steps))
 	}
 	return pts
 }
