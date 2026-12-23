@@ -5,6 +5,8 @@ import (
 	"strings"
 
 	"github.com/ricochet2200/glimmer/catalog"
+	"time"
+
 	"github.com/ricochet2200/glimmer/predicate"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
@@ -61,7 +63,7 @@ func compileCondRules(rules []CondRule) []compiledCondRule {
 		if nodeEmpty(r.When) {
 			continue
 		}
-		p, err := predicate.Compile(r.When)
+		p, err := predicate.CompileIn(r.When, time.Local)
 		if err != nil {
 			continue
 		}

@@ -5,6 +5,8 @@ import (
 	"sort"
 	"sync"
 
+	"time"
+
 	"github.com/ricochet2200/glimmer/predicate"
 	"github.com/ricochet2200/glimmer/theme"
 )
@@ -261,7 +263,7 @@ func (tt *Tree) recompileRules() {
 		if n.Op == "" {
 			continue
 		}
-		if p, err := predicate.Compile(n); err == nil {
+		if p, err := predicate.CompileIn(n, time.Local); err == nil {
 			compiled[col] = p
 		}
 	}

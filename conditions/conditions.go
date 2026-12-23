@@ -5,6 +5,8 @@ import (
 
 	"github.com/ricochet2200/glimmer/catalog"
 	"github.com/ricochet2200/glimmer/core"
+	"time"
+
 	"github.com/ricochet2200/glimmer/predicate"
 )
 
@@ -42,7 +44,7 @@ func Bind(w core.Widget, base, field string, rows []catalog.Conditional) (*Field
 			bad = append(bad, i)
 			continue
 		}
-		prog, err := predicate.Compile(n)
+		prog, err := predicate.CompileIn(n, time.Local)
 		if err != nil {
 			bad = append(bad, i)
 			continue
