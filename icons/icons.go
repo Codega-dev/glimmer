@@ -287,14 +287,14 @@ func (s *Set) Get(name string, sizePx int) image.Image {
 func (s *Set) evictLocked() {
 	for s.totalBytes > rasterCacheBytesMax {
 		var victimKey cacheKey
-		var victimTick uint64 = ^uint64(0)
-		first := true
+		var victimTick uint64
+		found := false
 		for k, e := range s.cache {
-			if t := e.lastUsed.Load(); first || t < victimTick {
-				victimKey, victimTick, first = k, t, false
+			if t := e.lastUsed.Load(); !found || t < victimTick {
+				victimKey, victimTick, found = k, t, true
 			}
 		}
-		if first {
+		if !found {
 			return // nothing left to evict
 		}
 		s.totalBytes -= s.cache[victimKey].bytes
