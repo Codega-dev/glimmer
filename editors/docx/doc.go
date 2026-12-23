@@ -10,7 +10,9 @@
 // (wasm, TinyGo, minimal CLIs) simply do not import it: the base editors
 // package degrades FlavorKindDocx to plain text.
 //
-// **invariant:** the registered default flavor carries no host state;
-// media resolve from the last-parsed archive with an optional host
-// OnLoadImage fallback wired before OpenDocx/ParseDocx.
+// **invariant:** the registered default flavor carries no host state; a
+// flavor belongs to one open document — parsing another archive replaces
+// its images, comments and carried parts, so open each file with OpenDocx;
+// media resolve from that archive with an optional host OnLoadImage
+// fallback wired before OpenDocx/ParseDocx.
 package docx
