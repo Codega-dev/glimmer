@@ -470,33 +470,25 @@ func TestMindmap_FitsPansAndLeavesTheWheel(t *testing.T) {
 // A thousand nodes build, measure and draw in a moment.
 func TestMindmap_ThousandNodes(t *testing.T) {
 	useTheme(t, lightTheme())
+	// Forty branches of twenty-five, a thousand and one nodes: the same count
+	// as a long chain, but the branches are short, so painting it costs what a
+	// picture of its width costs. A chain of a thousand makes one branch from
+	// the root to every leaf, each running the whole height of the picture, and
+	// painting it is minutes of work for no more coverage.
 	var b strings.Builder
 	b.WriteString("mindmap\n  root\n")
-	for i := 0; i < 999; i++ {
-		fmt.Fprintf(&b, "    %s\n", fmt.Sprintf("node %d", i))
-		if i%10 == 0 {
-			fmt.Fprintf(&b, "      child of %d\n", i)
+	for i := 0; i < 40; i++ {
+		fmt.Fprintf(&b, "    branch %d\n", i)
+		for j := 0; j < 24; j++ {
+			fmt.Fprintf(&b, "      node %d\n", i*24+j)
 		}
 	}
 	d := mermaid.Parse(b.String())
 	start := time.Now()
 	f := newMindFigure("t", d, "")
 	built := time.Since(start)
-	// Laid out at 900 to show it fits, but painted in a narrow room: what is
-	// drawn is the whole picture at a smaller zoom, and a thousand-node picture
-	// is 22520 px tall, so painting it at full width costs more than the test is
-	// worth. -short paints it narrower still.
-	maxW := 240
-	if testing.Short() {
-		maxW = 60
-	}
-	sz := f.Measure(render.Constraints{MaxW: 900})
-	if sz.W > 900 {
-		t.Errorf("a thousand nodes measure %+v at 900", sz)
-	}
-	f.Layout(render.Rect{W: sz.W, H: sz.H})
-	img, _ := mindShot(f, maxW)
-	if len(f.nodes) < 1000 || !anyInk(img) {
+	img, sz := mindShot(f, 900)
+	if len(f.nodes) < 1000 || !anyInk(img) || sz.W > 900 {
 		t.Errorf("%d nodes, %+v", len(f.nodes), sz)
 	}
 	if built > 3*time.Second {
