@@ -518,7 +518,7 @@ func (c *Card) apply() {
 		}
 		if width.IsZero() {
 			w := tok.Space(c.SelectedBorderUnits)
-			// conformance:ignore custom-spacing 1px floor keeps the selection ring visible on a zero grid
+			// conformance:ignore custom-spacing -- 1px floor keeps the selection ring visible on a zero grid
 			if w < 1 {
 				w = 1
 			}

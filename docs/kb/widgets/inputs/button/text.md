@@ -14,6 +14,14 @@ Widget overview: [index.md](index.md).
 
 **Expect:** Lowest emphasis and the default: secondary actions, dismissals, labelled row actions.
 
+## checked-true
+
+![checked-true](text.assets/checked-true.png)
+
+**Config:** Text variant with Checked = true.
+
+**Expect:** The checked state of a checkable button.
+
 ## enabled-false
 
 ![enabled-false](text.assets/enabled-false.png)
@@ -53,6 +61,46 @@ Widget overview: [index.md](index.md).
 **Config:** Text variant with Loading = true.
 
 **Expect:** As the base shot, with the Loading setting enabled.
+
+## editable-true
+
+![editable-true](text.assets/editable-true.png)
+
+**Config:** Text variant with Editable = true.
+
+**Expect:** Enables in-place editing: double-click the label to edit its text.
+
+## flat-true
+
+![flat-true](text.assets/flat-true.png)
+
+**Config:** Text variant with Flat = true.
+
+**Expect:** Icon-button flat treatment: hover/press shift the icon tint only — no state-layer rect, no focus ring.
+
+## wrap-true
+
+![wrap-true](text.assets/wrap-true.png)
+
+**Config:** Text variant with Wrap = true.
+
+**Expect:** As the base shot, with the Wrap setting enabled.
+
+## icon-tint-true
+
+![icon-tint-true](text.assets/icon-tint-true.png)
+
+**Config:** Text variant with IconTint = true.
+
+**Expect:** Recolors the icon to the button's resolved text color instead of painting its raw white mask.
+
+## suppress-tab-indicator-true
+
+![suppress-tab-indicator-true](text.assets/suppress-tab-indicator-true.png)
+
+**Config:** Text variant with SuppressTabIndicator = true.
+
+**Expect:** With Variant Tab and a checked button, skips the self-painted 3dp Primary underline.
 
 ## variant-filled
 
@@ -125,6 +173,142 @@ Widget overview: [index.md](index.md).
 **Config:** Text variant with Size = 2.
 
 **Expect:** As the base shot, with Size set to 2.
+
+## align-left
+
+![align-left](text.assets/align-left.png)
+
+**Config:** Text variant with Align = 0.
+
+**Expect:** As the base shot, with Align set to 0.
+
+## align-right
+
+![align-right](text.assets/align-right.png)
+
+**Config:** Text variant with Align = 2.
+
+**Expect:** As the base shot, with Align set to 2.
+
+## truncate-none
+
+![truncate-none](text.assets/truncate-none.png)
+
+**Config:** Text variant with Truncate = 0.
+
+**Expect:** As the base shot, with Truncate set to 0.
+
+## truncate-wrap
+
+![truncate-wrap](text.assets/truncate-wrap.png)
+
+**Config:** Text variant with Truncate = 2.
+
+**Expect:** As the base shot, with Truncate set to 2.
+
+## typography-inherit
+
+![typography-inherit](text.assets/typography-inherit.png)
+
+**Config:** Text variant with Typography = 0.
+
+**Expect:** As the base shot, with Typography set to 0.
+
+## typography-display-large
+
+![typography-display-large](text.assets/typography-display-large.png)
+
+**Config:** Text variant with Typography = 12.
+
+**Expect:** As the base shot, with Typography set to 12.
+
+## typography-display-medium
+
+![typography-display-medium](text.assets/typography-display-medium.png)
+
+**Config:** Text variant with Typography = 13.
+
+**Expect:** As the base shot, with Typography set to 13.
+
+## typography-display-small
+
+![typography-display-small](text.assets/typography-display-small.png)
+
+**Config:** Text variant with Typography = 9.
+
+**Expect:** As the base shot, with Typography set to 9.
+
+## typography-headline
+
+![typography-headline](text.assets/typography-headline.png)
+
+**Config:** Text variant with Typography = 10.
+
+**Expect:** As the base shot, with Typography set to 10.
+
+## typography-title
+
+![typography-title](text.assets/typography-title.png)
+
+**Config:** Text variant with Typography = 1.
+
+**Expect:** As the base shot, with Typography set to 1.
+
+## typography-subtitle
+
+![typography-subtitle](text.assets/typography-subtitle.png)
+
+**Config:** Text variant with Typography = 2.
+
+**Expect:** As the base shot, with Typography set to 2.
+
+## typography-body
+
+![typography-body](text.assets/typography-body.png)
+
+**Config:** Text variant with Typography = 3.
+
+**Expect:** As the base shot, with Typography set to 3.
+
+## typography-strong
+
+![typography-strong](text.assets/typography-strong.png)
+
+**Config:** Text variant with Typography = 11.
+
+**Expect:** As the base shot, with Typography set to 11.
+
+## typography-label
+
+![typography-label](text.assets/typography-label.png)
+
+**Config:** Text variant with Typography = 4.
+
+**Expect:** As the base shot, with Typography set to 4.
+
+## typography-caption
+
+![typography-caption](text.assets/typography-caption.png)
+
+**Config:** Text variant with Typography = 5.
+
+**Expect:** As the base shot, with Typography set to 5.
+
+## typography-overline
+
+![typography-overline](text.assets/typography-overline.png)
+
+**Config:** Text variant with Typography = 7.
+
+**Expect:** As the base shot, with Typography set to 7.
+
+## typography-placeholder
+
+![typography-placeholder](text.assets/typography-placeholder.png)
+
+**Config:** Text variant with Typography = 8.
+
+**Expect:** As the base shot, with Typography set to 8.
 
 ## hover
 

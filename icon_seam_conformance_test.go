@@ -29,17 +29,7 @@ import (
 // path with a reason; a stale entry — one whose file no longer fires —
 // fails the test, so the list cannot outlive the adoption work.
 func TestIconsResolveThroughTheSeam(t *testing.T) {
-	if testing.Short() {
-		t.Skip("conformance test skipped under -short")
-	}
-	repoRoot, err := filepath.Abs(".")
-	if err != nil {
-		t.Fatalf("resolve repo root: %v", err)
-	}
-	hits, err := iconSeamHits(repoRoot, iconSeamSkipDirs)
-	if err != nil {
-		t.Fatalf("scan icon seam hits: %v", err)
-	}
+	hits := iconSeamHitsTracked(trackedGoFiles(t), iconSeamSkipDirs)
 	live := map[string]bool{}
 	for _, h := range hits {
 		live[h.path] = true
@@ -148,14 +138,7 @@ func (holder) Get(k string) string { return k }
 // resolve through the provider: every entry must fire at least one hit, so
 // an adopted file's entry is removed instead of lingering.
 func TestIconSeamBacklogEntriesAreLive(t *testing.T) {
-	repoRoot, err := filepath.Abs(".")
-	if err != nil {
-		t.Fatalf("resolve repo root: %v", err)
-	}
-	hits, err := iconSeamHits(repoRoot, iconSeamSkipDirs)
-	if err != nil {
-		t.Fatalf("scan icon seam hits: %v", err)
-	}
+	hits := iconSeamHitsTracked(trackedGoFiles(t), iconSeamSkipDirs)
 	live := map[string]bool{}
 	for _, h := range hits {
 		live[h.path] = true
@@ -224,6 +207,39 @@ func iconSeamHits(root string, skipDirs []string) ([]iconSeamHit, error) {
 	return out, nil
 }
 
+// iconSeamHitsTracked applies the icon-seam scan to the shared tracked tree:
+// every non-test file whose directory path or base name is not in skipDirs.
+func iconSeamHitsTracked(files []trackedGoFile, skipDirs []string) []iconSeamHit {
+	skip := map[string]bool{}
+	for _, d := range skipDirs {
+		skip[filepath.ToSlash(d)] = true
+	}
+	var out []iconSeamHit
+	for _, tf := range files {
+		if tf.IsTest {
+			continue
+		}
+		skipped := false
+		for _, dir := range slashAncestors(tf.Path) {
+			if skip[dir] || skip[trackedBaseDir(dir)] {
+				skipped = true
+				break
+			}
+		}
+		if skipped {
+			continue
+		}
+		out = append(out, iconSeamFileHitsAST(tf.Fset, tf.AST, tf.Path)...)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].path != out[j].path {
+			return out[i].path < out[j].path
+		}
+		return out[i].line < out[j].line
+	})
+	return out
+}
+
 // iconSeamFileHits parses one file and reports every IconProvider.Get
 // resolution site it holds.
 func iconSeamFileHits(path, relSlash string) ([]iconSeamHit, error) {
@@ -232,6 +248,11 @@ func iconSeamFileHits(path, relSlash string) ([]iconSeamHit, error) {
 	if err != nil {
 		return nil, err
 	}
+	return iconSeamFileHitsAST(fset, f, relSlash), nil
+}
+
+// iconSeamFileHitsAST reports every IconProvider.Get resolution site f holds.
+func iconSeamFileHitsAST(fset *token.FileSet, f *ast.File, relSlash string) []iconSeamHit {
 	var out []iconSeamHit
 	for _, decl := range f.Decls {
 		fd, ok := decl.(*ast.FuncDecl)
@@ -289,7 +310,7 @@ func iconSeamFileHits(path, relSlash string) ([]iconSeamHit, error) {
 			return true
 		})
 	}
-	return out, nil
+	return out
 }
 
 // iconSeamEndsWithIcons reports whether e is an expression whose final

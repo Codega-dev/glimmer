@@ -5,9 +5,36 @@ import (
 	"github.com/ricochet2200/glimmer/render"
 )
 
+// cursorTransformer mirrors dispatch.CursorTransformer. resize deliberately
+// does not import dispatch, so the interface is redeclared here and probed
+// structurally: widgets that implement it are found by assertion, not by name.
+type cursorTransformer interface {
+	TransformCursor(render.ScreenPoint) render.Point
+}
+
+// cursorInWidgetSpace maps a screen-space cursor point into w's own coordinate
+// space — the space w.Bounds() and its children's Bounds live in — by applying
+// the TransformCursor of every cursorTransformer that is a strict ancestor of
+// w, starting from the outermost one and working inwards. w itself is excluded:
+// its own transform does not apply to its own bounds. A w with no transforming
+// ancestor gets the point unchanged.
+func cursorInWidgetSpace(w core.Widget, p render.Point) render.Point {
+	var ancestors []core.Widget
+	for a := w.Parent(); a != nil; a = a.Parent() {
+		ancestors = append(ancestors, a)
+	}
+	for i := len(ancestors) - 1; i >= 0; i-- {
+		if t, ok := ancestors[i].(cursorTransformer); ok {
+			p = t.TransformCursor(render.ScreenPoint(p))
+		}
+	}
+	return p
+}
+
 // runtimeResizeState holds in-flight drag data for a Resizable widget.
-// Snapshot of startMouse + startW/H lets ApplyDelta compute deltas from
-// the absolute cursor position rather than accumulating per-frame.
+// Snapshot of startMouse (the press position converted into the target's own
+// coordinate space) plus startW/H lets ApplyDelta compute deltas from the
+// cursor's position in that same space rather than accumulating per-frame.
 type runtimeResizeState struct {
 	target     core.Widget
 	startMouse render.Point
@@ -40,8 +67,9 @@ func NewHandler(captureMouse func(core.Widget), releaseMouse func()) *ResizeHand
 // Active reports whether a runtime resize drag is in progress.
 func (h *ResizeHandler) Active() bool { return h.current != nil }
 
-// HandleRect returns the rect (in absolute coordinates) of the SE handle for
-// w. Lives inside bounds — unlike the host's handle it never overhangs.
+// HandleRect returns the SE handle rect for w in w's own coordinate space —
+// the space of w.Bounds(). Lives inside bounds — unlike the host's handle it
+// never overhangs.
 func HandleRect(w core.Widget) render.Rect {
 	b := w.Bounds()
 	if b.W < render.RuntimeResizeHandleSize || b.H < render.RuntimeResizeHandleSize {
@@ -56,8 +84,11 @@ func HandleRect(w core.Widget) render.Rect {
 }
 
 // TryStart implements dispatch.ResizeLayer. Walks up from target looking for
-// the nearest Resizable ancestor whose SE handle contains ev.Pos. Calls
-// captureMouse on the matching widget and returns true if a drag started.
+// the nearest Resizable ancestor whose SE handle contains ev.Pos. ev.Pos is a
+// screen-space cursor, so it is first converted into each candidate's own
+// coordinate space with cursorInWidgetSpace — inside a transformed subtree a
+// painted handle and a screen click only meet there. Calls captureMouse on the
+// matching widget and returns true if a drag started.
 func (h *ResizeHandler) TryStart(target core.Widget, ev *core.MouseEvent) bool {
 	if target == nil || ev == nil || ev.Button != core.MouseButtonLeft {
 		return false
@@ -67,13 +98,16 @@ func (h *ResizeHandler) TryStart(target core.Widget, ev *core.MouseEvent) bool {
 		if base == nil || !base.Resizable {
 			continue
 		}
+		// w's own transform does not apply to w.Bounds(), so convert against
+		// w's strict ancestors only.
+		press := cursorInWidgetSpace(w, render.Point(ev.Pos))
 		rect := HandleRect(w)
-		if rect.W <= 0 || rect.H <= 0 || !rect.ContainsPoint(ev.Pos) {
+		if rect.W <= 0 || rect.H <= 0 || !rect.ContainsPoint(press) {
 			continue
 		}
 		s := &runtimeResizeState{
 			target:     w,
-			startMouse: ev.Pos,
+			startMouse: press,
 			startW:     base.Hints.Preferred.W,
 			startH:     base.Hints.Preferred.H,
 		}
@@ -95,8 +129,9 @@ func (h *ResizeHandler) TryStart(target core.Widget, ev *core.MouseEvent) bool {
 }
 
 // ApplyDelta implements dispatch.ResizeLayer. Updates Hints.Preferred from
-// the absolute cursor position and re-layouts the root to propagate the
-// change.
+// the cursor position — converted into the drag target's own coordinate space,
+// the same space startMouse was taken in — and re-layouts the root to
+// propagate the change.
 func (h *ResizeHandler) ApplyDelta(pos render.Point) {
 	d := h.current
 	if d == nil || d.target == nil {
@@ -106,8 +141,9 @@ func (h *ResizeHandler) ApplyDelta(pos render.Point) {
 	if base == nil {
 		return
 	}
-	dx := pos.X - d.startMouse.X
-	dy := pos.Y - d.startMouse.Y
+	local := cursorInWidgetSpace(d.target, pos)
+	dx := local.X - d.startMouse.X
+	dy := local.Y - d.startMouse.Y
 	newW := d.startW + dx
 	newH := d.startH + dy
 

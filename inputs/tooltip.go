@@ -524,7 +524,7 @@ func (t *ToolTip) layout(screenW, screenH int) (rect render.Rect, lines []string
 	if anchor.W == 0 && anchor.H == 0 {
 		// Tooltip became visible without a sized parent. Park at top-left so
 		// it's at least visible for debugging.
-		// conformance:ignore custom-spacing debug fallback position, not layout spacing
+		// conformance:ignore custom-spacing -- debug fallback position, not layout spacing
 		rect = render.Rect{X: 4, Y: 4, W: bodyW, H: bodyH}
 		return
 	}

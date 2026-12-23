@@ -14,6 +14,294 @@ Widget overview: [index.md](index.md).
 
 **Expect:** Circular press-and-hold microphone button; the widget has no look to vary.
 
+## checkable-true
+
+![checkable-true](default.assets/checkable-true.png)
+
+**Config:** Default variant with Checkable = true.
+
+**Expect:** As the base shot, with the Checkable setting enabled.
+
+## editable-true
+
+![editable-true](default.assets/editable-true.png)
+
+**Config:** Default variant with Editable = true.
+
+**Expect:** Enables in-place editing: double-click the label to edit its text.
+
+## enabled-false
+
+![enabled-false](default.assets/enabled-false.png)
+
+**Config:** Default variant with Enabled = false.
+
+**Expect:** As the base shot, with the Enabled setting disabled.
+
+## flat-true
+
+![flat-true](default.assets/flat-true.png)
+
+**Config:** Default variant with Flat = true.
+
+**Expect:** Icon-button flat treatment: hover/press shift the icon tint only — no state-layer rect, no focus ring.
+
+## full-width-true
+
+![full-width-true](default.assets/full-width-true.png)
+
+**Config:** Default variant with FullWidth = true.
+
+**Expect:** As the base shot, with the FullWidth setting enabled.
+
+## icon-above-true
+
+![icon-above-true](default.assets/icon-above-true.png)
+
+**Config:** Default variant with IconAbove = true.
+
+**Expect:** Stacks the start icon above the text instead of beside it.
+
+## loading-true
+
+![loading-true](default.assets/loading-true.png)
+
+**Config:** Default variant with Loading = true.
+
+**Expect:** As the base shot, with the Loading setting enabled.
+
+## wrap-true
+
+![wrap-true](default.assets/wrap-true.png)
+
+**Config:** Default variant with Wrap = true.
+
+**Expect:** As the base shot, with the Wrap setting enabled.
+
+## icon-tint-false
+
+![icon-tint-false](default.assets/icon-tint-false.png)
+
+**Config:** Default variant with IconTint = false.
+
+**Expect:** Recolors the icon to the button's resolved text color instead of painting its raw white mask.
+
+## suppress-tab-indicator-true
+
+![suppress-tab-indicator-true](default.assets/suppress-tab-indicator-true.png)
+
+**Config:** Default variant with SuppressTabIndicator = true.
+
+**Expect:** With Variant Tab and a checked button, skips the self-painted 3dp Primary underline.
+
+## align-left
+
+![align-left](default.assets/align-left.png)
+
+**Config:** Default variant with Align = 0.
+
+**Expect:** As the base shot, with Align set to 0.
+
+## align-right
+
+![align-right](default.assets/align-right.png)
+
+**Config:** Default variant with Align = 2.
+
+**Expect:** As the base shot, with Align set to 2.
+
+## size-small
+
+![size-small](default.assets/size-small.png)
+
+**Config:** Default variant with Size = 1.
+
+**Expect:** As the base shot, with Size set to 1.
+
+## size-large
+
+![size-large](default.assets/size-large.png)
+
+**Config:** Default variant with Size = 2.
+
+**Expect:** As the base shot, with Size set to 2.
+
+## truncate-none
+
+![truncate-none](default.assets/truncate-none.png)
+
+**Config:** Default variant with Truncate = 0.
+
+**Expect:** As the base shot, with Truncate set to 0.
+
+## truncate-wrap
+
+![truncate-wrap](default.assets/truncate-wrap.png)
+
+**Config:** Default variant with Truncate = 2.
+
+**Expect:** As the base shot, with Truncate set to 2.
+
+## typography-inherit
+
+![typography-inherit](default.assets/typography-inherit.png)
+
+**Config:** Default variant with Typography = 0.
+
+**Expect:** As the base shot, with Typography set to 0.
+
+## typography-display-large
+
+![typography-display-large](default.assets/typography-display-large.png)
+
+**Config:** Default variant with Typography = 12.
+
+**Expect:** As the base shot, with Typography set to 12.
+
+## typography-display-medium
+
+![typography-display-medium](default.assets/typography-display-medium.png)
+
+**Config:** Default variant with Typography = 13.
+
+**Expect:** As the base shot, with Typography set to 13.
+
+## typography-display-small
+
+![typography-display-small](default.assets/typography-display-small.png)
+
+**Config:** Default variant with Typography = 9.
+
+**Expect:** As the base shot, with Typography set to 9.
+
+## typography-headline
+
+![typography-headline](default.assets/typography-headline.png)
+
+**Config:** Default variant with Typography = 10.
+
+**Expect:** As the base shot, with Typography set to 10.
+
+## typography-title
+
+![typography-title](default.assets/typography-title.png)
+
+**Config:** Default variant with Typography = 1.
+
+**Expect:** As the base shot, with Typography set to 1.
+
+## typography-subtitle
+
+![typography-subtitle](default.assets/typography-subtitle.png)
+
+**Config:** Default variant with Typography = 2.
+
+**Expect:** As the base shot, with Typography set to 2.
+
+## typography-body
+
+![typography-body](default.assets/typography-body.png)
+
+**Config:** Default variant with Typography = 3.
+
+**Expect:** As the base shot, with Typography set to 3.
+
+## typography-strong
+
+![typography-strong](default.assets/typography-strong.png)
+
+**Config:** Default variant with Typography = 11.
+
+**Expect:** As the base shot, with Typography set to 11.
+
+## typography-label
+
+![typography-label](default.assets/typography-label.png)
+
+**Config:** Default variant with Typography = 4.
+
+**Expect:** As the base shot, with Typography set to 4.
+
+## typography-caption
+
+![typography-caption](default.assets/typography-caption.png)
+
+**Config:** Default variant with Typography = 5.
+
+**Expect:** As the base shot, with Typography set to 5.
+
+## typography-overline
+
+![typography-overline](default.assets/typography-overline.png)
+
+**Config:** Default variant with Typography = 7.
+
+**Expect:** As the base shot, with Typography set to 7.
+
+## typography-placeholder
+
+![typography-placeholder](default.assets/typography-placeholder.png)
+
+**Config:** Default variant with Typography = 8.
+
+**Expect:** As the base shot, with Typography set to 8.
+
+## variant-filled
+
+![variant-filled](default.assets/variant-filled.png)
+
+**Config:** Default variant with Variant = 0.
+
+**Expect:** As the base shot, with Variant set to 0.
+
+## variant-outlined
+
+![variant-outlined](default.assets/variant-outlined.png)
+
+**Config:** Default variant with Variant = 1.
+
+**Expect:** As the base shot, with Variant set to 1.
+
+## variant-elevated
+
+![variant-elevated](default.assets/variant-elevated.png)
+
+**Config:** Default variant with Variant = 2.
+
+**Expect:** As the base shot, with Variant set to 2.
+
+## variant-text
+
+![variant-text](default.assets/variant-text.png)
+
+**Config:** Default variant with Variant = 3.
+
+**Expect:** As the base shot, with Variant set to 3.
+
+## variant-tab
+
+![variant-tab](default.assets/variant-tab.png)
+
+**Config:** Default variant with Variant = 4.
+
+**Expect:** As the base shot, with Variant set to 4.
+
+## variant-nav
+
+![variant-nav](default.assets/variant-nav.png)
+
+**Config:** Default variant with Variant = 6.
+
+**Expect:** As the base shot, with Variant set to 6.
+
+## variant-close
+
+![variant-close](default.assets/variant-close.png)
+
+**Config:** Default variant with Variant = 7.
+
+**Expect:** As the base shot, with Variant set to 7.
+
 ## hover
 
 ![hover](default.assets/hover.png)
@@ -37,12 +325,4 @@ Widget overview: [index.md](index.md).
 **Config:** Default variant, forced into the pressed interaction state.
 
 **Expect:** As the base shot, showing the pressed state layer / chrome.
-
-## disabled
-
-![disabled](default.assets/disabled.png)
-
-**Config:** Default variant, forced into the disabled interaction state.
-
-**Expect:** As the base shot, showing the disabled state layer / chrome.
 

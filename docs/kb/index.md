@@ -81,7 +81,7 @@ This knowledge base is organized in three tiers. If you're new, read them in ord
   router, the `Revealer` walk, and browser history.
 - **[Testing & conformance](testing-and-conformance.md)** — the test layers and the
   conformance gate; every gate is a named rule in the [rule index](conformance/rules.md),
-  and the [scan engine](conformance/engine.md) walks the tree for rules.
+  and the root conformance tests walk the tree for rules.
 - **[Context files & requirements](context-files.md)** — how this knowledge base
   and the per-component requirements work.
 

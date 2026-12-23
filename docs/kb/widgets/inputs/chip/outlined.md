@@ -54,6 +54,70 @@ Widget overview: [index.md](index.md).
 
 **Expect:** As the base shot, with the Enabled setting disabled.
 
+## editable-true
+
+![editable-true](outlined.assets/editable-true.png)
+
+**Config:** Outlined variant with Editable = true.
+
+**Expect:** Enables in-place editing: double-click the label to edit its text.
+
+## flat-true
+
+![flat-true](outlined.assets/flat-true.png)
+
+**Config:** Outlined variant with Flat = true.
+
+**Expect:** Icon-button flat treatment: hover/press shift the icon tint only — no state-layer rect, no focus ring.
+
+## full-width-true
+
+![full-width-true](outlined.assets/full-width-true.png)
+
+**Config:** Outlined variant with FullWidth = true.
+
+**Expect:** As the base shot, with the FullWidth setting enabled.
+
+## icon-above-true
+
+![icon-above-true](outlined.assets/icon-above-true.png)
+
+**Config:** Outlined variant with IconAbove = true.
+
+**Expect:** Stacks the start icon above the text instead of beside it.
+
+## loading-true
+
+![loading-true](outlined.assets/loading-true.png)
+
+**Config:** Outlined variant with Loading = true.
+
+**Expect:** As the base shot, with the Loading setting enabled.
+
+## wrap-true
+
+![wrap-true](outlined.assets/wrap-true.png)
+
+**Config:** Outlined variant with Wrap = true.
+
+**Expect:** As the base shot, with the Wrap setting enabled.
+
+## icon-tint-true
+
+![icon-tint-true](outlined.assets/icon-tint-true.png)
+
+**Config:** Outlined variant with IconTint = true.
+
+**Expect:** Recolors the icon to the button's resolved text color instead of painting its raw white mask.
+
+## suppress-tab-indicator-true
+
+![suppress-tab-indicator-true](outlined.assets/suppress-tab-indicator-true.png)
+
+**Config:** Outlined variant with SuppressTabIndicator = true.
+
+**Expect:** With Variant Tab and a checked button, skips the self-painted 3dp Primary underline.
+
 ## chip-variant-outlined
 
 ![chip-variant-outlined](outlined.assets/chip-variant-outlined.png)
@@ -125,6 +189,214 @@ Widget overview: [index.md](index.md).
 **Config:** Outlined variant with Color = 4.
 
 **Expect:** As the base shot, with Color set to 4.
+
+## align-left
+
+![align-left](outlined.assets/align-left.png)
+
+**Config:** Outlined variant with Align = 0.
+
+**Expect:** As the base shot, with Align set to 0.
+
+## align-right
+
+![align-right](outlined.assets/align-right.png)
+
+**Config:** Outlined variant with Align = 2.
+
+**Expect:** As the base shot, with Align set to 2.
+
+## size-small
+
+![size-small](outlined.assets/size-small.png)
+
+**Config:** Outlined variant with Size = 1.
+
+**Expect:** As the base shot, with Size set to 1.
+
+## size-large
+
+![size-large](outlined.assets/size-large.png)
+
+**Config:** Outlined variant with Size = 2.
+
+**Expect:** As the base shot, with Size set to 2.
+
+## truncate-none
+
+![truncate-none](outlined.assets/truncate-none.png)
+
+**Config:** Outlined variant with Truncate = 0.
+
+**Expect:** As the base shot, with Truncate set to 0.
+
+## truncate-wrap
+
+![truncate-wrap](outlined.assets/truncate-wrap.png)
+
+**Config:** Outlined variant with Truncate = 2.
+
+**Expect:** As the base shot, with Truncate set to 2.
+
+## typography-inherit
+
+![typography-inherit](outlined.assets/typography-inherit.png)
+
+**Config:** Outlined variant with Typography = 0.
+
+**Expect:** As the base shot, with Typography set to 0.
+
+## typography-display-large
+
+![typography-display-large](outlined.assets/typography-display-large.png)
+
+**Config:** Outlined variant with Typography = 12.
+
+**Expect:** As the base shot, with Typography set to 12.
+
+## typography-display-medium
+
+![typography-display-medium](outlined.assets/typography-display-medium.png)
+
+**Config:** Outlined variant with Typography = 13.
+
+**Expect:** As the base shot, with Typography set to 13.
+
+## typography-display-small
+
+![typography-display-small](outlined.assets/typography-display-small.png)
+
+**Config:** Outlined variant with Typography = 9.
+
+**Expect:** As the base shot, with Typography set to 9.
+
+## typography-headline
+
+![typography-headline](outlined.assets/typography-headline.png)
+
+**Config:** Outlined variant with Typography = 10.
+
+**Expect:** As the base shot, with Typography set to 10.
+
+## typography-title
+
+![typography-title](outlined.assets/typography-title.png)
+
+**Config:** Outlined variant with Typography = 1.
+
+**Expect:** As the base shot, with Typography set to 1.
+
+## typography-subtitle
+
+![typography-subtitle](outlined.assets/typography-subtitle.png)
+
+**Config:** Outlined variant with Typography = 2.
+
+**Expect:** As the base shot, with Typography set to 2.
+
+## typography-body
+
+![typography-body](outlined.assets/typography-body.png)
+
+**Config:** Outlined variant with Typography = 3.
+
+**Expect:** As the base shot, with Typography set to 3.
+
+## typography-strong
+
+![typography-strong](outlined.assets/typography-strong.png)
+
+**Config:** Outlined variant with Typography = 11.
+
+**Expect:** As the base shot, with Typography set to 11.
+
+## typography-label
+
+![typography-label](outlined.assets/typography-label.png)
+
+**Config:** Outlined variant with Typography = 4.
+
+**Expect:** As the base shot, with Typography set to 4.
+
+## typography-caption
+
+![typography-caption](outlined.assets/typography-caption.png)
+
+**Config:** Outlined variant with Typography = 5.
+
+**Expect:** As the base shot, with Typography set to 5.
+
+## typography-overline
+
+![typography-overline](outlined.assets/typography-overline.png)
+
+**Config:** Outlined variant with Typography = 7.
+
+**Expect:** As the base shot, with Typography set to 7.
+
+## typography-placeholder
+
+![typography-placeholder](outlined.assets/typography-placeholder.png)
+
+**Config:** Outlined variant with Typography = 8.
+
+**Expect:** As the base shot, with Typography set to 8.
+
+## variant-filled
+
+![variant-filled](outlined.assets/variant-filled.png)
+
+**Config:** Outlined variant with Variant = 0.
+
+**Expect:** As the base shot, with Variant set to 0.
+
+## variant-outlined
+
+![variant-outlined](outlined.assets/variant-outlined.png)
+
+**Config:** Outlined variant with Variant = 1.
+
+**Expect:** As the base shot, with Variant set to 1.
+
+## variant-elevated
+
+![variant-elevated](outlined.assets/variant-elevated.png)
+
+**Config:** Outlined variant with Variant = 2.
+
+**Expect:** As the base shot, with Variant set to 2.
+
+## variant-tab
+
+![variant-tab](outlined.assets/variant-tab.png)
+
+**Config:** Outlined variant with Variant = 4.
+
+**Expect:** As the base shot, with Variant set to 4.
+
+## variant-icon
+
+![variant-icon](outlined.assets/variant-icon.png)
+
+**Config:** Outlined variant with Variant = 5.
+
+**Expect:** As the base shot, with Variant set to 5.
+
+## variant-nav
+
+![variant-nav](outlined.assets/variant-nav.png)
+
+**Config:** Outlined variant with Variant = 6.
+
+**Expect:** As the base shot, with Variant set to 6.
+
+## variant-close
+
+![variant-close](outlined.assets/variant-close.png)
+
+**Config:** Outlined variant with Variant = 7.
+
+**Expect:** As the base shot, with Variant set to 7.
 
 ## focused
 

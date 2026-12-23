@@ -20,7 +20,7 @@ import (
 // compiled pattern, else a string. An error means the two sides are not
 // comparable (not both numbers, not both dates) — the caller turns that
 // into its own denial message.
-func compareValues(op string, left, right any) (bool, error) {
+func compareValues(op string, left, right any, loc *time.Location) (bool, error) {
 	switch op {
 	case OpEq:
 		return normalizeString(stringOf(left)) == normalizeString(stringOf(right)), nil
@@ -47,8 +47,8 @@ func compareValues(op string, left, right any) (bool, error) {
 			return lf <= rf, nil
 		}
 	case OpBefore, OpAfter:
-		lt, lok := timeOf(left)
-		rt, rok := timeOf(right)
+		lt, lok := timeOf(left, loc)
+		rt, rok := timeOf(right, loc)
 		if !lok || !rok {
 			return false, fmt.Errorf("not comparable dates")
 		}
@@ -97,11 +97,11 @@ func numberOf(v any) (float64, bool) {
 // timeOf reads v as a time.Time: a Program's pre-parsed literal (stored
 // as time.Time at Compile) passes straight through; anything else goes
 // through parseTime.
-func timeOf(v any) (time.Time, bool) {
+func timeOf(v any, loc *time.Location) (time.Time, bool) {
 	if t, ok := v.(time.Time); ok {
 		return t, true
 	}
-	return parseTime(stringOf(v))
+	return parseTimeIn(stringOf(v), loc)
 }
 
 // normalizeString folds a string to its comparison form: trimmed and
@@ -125,10 +125,16 @@ func parseNumber(s string) (float64, bool) {
 	return f, true
 }
 
-// parseTime parses s against the layouts timefmt.ParseTime knows, so a
-// before/after comparison reads a date exactly like a chart's time
-// column does. Never case-folded: RFC3339's "T"/"Z" literals are
-// case-sensitive, so a lowercased timestamp would stop parsing.
+// parseTimeIn parses s against the layouts timefmt.ParseTime knows, in
+// loc for zone-less forms.
+func parseTimeIn(s string, loc *time.Location) (time.Time, bool) {
+	if loc == nil {
+		loc = time.UTC
+	}
+	return timefmt.ParseTimeIn(s, loc)
+}
+
+// parseTime parses s in UTC.
 func parseTime(s string) (time.Time, bool) {
-	return timefmt.ParseTime(s)
+	return parseTimeIn(s, time.UTC)
 }

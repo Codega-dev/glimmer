@@ -85,6 +85,9 @@ type Surface interface {
 // own resources beyond Go memory (on the GPU, an unmanaged ebiten texture).
 // Release frees them now rather than waiting for the garbage collector to
 // finalise the image wrapper. A released surface must not be used again.
+//
+// **invariant:** Release frees a layer's resources at most once; the layer is
+// unusable afterwards.
 type LayerReleaser interface {
 	Release()
 }

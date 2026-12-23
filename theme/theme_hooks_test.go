@@ -1,6 +1,11 @@
 package theme
 
-import "testing"
+import (
+	"runtime"
+	"testing"
+	"time"
+	"weak"
+)
 
 func TestThemeHookCancelAfterCompaction(t *testing.T) {
 	saved := themeChangeHooks
@@ -62,4 +67,37 @@ func TestThemeHookCancelAfterCompaction(t *testing.T) {
 			t.Fatalf("LiveThemeChangeHooks() = %d after cancelling every hook, want 0", got)
 		}
 	})
+}
+
+type themeHookPayload struct {
+	buf [1024]byte
+}
+
+// subscribeThemeChangeCapturingPayload subscribes a callback that captures a
+// heap object and returns a weak pointer to that object. Only the callback
+// holds the object once this helper returns.
+//
+//go:noinline
+func subscribeThemeChangeCapturingPayload() (weak.Pointer[themeHookPayload], func()) {
+	obj := &themeHookPayload{}
+	wp := weak.Make(obj)
+	cancel := SubscribeThemeChange(func() { runtime.KeepAlive(obj) })
+	return wp, cancel
+}
+
+func TestThemeHookCancelReleasesCallback(t *testing.T) {
+	saved := themeChangeHooks
+	t.Cleanup(func() { themeChangeHooks = saved })
+
+	wp, cancel := subscribeThemeChangeCapturingPayload()
+	cancel()
+
+	deadline := time.Now().Add(2 * time.Second)
+	for wp.Value() != nil && time.Now().Before(deadline) {
+		runtime.GC()
+		time.Sleep(10 * time.Millisecond)
+	}
+	if wp.Value() != nil {
+		t.Fatal("object captured by a cancelled theme-change callback was not collected; cancel did not release the callback")
+	}
 }

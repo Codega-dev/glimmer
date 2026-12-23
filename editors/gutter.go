@@ -18,7 +18,7 @@ func gutterPaddingRightDefault() int {
 
 // gutterMarkerSize is the diagnostic marker dot: a size, not spacing, so it
 // stays a fixed 4px and does not follow SpacingBase.
-const gutterMarkerSize = 4 // conformance:ignore custom-spacing diagnostic marker dot size, not spacing
+const gutterMarkerSize = 4 // conformance:ignore custom-spacing -- diagnostic marker dot size, not spacing
 
 // hasGutter reports whether the active flavor advertises a gutter.
 func (e *Editor) hasGutter() bool {
