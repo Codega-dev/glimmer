@@ -1,6 +1,8 @@
 package editors
 
 import (
+	"fmt"
+	"sort"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -45,11 +47,15 @@ var fuzzSeeds = []string{
 	strings.Repeat("long ", 200),
 }
 
-// FuzzMarkdownRoundTripIsStable asserts the parse/serialize cycle reaches a
-// fixpoint after one pass: whatever normalisation the parser applies, applying
-// it again must change nothing. A document that keeps mutating on every
-// save/load cycle rewrites the user's file behind their back — and an editor
-// that loads its own output is exactly this loop.
+// FuzzMarkdownRoundTripIsStable asserts two properties of the parse/serialize
+// cycle. First it reaches a fixpoint after one pass: whatever normalisation
+// the parser applies, applying it again must change nothing. A document that
+// keeps mutating on every save/load cycle rewrites the user's file behind
+// their back — and an editor that loads its own output is exactly this loop.
+// Second, for an input the parser accepts, one round trip preserves the
+// document model: the same block structure and the same text content. A
+// stable output that quietly drops a paragraph or a run of text is still
+// erosion.
 func FuzzMarkdownRoundTripIsStable(f *testing.F) {
 	for _, s := range fuzzSeeds {
 		f.Add(s)
@@ -59,12 +65,122 @@ func FuzzMarkdownRoundTripIsStable(f *testing.F) {
 		if !isPrintableSource(src) {
 			t.Skip()
 		}
-		once := fl.Serialize(fl.Parse(src))
-		twice := fl.Serialize(fl.Parse(once))
+		doc := fl.Parse(src)
+		once := fl.Serialize(doc)
+		back := fl.Parse(once)
+		twice := fl.Serialize(back)
 		if once != twice {
 			t.Fatalf("serialize is not a fixpoint\n  src:   %q\n  once:  %q\n  twice: %q", src, once, twice)
 		}
+		before, after := markdownModel(doc), markdownModel(back)
+		if before != after {
+			t.Fatalf("round trip changed the document model\n  src:    %q\n  once:   %q\n  before: %s\n  after:  %s", src, once, before, after)
+		}
 	})
+}
+
+// markdownModel renders a parsed document tree as one canonical string: its
+// block structure, node types, durable attrs (marks, list state, embed data)
+// and text content. Adjacent text runs with the same attrs are merged, so a
+// source soft break that split one canonical run compares equal to the joined
+// run the writer produces.
+func markdownModel(root Node) string {
+	var b strings.Builder
+	appendMarkdownModel(&b, root)
+	return b.String()
+}
+
+func appendMarkdownModel(b *strings.Builder, n Node) {
+	if n == nil {
+		b.WriteString("<nil>")
+		return
+	}
+	b.WriteString(n.Type())
+	b.WriteString("{")
+	b.WriteString(modelAttrs(n))
+	b.WriteString("}")
+	if cb, ok := n.(*CodeBlockNode); ok {
+		b.WriteString(modelText(cb.CodeText()))
+		return
+	}
+	kids := n.Children()
+	if len(kids) == 0 {
+		b.WriteString(modelText(n.Text()))
+		return
+	}
+	b.WriteByte('[')
+	for i := 0; i < len(kids); {
+		if run, ok := kids[i].(*TextRunNode); ok {
+			attr := modelAttrs(run)
+			var text strings.Builder
+			for i < len(kids) {
+				next, ok := kids[i].(*TextRunNode)
+				if !ok || modelAttrs(next) != attr {
+					break
+				}
+				text.WriteString(next.Text())
+				i++
+			}
+			b.WriteString(run.Type())
+			b.WriteString("{")
+			b.WriteString(attr)
+			b.WriteByte('}')
+			b.WriteString(modelRunText(run, text.String()))
+			b.WriteByte(';')
+			continue
+		}
+		appendMarkdownModel(b, kids[i])
+		b.WriteByte(';')
+		i++
+	}
+	b.WriteByte(']')
+}
+
+// modelRunText renders a run's text content. CommonMark backslash escapes
+// are source spelling for the punctuation they stand for, so an escape added
+// by the canonical writer compares equal to the literal it represents; a code
+// span is literal and keeps every byte.
+func modelRunText(run Node, s string) string {
+	if v, _ := run.Attr("code").(bool); v {
+		return modelText(s)
+	}
+	return modelText(unescapeCellText(s))
+}
+
+// modelAttrs lists a node's durable attrs, skipping the derived highlight
+// spans: those are recomputed from the code and language, not content.
+func modelAttrs(n Node) string {
+	attrs := n.Attrs()
+	if len(attrs) == 0 {
+		return ""
+	}
+	keys := make([]string, 0, len(attrs))
+	for k := range attrs {
+		// Emphasis marks may be written as plain text when two marks cross
+		// (their spans cannot nest); the block structure and text content
+		// are what a round trip must preserve.
+		if k == "spans" || k == "bold" || k == "italic" || k == "strike" {
+			continue
+		}
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	var b strings.Builder
+	for _, k := range keys {
+		v := attrs[k]
+		if k == "linkURL" || k == "url" {
+			if s, ok := v.(string); ok {
+				fmt.Fprintf(&b, "%s=string:%s,", k, modelText(unescapeCellText(s)))
+				continue
+			}
+		}
+		fmt.Fprintf(&b, "%s=%T:%v,", k, v, v)
+	}
+	return b.String()
+}
+
+func modelText(s string) string {
+	return fmt.Sprintf("%q", s)
 }
 
 // FuzzEditorSurvivesAnInputSequence drives a random key/typing sequence at an

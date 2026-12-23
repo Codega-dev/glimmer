@@ -691,3 +691,13 @@ func TestMutation_StateNeverBreaksSource(t *testing.T) {
 		t.Errorf("%d of %d writes fell back to canonical text", fell, total)
 	}
 }
+
+// FuzzState: whatever the text, Parse returns without panicking or hanging
+// within a deadline bounded by the input, and an accepted document writes
+// canonically.
+func FuzzState(f *testing.F) {
+	addFuzzCorpus(f, "wiki", "mermaid-12.4.1/state")
+	f.Fuzz(func(t *testing.T, src string) {
+		fuzzParseRoundTrip(t, diagram.KindState, src)
+	})
+}

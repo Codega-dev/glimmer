@@ -1018,3 +1018,13 @@ func TestClassParse_TotalOnMutations(t *testing.T) {
 		}
 	}
 }
+
+// FuzzClass: whatever the text, Parse returns without panicking or hanging
+// within a deadline bounded by the input, and an accepted document writes
+// canonically.
+func FuzzClass(f *testing.F) {
+	addFuzzCorpus(f, "wiki", "mermaid-12.4.1/class")
+	f.Fuzz(func(t *testing.T, src string) {
+		fuzzParseRoundTrip(t, diagram.KindClass, src)
+	})
+}
