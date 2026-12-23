@@ -3,9 +3,9 @@ package inputs
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/ricochet2200/glimmer/catalog"
-	"time"
 
 	"github.com/ricochet2200/glimmer/predicate"
 	"github.com/ricochet2200/glimmer/render"

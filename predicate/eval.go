@@ -29,6 +29,7 @@ func Evaluate(n Node, resolve Resolver) (bool, string) {
 	return EvaluateIn(n, resolve, time.UTC)
 }
 
+// EvaluateIn runs n against resolve, reading zone-less timestamps in loc.
 func EvaluateIn(n Node, resolve Resolver, loc *time.Location) (bool, string) {
 	if loc == nil {
 		loc = time.UTC

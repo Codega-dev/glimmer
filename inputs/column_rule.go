@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"sort"
 	"sync"
-
 	"time"
 
 	"github.com/ricochet2200/glimmer/predicate"

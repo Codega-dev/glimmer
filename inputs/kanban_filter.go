@@ -3,10 +3,10 @@ package inputs
 import (
 	"fmt"
 	"sort"
+	"time"
 
 	"github.com/ricochet2200/glimmer/canvas"
 	"github.com/ricochet2200/glimmer/data"
-	"time"
 
 	"github.com/ricochet2200/glimmer/predicate"
 )

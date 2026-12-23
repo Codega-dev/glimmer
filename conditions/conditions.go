@@ -2,10 +2,10 @@ package conditions
 
 import (
 	"fmt"
+	"time"
 
 	"github.com/ricochet2200/glimmer/catalog"
 	"github.com/ricochet2200/glimmer/core"
-	"time"
 
 	"github.com/ricochet2200/glimmer/predicate"
 )

@@ -2,9 +2,9 @@ package inputs
 
 import (
 	"image/color"
+	"time"
 
 	"github.com/ricochet2200/glimmer/catalog"
-	"time"
 
 	"github.com/ricochet2200/glimmer/predicate"
 	"github.com/ricochet2200/glimmer/render"
