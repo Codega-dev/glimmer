@@ -92,7 +92,7 @@ Non-interactive presentation. All live in `inputs` except where noted.
 - Timeline (no dedicated page yet; see the catalog summary)
 - [ToolTip](display/tool-tip/index.md)
 
-## `inputs` (34)
+## `inputs` (35)
 
 Interactive form controls, data rows, and document/file surfaces.
 
@@ -118,6 +118,7 @@ Interactive form controls, data rows, and document/file surfaces.
 - [GoEditor](editors/go-editor/index.md) (implemented in `editors`)
 - [GradientEditor](inputs/gradient-editor/index.md)
 - [IconDropdown](inputs/icon-dropdown/index.md)
+- [ImageDialog](inputs/image-dialog/index.md) (implemented in `editors`)
 - [Kanban](inputs/kanban/index.md)
 - [Menu](inputs/menu/index.md)
 - [MenuBar](inputs/menu-bar/index.md)

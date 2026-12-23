@@ -50,8 +50,13 @@ type sectionPlan struct {
 //
 // **Ensures:** sections is not changed.
 // **On no sheets, or a header and footer that leave a section no room:** it
-// returns an error.
+// returns an error. So does a spec that cannot describe a page — a
+// non-positive PageW, PageH or DPI, which would scale the sheets to an
+// infinite dimension.
 func RenderSections(sections []Section, spec PageSpec, opts Options) (*canvas.PDFDocument, error) {
+	if err := spec.checkPage("RenderSections"); err != nil {
+		return nil, err
+	}
 	sections = slices.Clone(sections)
 	hint := opts.Hint
 	if hint == nil {
