@@ -78,13 +78,16 @@ Ebiten v2.10 and later require `github.com/go-text/typesetting v0.3.5` (BASE
 resolved v0.3.0). glimmer shapes with go-text on the CPU backend, and
 `go list -m all` in this checkout's go.mod copy with the Ebiten replace shows
 v0.3.5 in the graph, so the CPU pixels move too. The measured effect on the
-advance of `Hamburgefonstiv` at 14 px: 110 (BASE) → 113 (v0.3.5), while Ebiten's
-own face stays at 110.125. Upstream commit that brought it:
+advance of `Hamburgefonstiv` at 14 px: 110 (BASE) → 113 (v0.3.5), and Ebiten's
+own text/v2 face moves the same way (110.125 → 113.094, see Cause 4: both
+engines shape with go-text, so this is one change seen twice, not two). Upstream
+commit that brought it:
 `text/v2: update go-text/typesetting and use ShapeNoExtents to calculate
 advance` (`54103ad0`, 2026-05-06) plus the later go-text bumps
 (`a8b362d3`, `4f474b00`, `a0974baf`, 2026-07-11…2026-09-05).
 **Verdict: intended upstream change** (a dependency bump; the advance really is
-the font's, and Ebiten's own measurement did not change).
+the font's, and Ebiten's own measurement moved with it by the same amount:
+110.125 → 113.094, Cause 4).
 
 This is why glimmer's CPU pictures and its GPU pictures both differ: on the
 GPU path glimmer draws with Ebiten's text/v2, but it *measures* with the
@@ -118,11 +121,15 @@ later commits are upstream fixes of this same shader, not glimmer's).
 
 ### Cause 3: the atlas and the source-region path changed (GPU only)
 
-74 scenes differ only on the GPU side at ALPHA (601 common GPU/CPU scenes
-differ on both), and many are small: a badge count differs by 1 px, a
-skeleton by 25, an avatar by 21. At TARGET the GPU-only scenes are gone (all
-601 common scenes differ on both backends), so this group is an ALPHA
-artefact that TARGET absorbed. Upstream commits in the BASE…TARGET range that
+At ALPHA one scene differs only on the GPU side (`chart-flow-general-dense`,
+143 px, a chart with animation, so its dump is not stable frame to frame) and
+one only on the CPU side (`container-plain`); the other 601 common scenes
+differ on both backends. On 77 of those 601 the counts differ between ALPHA and
+TARGET without any scene changing side: in 74 ALPHA differs by more (up to
+129 px) and in 3 by less (up to 13), and 524 are identical. At TARGET no scene
+differs GPU-only; the 74 GPU-only scenes appear at MAIN, and they are Cause 6,
+not this one. So this group is the small sub-pixel shift on ALPHA's GPU path,
+absorbed at TARGET. Upstream commits in the BASE…TARGET range that
 touch this: `c22ac2f9 internal/atlas: pack images up to the edges of a page`
 and `26a90f88 internal/atlas: allow a regular image of the maximum size`
 (2026-08-22), `ff3508ba internal/atlas: bug fix: a data race in Deallocate`,
@@ -140,7 +147,9 @@ bidi-aware, chunked `advanceAt` (`7875dbd5`, `66068847`, `95e2e816`,
 `aa5fda04`, `435e16c4`). Measured with a probe that calls `text.Advance` on a
 `GoTextFace{Source: bundled Geist, Size: 14}`: BASE 110.125 → TARGET 113.094
 for `Hamburgefonstiv`; unchanged for CJK (67.25), emoji (8.406) and tab
-(24.453).
+(24.453). This is the same move as Cause 1 (glimmer's go-text face: 110 → 113):
+Ebiten's text/v2 also shapes with go-text, so both engines' advances grew
+together and neither attribution stands alone.
 **Verdict: intended upstream change** (documented in the commit messages as
 making advance match the shaped output).
 
@@ -370,16 +379,21 @@ coverage 25/25 on BASE and TARGET, 9/25 on MAIN.
 **Can glimmer and garnish move to the new Ebiten? Yes.** glimmer's Ebiten-facing
 packages pass `go test -short` on TARGET and MAIN (`render`, `canvas`, `graphs`,
 `mainwindow`, `gpu`, `dispatch`), the GPU/CPU parity assertions pass, and the
-wasm build of `cmd/demo` compiles. All the differences found are upstream's
-intended changes, plus two real upstream bugs (StrokeCircle, filtering), both
-already fixed on MAIN. No glimmer bug and no garnish bug were found. garnish
-was not built here (it is not in this plan's checkout), so its move is judged
-from the API surface it shares with glimmer: every Ebiten symbol glimmer maps
-in `mainwindow/input.go` is unchanged at TARGET.
+wasm build of `cmd/demo` compiles. Every cause is classed as an intended
+upstream change, and no cause is an upstream bug, a glimmer bug or a garnish
+bug: the one real upstream bug found (StrokeCircle, Cause 6) is already fixed
+on MAIN, and the filter change (Cause 2) is upstream's intended shader change,
+with `7846f326` and `4dcb479b` being upstream's later fixes of that same shader.
+garnish was not built here (it is not in this plan's checkout), so its move is
+judged only from the API surface it shares with glimmer: every Ebiten symbol
+glimmer maps in `mainwindow/input.go` is unchanged at TARGET.
 
-**What blocks it:** nothing for correctness. Before moving, glimmer should
-re-align its CPU measurement with Ebiten's text advance (Cause 1: 110 vs 113 at
-14 px), since that is where most of the 602 differing scenes come from;
-otherwise every golden and screenshot will move once, on purpose. Moving to
-MAIN rather than TARGET is preferable: it fixes the two upstream bugs, drops
-`text/template`, and cuts texture memory by 70 MiB and the wasm by 26%.
+**What blocks it:** nothing for correctness. One glimmer-side issue is left
+open and is not a blocker for the Ebiten move: glimmer's CPU measurement no
+longer matches Ebiten's text advance (Cause 1/4: 110 vs 113 at 14 px), and
+`gpu/text.go` says the two engines must match to the pixel. It should be
+re-aligned before goldens are re-recorded, since that is where most of the 602
+differing scenes come from; otherwise every golden and screenshot will move
+once, on purpose. Moving to MAIN rather than TARGET is preferable: it fixes the
+upstream bugs, drops `text/template`, and cuts texture memory by 70 MiB and the
+wasm by 26%.
