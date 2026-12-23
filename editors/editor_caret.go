@@ -371,9 +371,11 @@ func blockHasLeafChild(n Node) bool {
 // caretFromPoint maps a bounds-local pixel position to a caret Position.
 // Wrap-aware: finds the block by Y, then the wrap line by Y-within-block,
 // then the offset by X-within-line. The result is normalized so it never
-// names a HardBreakNode.
+// names a HardBreakNode, and snapped to a visible-character boundary
+// (snapPosition) so a click or drag never parks the caret inside a
+// grapheme cluster.
 func (e *Editor) caretFromPoint(local render.Point) Position {
-	return normalizePosition(e.Doc, e.caretFromPointUnnormalized(local))
+	return snapPosition(e.Doc, normalizePosition(e.Doc, e.caretFromPointUnnormalized(local)))
 }
 
 func (e *Editor) caretFromPointUnnormalized(local render.Point) Position {
@@ -893,7 +895,7 @@ func (e *Editor) verticalByVisualLine(p Position, dir int, cur render.Point) (Po
 	if np.IsZero() {
 		return p, false
 	}
-	return np, true
+	return snapPosition(e.Doc, np), true
 }
 
 // verticalByLeafOrder is the no-layout fallback for movePositionVertical:
@@ -928,7 +930,7 @@ func (e *Editor) verticalByLeafOrder(p Position, dir int) Position {
 		if n := leaves[i].RuneCount(); off > n {
 			off = n
 		}
-		return Position{NodeID: leaves[i].NodeID(), Offset: off}
+		return snapPosition(e.Doc, Position{NodeID: leaves[i].NodeID(), Offset: off})
 	}
 	return p
 }
