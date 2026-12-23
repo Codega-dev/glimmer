@@ -7,6 +7,7 @@ import (
 	"image/png"
 	"sort"
 	"sync"
+	"sync/atomic"
 
 	xdraw "golang.org/x/image/draw"
 )
@@ -48,20 +49,69 @@ func RegisterRasterizer(f func(svg []byte, sizePx int) (*image.RGBA, error)) {
 // handles only custom-registered SVGs (and crisper re-rasterization when
 // linked).
 //
+// rasterCacheBytesMax bounds the bytes of the cached rasters of one Set (see
+// the Set invariant below), counted as 4 bytes per pixel. A continuous zoom
+// asks for a new size on each step; without the bound every step leaves a
+// raster of every visible icon in memory for the life of the process. It is a
+// var so tests can lower it.
+var rasterCacheBytesMax = 16 << 20 // 16 MiB per Set
+
+// rasterBytes is the byte cost of one sizePx×sizePx raster, counted as
+// 4 bytes per pixel.
+func rasterBytes(sizePx int) int { return sizePx * sizePx * 4 }
+
+// rasterCacheTick orders cache-entry lastUsed values for LRU eviction. It is
+// an atomic so a cache hit can refresh its entry without a write lock and
+// without allocating.
+var rasterCacheTick atomic.Uint64
+
+// cacheEntry is one cached raster with its byte cost and the tick it was last
+// used. The entry is allocated only on insert, so a cache hit updates
+// lastUsed through the atomic without allocating.
+type cacheEntry struct {
+	img      image.Image
+	bytes    int
+	lastUsed atomic.Uint64
+}
+
+// rasterCacheBytesMax bounds the total cached bytes: after any Get the cached
+// rasters of a Set never exceed it. Insertion evicts the least recently used
+// entries until the total fits, and a raster larger than the whole limit is
+// returned but not cached.
+//
 // **invariant:** the decoded mask and every cached raster of a name derive from what is registered under that name, and re-registering evicts both.
+//
+// **invariant:** the cached rasters of a Set never exceed rasterCacheBytesMax
+// bytes (16 MiB by default, 4 bytes per pixel) after any Get: insertion
+// evicts the least recently used entries until the total fits, and a raster
+// larger than the whole limit is returned but not cached. The limit is on
+// bytes, not entries, because one 512 px raster weighs as much as hundreds of
+// 24 px ones.
 type Set struct {
 	name string
 
-	mu    sync.RWMutex
-	svgs  map[string][]byte        // name → SVG source
-	imgs  map[string]image.Image   // name → pre-rasterized fallback mask
-	pngs  map[string][]byte        // name → encoded PNG fallback mask, decoded on first Get
-	cache map[cacheKey]image.Image // (name, size) → rasterised image
+	mu         sync.RWMutex
+	svgs       map[string][]byte        // name → SVG source
+	imgs       map[string]image.Image   // name → pre-rasterized fallback mask
+	pngs       map[string][]byte        // name → encoded PNG fallback mask, decoded on first Get
+	cache      map[cacheKey]*cacheEntry // (name, size) → rasterised image
+	totalBytes int                      // sum of the cached entries' bytes; guarded by mu
 }
 
 type cacheKey struct {
 	name string
 	size int
+}
+
+// dropNameLocked deletes every cached raster of name and lowers totalBytes.
+// Callers hold s.mu for writing.
+func (s *Set) dropNameLocked(name string) {
+	for k := range s.cache {
+		if k.name == name {
+			s.totalBytes -= s.cache[k].bytes
+			delete(s.cache, k)
+		}
+	}
 }
 
 // NewSet returns an empty Set with the given family name. Subpackages
@@ -73,7 +123,7 @@ func NewSet(name string) *Set {
 		svgs:  map[string][]byte{},
 		imgs:  map[string]image.Image{},
 		pngs:  map[string][]byte{},
-		cache: map[cacheKey]image.Image{},
+		cache: map[cacheKey]*cacheEntry{},
 	}
 }
 
@@ -95,11 +145,7 @@ func (s *Set) Register(name string, svg []byte) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.svgs[name] = append([]byte(nil), svg...)
-	for k := range s.cache {
-		if k.name == name {
-			delete(s.cache, k)
-		}
-	}
+	s.dropNameLocked(name)
 	return nil
 }
 
@@ -118,11 +164,7 @@ func (s *Set) RegisterImage(name string, img image.Image) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.imgs[name] = img
-	for k := range s.cache {
-		if k.name == name {
-			delete(s.cache, k)
-		}
-	}
+	s.dropNameLocked(name)
 	return nil
 }
 
@@ -143,11 +185,7 @@ func (s *Set) RegisterPNG(name string, png []byte) error {
 	defer s.mu.Unlock()
 	s.pngs[name] = append([]byte(nil), png...)
 	delete(s.imgs, name)
-	for k := range s.cache {
-		if k.name == name {
-			delete(s.cache, k)
-		}
-	}
+	s.dropNameLocked(name)
 	return nil
 }
 
@@ -183,9 +221,12 @@ func (s *Set) Get(name string, sizePx int) image.Image {
 	}
 	key := cacheKey{name: name, size: sizePx}
 	s.mu.RLock()
-	if img := s.cache[key]; img != nil {
+	if e := s.cache[key]; e != nil {
+		// A hit stays allocation-free: the tick lives in an atomic, so no
+		// map write or entry allocation happens here.
+		e.lastUsed.Store(rasterCacheTick.Add(1))
 		s.mu.RUnlock()
-		return img
+		return e.img
 	}
 	svg := s.svgs[name]
 	fallback := s.imgs[name]
@@ -227,11 +268,38 @@ func (s *Set) Get(name string, sizePx int) image.Image {
 		// A racing goroutine beat us to it — keep the existing instance
 		// so identity tests stay stable.
 		s.mu.Unlock()
-		return existing
+		return existing.img
 	}
-	s.cache[key] = img
+	n := rasterBytes(sizePx)
+	if n <= rasterCacheBytesMax {
+		tick := rasterCacheTick.Add(1)
+		s.cache[key] = &cacheEntry{img: img, bytes: n}
+		s.cache[key].lastUsed.Store(tick)
+		s.totalBytes += n
+		s.evictLocked()
+	}
 	s.mu.Unlock()
 	return img
+}
+
+// evictLocked deletes least recently used cached rasters until the total fits
+// rasterCacheBytesMax. Callers hold s.mu for writing.
+func (s *Set) evictLocked() {
+	for s.totalBytes > rasterCacheBytesMax {
+		var victimKey cacheKey
+		var victimTick uint64 = ^uint64(0)
+		first := true
+		for k, e := range s.cache {
+			if t := e.lastUsed.Load(); first || t < victimTick {
+				victimKey, victimTick, first = k, t, false
+			}
+		}
+		if first {
+			return // nothing left to evict
+		}
+		s.totalBytes -= s.cache[victimKey].bytes
+		delete(s.cache, victimKey)
+	}
 }
 
 // scaledMask scales a white-with-alpha mask to the requested square size.
