@@ -610,6 +610,34 @@ item, or has more than one `# ` or more than one `## ` heading. The reason: a
 model reads CLAUDE.md first, so a rule written there forks the kb. Every rule
 lives in `docs/kb`, and CLAUDE.md only points at `docs/kb/index.md`.
 
+### Source hygiene gates
+
+Rules: `formatted with gofmt`, `constructors are New`, `no reflection in the framework`.
+
+The source hygiene gates share `trackedGoFiles` in
+`tracked_go_files_test.go`, which walks the repository tree once per test
+binary and parses every tracked `.go` file with comments. They run under
+`-short`.
+
+- **`formatted with gofmt`** — `TestGofmtClean` requires every tracked Go
+  file, tests and generated output included, to equal `go/format.Source` of
+  itself. `TestGofmtCleanFixtures` runs the check over clean and dirty
+  in-memory sources. A failure lists the files and says to run `gofmt -w`.
+- **`constructors are New`** — `TestNoMakeConstructors` flags an exported
+  top-level `func Make[A-Z]...` in a non-test file outside the review-mutant
+  location (`inputs/<widget>_mut_<op>.go`). `TestNoMakeConstructorsFixtures`
+  feeds clean constructors, tests, methods, review mutants and a violating
+  `Make*` function.
+- **`no reflection in the framework`** — `TestNoReflectInFramework` forbids
+  non-test files from importing `reflect`, except the allow-list:
+  `cmd/genfieldcodec` (a build-time generator) and
+  `icons/svg/internal/oksvg` (vendored upstream SVG reader). The generator
+  entry is exact: it fails until removed if its directory no longer imports
+  `reflect`. The vendored entry stays listed because a vendor refresh can
+  change its imports. `TestNoReflectInFrameworkFixtures` covers framework
+  imports, test files, allow-listed generators, string mentions and stale
+  entries.
+
 ### Headless renders need a theme
 
 With no theme installed every token is zero, so a render succeeds and returns

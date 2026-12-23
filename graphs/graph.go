@@ -559,6 +559,16 @@ type Graph struct {
 	// rule: forward edges leave the bottom and enter the top, backlinks
 	// leave and enter the sides, and fan-outs spread along the edge.
 	spineOrder map[string]int
+
+	// drawCache holds the rasterised static scene (background, grid, nodes,
+	// edges, labels and edge widgets). A repaint that changes only transient
+	// overlays — hover highlight, drag ghost, rubber-band selection rectangle
+	// — blits this layer instead of re-rendering the diagram.
+	drawCache core.SurfaceCache[graphDrawKey]
+	// drawGen increments whenever static content may have changed (model
+	// mutation through Repaint, or a Layout that moved/resized anything), so
+	// the cache key changes while overlay-only repaints leave it alone.
+	drawGen uint64
 }
 
 // NodeMoveEvent carries the final position of a node after a drag.

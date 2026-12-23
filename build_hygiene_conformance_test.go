@@ -29,11 +29,24 @@ import (
 // setters on save is correct behaviour, not fidelity loss, so the only
 // action was fixing the stale `wire()` comment that called it a drop.
 
-// hygienePackages are the glimmer widget packages holding designed files.
-// Only four `.glimmer.go` files exist today; the scan stays cheap.
+// hygienePackages are the glimmer widget packages the Build() hygiene gates
+// scan. Every package that defines a widget type is listed here or excluded
+// with a reason in widget_scope_conformance_test.go; only packages carrying
+// `.glimmer.go` files produce findings today.
 var hygienePackages = []string{
+	"charts",
+	"datetime",
+	"diagram/view",
+	"dialogs",
+	"dnd",
+	"dock",
+	"editors",
 	"files",
+	"graphs",
 	"inputs",
+	"layout",
+	"print/book",
+	"uml",
 }
 
 // TestBuildNoRuntimeStateWrites flags two Build() smells that made the

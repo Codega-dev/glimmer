@@ -42,10 +42,10 @@ func TestHoverAvailableFollowsLastPointer(t *testing.T) {
 	}
 
 	want := []bool{
-		true,  // no input yet
-		true,  // mouse move, still the mouse
-		false, // the touch goes down: hover lost
-		false, // the lift
+		true,                              // no input yet
+		true,                              // mouse move, still the mouse
+		false,                             // the touch goes down: hover lost
+		false,                             // the lift
 		false, false, false, false, false, // 5 frames with no input
 		false, // mouse position equals the touch-start position
 		true,  // mouse position differs: reacquired
