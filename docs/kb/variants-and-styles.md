@@ -31,10 +31,10 @@ widget, with three independent sections, each of which may be empty:
 There is **no separate style half**. Style is expressed as field overrides
 on the widget's own colour/dimension style fields (`theme.ColorValue` /
 `theme.DimValue` are ordinary `FieldSpec`s), so a variant restyles purely by
-overriding them. A variant covers style *and* structure — up to a
-pre-populated shape. The `Tree` family (`Tree` / `Table` / `List`) is the
-exemplar: one variant reconfigures hierarchy, header, and columns. There is
-no separate "preset" concept.
+overriding them. A variant covers style *and* structure: structure comes
+through `FieldOverrides`, which drive the widget's own setters. The `Tree`
+family (`Tree` / `Table` / `List`) is the exemplar: one variant reconfigures
+hierarchy, header, and columns. There is no separate "preset" concept.
 
 A variant coexists with the widget's typed `Variant` enum and its in-widget
 `SetVariant` logic; it removes neither. The enum stays the drawing
