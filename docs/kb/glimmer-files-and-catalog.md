@@ -96,15 +96,17 @@ own surface, never any consumer's UI. The fields you'll reach for first:
 
 - **`Name`**, **`Summary`** — identity and a one-line
   description.
-- **Pre-populated shapes are constructors, not catalog entries** — a
-  pre-populated shape ships as a `New...` constructor function that builds
-  the shape in code (`NewTable` / `NewList` preset a `Tree` to its table /
-  list shape; `NewDialogActionsGroup` builds a `ButtonGroup` footer with
-  its children). The catalog registers the base widget once; there is no
-  `Preset` kind. A `catalog.Variant` restyles through field overrides but
-  never adds children — prefer a variant for looks; use a constructor for
-  a pre-populated shape. See [Variants & styles](variants-and-styles.md)
-  for the variant mechanism.
+- **Variants may change structure through `FieldOverrides`; constructors
+  build initial shapes** — a `catalog.Variant` may change structure through
+  its `FieldOverrides`, which drive the widget's own setters (for example
+  `SetVariant`). The `Tree` variants are the exemplar: they reconfigure
+  hierarchy, header and columns. A variant itself does not add children.
+  Constructors such as `NewTable`, `NewList` and `NewDialogActionsGroup`
+  build a widget's initial shape in code (`NewTable` / `NewList` put a
+  `Tree` in its table / list shape; `NewDialogActionsGroup` builds a
+  `ButtonGroup` footer with its children). The catalog registers the base
+  widget once. See [Variants & styles](variants-and-styles.md) for the
+  variant mechanism.
 - **`Category`** — a grouping string that matches the widget's glimmer package
   directory (`"inputs"`, `"display"`, `"containers"`, …). Categories are
   free-form, so a consumer can invent its own (the shipped suggestion for
