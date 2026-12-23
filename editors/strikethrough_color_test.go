@@ -17,7 +17,13 @@ func countInk(img *image.RGBA) (magenta, other int) {
 			if c.A < 200 {
 				continue
 			}
-			if c.R > 200 && c.G < 80 && c.B > 200 {
+			// The image is premultiplied: a pure magenta at alpha 200 is
+			// (200, 0, 200, 200), so the channels are read back at full alpha
+			// first. Compared as stored, it fell on the edge of "R > 200" and
+			// counted as another colour at go-text/typesetting v0.3.5, where a
+			// glyph edge lands on exactly alpha 200.
+			r, g, bl := int(c.R)*255/int(c.A), int(c.G)*255/int(c.A), int(c.B)*255/int(c.A)
+			if r > 200 && g < 80 && bl > 200 {
 				magenta++
 			} else {
 				other++

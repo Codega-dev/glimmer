@@ -17,6 +17,7 @@ import (
 	"testing"
 
 	"github.com/ricochet2200/glimmer/editors"
+	"github.com/ricochet2200/glimmer/internal/typesetting"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
 	"github.com/ricochet2200/glimmer/themes"
@@ -121,7 +122,12 @@ func TestDocumentSizesUnchangedAtDefault(t *testing.T) {
 	// themes.Light() at UI scale 1, through RuneOffsetsForTest. The Go line's
 	// offsets are the same in GoFlavor and PlainTextFlavor at the base commit.
 	const para = "Reading text, kerned: AVATAR Wolf."
-	wantPara := []int{0, 10, 18, 27, 35, 39, 47, 56, 60, 66, 73, 81, 88, 91, 94, 103, 111, 116, 124, 133, 142, 146, 150, 158, 167, 175, 182, 192, 202, 206, 219, 228, 232, 237, 240}
+	// v0.3.0 is the base commit's text engine; v0.3.5 sets the same text wider
+	// (internal/typesetting).
+	wantPara := typesetting.Pick(map[string][]int{
+		"v0.3.0": {0, 10, 18, 27, 35, 39, 47, 56, 60, 66, 73, 81, 88, 91, 94, 103, 111, 116, 124, 133, 142, 146, 150, 158, 167, 175, 182, 192, 202, 206, 219, 228, 232, 237, 240},
+		"v0.3.5": {0, 10, 18, 27, 36, 39, 48, 57, 61, 66, 75, 84, 90, 93, 96, 104, 113, 118, 127, 136, 145, 149, 153, 161, 170, 178, 185, 195, 205, 209, 222, 231, 235, 241, 244},
+	})
 	e := editors.NewEditorFromSource("e", para, editors.MarkdownFlavor{})
 	defer e.Close()
 	e.Layout(render.Rect{X: 0, Y: 0, W: 4000, H: 200})

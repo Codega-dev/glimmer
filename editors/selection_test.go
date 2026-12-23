@@ -6,6 +6,7 @@ import (
 
 	"github.com/ricochet2200/glimmer/canvas"
 	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/internal/typesetting"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
 )
@@ -194,14 +195,17 @@ func TestSelectionCoversWholeLinePitch(t *testing.T) {
 	src := "The quick brown fox jumps over the lazy dog again and again"
 	e := NewEditorFromSource("e", src, MarkdownFlavor{})
 	defer e.Close()
-	e.Layout(render.Rect{X: 0, Y: 0, W: 350, H: 300})
+	// The paragraph wraps to two lines in 350 px at go-text/typesetting v0.3.0
+	// and in W px at v0.3.5, where the same words set wider (internal/typesetting).
+	W := typesetting.Pick(map[string]int{"v0.3.0": 350, "v0.3.5": 360})
+	e.Layout(render.Rect{X: 0, Y: 0, W: W, H: 300})
 	para, ok := e.Doc.Children()[0].(*ParagraphNode)
 	if !ok {
 		t.Fatalf("first block is %T, want *ParagraphNode", e.Doc.Children()[0])
 	}
 	blo := e.layoutCache[para.NodeID()]
 	if len(blo.Wraps) != 2 {
-		t.Fatalf("expected 2 wrap lines at W=350, got %d (%v)", len(blo.Wraps), blo.Wraps)
+		t.Fatalf("expected 2 wrap lines at W=%d, got %d (%v)", W, len(blo.Wraps), blo.Wraps)
 	}
 	m := metricsFor(MarkdownFlavor{})
 	scale := e.blockRenderScale(para)
@@ -216,7 +220,7 @@ func TestSelectionCoversWholeLinePitch(t *testing.T) {
 
 	e.Selection = Range{Anchor: FirstPosition(e.Doc), Focus: LastPosition(e.Doc)}
 	e.Repaint()
-	surf := canvas.NewCPUSurface(350, 300)
+	surf := canvas.NewCPUSurface(W, 300)
 	surf.FillRect(surf.Bounds(), color.RGBA{R: 255, G: 255, B: 255, A: 255})
 	e.Draw(surf)
 	img := surf.Image()
@@ -233,7 +237,7 @@ func TestSelectionCoversWholeLinePitch(t *testing.T) {
 	var rows []int
 	for y := top; y < top+total; y++ {
 		has := false
-		for x := 0; x < 350; x++ {
+		for x := 0; x < W; x++ {
 			if isSel(x, y) {
 				has = true
 				break

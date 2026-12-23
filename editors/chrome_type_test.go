@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/ricochet2200/glimmer/canvas"
+	"github.com/ricochet2200/glimmer/internal/typesetting"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
 )
@@ -257,7 +258,12 @@ func TestEditorDocumentTextUnaffected(t *testing.T) {
 	if !ok {
 		t.Fatal("no layout for the body paragraph")
 	}
-	wantOffsets := []int{0, 11, 19, 23, 27, 35, 38, 42, 54, 58, 66, 75, 79, 91, 99, 104, 108, 117}
+	// The base commit's offsets are v0.3.0's; v0.3.5 shapes the same text one
+	// to two pixels wider along the line (internal/typesetting).
+	wantOffsets := typesetting.Pick(map[string][]int{
+		"v0.3.0": {0, 11, 19, 23, 27, 35, 38, 42, 54, 58, 66, 75, 79, 91, 99, 104, 108, 117},
+		"v0.3.5": {0, 11, 19, 23, 27, 36, 39, 42, 55, 58, 67, 76, 80, 92, 101, 106, 110, 119},
+	})
 	if !reflect.DeepEqual(lo.RuneOffsets, wantOffsets) {
 		t.Errorf("paragraph RuneOffsets = %v, want %v (base commit)", lo.RuneOffsets, wantOffsets)
 	}

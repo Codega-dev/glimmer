@@ -1,6 +1,7 @@
 package editors
 
 import (
+	"github.com/ricochet2200/glimmer/internal/typesetting"
 	"github.com/ricochet2200/glimmer/render"
 	"slices"
 	"strings"
@@ -236,7 +237,16 @@ func TestPrintTableSparseColumn(t *testing.T) {
 		src += "| " + long + " | " + [...]string{"", "Devices are classified as class C if they are intended to be used:", "", "", "", ""}[i] + " |\n"
 	}
 	pt := paperPages(t, src, w, 2000)[0][0].(*printTable)
-	if got, want := pt.widths[1], int(render.BaseEm()*editorDocScale()*printCellScale*printColumnMinEms); got < want {
+	// At go-text/typesetting v0.3.0 the sparse column keeps its floor (12 ems).
+	// At v0.3.5 the long text beside it sets about 4% wider, holding the floor
+	// would make the table more than printColumnMinCost taller, and the column
+	// gives way by the rule that constant states: the widths are exactly these
+	// (internal/typesetting).
+	if exact := typesetting.Pick(map[string][]int{"v0.3.0": nil, "v0.3.5": {849, 151}}); exact != nil {
+		if !slices.Equal(pt.widths, exact) {
+			t.Errorf("the columns are %v of %d, want exactly %v", pt.widths, w, exact)
+		}
+	} else if got, want := pt.widths[1], int(render.BaseEm()*editorDocScale()*printCellScale*printColumnMinEms); got < want {
 		t.Errorf("the sparse column is %d of %d wide, want %d at least (columns %v)", got, w, want, pt.widths)
 	}
 
