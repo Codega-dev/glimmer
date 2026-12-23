@@ -5,7 +5,7 @@ Part of `inputs` (catalog category `display`) — category overview: [../index.m
 Renders a single string, optionally with a leading and/or trailing icon. The
 universal read-only display — it can format any scalar as text.
 
-**Variants:** `Variant` selects a UI text-style preset
+**Variants:** `Variant` selects a UI text style
 (`UITextStyleTitle` / `Subtitle` / `Body` / `Strong` / `Label` / `Caption` /
 `Button` / `Overline` / `Placeholder`; `Inherit` is the no-override zero
 value). `Align`

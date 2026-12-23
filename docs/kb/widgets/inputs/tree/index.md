@@ -16,7 +16,7 @@ per-column layout via `TreeColumn` (`Sizing` — Auto / Content / Fixed / Stretc
 (or `SetCellFor` for the single-column List); row selection; inline cell editing;
 column header menus; and a pluggable `DataSource` for windowed, async,
 change-notifying data (vs. the eager `Root`/`Children` mode). `NewTable` and
-`NewList` are the flat/single-column presets; `TableFromSlice` / `ListFromSlice`
+`NewList` are the constructors for the flat/single-column shapes; `TableFromSlice` / `ListFromSlice`
 build one over a typed `SliceSource[T]`.
 
 ## Data sources

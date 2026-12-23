@@ -146,20 +146,20 @@ registered custom palettes) as quick picks; wire `SubscribeChanged` into a sink.
 
 The big three — **Tree**, **Table**, and **List** — are now **one type**, `Tree`,
 selected by a `TreeVariant`. They were formerly distinct widgets that differed only
-in preset configuration; the conveniences (`AppendRow`, `AppendSubheader`,
+in default configuration; the conveniences (`AppendRow`, `AppendSubheader`,
 `SetDense`, `SetCellFor`) are folded onto `Tree`.
 
 - **[Tree](tree/index.md)** — Rows of arbitrary widget cells, in three variants: a hierarchical Tree (expand/collapse carets), a flat multi-column Table, or a flat single-column List. Pick the shape with the Variant field.
 
 ### Table
 
-`NewTable(id)` — a `Tree` preset to the `TreeTable` variant (flat multi-column,
+`NewTable(id)` — a `Tree` built in the `TreeTable` variant (flat multi-column,
 header kept, hierarchy and root hidden). Add rows with `AppendRow` or
 `TableFromSlice`. See Tree above for everything else.
 
 ### List
 
-`NewList(id)` — a `Tree` preset to the `TreeList` variant (flat single column, no
+`NewList(id)` — a `Tree` built in the `TreeList` variant (flat single column, no
 header, no carets). Use for M3 list-item lists (context menus, dropdowns, places
 lists). `SetCellFor` renders row content; `SetDense` switches to 32dp rows.
 

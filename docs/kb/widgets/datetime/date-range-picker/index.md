@@ -69,11 +69,11 @@ range…. `ShortcutThisQuarter()` is the calendar quarter containing now;
 `ShortcutCustom()` has a nil `Range`: picking it selects nothing and hands focus
 to the calendars. `DefaultShortcuts()` lists eleven. Set `Shortcuts` before the
 first open; other modes do not read it. `Now` (nil = `time.Now`) is the
-reference time of the presets.
+reference time of the shortcuts.
 
 **Draft and Apply.** Opening copies the value into the draft. A rail pick or a
 calendar pick changes only the draft; the calendars, the summary and the rail
-highlight follow it (the preset equal to the draft, else Custom range…). Apply
+highlight follow it (the shortcut equal to the draft, else Custom range…). Apply
 (enabled once the draft is a complete range) commits, updates the trigger,
 publishes `Changed` once, closes the popover and returns focus to the trigger.
 Cancel, Escape and a click outside close without committing.
