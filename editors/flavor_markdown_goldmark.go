@@ -59,6 +59,8 @@ func (f MarkdownFlavor) mapBlock(n gast.Node, src []byte) Node {
 		trimLeadingTextSpace(para)
 		padInlineRawEdges(para)
 		trimTrailingTextSpace(para)
+		trimTrailingHardBreaks(para)
+		ensureNonEmptyPara(para)
 		return para
 
 	case *gast.Paragraph:
@@ -72,6 +74,8 @@ func (f MarkdownFlavor) mapBlock(n gast.Node, src []byte) Node {
 		trimLeadingTextSpace(para)
 		padInlineRawEdges(para)
 		trimTrailingTextSpace(para)
+		trimTrailingHardBreaks(para)
+		ensureNonEmptyPara(para)
 		return para
 
 	case *gast.TextBlock:
@@ -87,6 +91,8 @@ func (f MarkdownFlavor) mapBlock(n gast.Node, src []byte) Node {
 		trimLeadingTextSpace(para)
 		padInlineRawEdges(para)
 		trimTrailingTextSpace(para)
+		trimTrailingHardBreaks(para)
+		ensureNonEmptyPara(para)
 		return para
 
 	case *gast.FencedCodeBlock:
@@ -114,7 +120,7 @@ func (f MarkdownFlavor) mapBlock(n gast.Node, src []byte) Node {
 		// bytes survive a save instead of degrading to paragraph text
 		// (or vanishing when Text() comes back empty).
 		para := NewParagraphNode()
-		para.AppendChild(newRawEmbed("html", codeBlockText(b, src)))
+		para.AppendChild(newRawEmbed("html", strings.TrimRight(codeBlockText(b, src), "\r\n")))
 		return para
 
 	case *gast.Blockquote:
@@ -555,6 +561,28 @@ func trimLeadingTextSpace(para *ParagraphNode) {
 			return
 		}
 		para.RemoveChildAt(0)
+	}
+}
+
+// trimTrailingHardBreaks drops a hard break with no content after it: the
+// writer does not emit a trailing break, so the model must not keep one.
+func trimTrailingHardBreaks(para *ParagraphNode) {
+	for {
+		kids := para.Children()
+		n := len(kids)
+		if n == 0 {
+			return
+		}
+		if n >= 2 && isHardBreak(kids[n-2]) && isTextRun(kids[n-1]) && kids[n-1].Text() == "" {
+			para.RemoveChildAt(n - 1)
+			para.RemoveChildAt(n - 2)
+			continue
+		}
+		if isHardBreak(kids[n-1]) {
+			para.RemoveChildAt(n - 1)
+			continue
+		}
+		return
 	}
 }
 

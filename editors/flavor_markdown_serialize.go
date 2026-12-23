@@ -241,7 +241,7 @@ func linkDestinationFor(url string) string {
 		return ""
 	}
 	if bareLinkDestinationOK(semantic) {
-		return semantic
+		return strings.ReplaceAll(semantic, `\`, `\\`)
 	}
 	var b strings.Builder
 	b.WriteByte('<')
@@ -262,10 +262,6 @@ func bareLinkDestinationOK(s string) bool {
 		c := s[i]
 		if c <= ' ' || c == 0x7f {
 			return false
-		}
-		if c == '\\' && i+1 < len(s) {
-			i++
-			continue
 		}
 		switch c {
 		case '(':
@@ -421,18 +417,19 @@ func fixNestedListBreaks(s string) string {
 // when the item carries task state, an ordered number counting from the
 // list's Start, or a bullet.
 func listMarkerGLFM(list *ListNode, i int, item Node, bullet, orderedDelim byte) string {
+	box := ""
 	if li, ok := item.(*ListItemNode); ok {
 		switch li.Task() {
 		case "checked":
-			return string(bullet) + " [x] "
+			box = "[x] "
 		case "unchecked":
-			return string(bullet) + " [ ] "
+			box = "[ ] "
 		}
 	}
 	if list.Ordered() {
-		return fmt.Sprintf("%d%c ", list.Start()+i, orderedDelim)
+		return fmt.Sprintf("%d%c ", list.Start()+i, orderedDelim) + box
 	}
-	return string(bullet) + " "
+	return string(bullet) + " " + box
 }
 
 // hangIndent prefixes the first line of body with marker and every
@@ -718,6 +715,33 @@ func badEmphasisFlanking(runs []emphRun) bool {
 			return true
 		}
 		if a.marks != 0 && isDelimPunct(pa) && word(nb) {
+			return true
+		}
+	}
+	return false
+}
+
+// crossRunBracketRisk reports link-like bracket syntax assembled across
+// several runs (for example "[" plain, italic "0", "]" plain, "()" plain):
+// escaping one run alone cannot see it, so the group falls back to one
+// plain escaped text run.
+func crossRunBracketRisk(runs []emphRun) bool {
+	if len(runs) < 2 {
+		return false
+	}
+	var b strings.Builder
+	for _, r := range runs {
+		if r.brk {
+			b.WriteByte('\n')
+		} else if r.raw {
+			b.WriteString(r.text)
+		} else {
+			b.WriteString(r.src)
+		}
+	}
+	rs := []rune(b.String())
+	for i := range rs {
+		if rs[i] == '[' && bracketStartsLink(rs, i) {
 			return true
 		}
 	}
@@ -1294,7 +1318,7 @@ func serializeInlineLeaves(children []Node, b *strings.Builder, st *inlineState)
 			runs = append(runs, emphRun{marks: m, text: txt, src: src, raw: raw, code: code})
 		}
 		if crossingEmphasis(runs) || strikeTildeText(runs) || tightEmphasis(runs) ||
-			badEmphasisFlanking(runs) || adjacentCodeRuns(runs) {
+			badEmphasisFlanking(runs) || adjacentCodeRuns(runs) || crossRunBracketRisk(runs) {
 			runs = plainEmphasisRuns(runs, st)
 		}
 		fuseStrikeTildes(runs)
