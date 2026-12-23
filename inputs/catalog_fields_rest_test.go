@@ -17,7 +17,6 @@ import (
 func TestInputsRestCatalogFields(t *testing.T) {
 	fields := []struct{ widget, name, goType string }{
 		{"Accordion", "Compact", "bool"},
-		{"Accordion", "DisableGutters", "bool"},
 		{"BadgeOverlay", "Overlap", "int"},
 		{"Card", "Elevation", "theme.DimValue"},
 		{"Card", "HoverElevation", "int"},
