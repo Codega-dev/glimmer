@@ -104,7 +104,7 @@ func (r *fileExplorerRow) Draw(s canvas.Surface) {
 	iconSize := tk.Space(theme.IconUnitSm)
 	iconGap := tk.Space(1)
 	if iconGap == 0 {
-		iconGap = 4 // conformance:ignore custom-spacing fixed 4px fallback keeps the icon gap when the theme grid is zero
+		iconGap = 4 // conformance:ignore custom-spacing -- fixed 4px fallback keeps the icon gap when the theme grid is zero
 	}
 	// Resolve the row's leading icon: a custom IconFor wins; otherwise the
 	// built-in default by kind (folder / folder_open / document). The slot is

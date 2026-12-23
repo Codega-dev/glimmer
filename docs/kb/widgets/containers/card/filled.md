@@ -22,6 +22,14 @@ Widget overview: [index.md](index.md).
 
 **Expect:** As the base shot, with the Selectable setting enabled.
 
+## selected-true
+
+![selected-true](filled.assets/selected-true.png)
+
+**Config:** Filled variant with Selected = true.
+
+**Expect:** Shows the selected ring; the owner of a group of cards sets it.
+
 ## card-variant-filled
 
 ![card-variant-filled](filled.assets/card-variant-filled.png)
@@ -37,4 +45,68 @@ Widget overview: [index.md](index.md).
 **Config:** Filled variant with CardVariant = 2.
 
 **Expect:** As the base shot, with CardVariant set to 2.
+
+## overflow-x-visible
+
+![overflow-x-visible](filled.assets/overflow-x-visible.png)
+
+**Config:** Filled variant with OverflowX = 0.
+
+**Expect:** What happens to content wider than the card.
+
+## overflow-x-hidden
+
+![overflow-x-hidden](filled.assets/overflow-x-hidden.png)
+
+**Config:** Filled variant with OverflowX = 1.
+
+**Expect:** What happens to content wider than the card.
+
+## overflow-x-auto
+
+![overflow-x-auto](filled.assets/overflow-x-auto.png)
+
+**Config:** Filled variant with OverflowX = 2.
+
+**Expect:** What happens to content wider than the card.
+
+## overflow-x-scroll
+
+![overflow-x-scroll](filled.assets/overflow-x-scroll.png)
+
+**Config:** Filled variant with OverflowX = 3.
+
+**Expect:** What happens to content wider than the card.
+
+## overflow-y-visible
+
+![overflow-y-visible](filled.assets/overflow-y-visible.png)
+
+**Config:** Filled variant with OverflowY = 0.
+
+**Expect:** What happens to content taller than the card.
+
+## overflow-y-hidden
+
+![overflow-y-hidden](filled.assets/overflow-y-hidden.png)
+
+**Config:** Filled variant with OverflowY = 1.
+
+**Expect:** What happens to content taller than the card.
+
+## overflow-y-auto
+
+![overflow-y-auto](filled.assets/overflow-y-auto.png)
+
+**Config:** Filled variant with OverflowY = 2.
+
+**Expect:** What happens to content taller than the card.
+
+## overflow-y-scroll
+
+![overflow-y-scroll](filled.assets/overflow-y-scroll.png)
+
+**Config:** Filled variant with OverflowY = 3.
+
+**Expect:** What happens to content taller than the card.
 

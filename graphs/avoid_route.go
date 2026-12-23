@@ -760,7 +760,7 @@ func spreadAlong(center, span, n, k int) int {
 		return center
 	}
 	pitch := uiInt(28)
-	inset := uiInt(8) // conformance:ignore custom-spacing world-unit port-routing inset, not theme spacing
+	inset := uiInt(8) // conformance:ignore custom-spacing -- world-unit port-routing inset, not theme spacing
 	want := pitch * (n - 1)
 	maxSpread := span - 2*inset
 	if maxSpread < 0 {
@@ -809,7 +809,7 @@ func (g *Graph) isSpineLink(fromID, toID string) bool {
 // side). centerSep clears arrowhead width with margin (see the clearance
 // test), and the result stays inside the edge insets.
 func branchSlot(center, span, m, k int, sideRight bool) int {
-	inset := uiInt(8) // conformance:ignore custom-spacing world-unit port-routing inset, not theme spacing
+	inset := uiInt(8) // conformance:ignore custom-spacing -- world-unit port-routing inset, not theme spacing
 	centerSep := uiInt(14)
 	x := spreadAlong(center, span, m, k)
 	switch d := x - center; {

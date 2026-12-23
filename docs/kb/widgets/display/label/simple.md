@@ -30,9 +30,41 @@ Widget overview: [index.md](index.md).
 
 **Expect:** Stacks the start icon above the text instead of beside it.
 
-## typography-display
+## editable-true
 
-![typography-display](simple.assets/typography-display.png)
+![editable-true](simple.assets/editable-true.png)
+
+**Config:** Simple variant with Editable = true.
+
+**Expect:** Enables in-place editing: double-click the label to edit its text.
+
+## icon-tint-true
+
+![icon-tint-true](simple.assets/icon-tint-true.png)
+
+**Config:** Simple variant with IconTint = true.
+
+**Expect:** Recolors a supplied icon to the text color instead of painting its raw mask.
+
+## typography-display-large
+
+![typography-display-large](simple.assets/typography-display-large.png)
+
+**Config:** Simple variant with Typography = 12.
+
+**Expect:** As the base shot, with Typography set to 12.
+
+## typography-display-medium
+
+![typography-display-medium](simple.assets/typography-display-medium.png)
+
+**Config:** Simple variant with Typography = 13.
+
+**Expect:** As the base shot, with Typography set to 13.
+
+## typography-display-small
+
+![typography-display-small](simple.assets/typography-display-small.png)
 
 **Config:** Simple variant with Typography = 9.
 
@@ -133,4 +165,20 @@ Widget overview: [index.md](index.md).
 **Config:** Simple variant with Align = 2.
 
 **Expect:** As the base shot, with Align set to 2.
+
+## truncate-ellipsis
+
+![truncate-ellipsis](simple.assets/truncate-ellipsis.png)
+
+**Config:** Simple variant with Truncate = 1.
+
+**Expect:** As the base shot, with Truncate set to 1.
+
+## truncate-wrap
+
+![truncate-wrap](simple.assets/truncate-wrap.png)
+
+**Config:** Simple variant with Truncate = 2.
+
+**Expect:** As the base shot, with Truncate set to 2.
 

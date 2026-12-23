@@ -668,9 +668,9 @@ const (
 	valueTickTarget = 5
 	maxValueTicks   = 10
 	// minTickSpacing* are the pixel gaps below which labels would collide.
-	minTickSpacingY    = 32 // conformance:ignore custom-spacing pixel-density label-collision threshold, not theme spacing
-	minTickSpacingX    = 64 // conformance:ignore custom-spacing pixel-density label-collision threshold, not theme spacing
-	minTimeTickSpacing = 90 // conformance:ignore custom-spacing pixel-density label-collision threshold, not theme spacing
+	minTickSpacingY    = 32 // conformance:ignore custom-spacing -- pixel-density label-collision threshold, not theme spacing
+	minTickSpacingX    = 64 // conformance:ignore custom-spacing -- pixel-density label-collision threshold, not theme spacing
+	minTimeTickSpacing = 90 // conformance:ignore custom-spacing -- pixel-density label-collision threshold, not theme spacing
 	// targetPxPerBucket is how wide one aggregation bucket should be. Two
 	// pixels is finer than the eye resolves but coarse enough that the server
 	// is not asked for a point per pixel.

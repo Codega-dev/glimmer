@@ -22,3 +22,51 @@ Widget overview: [index.md](index.md).
 
 **Expect:** Accept a typed family name that isn't in the offered list (e.g. a Google font you'll wire up yourself).
 
+## multiple-true
+
+![multiple-true](default.assets/multiple-true.png)
+
+**Config:** Default variant with Multiple = true.
+
+**Expect:** As the base shot, with the Multiple setting enabled.
+
+## clearable-false
+
+![clearable-false](default.assets/clearable-false.png)
+
+**Config:** Default variant with Clearable = false.
+
+**Expect:** Show a clear (x) button before the chevron when there's a selection.
+
+## sort-options-false
+
+![sort-options-false](default.assets/sort-options-false.png)
+
+**Config:** Default variant with SortOptions = false.
+
+**Expect:** List the options alphabetically by label instead of in the order they were supplied.
+
+## chip-display-true
+
+![chip-display-true](default.assets/chip-display-true.png)
+
+**Config:** Default variant with ChipDisplay = true.
+
+**Expect:** Multiple only: show the picked options as chips in the trigger.
+
+## create-new-true
+
+![create-new-true](default.assets/create-new-true.png)
+
+**Config:** Default variant with CreateNew = true.
+
+**Expect:** Editable modes only: offer a "+ Create new" row for typed text that matches no option.
+
+## open-above-true
+
+![open-above-true](default.assets/open-above-true.png)
+
+**Config:** Default variant with OpenAbove = true.
+
+**Expect:** Open the dropdown above the trigger instead of below.
+

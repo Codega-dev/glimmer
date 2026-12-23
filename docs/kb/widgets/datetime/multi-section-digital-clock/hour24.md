@@ -30,3 +30,19 @@ Widget overview: [index.md](index.md).
 
 **Expect:** Adds a seconds column between minutes and AM/PM.
 
+## disable-past-true
+
+![disable-past-true](hour24.assets/disable-past-true.png)
+
+**Config:** Hour24 variant with DisablePast = true.
+
+**Expect:** Rejects values before today.
+
+## disable-future-true
+
+![disable-future-true](hour24.assets/disable-future-true.png)
+
+**Config:** Hour24 variant with DisableFuture = true.
+
+**Expect:** Rejects values after today.
+

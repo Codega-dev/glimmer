@@ -220,7 +220,7 @@ func (c *Accordion) effBorderWidth() theme.DimValue {
 	if !c.BorderWidth.IsZero() {
 		return c.BorderWidth
 	}
-	return theme.DimValue{Literal: 1} // conformance:ignore custom-spacing hairline border width is fixed at 1px by design
+	return theme.DimValue{Literal: 1} // conformance:ignore custom-spacing -- hairline border width is fixed at 1px by design
 }
 
 // headerHeight is the header band: the 48px section default, the compact
@@ -234,7 +234,7 @@ func (c *Accordion) headerHeight() int {
 		if h := theme.Active().Tokens.Space(8); h > 0 {
 			return h
 		}
-		return 32 // conformance:ignore custom-spacing fixed 32px fallback keeps the compact band when the theme grid is zero
+		return 32 // conformance:ignore custom-spacing -- fixed 32px fallback keeps the compact band when the theme grid is zero
 	}
 	return accordionHeaderHeight()
 }
@@ -906,7 +906,7 @@ func (c *Accordion) Draw(s canvas.Surface) {
 		// double-stamp during a collapse. Tinted by the BorderColor slot
 		// (which derives OutlineVariant).
 		if divC := c.BorderColor.Or(tok.OutlineVariant); divC.A > 0 && c.revealed >= 0.5 {
-			s.FillRect(image.Rect(r.X, r.Y+headerH-1, r.X+r.W, r.Y+headerH), divC) // conformance:ignore custom-spacing hairline divider offset is fixed at 1px by design
+			s.FillRect(image.Rect(r.X, r.Y+headerH-1, r.X+r.W, r.Y+headerH), divC) // conformance:ignore custom-spacing -- hairline divider offset is fixed at 1px by design
 		}
 		// Clip the body's draw region to revealed * available height so
 		// the section animates open / closed instead of popping. Body is
@@ -925,7 +925,7 @@ func (c *Accordion) Draw(s canvas.Surface) {
 	// by the BorderColor slot (which derives OutlineVariant) and weighed by
 	// the BorderWidth slot (which derives 1).
 	borderC := c.BorderColor.Or(tok.OutlineVariant)
-	borderW := 1 // conformance:ignore custom-spacing hairline border default is fixed at 1px by design
+	borderW := 1 // conformance:ignore custom-spacing -- hairline border default is fixed at 1px by design
 	if !c.BorderWidth.IsZero() {
 		borderW = c.BorderWidth.Resolve(tok)
 	}

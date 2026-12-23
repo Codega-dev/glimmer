@@ -173,7 +173,7 @@ func (bg *ButtonGroup) AddDivider() int {
 func (bg *ButtonGroup) dividerWidth() int {
 	pad := theme.Active().Tokens.Space(1)
 	if pad < 2 {
-		pad = 2 // conformance:ignore custom-spacing fixed 2px floor keeps the divider slot on a zero grid
+		pad = 2 // conformance:ignore custom-spacing -- fixed 2px floor keeps the divider slot on a zero grid
 	}
 	return pad*2 + 1
 }

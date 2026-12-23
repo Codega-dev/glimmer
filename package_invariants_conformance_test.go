@@ -4,7 +4,6 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"io/fs"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -19,26 +18,18 @@ import (
 // (inputs) passes. Pre-existing debt sits in packageInvariantBacklog, an exact
 // shrink-only mapping: an unlisted finding and a stale entry both fail.
 func TestPackageInvariantsDeclared(t *testing.T) {
-	repoRoot, err := filepath.Abs(".")
-	if err != nil {
-		t.Fatalf("resolve repo root: %v", err)
-	}
-	pkgs := conformancePackages(t, repoRoot)
+	pkgs := conformancePackages(t)
 	if len(pkgs) == 0 {
 		t.Fatal("found no packages to check")
 	}
+	all := trackedGoFiles(t)
 	found := map[string]string{}
 	for _, pkgRel := range pkgs {
-		pkgDir := filepath.Join(repoRoot, filepath.FromSlash(pkgRel))
-		problem, err := packageInvariantDirProblem(pkgDir)
-		if err != nil {
-			t.Fatalf("parse %s: %v", pkgDir, err)
-		}
-		if problem != "" {
+		if problem := packageInvariantTracked(all, pkgRel); problem != "" {
 			found[pkgRel] = problem
 		}
 	}
-	unlisted, stale := comparePackageInvariantBacklog(packageInvariantBacklog, found)
+	unlisted, _, _, stale := compareBacklog(entriesAsCounts(found), entriesAsCounts(packageInvariantBacklog))
 	for _, p := range unlisted {
 		t.Errorf("%s: %s; state a real package-wide **invariant:** in doc.go or list it in packageInvariantBacklog with a reason", p, found[p])
 	}
@@ -64,37 +55,22 @@ var packageInvariantBacklog = map[string]string{
 	"testutil":  "doc.go states only **invariant:** none — add a package-wide invariant",
 }
 
-// comparePackageInvariantBacklog diffs the backlog against the findings:
-// unlisted findings are new debt, stale entries are packages that now pass or
-// vanished. Both are sorted; pure so the gate and its fixture test share it.
-func comparePackageInvariantBacklog(backlog, found map[string]string) (unlisted, stale []string) {
-	for p := range found {
-		if _, ok := backlog[p]; !ok {
-			unlisted = append(unlisted, p)
+// packageInvariantTracked returns the invariant-rule problem of pkgRel's
+// non-main package(s) among the shared tracked files, or "".
+func packageInvariantTracked(all []trackedGoFile, pkgRel string) string {
+	byPkg := map[string]map[string]*ast.File{}
+	for _, tf := range trackedPackageFiles(all, pkgRel) {
+		name := ""
+		if tf.AST.Name != nil {
+			name = tf.AST.Name.Name
 		}
-	}
-	for p := range backlog {
-		if _, ok := found[p]; !ok {
-			stale = append(stale, p)
+		if byPkg[name] == nil {
+			byPkg[name] = map[string]*ast.File{}
 		}
+		byPkg[name][filepath.Base(tf.Path)] = tf.AST
 	}
-	sort.Strings(unlisted)
-	sort.Strings(stale)
-	return unlisted, stale
-}
-
-// packageInvariantDirProblem parses the non-test Go files of pkgDir and
-// returns the invariant-rule problem of its non-main package(s), or "".
-func packageInvariantDirProblem(pkgDir string) (string, error) {
-	fset := token.NewFileSet()
-	pkgs, err := parser.ParseDir(fset, pkgDir, func(fi fs.FileInfo) bool {
-		return !strings.HasSuffix(fi.Name(), "_test.go")
-	}, parser.ParseComments)
-	if err != nil {
-		return "", err
-	}
-	names := make([]string, 0, len(pkgs))
-	for name := range pkgs {
+	names := make([]string, 0, len(byPkg))
+	for name := range byPkg {
 		names = append(names, name)
 	}
 	sort.Strings(names)
@@ -102,16 +78,11 @@ func packageInvariantDirProblem(pkgDir string) (string, error) {
 		if strings.HasSuffix(name, "_test") {
 			continue
 		}
-		pkg := pkgs[name]
-		files := map[string]*ast.File{}
-		for path, f := range pkg.Files {
-			files[filepath.Base(path)] = f
-		}
-		if problem := packageInvariantProblem(name, files); problem != "" {
-			return problem, nil
+		if problem := packageInvariantProblem(name, byPkg[name]); problem != "" {
+			return problem
 		}
 	}
-	return "", nil
+	return ""
 }
 
 // packageInvariantProblem applies the invariant rule to one parsed package,
@@ -205,16 +176,16 @@ func TestPackageInvariantsFixtures(t *testing.T) {
 		t.Error("invariant outside the package comment passed, want a finding")
 	}
 
-	unlisted, stale := comparePackageInvariantBacklog(
-		map[string]string{"listed": "only none"},
-		map[string]string{"listed": "only none", "new": "missing doc.go"},
+	unlisted, _, _, stale := compareBacklog(
+		entriesAsCounts(map[string]string{"listed": "only none", "new": "missing doc.go"}),
+		entriesAsCounts(map[string]string{"listed": "only none"}),
 	)
 	if strings.Join(unlisted, ",") != "new" || len(stale) != 0 {
 		t.Errorf("backlog compare unlisted=%v stale=%v, want [new] []", unlisted, stale)
 	}
-	unlisted, stale = comparePackageInvariantBacklog(
-		map[string]string{"removed": "only none"},
-		map[string]string{},
+	unlisted, _, _, stale = compareBacklog(
+		entriesAsCounts(map[string]string{}),
+		entriesAsCounts(map[string]string{"removed": "only none"}),
 	)
 	if len(unlisted) != 0 || strings.Join(stale, ",") != "removed" {
 		t.Errorf("backlog compare unlisted=%v stale=%v, want [] [removed]", unlisted, stale)

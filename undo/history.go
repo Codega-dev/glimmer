@@ -29,8 +29,10 @@ type History struct {
 	subs     []*historySub
 	firing   int
 
-	// inRedo tracks whether the current Apply call is being made by Redo
-	// itself, so Apply knows not to clear the redo stack on that path.
+	// inRedo is true only while Redo is replaying the replayed op's own
+	// Apply call. A Push (or Apply) that the op triggers during its Apply
+	// therefore keeps the redo stack. It is reset before Redo notifies
+	// change subscribers, so edits made by subscribers still clear redo.
 	inRedo bool
 }
 
@@ -91,11 +93,9 @@ func (h *History) Apply(op Op) error {
 	if h == nil || op == nil {
 		return nil
 	}
-	inverse := op.Inverse(h.state)
-	if err := op.Apply(h.state); err != nil {
+	if err := h.applyAndRecord(op, false); err != nil {
 		return err
 	}
-	h.pushUndo(inverse)
 	if !h.inRedo {
 		h.redos = nil
 	}
@@ -127,23 +127,43 @@ func (h *History) Undo() bool {
 	return true
 }
 
-// Redo pops the top of the redo stack and applies it via Apply (so the
-// inverse is recaptured against the post-undo state). The redo stack is
-// preserved across this call — a fresh user edit clears it, but a Redo
-// itself does not.
+// applyAndRecord captures op.Inverse on the pre-mutation state, applies
+// op, and pushes the inverse onto the undo stack. It does not notify
+// subscribers. When redo is true, inRedo is set only around op.Apply and
+// reset with a defer so a panic cannot leave it set.
+func (h *History) applyAndRecord(op Op, redo bool) error {
+	inverse := op.Inverse(h.state)
+	err := func() error {
+		if redo {
+			h.inRedo = true
+			defer func() { h.inRedo = false }()
+		}
+		return op.Apply(h.state)
+	}()
+	if err != nil {
+		return err
+	}
+	h.pushUndo(inverse)
+	return nil
+}
+
+// Redo pops the top of the redo stack and replays it, recapturing the
+// inverse against the post-undo state. The redo stack is preserved for
+// the replay: inRedo covers only the replayed op's own Apply, so a push
+// the op makes through its own primitive keeps the stack, while a fresh
+// edit (including one made by a subscriber) clears it. Subscribers are
+// notified once, after inRedo is false.
 func (h *History) Redo() bool {
 	if h == nil || len(h.redos) == 0 {
 		return false
 	}
 	op := h.redos[len(h.redos)-1]
 	h.redos = h.redos[:len(h.redos)-1]
-	h.inRedo = true
-	err := h.Apply(op)
-	h.inRedo = false
-	if err != nil {
+	if err := h.applyAndRecord(op, true); err != nil {
 		h.fireChanged()
 		return false
 	}
+	h.fireChanged()
 	return true
 }
 

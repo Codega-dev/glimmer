@@ -22,6 +22,14 @@ Widget overview: [index.md](index.md).
 
 **Expect:** As the base shot, with the Selectable setting enabled.
 
+## selected-true
+
+![selected-true](outlined.assets/selected-true.png)
+
+**Config:** Outlined variant with Selected = true.
+
+**Expect:** Shows the selected ring; the owner of a group of cards sets it.
+
 ## card-variant-filled
 
 ![card-variant-filled](outlined.assets/card-variant-filled.png)
@@ -37,4 +45,68 @@ Widget overview: [index.md](index.md).
 **Config:** Outlined variant with CardVariant = 2.
 
 **Expect:** As the base shot, with CardVariant set to 2.
+
+## overflow-x-visible
+
+![overflow-x-visible](outlined.assets/overflow-x-visible.png)
+
+**Config:** Outlined variant with OverflowX = 0.
+
+**Expect:** What happens to content wider than the card.
+
+## overflow-x-hidden
+
+![overflow-x-hidden](outlined.assets/overflow-x-hidden.png)
+
+**Config:** Outlined variant with OverflowX = 1.
+
+**Expect:** What happens to content wider than the card.
+
+## overflow-x-auto
+
+![overflow-x-auto](outlined.assets/overflow-x-auto.png)
+
+**Config:** Outlined variant with OverflowX = 2.
+
+**Expect:** What happens to content wider than the card.
+
+## overflow-x-scroll
+
+![overflow-x-scroll](outlined.assets/overflow-x-scroll.png)
+
+**Config:** Outlined variant with OverflowX = 3.
+
+**Expect:** What happens to content wider than the card.
+
+## overflow-y-visible
+
+![overflow-y-visible](outlined.assets/overflow-y-visible.png)
+
+**Config:** Outlined variant with OverflowY = 0.
+
+**Expect:** What happens to content taller than the card.
+
+## overflow-y-hidden
+
+![overflow-y-hidden](outlined.assets/overflow-y-hidden.png)
+
+**Config:** Outlined variant with OverflowY = 1.
+
+**Expect:** What happens to content taller than the card.
+
+## overflow-y-auto
+
+![overflow-y-auto](outlined.assets/overflow-y-auto.png)
+
+**Config:** Outlined variant with OverflowY = 2.
+
+**Expect:** What happens to content taller than the card.
+
+## overflow-y-scroll
+
+![overflow-y-scroll](outlined.assets/overflow-y-scroll.png)
+
+**Config:** Outlined variant with OverflowY = 3.
+
+**Expect:** What happens to content taller than the card.
 
