@@ -61,6 +61,7 @@ var Entries = []Entry{
 	{Name: "Graph", Category: "display", Summary: "DAG node/edge editor canvas.", SourceFile: "graphs/graph.go"},
 	{Name: "IconDropdown", Category: "inputs", Summary: "Space-conserving selector: one icon button showing the active option, opening a menu of all options (toolbar section collapse, alignment pickers).", SourceFile: "inputs/icondropdown.go"},
 	{Name: "Image", Category: "display", Summary: "Static or path-loaded image with object-fit scaling.", SourceFile: "inputs/image.go"},
+	{Name: "ImageDialog", Category: "inputs", Summary: "Modal that edits one image embed's alt text, file name, location and width as one undo step, and offers the repair for the image's condition. Opened by Editor.OpenImageDialog.", SourceFile: "editors/image_dialog.go"},
 	{Name: "Kanban", Category: "inputs", Summary: "Drag-and-drop board: lanes of selectable card tiles, moves persisted through a move source.", SourceFile: "inputs/kanban.go"},
 	{Name: "Label", Category: "display", Summary: "Text rendering with selectable UI text-style variants.", SourceFile: "inputs/label.go"},
 	{Name: "Link", Category: "display", Summary: "Inline clickable text with hover underline + keyboard activation. MUI Link.", SourceFile: "inputs/link.go"},

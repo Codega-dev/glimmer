@@ -645,3 +645,13 @@ func xyMutate(r *rand.Rand, d *diagram.Doc, next *int) string {
 func TestMutation_XYChartNeverBreaksSource(t *testing.T) {
 	runMutation(t, "mermaid-12.4.1/xychart", diagram.KindXYChart, xyMutate)
 }
+
+// FuzzXYChart: whatever the text, Parse returns without panicking or hanging
+// within a deadline bounded by the input, and an accepted document writes
+// canonically.
+func FuzzXYChart(f *testing.F) {
+	addFuzzCorpus(f, "mermaid-12.4.1/xychart")
+	f.Fuzz(func(t *testing.T, src string) {
+		fuzzParseRoundTrip(t, diagram.KindXYChart, src)
+	})
+}
