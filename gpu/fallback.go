@@ -120,6 +120,10 @@ func (r *mixedRun) fitCells(cell float64, start int, byteX map[int]float64) floa
 // drawLine draws line with its baseline origin at dot. Each run starts on a
 // whole pixel, as ebiten's glyph images need; the rounding does not add up,
 // since every run is placed from the line's own pen.
+//
+// drawLine only reads line (see mixedLine's invariant): the layout it draws is
+// shared and may come from the cache, so nothing here writes to its runs,
+// cells, glyphs or byteX map.
 func (s *EbitenSurface) drawLine(line *mixedLine, e *ebitenFace, dot image.Point, c color.Color) {
 	// ebiten sets a line on the whole pixel above its face's ascent, while
 	// DrawText places the rounded ascent. The fallback has another ascent, so

@@ -201,6 +201,9 @@ func faceTextHeight(f *text.GoTextFace) int {
 
 func faceAscentPx(f *text.GoTextFace) int { return int(math.Round(faceAscent(f))) }
 
+// faceCaretOffsets places one caret stop per rune of s. It only reads the
+// layout e.layout returns (see mixedLine's invariant): a cached line's
+// byteX map is shared and never written here.
 func faceCaretOffsets(e *ebitenFace, s string) []int {
 	s = canvas.SingleLine(s)
 	runes := []rune(s)
