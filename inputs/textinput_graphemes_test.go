@@ -33,6 +33,13 @@ func caretOnBoundary(t *testing.T, ti *TextInput, format string, args ...any) {
 	}
 }
 
+// setCaretInside parks the caret at an arbitrary code point index without the
+// boundary snap SetCaretPosition and SetSelection apply, so a test can start a
+// key press from inside a cluster.
+func setCaretInside(ti *TextInput, pos int) {
+	ti.caretPos, ti.selAnchor = pos, pos
+}
+
 func newGraphemeField(id, text string) *TextInput {
 	ti := NewTextInput(id)
 	ti.Enabled = true
@@ -181,7 +188,7 @@ func TestTextInputGraphemeMacKeys(t *testing.T) {
 	famEnd := famStart + len([]rune(fam))
 
 	ti := newGraphemeField("ti", text)
-	ti.SetSelection(famStart+1, famStart+1)
+	setCaretInside(ti, famStart+1)
 	pressKey(ti, core.KeyB, core.ModCtrl) // Ctrl+B steps back one code point
 	caretOnBoundary(t, ti, "Ctrl+B from inside the family")
 	if ti.caretPos != famStart {
@@ -205,7 +212,7 @@ func TestTextInputGraphemeMacKeys(t *testing.T) {
 		t.Errorf("Ctrl+F from the family's start: caret = %d, want the cluster end %d", ti2.caretPos, famEnd)
 	}
 	ti2In := newGraphemeField("ti2", text)
-	ti2In.SetSelection(famStart+1, famStart+1)
+	setCaretInside(ti2In, famStart+1)
 	pressKey(ti2In, core.KeyF, core.ModCtrl)
 	caretOnBoundary(t, ti2In, "Ctrl+F from inside the family")
 	if ti2In.caretPos != famEnd {
@@ -241,23 +248,25 @@ func TestTextInputGraphemeMacKeys(t *testing.T) {
 	if word.caretPos != 0 {
 		t.Errorf("Option+Left before a cluster: caret = %d, want 0", word.caretPos)
 	}
-	// Option+Right from inside the cluster stops on the boundary the eye
-	// sees next — the cluster's own start — and never between its code
-	// points.
-	word2 := newGraphemeField("ti6", "ab "+fam+" cd")
-	word2.SetSelection(famStart+1, famStart+1)
+	// Option+Right from inside the cluster skips the rest of the word and the
+	// space after it, and never stops between code points.
+	wordText := "ab " + fam + " cd"
+	wordFam := len([]rune("ab "))
+	wordFamEnd := wordFam + len([]rune(fam))
+	word2 := newGraphemeField("ti6", wordText)
+	setCaretInside(word2, wordFam+1)
 	pressKey(word2, core.KeyArrowRight, core.ModAlt)
 	caretOnBoundary(t, word2, "Option+Right from inside a cluster")
-	if word2.caretPos != famStart {
-		t.Errorf("Option+Right from inside a cluster: caret = %d, want %d", word2.caretPos, famStart)
+	if word2.caretPos != wordFamEnd+1 {
+		t.Errorf("Option+Right from inside a cluster: caret = %d, want %d", word2.caretPos, wordFamEnd+1)
 	}
-	// From just outside, it skips the word whole.
-	word3 := newGraphemeField("ti7", "ab "+fam+" cd")
-	word3.SetSelection(famEnd, famEnd)
+	// From the space after the cluster it steps over the space only.
+	word3 := newGraphemeField("ti7", wordText)
+	word3.SetSelection(wordFamEnd, wordFamEnd)
 	pressKey(word3, core.KeyArrowRight, core.ModAlt)
 	caretOnBoundary(t, word3, "Option+Right after a cluster")
-	if word3.caretPos != len([]rune("ab "+fam+" cd")) {
-		t.Errorf("Option+Right after a cluster: caret = %d, want %d", word3.caretPos, len([]rune("ab "+fam+" cd")))
+	if word3.caretPos != wordFamEnd+1 {
+		t.Errorf("Option+Right after a cluster: caret = %d, want %d", word3.caretPos, wordFamEnd+1)
 	}
 }
 
@@ -410,11 +419,11 @@ func TestTextInputGraphemePasswordField(t *testing.T) {
 	if got := len([]rune(ti.displayText())); got != len([]rune(text)) {
 		t.Fatalf("a masked field paints one dot per code point: %d dots for %d code points", got, len([]rune(text)))
 	}
-	ti.SetSelection(len([]rune("a"))+1, len([]rune("a"))+1) // inside the masked family
+	setCaretInside(ti, len([]rune("a"))+1) // inside the masked family
 	ti.OnKeyDown(&core.KeyEvent{Key: core.KeyArrowRight})
 	caretOnBoundary(t, ti, "Right inside a masked family")
-	if ti.caretPos != len([]rune("a")) {
-		t.Errorf("Right inside a masked family: caret = %d, want %d", ti.caretPos, len([]rune("a")))
+	if want := len([]rune("a")) + len([]rune(fam)); ti.caretPos != want {
+		t.Errorf("Right inside a masked family: caret = %d, want the cluster end %d", ti.caretPos, want)
 	}
 	// Backspace from just past the masked family takes the whole of it.
 	ti2 := newGraphemeField("ti2", text)
