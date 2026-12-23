@@ -11,17 +11,95 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          path: glimmer
+          lfs: false
+
       - uses: actions/setup-go@v5
         with:
-          go-version: stable
+          go-version-file: glimmer/go.mod
+          cache-dependency-path: glimmer/go.sum
+
+      - name: Clone sibling modules
+        shell: bash
+        run: bash glimmer/.github/clone-siblings.sh glimmer
+
+      - name: Install Linux packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgl1-mesa-dev xorg-dev libasound2-dev xvfb
+
+      - name: Hash tracked LFS files
+        id: lfs
+        working-directory: glimmer
+        run: echo "key=$(git lfs ls-files -l | git hash-object --stdin)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore LFS cache
+        uses: actions/cache@v4
+        with:
+          path: glimmer/.git/lfs
+          key: lfs-${{ steps.lfs.outputs.key }}
+
+      - name: Pull LFS files
+        working-directory: glimmer
+        run: git lfs pull
+
+      - name: Reject leftover LFS pointers under testdata
+        working-directory: glimmer
+        shell: bash
+        run: |
+          status=0
+          while IFS= read -r f; do
+            if head -n 1 "$f" | grep -q '^version https://git-lfs.github.com/spec/v1'; then
+              echo "::error file=$f::still an LFS pointer; run git lfs pull"
+              status=1
+            fi
+          done < <(git ls-files | grep -E '(^|/)testdata/.*\.png$' || true)
+          exit "$status"
 
       - name: Build
+        working-directory: glimmer
         run: go build ./...
 
       - name: Test
-        run: go test ./...
+        working-directory: glimmer
+        run: xvfb-run -a go test ./...
 
       - name: Vet
+        working-directory: glimmer
+        run: go vet ./...
+
+      - name: Race
+        working-directory: glimmer
+        run: xvfb-run -a go test -race ./catalog/ ./core/ ./data/ ./files/watch/ ./undo/ ./theme/ ./lsp/
+
+      - name: Build wasm
+        working-directory: glimmer
+        run: GOOS=js GOARCH=wasm go build ./mainwindow/ ./browser/ ./core/ ./inputs/ ./nav/
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: glimmer
+          lfs: false
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: glimmer/go.mod
+          cache-dependency-path: glimmer/go.sum
+
+      - name: Clone sibling modules
+        shell: bash
+        run: bash glimmer/.github/clone-siblings.sh glimmer
+
+      - name: Build
+        working-directory: glimmer
+        run: go build ./...
+
+      - name: Vet
+        working-directory: glimmer
         run: go vet ./...
 
   mutation:
@@ -30,16 +108,48 @@ jobs:
     if: github.event_name == 'workflow_dispatch'
     steps:
       - uses: actions/checkout@v4
+        with:
+          path: glimmer
+          lfs: false
+
       - uses: actions/setup-go@v5
         with:
-          go-version: stable
+          go-version-file: glimmer/go.mod
+          cache-dependency-path: glimmer/go.sum
+
+      - name: Clone sibling modules
+        shell: bash
+        run: bash glimmer/.github/clone-siblings.sh glimmer
+
+      - name: Install Linux packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgl1-mesa-dev xorg-dev libasound2-dev xvfb
+
       - name: Install gremlins
-        run: go install github.com/go-gremlins/gremlins/cmd/gremlins@latest
+        working-directory: glimmer
+        run: go install github.com/go-gremlins/gremlins/cmd/gremlins@v0.6.0
+
+      # Measured 2026-12-23 in the development worktree: efficacy 58.65%
+      # (278 killed, 196 lived), mutator coverage 80.61%.
       - name: Mutation test — layout
-        run: gremlins unleash ./layout/
+        working-directory: glimmer
+        run: xvfb-run -a gremlins unleash ./layout/ --threshold-efficacy 53.65 --threshold-mcover 75.61
+
+      # Measured 2026-12-23 in the development worktree: efficacy 100.00%
+      # (386 killed, 0 lived), mutator coverage 93.24%.
       - name: Mutation test — dispatch
-        run: gremlins unleash ./dispatch/
+        working-directory: glimmer
+        run: xvfb-run -a gremlins unleash ./dispatch/ --threshold-efficacy 95.00 --threshold-mcover 88.24
+
+      # Measured 2026-12-23 in the development worktree: efficacy 100.00%
+      # (107 killed, 0 lived), mutator coverage 89.17%.
       - name: Mutation test — themes
-        run: gremlins unleash ./themes/
+        working-directory: glimmer
+        run: xvfb-run -a gremlins unleash ./themes/ --threshold-efficacy 95.00 --threshold-mcover 84.17
+
+      # Measured 2026-12-23 in the development worktree: efficacy 65.25%
+      # (689 killed, 367 lived), mutator coverage 76.03%.
       - name: Mutation test — render
-        run: gremlins unleash ./render/
+        working-directory: glimmer
+        run: xvfb-run -a gremlins unleash ./render/ --threshold-efficacy 60.25 --threshold-mcover 71.03
