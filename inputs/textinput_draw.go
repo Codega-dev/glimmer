@@ -142,6 +142,17 @@ type fieldLabelPaint struct {
 	progress float64
 }
 
+// restingLabelX is where the label starts at rest. It reads as the field's
+// text there, so a start adornment pushes it along with the text; floated, it
+// sits on the border or above the text, clear of the adornment.
+func (t *TextInput) restingLabelX(st *render.Style) int {
+	if t.StartAdornment == nil {
+		return st.Padding.Left
+	}
+	left, _ := t.textContentBounds(st)
+	return left
+}
+
 // labelPaint resolves the field label's paint for the current state: false
 // when the field shows no label. Shared by drawLabel and PaintedText.
 func (t *TextInput) labelPaint(st *render.Style, th *theme.Theme) (fieldLabelPaint, bool) {
@@ -192,7 +203,7 @@ func (t *TextInput) labelPaint(st *render.Style, th *theme.Theme) (fieldLabelPai
 	switch t.variant {
 	case theme.TextInputOutlined:
 		// Idle: inside the field at text baseline, full size.
-		idleX := st.Padding.Left
+		idleX := t.restingLabelX(st)
 		idleY := t.labelRow() + vo + st.Padding.Top + render.UITextBaseline
 		// Floated: centred on the top border line, compact size.
 		floatX := st.Padding.Left
@@ -217,7 +228,7 @@ func (t *TextInput) labelPaint(st *render.Style, th *theme.Theme) (fieldLabelPai
 		}
 		// Idle: on the value-text baseline inside the fill (a cap below the
 		// top padding when the label strip lives inside the fill).
-		idleX := st.Padding.Left
+		idleX := t.restingLabelX(st)
 		idleY := vo + t.valuePadTop(st) + render.UITextBaseline
 		// Floated: a few pixels from the top of the fill, compact size.
 		floatX := st.Padding.Left
