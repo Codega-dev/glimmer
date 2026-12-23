@@ -54,7 +54,7 @@ jobs:
               echo "::error file=$f::still an LFS pointer; run git lfs pull"
               status=1
             fi
-          done < <(git ls-files | grep -E '(^|/)testdata/.*\.png$' || true)
+          done < <(git ls-files | grep -E '(^|/)testdata/.*\.png$')
           exit "$status"
 
       - name: Build
