@@ -31,7 +31,7 @@ glimmer.
 - SpeedDial: `open` (controlled mode) — exposed in catalog
 - ButtonGroup: `size`, `disabled` — exposed in catalog
 - Dialog: `fullScreen`, `fullWidth` — implemented and exposed in catalog
-- Accordion: `square`, `disableGutters` — implemented and exposed in catalog
+- Accordion: `square` — implemented and exposed in catalog
 - ComboBox: `label`, `variant`, `helperText`, `error` — forwarded to trigger TextInput in catalog
 
 **Missing MUI components (glimmer has no equivalent):** Breadcrumbs, Transfer List, Popover, AvatarGroup, Stack/Box, Timeline (lab), Masonry (lab).
@@ -138,7 +138,9 @@ glimmer.
 
 ### Accordion → [mui.com/material-ui/api/accordion](https://mui.com/material-ui/api/accordion/)
 
-**Resolved 2026-05-27:** `square` (Square field, `false` → RadiusXS rounded corners via DrawRoundedOutline), `disableGutters` (DisableGutters field, stored + cataloged; expansion margin not yet implemented).
+**Resolved 2026-05-27:** `square` (Square field, `false` → RadiusXS rounded corners via DrawRoundedOutline).
+
+**Not implemented:** `disableGutters` — glimmer has no expansion margin; adding one would be a new feature with its own field.
 
 **Remaining gaps:**
 - Accordion group with shared border collapse — MUI renders a series of Accordions with a single shared border; glimmer renders each independently
