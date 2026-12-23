@@ -102,12 +102,6 @@ type Accordion struct {
 	// edges). Zero value AccordionRounded.
 	variant AccordionVariant
 
-	// DisableGutters, when true, suppresses the expansion margin that MUI
-	// adds above/below an expanded accordion to lift it away from siblings.
-	// Glimmer does not implement the expansion margin yet, so this field is
-	// stored and catalog-exposed for forward compatibility.
-	DisableGutters bool
-
 	// Style fields. Each overlays the colour/dimension Draw would otherwise
 	// derive from the active theme: a zero value means "follow the theme";
 	// a set value pins that slot to a theme token or a literal. This is the
