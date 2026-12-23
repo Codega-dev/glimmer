@@ -56,6 +56,7 @@ func (f MarkdownFlavor) mapBlock(n gast.Node, src []byte) Node {
 		f.mapInlineChildren(para, b, src, markSet{})
 		EnsureHardBreakRuns(para)
 		ensureNonEmptyPara(para)
+		trimLeadingTextSpace(para)
 		padInlineRawEdges(para)
 		trimTrailingTextSpace(para)
 		return para
@@ -64,7 +65,11 @@ func (f MarkdownFlavor) mapBlock(n gast.Node, src []byte) Node {
 		para := NewParagraphNode()
 		f.mapInlineChildren(para, b, src, markSet{})
 		EnsureHardBreakRuns(para)
+		if len(para.Children()) == 0 {
+			return nil
+		}
 		ensureNonEmptyPara(para)
+		trimLeadingTextSpace(para)
 		padInlineRawEdges(para)
 		trimTrailingTextSpace(para)
 		return para
@@ -75,7 +80,11 @@ func (f MarkdownFlavor) mapBlock(n gast.Node, src []byte) Node {
 		para := NewParagraphNode()
 		f.mapInlineChildren(para, b, src, markSet{})
 		EnsureHardBreakRuns(para)
+		if len(para.Children()) == 0 {
+			return nil
+		}
 		ensureNonEmptyPara(para)
+		trimLeadingTextSpace(para)
 		padInlineRawEdges(para)
 		trimTrailingTextSpace(para)
 		return para
@@ -94,7 +103,7 @@ func (f MarkdownFlavor) mapBlock(n gast.Node, src []byte) Node {
 			para.AppendChild(newFenceEmbed(info, codeBlockText(b, src), fenceEmbedBuilderFor(info)))
 			return para
 		}
-		lang := string(b.Language(src))
+		lang := strings.TrimSpace(string(b.Language(src)))
 		return NewCodeBlockNode(codeBlockText(b, src), lang)
 
 	case *gast.CodeBlock:
@@ -520,23 +529,62 @@ func leadingTaskCheckbox(block gast.Node) (checked bool, ok bool) {
 	return false, false
 }
 
+// trimLeadingTextSpace drops leading spaces/tabs from a block's first text
+// run: CommonMark's line-start indentation does not become block content,
+// and an empty link can otherwise leave a leading space the writer cannot
+// re-emit.
+func trimLeadingTextSpace(para *ParagraphNode) {
+	for {
+		kids := para.Children()
+		if len(kids) == 0 {
+			return
+		}
+		first, ok := kids[0].(*TextRunNode)
+		if !ok {
+			return
+		}
+		if code, _ := first.Attr("code").(bool); code {
+			return
+		}
+		if url, _ := first.Attr("linkURL").(string); url != "" {
+			return
+		}
+		before := first.Text()
+		first.SetText(strings.TrimLeft(before, " \t"))
+		if first.Text() != "" || before == "" || len(kids) <= 1 || isHardBreak(kids[1]) {
+			return
+		}
+		para.RemoveChildAt(0)
+	}
+}
+
 // trimTrailingTextSpace drops trailing spaces/tabs from a block's last text
 // run: CommonMark does not carry trailing line whitespace into the block's
 // content, and leaving one in the model (for instance before a silent empty
 // link) made the writer emit a trailing space the next read strips.
 func trimTrailingTextSpace(para *ParagraphNode) {
-	kids := para.Children()
-	if len(kids) == 0 {
-		return
+	for {
+		kids := para.Children()
+		if len(kids) == 0 {
+			return
+		}
+		last, ok := kids[len(kids)-1].(*TextRunNode)
+		if !ok {
+			return
+		}
+		if code, _ := last.Attr("code").(bool); code {
+			return
+		}
+		if url, _ := last.Attr("linkURL").(string); url != "" {
+			return
+		}
+		before := last.Text()
+		last.SetText(strings.TrimRight(before, " \t"))
+		if last.Text() != "" || before == "" || len(kids) <= 1 {
+			return
+		}
+		para.RemoveChildAt(len(kids) - 1)
 	}
-	last, ok := kids[len(kids)-1].(*TextRunNode)
-	if !ok {
-		return
-	}
-	if code, _ := last.Attr("code").(bool); code {
-		return
-	}
-	last.SetText(strings.TrimRight(last.Text(), " \t"))
 }
 
 // ensureNonEmptyPara guarantees a paragraph has at least one leaf so the

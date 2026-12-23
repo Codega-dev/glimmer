@@ -168,6 +168,12 @@ func modelAttrs(n Node) string {
 	var b strings.Builder
 	for _, k := range keys {
 		v := attrs[k]
+		if k == "linkURL" || k == "url" {
+			if s, ok := v.(string); ok {
+				fmt.Fprintf(&b, "%s=string:%s,", k, modelText(unescapeCellText(s)))
+				continue
+			}
+		}
 		fmt.Fprintf(&b, "%s=%T:%v,", k, v, v)
 	}
 	return b.String()

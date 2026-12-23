@@ -72,20 +72,21 @@ func serializeBlocksSep(blocks []Node, sep string) string {
 	// CommonMark reader folds them into one list (and a blank line makes it
 	// loose). Alternate marker and delimiter so each stays its own list.
 	bullet, orderedDelim := byte('-'), byte('.')
+	var lastBullet, lastOrderedDelim byte
 	prevOrdered, prevList := false, false
 	for _, ch := range blocks {
 		if list, ok := ch.(*ListNode); ok {
+			var forbid byte
 			if prevList && list.Ordered() == prevOrdered {
 				if list.Ordered() {
-					if orderedDelim == '.' {
+					if lastOrderedDelim == '.' {
 						orderedDelim = ')'
 					} else {
 						orderedDelim = '.'
 					}
-				} else if bullet == '-' {
-					bullet = '*'
 				} else {
-					bullet = '-'
+					bullet = nextBullet(lastBullet)
+					forbid = lastBullet
 				}
 			} else {
 				if list.Ordered() {
@@ -95,13 +96,26 @@ func serializeBlocksSep(blocks []Node, sep string) string {
 				}
 			}
 			prevList, prevOrdered = true, list.Ordered()
-			parts = append(parts, serializeListGLFM(list, bullet, orderedDelim))
+			text, chosen := serializeListGLFM(list, bullet, orderedDelim, forbid)
+			lastBullet, lastOrderedDelim = chosen, orderedDelim
+			parts = append(parts, text)
 			continue
 		}
 		prevList = false
 		parts = append(parts, serializeBlockGLFM(ch))
 	}
 	return strings.Join(parts, sep)
+}
+
+func nextBullet(b byte) byte {
+	switch b {
+	case '-':
+		return '*'
+	case '*':
+		return '+'
+	default:
+		return '-'
+	}
 }
 
 // serializeBlockGLFM renders one block (no trailing newline; the caller
@@ -115,7 +129,8 @@ func serializeBlockGLFM(block Node) string {
 		return "---"
 
 	case *ListNode:
-		return serializeListGLFM(n, '-', '.')
+		text, _ := serializeListGLFM(n, '-', '.', 0)
+		return text
 
 	case *ContainerNode:
 		if n.ChromeKind() == "blockquote" {
@@ -142,8 +157,36 @@ func serializeBlockGLFM(block Node) string {
 // the block early — CommonMark accepts any run length >= 3. Info may be
 // empty for a bare fence.
 func fenceFor(code, info string) string {
-	fence := tickRun(code, 3)
-	return fence + info + "\n" + code + "\n" + fence
+	ch := byte('`')
+	if strings.Contains(info, "`") {
+		ch = '~'
+	}
+	fence := fenceRun(code, ch, 3)
+	sep := ""
+	if len(info) > 0 && info[0] == ch {
+		sep = " "
+	}
+	return fence + sep + info + "\n" + code + "\n" + fence
+}
+
+// fenceRun returns a run of ch one longer than the longest run of ch in s,
+// floored at n.
+func fenceRun(s string, ch byte, n int) string {
+	longest, cur := 0, 0
+	for i := 0; i < len(s); i++ {
+		if s[i] == ch {
+			cur++
+			if cur > longest {
+				longest = cur
+			}
+		} else {
+			cur = 0
+		}
+	}
+	if longest+1 > n {
+		n = longest + 1
+	}
+	return strings.Repeat(string(ch), n)
 }
 
 // codeSpanFor wraps text in a backtick run one longer than its longest
@@ -186,6 +229,57 @@ func tickRun(s string, min int) string {
 	return strings.Repeat("`", min)
 }
 
+// linkDestinationFor writes a link or image destination. A bare destination
+// has no spaces or control characters and balanced parentheses; anything
+// else (such as a URL carrying a lone "(") goes in the angle-bracket form,
+// which may hold spaces and unbalanced parentheses. The URL is compared and
+// written without source escape backslashes, then re-escaped for the angle
+// form, so the canonical spelling is the same on every save.
+func linkDestinationFor(url string) string {
+	semantic := unescapeCellText(url)
+	if semantic == "" {
+		return ""
+	}
+	if bareLinkDestinationOK(semantic) {
+		return semantic
+	}
+	var b strings.Builder
+	b.WriteByte('<')
+	for i := 0; i < len(semantic); i++ {
+		c := semantic[i]
+		if c == '\\' || c == '<' || c == '>' {
+			b.WriteByte('\\')
+		}
+		b.WriteByte(c)
+	}
+	b.WriteByte('>')
+	return b.String()
+}
+
+func bareLinkDestinationOK(s string) bool {
+	depth := 0
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if c <= ' ' || c == 0x7f {
+			return false
+		}
+		if c == '\\' && i+1 < len(s) {
+			i++
+			continue
+		}
+		switch c {
+		case '(':
+			depth++
+		case ')':
+			depth--
+			if depth < 0 {
+				return false
+			}
+		}
+	}
+	return depth == 0
+}
+
 // quoteTitle writes a link or image title: always double-quoted, with a
 // backslash before each " that is not already preceded by an odd run of
 // backslashes. goldmark hands titles back with the source's backslash
@@ -220,22 +314,75 @@ func quoteTitle(title string) string {
 // body hang-indented under that marker, so nested lists and multi-block
 // (loose) items indent correctly. Tight lists pack items on consecutive
 // lines; loose lists separate them with a blank line.
-func serializeListGLFM(list *ListNode, bullet, orderedDelim byte) string {
+func serializeListGLFM(list *ListNode, bullet, orderedDelim, forbid byte) (string, byte) {
 	items := list.Children()
 	sep := "\n"
 	if !list.Tight() {
 		sep = "\n\n"
 	}
-	parts := make([]string, 0, len(items))
+	bodies := make([]string, len(items))
 	for i, it := range items {
-		marker := listMarkerGLFM(list, i, it, bullet, orderedDelim)
 		// An item's own blocks (paragraph + nested sublist, or multiple
 		// paragraphs in a loose item) join with the same separator as the
 		// list's items — single newline when tight.
-		body := serializeBlocksSep(it.Children(), sep)
-		parts = append(parts, hangIndent(marker, body))
+		bodies[i] = serializeBlocksSep(it.Children(), sep)
+		if li, ok := it.(*ListItemNode); ok && li.Task() == "" {
+			bodies[i] = escapeTaskBoxStart(bodies[i])
+		}
 	}
-	return fixNestedListBreaks(strings.Join(parts, sep))
+	if !list.Ordered() {
+		bullet = chooseBulletMarker(list, items, bodies, bullet, orderedDelim, forbid)
+	}
+	parts := make([]string, 0, len(items))
+	for i, it := range items {
+		marker := listMarkerGLFM(list, i, it, bullet, orderedDelim)
+		parts = append(parts, hangIndent(marker, bodies[i]))
+	}
+	return fixNestedListBreaks(strings.Join(parts, sep)), bullet
+}
+
+// escapeTaskBoxStart keeps an ordinary list item's literal "[ ]" / "[x]"
+// text from being read as a GFM task checkbox on the next parse.
+func escapeTaskBoxStart(body string) string {
+	if len(body) >= 3 && body[0] == '[' && body[2] == ']' &&
+		(body[1] == ' ' || body[1] == 'x' || body[1] == 'X') {
+		return `\` + body
+	}
+	return body
+}
+
+// chooseBulletMarker picks one bullet character for every item of the list:
+// a marker whose line with an item's body would read as a thematic break
+// ("- ---") is avoided, since that would lose the list item, and a marker
+// equal to forbid (the previous sibling list's) would merge the lists. All
+// items use the same character so they stay one list.
+func chooseBulletMarker(list *ListNode, items []Node, bodies []string, preferred, orderedDelim, forbid byte) byte {
+	candidates := []byte{preferred}
+	for _, c := range []byte{'-', '*', '+'} {
+		if c != preferred {
+			candidates = append(candidates, c)
+		}
+	}
+	for _, c := range candidates {
+		if c == forbid {
+			continue
+		}
+		ok := true
+		for i, it := range items {
+			line := bodies[i]
+			if nl := strings.IndexByte(line, '\n'); nl >= 0 {
+				line = line[:nl]
+			}
+			if isThematicBreak(listMarkerGLFM(list, i, it, c, orderedDelim) + line) {
+				ok = false
+				break
+			}
+		}
+		if ok {
+			return c
+		}
+	}
+	return preferred
 }
 
 // fixNestedListBreaks changes one bullet marker on a chain of three or more
@@ -448,9 +595,9 @@ var markDelims = []struct {
 	mark  inlineMarks
 	delim string
 }{
-	{markStrike, "~~"},
 	{markBold, "**"},
 	{markItalic, "*"},
+	{markStrike, "~~"},
 }
 
 // emphRun is one text run's marks and text, flattened for emission.
@@ -509,13 +656,90 @@ func crossingEmphasis(runs []emphRun) bool {
 	return false
 }
 
+// strikeTildeText reports a run group holding both strikethrough and a
+// literal tilde. Goldmark will not read a tilde delimiter right after a
+// backslash escape, so an escaped literal tilde cannot sit beside the strike
+// delimiter; plain text keeps the content.
+func strikeTildeText(runs []emphRun) bool {
+	hasStrike, hasTilde := false, false
+	for _, r := range runs {
+		if r.marks&markStrike != 0 {
+			hasStrike = true
+		}
+		if !r.raw && !r.code && strings.Contains(r.src, "~") {
+			hasTilde = true
+		}
+	}
+	return hasStrike && hasTilde
+}
+
+// tightEmphasis reports adjacent runs with different emphasis marks and no
+// whitespace between them. Their delimiter runs touch inside a word, where
+// CommonMark's flanking and rule-of-three rules read them differently.
+func tightEmphasis(runs []emphRun) bool {
+	space := func(r rune) bool { return r == 0 || r == ' ' || r == '\t' || r == '\n' }
+	for i := 0; i+1 < len(runs); i++ {
+		a, b := runs[i], runs[i+1]
+		if a.raw || b.raw || a.marks == 0 || b.marks == 0 || a.marks == b.marks {
+			continue
+		}
+		if !space(lastRune(a.src)) && !space(firstRune(b.src)) {
+			return true
+		}
+	}
+	return false
+}
+
+// adjacentCodeRuns reports back-to-back code spans in one run group. Two
+// single-backtick spans written together read as one span carrying the
+// inner backticks as text; merge their content into one span instead.
+func adjacentCodeRuns(runs []emphRun) bool {
+	for i := 0; i+1 < len(runs); i++ {
+		if runs[i].code && runs[i+1].code {
+			return true
+		}
+	}
+	return false
+}
+
+// badEmphasisFlanking reports an emphasis span boundary where CommonMark's
+// flanking rule cannot open or close the delimiter: a word character on one
+// side and punctuation on the other (e.g. "0" followed by italic "!").
+// Plain escaped text keeps the content.
+func badEmphasisFlanking(runs []emphRun) bool {
+	for i := 0; i+1 < len(runs); i++ {
+		a, b := runs[i], runs[i+1]
+		if a.raw || b.raw || a.brk || b.brk || a.marks == b.marks {
+			continue
+		}
+		pa, nb := lastRune(a.src), firstRune(b.src)
+		word := func(r rune) bool { return unicode.IsLetter(r) || unicode.IsNumber(r) }
+		if b.marks != 0 && word(pa) && isDelimPunct(nb) {
+			return true
+		}
+		if a.marks != 0 && isDelimPunct(pa) && word(nb) {
+			return true
+		}
+	}
+	return false
+}
+
 // plainEmphasisRuns drops the emphasis marks from a crossing group: the
 // text, code spans, embeds and breaks stay, written as plain escaped text.
 func plainEmphasisRuns(runs []emphRun, st *inlineState) []emphRun {
 	var out []emphRun
 	for i := 0; i < len(runs); {
 		r := runs[i]
-		if r.brk || r.raw || r.code {
+		if r.code {
+			var code strings.Builder
+			for i < len(runs) && runs[i].code {
+				code.WriteString(runs[i].src)
+				i++
+			}
+			out = append(out, emphRun{text: codeSpanFor(code.String()), src: code.String(), raw: true, code: true})
+			continue
+		}
+		if r.brk || r.raw {
 			r.marks = 0
 			r.tildeOpen, r.tildeClose = false, false
 			out = append(out, r)
@@ -579,15 +803,25 @@ func lastRune(s string) rune {
 // would turn the span into plain text; fusing leaves the literal tilde and
 // uses one tilde for the delimiter instead.
 func fuseStrikeTildes(runs []emphRun) {
+	fused := false
 	for i := 0; i < len(runs); i++ {
-		if runs[i].marks&markStrike == 0 {
+		if runs[i].marks != markStrike {
 			continue
 		}
 		if i > 0 && runs[i-1].marks&markStrike == 0 && stripTrailingTildeEscape(&runs[i-1]) {
 			runs[i].tildeOpen = true
+			fused = true
 		}
 		if i+1 < len(runs) && runs[i+1].marks&markStrike == 0 && stripLeadingTildeEscape(&runs[i+1]) {
 			runs[i].tildeClose = true
+			fused = true
+		}
+	}
+	if fused {
+		for i := range runs {
+			if runs[i].marks == markStrike {
+				runs[i].tildeOpen = true
+			}
 		}
 	}
 }
@@ -885,7 +1119,7 @@ func serializeInlineAt(block Node, b *strings.Builder, mode inlineMode, escapeFi
 		if end >= 0 {
 			line = s[:end]
 		}
-		if esc := lineStartEscapeIndex(line); esc >= 0 {
+		if esc := lineStartBlockEscapeIndex(line); esc >= 0 {
 			s = insertLineStartEscape(s, esc)
 			changed = true
 		}
@@ -968,7 +1202,7 @@ func serializeInlineLeaves(children []Node, b *strings.Builder, st *inlineState)
 					b.WriteString("![")
 					b.WriteString(alt)
 					b.WriteString("](")
-					b.WriteString(url)
+					b.WriteString(linkDestinationFor(url))
 					if title != "" {
 						b.WriteByte(' ')
 						b.WriteString(quoteTitle(title))
@@ -1059,7 +1293,8 @@ func serializeInlineLeaves(children []Node, b *strings.Builder, st *inlineState)
 			}
 			runs = append(runs, emphRun{marks: m, text: txt, src: src, raw: raw, code: code})
 		}
-		if crossingEmphasis(runs) {
+		if crossingEmphasis(runs) || strikeTildeText(runs) || tightEmphasis(runs) ||
+			badEmphasisFlanking(runs) || adjacentCodeRuns(runs) {
 			runs = plainEmphasisRuns(runs, st)
 		}
 		fuseStrikeTildes(runs)
@@ -1148,7 +1383,7 @@ func writeLinkSpan(children []Node, i int, b *strings.Builder, st *inlineState) 
 	serializeInlineLeaves(inside, b, st)
 	st.inLink = oldInLink
 	b.WriteString("](")
-	b.WriteString(url)
+	b.WriteString(linkDestinationFor(url))
 	if title != "" {
 		b.WriteByte(' ')
 		b.WriteString(quoteTitle(title))
@@ -1403,7 +1638,12 @@ func escapeInlineTextOnce(text string, marks inlineMarks, inLink bool, tickCount
 				j++
 			}
 			n := j - i
-			if tickCounts != nil && tickCounts[n] >= 2 {
+			// A literal run abutting a code span fence would merge into
+			// that fence, and any literal backtick in a block with a code
+			// span can be scanned as a delimiter; escape it as well as a
+			// run that pairs with another.
+			hasCode := tickCounts != nil && tickCounts[0] > 0
+			if hasCode || (tickCounts != nil && tickCounts[n] >= 2) || prevAt(i) == '`' || nextAt(j) == '`' {
 				for k := i; k < j; k++ {
 					b.WriteByte('\\')
 					b.WriteRune('`')
@@ -1522,6 +1762,7 @@ closed:
 	switch rs[k] {
 	case '(':
 		depth = 1
+		sawClose := false
 		for k++; k < len(rs); k++ {
 			if rs[k] == '\n' {
 				return false
@@ -1535,12 +1776,16 @@ closed:
 				depth++
 			case ')':
 				depth--
+				sawClose = true
 				if depth == 0 {
 					return true
 				}
 			}
 		}
-		return false
+		// Goldmark can still end the destination at a close parenthesis
+		// even when unbalanced; escape rather than let a literal bracket
+		// become a link on the next read.
+		return sawClose
 	case '[':
 		k++
 		for ; k < len(rs); k++ {
@@ -1576,6 +1821,7 @@ func countBacktickRuns(block Node) map[int]int {
 		if code, _ := tr.Attr("code").(bool); code {
 			fence := tickRun(tr.Text(), 1)
 			counts[len(fence)] += 2
+			counts[0]++ // sentinel: the block contains a code span
 			continue
 		}
 		rs := []rune(tr.Text())
@@ -1757,8 +2003,8 @@ func lineStartEscapeIndex(line string) int {
 			return 0
 		}
 	}
-	if len(line) >= 2 && (line[0] == '-' || line[0] == '+' || line[0] == '*') &&
-		(line[1] == ' ' || line[1] == '\t') {
+	if len(line) >= 1 && (line[0] == '-' || line[0] == '+' || line[0] == '*') &&
+		(len(line) == 1 || line[1] == ' ' || line[1] == '\t') {
 		return 0
 	}
 	if line[0] == '>' {
@@ -1770,6 +2016,24 @@ func lineStartEscapeIndex(line string) int {
 	}
 	if isFenceStart(line) || isThematicBreak(line) || isSetextUnderline(line) || isHTMLBlockStart(line) {
 		return 0
+	}
+	return -1
+}
+
+// lineStartBlockEscapeIndex is lineStartEscapeIndex for the first line of a
+// block, where any ordered list marker begins a list, not only one that can
+// interrupt a paragraph (the "1." rule).
+func lineStartBlockEscapeIndex(line string) int {
+	if esc := lineStartEscapeIndex(line); esc >= 0 {
+		return esc
+	}
+	i := 0
+	for i < len(line) && i < 9 && line[i] >= '0' && line[i] <= '9' {
+		i++
+	}
+	if i > 0 && i < len(line) && (line[i] == '.' || line[i] == ')') &&
+		(i+1 == len(line) || line[i+1] == ' ' || line[i+1] == '\t') {
+		return i
 	}
 	return -1
 }
