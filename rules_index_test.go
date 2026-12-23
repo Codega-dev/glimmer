@@ -170,6 +170,22 @@ var gateRules = []gateRule{
 		Backlog:  func() int { return len(iconSeamBacklog) },
 	},
 	{
+		Name:     "generated icon names are current",
+		Severity: "Blocking",
+		Scope:    []string{"glimmer/..."},
+		Tests:    []string{"TestMaterialIconNamesAreCurrent"},
+		Page:     "../testing-and-conformance.md#icon-gates",
+		Backlog:  func() int { return 0 },
+	},
+	{
+		Name:     "doc screenshots match the catalog",
+		Severity: "Blocking",
+		Scope:    []string{"glimmer"},
+		Tests:    []string{"TestDocScreenshotsMatchCatalog"},
+		Page:     "../testing-and-conformance.md#doc-screenshot-drift-check",
+		Backlog:  func() int { return 0 },
+	},
+	{
 		Name:     "gpu-texture-owner",
 		Severity: "Blocking",
 		Scope:    []string{"glimmer/..."},

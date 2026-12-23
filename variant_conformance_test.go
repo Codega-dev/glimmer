@@ -178,7 +178,8 @@ func TestRegistryRefusesUnknownInspectorField(t *testing.T) {
 	const base = "VariantConformanceThrowaway"
 	w := throwawayWidget()
 	w.Name = base
-	w.Category = "test"
+	// No Category: this throwaway base stays out of designer-facing sweeps
+	// (catalog.All or the variant-shots page plan) that filter on Category.
 	w.New = func(id string) core.Widget { return core.NewBaseWidget(id) }
 	catalog.Register(w)
 	defer func() {

@@ -163,13 +163,16 @@ subject stays off the edge — fails as stale, so the lists can only burn
 down. Never add; a changed widget means fixing the widget or the factory,
 not the backlog.
 
-Three committed goldens draw today's date and drift at midnight:
-`docs/shots/daterange-static-1cal.png`, `docs/shots/daterange-static-2cals.png`
-and `docs/kb/widgets/datetime/calendar/standard.assets/base.png`. When they
-show up as changed, restore them with `git checkout -- <file>` and never
-commit them. Before a refactor, regenerate (`go run ./cmd/widget-shots`,
-`go run ./cmd/variant-shots`) and confirm that there is no diff. If the shots
-are stale, re-baseline them in a commit of their own first.
+Two `docs/shots` goldens draw today's date and drift at midnight:
+`docs/shots/daterange-static-1cal.png` and
+`docs/shots/daterange-static-2cals.png`. When they show up as changed, restore
+them with `git checkout -- <file>` and never commit them. The widget docs
+screenshots (`docs/kb/widgets`, `go run ./cmd/variant-shots`) render under the
+pinned clock 2026-02-15 12:00 UTC (see [Doc screenshot drift check](#doc-screenshot-drift-check)),
+so they no longer drift at midnight. Before a refactor, regenerate
+(`go run ./cmd/widget-shots`, `go run ./cmd/variant-shots`) and confirm that
+there is no diff. If the shots are stale, re-baseline them in a commit of
+their own first.
 
 To regenerate after changing a widget, from the repository root:
 
@@ -183,6 +186,41 @@ collisions first (that is what the collision test guards). **A changed
 widget means regenerate and commit `docs/shots` in the same change** — a
 stale committed shot fails the full run by name, so run both and commit
 both sets.
+
+### Doc screenshot drift check
+
+Rule: `doc screenshots match the catalog`. Gate:
+`TestDocScreenshotsMatchCatalog` (`variant_shots_conformance_test.go`), which
+runs the check `go run ./cmd/variant-shots -check` runs.
+
+`cmd/variant-shots` writes the widget reference pages and their screenshots
+under `docs/kb/widgets`, plus `docs/kb/widgets/shots.manifest`, mapping each
+screenshot path to a hash of its catalog inputs (widget name, variant, combo
+identity and value, theme, and the tool's render-settings version). The check
+recomputes those hashes from the catalog without rendering and fails listing
+screenshots that are:
+
+- **missing** — expected from the catalog but absent from the manifest or disk;
+- **orphaned** — a manifest or `.assets` screenshot whose widget, variant or
+  combination is no longer in the catalog;
+- **changed inputs** — the catalog-derived hash differs from the manifest.
+
+It does not detect a change in a widget's drawing code: that still needs a
+regeneration (`go run ./cmd/variant-shots`) and visual review. A deliberate
+change to the tool's render settings bumps `RenderSettingsVersion` in
+`cmd/variant-shots/shots/environment.go` so every affected screenshot reports
+changed inputs until regenerated. The gate is source-only and runs under
+`-short`.
+
+Rendering pins glimmer's clock to 2026-02-15 12:00 UTC, sets `time.Local` to
+UTC, fixes the en-US locale and the Light theme, and settles Calendar
+view-switch animations. The date is mid-month so a February 2026 month view
+(February 1 is Sunday, February 28 is Saturday under the en-US locale) shows a
+full first and last week. The manifest makes a regeneration cheap to verify:
+`go run ./cmd/variant-shots` rewrites the pages, prunes screenshots the catalog
+no longer produces, writes the manifest, and after a drawing change only the
+visually changed images differ. Before the pinned clock every calendar, date
+field and clock screenshot drifted whenever the tool ran on a new day.
 
 ### Widget drag gate
 
@@ -421,7 +459,8 @@ never add.
 
 ### Icon gates
 
-Rules: `icon-name-resolves`, `catalog-icon-resolves`, `icon-seam`.
+Rules: `icon-name-resolves`, `catalog-icon-resolves`, `icon-seam`,
+`generated icon names are current`.
 
 Three sibling gates lock the bundled icon set and its one resolve seam in.
 Like the gates above they scan glimmer's own source (the catalog one reads
@@ -445,6 +484,15 @@ the registry), and all run under `-short`:
   `icons/` and `cmd/` goes through `theme.Active().ResolveIcon` or
   `KnownIcon`, never `IconProvider.Get` to draw. Its `iconSeamBacklog` is
   keyed by file path, shrink-only until each listed file adopts the seam.
+
+The rule `generated icon names are current` is the fourth gate:
+`TestMaterialIconNamesAreCurrent` (`icon_names_conformance_test.go`) runs
+`cmd/fetch-icons`'s generator logic in memory from the curated list (the list
+and the pure generator live in `cmd/fetch-icons/iconnames`, so no network is
+needed), compares the result with the committed
+`icons/material/names_gen.go`, and checks the list against the SVG files in
+`icons/material/assets/` one-for-one. A missing or extra asset, or a list
+change without regenerating, fails with `go run ./cmd/fetch-icons` as the fix.
 
 An unknown name is not a gap: every widget draws the missing-icon glyph
 (`theme.IconMissing`) in the same slot, so the gates fail a miss rather than

@@ -14,6 +14,14 @@ Widget overview: [index.md](index.md).
 
 **Expect:** Chrome-free layout host (no fill / border / padding).
 
+## follow-end-true
+
+![follow-end-true](plain.assets/follow-end-true.png)
+
+**Config:** Plain variant with FollowEnd = true.
+
+**Expect:** Keeps the view at the end while content grows, like a log or chat.
+
 ## variant-outlined
 
 ![variant-outlined](plain.assets/variant-outlined.png)
@@ -61,6 +69,14 @@ Widget overview: [index.md](index.md).
 **Config:** Plain variant with LayoutKind = 4.
 
 **Expect:** As the base shot, with LayoutKind set to 4.
+
+## layout-kind-stack
+
+![layout-kind-stack](plain.assets/layout-kind-stack.png)
+
+**Config:** Plain variant with LayoutKind = 5.
+
+**Expect:** As the base shot, with LayoutKind set to 5.
 
 ## overflow-x-visible
 

@@ -30,3 +30,19 @@ Widget overview: [index.md](index.md).
 
 **Expect:** As the base shot, with Variant set to 2.
 
+## text-align-center
+
+![text-align-center](inset.assets/text-align-center.png)
+
+**Config:** Inset variant with TextAlign = 1.
+
+**Expect:** Where the embedded label sits along the rule.
+
+## text-align-right
+
+![text-align-right](inset.assets/text-align-right.png)
+
+**Config:** Inset variant with TextAlign = 2.
+
+**Expect:** Where the embedded label sits along the rule.
+
