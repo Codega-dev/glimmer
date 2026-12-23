@@ -14,6 +14,7 @@
 package main
 
 import (
+	"flag"
 	"fmt"
 	"image"
 	"image/color"
@@ -345,6 +346,10 @@ func assertTreeRing(name string, img *image.RGBA, b render.Rect) []string {
 type game struct {
 	done bool
 	code int
+
+	// dumpDir is the -dump directory; empty runs the parity assertions as
+	// the harness always has.
+	dumpDir string
 }
 
 func (g *game) Update() error {
@@ -352,6 +357,14 @@ func (g *game) Update() error {
 		return ebiten.Termination
 	}
 	g.done = true
+
+	if g.dumpDir != "" {
+		for _, p := range dumpAll(g.dumpDir) {
+			fmt.Fprintln(os.Stderr, "FAIL "+p)
+			g.code = 1
+		}
+		return ebiten.Termination
+	}
 
 	var failures []string
 
@@ -532,10 +545,17 @@ func (g *game) Draw(screen *ebiten.Image)  {}
 func (g *game) Layout(w, h int) (int, int) { return 64, 64 }
 
 func main() {
+	// -dump turns the harness into a picture recorder: it writes both
+	// backends' renders of every scene plus the text and memory metrics, and
+	// skips the assertions. Without it nothing changes: the same scenes are
+	// drawn, asserted and reported.
+	dump := flag.String("dump", "", "write every scene's GPU and CPU render as PNGs plus metrics.json into this directory instead of asserting")
+	flag.Parse()
+
 	theme.SetTheme(themes.Light())
 	ebiten.SetWindowSize(64, 64)
 	ebiten.SetWindowTitle("gpu-parity")
-	g := &game{}
+	g := &game{dumpDir: *dump}
 	if err := ebiten.RunGame(g); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
