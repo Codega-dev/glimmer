@@ -4,6 +4,7 @@ import (
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/diagram/mermaid"
 	"github.com/ricochet2200/glimmer/diagram/view"
+	"github.com/ricochet2200/glimmer/internal/typesetting"
 	"github.com/ricochet2200/glimmer/scenes"
 )
 
@@ -175,11 +176,13 @@ const (
 
 // architectureShots are the architecture scenes. Each canvas is the figure and the
 // inset round it, 16 px in all, at zoom 1; only architecture-narrow is narrower than
-// its figure.
+// its figure. The figure's own width follows the text engine, so the groups canvas is
+// one exact width per go-text/typesetting release (internal/typesetting): 654 at
+// v0.3.0, where the figure is 638 wide, and 656 at v0.3.5, where it is 640.
 func architectureShots() []architectureShot {
 	return []architectureShot{
 		{Name: "architecture-basic", Desc: "A shop of four services in a group and a visitor outside it, under the diagram's title.", Source: srcArchBasic, W: 368, H: 324},
-		{Name: "architecture-groups", Desc: "Groups in groups, edges across their borders, and one from the border of a group to the border of another.", Source: srcArchGroups, W: 654, H: 544},
+		{Name: "architecture-groups", Desc: "Groups in groups, edges across their borders, and one from the border of a group to the border of another.", Source: srcArchGroups, W: typesetting.Pick(map[string]int{"v0.3.0": 654, "v0.3.5": 656}), H: 544},
 		{Name: "architecture-junctions", Desc: "Junctions: services hang from a line that runs through three of them.", Source: srcArchJunctions, W: 524, H: 364},
 		{Name: "architecture-icons", Desc: "The five built-in icons, the name of an icon pack in a quiet tile, a text in place of an icon, and a service with neither.", Source: srcArchIcons, W: 476, H: 256},
 		{Name: "architecture-edges", Desc: "Edges between every pair of sides, opposite, next to each other and equal, with heads at one end, at both and at neither, and with titles.", Source: srcArchEdges, W: 684, H: 624},

@@ -170,7 +170,7 @@ func c4Doc(t *testing.T, src string) (*diagram.Doc, *graphFigure) {
 	t.Helper()
 	d := mermaid.Parse(src)
 	if d.Kind != diagram.KindC4 || len(d.Raw) != 0 {
-		t.Fatalf("kind %v raw %q", d.Kind, d.Raw)
+		t.Fatalf("kind %v raw %v", d.Kind, d.Raw)
 	}
 	f := figureOf(t, d, nil)
 	settle(f, 900)

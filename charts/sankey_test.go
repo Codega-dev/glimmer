@@ -4,11 +4,11 @@ import (
 	"image"
 	"image/color"
 	"math"
-	"strings"
 	"testing"
 
 	"github.com/ricochet2200/glimmer/canvas"
 	"github.com/ricochet2200/glimmer/data"
+	"github.com/ricochet2200/glimmer/internal/typesetting"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
 )
@@ -463,8 +463,11 @@ func TestTruncateSmall(t *testing.T) {
 		t.Errorf("fitting name = %q, want it untouched", got)
 	}
 	small := truncateSmall("changes_requested", render.MeasureUITextWidthSmall("changes_"))
-	if !strings.HasSuffix(small, "…") || !strings.HasPrefix(small, "changes") {
-		t.Errorf("truncated = %q, want an ellipsis cut", small)
+	// The cut is exact per go-text/typesetting release: the ellipsis is wider
+	// than the underscore the budget was measured with at v0.3.5, so one more
+	// letter gives way there (internal/typesetting).
+	if want := typesetting.Pick(map[string]string{"v0.3.0": "changes…", "v0.3.5": "change…"}); small != want {
+		t.Errorf("truncated = %q, want %q", small, want)
 	}
 	if mw := render.MeasureUITextWidthSmall(small); mw > render.MeasureUITextWidthSmall("changes_") {
 		t.Errorf("truncated width %d overruns the budget", mw)
