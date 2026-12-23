@@ -60,12 +60,84 @@ func packageDeps(t *testing.T, pkg string) []string {
 	return strings.Split(strings.TrimSpace(string(out)), "\n")
 }
 
+// xmlThroughEbiten are the packages encoding/xml may reach a base package
+// through, and the only ones. go-text/typesetting imports it from v0.3.1 on
+// (its font package reads SVG glyph tables), and Ebiten decides which release
+// glimmer links: Ebiten 2.9.9 requires v0.3.0, which does not, Ebiten
+// v2.11.0-alpha and the fork's December 2026 build require v0.3.5, which does,
+// and Ebiten's own text/v2 has SVG glyph readers of its own (oksvg in the
+// alpha, opentypesvg in the fork). docs/kb/ebiten-upgrade.md, "encoding/xml",
+// records the cause. Nothing else may import it: a glimmer package, or any
+// other dependency, that does fails the test below as it always did.
+var xmlThroughEbiten = []string{
+	"github.com/go-text/typesetting/",
+	"github.com/hajimehoshi/ebiten/v2/",
+}
+
+// importers lists, for every package in pkg's dependencies, the packages that
+// import path directly (non-test imports).
+func importers(t *testing.T, pkg, path string) []string {
+	t.Helper()
+	out, err := exec.Command("go", "list", "-deps", "-f", "{{.ImportPath}} {{join .Imports \" \"}}", pkg).Output()
+	if err != nil {
+		t.Fatalf("go list -deps %s: %v", pkg, err)
+	}
+	var found []string
+	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		fields := strings.Fields(line)
+		for _, imp := range fields[1:] {
+			if imp == path {
+				found = append(found, fields[0])
+			}
+		}
+	}
+	return found
+}
+
 func assertNoLeafDeps(t *testing.T, pkg string) {
 	t.Helper()
 	for _, dep := range packageDeps(t, pkg) {
 		for _, banned := range leafBanned {
+			if banned == "encoding/xml" {
+				continue // by importer, below
+			}
 			if strings.Contains(dep, banned) {
 				t.Errorf("%s still pulls %s via %s", pkg, banned, dep)
+			}
+		}
+	}
+	// encoding/xml stays banned on every path but the one through Ebiten's
+	// go-text/typesetting (see xmlThroughEbiten): each package in the graph
+	// that imports it must be one of those, so a glimmer package, an icon
+	// backend or any other module that does fails here.
+	for _, imp := range importers(t, pkg, "encoding/xml") {
+		allowed := false
+		for _, prefix := range xmlThroughEbiten {
+			allowed = allowed || strings.HasPrefix(imp, prefix)
+		}
+		if !allowed {
+			t.Errorf("%s still pulls encoding/xml via %s", pkg, imp)
+		}
+	}
+}
+
+// TestGlimmerBasePackagesDoNotImportXML: whatever the dependencies bring, no
+// package of this module in the base import graphs imports encoding/xml itself;
+// that is the half of the ban that no Ebiten release can excuse.
+func TestGlimmerBasePackagesDoNotImportXML(t *testing.T) {
+	// The check is not vacuous: the svg leaf does import it through its own
+	// oksvg, and importers sees that.
+	seen := false
+	for _, imp := range importers(t, "github.com/ricochet2200/glimmer/icons/svg", "encoding/xml") {
+		seen = seen || strings.HasPrefix(imp, "github.com/ricochet2200/glimmer/icons/svg")
+	}
+	if !seen {
+		t.Fatal("importers does not see icons/svg's own encoding/xml import, so this test proves nothing")
+	}
+	for _, pkg := range []string{"themes", "inputs", "core", "editors"} {
+		for _, imp := range importers(t, "github.com/ricochet2200/glimmer/"+pkg, "encoding/xml") {
+			if strings.HasPrefix(imp, "github.com/ricochet2200/glimmer") {
+				t.Errorf("%s: glimmer's own %s imports encoding/xml", pkg, imp)
 			}
 		}
 	}
