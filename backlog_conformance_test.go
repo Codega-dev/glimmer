@@ -70,6 +70,9 @@ var backlogs = []backlogEntry{
 // it overstates the debt when it keeps an entry whose finding is fixed.
 func compareBacklog(found, listed map[string]int) (unlisted, over, under, stale []string) {
 	for key, n := range found {
+		if n <= 0 {
+			continue
+		}
 		want, ok := listed[key]
 		switch {
 		case !ok:

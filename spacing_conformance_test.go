@@ -344,35 +344,6 @@ var namedSpacingBacklog = map[string]int{
 	"uml/card.go":                  5,
 }
 
-// compareSpacingBacklog diffs the backlog's expected per-file counts against
-// the observed ones. Missing lists observed files with no entry (new debt),
-// over lists files whose count rose past the entry, and stale lists entries
-// higher than the findings — including entries whose file is now clean. All
-// three are sorted for stable output. Pure: unit-tested with synthetic
-// inputs by TestNamedSpacingBacklogCompare.
-func compareSpacingBacklog(backlog, found map[string]int) (missing, over, stale []string) {
-	for f, n := range found {
-		if n <= 0 {
-			continue
-		}
-		entry, ok := backlog[f]
-		if !ok {
-			missing = append(missing, f)
-		} else if n > entry {
-			over = append(over, f)
-		}
-	}
-	for f, entry := range backlog {
-		if found[f] < entry {
-			stale = append(stale, f)
-		}
-	}
-	sort.Strings(missing)
-	sort.Strings(over)
-	sort.Strings(stale)
-	return missing, over, stale
-}
-
 // TestNamedSpacingRoles requires layout gaps and container insets written as
 // Space(<literal>) to name the gap or inset role for their units instead.
 // Backlogged per-file counts only shrink: a new file, a risen count, or a
@@ -393,12 +364,15 @@ func TestNamedSpacingRoles(t *testing.T) {
 			byFile[f.file] = append(byFile[f.file], f.advice)
 		}
 	}
-	missing, over, stale := compareSpacingBacklog(namedSpacingBacklog, found)
+	missing, over, under, stale := compareBacklog(found, namedSpacingBacklog)
 	for _, f := range missing {
 		t.Errorf("spacing roles: %s has %d finding(s) with no backlog entry — convert to role names or add a backlog entry:\n  %s", f, found[f], strings.Join(byFile[f], "\n  "))
 	}
 	for _, f := range over {
 		t.Errorf("spacing roles: %s rose to %d findings (entry %d) — convert the new sites or raise the entry:\n  %s", f, found[f], namedSpacingBacklog[f], strings.Join(byFile[f], "\n  "))
+	}
+	for _, f := range under {
+		t.Errorf("spacing roles: %s dropped below its backlog entry (%s): lower the entry\n  %s", f, f, strings.Join(byFile[f], "\n  "))
 	}
 	for _, f := range stale {
 		t.Errorf("stale namedSpacingBacklog entry %q (entry %d, now %d findings): lower it or drop it", f, namedSpacingBacklog[f], found[f])
@@ -406,36 +380,40 @@ func TestNamedSpacingRoles(t *testing.T) {
 }
 
 // TestNamedSpacingBacklogCompare unit-tests the backlog comparison over
-// synthetic inputs: an exact match passes silent, a file without an entry
-// reports missing, a risen count reports over, and a high entry or a clean
-// file reports stale.
+// synthetic inputs through the shared compareBacklog: an exact match passes
+// silent, a file without an entry reports unlisted, a risen count reports
+// over, a dropped count reports under, and a high entry or a clean file
+// reports stale.
 func TestNamedSpacingBacklogCompare(t *testing.T) {
 	t.Run("exact match passes", func(t *testing.T) {
 		backlog := map[string]int{"a.go": 2, "b.go": 1}
 		found := map[string]int{"a.go": 2, "b.go": 1}
-		missing, over, stale := compareSpacingBacklog(backlog, found)
-		if len(missing) != 0 || len(over) != 0 || len(stale) != 0 {
-			t.Errorf("exact match reported missing=%v over=%v stale=%v, want all empty", missing, over, stale)
+		unlisted, over, under, stale := compareBacklog(found, backlog)
+		if len(unlisted)+len(over)+len(under)+len(stale) != 0 {
+			t.Errorf("exact match reported unlisted=%v over=%v under=%v stale=%v, want all empty", unlisted, over, under, stale)
 		}
 	})
-	t.Run("missing over stale", func(t *testing.T) {
-		backlog := map[string]int{"exact.go": 2, "over.go": 1, "stale.go": 3, "gone.go": 1}
-		found := map[string]int{"exact.go": 2, "over.go": 4, "stale.go": 1, "new.go": 2}
-		missing, over, stale := compareSpacingBacklog(backlog, found)
-		if len(missing) != 1 || missing[0] != "new.go" {
-			t.Errorf("missing=%v, want [new.go]", missing)
+	t.Run("unlisted over under stale", func(t *testing.T) {
+		backlog := map[string]int{"exact.go": 2, "over.go": 1, "under.go": 3, "stale.go": 3, "gone.go": 1}
+		found := map[string]int{"exact.go": 2, "over.go": 4, "under.go": 1, "stale.go": 1, "new.go": 2}
+		unlisted, over, under, stale := compareBacklog(found, backlog)
+		if len(unlisted) != 1 || unlisted[0] != "new.go" {
+			t.Errorf("unlisted=%v, want [new.go]", unlisted)
 		}
-		if len(over) != 1 || over[0] != "over.go" {
-			t.Errorf("over=%v, want [over.go]", over)
+		if len(over) != 1 || !strings.HasPrefix(over[0], "over.go: ") {
+			t.Errorf("over=%v, want [over.go: ...]", over)
 		}
-		if len(stale) != 2 || stale[0] != "gone.go" || stale[1] != "stale.go" {
-			t.Errorf("stale=%v, want [gone.go stale.go]", stale)
+		if len(under) != 2 || !strings.HasPrefix(under[0], "stale.go: ") || !strings.HasPrefix(under[1], "under.go: ") {
+			t.Errorf("under=%v, want [stale.go: ... under.go: ...]", under)
+		}
+		if len(stale) != 1 || stale[0] != "gone.go" {
+			t.Errorf("stale=%v, want [gone.go]", stale)
 		}
 	})
 	t.Run("zero findings are clean", func(t *testing.T) {
-		missing, over, stale := compareSpacingBacklog(map[string]int{}, map[string]int{"a.go": 0})
-		if len(missing) != 0 || len(over) != 0 || len(stale) != 0 {
-			t.Errorf("zero findings reported missing=%v over=%v stale=%v, want all empty", missing, over, stale)
+		unlisted, over, under, stale := compareBacklog(map[string]int{"a.go": 0}, map[string]int{})
+		if len(unlisted)+len(over)+len(under)+len(stale) != 0 {
+			t.Errorf("zero findings reported unlisted=%v over=%v under=%v stale=%v, want all empty", unlisted, over, under, stale)
 		}
 	})
 }

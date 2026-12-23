@@ -83,18 +83,18 @@ func TestCompositionConformance(t *testing.T) {
 			}
 		}
 	}
-	found := map[string]bool{}
+	sites := map[string]string{}
+	found := map[string]int{}
 	for _, finding := range compositionFindings(files, fset) {
-		key := finding.Key
-		found[key] = true
-		if _, ok := compositionBacklog[key]; !ok {
-			t.Errorf("%s: composite widget without a .glimmer.go Build (constructs %s); declare its children in Build or add to compositionBacklog with a reason", key, finding.Site)
-		}
+		found[finding.Key]++
+		sites[finding.Key] = finding.Site
 	}
-	for entry, reason := range compositionBacklog {
-		if !found[entry] {
-			t.Errorf("stale compositionBacklog entry %q (%s): remove it", entry, reason)
-		}
+	unlisted, over, under, stale := compareBacklog(found, entriesAsCounts(compositionBacklog))
+	for _, key := range unlisted {
+		t.Errorf("%s: composite widget without a .glimmer.go Build (constructs %s); declare its children in Build or add to compositionBacklog with a reason", key, sites[key])
+	}
+	for _, key := range append(append(over, under...), stale...) {
+		t.Errorf("compositionBacklog %s (%s)", key, compositionBacklog[strings.SplitN(key, ":", 2)[0]])
 	}
 }
 

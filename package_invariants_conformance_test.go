@@ -38,7 +38,7 @@ func TestPackageInvariantsDeclared(t *testing.T) {
 			found[pkgRel] = problem
 		}
 	}
-	unlisted, stale := comparePackageInvariantBacklog(packageInvariantBacklog, found)
+	unlisted, _, _, stale := compareBacklog(entriesAsCounts(found), entriesAsCounts(packageInvariantBacklog))
 	for _, p := range unlisted {
 		t.Errorf("%s: %s; state a real package-wide **invariant:** in doc.go or list it in packageInvariantBacklog with a reason", p, found[p])
 	}
@@ -62,25 +62,6 @@ var packageInvariantBacklog = map[string]string{
 	"resize":    "doc.go states only **invariant:** none — add a package-wide invariant",
 	"selection": "doc.go states only **invariant:** none — add a package-wide invariant",
 	"testutil":  "doc.go states only **invariant:** none — add a package-wide invariant",
-}
-
-// comparePackageInvariantBacklog diffs the backlog against the findings:
-// unlisted findings are new debt, stale entries are packages that now pass or
-// vanished. Both are sorted; pure so the gate and its fixture test share it.
-func comparePackageInvariantBacklog(backlog, found map[string]string) (unlisted, stale []string) {
-	for p := range found {
-		if _, ok := backlog[p]; !ok {
-			unlisted = append(unlisted, p)
-		}
-	}
-	for p := range backlog {
-		if _, ok := found[p]; !ok {
-			stale = append(stale, p)
-		}
-	}
-	sort.Strings(unlisted)
-	sort.Strings(stale)
-	return unlisted, stale
 }
 
 // packageInvariantDirProblem parses the non-test Go files of pkgDir and
@@ -205,16 +186,16 @@ func TestPackageInvariantsFixtures(t *testing.T) {
 		t.Error("invariant outside the package comment passed, want a finding")
 	}
 
-	unlisted, stale := comparePackageInvariantBacklog(
-		map[string]string{"listed": "only none"},
-		map[string]string{"listed": "only none", "new": "missing doc.go"},
+	unlisted, _, _, stale := compareBacklog(
+		entriesAsCounts(map[string]string{"listed": "only none", "new": "missing doc.go"}),
+		entriesAsCounts(map[string]string{"listed": "only none"}),
 	)
 	if strings.Join(unlisted, ",") != "new" || len(stale) != 0 {
 		t.Errorf("backlog compare unlisted=%v stale=%v, want [new] []", unlisted, stale)
 	}
-	unlisted, stale = comparePackageInvariantBacklog(
-		map[string]string{"removed": "only none"},
-		map[string]string{},
+	unlisted, _, _, stale = compareBacklog(
+		entriesAsCounts(map[string]string{}),
+		entriesAsCounts(map[string]string{"removed": "only none"}),
 	)
 	if len(unlisted) != 0 || strings.Join(stale, ",") != "removed" {
 		t.Errorf("backlog compare unlisted=%v stale=%v, want [] [removed]", unlisted, stale)

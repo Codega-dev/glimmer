@@ -2,7 +2,6 @@ package glimmer_test
 
 import (
 	"fmt"
-	"sort"
 	"strings"
 	"testing"
 
@@ -57,26 +56,12 @@ func TestVariantConformance(t *testing.T) {
 // fails (or no longer exists) is a stale entry. exists reports whether a name
 // is still a catalog widget.
 func backlogViolations(failing map[string][]string, backlog map[string]string, exists func(string) bool) []string {
+	unlisted, _, _, stale := compareBacklog(entriesAsCounts(failing), entriesAsCounts(backlog))
 	var out []string
-	var names []string
-	for n := range failing {
-		names = append(names, n)
+	for _, n := range unlisted {
+		out = append(out, fmt.Sprintf("%s: %s\n\tevery widget ships a variant (docs/kb/variants-and-styles.md); variantBacklog is closed to new entries", n, strings.Join(failing[n], "; ")))
 	}
-	sort.Strings(names)
-	for _, n := range names {
-		if _, listed := backlog[n]; !listed {
-			out = append(out, fmt.Sprintf("%s: %s\n\tevery widget ships a variant (docs/kb/variants-and-styles.md); variantBacklog is closed to new entries", n, strings.Join(failing[n], "; ")))
-		}
-	}
-	var listed []string
-	for n := range backlog {
-		listed = append(listed, n)
-	}
-	sort.Strings(listed)
-	for _, n := range listed {
-		if _, still := failing[n]; still {
-			continue
-		}
+	for _, n := range stale {
 		if !exists(n) {
 			out = append(out, fmt.Sprintf("stale variantBacklog entry %q (%s): no such catalog widget, remove it", n, backlog[n]))
 			continue

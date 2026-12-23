@@ -74,17 +74,18 @@ func TestTextPaintersReportTheirText(t *testing.T) {
 			}
 		}
 	}
-	found := map[string]bool{}
+	sites := map[string]string{}
+	found := map[string]int{}
 	for _, f := range textPainterFindings(files, fset) {
-		found[f.Key] = true
-		if _, ok := textPainterBacklog[f.Key]; !ok {
-			t.Errorf("%s: paints text (%s) but has no PaintedText; implement core.TextPainter or add to textPainterBacklog with a reason", f.Key, f.Site)
-		}
+		found[f.Key]++
+		sites[f.Key] = f.Site
 	}
-	for entry, reason := range textPainterBacklog {
-		if !found[entry] {
-			t.Errorf("stale textPainterBacklog entry %q (%s): remove it and lower textPainterBacklogCeiling", entry, reason)
-		}
+	unlisted, over, under, stale := compareBacklog(found, entriesAsCounts(textPainterBacklog))
+	for _, key := range unlisted {
+		t.Errorf("%s: paints text (%s) but has no PaintedText; implement core.TextPainter or add to textPainterBacklog with a reason", key, sites[key])
+	}
+	for _, key := range append(append(over, under...), stale...) {
+		t.Errorf("textPainterBacklog %s (%s): remove it and lower textPainterBacklogCeiling", key, textPainterBacklog[strings.SplitN(key, ":", 2)[0]])
 	}
 }
 
