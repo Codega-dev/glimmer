@@ -28,11 +28,13 @@ func (t *TextInput) wrappedLinesNow() (lines []textWrapLine, total int, ok bool)
 // the px column, so Up/Down step through what the eye sees; otherwise the
 // logical-line behaviour applies. Clamps to the destination line's length
 // so a long line above doesn't push the caret past the shorter line below.
+// The destination is snapped to a character boundary: a wrap, or a column
+// count that straddles a cluster, never leaves the caret inside one.
 func (t *TextInput) caretAboveBelow(dir int) int {
 	if lines, total, ok := t.wrappedLinesNow(); ok {
-		return t.caretAboveBelowVisual(lines, total, dir)
+		return render.SnapGrapheme(t.caretRunes(), t.caretAboveBelowVisual(lines, total, dir))
 	}
-	runes := []rune(t.text)
+	runes := t.caretRunes()
 	curStart := t.lineStart(t.caretPos)
 	col := t.caretPos - curStart
 	if dir < 0 {
@@ -47,7 +49,7 @@ func (t *TextInput) caretAboveBelow(dir int) int {
 		if col > prevLen {
 			col = prevLen
 		}
-		return prevStart + col
+		return render.SnapGrapheme(runes, prevStart+col)
 	}
 	// Next line: skip to after the next '\n'.
 	curEnd := t.lineEnd(t.caretPos)
@@ -60,7 +62,7 @@ func (t *TextInput) caretAboveBelow(dir int) int {
 	if col > nextLen {
 		col = nextLen
 	}
-	return nextStart + col
+	return render.SnapGrapheme(runes, nextStart+col)
 }
 
 // textContentBounds returns the horizontal extent [left, right] (relative to
@@ -171,6 +173,12 @@ func (t *TextInput) lineStartX(left, right int, line string) int {
 // column is hit-tested against the proportional UI face's per-glyph advance,
 // offset by the line's alignment, so a click lands on the same glyph boundary
 // DrawUIText paints.
+//
+// The face's column index is only a boundary for single-code-point clusters:
+// a family emoji, a flag or a combining accent is several code points painted
+// as one glyph, and a click on its second half would otherwise park the caret
+// inside it. The result is snapped back to a character boundary, so a click
+// and a drag both leave the caret on one the eye can see.
 func (t *TextInput) caretFromXY(absX, absY int) int {
 	st := t.themedStyle()
 	left, right := t.textContentBounds(st)
@@ -183,7 +191,7 @@ func (t *TextInput) caretFromXY(absX, absY int) int {
 		if relX < 0 {
 			relX = 0
 		}
-		return render.UITextColumnAt(disp, relX)
+		return render.SnapGrapheme(t.caretRunes(), render.UITextColumnAt(disp, relX))
 	}
 
 	// Multiline: pick the painted row from Y (offset by the scroll window —
@@ -206,5 +214,7 @@ func (t *TextInput) caretFromXY(absX, absY int) int {
 	if relX < 0 {
 		relX = 0
 	}
-	return lines[vline].start + render.UITextColumnAt(lines[vline].text, relX)
+	col := lines[vline].start + render.UITextColumnAt(lines[vline].text, relX)
+	// A wrap can break inside a cluster; the caret stays on a boundary.
+	return render.SnapGrapheme(t.caretRunes(), col)
 }
