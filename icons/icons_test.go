@@ -186,9 +186,10 @@ func TestRegisterPNGDefersDecode(t *testing.T) {
 	if s.imgs["a"] != nil {
 		t.Error("re-RegisterPNG should evict the decoded mask")
 	}
-	for k := range s.cache {
+	for k, e := range s.cache {
 		if k.name == "a" {
 			t.Errorf("re-RegisterPNG should evict cached raster %v", k)
+			_ = e
 		}
 	}
 	redrawn := s.Get("a", 24)
