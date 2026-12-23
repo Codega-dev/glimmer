@@ -317,29 +317,38 @@ func (c *ComboBox) HasSource() bool {
 }
 
 // SetOptions replaces the option list (display==value), drops any live popup,
-// and clamps Selected into the new range. Subscribers do not fire — the value
-// change semantics are about the selected index, not the option set. Clears any
-// value≠label mapping from a prior SetOptionPairs.
+// and keeps the selection by value: the option whose value equals the previously
+// selected value is selected at its new index, whatever it moved to. When the
+// previously selected value is not in the new list the selection is cleared
+// (Selected = -1, "nothing selected") and one change event is published through
+// SubscribeChanged (and SubscribeMultiChanged for multi-select); when it is kept,
+// nothing publishes, even if its index changed. With no prior selection (an empty
+// previously-reported value) Selected is only clamped into range, as before, so
+// callers that build with no options and fill them later keep working.
+// Clears any value≠label mapping from a prior SetOptionPairs.
 func (c *ComboBox) SetOptions(opts []string) {
+	oldSingle := c.Value()
+	oldMulti := append([]string(nil), c.selectedVals...)
 	c.options = append([]string(nil), opts...)
 	c.optionValues = nil
 	c.optionDetails = nil
 	c.optionStyles = nil
-	if c.Selected >= len(c.options) {
-		c.Selected = len(c.options) - 1
-	}
 	if c.pop != nil {
 		c.collapse()
 	}
-	c.selectedVals = nil
+	c.retainSelectionOnOptionChange(oldSingle, oldMulti)
 	c.Repaint()
 }
 
 // SetOptionPairs replaces the options with (value, label) pairs — for a combo
 // whose stored value differs from the displayed label. The widget filters and
 // renders Labels; Value()/Values() and the bound output return Values. Same
-// popup/Selected handling as SetOptions.
+// selection-by-value handling as SetOptions (see there): the selection is kept
+// by machine value, cleared with one change event when it is gone, and nothing
+// publishes when it survives (even at a new index).
 func (c *ComboBox) SetOptionPairs(pairs []ComboOption) {
+	oldSingle := c.Value()
+	oldMulti := append([]string(nil), c.selectedVals...)
 	c.options = make([]string, len(pairs))
 	c.optionValues = make([]string, len(pairs))
 	c.optionDetails = make([]string, len(pairs))
@@ -350,13 +359,10 @@ func (c *ComboBox) SetOptionPairs(pairs []ComboOption) {
 		c.optionValues[i] = p.Value
 		c.optionDetails[i] = p.Detail
 	}
-	if c.Selected >= len(c.options) {
-		c.Selected = len(c.options) - 1
-	}
 	if c.pop != nil {
 		c.collapse()
 	}
-	c.selectedVals = nil
+	c.retainSelectionOnOptionChange(oldSingle, oldMulti)
 	c.Repaint()
 }
 
