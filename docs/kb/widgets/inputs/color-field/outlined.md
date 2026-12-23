@@ -46,6 +46,14 @@ Widget overview: [index.md](index.md).
 
 **Expect:** No editing, value selectable, faint outline; distinct from Enabled.
 
+## show-alpha-false
+
+![show-alpha-false](outlined.assets/show-alpha-false.png)
+
+**Config:** Outlined variant with ShowAlpha = false.
+
+**Expect:** The picker dialog offers an alpha track.
+
 ## variant-filled
 
 ![variant-filled](outlined.assets/variant-filled.png)

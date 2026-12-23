@@ -30,3 +30,19 @@ Widget overview: [index.md](index.md).
 
 **Expect:** As the base shot, with Variant set to 2.
 
+## text-align-center
+
+![text-align-center](middle.assets/text-align-center.png)
+
+**Config:** Middle variant with TextAlign = 1.
+
+**Expect:** Where the embedded label sits along the rule.
+
+## text-align-right
+
+![text-align-right](middle.assets/text-align-right.png)
+
+**Config:** Middle variant with TextAlign = 2.
+
+**Expect:** Where the embedded label sits along the rule.
+

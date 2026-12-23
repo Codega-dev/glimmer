@@ -38,6 +38,14 @@ Widget overview: [index.md](index.md).
 
 **Expect:** Render a checked option's label struck-through and dimmed (the completed-task treatment). Flipped by the CheckboxTask variant.
 
+## require-selection-true
+
+![require-selection-true](checkbox.assets/require-selection-true.png)
+
+**Config:** Checkbox variant with RequireSelection = true.
+
+**Expect:** Single mode only: reclicking the chosen option keeps it instead of clearing the selection.
+
 ## size-small
 
 ![size-small](checkbox.assets/size-small.png)
@@ -85,6 +93,46 @@ Widget overview: [index.md](index.md).
 **Config:** Checkbox variant with Color = 5.
 
 **Expect:** As the base shot, with Color set to 5.
+
+## indicator-ring
+
+![indicator-ring](checkbox.assets/indicator-ring.png)
+
+**Config:** Checkbox variant with Indicator = 1.
+
+**Expect:** Leading glyph per option: checkbox box, radio ring or card tile.
+
+## indicator-card
+
+![indicator-card](checkbox.assets/indicator-card.png)
+
+**Config:** Checkbox variant with Indicator = 3.
+
+**Expect:** Leading glyph per option: checkbox box, radio ring or card tile.
+
+## mode-single
+
+![mode-single](checkbox.assets/mode-single.png)
+
+**Config:** Checkbox variant with Mode = 0.
+
+**Expect:** As the base shot, with Mode set to 0.
+
+## mode-none
+
+![mode-none](checkbox.assets/mode-none.png)
+
+**Config:** Checkbox variant with Mode = 2.
+
+**Expect:** As the base shot, with Mode set to 2.
+
+## orientation-horizontal
+
+![orientation-horizontal](checkbox.assets/orientation-horizontal.png)
+
+**Config:** Checkbox variant with Orientation = 1.
+
+**Expect:** As the base shot, with Orientation set to 1.
 
 ## hover
 

@@ -5,8 +5,6 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"io/fs"
-	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -42,46 +40,29 @@ var clockPackages = []string{
 // wallClockReads is unit-tested on in-memory sources by
 // TestWallClockReadsFlags.
 func TestWidgetCodeReadsTheClock(t *testing.T) {
-	if testing.Short() {
-		t.Skip("conformance test skipped under -short")
-	}
-	repoRoot, err := filepath.Abs(".")
-	if err != nil {
-		t.Fatalf("resolve repo root: %v", err)
+	files := trackedGoFiles(t)
+	wanted := map[string]bool{}
+	for _, pkgRel := range clockPackages {
+		wanted[pkgRel] = true
 	}
 	var hits []string
-	for _, pkgRel := range clockPackages {
-		pkgDir := filepath.Join(repoRoot, filepath.FromSlash(pkgRel))
-		fset := token.NewFileSet()
-		err := filepath.WalkDir(pkgDir, func(path string, d fs.DirEntry, err error) error {
-			if err != nil {
-				return err
+	for _, tf := range files {
+		if tf.IsTest || !wanted[trackedTopDir(tf.Path)] {
+			continue
+		}
+		rel := strings.TrimPrefix(tf.Path, trackedTopDir(tf.Path)+"/")
+		skipped := false
+		for _, dir := range slashAncestors(rel) {
+			if trackedBaseDir(dir) == "testdata" {
+				skipped = true
+				break
 			}
-			if d.IsDir() {
-				if path != pkgDir && (d.Name() == "testdata" || strings.HasPrefix(d.Name(), ".")) {
-					return filepath.SkipDir
-				}
-				return nil
-			}
-			name := d.Name()
-			if !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
-				return nil
-			}
-			f, err := parser.ParseFile(fset, path, nil, 0)
-			if err != nil {
-				return err
-			}
-			rel, err := filepath.Rel(repoRoot, path)
-			if err != nil {
-				rel = path
-			}
-			for _, h := range wallClockReads(fset, f) {
-				hits = append(hits, rel+":"+h)
-			}
-			return nil
-		})
-		if err != nil {
-			t.Fatalf("walk %s: %v", pkgRel, err)
+		}
+		if skipped {
+			continue
+		}
+		for _, h := range wallClockReads(tf.Fset, tf.AST) {
+			hits = append(hits, tf.Path+":"+h)
 		}
 	}
 	sort.Strings(hits)

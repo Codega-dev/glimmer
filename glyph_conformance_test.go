@@ -1,10 +1,16 @@
 package glimmer_test
 
 import (
+	"bytes"
 	"fmt"
-	"path/filepath"
+	"go/ast"
+	"go/token"
+	"sort"
+	"strconv"
 	"testing"
 
+	"github.com/go-text/typesetting/font"
+	"github.com/ricochet2200/glimmer/canvas"
 	"github.com/ricochet2200/glimmer/testutil"
 )
 
@@ -27,14 +33,7 @@ import (
 // a reason; a stale entry — one that no longer fires — fails the test, so the
 // list cannot outlive the work. Never add; burn down.
 func TestGlyphConformance(t *testing.T) {
-	if testing.Short() {
-		t.Skip("conformance test skipped under -short")
-	}
-	repoRoot, err := filepath.Abs(".")
-	if err != nil {
-		t.Fatalf("resolve repo root: %v", err)
-	}
-	hits, err := testutil.UnsupportedGlyphLiterals(repoRoot, glyphSkipDirs)
+	hits, err := glyphHits(trackedGoFiles(t))
 	if err != nil {
 		t.Fatalf("scan glyph hits: %v", err)
 	}
@@ -73,11 +72,7 @@ var glyphBacklog = map[string]string{
 // the rule appears in CI output: every glyphBacklog entry must still match a
 // scan hit, or the entry is dead weight and must be removed.
 func TestGlyphBacklogEntriesAreLive(t *testing.T) {
-	repoRoot, err := filepath.Abs(".")
-	if err != nil {
-		t.Fatalf("resolve repo root: %v", err)
-	}
-	hits, err := testutil.UnsupportedGlyphLiterals(repoRoot, glyphSkipDirs)
+	hits, err := glyphHits(trackedGoFiles(t))
 	if err != nil {
 		t.Fatalf("scan glyph hits: %v", err)
 	}
@@ -90,6 +85,84 @@ func TestGlyphBacklogEntriesAreLive(t *testing.T) {
 			t.Errorf("stale glyphBacklog entry %q (%s): remove it", entry, reason)
 		}
 	}
+}
+
+// glyphHits scans the tracked tree for string literals holding a rune above
+// U+007F the bundled UI (Geist Sans) face has no glyph for: every non-test
+// file, skipping glyphSkipDirs by slash-relative directory path.
+func glyphHits(files []trackedGoFile) ([]testutil.GlyphHit, error) {
+	_, ttf := canvas.BundledFont(canvas.FamilySans, false)
+	parsed, err := font.ParseTTF(bytes.NewReader(ttf))
+	if err != nil {
+		return nil, fmt.Errorf("parse bundled UI font: %w", err)
+	}
+	face := *parsed
+	skip := map[string]bool{}
+	for _, d := range glyphSkipDirs {
+		skip[d] = true
+	}
+	var out []testutil.GlyphHit
+	for _, tf := range files {
+		if tf.IsTest {
+			continue
+		}
+		skipped := false
+		for _, dir := range slashAncestors(tf.Path) {
+			if skip[dir] {
+				skipped = true
+				break
+			}
+		}
+		if skipped {
+			continue
+		}
+		out = append(out, glyphFileHits(&face, tf.Fset, tf.AST, tf.Path)...)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Path != out[j].Path {
+			return out[i].Path < out[j].Path
+		}
+		if out[i].Line != out[j].Line {
+			return out[i].Line < out[j].Line
+		}
+		return out[i].Rune < out[j].Rune
+	})
+	return out, nil
+}
+
+// glyphFileHits reports every string literal in f holding a rune above U+007F
+// the face has no glyph for.
+func glyphFileHits(face *font.Face, fset *token.FileSet, f *ast.File, relSlash string) []testutil.GlyphHit {
+	var out []testutil.GlyphHit
+	seen := map[testutil.GlyphHit]bool{}
+	ast.Inspect(f, func(x ast.Node) bool {
+		lit, ok := x.(*ast.BasicLit)
+		if !ok || lit.Kind != token.STRING {
+			return true
+		}
+		s, err := strconv.Unquote(lit.Value)
+		if err != nil {
+			return true
+		}
+		for _, r := range s {
+			if r == '\n' || r == '\t' {
+				continue
+			}
+			if r <= 0x7F {
+				continue
+			}
+			if _, ok := face.NominalGlyph(r); ok {
+				continue
+			}
+			h := testutil.GlyphHit{Path: relSlash, Line: fset.Position(lit.Pos()).Line, Rune: r, Literal: s}
+			if !seen[h] {
+				seen[h] = true
+				out = append(out, h)
+			}
+		}
+		return true
+	})
+	return out
 }
 
 // glyphKey is the glyphBacklog key for a hit: slash-relative path plus rune.

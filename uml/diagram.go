@@ -80,7 +80,7 @@ type Diagram struct {
 // TestDiagram_PanelFloatsTopLeft pins the panel origin to it in pixels and
 // that test is outside the spacing plan's surface — convert the two
 // together, resolving through Space(theme.ScreenMarginUnits).
-const fabMargin = 16 // conformance:ignore custom-spacing corner margin pinned by panel_test pixel math; convert with the test
+const fabMargin = 16 // conformance:ignore custom-spacing -- corner margin pinned by panel_test pixel math; convert with the test
 
 // NewDiagram constructs an empty UML diagram. The underlying Graph is
 // pre-wired to keep ClassNode.TenantID synchronised with GraphNode.ParentID

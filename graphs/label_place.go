@@ -93,7 +93,7 @@ func edgeLabelBoxK(at pointF, label string, placement EdgeLabelPlacement, k floa
 
 // labelClearance is the margin kept between a label's text and any node,
 // in world units at UI scale 1.
-const labelClearance = 2 // conformance:ignore custom-spacing world-unit text clearance, not theme spacing
+const labelClearance = 2 // conformance:ignore custom-spacing -- world-unit text clearance, not theme spacing
 
 // edgeLabelAnchor picks where a mid label sits on pts: the arc-length
 // midpoint when its box is clear of every obstacle, else the nearest point to
@@ -126,7 +126,7 @@ func edgeLabelAnchorK(pts []pointF, label string, placement EdgeLabelPlacement, 
 	if len(obstacles) == 0 || clear(mid) {
 		return mid
 	}
-	step, endMargin := uiPx(4), uiPx(14) // conformance:ignore magic-geometry world-unit search step along a route
+	step, endMargin := uiPx(4), uiPx(14) // conformance:ignore magic-geometry -- world-unit search step along a route
 	for d := step; d <= total/2; d += step {
 		for _, t := range []float64{total/2 - d, total/2 + d} {
 			if t < endMargin || t > total-endMargin {
@@ -282,7 +282,7 @@ const (
 	labelHeadWeight = 0.001
 	// labelGapPx is the clear space two labels keep, in world units at UI scale 1
 	// (on top of each box's own clearance), so they do not read as one block.
-	labelGapPx = 3 // conformance:ignore custom-spacing world-unit gap between label boxes, not theme spacing
+	labelGapPx = 3 // conformance:ignore custom-spacing -- world-unit gap between label boxes, not theme spacing
 	// labelBendCost is the soft price of a label covering a bend of its own
 	// route: the line seems to break where the backing hides the corner. It is
 	// below a hit, above a head.
@@ -399,7 +399,7 @@ func placeEdgeLabels(routes []routeItem, obstacles []render.Rect, k float64) map
 			spots[routes[i].edge.EdgeID] = labelSpot{At: *at, Box: box}
 			return
 		}
-		endMargin := 14 * k // conformance:ignore magic-geometry world-unit search margin where arrowheads draw
+		endMargin := 14 * k // conformance:ignore magic-geometry -- world-unit search margin where arrowheads draw
 		if o, ok := outer[i]; ok {
 			// Side by side with another edge between the same two nodes: the
 			// label goes on the far side of its own line from the other.

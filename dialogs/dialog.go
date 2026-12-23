@@ -1209,7 +1209,7 @@ func (d *Dialog) drawSurface(s canvas.Surface) {
 		if tk := theme.Active().Tokens; theme.IsDarkGround(tk) && st.BorderWidth == 0 {
 			oc := tk.OutlineVariant
 			st.BorderColor = &oc
-			// conformance:ignore custom-spacing the dark paper outline is a 1px hairline by design
+			// conformance:ignore custom-spacing -- the dark paper outline is a 1px hairline by design
 			st.BorderWidth = 1
 		}
 	}

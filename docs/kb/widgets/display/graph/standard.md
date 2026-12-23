@@ -22,6 +22,30 @@ Widget overview: [index.md](index.md).
 
 **Expect:** As the base shot, with the ShowGrid setting disabled.
 
+## waypoints-editable-true
+
+![waypoints-editable-true](standard.assets/waypoints-editable-true.png)
+
+**Config:** Standard variant with WaypointsEditable = true.
+
+**Expect:** Gates the waypoint gestures on edges.
+
+## read-only-true
+
+![read-only-true](standard.assets/read-only-true.png)
+
+**Config:** Standard variant with ReadOnly = true.
+
+**Expect:** A figure: no selection, drag, resize, edge drawing or wheel zoom; the page scrolls over it.
+
+## fit-width-true
+
+![fit-width-true](standard.assets/fit-width-true.png)
+
+**Config:** Standard variant with FitWidth = true.
+
+**Expect:** Sizes the graph to its content at the available width: never scaled up, never below 0.5, whole height shown.
+
 ## edges-visible-false
 
 ![edges-visible-false](standard.assets/edges-visible-false.png)
@@ -37,4 +61,12 @@ Widget overview: [index.md](index.md).
 **Config:** Standard variant with EdgeLabelsOnHover = true.
 
 **Expect:** Hides edge labels until the pointer is over their edge, which keeps a dense graph legible.
+
+## strategy-stress-hola
+
+![strategy-stress-hola](standard.assets/strategy-stress-hola.png)
+
+**Config:** Standard variant with Strategy = 1.
+
+**Expect:** Node-placement algorithm AutoArrange runs.
 

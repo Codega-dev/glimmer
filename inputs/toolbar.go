@@ -111,7 +111,7 @@ func (t *Toolbar) gap() int {
 	if v := theme.Active().Tokens.Space(mult); v > 0 {
 		return v
 	}
-	// conformance:ignore custom-spacing fixed 4px fallback keeps an item gap when the theme grid is zero
+	// conformance:ignore custom-spacing -- fixed 4px fallback keeps an item gap when the theme grid is zero
 	return 4
 }
 
@@ -124,14 +124,14 @@ func (t *Toolbar) pad() int {
 	if v := theme.Active().Tokens.Space(mult); v > 0 {
 		return v
 	}
-	// conformance:ignore custom-spacing fixed 8px fallback keeps the outer pad when the theme grid is zero
+	// conformance:ignore custom-spacing -- fixed 8px fallback keeps the outer pad when the theme grid is zero
 	return 8
 }
 
 // dividerWidth is the fixed slot width of a *Separator divider child:
 // hairline plus symmetric pads.
 func (t *Toolbar) dividerWidth() int {
-	// conformance:ignore custom-spacing hairline divider stroke is fixed at 1px by design
+	// conformance:ignore custom-spacing -- hairline divider stroke is fixed at 1px by design
 	return t.gap()*2 + 1
 }
 
@@ -747,7 +747,7 @@ func (t *Toolbar) Measure(c render.Constraints) render.Size {
 	if n > 0 {
 		w += t.gap() * (n - 1)
 	}
-	// conformance:ignore custom-spacing empty-bar minimum width is a fixed chrome size, not spacing
+	// conformance:ignore custom-spacing -- empty-bar minimum width is a fixed chrome size, not spacing
 	if w < pad*2+60 && len(t.AuthoredChildren()) == 0 {
 		w = pad*2 + 60
 	}

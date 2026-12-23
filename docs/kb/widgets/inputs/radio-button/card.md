@@ -14,6 +14,30 @@ Widget overview: [index.md](index.md).
 
 **Expect:** Outlined radio-card tiles.
 
+## require-selection-false
+
+![require-selection-false](card.assets/require-selection-false.png)
+
+**Config:** Card variant with RequireSelection = false.
+
+**Expect:** Single mode only: reclicking the chosen option keeps it instead of clearing the selection.
+
+## enabled-false
+
+![enabled-false](card.assets/enabled-false.png)
+
+**Config:** Card variant with Enabled = false.
+
+**Expect:** As the base shot, with the Enabled setting disabled.
+
+## strike-on-complete-true
+
+![strike-on-complete-true](card.assets/strike-on-complete-true.png)
+
+**Config:** Card variant with StrikeOnComplete = true.
+
+**Expect:** Render a checked option's label struck-through and dimmed (the completed-task treatment).
+
 ## variant-card
 
 ![variant-card](card.assets/variant-card.png)
@@ -70,6 +94,30 @@ Widget overview: [index.md](index.md).
 
 **Expect:** As the base shot, with Color set to 5.
 
+## mode-multi
+
+![mode-multi](card.assets/mode-multi.png)
+
+**Config:** Card variant with Mode = 1.
+
+**Expect:** As the base shot, with Mode set to 1.
+
+## mode-none
+
+![mode-none](card.assets/mode-none.png)
+
+**Config:** Card variant with Mode = 2.
+
+**Expect:** As the base shot, with Mode set to 2.
+
+## orientation-horizontal
+
+![orientation-horizontal](card.assets/orientation-horizontal.png)
+
+**Config:** Card variant with Orientation = 1.
+
+**Expect:** As the base shot, with Orientation set to 1.
+
 ## hover
 
 ![hover](card.assets/hover.png)
@@ -77,12 +125,4 @@ Widget overview: [index.md](index.md).
 **Config:** Card variant, forced into the hover interaction state.
 
 **Expect:** As the base shot, showing the hover state layer / chrome.
-
-## disabled
-
-![disabled](card.assets/disabled.png)
-
-**Config:** Card variant, forced into the disabled interaction state.
-
-**Expect:** As the base shot, showing the disabled state layer / chrome.
 

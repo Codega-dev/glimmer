@@ -5,7 +5,6 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"sort"
 	"strconv"
 	"strings"
 	"testing"
@@ -31,12 +30,15 @@ import (
 // shrinks: a new finding, a risen count or a stale entry fails the gate.
 func TestNoRawColourLiterals(t *testing.T) {
 	found, sites := rawColourFindings(trackedGoFiles(t))
-	missing, over, stale := compareRawColourBacklog(rawColourBacklog, found)
+	missing, over, under, stale := compareBacklog(found, rawColourBacklog)
 	for _, f := range missing {
 		t.Errorf("raw colours: %s has %d finding(s) with no backlog entry; use a theme token or add a backlog entry:\n  %s", f, found[f], strings.Join(sites[f], "\n  "))
 	}
 	for _, f := range over {
 		t.Errorf("raw colours: %s rose to %d findings (entry %d); use a theme token or lower the entry:\n  %s", f, found[f], rawColourBacklog[f], strings.Join(sites[f], "\n  "))
+	}
+	for _, f := range under {
+		t.Errorf("raw colours: %s dropped below its backlog entry (%s): lower the entry", f, f)
 	}
 	for _, f := range stale {
 		t.Errorf("stale rawColourBacklog entry %q (entry %d, now %d findings): lower it or drop it", f, rawColourBacklog[f], found[f])
@@ -289,56 +291,32 @@ func allNumericLiterals(args []ast.Expr) bool {
 	return true
 }
 
-// compareRawColourBacklog diffs the backlog's expected per-file counts against
-// the observed ones. Missing lists observed files with no entry (new debt),
-// over lists files whose count rose past the entry, and stale lists entries
-// higher than the findings - including entries whose file is now clean. All
-// three are sorted for stable output.
-func compareRawColourBacklog(backlog, found map[string]int) (missing, over, stale []string) {
-	for f, n := range found {
-		if n <= 0 {
-			continue
-		}
-		entry, ok := backlog[f]
-		if !ok {
-			missing = append(missing, f)
-		} else if n > entry {
-			over = append(over, f)
-		}
-	}
-	for f, entry := range backlog {
-		if found[f] < entry {
-			stale = append(stale, f)
-		}
-	}
-	sort.Strings(missing)
-	sort.Strings(over)
-	sort.Strings(stale)
-	return missing, over, stale
-}
-
 // TestRawColourBacklogCompare unit-tests the raw-colour backlog comparison over
-// synthetic inputs: an exact match passes silent, a file without an entry
-// reports missing, a risen count reports over, and a high entry or a clean file
+// synthetic inputs through the shared compareBacklog: an exact match passes
+// silent, a file without an entry reports unlisted, a risen count reports
+// over, a dropped count reports under, and a high entry or a clean file
 // reports stale.
 func TestRawColourBacklogCompare(t *testing.T) {
 	backlog := map[string]int{"a/one.go": 2, "b/two.go": 1}
-	missing, over, stale := compareRawColourBacklog(backlog, map[string]int{"a/one.go": 2, "b/two.go": 1})
-	if len(missing)+len(over)+len(stale) != 0 {
-		t.Fatalf("exact match: missing %q over %q stale %q, want none", missing, over, stale)
+	unlisted, over, under, stale := compareBacklog(map[string]int{"a/one.go": 2, "b/two.go": 1}, backlog)
+	if len(unlisted)+len(over)+len(under)+len(stale) != 0 {
+		t.Fatalf("exact match: unlisted %q over %q under %q stale %q, want none", unlisted, over, under, stale)
 	}
-	missing, over, stale = compareRawColourBacklog(backlog, map[string]int{"a/one.go": 3, "c/new.go": 1})
-	if got := strings.Join(missing, ","); got != "c/new.go" {
-		t.Errorf("new file: missing = %q, want c/new.go", got)
+	unlisted, over, under, stale = compareBacklog(map[string]int{"a/one.go": 3, "c/new.go": 1}, backlog)
+	if got := strings.Join(unlisted, ","); got != "c/new.go" {
+		t.Errorf("new file: unlisted = %q, want c/new.go", got)
 	}
-	if got := strings.Join(over, ","); got != "a/one.go" {
-		t.Errorf("risen count: over = %q, want a/one.go", got)
+	if len(over) != 1 || !strings.HasPrefix(over[0], "a/one.go: ") {
+		t.Errorf("risen count: over = %q, want [a/one.go: ...]", over)
+	}
+	if len(under) != 0 {
+		t.Errorf("risen count: under = %q, want none", under)
 	}
 	if got := strings.Join(stale, ","); got != "b/two.go" {
 		t.Errorf("clean listed file: stale = %q, want b/two.go", got)
 	}
-	if _, _, stale = compareRawColourBacklog(map[string]int{"a/one.go": 5}, map[string]int{"a/one.go": 2}); strings.Join(stale, ",") != "a/one.go" {
-		t.Errorf("entry above findings: stale = %q, want a/one.go", stale)
+	if _, _, under, _ = compareBacklog(map[string]int{"a/one.go": 2}, map[string]int{"a/one.go": 5}); len(under) != 1 || !strings.HasPrefix(under[0], "a/one.go: ") {
+		t.Errorf("entry above findings: under = %q, want [a/one.go: ...]", under)
 	}
 }
 

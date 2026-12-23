@@ -88,3 +88,60 @@ func trackedGoFiles(t *testing.T) []trackedGoFile {
 	}
 	return trackedGoCache
 }
+
+// trackedPackageFiles returns the tracked non-test files whose directory is
+// pkgRel ("." for the repository root), skipping any test package file. The
+// slice is in the shared cache's sorted path order.
+func trackedPackageFiles(files []trackedGoFile, pkgRel string) []trackedGoFile {
+	var out []trackedGoFile
+	for _, tf := range files {
+		if tf.IsTest || dirOf(tf.Path) != pkgRel {
+			continue
+		}
+		if tf.AST.Name != nil && strings.HasSuffix(tf.AST.Name.Name, "_test") {
+			continue
+		}
+		out = append(out, tf)
+	}
+	return out
+}
+
+// trackedFileMap converts tracked files to the repo-relative slash path ->
+// parsed file map the older gates key on.
+func trackedFileMap(files []trackedGoFile) map[string]*ast.File {
+	out := make(map[string]*ast.File, len(files))
+	for _, tf := range files {
+		out[tf.Path] = tf.AST
+	}
+	return out
+}
+
+// slashAncestors returns the slash-relative ancestor directories of p, from
+// its immediate parent up to the top-level directory.
+func slashAncestors(p string) []string {
+	idx := strings.LastIndex(p, "/")
+	var out []string
+	for idx > 0 {
+		out = append(out, p[:idx])
+		idx = strings.LastIndex(p[:idx], "/")
+	}
+	return out
+}
+
+// trackedTopDir returns the top-level directory of a repo-relative slash path,
+// or "" for a root file.
+func trackedTopDir(p string) string {
+	dir, _, ok := strings.Cut(p, "/")
+	if !ok {
+		return ""
+	}
+	return dir
+}
+
+// trackedBaseDir returns the base name of a slash-relative directory path.
+func trackedBaseDir(dir string) string {
+	if i := strings.LastIndex(dir, "/"); i >= 0 {
+		return dir[i+1:]
+	}
+	return dir
+}
