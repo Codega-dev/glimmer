@@ -81,6 +81,23 @@ type Surface interface {
 	DrawImageRectTinted(src image.Image, dst image.Rectangle, tint color.Color)
 }
 
+// LayerReleaser is an optional Surface capability for a backend whose layers
+// own resources beyond Go memory (on the GPU, an unmanaged ebiten texture).
+// Release frees them now rather than waiting for the garbage collector to
+// finalise the image wrapper. A released surface must not be used again.
+type LayerReleaser interface {
+	Release()
+}
+
+// ReleaseLayer releases s now when its backend implements LayerReleaser. A
+// backend without the capability (the CPU rasteriser) does nothing and its
+// layer is reclaimed by the garbage collector like any other Go value.
+func ReleaseLayer(s Surface) {
+	if r, ok := s.(LayerReleaser); ok {
+		r.Release()
+	}
+}
+
 // LayerOwner is a Surface that can tell, without drawing, whether src belongs
 // to its backend — whether DrawSurface(src, …) composites src rather than
 // silently doing nothing. A cache that hands one layer to many destination

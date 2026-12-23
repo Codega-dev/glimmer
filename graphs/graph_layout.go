@@ -30,32 +30,37 @@ func (g *Graph) Layout(r render.Rect) {
 		clear(g.layoutVisited)
 	}
 	visited := g.layoutVisited
+	changed := false
 	for _, n := range g.nodes {
 		if n.ParentID == "" {
-			g.layoutNode(n.NodeID, visited)
+			changed = g.layoutNode(n.NodeID, visited) || changed
 		}
 	}
 	// Defensive: any node whose ParentID points at something not yet visited
 	// (e.g. test fixtures with manual children setup) still needs a layout.
 	for _, n := range g.nodes {
 		if !visited[n.NodeID] {
-			g.layoutNode(n.NodeID, visited)
+			changed = g.layoutNode(n.NodeID, visited) || changed
 		}
+	}
+	if changed {
+		g.drawGen++
 	}
 }
 
-func (g *Graph) layoutNode(id string, visited map[string]bool) {
+func (g *Graph) layoutNode(id string, visited map[string]bool) bool {
 	if visited[id] {
-		return
+		return false
 	}
 	visited[id] = true
+	changed := false
 	for _, cid := range g.childrenOf[id] {
-		g.layoutNode(cid, visited)
+		changed = g.layoutNode(cid, visited) || changed
 	}
 	n := g.nodeIdx[id]
 	f := g.frames[id]
 	if n == nil || f == nil {
-		return
+		return changed
 	}
 	// Reuse the previously-measured native size when available —
 	// nodeSize calls Widget.Measure for nodes without explicit
@@ -81,6 +86,8 @@ func (g *Graph) layoutNode(id string, visited map[string]bool) {
 	sp := g.WorldToScreen(render.Point{X: n.X, Y: n.Y})
 	headerRect := render.Rect{X: sp.X, Y: sp.Y, W: screenW, H: screenH}
 	bounds := headerRect
+	oldExpanded, oldHeaderH := f.containmentExpanded, f.headerH
+	oldInset, oldHeaderX := f.headerInset, f.headerX
 
 	if n.FixedChrome {
 		// Fixed chrome: keep declared W×H, never expand for children.
@@ -125,6 +132,13 @@ func (g *Graph) layoutNode(id string, visited map[string]bool) {
 	// SetBounds dirties on a move. No blanket repaint: the frame's own flag
 	// is never read (the scaled cache keys on its inner subtree), and
 	// marking it on every layout kept a graph page from ever going idle.
+	if f.Bounds() != bounds {
+		changed = true
+	}
+	if oldExpanded != f.containmentExpanded || oldHeaderH != f.headerH ||
+		oldInset != f.headerInset || oldHeaderX != f.headerX {
+		changed = true
+	}
 	f.SetBounds(bounds)
 	rs := n.RenderScale
 	if rs < 1 {
@@ -143,6 +157,7 @@ func (g *Graph) layoutNode(id string, visited map[string]bool) {
 	// inner.Layout path because nativeW/nativeH/renderScale differ
 	// from their previous values (or are zero on first call).
 	innerChanged := f.scaled.noteSize(nw, nh, rs)
+	changed = changed || innerChanged
 	if f.scaled.inner != nil && innerChanged {
 		// Lay out the inner widget at NATIVE (zoom=1) dimensions in
 		// private node-local space rooted at (0,0). The frame composites
@@ -154,6 +169,7 @@ func (g *Graph) layoutNode(id string, visited map[string]bool) {
 		// each on-screen pixel at high zoom.
 		f.scaled.layoutInner()
 	}
+	return changed
 }
 
 func (g *Graph) relayout() {

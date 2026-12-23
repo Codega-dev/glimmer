@@ -289,7 +289,7 @@ func (g *Graph) handleMouseMove(ev *core.MouseMoveEvent) {
 	case isRubberBand:
 		wp := g.ScreenToWorld(ev.Pos)
 		g.rubberCurWorld = pointF{X: float64(wp.X), Y: float64(wp.Y)}
-		g.Repaint()
+		g.repaintTransient()
 	case isDraggingWaypoint:
 		// Click-vs-drag, same threshold as nodes: a press that never
 		// travels must not publish (subscribers persist these).
@@ -307,7 +307,7 @@ func (g *Graph) handleMouseMove(ev *core.MouseMoveEvent) {
 	case isDraggingEdge:
 		wp := g.ScreenToWorld(ev.Pos)
 		g.edgePreviewWorld = pointF{X: float64(wp.X), Y: float64(wp.Y)}
-		g.Repaint()
+		g.repaintTransient()
 	case isResizingNode:
 		n := g.nodeIdx[g.resizeNodeID]
 		if n == nil {
@@ -386,7 +386,7 @@ func (g *Graph) updateEdgeHover(screenPos render.Point) {
 	}
 	if next != prev {
 		g.hoverEdgeID = next
-		g.Repaint()
+		g.repaintTransient()
 	}
 }
 
@@ -521,8 +521,10 @@ func (g *Graph) handleMouseUp(ev *core.MouseEvent) {
 		dispatch.ReleaseMouse()
 		if changed {
 			g.fireSelectionChanged()
+			g.Repaint()
+		} else {
+			g.repaintTransient()
 		}
-		g.Repaint()
 	case isDraggingEdge:
 		if ev.Button != core.MouseButtonLeft {
 			return
@@ -561,7 +563,7 @@ func (g *Graph) handleMouseUp(ev *core.MouseEvent) {
 		g.edgeFromID = ""
 		g.interaction = isIdle
 		dispatch.ReleaseMouse()
-		g.Repaint()
+		g.repaintTransient()
 	case isDraggingWaypoint:
 		if ev.Button != core.MouseButtonLeft {
 			return
@@ -681,7 +683,7 @@ func (g *Graph) handleKeyDown(ev *core.KeyEvent) {
 			g.interaction = isIdle
 			g.edgeFromID = ""
 			dispatch.ReleaseMouse()
-			g.Repaint()
+			g.repaintTransient()
 			ev.Handled = true
 		}
 	}
