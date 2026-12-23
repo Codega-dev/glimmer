@@ -437,7 +437,7 @@ remain open.
 - [graph.go:931, :999, :1025, :1051-1054, :1069, :1574](../glimmer/graphs/graph.go)
   — edge / port / selection colors. ✅ (Phase 7 verified): paths now
   read from `GraphStyles.{Edge,EdgeWidth,Arrowhead,EdgeLabel,Selection,
-  PortHandle,Grid,...}` with token fallbacks; conformance scanner is
+  PortHandle,Grid,...}` with token fallbacks; the root conformance test is
   clean for the package.
 
 ### glimmer/containers/
