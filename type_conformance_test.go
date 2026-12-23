@@ -4,8 +4,6 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"io/fs"
-	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -47,11 +45,7 @@ func TestUITextReadsARole(t *testing.T) {
 	if testing.Short() {
 		t.Skip("conformance test skipped under -short")
 	}
-	repoRoot, err := filepath.Abs(".")
-	if err != nil {
-		t.Fatalf("resolve repo root: %v", err)
-	}
-	found := typeScanRepo(t, repoRoot)
+	found := typeScanRepo(t)
 	seen := map[string]bool{}
 	for _, f := range found {
 		key := f.path + ":" + f.rule
@@ -133,49 +127,34 @@ func (f typeFinding) String() string {
 	return f.path + ":" + strconv.Itoa(f.line) + ": " + f.rule + ": " + f.msg
 }
 
-// typeScanRepo walks repoRoot and checks every in-scope non-test .go file.
-func typeScanRepo(t *testing.T, repoRoot string) []typeFinding {
+// typeScanRepo checks every in-scope non-test .go file in the shared tracked
+// tree.
+func typeScanRepo(t *testing.T) []typeFinding {
 	t.Helper()
 	var out []typeFinding
-	fset := token.NewFileSet()
-	err := filepath.WalkDir(repoRoot, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
+	for _, tf := range trackedGoFiles(t) {
+		if tf.IsTest {
+			continue
 		}
-		rel, rerr := filepath.Rel(repoRoot, p)
-		if rerr != nil {
-			return rerr
+		rel := tf.Path
+		skipped := false
+		for _, dir := range slashAncestors(rel) {
+			base := trackedBaseDir(dir)
+			if base == "testdata" || base == "vendor" {
+				skipped = true
+				break
+			}
 		}
-		rel = filepath.ToSlash(rel)
-		if d.IsDir() {
-			if rel == "." {
-				return nil
-			}
-			name := d.Name()
-			if strings.HasPrefix(name, ".") || name == "testdata" || name == "vendor" {
-				return filepath.SkipDir
-			}
-			if !strings.Contains(rel, "/") && typeExcludedDirs[rel] {
-				return filepath.SkipDir
-			}
-			return nil
+		if skipped {
+			continue
 		}
-		if !strings.HasSuffix(rel, ".go") || strings.HasSuffix(rel, "_test.go") {
-			return nil
+		if top := trackedTopDir(rel); top != "" && typeExcludedDirs[top] {
+			continue
 		}
 		if strings.HasPrefix(rel, "editors/") && !typeEditorChromeFiles[rel] {
-			return nil
+			continue
 		}
-		f, perr := parser.ParseFile(fset, p, nil, parser.ParseComments)
-		if perr != nil {
-			t.Errorf("parse %s: %v", rel, perr)
-			return nil
-		}
-		out = append(out, typeCheckFile(fset, f, rel)...)
-		return nil
-	})
-	if err != nil {
-		t.Fatalf("walk %s: %v", repoRoot, err)
+		out = append(out, typeCheckFile(tf.Fset, tf.AST, rel)...)
 	}
 	return out
 }

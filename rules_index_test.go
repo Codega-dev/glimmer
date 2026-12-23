@@ -2,8 +2,6 @@ package glimmer_test
 
 import (
 	"go/ast"
-	"go/parser"
-	"go/token"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -442,27 +440,16 @@ func tableCells(line string) []string {
 }
 
 func TestEveryGateTestIsRegistered(t *testing.T) {
-	files, err := filepath.Glob("*_conformance_test.go")
-	if err != nil {
-		t.Fatalf("globbing root conformance test files: %v", err)
-	}
-	files = append(files, "conformance_test.go")
-	var unique []string
-	seenFile := map[string]bool{}
-	for _, f := range files {
-		if !seenFile[f] {
-			seenFile[f] = true
-			unique = append(unique, f)
-		}
-	}
-
 	declared := map[string]string{}
-	fset := token.NewFileSet()
-	for _, name := range unique {
-		f, err := parser.ParseFile(fset, name, nil, 0)
-		if err != nil {
-			t.Fatalf("parsing %s: %v", name, err)
+	for _, tf := range trackedGoFiles(t) {
+		if !tf.IsTest || dirOf(tf.Path) != "." {
+			continue
 		}
+		if tf.Path != "conformance_test.go" && !strings.HasSuffix(tf.Path, "_conformance_test.go") {
+			continue
+		}
+		name := tf.Path
+		f := tf.AST
 		for _, decl := range f.Decls {
 			fn, ok := decl.(*ast.FuncDecl)
 			if !ok || fn.Recv != nil || !strings.HasPrefix(fn.Name.Name, "Test") {

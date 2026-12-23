@@ -3,10 +3,8 @@ package glimmer_test
 import (
 	"fmt"
 	"go/ast"
-	"go/parser"
 	"go/token"
 	"os"
-	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -189,17 +187,12 @@ func TestCompareBacklog(t *testing.T) {
 // files whose name ends in Backlog and whose type is a map or a slice.
 func backlogVarsInRootTests(t *testing.T) map[string]bool {
 	t.Helper()
-	fset := token.NewFileSet()
-	paths, err := filepath.Glob("*_test.go")
-	if err != nil {
-		t.Fatalf("glob root test files: %v", err)
-	}
 	out := map[string]bool{}
-	for _, path := range paths {
-		f, err := parser.ParseFile(fset, path, nil, parser.SkipObjectResolution)
-		if err != nil {
-			t.Fatalf("parse %s: %v", path, err)
+	for _, tf := range trackedGoFiles(t) {
+		if !tf.IsTest || dirOf(tf.Path) != "." {
+			continue
 		}
+		f := tf.AST
 		for _, d := range f.Decls {
 			gd, ok := d.(*ast.GenDecl)
 			if !ok || gd.Tok != token.VAR {

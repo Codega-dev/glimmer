@@ -4,7 +4,6 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"io/fs"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -19,22 +18,14 @@ import (
 // (inputs) passes. Pre-existing debt sits in packageInvariantBacklog, an exact
 // shrink-only mapping: an unlisted finding and a stale entry both fail.
 func TestPackageInvariantsDeclared(t *testing.T) {
-	repoRoot, err := filepath.Abs(".")
-	if err != nil {
-		t.Fatalf("resolve repo root: %v", err)
-	}
-	pkgs := conformancePackages(t, repoRoot)
+	pkgs := conformancePackages(t)
 	if len(pkgs) == 0 {
 		t.Fatal("found no packages to check")
 	}
+	all := trackedGoFiles(t)
 	found := map[string]string{}
 	for _, pkgRel := range pkgs {
-		pkgDir := filepath.Join(repoRoot, filepath.FromSlash(pkgRel))
-		problem, err := packageInvariantDirProblem(pkgDir)
-		if err != nil {
-			t.Fatalf("parse %s: %v", pkgDir, err)
-		}
-		if problem != "" {
+		if problem := packageInvariantTracked(all, pkgRel); problem != "" {
 			found[pkgRel] = problem
 		}
 	}
@@ -64,18 +55,22 @@ var packageInvariantBacklog = map[string]string{
 	"testutil":  "doc.go states only **invariant:** none — add a package-wide invariant",
 }
 
-// packageInvariantDirProblem parses the non-test Go files of pkgDir and
-// returns the invariant-rule problem of its non-main package(s), or "".
-func packageInvariantDirProblem(pkgDir string) (string, error) {
-	fset := token.NewFileSet()
-	pkgs, err := parser.ParseDir(fset, pkgDir, func(fi fs.FileInfo) bool {
-		return !strings.HasSuffix(fi.Name(), "_test.go")
-	}, parser.ParseComments)
-	if err != nil {
-		return "", err
+// packageInvariantTracked returns the invariant-rule problem of pkgRel's
+// non-main package(s) among the shared tracked files, or "".
+func packageInvariantTracked(all []trackedGoFile, pkgRel string) string {
+	byPkg := map[string]map[string]*ast.File{}
+	for _, tf := range trackedPackageFiles(all, pkgRel) {
+		name := ""
+		if tf.AST.Name != nil {
+			name = tf.AST.Name.Name
+		}
+		if byPkg[name] == nil {
+			byPkg[name] = map[string]*ast.File{}
+		}
+		byPkg[name][filepath.Base(tf.Path)] = tf.AST
 	}
-	names := make([]string, 0, len(pkgs))
-	for name := range pkgs {
+	names := make([]string, 0, len(byPkg))
+	for name := range byPkg {
 		names = append(names, name)
 	}
 	sort.Strings(names)
@@ -83,16 +78,11 @@ func packageInvariantDirProblem(pkgDir string) (string, error) {
 		if strings.HasSuffix(name, "_test") {
 			continue
 		}
-		pkg := pkgs[name]
-		files := map[string]*ast.File{}
-		for path, f := range pkg.Files {
-			files[filepath.Base(path)] = f
-		}
-		if problem := packageInvariantProblem(name, files); problem != "" {
-			return problem, nil
+		if problem := packageInvariantProblem(name, byPkg[name]); problem != "" {
+			return problem
 		}
 	}
-	return "", nil
+	return ""
 }
 
 // packageInvariantProblem applies the invariant rule to one parsed package,

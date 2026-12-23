@@ -1,10 +1,6 @@
 package glimmer_test
 
 import (
-	"go/parser"
-	"go/token"
-	"io/fs"
-	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -32,24 +28,29 @@ var ignoreBudget = map[string]int{
 // at most its budget in ignoreBudget.
 func TestIgnoreDirectivesHaveReasonAndBudget(t *testing.T) {
 	known := knownIgnoreRules(t)
-	fset := token.NewFileSet()
 	counts := map[string]int{}
-	goFiles := goFilesInTree(t, ".")
-	sort.Strings(goFiles)
-	for _, path := range goFiles {
-		f, err := parser.ParseFile(fset, path, nil, parser.ParseComments|parser.SkipObjectResolution)
-		if err != nil {
-			t.Fatalf("parse %s: %v", path, err)
+	for _, tf := range trackedGoFiles(t) {
+		skipped := false
+		for _, dir := range slashAncestors(tf.Path) {
+			base := trackedBaseDir(dir)
+			if strings.HasPrefix(base, ".") || strings.HasPrefix(base, "_") ||
+				base == "testdata" || base == "vendor" || base == "node_modules" {
+				skipped = true
+				break
+			}
 		}
-		directives, bad := ignoreDirectivesOf(fset, f)
+		if skipped {
+			continue
+		}
+		directives, bad := ignoreDirectivesOf(tf.Fset, tf.AST)
 		for _, b := range bad {
-			t.Errorf("%s: malformed ignore directive", b)
+			t.Errorf("%s: %s", tf.Path, b)
 		}
 		for _, list := range directives {
 			for _, d := range list {
 				if !known[d.Rule] {
 					t.Errorf("%s:%d: unknown rule %q: name a rule in docs/kb/conformance/rules.md, or one of garnish's (%s)",
-						path, d.Line, d.Rule, strings.Join(garnishRules, ", "))
+						tf.Path, d.Line, d.Rule, strings.Join(garnishRules, ", "))
 				}
 				counts[d.Rule]++
 			}
@@ -150,33 +151,6 @@ func knownIgnoreRules(t *testing.T) map[string]bool {
 	}
 	for _, r := range garnishRules {
 		out[r] = true
-	}
-	return out
-}
-
-// goFilesInTree returns every .go file under root, skipping hidden
-// directories, testdata, vendor and node_modules.
-func goFilesInTree(t *testing.T, root string) []string {
-	t.Helper()
-	var out []string
-	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if d.IsDir() {
-			name := d.Name()
-			if path != root && (strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_") || name == "testdata" || name == "vendor" || name == "node_modules") {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		if strings.HasSuffix(path, ".go") {
-			out = append(out, path)
-		}
-		return nil
-	})
-	if err != nil {
-		t.Fatalf("walk %s: %v", root, err)
 	}
 	return out
 }

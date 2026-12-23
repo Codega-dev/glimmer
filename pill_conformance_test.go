@@ -2,10 +2,6 @@ package glimmer_test
 
 import (
 	"go/ast"
-	"go/parser"
-	"go/token"
-	"io/fs"
-	"path/filepath"
 	"sort"
 	"strings"
 	"testing"
@@ -22,11 +18,7 @@ func TestPillCandidateConformance(t *testing.T) {
 	if testing.Short() {
 		t.Skip("conformance test skipped under -short")
 	}
-	repoRoot, err := filepath.Abs(".")
-	if err != nil {
-		t.Fatalf("resolve repo root: %v", err)
-	}
-	found := pillCandidates(t, repoRoot, "inputs")
+	found := pillCandidates(t, "inputs")
 	for _, key := range found {
 		if _, ok := pillBacklog[key]; !ok {
 			t.Errorf("%s: Draw measures UI text and fills a rounded rect (pill candidate); compose it or add to pillBacklog with a reason", key)
@@ -55,37 +47,25 @@ var pillBacklog = map[string]string{
 
 // pillCandidates returns "inputs/<Type>" for exported widget types
 // whose Draw body references both a UI-text measure and a rounded fill.
-func pillCandidates(t *testing.T, repoRoot, pkgRel string) []string {
+func pillCandidates(t *testing.T, pkgRel string) []string {
 	t.Helper()
-	pkgDir := filepath.Join(repoRoot, filepath.FromSlash(pkgRel))
-	fset := token.NewFileSet()
-	pkgs, err := parser.ParseDir(fset, pkgDir, func(fi fs.FileInfo) bool {
-		return !strings.HasSuffix(fi.Name(), "_test.go")
-	}, 0)
-	if err != nil {
-		t.Fatalf("parse %s: %v", pkgDir, err)
-	}
 	// Collect Draw bodies per receiver base name.
 	drawBodies := map[string][]*ast.BlockStmt{}
-	for _, pkg := range pkgs {
-		if strings.HasSuffix(pkg.Name, "_test") {
-			continue
-		}
-		for _, f := range pkg.Files {
-			for _, d := range f.Decls {
-				fd, ok := d.(*ast.FuncDecl)
-				if !ok || fd.Recv == nil || len(fd.Recv.List) == 0 {
-					continue
-				}
-				if fd.Name.Name != "Draw" || fd.Body == nil {
-					continue
-				}
-				recv := pillBaseIdent(fd.Recv.List[0].Type)
-				if !ast.IsExported(recv) {
-					continue
-				}
-				drawBodies[recv] = append(drawBodies[recv], fd.Body)
+	for _, tf := range trackedPackageFiles(trackedGoFiles(t), pkgRel) {
+		f := tf.AST
+		for _, d := range f.Decls {
+			fd, ok := d.(*ast.FuncDecl)
+			if !ok || fd.Recv == nil || len(fd.Recv.List) == 0 {
+				continue
 			}
+			if fd.Name.Name != "Draw" || fd.Body == nil {
+				continue
+			}
+			recv := pillBaseIdent(fd.Recv.List[0].Type)
+			if !ast.IsExported(recv) {
+				continue
+			}
+			drawBodies[recv] = append(drawBodies[recv], fd.Body)
 		}
 	}
 	var out []string

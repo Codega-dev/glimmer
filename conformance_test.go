@@ -32,10 +32,7 @@ package glimmer_test
 
 import (
 	"go/ast"
-	"go/parser"
 	"go/token"
-	"io/fs"
-	"os"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -69,46 +66,35 @@ var conformanceSkipPaths = map[string]bool{
 // depth) holding non-test Go files, minus conformanceSkip, as slash paths
 // relative to the repo root. The gate covers the whole tree, so a new package
 // is under the invariant convention from its first commit.
-func conformancePackages(t *testing.T, repoRoot string) []string {
+func conformancePackages(t *testing.T) []string {
 	t.Helper()
+	seen := map[string]bool{}
 	var pkgs []string
-	root := repoRoot
-	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
+	for _, tf := range trackedGoFiles(t) {
+		if tf.IsTest {
+			continue
 		}
-		if !d.IsDir() {
-			return nil
-		}
-		if path != root && (conformanceSkip[d.Name()] || strings.HasPrefix(d.Name(), ".")) {
-			return filepath.SkipDir
-		}
-		if rel, err := filepath.Rel(repoRoot, path); err == nil && conformanceSkipPaths[filepath.ToSlash(rel)] {
-			return filepath.SkipDir
-		}
-		entries, err := os.ReadDir(path)
-		if err != nil {
-			return err
-		}
-		for _, e := range entries {
-			n := e.Name()
-			if !e.IsDir() && strings.HasSuffix(n, ".go") && !strings.HasSuffix(n, "_test.go") {
-				rel, err := filepath.Rel(repoRoot, path)
-				if err != nil {
-					return err
+		dir := dirOf(tf.Path)
+		skipped := false
+		if dir != "." {
+			for _, d := range append([]string{dir}, slashAncestors(dir)...) {
+				base := trackedBaseDir(d)
+				if conformanceSkip[base] || strings.HasPrefix(base, ".") || conformanceSkipPaths[d] {
+					skipped = true
+					break
 				}
-				pkgs = append(pkgs, filepath.ToSlash(rel))
-				break
 			}
 		}
-		return nil
-	})
-	if err != nil {
-		t.Fatalf("walk %s: %v", root, err)
+		if skipped || seen[dir] {
+			continue
+		}
+		seen[dir] = true
+		pkgs = append(pkgs, dir)
 	}
 	if len(pkgs) == 0 {
-		t.Fatalf("no packages found under %s", root)
+		t.Fatalf("no packages found under the repository root")
 	}
+	sort.Strings(pkgs)
 	return pkgs
 }
 
@@ -122,50 +108,54 @@ func TestDocConformance(t *testing.T) {
 	if err != nil {
 		t.Fatalf("resolve repo root: %v", err)
 	}
-	for _, pkgRel := range conformancePackages(t, repoRoot) {
+	all := trackedGoFiles(t)
+	for _, pkgRel := range conformancePackages(t) {
 		pkgRel := pkgRel
 		t.Run(pkgRel, func(t *testing.T) {
 			pkgDir := filepath.Join(repoRoot, filepath.FromSlash(pkgRel))
-			checkPackage(t, pkgRel, pkgDir)
+			checkPackage(t, pkgRel, pkgDir, all)
 		})
 	}
 }
 
-func checkPackage(t *testing.T, pkgRel, pkgDir string) {
+func checkPackage(t *testing.T, pkgRel, pkgDir string, all []trackedGoFile) {
 	t.Helper()
-	fset := token.NewFileSet()
-	pkgs, err := parser.ParseDir(fset, pkgDir, func(fi fs.FileInfo) bool {
-		return !strings.HasSuffix(fi.Name(), "_test.go")
-	}, parser.ParseComments)
-	if err != nil {
-		t.Fatalf("parse %s: %v", pkgDir, err)
+	byPkg := map[string][]trackedGoFile{}
+	for _, tf := range trackedPackageFiles(all, pkgRel) {
+		name := ""
+		if tf.AST.Name != nil {
+			name = tf.AST.Name.Name
+		}
+		byPkg[name] = append(byPkg[name], tf)
 	}
-	if len(pkgs) == 0 {
+	if len(byPkg) == 0 {
 		t.Fatalf("no Go packages found at %s", pkgDir)
 	}
-
-	for name, pkg := range pkgs {
-		if strings.HasSuffix(name, "_test") {
-			continue
-		}
-		checkPackageInvariant(t, pkg, pkgDir)
-		paths := make([]string, 0, len(pkg.Files))
-		for p := range pkg.Files {
-			paths = append(paths, p)
-		}
-		sort.Strings(paths)
-		for _, path := range paths {
-			file := pkg.Files[path]
-			checkFile(t, fset, pkgRel, file)
+	names := make([]string, 0, len(byPkg))
+	for name := range byPkg {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		pkgFiles := byPkg[name]
+		checkPackageInvariant(t, pkgFiles, pkgDir)
+		for _, tf := range pkgFiles {
+			checkFile(t, tf.Fset, pkgRel, tf.AST)
 		}
 	}
 }
 
-func checkPackageInvariant(t *testing.T, pkg *ast.Package, pkgDir string) {
+func checkPackageInvariant(t *testing.T, pkgFiles []trackedGoFile, pkgDir string) {
 	t.Helper()
 	docPath := filepath.Join(pkgDir, "doc.go")
-	docFile, ok := pkg.Files[docPath]
-	if !ok {
+	var docFile *ast.File
+	for _, tf := range pkgFiles {
+		if filepath.Base(tf.Path) == "doc.go" {
+			docFile = tf.AST
+			break
+		}
+	}
+	if docFile == nil {
 		t.Errorf("%s: missing doc.go (every package under conformance needs a package-level doc file)", pkgDir)
 		return
 	}

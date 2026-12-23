@@ -74,18 +74,11 @@ func TestIconNameConformance(t *testing.T) {
 	if testing.Short() {
 		t.Skip("conformance test skipped under -short")
 	}
-	repoRoot, err := filepath.Abs(".")
-	if err != nil {
-		t.Fatalf("resolve repo root: %v", err)
-	}
 	names := map[string]bool{}
 	for _, n := range material.Names() {
 		names[n] = true
 	}
-	hits, err := iconNameHits(names, repoRoot, iconSkipDirs)
-	if err != nil {
-		t.Fatalf("scan icon hits: %v", err)
-	}
+	hits := iconNameHitsTracked(names, trackedGoFiles(t), iconSkipDirs)
 	live := map[string]bool{}
 	for _, h := range hits {
 		key := iconKey(h)
@@ -261,6 +254,42 @@ func iconNameHits(names map[string]bool, root string, skipDirs []string) ([]icon
 	return out, nil
 }
 
+// iconNameHitsTracked applies the icon-name scan to the shared tracked tree:
+// every non-test file whose directory path or base name is not in skipDirs.
+func iconNameHitsTracked(names map[string]bool, files []trackedGoFile, skipDirs []string) []iconHit {
+	skip := map[string]bool{}
+	for _, d := range skipDirs {
+		skip[filepath.ToSlash(d)] = true
+	}
+	var out []iconHit
+	for _, tf := range files {
+		if tf.IsTest {
+			continue
+		}
+		skipped := false
+		for _, dir := range slashAncestors(tf.Path) {
+			if skip[dir] || skip[trackedBaseDir(dir)] {
+				skipped = true
+				break
+			}
+		}
+		if skipped {
+			continue
+		}
+		out = append(out, iconFileHitsAST(names, tf.Fset, tf.AST, tf.Path)...)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].path != out[j].path {
+			return out[i].path < out[j].path
+		}
+		if out[i].line != out[j].line {
+			return out[i].line < out[j].line
+		}
+		return out[i].name < out[j].name
+	})
+	return out
+}
+
 // iconFileHits parses one file and reports every icon name it holds that the
 // bundled set does not contain.
 func iconFileHits(names map[string]bool, path, relSlash string) ([]iconHit, error) {
@@ -269,6 +298,12 @@ func iconFileHits(names map[string]bool, path, relSlash string) ([]iconHit, erro
 	if err != nil {
 		return nil, err
 	}
+	return iconFileHitsAST(names, fset, f, relSlash), nil
+}
+
+// iconFileHitsAST reports every icon name f holds that the bundled set does
+// not contain, with relSlash as its slash-relative path.
+func iconFileHitsAST(names map[string]bool, fset *token.FileSet, f *ast.File, relSlash string) []iconHit {
 	var out []iconHit
 	add := func(line int, name, site string) {
 		if !names[name] {
@@ -365,7 +400,7 @@ func iconFileHits(names map[string]bool, path, relSlash string) ([]iconHit, erro
 		}
 		return true
 	})
-	return out, nil
+	return out
 }
 
 // iconFieldSite reports whether e is a selector naming an icon field, and

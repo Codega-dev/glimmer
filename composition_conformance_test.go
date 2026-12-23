@@ -7,7 +7,6 @@ import (
 	"go/parser"
 	"go/printer"
 	"go/token"
-	"io/fs"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -56,32 +55,21 @@ func TestCompositionConformance(t *testing.T) {
 	if testing.Short() {
 		t.Skip("conformance test skipped under -short")
 	}
-	repoRoot, err := filepath.Abs(".")
-	if err != nil {
-		t.Fatalf("resolve repo root: %v", err)
+	wanted := map[string]bool{}
+	for _, pkgRel := range compositionPackages {
+		wanted[pkgRel] = true
 	}
 	fset := token.NewFileSet()
 	files := map[string]*ast.File{}
-	for _, pkgRel := range compositionPackages {
-		pkgDir := filepath.Join(repoRoot, filepath.FromSlash(pkgRel))
-		pkgs, err := parser.ParseDir(fset, pkgDir, func(fi fs.FileInfo) bool {
-			return !strings.HasSuffix(fi.Name(), "_test.go")
-		}, 0)
-		if err != nil {
-			t.Fatalf("parse %s: %v", pkgDir, err)
+	for _, tf := range trackedGoFiles(t) {
+		if tf.IsTest || !wanted[dirOf(tf.Path)] {
+			continue
 		}
-		for _, pkg := range pkgs {
-			if strings.HasSuffix(pkg.Name, "_test") {
-				continue
-			}
-			for path, f := range pkg.Files {
-				rel, err := filepath.Rel(repoRoot, path)
-				if err != nil {
-					rel = filepath.Base(path)
-				}
-				files[filepath.ToSlash(rel)] = f
-			}
+		if tf.AST.Name != nil && strings.HasSuffix(tf.AST.Name.Name, "_test") {
+			continue
 		}
+		fset = tf.Fset
+		files[tf.Path] = tf.AST
 	}
 	sites := map[string]string{}
 	found := map[string]int{}
@@ -167,13 +155,10 @@ func TestTreeBindingsConformance(t *testing.T) {
 	if testing.Short() {
 		t.Skip("conformance test skipped under -short")
 	}
-	repoRoot, err := filepath.Abs(".")
-	if err != nil {
-		t.Fatalf("resolve repo root: %v", err)
-	}
+	all := trackedGoFiles(t)
 	found := map[string]bool{}
 	for _, pkgRel := range treeBindingsPackages {
-		for _, suffix := range unboundTrees(t, repoRoot, pkgRel) {
+		for _, suffix := range unboundTrees(t, all, pkgRel) {
 			key := pkgRel + "/" + suffix
 			found[key] = true
 			if _, ok := bindingsBacklog[key]; !ok {
@@ -197,37 +182,24 @@ var bindingsBacklog = map[string]string{}
 
 // unboundTrees returns the id suffixes of Tree vars declared in pkgDir's
 // .glimmer.go Build methods that no wire field SetSource call covers.
-func unboundTrees(t *testing.T, repoRoot, pkgRel string) []string {
+func unboundTrees(t *testing.T, all []trackedGoFile, pkgRel string) []string {
 	t.Helper()
-	pkgDir := filepath.Join(repoRoot, filepath.FromSlash(pkgRel))
-	fset := token.NewFileSet()
-	pkgs, err := parser.ParseDir(fset, pkgDir, func(fi fs.FileInfo) bool {
-		return !strings.HasSuffix(fi.Name(), "_test.go")
-	}, 0)
-	if err != nil {
-		t.Fatalf("parse %s: %v", pkgDir, err)
-	}
 	declared := map[string]bool{} // id suffix -> Tree declared in Build
 	fieldSuffix := map[string]string{}
 	var methods []*ast.FuncDecl
-	for _, pkg := range pkgs {
-		if strings.HasSuffix(pkg.Name, "_test") {
-			continue
-		}
-		for path, f := range pkg.Files {
-			isGlimmer := strings.HasSuffix(path, ".glimmer.go")
-			for _, d := range f.Decls {
-				fd, ok := d.(*ast.FuncDecl)
-				if !ok {
-					continue
-				}
-				if isGlimmer && fd.Recv != nil && fd.Name.Name == "Build" && fd.Body != nil {
-					collectDeclaredTrees(fd.Body, declared)
-					continue
-				}
-				if fd.Body != nil {
-					methods = append(methods, fd)
-				}
+	for _, tf := range trackedPackageFiles(all, pkgRel) {
+		isGlimmer := strings.HasSuffix(tf.Path, ".glimmer.go")
+		for _, d := range tf.AST.Decls {
+			fd, ok := d.(*ast.FuncDecl)
+			if !ok {
+				continue
+			}
+			if isGlimmer && fd.Recv != nil && fd.Name.Name == "Build" && fd.Body != nil {
+				collectDeclaredTrees(fd.Body, declared)
+				continue
+			}
+			if fd.Body != nil {
+				methods = append(methods, fd)
 			}
 		}
 	}
@@ -1047,59 +1019,51 @@ func TestGlimmerBuildReceiverAssignments(t *testing.T) {
 	if testing.Short() {
 		t.Skip("conformance test skipped under -short")
 	}
-	repoRoot, err := filepath.Abs(".")
-	if err != nil {
-		t.Fatalf("resolve repo root: %v", err)
-	}
+	all := trackedGoFiles(t)
 	for _, pkgRel := range receiverAssignPackages {
-		for _, msg := range receiverRootedAssignments(t, filepath.Join(repoRoot, filepath.FromSlash(pkgRel))) {
+		for _, msg := range receiverRootedAssignments(t, all, pkgRel) {
 			t.Errorf("%s/%s", pkgRel, msg)
 		}
 	}
 }
 
 // receiverRootedAssignments returns "<file>:<line>: <Type>.Build assigns to
-// <lhs>" for every Build assignment in dir's .glimmer.go files whose
+// <lhs>" for every Build assignment in pkgRel's .glimmer.go files whose
 // left-hand side is rooted at the receiver.
-func receiverRootedAssignments(t *testing.T, dir string) []string {
+func receiverRootedAssignments(t *testing.T, all []trackedGoFile, pkgRel string) []string {
 	t.Helper()
-	fset := token.NewFileSet()
-	pkgs, err := parser.ParseDir(fset, dir, func(fi fs.FileInfo) bool {
-		return strings.HasSuffix(fi.Name(), ".glimmer.go")
-	}, 0)
-	if err != nil {
-		t.Fatalf("parse %s: %v", dir, err)
-	}
 	var out []string
-	for _, pkg := range pkgs {
-		for path, f := range pkg.Files {
-			for _, d := range f.Decls {
-				fd, ok := d.(*ast.FuncDecl)
-				if !ok || fd.Recv == nil || fd.Name.Name != "Build" || fd.Body == nil {
-					continue
-				}
-				if len(fd.Recv.List) == 0 || len(fd.Recv.List[0].Names) == 0 {
-					continue
-				}
-				recv := fd.Recv.List[0].Names[0].Name
-				ast.Inspect(fd.Body, func(x ast.Node) bool {
-					switch s := x.(type) {
-					case *ast.AssignStmt:
-						for _, lhs := range s.Lhs {
-							if compLHSRoot(lhs) == recv {
-								pos := fset.Position(s.Pos())
-								out = append(out, fmt.Sprintf("%s:%d: %s.Build assigns to a field of the receiver; declare a local with a fixed id and resolve it in wire()", filepath.Base(path), pos.Line, compBaseIdent(fd.Recv.List[0].Type)))
-							}
-						}
-					case *ast.IncDecStmt:
-						if compLHSRoot(s.X) == recv {
-							pos := fset.Position(s.Pos())
-							out = append(out, fmt.Sprintf("%s:%d: %s.Build mutates a field of the receiver", filepath.Base(path), pos.Line, compBaseIdent(fd.Recv.List[0].Type)))
+	for _, tf := range trackedPackageFiles(all, pkgRel) {
+		if !strings.HasSuffix(tf.Path, ".glimmer.go") {
+			continue
+		}
+		f := tf.AST
+		for _, d := range f.Decls {
+			fd, ok := d.(*ast.FuncDecl)
+			if !ok || fd.Recv == nil || fd.Name.Name != "Build" || fd.Body == nil {
+				continue
+			}
+			if len(fd.Recv.List) == 0 || len(fd.Recv.List[0].Names) == 0 {
+				continue
+			}
+			recv := fd.Recv.List[0].Names[0].Name
+			ast.Inspect(fd.Body, func(x ast.Node) bool {
+				switch s := x.(type) {
+				case *ast.AssignStmt:
+					for _, lhs := range s.Lhs {
+						if compLHSRoot(lhs) == recv {
+							pos := tf.Fset.Position(s.Pos())
+							out = append(out, fmt.Sprintf("%s:%d: %s.Build assigns to a field of the receiver; declare a local with a fixed id and resolve it in wire()", filepath.Base(tf.Path), pos.Line, compBaseIdent(fd.Recv.List[0].Type)))
 						}
 					}
-					return true
-				})
-			}
+				case *ast.IncDecStmt:
+					if compLHSRoot(s.X) == recv {
+						pos := tf.Fset.Position(s.Pos())
+						out = append(out, fmt.Sprintf("%s:%d: %s.Build mutates a field of the receiver", filepath.Base(tf.Path), pos.Line, compBaseIdent(fd.Recv.List[0].Type)))
+					}
+				}
+				return true
+			})
 		}
 	}
 	sort.Strings(out)

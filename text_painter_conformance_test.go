@@ -5,8 +5,6 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"io/fs"
-	"path/filepath"
 	"sort"
 	"strings"
 	"testing"
@@ -47,32 +45,21 @@ func TestTextPaintersReportTheirText(t *testing.T) {
 	if testing.Short() {
 		t.Skip("conformance test skipped under -short")
 	}
-	repoRoot, err := filepath.Abs(".")
-	if err != nil {
-		t.Fatalf("resolve repo root: %v", err)
+	wanted := map[string]bool{}
+	for _, pkgRel := range textPainterPackages {
+		wanted[pkgRel] = true
 	}
 	fset := token.NewFileSet()
 	files := map[string]*ast.File{}
-	for _, pkgRel := range textPainterPackages {
-		pkgDir := filepath.Join(repoRoot, filepath.FromSlash(pkgRel))
-		pkgs, err := parser.ParseDir(fset, pkgDir, func(fi fs.FileInfo) bool {
-			return !strings.HasSuffix(fi.Name(), "_test.go")
-		}, 0)
-		if err != nil {
-			t.Fatalf("parse %s: %v", pkgDir, err)
+	for _, tf := range trackedGoFiles(t) {
+		if tf.IsTest || !wanted[dirOf(tf.Path)] {
+			continue
 		}
-		for _, pkg := range pkgs {
-			if strings.HasSuffix(pkg.Name, "_test") {
-				continue
-			}
-			for path, f := range pkg.Files {
-				rel, err := filepath.Rel(repoRoot, path)
-				if err != nil {
-					rel = filepath.Base(path)
-				}
-				files[filepath.ToSlash(rel)] = f
-			}
+		if tf.AST.Name != nil && strings.HasSuffix(tf.AST.Name.Name, "_test") {
+			continue
 		}
+		fset = tf.Fset
+		files[tf.Path] = tf.AST
 	}
 	sites := map[string]string{}
 	found := map[string]int{}

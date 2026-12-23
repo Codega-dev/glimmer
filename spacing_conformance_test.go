@@ -2,11 +2,7 @@ package glimmer_test
 
 import (
 	"go/ast"
-	"go/parser"
 	"go/token"
-	"io/fs"
-	"os"
-	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -45,42 +41,23 @@ var spacingPackages = []string{
 	"uml",
 }
 
-// spacingPkgFiles parses every non-test `.go` file (including `.glimmer.go`)
-// in pkgDir and returns the file set, the repo-relative slash-path keys in
-// sorted order, the parsed files, and the raw source lines per key (for the
-// `conformance:ignore` directive check).
-func spacingPkgFiles(t *testing.T, repoRoot, pkgRel string) (*token.FileSet, []string, map[string]*ast.File, map[string][]string) {
+// spacingPkgFiles returns the shared parsed non-test `.go` files (including
+// `.glimmer.go`) of pkgRel: the file set, the repo-relative slash-path keys
+// in sorted order, the parsed files, and the raw source lines per key (for
+// the `conformance:ignore` directive check).
+func spacingPkgFiles(t *testing.T, pkgRel string) (*token.FileSet, []string, map[string]*ast.File, map[string][]string) {
 	t.Helper()
-	pkgDir := filepath.Join(repoRoot, filepath.FromSlash(pkgRel))
 	fset := token.NewFileSet()
-	pkgs, err := parser.ParseDir(fset, pkgDir, func(fi fs.FileInfo) bool {
-		return !strings.HasSuffix(fi.Name(), "_test.go")
-	}, 0)
-	if err != nil {
-		t.Fatalf("parse %s: %v", pkgDir, err)
-	}
 	files := map[string]*ast.File{}
-	for _, pkg := range pkgs {
-		if strings.HasSuffix(pkg.Name, "_test") {
-			continue
-		}
-		for path, f := range pkg.Files {
-			rel, err := filepath.Rel(repoRoot, path)
-			if err != nil {
-				t.Fatalf("relativize %s: %v", path, err)
-			}
-			files[filepath.ToSlash(rel)] = f
-		}
+	lines := map[string][]string{}
+	for _, tf := range trackedPackageFiles(trackedGoFiles(t), pkgRel) {
+		fset = tf.Fset
+		files[tf.Path] = tf.AST
+		lines[tf.Path] = strings.Split(string(tf.Src), "\n")
 	}
 	keys := make([]string, 0, len(files))
-	lines := map[string][]string{}
 	for k := range files {
 		keys = append(keys, k)
-		raw, err := os.ReadFile(filepath.Join(repoRoot, filepath.FromSlash(k)))
-		if err != nil {
-			t.Fatalf("read %s: %v", k, err)
-		}
-		lines[k] = strings.Split(string(raw), "\n")
 	}
 	sort.Strings(keys)
 	return fset, keys, files, lines
@@ -172,9 +149,9 @@ func insetRoleName(u float64) string {
 // of an assignment to a Padding/*Padding field. Each finding names the role
 // to resolve through instead. Results dedupe by call position: a Box that is
 // itself the right side of a Padding assignment reports once.
-func spacingRoleFindings(t *testing.T, repoRoot, pkgRel string) []spacingRoleFinding {
+func spacingRoleFindings(t *testing.T, pkgRel string) []spacingRoleFinding {
 	t.Helper()
-	fset, keys, files, _ := spacingPkgFiles(t, repoRoot, pkgRel)
+	fset, keys, files, _ := spacingPkgFiles(t, pkgRel)
 	seen := map[token.Pos]bool{}
 	var out []spacingRoleFinding
 	add := func(key string, call *ast.CallExpr, advice string) {
@@ -352,14 +329,10 @@ func TestNamedSpacingRoles(t *testing.T) {
 	if testing.Short() {
 		t.Skip("conformance test skipped under -short")
 	}
-	repoRoot, err := filepath.Abs(".")
-	if err != nil {
-		t.Fatalf("resolve repo root: %v", err)
-	}
 	found := map[string]int{}
 	byFile := map[string][]string{}
 	for _, pkgRel := range spacingPackages {
-		for _, f := range spacingRoleFindings(t, repoRoot, pkgRel) {
+		for _, f := range spacingRoleFindings(t, pkgRel) {
 			found[f.file]++
 			byFile[f.file] = append(byFile[f.file], f.advice)
 		}
@@ -501,9 +474,9 @@ func compositeBaseIsExported(cl *ast.CompositeLit) bool {
 // line (or the line above) carries the custom-spacing ignore directive. The
 // single-name declaration forms only: multi-name specs pair names to values
 // positionally and stay out of the check.
-func spacingConstFindings(t *testing.T, repoRoot, pkgRel string) []spacingConstFinding {
+func spacingConstFindings(t *testing.T, pkgRel string) []spacingConstFinding {
 	t.Helper()
-	fset, keys, files, lines := spacingPkgFiles(t, repoRoot, pkgRel)
+	fset, keys, files, lines := spacingPkgFiles(t, pkgRel)
 	var out []spacingConstFinding
 	report := func(key string, pos token.Pos, kind, name string, v int64) {
 		if hasSpacingIgnore(lines[key], fset.Position(pos).Line) {
@@ -609,12 +582,8 @@ func TestSpacingConstantsAreThemed(t *testing.T) {
 	if testing.Short() {
 		t.Skip("conformance test skipped under -short")
 	}
-	repoRoot, err := filepath.Abs(".")
-	if err != nil {
-		t.Fatalf("resolve repo root: %v", err)
-	}
 	for _, pkgRel := range spacingPackages {
-		for _, f := range spacingConstFindings(t, repoRoot, pkgRel) {
+		for _, f := range spacingConstFindings(t, pkgRel) {
 			t.Errorf("%s", f.reason)
 		}
 	}

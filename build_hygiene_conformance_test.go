@@ -4,8 +4,6 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"io/fs"
-	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -62,13 +60,10 @@ func TestBuildNoRuntimeStateWrites(t *testing.T) {
 	if testing.Short() {
 		t.Skip("conformance test skipped under -short")
 	}
-	repoRoot, err := filepath.Abs(".")
-	if err != nil {
-		t.Fatalf("resolve repo root: %v", err)
-	}
+	all := trackedGoFiles(t)
 	found := map[string]bool{}
 	for _, pkgRel := range hygienePackages {
-		for _, f := range buildStateFindings(t, repoRoot, pkgRel) {
+		for _, f := range buildStateFindings(t, all, pkgRel) {
 			found[f.key] = true
 			if _, ok := stateWriteBacklog[f.key]; !ok {
 				t.Errorf("%s: %s", f.key, f.reason)
@@ -106,13 +101,10 @@ func TestBuildLayoutGapsAreTokens(t *testing.T) {
 	if testing.Short() {
 		t.Skip("conformance test skipped under -short")
 	}
-	repoRoot, err := filepath.Abs(".")
-	if err != nil {
-		t.Fatalf("resolve repo root: %v", err)
-	}
+	all := trackedGoFiles(t)
 	found := map[string]bool{}
 	for _, pkgRel := range hygienePackages {
-		for _, f := range buildLayoutGapFindings(t, repoRoot, pkgRel) {
+		for _, f := range buildLayoutGapFindings(t, all, pkgRel) {
 			found[f.key] = true
 			if _, ok := layoutGapBacklog[f.key]; !ok {
 				t.Errorf("%s: %s", f.key, f.reason)
@@ -146,21 +138,18 @@ func TestBuildDialogConventions(t *testing.T) {
 	if testing.Short() {
 		t.Skip("conformance test skipped under -short")
 	}
-	repoRoot, err := filepath.Abs(".")
-	if err != nil {
-		t.Fatalf("resolve repo root: %v", err)
-	}
+	all := trackedGoFiles(t)
 	foundID := map[string]bool{}
 	foundRow := map[string]bool{}
 	for _, pkgRel := range hygienePackages {
-		dialogs := hygieneDialogTypes(t, repoRoot, pkgRel)
-		for _, f := range buildDialogIDFindings(t, repoRoot, pkgRel, dialogs) {
+		dialogs := hygieneDialogTypes(t, all, pkgRel)
+		for _, f := range buildDialogIDFindings(t, all, pkgRel, dialogs) {
 			foundID[f.key] = true
 			if _, ok := dialogIDBacklog[f.key]; !ok {
 				t.Errorf("%s: %s", f.key, f.reason)
 			}
 		}
-		for _, f := range buildActionRowFindings(t, repoRoot, pkgRel, dialogs) {
+		for _, f := range buildActionRowFindings(t, all, pkgRel, dialogs) {
 			foundRow[f.key] = true
 			if _, ok := actionRowBacklog[f.key]; !ok {
 				t.Errorf("%s: %s", f.key, f.reason)
@@ -197,31 +186,16 @@ type hygieneFinding struct {
 	reason string
 }
 
-// hygieneGlimmerFiles parses pkgDir and returns its `.glimmer.go` files with
-// their repo-relative slash-path keys, sorted for stable output.
-func hygieneGlimmerFiles(t *testing.T, repoRoot, pkgRel string) (*token.FileSet, []string, map[string]*ast.File) {
+// hygieneGlimmerFiles returns pkgRel's tracked `.glimmer.go` files with their
+// repo-relative slash-path keys, sorted for stable output.
+func hygieneGlimmerFiles(t *testing.T, all []trackedGoFile, pkgRel string) (*token.FileSet, []string, map[string]*ast.File) {
 	t.Helper()
-	pkgDir := filepath.Join(repoRoot, filepath.FromSlash(pkgRel))
 	fset := token.NewFileSet()
-	pkgs, err := parser.ParseDir(fset, pkgDir, func(fi fs.FileInfo) bool {
-		return !strings.HasSuffix(fi.Name(), "_test.go")
-	}, 0)
-	if err != nil {
-		t.Fatalf("parse %s: %v", pkgDir, err)
-	}
 	files := map[string]*ast.File{}
-	for _, pkg := range pkgs {
-		if strings.HasSuffix(pkg.Name, "_test") {
-			continue
-		}
-		for path, f := range pkg.Files {
-			if strings.HasSuffix(path, ".glimmer.go") {
-				rel, err := filepath.Rel(repoRoot, path)
-				if err != nil {
-					t.Fatalf("relativize %s: %v", path, err)
-				}
-				files[filepath.ToSlash(rel)] = f
-			}
+	for _, tf := range trackedPackageFiles(all, pkgRel) {
+		if strings.HasSuffix(tf.Path, ".glimmer.go") {
+			fset = tf.Fset
+			files[tf.Path] = tf.AST
 		}
 	}
 	keys := make([]string, 0, len(files))
@@ -259,9 +233,9 @@ func hygieneBuildBodies(f *ast.File) []struct {
 }
 
 // buildStateFindings implements TestBuildNoRuntimeStateWrites.
-func buildStateFindings(t *testing.T, repoRoot, pkgRel string) []hygieneFinding {
+func buildStateFindings(t *testing.T, all []trackedGoFile, pkgRel string) []hygieneFinding {
 	t.Helper()
-	fset, keys, files := hygieneGlimmerFiles(t, repoRoot, pkgRel)
+	fset, keys, files := hygieneGlimmerFiles(t, all, pkgRel)
 	var out []hygieneFinding
 	for _, key := range keys {
 		f := files[key]
@@ -325,9 +299,9 @@ func buildStateFindings(t *testing.T, repoRoot, pkgRel string) []hygieneFinding 
 // custom-spacing gate would flag anywhere else. The 0 ("no gap") and 1
 // (hairline sentinel) literals are allowed, matching garnish's
 // custom-spacing rule.
-func buildLayoutGapFindings(t *testing.T, repoRoot, pkgRel string) []hygieneFinding {
+func buildLayoutGapFindings(t *testing.T, all []trackedGoFile, pkgRel string) []hygieneFinding {
 	t.Helper()
-	fset, keys, files := hygieneGlimmerFiles(t, repoRoot, pkgRel)
+	fset, keys, files := hygieneGlimmerFiles(t, all, pkgRel)
 	var out []hygieneFinding
 	for _, key := range keys {
 		f := files[key]
@@ -448,46 +422,34 @@ func TestBuildLayoutGapSentinels(t *testing.T) {
 
 // hygieneDialogTypes returns the names of exported structs in pkgDir (outside
 // `.glimmer.go` files) that embed a type whose base name is Dialog.
-func hygieneDialogTypes(t *testing.T, repoRoot, pkgRel string) map[string]bool {
+func hygieneDialogTypes(t *testing.T, all []trackedGoFile, pkgRel string) map[string]bool {
 	t.Helper()
-	pkgDir := filepath.Join(repoRoot, filepath.FromSlash(pkgRel))
-	fset := token.NewFileSet()
-	pkgs, err := parser.ParseDir(fset, pkgDir, func(fi fs.FileInfo) bool {
-		return !strings.HasSuffix(fi.Name(), "_test.go")
-	}, 0)
-	if err != nil {
-		t.Fatalf("parse %s: %v", pkgDir, err)
-	}
 	out := map[string]bool{}
-	for _, pkg := range pkgs {
-		if strings.HasSuffix(pkg.Name, "_test") {
+	for _, tf := range trackedPackageFiles(all, pkgRel) {
+		if strings.HasSuffix(tf.Path, ".glimmer.go") {
 			continue
 		}
-		for path, f := range pkg.Files {
-			if strings.HasSuffix(path, ".glimmer.go") {
+		f := tf.AST
+		for _, d := range f.Decls {
+			gd, ok := d.(*ast.GenDecl)
+			if !ok {
 				continue
 			}
-			for _, d := range f.Decls {
-				gd, ok := d.(*ast.GenDecl)
+			for _, s := range gd.Specs {
+				ts, ok := s.(*ast.TypeSpec)
+				if !ok || !ast.IsExported(ts.Name.Name) {
+					continue
+				}
+				st, ok := ts.Type.(*ast.StructType)
 				if !ok {
 					continue
 				}
-				for _, s := range gd.Specs {
-					ts, ok := s.(*ast.TypeSpec)
-					if !ok || !ast.IsExported(ts.Name.Name) {
+				for _, fl := range st.Fields.List {
+					if len(fl.Names) != 0 {
 						continue
 					}
-					st, ok := ts.Type.(*ast.StructType)
-					if !ok {
-						continue
-					}
-					for _, fl := range st.Fields.List {
-						if len(fl.Names) != 0 {
-							continue
-						}
-						if compBaseIdent(fl.Type) == "Dialog" {
-							out[ts.Name.Name] = true
-						}
+					if compBaseIdent(fl.Type) == "Dialog" {
+						out[ts.Name.Name] = true
 					}
 				}
 			}
@@ -499,9 +461,9 @@ func hygieneDialogTypes(t *testing.T, repoRoot, pkgRel string) map[string]bool {
 // buildDialogIDFindings flags constructor id arguments given as bare string
 // literals inside dialog Build() methods; multi-instance dialogs must derive
 // every child id from the receiver's ID().
-func buildDialogIDFindings(t *testing.T, repoRoot, pkgRel string, dialogs map[string]bool) []hygieneFinding {
+func buildDialogIDFindings(t *testing.T, all []trackedGoFile, pkgRel string, dialogs map[string]bool) []hygieneFinding {
 	t.Helper()
-	fset, keys, files := hygieneGlimmerFiles(t, repoRoot, pkgRel)
+	fset, keys, files := hygieneGlimmerFiles(t, all, pkgRel)
 	var out []hygieneFinding
 	for _, key := range keys {
 		f := files[key]
@@ -538,9 +500,9 @@ func buildDialogIDFindings(t *testing.T, repoRoot, pkgRel string, dialogs map[st
 
 // buildActionRowFindings flags a parent whose AddChild order is
 // button, spacer, button (spacer-between); the convention is spacer-first.
-func buildActionRowFindings(t *testing.T, repoRoot, pkgRel string, dialogs map[string]bool) []hygieneFinding {
+func buildActionRowFindings(t *testing.T, all []trackedGoFile, pkgRel string, dialogs map[string]bool) []hygieneFinding {
 	t.Helper()
-	fset, keys, files := hygieneGlimmerFiles(t, repoRoot, pkgRel)
+	fset, keys, files := hygieneGlimmerFiles(t, all, pkgRel)
 	var out []hygieneFinding
 	for _, key := range keys {
 		f := files[key]
