@@ -130,10 +130,44 @@ func (d *ImageDialog) SetAltText(s string) { d.alt.SetText(s) }
 func (d *ImageDialog) SetFileName(s string) { d.name.SetText(s) }
 
 // SetLocation writes the location field's value: the address prefix the file
-// name is joined onto. A value no offered folder carries selects none, the
-// combo's own rule for an off-list value: the field reads back empty until
-// fillFolders offers the prefix.
-func (d *ImageDialog) SetLocation(s string) { d.folder.SetValue(s) }
+// name is joined onto. The combo has no AddOption, so the setter offers the
+// prefix itself when no option carries it (labelled with the prefix, as
+// fillFolders labels the image's own off-list folder) and then selects it: the
+// setter always has an effect a designer can see, so it never leaves the field
+// showing nothing while reading the prefix back.
+func (d *ImageDialog) SetLocation(s string) {
+	if d.folder.IsVisible() && s != "" && !d.offersLocation(s) {
+		pairs := append([]inputs.ComboOption(nil), d.folderOptionPairs()...)
+		pairs = append([]inputs.ComboOption{{Value: s, Label: s}}, pairs...)
+		d.folder.SetOptionPairs(pairs)
+	}
+	d.folder.SetValue(s)
+}
+
+// Location offers the prefix as an option's value: true when one of the combo's
+// option values is s.
+func (d *ImageDialog) offersLocation(s string) bool {
+	for _, v := range d.folder.OptionValues() {
+		if v == s {
+			return true
+		}
+	}
+	return false
+}
+
+// folderOptionPairs returns the location field's options as (value, label)
+// pairs, so SetLocation can add one without dropping what fillFolders offered.
+func (d *ImageDialog) folderOptionPairs() []inputs.ComboOption {
+	labels, values := d.folder.Options(), d.folder.OptionValues()
+	if len(values) != len(labels) {
+		values = labels
+	}
+	pairs := make([]inputs.ComboOption, len(labels))
+	for i := range labels {
+		pairs[i] = inputs.ComboOption{Value: values[i], Label: labels[i]}
+	}
+	return pairs
+}
 
 // SetWidthPx writes the width field from a pixel count: 0 clears it, so an
 // unset width leaves the image's title alone rather than writing width=0.

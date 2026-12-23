@@ -23,7 +23,7 @@ and a designer's edit agree (catalog-save-access):
 | `Title` | string | The dialog's title. `NewImageDialog` seeds it `"Image"`. |
 | `AltText` | string | The alt text field's value, applied to the image's alt attr on Apply. `OpenImageDialog` seeds it from the image's own alt. |
 | `FileName` | string | The file name field's value, joined onto the location to form the image's new address. Hidden when the address carries a scheme. |
-| `Location` | string | The address prefix the file name is joined onto — an `ImageFolder`'s `Prefix`. A prefix no offered folder carries reads back empty: `fillFolders` offers only the host's folders plus the image's own. Hidden when the address carries a scheme or the editor has no `ImageDialogHost`. |
+| `Location` | string | The address prefix the file name is joined onto — an `ImageFolder`'s `Prefix`. A prefix no offered folder carries is offered as an option and selected by `SetLocation`, so it reads back. Hidden when the address carries a scheme or the editor has no `ImageDialogHost`. |
 | `WidthPx` | int | The width field's value, written to the image's size title on Apply. `0` clears it; a title that is hover text disables the field instead of being overwritten. |
 
 Setters: `SetAltText(string)`, `SetFileName(string)`, `SetLocation(string)`

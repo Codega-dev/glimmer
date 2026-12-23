@@ -65,7 +65,7 @@ func init() {
 			},
 			catalog.FieldSpec{
 				Name: "Location", Label: "Location", Type: catalog.FieldString, Default: "",
-				Doc: "The address prefix the file name is joined onto — an ImageFolder's Prefix. A prefix no offered folder carries reads back empty: fillFolders offers only the host's folders plus the image's own. Hidden when the address carries a scheme or the editor has no ImageDialogHost.",
+				Doc: "The address prefix the file name is joined onto — an ImageFolder's Prefix. SetLocation offers a prefix no offered folder carries and selects it, so the value reads back. Hidden when the address carries a scheme or the editor has no ImageDialogHost.",
 				Get: func(w core.Widget) any { return w.(*ImageDialog).Location() },
 				Set: func(w core.Widget, v any) { w.(*ImageDialog).SetLocation(v.(string)) },
 			},

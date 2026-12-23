@@ -66,14 +66,13 @@ func TestImageDialogCatalog(t *testing.T) {
 			set:   func(spec catalog.FieldSpec) { spec.Set(inst, "photo.png") },
 			value: "photo.png",
 		},
-		// A bare NewImageDialog has no options: fillFolders offers only the
-		// host's folders, so an off-list prefix commits as -1 and Value()
-		// reads "", the combo's own rule (inputs.ComboBox.Value). The round
-		// trip holds for an offered value; the setter still commits it.
+		// SetLocation offers a prefix the combo doesn't carry yet (the
+		// ComboBox has no AddOption), so an off-list prefix reads back rather
+		// than selecting nothing — no dead control.
 		{
 			name:  "Location",
 			set:   func(spec catalog.FieldSpec) { spec.Set(inst, "images/") },
-			value: "",
+			value: "images/",
 		},
 		{
 			name:  "WidthPx",
