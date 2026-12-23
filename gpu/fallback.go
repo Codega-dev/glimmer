@@ -17,6 +17,11 @@ import (
 // face. The places are the ones the CPU and PDF backends compute.
 
 // mixedLine is a line split between a face and the fallback font.
+//
+// **invariant:** a mixedLine is never changed after layout returns. Cached
+// lines are shared between every Advance, caret computation and draw of the
+// same string and face, so drawLine and faceCaretOffsets only read it: the
+// runs, their cells and glyphs, the byteX map and the advance are all final.
 type mixedLine struct {
 	runs    []mixedRun
 	byteX   map[int]float64 // the byte a cluster starts at → its pen position
@@ -42,13 +47,20 @@ type mixedCell struct {
 }
 
 // layout splits s between e and the fallback font, or returns nil when e draws
-// all of it.
+// all of it. The split is memoised per face (see linecache.go): a line that
+// needs the fallback font is laid out once and shared, so every Advance, caret
+// computation and frame of drawing it reuses the runs, cells and byteX map
+// instead of rebuilding them.
 //
 // **Requires:** s is one line (canvas.SingleLine).
 func (e *ebitenFace) layout(s string) *mixedLine {
 	base, ok := e.f.Source.UnsafeInternal().(*font.Face)
 	if !ok || base == nil {
 		return nil
+	}
+	key := lineKey{face: e.f, weight: e.weight, italic: e.italic, oblique: e.oblique, text: s}
+	if line, ok := lookupMixedLine(key); ok {
+		return line
 	}
 	split := canvas.SplitFallback(base.Font, s)
 	if split == nil {
@@ -75,6 +87,7 @@ func (e *ebitenFace) layout(s string) *mixedLine {
 		}
 		line.runs = append(line.runs, run)
 	}
+	storeMixedLine(key, line)
 	return line
 }
 
