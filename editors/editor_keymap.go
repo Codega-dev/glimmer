@@ -231,8 +231,12 @@ func (e *Editor) backspaceAtCaret() bool {
 	} else {
 		p := e.Selection.Focus
 		if p.Offset > 0 {
+			anchor := Position{NodeID: p.NodeID, Offset: p.Offset - 1}
+			if leaf := FindNode(e.Doc, p.NodeID); leaf != nil {
+				anchor.Offset = prevGraphemeOffset(leaf, p.Offset)
+			}
 			e.DeleteRange(Range{
-				Anchor: Position{NodeID: p.NodeID, Offset: p.Offset - 1},
+				Anchor: anchor,
 				Focus:  p,
 			})
 		} else if prev, ok := inlineLeafNeighbor(e.Doc, p, false); ok && e.editable {
@@ -251,7 +255,7 @@ func (e *Editor) backspaceAtCaret() bool {
 			} else {
 				n := prev.RuneCount()
 				e.DeleteRange(Range{
-					Anchor: Position{NodeID: prev.NodeID(), Offset: n - 1},
+					Anchor: Position{NodeID: prev.NodeID(), Offset: prevGraphemeOffset(prev, n)},
 					Focus:  Position{NodeID: prev.NodeID(), Offset: n},
 				})
 				e.endUndoGroup()
@@ -281,7 +285,7 @@ func (e *Editor) deleteForwardAtCaret() bool {
 		if leaf != nil && p.Offset < leaf.RuneCount() {
 			e.DeleteRange(Range{
 				Anchor: p,
-				Focus:  Position{NodeID: p.NodeID, Offset: p.Offset + 1},
+				Focus:  Position{NodeID: p.NodeID, Offset: nextGraphemeOffset(leaf, p.Offset)},
 			})
 		} else if leaf != nil && p.Offset == leaf.RuneCount() {
 			// Forward Delete at end of leaf: if a next block exists
@@ -305,7 +309,7 @@ func (e *Editor) deleteForwardAtCaret() bool {
 				} else {
 					e.DeleteRange(Range{
 						Anchor: Position{NodeID: next.NodeID(), Offset: 0},
-						Focus:  Position{NodeID: next.NodeID(), Offset: 1},
+						Focus:  Position{NodeID: next.NodeID(), Offset: nextGraphemeOffset(next, 0)},
 					})
 					e.endUndoGroup()
 				}
