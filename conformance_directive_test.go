@@ -8,13 +8,13 @@ import (
 )
 
 // errIgnoreSyntax reports an ignore directive that does not follow
-// `// conformance:ignore <rule-name> -- <reason>`.
+// `conformance:ignore <rule-name> -- <reason>`.
 var errIgnoreSyntax = errors.New("ignore directive must read: conformance:ignore <rule-name> -- <reason>")
 
 // conformanceIgnorePrefix starts every ignore directive comment.
 const conformanceIgnorePrefix = "conformance:ignore"
 
-// ignoreDirective is one parsed `// conformance:ignore <rule-name> -- <reason>`
+// ignoreDirective is one parsed `conformance:ignore <rule-name> -- <reason>`
 // comment.
 type ignoreDirective struct {
 	// Rule is the rule name the directive suppresses.
@@ -29,11 +29,21 @@ type ignoreDirective struct {
 
 // parseIgnoreDirective parses one comment line. It reports ok=false when the
 // text is not an ignore directive at all, and err non-nil when it is one but
-// does not follow the syntax `// conformance:ignore <rule-name> -- <reason>`.
+// does not follow the syntax `conformance:ignore <rule-name> -- <reason>`.
 func parseIgnoreDirective(text string) (d ignoreDirective, ok bool, err error) {
-	body := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(text), "//"))
-	rest, ok := strings.CutPrefix(body, conformanceIgnorePrefix)
-	if !ok || (rest != "" && !strings.HasPrefix(rest, " ") && !strings.HasPrefix(rest, "\t")) {
+	// The directive may trail code on its line, so parse from the comment.
+	idx := strings.Index(text, "// "+conformanceIgnorePrefix)
+	if idx < 0 {
+		idx = strings.Index(text, "//"+conformanceIgnorePrefix)
+	}
+	if idx < 0 {
+		return ignoreDirective{}, false, nil
+	}
+	rest := text[idx:]
+	rest = strings.TrimPrefix(rest, "//")
+	rest = strings.TrimLeft(rest, " \t")
+	rest = strings.TrimPrefix(rest, conformanceIgnorePrefix)
+	if rest != "" && !strings.HasPrefix(rest, " ") && !strings.HasPrefix(rest, "\t") {
 		return ignoreDirective{}, false, nil
 	}
 	d.Text = text

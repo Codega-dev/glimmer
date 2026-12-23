@@ -42,6 +42,8 @@ The framework's scan engine — the package that walks the tree, parses each fil
 | `init order does not depend on file names` | Blocking | `glimmer/...` | `.:TestInitOrderIndependentOfFileNames` | listed | [rules.md](rules.md#init-order-does-not-depend-on-file-names) |
 | `every package states an invariant` | Blocking | `glimmer/...` | `.:TestPackageInvariantsDeclared` | listed | [rules.md](rules.md#every-package-states-an-invariant) |
 | `widget gates cover every widget package` | Blocking | `glimmer/...` | `.:TestWidgetGateScopeCoversEveryWidgetPackage` | empty | [rules.md](rules.md#widget-gates-cover-every-widget-package) |
+| `backlogs are exact` | Blocking | `glimmer/...` | `.:TestEveryBacklogIsExact` | listed | [rules.md](rules.md#backlogs-are-exact) |
+| `ignore directives name a rule and a reason` | Blocking | `glimmer/...` | `.:TestIgnoreDirectivesHaveReasonAndBudget` | empty | [rules.md](rules.md#ignore-directives-name-a-rule-and-a-reason) |
 
 ## No raw colours in widgets
 
@@ -149,6 +151,81 @@ type, or if an exclusion carries no reason. The clock, painted-text,
 tree-bindings and build-receiver gates keep their own fixed package lists and
 do not widen with `compositionPackages`. `TestWidgetGateScopeFixtures` parses
 in-memory widget sources and exercises the scope check.
+
+## Backlogs are exact
+
+Rule: `backlogs are exact`. Gate: `TestEveryBacklogIsExact` in
+`backlog_conformance_test.go`.
+
+A backlog is a list that only shrinks, and it is exact in both directions: a
+finding not in the backlog fails the gate, a backlog entry with no matching
+finding fails as stale, and where the backlog records a count, a count above
+or below the listed number fails. All gates share one comparison,
+`compareBacklog` in `backlog_conformance_test.go`, which returns the
+unlisted findings, the counts over and under the listed ones, and the stale
+entries; `TestCompareBacklog` unit-tests it.
+
+Every backlog is registered in the `backlogs` slice with a ceiling constant
+next to it, and `TestEveryBacklogIsExact` fails when a backlog is larger than
+its ceiling (`fix the finding instead of adding an entry`) and reports when it
+is smaller (`lower the ceiling`). `TestBacklogVarsAreRegistered` fails any
+backlog-shaped variable in the root test files that is not registered, so a
+new backlog cannot escape its ceiling. The current sizes:
+
+| Backlog | Size (the ceiling) |
+|---|---|
+| `stateWriteBacklog` | 0 |
+| `layoutGapBacklog` | 0 |
+| `dialogIDBacklog` | 0 |
+| `actionRowBacklog` | 1 |
+| `pillBacklog` | 2 |
+| `bindingsBacklog` | 0 |
+| `compositionBacklog` | 41 |
+| `callbackFieldBacklog` | 15 |
+| `iconSeamBacklog` | 0 |
+| `variantBacklog` | 1 |
+| `initOrderBacklog` | 1 |
+| `catalogIconBacklog` | 0 |
+| `rawColourBacklog` | 1 |
+| `textPainterBacklog` | 13 |
+| `typeBacklog` | 0 |
+| `glyphBacklog` | 1 |
+| `iconBacklog` | 0 |
+| `namedSpacingBacklog` | 14 |
+| `packageInvariantBacklog` | 11 |
+| `catalogSaveAccessBacklog` | 22 |
+
+Two backlogs keep their own ceiling constant, `compositionBacklogCeiling` and
+`textPainterBacklogCeiling`, with their own ceiling tests.
+
+## Ignore directives name a rule and a reason
+
+Rule: `ignore directives name a rule and a reason`. Gate:
+`TestIgnoreDirectivesHaveReasonAndBudget` in `ignore_conformance_test.go`.
+
+The one deliberate-exception mark is
+
+    // conformance:ignore <rule-name> -- <reason>
+
+The rule name is the first word after `conformance:ignore` and must be a rule
+in this index, or one of garnish's rules (`custom-spacing`, `magic-geometry`)
+which garnish's own conformance scan matches by name in glimmer's widget
+packages. The reason after `--` must be non-empty. The directive applies to
+the line it is on, or to the declaration it immediately precedes (the line
+above), and it suppresses only the rule it names. Every gate parses it with
+one function, `parseIgnoreDirective` in `backlog_conformance_test.go`; a
+directive without a rule name, without a reason or without the `--` does not
+suppress anything and the type gate reports it as an `ignore-directive`
+finding.
+
+Each rule's directive budget is recorded beside it in `ignoreBudget` and only
+goes down: a count above the budget fails (fix the finding), and a count below
+reports that the budget should be lowered. The current budgets:
+
+| Rule | Directives (the budget) |
+|---|---|
+| `custom-spacing` | 30 |
+| `magic-geometry` | 2 |
 
 ## Adding a rule
 

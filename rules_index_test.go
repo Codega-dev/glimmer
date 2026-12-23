@@ -283,6 +283,22 @@ var gateRules = []gateRule{
 		Page:     "rules.md#widget-gates-cover-every-widget-package",
 		Backlog:  func() int { return 0 },
 	},
+	{
+		Name:     "backlogs are exact",
+		Severity: "Blocking",
+		Scope:    []string{"glimmer/..."},
+		Tests:    []string{"TestEveryBacklogIsExact", "TestBacklogVarsAreRegistered", "TestCompareBacklog", "TestRulesPageShowsBacklogSizesAndBudgets"},
+		Page:     "rules.md#backlogs-are-exact",
+		Backlog:  func() int { return len(backlogs) },
+	},
+	{
+		Name:     "ignore directives name a rule and a reason",
+		Severity: "Blocking",
+		Scope:    []string{"glimmer/..."},
+		Tests:    []string{"TestIgnoreDirectivesHaveReasonAndBudget", "TestIgnoreDirectiveParsing", "TestIgnoreBudgetFailsAboveAndBelow"},
+		Page:     "rules.md#ignore-directives-name-a-rule-and-a-reason",
+		Backlog:  func() int { return 0 },
+	},
 }
 
 func TestGateRulesIndex(t *testing.T) {

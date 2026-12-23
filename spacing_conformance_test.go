@@ -48,7 +48,7 @@ var spacingPackages = []string{
 // spacingPkgFiles parses every non-test `.go` file (including `.glimmer.go`)
 // in pkgDir and returns the file set, the repo-relative slash-path keys in
 // sorted order, the parsed files, and the raw source lines per key (for the
-// `// conformance:ignore` directive check).
+// `conformance:ignore` directive check).
 func spacingPkgFiles(t *testing.T, repoRoot, pkgRel string) (*token.FileSet, []string, map[string]*ast.File, map[string][]string) {
 	t.Helper()
 	pkgDir := filepath.Join(repoRoot, filepath.FromSlash(pkgRel))
@@ -487,21 +487,19 @@ func intLitValue(e ast.Expr) (int64, bool) {
 }
 
 // hasSpacingIgnore reports whether the finding at 1-based line carries a
-// `// conformance:ignore custom-spacing -- <reason>` directive on its own line
+// `conformance:ignore custom-spacing -- <reason>` directive on its own line
 // or the line above — the deliberate-exception mark for values that must not
 // scale with the theme. It is the shared directive parser, so a directive
 // without a rule name or a reason does not suppress anything.
 func hasSpacingIgnore(lines []string, line int) bool {
-	for _, l := range []int{line, line - 1} {
-		if l < 1 || l > len(lines) {
-			continue
-		}
-		d, ok, err := parseIgnoreDirective(lines[l-1])
-		if ok && err == nil && d.Rule == "custom-spacing" {
-			return true
+	directives := map[int][]ignoreDirective{}
+	for i, text := range lines {
+		d, ok, err := parseIgnoreDirective(text)
+		if ok && err == nil {
+			directives[i+1] = append(directives[i+1], d)
 		}
 	}
-	return false
+	return ignoresOnLine(directives, "custom-spacing", line)
 }
 
 // compositeBaseIsExported reports whether a composite literal constructs an
@@ -625,7 +623,7 @@ func spacingConstFindings(t *testing.T, repoRoot, pkgRel string) []spacingConstF
 // variable, `:=` local and keyed struct field in the widget packages to
 // resolve through the Space grid — a role name or a ...Units multiple
 // passed to Space — unless the line marks it deliberately fixed with
-// `// conformance:ignore custom-spacing <reason>` (hairline and divider
+// `conformance:ignore custom-spacing <reason>` (hairline and divider
 // offsets, hit slop, drag thresholds, world-unit routing geometry, glyph
 // sizes and other values that must not scale with the theme). No backlog:
 // a finding is fixed or marked, never listed.

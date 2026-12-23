@@ -666,6 +666,27 @@ When a check raises false alarms, make it more exact: judge what the built
 widget carries, and compare with what the file declares. Then fix what the
 sharper check finds. Never delete or relax a check.
 
+### Backlogs and ignore directives
+
+Rules: `backlogs are exact`, `ignore directives name a rule and a reason`.
+
+A backlog is a shrink-only list of known findings, and it is exact in both
+directions: an unlisted finding, a count above or below the listed one, and an
+entry whose finding is gone all fail the gate. Every backlog is registered in
+the `backlogs` slice in `backlog_conformance_test.go` with a ceiling constant
+next to it, and `TestEveryBacklogIsExact` fails when one grows past its
+ceiling and asks you to lower the ceiling when one shrinks. See
+[rules.md](conformance/rules.md#backlogs-are-exact).
+
+The one deliberate-exception mark is
+`// conformance:ignore <rule-name> -- <reason>`: the rule name must be a rule
+in the index (or one of garnish's rules, `custom-spacing` and
+`magic-geometry`), the reason must be non-empty, and the directive reaches the
+line it is on or the declaration it precedes. `TestIgnoreDirectivesHaveReasonAndBudget`
+fails a malformed directive and a per-rule count above its budget in
+`ignoreBudget`. See
+[rules.md](conformance/rules.md#ignore-directives-name-a-rule-and-a-reason).
+
 ## The clipped-content gate
 
 `scenes/all` `TestNoSceneClipsContent` (runs under `-short`) places every

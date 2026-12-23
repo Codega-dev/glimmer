@@ -27,22 +27,13 @@ var ignoreBudget = map[string]int{
 }
 
 // TestIgnoreDirectivesHaveReasonAndBudget requires every `conformance:ignore`
-// directive in the tree to read `// conformance:ignore <rule-name> -- <reason>`
+// directive in the tree to read `conformance:ignore <rule-name> -- <reason>`
 // with a known rule name and a non-empty reason, and the count per rule to be
 // at most its budget in ignoreBudget.
 func TestIgnoreDirectivesHaveReasonAndBudget(t *testing.T) {
 	known := knownIgnoreRules(t)
 	fset := token.NewFileSet()
 	counts := map[string]int{}
-	paths, err := filepath.Glob("*_test.go")
-	if err != nil {
-		t.Fatalf("glob root test files: %v", err)
-	}
-	for _, path := range paths {
-		if _, err := parser.ParseFile(fset, path, nil, parser.ParseComments|parser.SkipObjectResolution); err != nil {
-			t.Fatalf("parse %s: %v", path, err)
-		}
-	}
 	goFiles := goFilesInTree(t, ".")
 	sort.Strings(goFiles)
 	for _, path := range goFiles {
@@ -65,16 +56,8 @@ func TestIgnoreDirectivesHaveReasonAndBudget(t *testing.T) {
 		}
 	}
 	for rule, n := range counts {
-		budget, ok := ignoreBudget[rule]
-		if !ok {
-			t.Errorf("rule %q has %d directives and no budget: add a budget to ignoreBudget equal to today's count", rule, n)
-			continue
-		}
-		if n > budget {
-			t.Errorf("rule %q has %d directives, budget is %d: fix the finding instead of adding a directive", rule, n, budget)
-		}
-		if n < budget {
-			t.Errorf("rule %q has %d directives, budget is %d: lower the budget to %d", rule, n, budget, n)
+		if problems := checkIgnoreBudgets(map[string]int{rule: n}, ignoreBudget); len(problems) > 0 {
+			t.Errorf("%s", problems[0])
 		}
 	}
 	for rule, budget := range ignoreBudget {
@@ -147,7 +130,7 @@ func checkIgnoreBudgets(counts, budget map[string]int) []string {
 		b, ok := budget[rule]
 		switch {
 		case !ok:
-			problems = append(problems, rule+": no budget")
+			problems = append(problems, rule+": no budget: add a budget equal to today's count")
 		case n > b:
 			problems = append(problems, rule+": "+strconv.Itoa(n)+" directives, budget is "+strconv.Itoa(b))
 		case n < b:

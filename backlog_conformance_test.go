@@ -5,8 +5,10 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -26,6 +28,11 @@ type backlogEntry struct {
 // backlog to, with its ceiling. TestEveryBacklogIsExact reads it, and a source
 // check fails any backlog-shaped variable in the root test files that is not
 // registered here.
+//
+// The ceiling constants live next to their backlogs: compositionBacklog and
+// textPainterBacklog keep their own (TestCompositionBacklogCeiling,
+// TestTextPainterBacklogCeiling), and every other backlog's ceiling is its
+// field below.
 var backlogs = []backlogEntry{
 	{Name: "stateWriteBacklog", Size: func() int { return len(stateWriteBacklog) }, Ceiling: 0},
 	{Name: "layoutGapBacklog", Size: func() int { return len(layoutGapBacklog) }, Ceiling: 0},
@@ -33,14 +40,14 @@ var backlogs = []backlogEntry{
 	{Name: "actionRowBacklog", Size: func() int { return len(actionRowBacklog) }, Ceiling: 1},
 	{Name: "pillBacklog", Size: func() int { return len(pillBacklog) }, Ceiling: 2},
 	{Name: "bindingsBacklog", Size: func() int { return len(bindingsBacklog) }, Ceiling: 0},
-	{Name: "compositionBacklog", Size: func() int { return len(compositionBacklog) }, Ceiling: 41},
+	{Name: "compositionBacklog", Size: func() int { return len(compositionBacklog) }, Ceiling: compositionBacklogCeiling},
 	{Name: "callbackFieldBacklog", Size: func() int { return len(callbackFieldBacklog) }, Ceiling: 15},
 	{Name: "iconSeamBacklog", Size: func() int { return len(iconSeamBacklog) }, Ceiling: 0},
 	{Name: "variantBacklog", Size: func() int { return len(variantBacklog) }, Ceiling: 1},
 	{Name: "initOrderBacklog", Size: func() int { return len(initOrderBacklog) }, Ceiling: 1},
 	{Name: "catalogIconBacklog", Size: func() int { return len(catalogIconBacklog) }, Ceiling: 0},
 	{Name: "rawColourBacklog", Size: func() int { return len(rawColourBacklog) }, Ceiling: 1},
-	{Name: "textPainterBacklog", Size: func() int { return len(textPainterBacklog) }, Ceiling: 13},
+	{Name: "textPainterBacklog", Size: func() int { return len(textPainterBacklog) }, Ceiling: textPainterBacklogCeiling},
 	{Name: "typeBacklog", Size: func() int { return len(typeBacklog) }, Ceiling: 0},
 	{Name: "glyphBacklog", Size: func() int { return len(glyphBacklog) }, Ceiling: 1},
 	{Name: "iconBacklog", Size: func() int { return len(iconBacklog) }, Ceiling: 0},
@@ -220,4 +227,28 @@ func isMapOrSlice(e ast.Expr) bool {
 		return typ.Name == "any"
 	}
 	return false
+}
+
+// TestRulesPageShowsBacklogSizesAndBudgets keeps docs/kb/conformance/rules.md
+// in step with the code: the backlog table lists every registered backlog with
+// its ceiling, and the directive table lists every budgeted rule with its
+// budget.
+func TestRulesPageShowsBacklogSizesAndBudgets(t *testing.T) {
+	data, err := os.ReadFile("docs/kb/conformance/rules.md")
+	if err != nil {
+		t.Fatalf("reading docs/kb/conformance/rules.md: %v", err)
+	}
+	doc := string(data)
+	for _, b := range backlogs {
+		want := "| `" + b.Name + "` | " + strconv.Itoa(b.Ceiling) + " |"
+		if !strings.Contains(doc, want) {
+			t.Errorf("rules.md is missing the backlog row %q", want)
+		}
+	}
+	for rule, budget := range ignoreBudget {
+		want := "| `" + rule + "` | " + strconv.Itoa(budget) + " |"
+		if !strings.Contains(doc, want) {
+			t.Errorf("rules.md is missing the directive budget row %q", want)
+		}
+	}
 }

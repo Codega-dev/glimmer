@@ -40,7 +40,7 @@ import (
 // 1.25 × the Body em (docs/kb/text-units.md), which reaches render's scaled
 // API by design; the editor chrome around it is UI text and reads roles.
 //
-// A line carrying `// conformance:ignore <rule-name> -- <reason>` (on the
+// A line carrying `conformance:ignore <rule-name> -- <reason>` (on the
 // same line or the line above) is skipped for that rule. Findings whose "path:rule"
 // key is in typeBacklog pass; a backlog entry with no finding fails as stale.
 func TestUITextReadsARole(t *testing.T) {
