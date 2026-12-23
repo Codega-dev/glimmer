@@ -55,7 +55,7 @@ func TestDropdownRowsClearScrollbar(t *testing.T) {
 	// The tight gap between the rows' right edge (r.X+192) and the bar
 	// (r.X+196) stays clear: nothing paints into it.
 	for y := r.Y; y < r.Y+r.H; y++ {
-		for x := r.X + r.W - gutter; x < r.X + r.W - dropdownScrollbarW(); x++ {
+		for x := r.X + r.W - gutter; x < r.X+r.W-dropdownScrollbarW(); x++ {
 			if got := img.RGBAAt(x, y); got != gutterBackdrop {
 				t.Fatalf("gap pixel (%d,%d) = %v, want backdrop: content reaches into the gutter", x, y, got)
 			}
