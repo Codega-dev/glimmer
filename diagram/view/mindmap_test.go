@@ -482,8 +482,21 @@ func TestMindmap_ThousandNodes(t *testing.T) {
 	start := time.Now()
 	f := newMindFigure("t", d, "")
 	built := time.Since(start)
-	img, sz := mindShot(f, 900)
-	if len(f.nodes) < 1000 || !anyInk(img) || sz.W > 900 {
+	// Laid out at 900 to show it fits, but painted in a narrow room: what is
+	// drawn is the whole picture at a smaller zoom, and a thousand-node picture
+	// is 22520 px tall, so painting it at full width costs more than the test is
+	// worth. -short paints it narrower still.
+	maxW := 240
+	if testing.Short() {
+		maxW = 60
+	}
+	sz := f.Measure(render.Constraints{MaxW: 900})
+	if sz.W > 900 {
+		t.Errorf("a thousand nodes measure %+v at 900", sz)
+	}
+	f.Layout(render.Rect{W: sz.W, H: sz.H})
+	img, _ := mindShot(f, maxW)
+	if len(f.nodes) < 1000 || !anyInk(img) {
 		t.Errorf("%d nodes, %+v", len(f.nodes), sz)
 	}
 	if built > 3*time.Second {
