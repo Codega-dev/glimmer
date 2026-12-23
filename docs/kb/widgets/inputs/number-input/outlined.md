@@ -46,6 +46,14 @@ Widget overview: [index.md](index.md).
 
 **Expect:** No editing, value selectable, faint outline; distinct from Enabled.
 
+## grouping-true
+
+![grouping-true](outlined.assets/grouping-true.png)
+
+**Config:** Outlined variant with Grouping = true.
+
+**Expect:** Shows thousands separators in the displayed text.
+
 ## variant-filled
 
 ![variant-filled](outlined.assets/variant-filled.png)

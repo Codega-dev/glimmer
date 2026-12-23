@@ -2,11 +2,7 @@ package glimmer_test
 
 import (
 	"go/ast"
-	"go/parser"
 	"go/token"
-	"io/fs"
-	"os"
-	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -16,8 +12,8 @@ import (
 // This file locks the spacing-scale migration in: role-named Space multiples
 // for layout gaps and container insets, and themed (or deliberately-fixed)
 // spacing constants. Both gates are deterministic AST scans in the style of
-// the Build hygiene gates (same package), full tier: they skip under -short
-// and run in the full `go test ./...` pass.
+// the Build hygiene gates (same package) over the shared parsed tree, so they
+// run under `-short` and in the full `go test ./...` pass alike.
 //
 // The vocabulary comes from the owner-approved scale in theme/theme.go:
 // GapUnitTight (1), GapUnitDefault (2), GapUnitLoose (3) name gap jobs;
@@ -45,42 +41,23 @@ var spacingPackages = []string{
 	"uml",
 }
 
-// spacingPkgFiles parses every non-test `.go` file (including `.glimmer.go`)
-// in pkgDir and returns the file set, the repo-relative slash-path keys in
-// sorted order, the parsed files, and the raw source lines per key (for the
-// `// conformance:ignore` directive check).
-func spacingPkgFiles(t *testing.T, repoRoot, pkgRel string) (*token.FileSet, []string, map[string]*ast.File, map[string][]string) {
+// spacingPkgFiles returns the shared parsed non-test `.go` files (including
+// `.glimmer.go`) of pkgRel: the file set, the repo-relative slash-path keys
+// in sorted order, the parsed files, and the raw source lines per key (for
+// the `conformance:ignore` directive check).
+func spacingPkgFiles(t *testing.T, pkgRel string) (*token.FileSet, []string, map[string]*ast.File, map[string][]string) {
 	t.Helper()
-	pkgDir := filepath.Join(repoRoot, filepath.FromSlash(pkgRel))
 	fset := token.NewFileSet()
-	pkgs, err := parser.ParseDir(fset, pkgDir, func(fi fs.FileInfo) bool {
-		return !strings.HasSuffix(fi.Name(), "_test.go")
-	}, 0)
-	if err != nil {
-		t.Fatalf("parse %s: %v", pkgDir, err)
-	}
 	files := map[string]*ast.File{}
-	for _, pkg := range pkgs {
-		if strings.HasSuffix(pkg.Name, "_test") {
-			continue
-		}
-		for path, f := range pkg.Files {
-			rel, err := filepath.Rel(repoRoot, path)
-			if err != nil {
-				t.Fatalf("relativize %s: %v", path, err)
-			}
-			files[filepath.ToSlash(rel)] = f
-		}
+	lines := map[string][]string{}
+	for _, tf := range trackedPackageFiles(trackedGoFiles(t), pkgRel) {
+		fset = tf.Fset
+		files[tf.Path] = tf.AST
+		lines[tf.Path] = strings.Split(string(tf.Src), "\n")
 	}
 	keys := make([]string, 0, len(files))
-	lines := map[string][]string{}
 	for k := range files {
 		keys = append(keys, k)
-		raw, err := os.ReadFile(filepath.Join(repoRoot, filepath.FromSlash(k)))
-		if err != nil {
-			t.Fatalf("read %s: %v", k, err)
-		}
-		lines[k] = strings.Split(string(raw), "\n")
 	}
 	sort.Strings(keys)
 	return fset, keys, files, lines
@@ -172,9 +149,9 @@ func insetRoleName(u float64) string {
 // of an assignment to a Padding/*Padding field. Each finding names the role
 // to resolve through instead. Results dedupe by call position: a Box that is
 // itself the right side of a Padding assignment reports once.
-func spacingRoleFindings(t *testing.T, repoRoot, pkgRel string) []spacingRoleFinding {
+func spacingRoleFindings(t *testing.T, pkgRel string) []spacingRoleFinding {
 	t.Helper()
-	fset, keys, files, _ := spacingPkgFiles(t, repoRoot, pkgRel)
+	fset, keys, files, _ := spacingPkgFiles(t, pkgRel)
 	seen := map[token.Pos]bool{}
 	var out []spacingRoleFinding
 	add := func(key string, call *ast.CallExpr, advice string) {
@@ -344,61 +321,28 @@ var namedSpacingBacklog = map[string]int{
 	"uml/card.go":                  5,
 }
 
-// compareSpacingBacklog diffs the backlog's expected per-file counts against
-// the observed ones. Missing lists observed files with no entry (new debt),
-// over lists files whose count rose past the entry, and stale lists entries
-// higher than the findings — including entries whose file is now clean. All
-// three are sorted for stable output. Pure: unit-tested with synthetic
-// inputs by TestNamedSpacingBacklogCompare.
-func compareSpacingBacklog(backlog, found map[string]int) (missing, over, stale []string) {
-	for f, n := range found {
-		if n <= 0 {
-			continue
-		}
-		entry, ok := backlog[f]
-		if !ok {
-			missing = append(missing, f)
-		} else if n > entry {
-			over = append(over, f)
-		}
-	}
-	for f, entry := range backlog {
-		if found[f] < entry {
-			stale = append(stale, f)
-		}
-	}
-	sort.Strings(missing)
-	sort.Strings(over)
-	sort.Strings(stale)
-	return missing, over, stale
-}
-
 // TestNamedSpacingRoles requires layout gaps and container insets written as
 // Space(<literal>) to name the gap or inset role for their units instead.
 // Backlogged per-file counts only shrink: a new file, a risen count, or a
 // stale entry fails the gate; converting a file's sites drops its entry.
 func TestNamedSpacingRoles(t *testing.T) {
-	if testing.Short() {
-		t.Skip("conformance test skipped under -short")
-	}
-	repoRoot, err := filepath.Abs(".")
-	if err != nil {
-		t.Fatalf("resolve repo root: %v", err)
-	}
 	found := map[string]int{}
 	byFile := map[string][]string{}
 	for _, pkgRel := range spacingPackages {
-		for _, f := range spacingRoleFindings(t, repoRoot, pkgRel) {
+		for _, f := range spacingRoleFindings(t, pkgRel) {
 			found[f.file]++
 			byFile[f.file] = append(byFile[f.file], f.advice)
 		}
 	}
-	missing, over, stale := compareSpacingBacklog(namedSpacingBacklog, found)
+	missing, over, under, stale := compareBacklog(found, namedSpacingBacklog)
 	for _, f := range missing {
 		t.Errorf("spacing roles: %s has %d finding(s) with no backlog entry — convert to role names or add a backlog entry:\n  %s", f, found[f], strings.Join(byFile[f], "\n  "))
 	}
 	for _, f := range over {
 		t.Errorf("spacing roles: %s rose to %d findings (entry %d) — convert the new sites or raise the entry:\n  %s", f, found[f], namedSpacingBacklog[f], strings.Join(byFile[f], "\n  "))
+	}
+	for _, f := range under {
+		t.Errorf("spacing roles: %s dropped below its backlog entry (%s): lower the entry\n  %s", f, f, strings.Join(byFile[f], "\n  "))
 	}
 	for _, f := range stale {
 		t.Errorf("stale namedSpacingBacklog entry %q (entry %d, now %d findings): lower it or drop it", f, namedSpacingBacklog[f], found[f])
@@ -406,36 +350,40 @@ func TestNamedSpacingRoles(t *testing.T) {
 }
 
 // TestNamedSpacingBacklogCompare unit-tests the backlog comparison over
-// synthetic inputs: an exact match passes silent, a file without an entry
-// reports missing, a risen count reports over, and a high entry or a clean
-// file reports stale.
+// synthetic inputs through the shared compareBacklog: an exact match passes
+// silent, a file without an entry reports unlisted, a risen count reports
+// over, a dropped count reports under, and a high entry or a clean file
+// reports stale.
 func TestNamedSpacingBacklogCompare(t *testing.T) {
 	t.Run("exact match passes", func(t *testing.T) {
 		backlog := map[string]int{"a.go": 2, "b.go": 1}
 		found := map[string]int{"a.go": 2, "b.go": 1}
-		missing, over, stale := compareSpacingBacklog(backlog, found)
-		if len(missing) != 0 || len(over) != 0 || len(stale) != 0 {
-			t.Errorf("exact match reported missing=%v over=%v stale=%v, want all empty", missing, over, stale)
+		unlisted, over, under, stale := compareBacklog(found, backlog)
+		if len(unlisted)+len(over)+len(under)+len(stale) != 0 {
+			t.Errorf("exact match reported unlisted=%v over=%v under=%v stale=%v, want all empty", unlisted, over, under, stale)
 		}
 	})
-	t.Run("missing over stale", func(t *testing.T) {
-		backlog := map[string]int{"exact.go": 2, "over.go": 1, "stale.go": 3, "gone.go": 1}
-		found := map[string]int{"exact.go": 2, "over.go": 4, "stale.go": 1, "new.go": 2}
-		missing, over, stale := compareSpacingBacklog(backlog, found)
-		if len(missing) != 1 || missing[0] != "new.go" {
-			t.Errorf("missing=%v, want [new.go]", missing)
+	t.Run("unlisted over under stale", func(t *testing.T) {
+		backlog := map[string]int{"exact.go": 2, "over.go": 1, "under.go": 3, "stale.go": 3, "gone.go": 1}
+		found := map[string]int{"exact.go": 2, "over.go": 4, "under.go": 1, "stale.go": 1, "new.go": 2}
+		unlisted, over, under, stale := compareBacklog(found, backlog)
+		if len(unlisted) != 1 || unlisted[0] != "new.go" {
+			t.Errorf("unlisted=%v, want [new.go]", unlisted)
 		}
-		if len(over) != 1 || over[0] != "over.go" {
-			t.Errorf("over=%v, want [over.go]", over)
+		if len(over) != 1 || !strings.HasPrefix(over[0], "over.go: ") {
+			t.Errorf("over=%v, want [over.go: ...]", over)
 		}
-		if len(stale) != 2 || stale[0] != "gone.go" || stale[1] != "stale.go" {
-			t.Errorf("stale=%v, want [gone.go stale.go]", stale)
+		if len(under) != 2 || !strings.HasPrefix(under[0], "stale.go: ") || !strings.HasPrefix(under[1], "under.go: ") {
+			t.Errorf("under=%v, want [stale.go: ... under.go: ...]", under)
+		}
+		if len(stale) != 1 || stale[0] != "gone.go" {
+			t.Errorf("stale=%v, want [gone.go]", stale)
 		}
 	})
 	t.Run("zero findings are clean", func(t *testing.T) {
-		missing, over, stale := compareSpacingBacklog(map[string]int{}, map[string]int{"a.go": 0})
-		if len(missing) != 0 || len(over) != 0 || len(stale) != 0 {
-			t.Errorf("zero findings reported missing=%v over=%v stale=%v, want all empty", missing, over, stale)
+		unlisted, over, under, stale := compareBacklog(map[string]int{"a.go": 0}, map[string]int{})
+		if len(unlisted)+len(over)+len(under)+len(stale) != 0 {
+			t.Errorf("zero findings reported unlisted=%v over=%v under=%v stale=%v, want all empty", unlisted, over, under, stale)
 		}
 	})
 }
@@ -487,18 +435,19 @@ func intLitValue(e ast.Expr) (int64, bool) {
 }
 
 // hasSpacingIgnore reports whether the finding at 1-based line carries a
-// `// conformance:ignore custom-spacing <reason>` directive on its own line
+// `conformance:ignore custom-spacing -- <reason>` directive on its own line
 // or the line above — the deliberate-exception mark for values that must not
-// scale with the theme.
+// scale with the theme. It is the shared directive parser, so a directive
+// without a rule name or a reason does not suppress anything.
 func hasSpacingIgnore(lines []string, line int) bool {
-	for _, l := range []int{line, line - 1} {
-		if l >= 1 && l <= len(lines) {
-			if strings.Contains(lines[l-1], "conformance:ignore") && strings.Contains(lines[l-1], "custom-spacing") {
-				return true
-			}
+	directives := map[int][]ignoreDirective{}
+	for i, text := range lines {
+		d, ok, err := parseIgnoreDirective(text)
+		if ok && err == nil {
+			directives[i+1] = append(directives[i+1], d)
 		}
 	}
-	return false
+	return ignoresOnLine(directives, "custom-spacing", line)
 }
 
 // compositeBaseIsExported reports whether a composite literal constructs an
@@ -522,9 +471,9 @@ func compositeBaseIsExported(cl *ast.CompositeLit) bool {
 // line (or the line above) carries the custom-spacing ignore directive. The
 // single-name declaration forms only: multi-name specs pair names to values
 // positionally and stay out of the check.
-func spacingConstFindings(t *testing.T, repoRoot, pkgRel string) []spacingConstFinding {
+func spacingConstFindings(t *testing.T, pkgRel string) []spacingConstFinding {
 	t.Helper()
-	fset, keys, files, lines := spacingPkgFiles(t, repoRoot, pkgRel)
+	fset, keys, files, lines := spacingPkgFiles(t, pkgRel)
 	var out []spacingConstFinding
 	report := func(key string, pos token.Pos, kind, name string, v int64) {
 		if hasSpacingIgnore(lines[key], fset.Position(pos).Line) {
@@ -622,20 +571,13 @@ func spacingConstFindings(t *testing.T, repoRoot, pkgRel string) []spacingConstF
 // variable, `:=` local and keyed struct field in the widget packages to
 // resolve through the Space grid — a role name or a ...Units multiple
 // passed to Space — unless the line marks it deliberately fixed with
-// `// conformance:ignore custom-spacing <reason>` (hairline and divider
+// `conformance:ignore custom-spacing <reason>` (hairline and divider
 // offsets, hit slop, drag thresholds, world-unit routing geometry, glyph
 // sizes and other values that must not scale with the theme). No backlog:
 // a finding is fixed or marked, never listed.
 func TestSpacingConstantsAreThemed(t *testing.T) {
-	if testing.Short() {
-		t.Skip("conformance test skipped under -short")
-	}
-	repoRoot, err := filepath.Abs(".")
-	if err != nil {
-		t.Fatalf("resolve repo root: %v", err)
-	}
 	for _, pkgRel := range spacingPackages {
-		for _, f := range spacingConstFindings(t, repoRoot, pkgRel) {
+		for _, f := range spacingConstFindings(t, pkgRel) {
 			t.Errorf("%s", f.reason)
 		}
 	}

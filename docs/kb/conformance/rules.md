@@ -4,8 +4,6 @@ Each rule is a gate test in the repository root plus its helper tests: the fixtu
 
 The columns are: Scope is the Go package pattern from the workspace root; Check is `<dir>:<Function>`, the gate test, where `.` is the repository root; Backlog is `listed` when the gate's shrink-only backlog maps hold any entry, `empty` otherwise, never a count; and Page is the section of testing-and-conformance.md that explains the gate. Every glimmer rule is Blocking: each gate fails with `t.Errorf`.
 
-The framework's scan engine — the package that walks the tree, parses each file once and hands it to rules — is documented in [engine.md](engine.md); no rule runs through it yet.
-
 ## Rule index
 
 | Rule | Severity | Scope | Check | Backlog | Page |
@@ -28,6 +26,8 @@ The framework's scan engine — the package that walks the tree, parses each fil
 | `icon-name-resolves` | Blocking | `glimmer/...` | `.:TestIconNameConformance` | empty | [testing-and-conformance.md](../testing-and-conformance.md#icon-gates) |
 | `catalog-icon-resolves` | Blocking | `glimmer/...` | `.:TestCatalogIconValuesResolve` | empty | [testing-and-conformance.md](../testing-and-conformance.md#icon-gates) |
 | `icon-seam` | Blocking | `glimmer/...` | `.:TestIconsResolveThroughTheSeam` | empty | [testing-and-conformance.md](../testing-and-conformance.md#icon-gates) |
+| `generated icon names are current` | Blocking | `glimmer/...` | `.:TestMaterialIconNamesAreCurrent` | empty | [testing-and-conformance.md](../testing-and-conformance.md#icon-gates) |
+| `doc screenshots match the catalog` | Blocking | `glimmer` | `.:TestDocScreenshotsMatchCatalog` | empty | [testing-and-conformance.md](../testing-and-conformance.md#doc-screenshot-drift-check) |
 | `gpu-texture-owner` | Blocking | `glimmer/...` | `.:TestGPUTextureConformance` | empty | [testing-and-conformance.md](../testing-and-conformance.md#gpu-texture-gate) |
 | `text-reads-role` | Blocking | `glimmer/...` | `.:TestUITextReadsARole` | empty | [testing-and-conformance.md](../testing-and-conformance.md#text-role-gate) |
 | `widget-reads-clock` | Blocking | `glimmer/...` | `.:TestWidgetCodeReadsTheClock` | empty | [testing-and-conformance.md](../testing-and-conformance.md#clock-gate) |
@@ -42,6 +42,8 @@ The framework's scan engine — the package that walks the tree, parses each fil
 | `init order does not depend on file names` | Blocking | `glimmer/...` | `.:TestInitOrderIndependentOfFileNames` | listed | [rules.md](rules.md#init-order-does-not-depend-on-file-names) |
 | `every package states an invariant` | Blocking | `glimmer/...` | `.:TestPackageInvariantsDeclared` | listed | [rules.md](rules.md#every-package-states-an-invariant) |
 | `widget gates cover every widget package` | Blocking | `glimmer/...` | `.:TestWidgetGateScopeCoversEveryWidgetPackage` | empty | [rules.md](rules.md#widget-gates-cover-every-widget-package) |
+| `backlogs are exact` | Blocking | `glimmer/...` | `.:TestEveryBacklogIsExact` | listed | [rules.md](rules.md#backlogs-are-exact) |
+| `ignore directives name a rule and a reason` | Blocking | `glimmer/...` | `.:TestIgnoreDirectivesHaveReasonAndBudget` | empty | [rules.md](rules.md#ignore-directives-name-a-rule-and-a-reason) |
 
 ## No raw colours in widgets
 
@@ -149,6 +151,110 @@ type, or if an exclusion carries no reason. The clock, painted-text,
 tree-bindings and build-receiver gates keep their own fixed package lists and
 do not widen with `compositionPackages`. `TestWidgetGateScopeFixtures` parses
 in-memory widget sources and exercises the scope check.
+
+## Backlogs are exact
+
+Rule: `backlogs are exact`. Gate: `TestEveryBacklogIsExact` in
+`backlog_conformance_test.go`.
+
+A backlog is a list that only shrinks, and it is exact in both directions: a
+finding not in the backlog fails the gate, a backlog entry with no matching
+finding fails as stale, and where the backlog records a count, a count above
+or below the listed number fails. All gates share one comparison,
+`compareBacklog` in `backlog_conformance_test.go`, which returns the
+unlisted findings, the counts over and under the listed ones, and the stale
+entries; `TestCompareBacklog` unit-tests it.
+
+Every backlog is registered in the `backlogs` slice with a ceiling constant
+next to it, and `TestEveryBacklogIsExact` fails when a backlog is larger than
+its ceiling (`fix the finding instead of adding an entry`) and reports when it
+is smaller (`lower the ceiling`). `TestBacklogVarsAreRegistered` fails any
+backlog-shaped variable in the root test files that is not registered, so a
+new backlog cannot escape its ceiling. The current sizes:
+
+| Backlog | Size (the ceiling) |
+|---|---|
+| `stateWriteBacklog` | 0 |
+| `layoutGapBacklog` | 0 |
+| `dialogIDBacklog` | 0 |
+| `actionRowBacklog` | 1 |
+| `pillBacklog` | 2 |
+| `bindingsBacklog` | 0 |
+| `compositionBacklog` | 41 |
+| `callbackFieldBacklog` | 15 |
+| `iconSeamBacklog` | 0 |
+| `variantBacklog` | 1 |
+| `initOrderBacklog` | 1 |
+| `catalogIconBacklog` | 0 |
+| `rawColourBacklog` | 1 |
+| `textPainterBacklog` | 13 |
+| `typeBacklog` | 0 |
+| `glyphBacklog` | 1 |
+| `iconBacklog` | 0 |
+| `namedSpacingBacklog` | 14 |
+| `packageInvariantBacklog` | 11 |
+| `catalogSaveAccessBacklog` | 22 |
+
+Two backlogs keep their own ceiling constant, `compositionBacklogCeiling` and
+`textPainterBacklogCeiling`, with their own ceiling tests.
+
+## Ignore directives name a rule and a reason
+
+Rule: `ignore directives name a rule and a reason`. Gate:
+`TestIgnoreDirectivesHaveReasonAndBudget` in `ignore_conformance_test.go`.
+
+The one deliberate-exception mark is
+
+    // conformance:ignore <rule-name> -- <reason>
+
+The rule name is the first word after `conformance:ignore` and must be a rule
+in this index, or one of garnish's rules (`custom-spacing`, `magic-geometry`)
+which garnish's own conformance scan matches by name in glimmer's widget
+packages. The reason after `--` must be non-empty. The directive applies to
+the line it is on, or to the declaration it immediately precedes (the line
+above), and it suppresses only the rule it names. Every gate parses it with
+one function, `parseIgnoreDirective` in `backlog_conformance_test.go`; a
+directive without a rule name, without a reason or without the `--` does not
+suppress anything and the type gate reports it as an `ignore-directive`
+finding.
+
+Each rule's directive budget is recorded beside it in `ignoreBudget` and only
+goes down: a count above the budget fails (fix the finding), and a count below
+reports that the budget should be lowered. The current budgets:
+
+| Rule | Directives (the budget) |
+|---|---|
+| `custom-spacing` | 30 |
+| `magic-geometry` | 2 |
+
+## Generated icon names are current
+
+Rule: `generated icon names are current`. Gate:
+`TestMaterialIconNamesAreCurrent` in `icon_names_conformance_test.go`.
+
+`icons/material/names_gen.go` is generated by `cmd/fetch-icons` from its
+`curatedNames` list, which lives in `cmd/fetch-icons/iconnames` so the test can
+run the same generator logic without the network. The gate regenerates the
+constants table in memory and compares it with the committed `names_gen.go`,
+then checks `curatedNames` against `icons/material/assets/` one-for-one. An
+asset added or removed without updating the list and regenerating, or a list
+changed without regenerating, fails the gate with the command
+`go run ./cmd/fetch-icons`.
+
+## Doc screenshots match the catalog
+
+Rule: `doc screenshots match the catalog`. Gate:
+`TestDocScreenshotsMatchCatalog` in `variant_shots_conformance_test.go`.
+
+`docs/kb/widgets/shots.manifest` maps every widget screenshot path to a hash of
+its catalog inputs (widget name, variant, combo identity and value, theme, and
+`cmd/variant-shots`'s render-settings version). The gate runs the same check as
+`go run ./cmd/variant-shots -check`: recomputing the hashes from the catalog
+fails when a screenshot is missing from the manifest or disk, orphaned (its
+widget, variant or combination is no longer in the catalog), or its catalog
+inputs changed. The check is source-only — it does not render — so it does not
+detect a change in a widget's drawing code; regenerate the shots after visual
+work and bump the render-settings version for tool-side setting changes.
 
 ## Adding a rule
 

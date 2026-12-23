@@ -372,7 +372,7 @@ func (c *Container) containerAppearance() (text color.RGBA, borderW, elevation, 
 	p := tok.Space(theme.InsetUnitLg)
 	switch c.variant {
 	case theme.ContainerOutlined:
-		// conformance:ignore custom-spacing Outlined hairline ring is fixed at 1px by design
+		// conformance:ignore custom-spacing -- Outlined hairline ring is fixed at 1px by design
 		return tok.OnSurface, 1, 0, p
 	case theme.ContainerPlain:
 		// Chrome-free layout host: no border/elevation/padding.

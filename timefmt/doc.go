@@ -9,5 +9,5 @@
 // on must not pull in glimmer's widget, render or font stack.
 // **invariant:** the only package state is the active locale
 // ([SetActiveLocale]); every other entry point is a pure function of its
-// arguments.
+// arguments, except Detect, which reads time.Local for zone-less forms.
 package timefmt

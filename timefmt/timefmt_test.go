@@ -44,3 +44,32 @@ func TestParseTimeMostSpecificLayoutWins(t *testing.T) {
 		t.Errorf("ParseTime = %v, want %v", got, want)
 	}
 }
+
+func TestParseTimeUTCUnchangedWhenLocalShifted(t *testing.T) {
+	saved := time.Local
+	time.Local = time.FixedZone("shift", -4*3600)
+	t.Cleanup(func() { time.Local = saved })
+
+	got, ok := ParseTime("2026-03-01 10:00:00")
+	if !ok {
+		t.Fatal("ParseTime failed")
+	}
+	want := time.Date(2026, 3, 1, 10, 0, 0, 0, time.UTC)
+	if !got.Equal(want) {
+		t.Errorf("ParseTime = %v, want %v (UTC unchanged)", got, want)
+	}
+
+	// ParseTimeIn with a zone reads zone-less text in that zone.
+	loc := time.FixedZone("shift", -4*3600)
+	got2, ok := ParseTimeIn("2026-03-01 10:00:00", loc)
+	if !ok {
+		t.Fatal("ParseTimeIn failed")
+	}
+	want2 := time.Date(2026, 3, 1, 10, 0, 0, 0, loc)
+	if !got2.Equal(want2) {
+		t.Errorf("ParseTimeIn = %v, want %v", got2, want2)
+	}
+	if !got2.Equal(time.Date(2026, 3, 1, 14, 0, 0, 0, time.UTC)) {
+		t.Errorf("ParseTimeIn instant = %v, want 14:00 UTC", got2)
+	}
+}

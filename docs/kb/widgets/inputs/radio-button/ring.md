@@ -14,6 +14,30 @@ Widget overview: [index.md](index.md).
 
 **Expect:** Ring + dot rows (MUI radio group).
 
+## require-selection-false
+
+![require-selection-false](ring.assets/require-selection-false.png)
+
+**Config:** Ring variant with RequireSelection = false.
+
+**Expect:** Single mode only: reclicking the chosen option keeps it instead of clearing the selection.
+
+## enabled-false
+
+![enabled-false](ring.assets/enabled-false.png)
+
+**Config:** Ring variant with Enabled = false.
+
+**Expect:** As the base shot, with the Enabled setting disabled.
+
+## strike-on-complete-true
+
+![strike-on-complete-true](ring.assets/strike-on-complete-true.png)
+
+**Config:** Ring variant with StrikeOnComplete = true.
+
+**Expect:** Render a checked option's label struck-through and dimmed (the completed-task treatment).
+
 ## variant-card
 
 ![variant-card](ring.assets/variant-card.png)
@@ -70,6 +94,30 @@ Widget overview: [index.md](index.md).
 
 **Expect:** As the base shot, with Color set to 5.
 
+## mode-multi
+
+![mode-multi](ring.assets/mode-multi.png)
+
+**Config:** Ring variant with Mode = 1.
+
+**Expect:** As the base shot, with Mode set to 1.
+
+## mode-none
+
+![mode-none](ring.assets/mode-none.png)
+
+**Config:** Ring variant with Mode = 2.
+
+**Expect:** As the base shot, with Mode set to 2.
+
+## orientation-horizontal
+
+![orientation-horizontal](ring.assets/orientation-horizontal.png)
+
+**Config:** Ring variant with Orientation = 1.
+
+**Expect:** As the base shot, with Orientation set to 1.
+
 ## hover
 
 ![hover](ring.assets/hover.png)
@@ -77,12 +125,4 @@ Widget overview: [index.md](index.md).
 **Config:** Ring variant, forced into the hover interaction state.
 
 **Expect:** As the base shot, showing the hover state layer / chrome.
-
-## disabled
-
-![disabled](ring.assets/disabled.png)
-
-**Config:** Ring variant, forced into the disabled interaction state.
-
-**Expect:** As the base shot, showing the disabled state layer / chrome.
 

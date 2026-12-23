@@ -99,24 +99,7 @@ func packageOf(tf trackedGoFile) string {
 // new debt and listed keys with no finding are stale entries. It is pure, so
 // the gate and its fixture test share one implementation.
 func callbackFieldProblems(found, backlog []string) (unlisted, stale []string) {
-	listed := map[string]bool{}
-	for _, key := range backlog {
-		listed[key] = true
-	}
-	seen := map[string]bool{}
-	for _, key := range found {
-		seen[key] = true
-		if !listed[key] {
-			unlisted = append(unlisted, key)
-		}
-	}
-	for _, key := range backlog {
-		if !seen[key] {
-			stale = append(stale, key)
-		}
-	}
-	sort.Strings(unlisted)
-	sort.Strings(stale)
+	unlisted, _, _, stale = compareBacklog(listAsCounts(found), listAsCounts(backlog))
 	return unlisted, stale
 }
 

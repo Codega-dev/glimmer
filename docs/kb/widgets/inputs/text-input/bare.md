@@ -70,6 +70,46 @@ Widget overview: [index.md](index.md).
 
 **Expect:** Shows the typed length over MaxLength beneath the field; needs MaxLength above 0.
 
+## submit-on-enter-true
+
+![submit-on-enter-true](bare.assets/submit-on-enter-true.png)
+
+**Config:** Bare variant with SubmitOnEnter = true.
+
+**Expect:** Multiline: Enter submits and Shift+Enter inserts a newline.
+
+## float-label-true
+
+![float-label-true](bare.assets/float-label-true.png)
+
+**Config:** Bare variant with FloatLabel = true.
+
+**Expect:** Keeps the label floated into the outline whatever the value.
+
+## square-corners-true
+
+![square-corners-true](bare.assets/square-corners-true.png)
+
+**Config:** Bare variant with SquareCorners = true.
+
+**Expect:** As the base shot, with the SquareCorners setting enabled.
+
+## start-adornment-flush-true
+
+![start-adornment-flush-true](bare.assets/start-adornment-flush-true.png)
+
+**Config:** Bare variant with StartAdornmentFlush = true.
+
+**Expect:** Butts the text against the start adornment with no gap.
+
+## end-adornment-flush-true
+
+![end-adornment-flush-true](bare.assets/end-adornment-flush-true.png)
+
+**Config:** Bare variant with EndAdornmentFlush = true.
+
+**Expect:** Puts the end adornment flush with the right outline at full height.
+
 ## variant-filled
 
 ![variant-filled](bare.assets/variant-filled.png)

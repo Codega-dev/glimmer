@@ -4,8 +4,6 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"io/fs"
-	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -40,18 +38,11 @@ import (
 // 1.25 × the Body em (docs/kb/text-units.md), which reaches render's scaled
 // API by design; the editor chrome around it is UI text and reads roles.
 //
-// A line carrying `// conformance:ignore <rule> <reason>` (on the same line
-// or the line above) is skipped for that rule. Findings whose "path:rule"
+// A line carrying `conformance:ignore <rule-name> -- <reason>` (on the
+// same line or the line above) is skipped for that rule. Findings whose "path:rule"
 // key is in typeBacklog pass; a backlog entry with no finding fails as stale.
 func TestUITextReadsARole(t *testing.T) {
-	if testing.Short() {
-		t.Skip("conformance test skipped under -short")
-	}
-	repoRoot, err := filepath.Abs(".")
-	if err != nil {
-		t.Fatalf("resolve repo root: %v", err)
-	}
-	found := typeScanRepo(t, repoRoot)
+	found := typeScanRepo(t)
 	seen := map[string]bool{}
 	for _, f := range found {
 		key := f.path + ":" + f.rule
@@ -133,49 +124,34 @@ func (f typeFinding) String() string {
 	return f.path + ":" + strconv.Itoa(f.line) + ": " + f.rule + ": " + f.msg
 }
 
-// typeScanRepo walks repoRoot and checks every in-scope non-test .go file.
-func typeScanRepo(t *testing.T, repoRoot string) []typeFinding {
+// typeScanRepo checks every in-scope non-test .go file in the shared tracked
+// tree.
+func typeScanRepo(t *testing.T) []typeFinding {
 	t.Helper()
 	var out []typeFinding
-	fset := token.NewFileSet()
-	err := filepath.WalkDir(repoRoot, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
+	for _, tf := range trackedGoFiles(t) {
+		if tf.IsTest {
+			continue
 		}
-		rel, rerr := filepath.Rel(repoRoot, p)
-		if rerr != nil {
-			return rerr
+		rel := tf.Path
+		skipped := false
+		for _, dir := range slashAncestors(rel) {
+			base := trackedBaseDir(dir)
+			if base == "testdata" || base == "vendor" {
+				skipped = true
+				break
+			}
 		}
-		rel = filepath.ToSlash(rel)
-		if d.IsDir() {
-			if rel == "." {
-				return nil
-			}
-			name := d.Name()
-			if strings.HasPrefix(name, ".") || name == "testdata" || name == "vendor" {
-				return filepath.SkipDir
-			}
-			if !strings.Contains(rel, "/") && typeExcludedDirs[rel] {
-				return filepath.SkipDir
-			}
-			return nil
+		if skipped {
+			continue
 		}
-		if !strings.HasSuffix(rel, ".go") || strings.HasSuffix(rel, "_test.go") {
-			return nil
+		if top := trackedTopDir(rel); top != "" && typeExcludedDirs[top] {
+			continue
 		}
 		if strings.HasPrefix(rel, "editors/") && !typeEditorChromeFiles[rel] {
-			return nil
+			continue
 		}
-		f, perr := parser.ParseFile(fset, p, nil, parser.ParseComments)
-		if perr != nil {
-			t.Errorf("parse %s: %v", rel, perr)
-			return nil
-		}
-		out = append(out, typeCheckFile(fset, f, rel)...)
-		return nil
-	})
-	if err != nil {
-		t.Fatalf("walk %s: %v", repoRoot, err)
+		out = append(out, typeCheckFile(tf.Fset, tf.AST, rel)...)
 	}
 	return out
 }
@@ -194,11 +170,14 @@ func typeCheckFile(fset *token.FileSet, f *ast.File, path string) []typeFinding 
 			renderName = imp.Name.Name
 		}
 	}
-	ignored := typeIgnoreDirectives(fset, f)
 	var out []typeFinding
+	ignored, badDirectives := ignoreDirectivesOf(fset, f)
+	for _, b := range badDirectives {
+		out = append(out, typeFinding{path: path, line: 1, rule: "ignore-directive", msg: b})
+	}
 	report := func(pos token.Pos, rule, msg string) {
 		line := fset.Position(pos).Line
-		if ignored[line][rule] || ignored[line-1][rule] {
+		if ignoresOnLine(ignored, rule, line) {
 			return
 		}
 		out = append(out, typeFinding{path: path, line: line, rule: rule, msg: msg})
@@ -264,32 +243,6 @@ func typeCheckFile(fset *token.FileSet, f *ast.File, path string) []typeFinding 
 		}
 		return true
 	})
-	return out
-}
-
-// typeIgnoreDirectives maps a line to the rules a
-// `// conformance:ignore <rule> <reason>` comment on it names. A directive
-// with no reason is not honoured.
-func typeIgnoreDirectives(fset *token.FileSet, f *ast.File) map[int]map[string]bool {
-	out := map[int]map[string]bool{}
-	for _, cg := range f.Comments {
-		for _, c := range cg.List {
-			text := strings.TrimSpace(strings.TrimPrefix(c.Text, "//"))
-			rest, ok := strings.CutPrefix(text, "conformance:ignore ")
-			if !ok {
-				continue
-			}
-			fields := strings.Fields(rest)
-			if len(fields) < 2 {
-				continue
-			}
-			line := fset.Position(c.Pos()).Line
-			if out[line] == nil {
-				out[line] = map[string]bool{}
-			}
-			out[line][fields[0]] = true
-		}
-	}
 	return out
 }
 
@@ -381,16 +334,16 @@ func TestUITextReadsARoleFlags(t *testing.T) {
 		{"mono measure", "var w = render.MeasureTextWidth(\"x\")", []string{"mono-reference-text"}},
 		{"scale constant at its use", "var flowCountScale = 1.6\n\nvar h = render.UILineHeightAtScale(flowCountScale)", []string{"scaled-text"}},
 		{"aliased import", "", []string{"scaled-text"}},
-		{"ignore names another rule", "func f(s render.Surface, c render.Color) {\n\trender.DrawUITextScaled(s, \"x\", 0, 0, c, 1.4) // conformance:ignore raw-font-size wrong rule\n}", []string{"scaled-text"}},
-		{"ignore without reason", "func f(s render.Surface, c render.Color) {\n\trender.DrawUITextScaled(s, \"x\", 0, 0, c, 1.4) // conformance:ignore scaled-text\n}", []string{"scaled-text"}},
+		{"ignore names another rule", "func f(s render.Surface, c render.Color) {\n\trender.DrawUITextScaled(s, \"x\", 0, 0, c, 1.4) // conformance:ignore raw-font-size -- wrong rule\n}", []string{"scaled-text"}},
+		{"ignore without reason", "func f(s render.Surface, c render.Color) {\n\trender.DrawUITextScaled(s, \"x\", 0, 0, c, 1.4) // conformance:ignore scaled-text\n}", []string{"ignore-directive", "scaled-text"}},
 
 		{"style font size", "func f(ts theme.TextStyle) render.TextAttr { return render.TextAttr{FontSize: ts.FontSize} }", nil},
 		{"token role font size", "func f(tok theme.Tokens) render.TextAttr { return render.TextAttr{FontSize: tok.UITextStyles[theme.UITextStyleBody].FontSize} }", nil},
 		{"role attr", "var a = theme.UIText(theme.UITextStyleCaption)", nil},
 		{"role draw", "func f(s render.Surface, c render.Color) { render.DrawUIText(s, \"x\", 0, 0, c) }", nil},
 		{"small role draw", "func f(s render.Surface, c render.Color) { render.DrawUITextSmall(s, \"x\", 0, 0, c) }", nil},
-		{"ignore same line", "func f(s render.Surface, c render.Color) {\n\trender.DrawUITextScaled(s, \"x\", 0, 0, c, 1.4) // conformance:ignore scaled-text fixture reason\n}", nil},
-		{"ignore line above", "func f(s render.Surface, c render.Color) {\n\t// conformance:ignore scaled-text fixture reason\n\trender.DrawUITextScaled(s, \"x\", 0, 0, c, 1.4)\n}", nil},
+		{"ignore same line", "func f(s render.Surface, c render.Color) {\n\trender.DrawUITextScaled(s, \"x\", 0, 0, c, 1.4) // conformance:ignore scaled-text -- fixture reason\n}", nil},
+		{"ignore line above", "func f(s render.Surface, c render.Color) {\n\t// conformance:ignore scaled-text -- fixture reason\n\trender.DrawUITextScaled(s, \"x\", 0, 0, c, 1.4)\n}", nil},
 		{"geometry scale constant", "const clockHaloRingScale = 1.25", nil},
 		{"unrelated size constant", "const contextSize = 4", nil},
 		{"non-numeric text constant", "const labelTextSize = theme.UITextStyleLabel", nil},

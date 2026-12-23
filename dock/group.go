@@ -22,7 +22,7 @@ const dockTabHeight = 28
 // the same padding in the floating frame and that file is outside the
 // spacing plan's surface — convert the two together, resolving through
 // Space(theme.InsetUnitMd).
-const dockTabPadding = 12 // conformance:ignore custom-spacing tab padding shared with dock/floating.go; convert together
+const dockTabPadding = 12 // conformance:ignore custom-spacing -- tab padding shared with dock/floating.go; convert together
 
 // dockCloseButtonW is the width reserved on a tab for the "x" close
 // glyph when the panel is Closable.
