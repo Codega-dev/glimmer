@@ -55,7 +55,7 @@ stay **managed** so their draws batch on the shared source page. The source
 texture cache holds at most 512 entries and evicts the single least recently
 used entry when full, deallocating its image, so a run of new images does not
 rebuild every live texture in one frame. Generated gradients do not use
-`sourceTexture`: `render.drawGradient` rasterises them into unmanaged layers
+`sourceTexture`: the unexported `drawGradient` rasterises them into unmanaged layers
 cached per backend in `render/draw.go` (up to 64, dropped wholesale when full)
 and composites each as a layer blit. The GPU and CPU face caches likewise hold
 at most 512 faces and evict the one least recently used. An unmanaged layer
