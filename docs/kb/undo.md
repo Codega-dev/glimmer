@@ -31,7 +31,9 @@ evicting the oldest. Three behaviors callers rely on:
 
 - **A fresh edit clears redo.** `Apply` outside a `Redo` drops the redo
   stack — once the user branches, prior redos are unreachable. `Redo`
-  re-applies through `Apply` with a guard so it preserves the stack.
+  sets its guard only while the replayed op's own `Apply` runs, so a push
+  that op makes itself keeps the stack, but a fresh edit made by a change
+  subscriber after the replay still clears it.
 - **Redo is inverse-of-inverse.** `Undo` applies the popped inverse and
   pushes its own inverse onto the redo stack, so redo replays the
   original op rather than storing it. Ops only ever need to describe one

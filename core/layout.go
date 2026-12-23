@@ -4,8 +4,19 @@ import "github.com/ricochet2200/glimmer/render"
 
 // Layout defines measurement and arrangement passes for container widgets.
 // Padding() returns the layout's own inner padding (independent of the
-// container widget's Style.Padding). BaseWidget.Layout/Measure deducts this
-// from the area so individual layouts don't have to re-derive it.
+// container widget's Style.Padding). The layouts themselves deduct it: Measure
+// and Arrange start from the area or constraint they are handed and take
+// Padding() off before placing anything, so a layout that carries InnerPadding
+// (GridLayout, StackLayout, VerticalLayout, …) does so itself. BaseWidget
+// deducts only the container's Style.Padding.
+//
+// Spacing and hidden cells are one rule across the three passes, in every
+// layout: the spacing a layout adds is reserved for every slot it has, whether
+// or not a child occupies it (GridLayout counts Cols-1 column gutters and
+// rows-1 row gaps in Measure, MinSize and Arrange alike), and a child that is
+// not visible (SetVisible(false)) contributes no size to Measure or MinSize but
+// keeps the slot it held, so the size Measure reports is the size Arrange can
+// place every visible child at.
 //
 // MinSize aggregates the children's own Hints.Min into the floor the layout
 // needs to place them without crushing any of them — the same floors

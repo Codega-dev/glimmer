@@ -1048,3 +1048,13 @@ func TestMutation_SequenceNeverBreaksSource(t *testing.T) {
 		t.Errorf("%d of %d writes fell back to canonical text", fell, total)
 	}
 }
+
+// FuzzSequence: whatever the text, Parse returns without panicking or hanging
+// within a deadline bounded by the input, and an accepted document writes
+// canonically.
+func FuzzSequence(f *testing.F) {
+	addFuzzCorpus(f, "wiki", "mermaid-12.4.1/sequence")
+	f.Fuzz(func(t *testing.T, src string) {
+		fuzzParseRoundTrip(t, diagram.KindSequence, src)
+	})
+}

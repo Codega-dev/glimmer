@@ -394,3 +394,13 @@ func pieMutate(r *rand.Rand, d *diagram.Doc, next *int) string {
 func TestMutation_PieNeverBreaksSource(t *testing.T) {
 	runMutation(t, "mermaid-12.4.1/pie", diagram.KindPie, pieMutate)
 }
+
+// FuzzPie: whatever the text, Parse returns without panicking or hanging
+// within a deadline bounded by the input, and an accepted document writes
+// canonically.
+func FuzzPie(f *testing.F) {
+	addFuzzCorpus(f, "mermaid-12.4.1/pie")
+	f.Fuzz(func(t *testing.T, src string) {
+		fuzzParseRoundTrip(t, diagram.KindPie, src)
+	})
+}

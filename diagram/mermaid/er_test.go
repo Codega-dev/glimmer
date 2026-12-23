@@ -891,3 +891,12 @@ func sigDiff(a, b []string) string {
 	}
 	return strings.Join(out, "\n")
 }
+
+// FuzzER: whatever the text, Parse returns without panicking or hanging within
+// a deadline bounded by the input, and an accepted document writes canonically.
+func FuzzER(f *testing.F) {
+	addFuzzCorpus(f, "mermaid-12.4.1/er")
+	f.Fuzz(func(t *testing.T, src string) {
+		fuzzParseRoundTrip(t, diagram.KindER, src)
+	})
+}
