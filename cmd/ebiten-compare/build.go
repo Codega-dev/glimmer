@@ -28,6 +28,12 @@ const buildGoVersion = "1.26.0"
 // goMod and goSum are the checkout's own files, read-only here. The go.sum
 // needs no edit for the Ebiten replace: a replacement points at a module in
 // the cache, so the go command never checks a sum for the replaced version.
+//
+// The replace's LEFT side is the module path go.mod requires — glimmer
+// requires github.com/hajimehoshi/ebiten/v2 — never the fork's own path: a
+// replace of a path that is not a known dependency is silently ignored, so
+// comparing the fork's versions would compare the checkout's own Ebiten
+// against itself and report "no difference" for every pair.
 func versionModFile(dir string, goMod, goSum []byte, root string, t target) (string, error) {
 	f, err := modfile.Parse("go.mod", goMod, nil)
 	if err != nil {
@@ -48,8 +54,8 @@ func versionModFile(dir string, goMod, goSum []byte, root string, t target) (str
 		return "", fmt.Errorf("set go %s: %w", buildGoVersion, err)
 	}
 	f.DropToolchainStmt()
-	if err := f.AddReplace(t.Path, "", t.Path, t.Version); err != nil {
-		return "", fmt.Errorf("replace %s: %w", t.Path, err)
+	if err := f.AddReplace(t.LeftPath(), "", t.Path, t.Version); err != nil {
+		return "", fmt.Errorf("replace %s with %s: %w", t.LeftPath(), t, err)
 	}
 	f.Cleanup()
 	f.SortBlocks()

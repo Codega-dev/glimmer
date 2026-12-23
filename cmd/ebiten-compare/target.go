@@ -19,6 +19,19 @@ type target struct {
 
 func (t target) String() string { return t.Path + "@" + t.Version }
 
+// LeftPath is the module path the per-version go.mod REPLACES: the path
+// glimmer's own go.mod requires (github.com/hajimehoshi/ebiten/v2) whatever
+// path the version is read from. A replace whose left side is not a known
+// dependency is ignored by the go command without a word, so replacing the
+// fork's own path (github.com/ricochet2200/ebiten/v2) would leave the
+// checkout's Ebiten in place and every version would compare equal.
+func (t target) LeftPath() string { return requiredEbitenPath }
+
+// requiredEbitenPath is the Ebiten module path glimmer's go.mod requires. It
+// is a constant, not read from go.mod, so a fork version given on the command
+// line still replaces the required path.
+const requiredEbitenPath = "github.com/hajimehoshi/ebiten/v2"
+
 // parseTargets validates at least two `path@version` arguments. Two is the
 // minimum that makes a comparison: one version alone has nothing to be
 // compared with.
