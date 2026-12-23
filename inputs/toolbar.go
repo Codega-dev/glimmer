@@ -788,7 +788,9 @@ func (t *Toolbar) Draw(surf canvas.Surface) {
 		tok := theme.Active().Tokens
 		elev := t.resolvedElevation()
 		fill := t.Fill.Or(tok.SurfaceAtElevation(elev))
-		b := t.Bounds()
+		// The cached layer starts at the bar's own corner, not the screen's.
+		at := t.Bounds()
+		b := render.Rect{W: at.W, H: at.H}
 		radius := theme.ShapeRadius(t.Shape(), b.W, b.H)
 		if elev > 0 {
 			render.DrawElevationShadowRounded(layer, b, radius, elev)
@@ -812,8 +814,9 @@ func (t *Toolbar) Draw(surf canvas.Surface) {
 			if cb.W <= 0 || cb.H <= 0 {
 				continue
 			}
-			lx := cb.X + cb.W/2
-			top, bot := cb.Y+inset, cb.Y+cb.H-inset
+			lx := cb.X - at.X + cb.W/2
+			top := cb.Y - at.Y + inset
+			bot := cb.Y - at.Y + cb.H - inset
 			if bot > top {
 				layer.FillRect(image.Rect(lx, top, lx+1, bot), col)
 			}
