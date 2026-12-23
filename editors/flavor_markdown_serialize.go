@@ -493,6 +493,7 @@ type inlineState struct {
 	mode       inlineMode
 	breaks     []int
 	inLink     bool
+	hasLink    bool
 	tickCounts map[int]int
 }
 
@@ -783,7 +784,7 @@ func plainEmphasisRuns(runs []emphRun, st *inlineState) []emphRun {
 		if j < len(runs) {
 			next = runBoundary(&runs[j], false)
 		}
-		txt := escapeInlineText(plain.String(), 0, st.inLink, st.tickCounts, prev, next)
+		txt := escapeInlineText(plain.String(), 0, st.inLink, st.tickCounts, prev, next, st.hasLink)
 		out = append(out, emphRun{text: txt})
 		i = j
 	}
@@ -1098,7 +1099,14 @@ func serializeInline(block Node, b *strings.Builder, mode inlineMode) {
 // Offsets are processed last to first so earlier offsets stay valid while
 // the string is edited.
 func serializeInlineAt(block Node, b *strings.Builder, mode inlineMode, escapeFirst bool) {
-	st := &inlineState{mode: mode, tickCounts: countBacktickRuns(block)}
+	hasLink := false
+	for _, ch := range block.Children() {
+		if url, _ := ch.Attr("linkURL").(string); url != "" {
+			hasLink = true
+			break
+		}
+	}
+	st := &inlineState{mode: mode, hasLink: hasLink, tickCounts: countBacktickRuns(block)}
 	serializeInlineLeaves(block.Children(), b, st)
 	if len(st.breaks) == 0 && !escapeFirst {
 		return
@@ -1313,7 +1321,7 @@ func serializeInlineLeaves(children []Node, b *strings.Builder, st *inlineState)
 				curLink, _ := children[i].Attr("linkURL").(string)
 				prevCtx := neighborTextRune(children, i, -1, m, curLink)
 				nextCtx := neighborTextRune(children, i, 1, m, curLink)
-				txt = escapeInlineText(txt, m, st.inLink, st.tickCounts, prevCtx, nextCtx)
+				txt = escapeInlineText(txt, m, st.inLink, st.tickCounts, prevCtx, nextCtx, st.hasLink)
 			}
 			runs = append(runs, emphRun{marks: m, text: txt, src: src, raw: raw, code: code})
 		}
@@ -1566,14 +1574,14 @@ func linkSpanSideMatches(children []Node, start, step, lo int, url, title string
 // punctuation when the run will sit inside generated emphasis or link
 // delimiters, because those delimiters can otherwise merge with a literal
 // run at the edge.
-func escapeInlineText(text string, marks inlineMarks, inLink bool, tickCounts map[int]int, prevCtx, nextCtx rune) string {
+func escapeInlineText(text string, marks inlineMarks, inLink bool, tickCounts map[int]int, prevCtx, nextCtx rune, brackets bool) string {
 	// The parser keeps an escape's backslash in the text, so the escaped
 	// text is also what the next save reads back. Escape until a pass adds
 	// nothing: escaping one bracket can expose an earlier one as the start
 	// of a reference link, and the first save must already be the fixed
 	// point the next save keeps.
 	for i := 0; i < 16; i++ {
-		next := escapeInlineTextOnce(text, marks, inLink, tickCounts, prevCtx, nextCtx)
+		next := escapeInlineTextOnce(text, marks, inLink, tickCounts, prevCtx, nextCtx, brackets)
 		if next == text {
 			return text
 		}
@@ -1582,7 +1590,7 @@ func escapeInlineText(text string, marks inlineMarks, inLink bool, tickCounts ma
 	return text
 }
 
-func escapeInlineTextOnce(text string, marks inlineMarks, inLink bool, tickCounts map[int]int, prevCtx, nextCtx rune) string {
+func escapeInlineTextOnce(text string, marks inlineMarks, inLink bool, tickCounts map[int]int, prevCtx, nextCtx rune, brackets bool) string {
 	if text == "" {
 		return text
 	}
@@ -1679,14 +1687,14 @@ func escapeInlineTextOnce(text string, marks inlineMarks, inLink bool, tickCount
 			}
 			i = j
 		case '[':
-			if inLink || bracketStartsLink(rs, i) {
+			if inLink || brackets || bracketStartsLink(rs, i) {
 				b.WriteString(`\[`)
 			} else {
 				b.WriteRune(r)
 			}
 			i++
 		case ']':
-			if inLink {
+			if inLink || brackets {
 				b.WriteString(`\]`)
 			} else {
 				b.WriteRune(r)
@@ -1785,6 +1793,12 @@ closed:
 	}
 	switch rs[k] {
 	case '(':
+		if j == i+1 {
+			// An empty label followed by "(" is always a link start;
+			// escape it even when the destination is incomplete, because
+			// a following inline leaf can complete it.
+			return true
+		}
 		depth = 1
 		sawClose := false
 		for k++; k < len(rs); k++ {
