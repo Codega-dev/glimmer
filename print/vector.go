@@ -14,9 +14,13 @@ import (
 // but records vector ops onto PDF sheets instead of rasterising: text
 // stays selectable, shapes stay sharp at any zoom, and files stay small.
 //
-// The caller owns the theme, as with RenderDocument. It returns an error
-// for empty input.
+// The caller owns the theme, as with RenderDocument. It returns an error for
+// empty input, and for a spec that cannot describe a page — a non-positive
+// PageW, PageH or DPI, which would scale the sheets to an infinite dimension.
 func RenderVectorDocument(root core.Widget, spec PageSpec, opts Options) (*canvas.PDFDocument, error) {
+	if err := spec.checkPage("RenderVectorDocument"); err != nil {
+		return nil, err
+	}
 	plan := planDocument(root, spec, opts)
 	if plan == nil {
 		return nil, fmt.Errorf("print.RenderVectorDocument: nothing to render")

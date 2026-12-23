@@ -56,15 +56,28 @@ func (f MarkdownFlavor) mapBlock(n gast.Node, src []byte) Node {
 		f.mapInlineChildren(para, b, src, markSet{})
 		EnsureHardBreakRuns(para)
 		ensureNonEmptyPara(para)
+		trimLeadingTextSpace(para)
 		padInlineRawEdges(para)
+		trimTrailingHardBreaks(para)
+		trimTrailingTextSpace(para)
+		trimTrailingHardBreaks(para)
+		ensureNonEmptyPara(para)
 		return para
 
 	case *gast.Paragraph:
 		para := NewParagraphNode()
 		f.mapInlineChildren(para, b, src, markSet{})
 		EnsureHardBreakRuns(para)
+		if len(para.Children()) == 0 {
+			return nil
+		}
 		ensureNonEmptyPara(para)
+		trimLeadingTextSpace(para)
 		padInlineRawEdges(para)
+		trimTrailingHardBreaks(para)
+		trimTrailingTextSpace(para)
+		trimTrailingHardBreaks(para)
+		ensureNonEmptyPara(para)
 		return para
 
 	case *gast.TextBlock:
@@ -73,8 +86,16 @@ func (f MarkdownFlavor) mapBlock(n gast.Node, src []byte) Node {
 		para := NewParagraphNode()
 		f.mapInlineChildren(para, b, src, markSet{})
 		EnsureHardBreakRuns(para)
+		if len(para.Children()) == 0 {
+			return nil
+		}
 		ensureNonEmptyPara(para)
+		trimLeadingTextSpace(para)
 		padInlineRawEdges(para)
+		trimTrailingHardBreaks(para)
+		trimTrailingTextSpace(para)
+		trimTrailingHardBreaks(para)
+		ensureNonEmptyPara(para)
 		return para
 
 	case *gast.FencedCodeBlock:
@@ -91,7 +112,7 @@ func (f MarkdownFlavor) mapBlock(n gast.Node, src []byte) Node {
 			para.AppendChild(newFenceEmbed(info, codeBlockText(b, src), fenceEmbedBuilderFor(info)))
 			return para
 		}
-		lang := string(b.Language(src))
+		lang := strings.TrimSpace(string(b.Language(src)))
 		return NewCodeBlockNode(codeBlockText(b, src), lang)
 
 	case *gast.CodeBlock:
@@ -102,7 +123,7 @@ func (f MarkdownFlavor) mapBlock(n gast.Node, src []byte) Node {
 		// bytes survive a save instead of degrading to paragraph text
 		// (or vanishing when Text() comes back empty).
 		para := NewParagraphNode()
-		para.AppendChild(newRawEmbed("html", codeBlockText(b, src)))
+		para.AppendChild(newRawEmbed("html", strings.TrimRight(codeBlockText(b, src), "\r\n")))
 		return para
 
 	case *gast.Blockquote:
@@ -515,6 +536,86 @@ func leadingTaskCheckbox(block gast.Node) (checked bool, ok bool) {
 		return cb.IsChecked, true
 	}
 	return false, false
+}
+
+// trimLeadingTextSpace drops leading spaces/tabs from a block's first text
+// run: CommonMark's line-start indentation does not become block content,
+// and an empty link can otherwise leave a leading space the writer cannot
+// re-emit.
+func trimLeadingTextSpace(para *ParagraphNode) {
+	for {
+		kids := para.Children()
+		if len(kids) == 0 {
+			return
+		}
+		first, ok := kids[0].(*TextRunNode)
+		if !ok {
+			return
+		}
+		if code, _ := first.Attr("code").(bool); code {
+			return
+		}
+		if url, _ := first.Attr("linkURL").(string); url != "" {
+			return
+		}
+		before := first.Text()
+		first.SetText(strings.TrimLeft(before, " \t"))
+		if first.Text() != "" || before == "" || len(kids) <= 1 || isHardBreak(kids[1]) {
+			return
+		}
+		para.RemoveChildAt(0)
+	}
+}
+
+// trimTrailingHardBreaks drops a hard break with no content after it: the
+// writer does not emit a trailing break, so the model must not keep one.
+func trimTrailingHardBreaks(para *ParagraphNode) {
+	for {
+		kids := para.Children()
+		n := len(kids)
+		if n == 0 {
+			return
+		}
+		if n >= 2 && isHardBreak(kids[n-2]) && isTextRun(kids[n-1]) && kids[n-1].Text() == "" {
+			para.RemoveChildAt(n - 1)
+			para.RemoveChildAt(n - 2)
+			continue
+		}
+		if isHardBreak(kids[n-1]) {
+			para.RemoveChildAt(n - 1)
+			continue
+		}
+		return
+	}
+}
+
+// trimTrailingTextSpace drops trailing spaces/tabs from a block's last text
+// run: CommonMark does not carry trailing line whitespace into the block's
+// content, and leaving one in the model (for instance before a silent empty
+// link) made the writer emit a trailing space the next read strips.
+func trimTrailingTextSpace(para *ParagraphNode) {
+	for {
+		kids := para.Children()
+		if len(kids) == 0 {
+			return
+		}
+		last, ok := kids[len(kids)-1].(*TextRunNode)
+		if !ok {
+			return
+		}
+		if code, _ := last.Attr("code").(bool); code {
+			return
+		}
+		if url, _ := last.Attr("linkURL").(string); url != "" {
+			return
+		}
+		before := last.Text()
+		last.SetText(strings.TrimRight(before, " \t"))
+		if last.Text() != "" || before == "" || len(kids) <= 1 {
+			return
+		}
+		para.RemoveChildAt(len(kids) - 1)
+	}
 }
 
 // ensureNonEmptyPara guarantees a paragraph has at least one leaf so the

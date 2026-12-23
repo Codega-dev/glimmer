@@ -9,6 +9,66 @@ import (
 	"github.com/ricochet2200/glimmer/theme"
 )
 
+// filterPastedText applies the typing acceptance rule (acceptsTextInputRune)
+// to clipboard text rune by rune, so paste obeys the same per-rune rules as
+// typing: rejected runes are dropped and the rest is kept. Whitespace the
+// rule drops is replaced rather than simply deleted, so pasting keeps words
+// apart instead of fusing them:
+//   - a Number field drops whitespace (it is not an accepted character);
+//   - a single-line field turns every run of '\t', '\r', '\n' (in any mix)
+//     into one space, adding no space at the very start or end;
+//   - a multiline field turns '\r\n' and lone '\r' into '\n' (line breaks
+//     are kept) and a tab into one space (the field cannot hold tabs).
+func (t *TextInput) filterPastedText(s string) string {
+	if t.Type == theme.TextInputTypeNumber {
+		var b strings.Builder
+		for _, r := range s {
+			if acceptsTextInputRune(t, r) {
+				b.WriteRune(r)
+			}
+		}
+		return b.String()
+	}
+	if t.Multiline {
+		// Line breaks are kept as '\n'; a tab becomes one space.
+		s = strings.ReplaceAll(s, "\r\n", "\n")
+		s = strings.ReplaceAll(s, "\r", "\n")
+		return strings.ReplaceAll(s, "\t", " ")
+	}
+	// Single-line: collapse each whitespace run to one space; no space at the
+	// very start or end of the pasted text.
+	out := collapseRunsToSpaces(s)
+	trimmed := strings.Trim(out, " ")
+	var b strings.Builder
+	b.Grow(len(trimmed))
+	for _, r := range trimmed {
+		if acceptsTextInputRune(t, r) {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+// collapseRunsToSpaces replaces every run of '\t', '\r', '\n' (in any mix)
+// with a single space.
+func collapseRunsToSpaces(s string) string {
+	var b strings.Builder
+	b.Grow(len(s))
+	pending := false
+	for _, r := range s {
+		if r == '\t' || r == '\r' || r == '\n' {
+			pending = true
+			continue
+		}
+		if pending && b.Len() > 0 {
+			b.WriteRune(' ')
+		}
+		pending = false
+		b.WriteRune(r)
+	}
+	return b.String()
+}
+
 // clampScrollLine clips scrollLine into the valid range given the current
 // text and MaxRows configuration. Counts painted (wrapped) rows, so a long
 // soft-wrapped line scrolls like the hard lines it paints as.
@@ -317,19 +377,20 @@ func (t *TextInput) handleKey(ev *core.KeyEvent) {
 		if err != nil || s == "" {
 			return
 		}
-		// For single-line inputs strip line breaks; multiline keeps them.
-		s = strings.Map(func(r rune) rune {
-			if r == '\t' {
-				return -1
-			}
-			if !t.Multiline && (r == '\n' || r == '\r') {
-				return -1
-			}
-			if r == '\r' {
-				return -1
-			}
-			return r
-		}, s)
+		// Paste obeys the same per-rune acceptance rule as typing
+		// (acceptsTextInputRune): control characters are dropped and a Number
+		// field keeps only what typing would let through. Whitespace the rule
+		// drops is not simply deleted — it is replaced, so pasting keeps words
+		// apart instead of fusing them:
+		//   - Number: whitespace is not an accepted character and is dropped.
+		//   - single-line: every run of '\t', '\r', '\n' (in any mix) becomes
+		//     one space, with no space added at the very start or end of the
+		//     pasted text.
+		//   - multiline: '\r\n' and lone '\r' become '\n' (line breaks are
+		//     kept); a tab becomes one space (the field cannot hold tabs —
+		//     typing rejects them).
+		// MaxLength truncation applies after filtering, as before.
+		s = t.filterPastedText(s)
 		if t.MaxLength > 0 {
 			cur := len([]rune(t.text))
 			a, b := t.SelectionRange()

@@ -804,3 +804,12 @@ UpdateLayoutConfig("2")
 		}
 	}
 }
+
+// FuzzC4: whatever the text, Parse returns without panicking or hanging within
+// a deadline bounded by the input, and an accepted document writes canonically.
+func FuzzC4(f *testing.F) {
+	addFuzzCorpus(f, "mermaid-12.4.1/c4", "c4-quirks")
+	f.Fuzz(func(t *testing.T, src string) {
+		fuzzParseRoundTrip(t, diagram.KindC4, src)
+	})
+}

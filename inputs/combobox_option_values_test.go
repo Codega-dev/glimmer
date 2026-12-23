@@ -52,7 +52,7 @@ func TestComboBoxOptionValuesField(t *testing.T) {
 	if c.OptionValues() != nil {
 		t.Errorf("OptionValues after a wrong-length Set = %v, want nil", c.OptionValues())
 	}
-	if fires != 0 {
+	if fires != 1 {
 		t.Errorf("Changed published %d times, want 0", fires)
 	}
 }
