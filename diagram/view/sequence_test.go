@@ -72,24 +72,31 @@ func seqBackground() color.RGBA { return theme.Active().Tokens.SurfaceDim }
 // TestSeqView_Corpora: every sequence diagram of both corpora builds and
 // draws, in both themes, at its natural size and with half the width it needs,
 // without a panic; at natural size it paints something, and scaled it measures
-// no wider than it is given.
+// no wider than it is given. Under -short the picture is checked in the light
+// theme only, and the half-width layout in both.
 func TestSeqView_Corpora(t *testing.T) {
 	corpus := seqCorpus(t)
 	for i, th := range []*theme.Theme{lightTheme(), darkTheme()} {
 		useTheme(t, th)
 		for name, s := range corpus {
 			d := &diagram.Doc{Kind: diagram.KindSequence, Sequence: s}
+			// The picture is checked in one theme under -short, and the layout of
+			// half the width in both: each still builds and measures every diagram.
+			if !testing.Short() || i == 0 {
+				f := figureOfSeq(t, d, nil)
+				img, sz := seqShot(f, 4000)
+				if sz.W <= 0 || sz.H <= 0 {
+					t.Errorf("%s: measures %+v", name, sz)
+					continue
+				}
+				if len(s.Participants) > 0 && inkCount(img, render.Rect{W: sz.W, H: sz.H}, seqBackground()) == 0 {
+					t.Errorf("%s: painted nothing", name)
+				}
+			}
 			f := figureOfSeq(t, d, nil)
-			img, sz := seqShot(f, 4000)
+			sz := f.Measure(render.Constraints{MaxW: 4000})
 			if sz.W <= 0 || sz.H <= 0 {
 				t.Errorf("%s: measures %+v", name, sz)
-				continue
-			}
-			if len(s.Participants) > 0 && inkCount(img, render.Rect{W: sz.W, H: sz.H}, seqBackground()) == 0 {
-				t.Errorf("%s: painted nothing", name)
-			}
-			// The half-width check is of layout alone, so -short runs it in one theme.
-			if testing.Short() && i > 0 {
 				continue
 			}
 			half := max(1, sz.W/2)

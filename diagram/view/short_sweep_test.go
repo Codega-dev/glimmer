@@ -24,7 +24,7 @@ func TestShortSweepsRunASubset(t *testing.T) {
 	for _, c := range []struct {
 		first, last int64
 		want        int
-	}{{0, 1500, 375}, {0, 150, 38}, {0, 20, 5}} {
+	}{{0, 1500, 375}, {0, 150, 38}, {0, 20, 5}, {0, 200, 50}, {200, 800, 150}} {
 		if got := len(sweepSeeds(c.first, c.last)); got != c.want {
 			t.Fatalf("len(sweepSeeds(%d, %d)) = %d, want %d", c.first, c.last, got, c.want)
 		}

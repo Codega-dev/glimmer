@@ -82,7 +82,8 @@ func stateCorpus(t *testing.T) map[string]string {
 
 // TestStateView_Corpus: every state diagram of the corpora builds without a
 // panic, draws, and lays its nodes out at finite, non-empty, disjoint
-// rectangles, in both themes.
+// rectangles, in both themes. Under -short it runs the light theme only, so
+// every diagram is still built, laid out and checked.
 func TestStateView_Corpus(t *testing.T) {
 	corpus := stateCorpus(t)
 	if len(corpus) < 100 {
@@ -93,7 +94,11 @@ func TestStateView_Corpus(t *testing.T) {
 		names = append(names, n)
 	}
 	sort.Strings(names)
-	for _, th := range []*theme.Theme{lightTheme(), darkTheme()} {
+	themes := []*theme.Theme{lightTheme(), darkTheme()}
+	if testing.Short() {
+		themes = []*theme.Theme{lightTheme()}
+	}
+	for _, th := range themes {
 		useTheme(t, th)
 		for _, name := range names {
 			d := mermaid.Parse(corpus[name])

@@ -615,7 +615,7 @@ func TestGantt_Corpora(t *testing.T) {
 			}
 			f := buildGantt(d, nil).(*ganttFigure)
 			unmountAtEnd(t, f)
-			for _, maxW := range shortWidths([]int{1200, 240}) {
+			for _, maxW := range shortWidths([]int{1200, 240}) { // -short: the first width only
 				sz := f.Measure(render.Constraints{MaxW: maxW})
 				f.Layout(render.Rect{W: sz.W, H: sz.H})
 				if sz.W < 1 || sz.W > maxW || sz.H < 1 {

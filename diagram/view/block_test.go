@@ -91,10 +91,16 @@ func TestBlockLabels_ClearOfLinesAndLabels(t *testing.T) {
 // Every block diagram of both corpora builds and draws, in both themes, wide and
 // narrow, without a panic; the figure never measures wider than the room (down to
 // the zoom it pans below), has the blocks the model draws, and draws something.
+// Under -short it runs the light theme at the first width only, so every diagram
+// is still built, measured, drawn and summary-checked.
 func TestBlockView_Corpora(t *testing.T) {
 	corpus := blockCorpus(t)
 	drawn := 0
-	for _, th := range []*theme.Theme{lightTheme(), darkTheme()} {
+	themes := []*theme.Theme{lightTheme(), darkTheme()}
+	if testing.Short() {
+		themes = []*theme.Theme{lightTheme()}
+	}
+	for _, th := range themes {
 		useTheme(t, th)
 		for _, name := range blockNames(corpus) {
 			d := mermaid.Parse(corpus[name])
@@ -109,7 +115,7 @@ func TestBlockView_Corpora(t *testing.T) {
 			}
 			shown += len(d.Graph.Groups)
 			f := figureOf(t, d, nil)
-			for _, maxW := range []int{1200, 240} {
+			for _, maxW := range shortWidths([]int{1200, 240}) {
 				sz, ink := settle(f, maxW)
 				if sz.W < 0 || sz.H < 0 || sz.W > maxW {
 					t.Errorf("%s at %d: measured %+v", name, maxW, sz)
@@ -132,7 +138,7 @@ func TestBlockView_Corpora(t *testing.T) {
 			}
 		}
 	}
-	if drawn < 400 {
+	if least := 400; (testing.Short() && drawn < least/2) || (!testing.Short() && drawn < least) {
 		t.Errorf("only %d drawings", drawn)
 	}
 }

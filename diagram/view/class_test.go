@@ -54,14 +54,19 @@ func sortedKeys(m map[string]string) []string {
 }
 
 // TestClassView_Corpus: every class diagram of both corpora builds in both
-// themes, with finite node bounds that do not overlap.
+// themes, with finite node bounds that do not overlap. Under -short it runs the
+// light theme only, so every diagram is still built, laid out and checked.
 func TestClassView_Corpus(t *testing.T) {
 	corpus := classCorpus(t)
 	if len(corpus) < 300 {
 		t.Fatalf("only %d class diagrams in the corpora", len(corpus))
 	}
 	names := sortedKeys(corpus)
-	for _, th := range []*theme.Theme{lightTheme(), darkTheme()} {
+	themes := []*theme.Theme{lightTheme(), darkTheme()}
+	if testing.Short() {
+		themes = []*theme.Theme{lightTheme()}
+	}
+	for _, th := range themes {
 		useTheme(t, th)
 		for _, name := range names {
 			d := mermaid.Parse(corpus[name])

@@ -44,7 +44,9 @@ func sankeyCorpus(t testing.TB) map[string]string {
 
 // Every sankey diagram of both corpora builds and draws, in both themes, wide
 // and narrow, without a panic; the figure never measures wider than the room, and
-// its text names every node in full, whatever the picture shortened.
+// its text names every node in full, whatever the picture shortened. Under
+// -short it runs the light theme at the first width only, so every diagram is
+// still built, measured, drawn and summary-checked.
 func TestSankey_Corpora(t *testing.T) {
 	corpus := sankeyCorpus(t)
 	names := make([]string, 0, len(corpus))
@@ -52,14 +54,18 @@ func TestSankey_Corpora(t *testing.T) {
 		names = append(names, n)
 	}
 	sort.Strings(names)
-	for _, th := range []*theme.Theme{lightTheme(), darkTheme()} {
+	themes := []*theme.Theme{lightTheme(), darkTheme()}
+	if testing.Short() {
+		themes = []*theme.Theme{lightTheme()}
+	}
+	for _, th := range themes {
 		useTheme(t, th)
 		for _, name := range names {
 			d := mermaid.Parse(corpus[name])
 			if !Draws(d.Kind) {
 				t.Fatalf("%s: sankey is not drawn", name)
 			}
-			for _, maxW := range []int{1200, 240} {
+			for _, maxW := range shortWidths([]int{1200, 240}) {
 				f := chartFigOfDoc(t, d)
 				img, sz := chartShotOf(f, maxW)
 				if sz.W < 1 || sz.W > maxW || sz.H < 1 {
