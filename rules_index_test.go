@@ -259,6 +259,30 @@ var gateRules = []gateRule{
 		Page:     "rules.md#signals-are-subscriptions-not-callback-fields",
 		Backlog:  func() int { return len(callbackFieldBacklog) },
 	},
+	{
+		Name:     "init order does not depend on file names",
+		Severity: "Blocking",
+		Scope:    []string{"glimmer/..."},
+		Tests:    []string{"TestInitOrderIndependentOfFileNames", "TestInitOrderFixtures"},
+		Page:     "rules.md#init-order-does-not-depend-on-file-names",
+		Backlog:  func() int { return len(initOrderBacklog) },
+	},
+	{
+		Name:     "every package states an invariant",
+		Severity: "Blocking",
+		Scope:    []string{"glimmer/..."},
+		Tests:    []string{"TestPackageInvariantsDeclared", "TestPackageInvariantsFixtures"},
+		Page:     "rules.md#every-package-states-an-invariant",
+		Backlog:  func() int { return len(packageInvariantBacklog) },
+	},
+	{
+		Name:     "widget gates cover every widget package",
+		Severity: "Blocking",
+		Scope:    []string{"glimmer/..."},
+		Tests:    []string{"TestWidgetGateScopeCoversEveryWidgetPackage", "TestWidgetGateScopeFixtures"},
+		Page:     "rules.md#widget-gates-cover-every-widget-package",
+		Backlog:  func() int { return 0 },
+	},
 }
 
 func TestGateRulesIndex(t *testing.T) {

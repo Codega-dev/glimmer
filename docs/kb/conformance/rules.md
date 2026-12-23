@@ -39,6 +39,9 @@ The framework's scan engine — the package that walks the tree, parses each fil
 | `no reflection in the framework` | Blocking | `glimmer/...` | `.:TestNoReflectInFramework` | empty | [testing-and-conformance.md](../testing-and-conformance.md#source-hygiene-gates) |
 | `no raw colours in widgets` | Blocking | `glimmer/...` | `.:TestNoRawColourLiterals` | listed | [rules.md](rules.md#no-raw-colours-in-widgets) |
 | `signals are subscriptions, not callback fields` | Blocking | `glimmer/...` | `.:TestNoNewCallbackFields` | listed | [rules.md](rules.md#signals-are-subscriptions-not-callback-fields) |
+| `init order does not depend on file names` | Blocking | `glimmer/...` | `.:TestInitOrderIndependentOfFileNames` | listed | [rules.md](rules.md#init-order-does-not-depend-on-file-names) |
+| `every package states an invariant` | Blocking | `glimmer/...` | `.:TestPackageInvariantsDeclared` | listed | [rules.md](rules.md#every-package-states-an-invariant) |
+| `widget gates cover every widget package` | Blocking | `glimmer/...` | `.:TestWidgetGateScopeCoversEveryWidgetPackage` | empty | [rules.md](rules.md#widget-gates-cover-every-widget-package) |
 
 ## No raw colours in widgets
 
@@ -95,6 +98,57 @@ when the gate landed (`Editor` 5, `FileExplorer` 6, `OpenFileDialog` 3,
 unlisted finding and a listed entry that no longer fires both fail the gate.
 `TestNoNewCallbackFieldsFlags` unit-tests the scan over in-memory sources and
 `TestCallbackFieldBacklogCompare` the backlog comparison.
+
+## Init order does not depend on file names
+
+Rule: `init order does not depend on file names`. Gate:
+`TestInitOrderIndependentOfFileNames` in `init_order_conformance_test.go`.
+
+A package's init order never depends on file-name order
+([Contributing](../contributing.md#variants-composition-and-widgets)): an
+`init` may not register a variant for a base whose registration sits in
+another file's `init` of the same package. The gate runs the shared init-order
+source check over every non-test package of the module (fixtures under
+`testdata/` are skipped), grouping by directory and package clause. A variant
+registered from a package that imports the base's package is correct — import
+order, not file-name order, decides it — and is not a finding. Pre-existing
+debt sits in `initOrderBacklog`, keyed by package directory with a reason; it
+only shrinks and a stale entry fails the gate.
+`TestInitOrderFixtures` unit-tests the check on in-memory sources.
+
+## Every package states an invariant
+
+Rule: `every package states an invariant`. Gate:
+`TestPackageInvariantsDeclared` in `package_invariants_conformance_test.go`.
+
+Every non-`main` package in the conformance walk has a `doc.go` whose package
+comment carries an `**invariant:**` statement other than "none"
+(case-insensitive, with or without punctuation). A package that states real
+invariants and also has a “none” line for part of its surface
+(`inputs`) passes; a finding is a package with no real invariant at all or no
+`doc.go`. Pre-existing debt sits in `packageInvariantBacklog`, keyed by package
+directory with a reason: it only shrinks, and a stale entry fails the gate.
+`TestPackageInvariantsFixtures` unit-tests the source check and backlog
+comparison.
+
+## Widget gates cover every widget package
+
+Rule: `widget gates cover every widget package`. Gate:
+`TestWidgetGateScopeCoversEveryWidgetPackage` in
+`widget_scope_conformance_test.go`.
+
+The three widget gates — the Build hygiene gates (`build_hygiene_conformance_test.go`),
+the composition gates (`composition_conformance_test.go`) and the spacing
+gates (`spacing_conformance_test.go`) — each scan every package that defines
+a widget type (a struct embedding `core.BaseWidget`, directly or through
+another widget), or name it in that gate's explicit exclusion map with a
+written reason (harness/main programs and packages that are not shipped
+widget code). The gate fails if a widget package is missing from a list and
+its exclusions, if a list or exclusion names a package that defines no widget
+type, or if an exclusion carries no reason. The clock, painted-text,
+tree-bindings and build-receiver gates keep their own fixed package lists and
+do not widen with `compositionPackages`. `TestWidgetGateScopeFixtures` parses
+in-memory widget sources and exercises the scope check.
 
 ## Adding a rule
 

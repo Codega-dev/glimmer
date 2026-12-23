@@ -204,7 +204,7 @@ option.
 
 ### The conformance test
 
-Rules: `package-doc`.
+Rules: `package-doc`, `every package states an invariant`.
 
 The top layer is `conformance_test.go` (at the repository root) — a single gate that enforces
 the *doc convention itself* across **every package in the repository**.
@@ -234,14 +234,15 @@ package without an invariant block fails the gate — which means it fails CI.
 
 ### Composition and bindings gates
 
-Rules: `composite-declares-build`, `tree-has-source`, `build-no-receiver-assign`, `build-no-runtime-state`, `build-dialog-conventions`, `pill-candidate`.
+Rules: `composite-declares-build`, `tree-has-source`, `build-no-receiver-assign`, `build-no-runtime-state`, `build-dialog-conventions`, `pill-candidate`, `widget gates cover every widget package`.
 
 Three sibling gates in the same package enforce how composite widgets are
 authored — all are textual AST scans over the widget packages, needing no
 consumer concepts:
 
 - **`TestCompositionConformance`** — any exported widget (widget-ness
-  resolved across all ten widget packages) with a `New<Name>` that constructs
+  resolved across all of `compositionPackages`, every package that defines a
+  widget type) with a `New<Name>` that constructs
   a child widget in a method or in `New<Name>` must declare it in a
   same-directory `.glimmer.go` `Build()`, whether or not it paints. The rule
   is what caught `OpenFileDialog` late: pure assembly hiding in Go while
@@ -293,12 +294,23 @@ entry — one that no longer fires — fails the test so the lists cannot outliv
 the work. Never add; burn down. `compositionBacklog` was seeded on
 2026-12-08 with the 41 widgets the widened rule reported.
 
+The three package-list widget gates — the build-hygiene gates
+(`hygienePackages`), the composition gate (`compositionPackages`) and the
+spacing gates (`spacingPackages`) — each scan every package that defines a
+widget type (a struct embedding `core.BaseWidget`, directly or through another
+widget), or name it in an explicit exclusion with a written reason. The rule
+`widget gates cover every widget package` (`TestWidgetGateScopeCoversEveryWidgetPackage`)
+keeps those lists and the widget set in step; the clock, painted-text,
+tree-bindings and build-receiver gates keep their own ten-package lists and do
+not widen.
+
 ### Spacing gates
 
 Rules: `build-gap-token`, `named-spacing-role`, `themed-spacing-constant`.
 
 Three glimmer gates lock the [spacing scale](theme-and-tokens.md#spacing-scale)
-in — all AST scans over the widget packages, all skipping under `-short`:
+in — all AST scans over `spacingPackages` (every widget package except its
+documented exclusions), all skipping under `-short`:
 
 - **`TestNamedSpacingRoles`** (`spacing_conformance_test.go`) — a
   `Space(<literal>)` layout gap (units 1, 2, 3) or container inset (units
@@ -327,7 +339,7 @@ in — all AST scans over the widget packages, all skipping under `-short`:
 
 ### Variant gate
 
-Rules: `variant-complete`.
+Rules: `variant-complete`, `init order does not depend on file names`.
 
 A fourth sibling gate, **`TestVariantConformance`**
 (`variant_conformance_test.go`), reads the live catalog registry rather

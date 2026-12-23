@@ -13,10 +13,25 @@ import (
 	"testing"
 )
 
+// clockPackages are the ten widget packages the clock gate scans. It keeps
+// its original surface and does not widen with compositionPackages.
+var clockPackages = []string{
+	"charts",
+	"datetime",
+	"dialogs",
+	"dock",
+	"editors",
+	"files",
+	"graphs",
+	"inputs",
+	"menus",
+	"uml",
+}
+
 // TestWidgetCodeReadsTheClock enforces the clock rule: widget code reads
 // glimmer's one wall-clock seam, clock.Now, never the time package's clock
-// directly. It walks every non-test .go file under the ten
-// compositionPackages directories recursively (skipping testdata) and fails
+// directly. It walks every non-test .go file under the ten clockPackages
+// directories recursively (skipping testdata) and fails
 // one line per finding. A finding is any selector expression X.Now, X.Since
 // or X.Until (called or not: f := time.Now counts) where X is the file's
 // local name for the "time" import, resolved through a rename the way the
@@ -35,7 +50,7 @@ func TestWidgetCodeReadsTheClock(t *testing.T) {
 		t.Fatalf("resolve repo root: %v", err)
 	}
 	var hits []string
-	for _, pkgRel := range compositionPackages {
+	for _, pkgRel := range clockPackages {
 		pkgDir := filepath.Join(repoRoot, filepath.FromSlash(pkgRel))
 		fset := token.NewFileSet()
 		err := filepath.WalkDir(pkgDir, func(path string, d fs.DirEntry, err error) error {

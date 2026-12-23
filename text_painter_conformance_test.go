@@ -12,13 +12,29 @@ import (
 	"testing"
 )
 
+// textPainterPackages are the ten widget packages the painted-text gate
+// scans. It keeps its original surface and does not widen with
+// compositionPackages.
+var textPainterPackages = []string{
+	"charts",
+	"datetime",
+	"dialogs",
+	"dock",
+	"editors",
+	"files",
+	"graphs",
+	"inputs",
+	"menus",
+	"uml",
+}
+
 // TestTextPaintersReportTheirText enforces rule widget-reports-painted-text: a
 // widget that paints text itself implements core.TextPainter, so a host's page
 // checks (text truncation, contrast, drawable runes) can judge text they would
 // otherwise never see — Labels are found by type, but a Button's label, a Tree's
 // header titles or a list's options are painted by the widget itself.
 //
-// Over the ten compositionPackages together, a widget type (exported or not;
+// Over the ten textPainterPackages together, a widget type (exported or not;
 // widget-ness is the composition gate's cross-package fixpoint by base type
 // name: it embeds BaseWidget or another widget) is a text painter when one of
 // its methods calls a render text-drawing function (render.Draw…Text…)
@@ -37,7 +53,7 @@ func TestTextPaintersReportTheirText(t *testing.T) {
 	}
 	fset := token.NewFileSet()
 	files := map[string]*ast.File{}
-	for _, pkgRel := range compositionPackages {
+	for _, pkgRel := range textPainterPackages {
 		pkgDir := filepath.Join(repoRoot, filepath.FromSlash(pkgRel))
 		pkgs, err := parser.ParseDir(fset, pkgDir, func(fi fs.FileInfo) bool {
 			return !strings.HasSuffix(fi.Name(), "_test.go")
