@@ -158,8 +158,8 @@ images when shrinking, `a7b272f3` and `a27f35bf` resource-cache aging by ticks,
 **Verdict: intended upstream change** (TARGET uses less).
 
 No scene was found whose difference is a glimmer bug in what it draws; the one
-layout bug the new text exposed is in "What changed in glimmer". No garnish
-bug was looked for: garnish was not built.
+layout bug the new text exposed is in "What changed in glimmer". What
+garnish shows on TARGET is under "garnish on TARGET".
 
 The probe (`DISPLAY=:0`, one module per version with the replace above; the
 `strokecircle` program of the draft was run the same way). It imports only the
@@ -608,11 +608,56 @@ exit=0
 Both pass. Before this branch's changes, the same gate on TARGET failed in
 `charts`, `diagramshots`, `diagram/view`, `editors`, `inputs` and `themes`.
 
+### (3) the tests `-short` leaves out, on TARGET
+
+(1) and (2) are the `-short` gate. On 2026-12-24 the whole suite
+(`go test ./...`) ran on both, on this branch merged with main. On glimmer's
+own go.mod it passes: `ok` for 93 packages. On TARGET 91 pass, and three tests
+in two packages fail. They wait for the move itself, because `go.mod` decides
+which release they run on:
+
+- `TestCommittedShotsAreCurrent` and `TestCommittedDarkShotsAreCurrent`
+  (`cmd/widget-shots`): 659 of the committed pictures in `docs/shots` differ in
+  each theme. The cause is Cause 1: the CPU backend draws them, and it differs
+  only in text. The light pictures that changed most were looked at beside the
+  old ones: same layout, text a little wider, a line that wraps one word earlier,
+  an ellipsis one letter earlier; nothing broken. The move regenerates them with
+  `go run ./cmd/widget-shots`, and again with `-dark`.
+- `TestLabel_NaturalSizeFitsWhatItPaints` (`inputs`), the three
+  `long/*/attr-ellipsis` cases: "natural width 250 clips the content: 251px of
+  ink". An advance is rounded to the nearest pixel, so the antialiased edge of a
+  last letter can fall just outside the natural width. Here that column is
+  239 of 255 on a white ground, a 6% grey nobody sees, and the test counts a
+  pixel as ink up to 240. BASE has such columns too ("label" at the same size
+  leaves one at 249), lighter than the test's limit. **Verdict: glimmer
+  limitation, stays until the move**, which decides between rounding a label's
+  natural width up (it moves layouts on every release) and a test that measures
+  how much ink is lost. Do not raise the limit without that decision.
+
+## garnish on TARGET
+
+garnish's main of 2026-12-24 was built on TARGET beside this branch, in a
+scratch copy with the same `go mod edit` as (2). `go build` and `go vet` pass
+with no code change. `go test -short ./...` passes in 125 packages, the
+conformance suite among them, and fails in two:
+
+- `cards` `TestPageDesignView_Goldens` and `pages` `TestDesignsPage_Goldens`:
+  pictures with text, to be compared and re-recorded (Cause 1).
+- `pages` `TestRegisteredPagesPassLivePageChecks`, two **garnish bugs**, boxes
+  with no room for text a pixel wider: in `theme_page.glimmer.go` the label
+  `role-name` needs 70 px for "Placeholder" and has 69; in
+  `tickets.glimmer.go` at 1000 × 700 a cell of `Tree1` (x 453, 80 wide) leaves
+  the tree (x 16, 514 wide).
+
+Ebiten's `go.mod` also raises libraries there: `golang.org/x/tools` to v0.52.0,
+`x/net` to v0.61.0, `x/sys` to v0.49.0, `x/image` to v0.47.0 and `x/text` to
+v0.43.0. The tests garnish skips under `-short`, and its wasm build, were not
+run.
+
 ## What was not covered
 
-- garnish, codega, mci and omni were not built or tested on TARGET. garnish
-  ships BASE; its own tests that pin text widths will need the same per-release
-  pins.
+- codega, mci and omni were not built or tested on TARGET; garnish only with
+  `-short`.
 - Only glimmer's code paths were probed: not Ebiten's mobile, Windows or macOS
   backends, not the Metal and DirectX shader paths, which the PR's generated
   shaders also reach. The dumps are OpenGL on Linux through EGL/Mesa.
@@ -623,22 +668,22 @@ Both pass. Before this branch's changes, the same gate on TARGET failed in
   cursor, window size) was not re-probed; only pictures and measurements were
   compared. Frame time and allocations were not measured.
 - The js/wasm build was compiled and sized, not run in a browser.
-- `docs/kb/index.md` still describes this page by its old title (2.9.9 vs
-  2.10.7 vs 2.11.0-alpha); that file is outside this task's surface.
 - ALPHA ran the changed packages only, not the whole gate.
 
 ## Verdict
 
-**glimmer can move to TARGET: yes.** On the committed tree, the full gate
+**glimmer can move to TARGET: yes.** On the committed tree, the gate
 (`go build`, `go vet`, `go test -short ./...` over 93 packages) and
 `go run ./cmd/gpu-parity` pass on glimmer's own go.mod and on TARGET, and the
 kanban layout bug TARGET exposed is fixed. Nothing blocks glimmer: no TARGET
 bug was found, the one upstream bug is fixed in TARGET, and the pictures that
 differ are text widths (Cause 1) and anti-aliasing coverage (Cause 3).
 
-**garnish: not shown.** It was not run on TARGET, so the answer for garnish is
-"not proven", and the move of both together is **no until garnish passes its
-own gate on TARGET**. What it should expect: its tests that pin text widths,
-offsets or pictures move with go-text v0.3.5; the js/wasm build grows 6.6%
-against BASE (not the +50% of ALPHA); `encoding/xml` is in every build that
-links Ebiten's text/v2.
+The move itself regenerates `docs/shots` and settles one label test; see (3) under
+"The gate, on both versions".
+
+**garnish can move to TARGET: yes, with the work under "garnish on TARGET"**: two
+pages to widen and two sets of pictures to compare and re-record. Nothing found
+there is an upstream bug. The js/wasm build of glimmer's demo grows 6.6% against
+BASE (not the +50% of ALPHA), and `encoding/xml` is in every build that links
+Ebiten's text/v2.
