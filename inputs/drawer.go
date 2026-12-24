@@ -116,8 +116,13 @@ func (d *Drawer) Variant() DrawerVariant { return d.variant }
 
 // SetVariant switches the open/close behaviour. A Permanent drawer is
 // always shown, so switching to it remeasures; the panel chrome (fill,
-// corners, edge divider) follows on the next paint.
+// corners, edge divider) follows on the next paint. Setting the current
+// variant does nothing: AppShell calls this from every Layout, where a
+// repaint would schedule the next layout and never let the window go idle.
 func (d *Drawer) SetVariant(v DrawerVariant) {
+	if d.variant == v {
+		return
+	}
 	d.variant = v
 	d.Repaint()
 }
