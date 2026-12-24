@@ -66,7 +66,11 @@ func describeCompare(e Node) string {
 	case OpEmpty, OpNotEmpty:
 		// No value to show.
 	default:
-		s += " " + valueString(e.Val)
+		if e.ValRef != "" {
+			s += " " + e.ValRef
+		} else {
+			s += " " + valueString(e.Val)
+		}
 	}
 	if e.Msg != "" {
 		s += " (" + e.Msg + ")"

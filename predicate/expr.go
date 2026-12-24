@@ -58,23 +58,27 @@ func FormatExpr(n Node) string {
 
 func formatLeaf(n Node) string {
 	ref := n.Ref
+	v := exprVal(n.Val)
+	if n.ValRef != "" {
+		v = "@" + n.ValRef
+	}
 	switch n.Op {
 	case OpEq:
-		return ref + ":" + exprVal(n.Val)
+		return ref + ":" + v
 	case OpNe:
-		return ref + "!:" + exprVal(n.Val)
+		return ref + "!:" + v
 	case OpContains:
-		return ref + ":~" + exprVal(n.Val)
+		return ref + ":~" + v
 	case OpStartsWith:
-		return ref + ":^" + exprVal(n.Val)
+		return ref + ":^" + v
 	case OpGt:
-		return ref + ">" + exprVal(n.Val)
+		return ref + ">" + v
 	case OpLt:
-		return ref + "<" + exprVal(n.Val)
+		return ref + "<" + v
 	case OpGte:
-		return ref + ">=" + exprVal(n.Val)
+		return ref + ">=" + v
 	case OpLte:
-		return ref + "<=" + exprVal(n.Val)
+		return ref + "<=" + v
 	case OpIn:
 		parts := make([]string, len(toSlice(n.Val)))
 		for i, v := range toSlice(n.Val) {
@@ -92,13 +96,13 @@ func formatLeaf(n Node) string {
 	case OpEmpty:
 		return ref + ":-"
 	case OpBefore:
-		return ref + "<" + exprVal(n.Val)
+		return ref + "<" + v
 	case OpAfter:
-		return ref + ">" + exprVal(n.Val)
+		return ref + ">" + v
 	case OpRegex:
-		return ref + ":~" + exprVal(n.Val)
+		return ref + ":~" + v
 	default:
-		return ref + ":" + exprVal(n.Val)
+		return ref + ":" + v
 	}
 }
 
@@ -107,7 +111,7 @@ func exprVal(v any) string {
 	case nil:
 		return ""
 	case string:
-		if strings.ContainsAny(t, " ,():") {
+		if strings.HasPrefix(t, "@") || strings.ContainsAny(t, " ,():") {
 			return strconv.Quote(t)
 		}
 		return t
@@ -253,6 +257,18 @@ func parseLeafToken(token string, s Schema) (Node, *ExprError) {
 		if rest == "" {
 			return Node{}, &ExprError{Start: len(token), End: len(token), Msg: "expected number"}
 		}
+		if strings.HasPrefix(rest, "@") {
+			vr := strings.TrimPrefix(rest, "@")
+			if vr == "" {
+				return Node{}, &ExprError{Start: len(token), End: len(token), Msg: "expected field"}
+			}
+			if s != nil {
+				if _, ok := s.Field(vr); !ok {
+					return Node{}, &ExprError{Start: len(ref) + len(sep), End: len(token), Msg: "no field " + vr, Suggest: nearestField(vr, s)}
+				}
+			}
+			return Node{Op: op, Ref: ref, ValRef: vr}, nil
+		}
 		return Node{Op: op, Ref: ref, Val: rest}, nil
 	default:
 		if rest == "*" {
@@ -262,10 +278,51 @@ func parseLeafToken(token string, s Schema) (Node, *ExprError) {
 			return Node{Op: OpEmpty, Ref: ref}, nil
 		}
 		if strings.HasPrefix(rest, "~") {
-			return Node{Op: OpContains, Ref: ref, Val: strings.TrimPrefix(rest, "~")}, nil
+			inner := strings.TrimPrefix(rest, "~")
+			if strings.HasPrefix(inner, "@") {
+				vr := strings.TrimPrefix(inner, "@")
+				if vr == "" {
+					return Node{}, &ExprError{Start: len(token), End: len(token), Msg: "expected field"}
+				}
+				if s != nil {
+					if _, ok := s.Field(vr); !ok {
+						return Node{}, &ExprError{Start: len(ref) + 2, End: len(token), Msg: "no field " + vr, Suggest: nearestField(vr, s)}
+					}
+				}
+				return Node{Op: OpContains, Ref: ref, ValRef: vr}, nil
+			}
+			return Node{Op: OpContains, Ref: ref, Val: inner}, nil
 		}
 		if strings.HasPrefix(rest, "^") {
-			return Node{Op: OpStartsWith, Ref: ref, Val: strings.TrimPrefix(rest, "^")}, nil
+			inner := strings.TrimPrefix(rest, "^")
+			if strings.HasPrefix(inner, "@") {
+				vr := strings.TrimPrefix(inner, "@")
+				if vr == "" {
+					return Node{}, &ExprError{Start: len(token), End: len(token), Msg: "expected field"}
+				}
+				if s != nil {
+					if _, ok := s.Field(vr); !ok {
+						return Node{}, &ExprError{Start: len(ref) + 2, End: len(token), Msg: "no field " + vr, Suggest: nearestField(vr, s)}
+					}
+				}
+				return Node{Op: OpStartsWith, Ref: ref, ValRef: vr}, nil
+			}
+			return Node{Op: OpStartsWith, Ref: ref, Val: inner}, nil
+		}
+		if strings.HasPrefix(rest, "@") {
+			vr := strings.TrimPrefix(rest, "@")
+			if vr == "" {
+				return Node{}, &ExprError{Start: len(token), End: len(token), Msg: "expected field"}
+			}
+			if s != nil {
+				if _, ok := s.Field(vr); !ok {
+					return Node{}, &ExprError{Start: len(ref) + 1, End: len(token), Msg: "no field " + vr, Suggest: nearestField(vr, s)}
+				}
+			}
+			if neg {
+				return Node{Op: OpNe, Ref: ref, ValRef: vr}, nil
+			}
+			return Node{Op: OpEq, Ref: ref, ValRef: vr}, nil
 		}
 		if strings.Contains(rest, ",") {
 			parts := strings.Split(rest, ",")

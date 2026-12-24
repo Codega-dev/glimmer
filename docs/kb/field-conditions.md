@@ -89,6 +89,12 @@ take) — one comparison core backs both. The rule it follows:
 - A resolver may return an unconverted scalar (an `int` link count, a
   `bool`); it compares as its `fmt` text. Lists and objects compare as
   empty.
+- A comparison's right side may be another field instead of a fixed
+  value: a `ValRef` names the ref whose resolved value is compared, with
+  the same coercion as a fixed value. Such a comparison never holds when
+  either side is absent — `ne` included. Stored predicate text carrying a
+  field comparison starts with the `v3:` prefix; text without one keeps
+  the `v2:` prefix.
 
 ## Visible is common
 

@@ -118,7 +118,12 @@ host's business.
 `ParseExpr` / `FormatExpr` / `CompleteAt` make chips and text two views
 of one model: `field:value` (is), `field!:value` (is not), `field>n`,
 `field:~text` (contains), `field:a,b` (any of), `field:*` (is set),
-`AND` / `OR` / parentheses. Completion shares the schema, and a tail
+`AND` / `OR` / parentheses. A right side whose first character is an
+unquoted `@` names a field (`field:@other`, `field!:@other`,
+`field>@other`, `field>=@other`, `field<@other`, `field<=@other`,
+`field:~@other`, `field:^@other`); a right side starting with `"` is a
+literal, so `field:"@other"` compares against the text `@other`.
+Completion shares the schema, and a tail
 that does not parse stays visible with a nearest-field suggestion —
 never silently dropped.
 

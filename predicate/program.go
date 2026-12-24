@@ -12,10 +12,15 @@ import (
 // the hot path — so Match only ever copies an existing interface value
 // into compareValues rather than boxing a fresh one. Match performs no
 // allocation, no regex compilation, no date parsing, and no map access
-// on the hot path; unknown ops fail closed like Evaluate.
+// on the hot path; unknown ops fail closed like Evaluate. A tree with
+// no ValRef keeps that zero-allocation guarantee. A field comparison
+// (ValRef) resolves its right side at match time and may allocate there
+// (for example when parsing a date), so it is not covered by the
+// zero-allocation guarantee.
 type Program struct {
 	op       string
 	ref      string
+	valRef   string
 	loc      *time.Location
 	need     any // string (eq/ne/contains/starts_with), float64 (numeric), time.Time (before/after), *regexp.Regexp (regex) — boxed at Compile
 	needOK   bool
@@ -60,7 +65,10 @@ func compileNode(n Node, loc *time.Location) (*Program, error) {
 		}
 		return &Program{op: n.Op, arg: c, loc: loc}, nil
 	}
-	p := &Program{op: n.Op, ref: n.Ref, loc: loc, needOK: true}
+	p := &Program{op: n.Op, ref: n.Ref, valRef: n.ValRef, loc: loc, needOK: true}
+	if n.ValRef != "" {
+		return p, nil
+	}
 	switch n.Op {
 	case OpEq, OpNe, OpContains, OpStartsWith:
 		p.need = normalizeString(stringOf(n.Val))
@@ -132,6 +140,15 @@ func (p *Program) Match(resolve Resolver) bool {
 		}
 		return true
 	case OpEq, OpNe, OpContains, OpStartsWith, OpGt, OpGte, OpLt, OpLte, OpBefore, OpAfter, OpRegex:
+		if p.valRef != "" {
+			left := resolve(p.ref)
+			right := resolve(p.valRef)
+			if isAbsent(left) || isAbsent(right) {
+				return false
+			}
+			ok, _ := compareValues(p.op, left, right, p.loc)
+			return ok
+		}
 		if !p.needOK {
 			return false
 		}
