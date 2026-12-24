@@ -10,9 +10,9 @@ come from `cmd/ebiten-compare` and `cmd/gpu-parity -dump` (see
 
 | Role | Module | Version | What it is |
 |---|---|---|---|
-| BASE | `github.com/ricochet2200/ebiten/v2` | `v2.0.0-20260710120053-5d4f53d7c199` | upstream v2.9.9 (`f65118d0`) plus one commit by the owner, `internal/builtinshader: build shader source without text/template`; what garnish ships |
+| BASE | `github.com/ricochet2200/ebiten/v2` | `v2.0.0-20260710120053-5d4f53d7c199` | upstream v2.9.9 (`f65118d0`) plus one commit by the owner, `internal/builtinshader: build shader source without text/template`; garnish shipped BASE until 2026-12-24 and moved to TARGET in task 1169.10; glimmer is on BASE until it moves (see 'The move was made') |
 | ALPHA | `github.com/hajimehoshi/ebiten/v2` | `v2.11.0-alpha` | upstream tag `13dafaed`, 2026-09-05 |
-| TARGET | `github.com/ricochet2200/ebiten/v2` | `v2.0.0-20261223125316-4224c42db4ac` | upstream `main` of 2026-12-23 plus the owner's two commits of hajimehoshi/ebiten PR 4135 |
+| TARGET | `github.com/ricochet2200/ebiten/v2` | `v2.0.0-20261223125316-4224c42db4ac` | upstream `main` of 2026-12-23 plus the owner's two commits of hajimehoshi/ebiten PR 4135; what garnish ships since 2026-12-24 |
 
 Upstream `main` is mentioned only as the commit TARGET was built on
 (`458408d0bdcd`, `internal/glfw: clarify X11 pointer representations and
@@ -406,7 +406,7 @@ antialiased call draws a ring with an empty centre.
 **What is expected.** The centre stays empty for `width < 2r`, as the AA path
 draws it.
 
-**Versions.** v2.9.9 (BASE, which garnish ships) and v2.11.0-alpha are
+**Versions.** v2.9.9 (BASE, the version garnish shipped until 2026-12-24) and v2.11.0-alpha are
 affected. TARGET (upstream `main` of 2026-12-23) is not: fixed by `19df8ba0`
 (#3678). This is therefore **not a TARGET bug and is not to be reported
 upstream**; the draft is kept as a note that users of v2.11.0-alpha and of
@@ -687,3 +687,54 @@ pages to widen and two sets of pictures to compare and re-record. Nothing found
 there is an upstream bug. The js/wasm build of glimmer's demo grows 6.6% against
 BASE (not the +50% of ALPHA), and `encoding/xml` is in every build that links
 Ebiten's text/v2.
+
+## The move was made
+
+On 2026-12-24 glimmer moved to BASE: `go.mod` now sets `go 1.26.0` and replaces
+`github.com/hajimehoshi/ebiten/v2` with
+`github.com/ricochet2200/ebiten/v2 v2.0.0-20260710120053-5d4f53d7c199`. The
+fork's `go.mod` is dependency-identical to upstream 2.9.9 (go-text stays
+v0.3.0), and the gate passed on the move: `go build ./... && go vet ./... &&
+go test -short ./...` (93 packages) and `go run ./cmd/gpu-parity`, with the
+parity numbers identical to the BASE run in (1). No golden image was
+re-recorded: BASE and upstream 2.9.9 draw the same scene for scene on both
+backends, so there is no new picture to justify.
+
+This is a step on the way, not the destination. Garnish ships TARGET
+(`v2.0.0-20261223125316-4224c42db4ac`), and glimmer is not yet tested on it:
+the Epic's goal of the same version as garnish is not met yet.
+
+The move to TARGET waits on its consumers. Tidying glimmer on TARGET raises
+glimmer's own `require` lines to TARGET's `go.mod`: `golang.org/x/text`
+v0.43.0, `golang.org/x/sync` v0.24.0, `golang.org/x/sys` v0.49.0,
+`golang.org/x/image` v0.47.0, `golang.org/x/tools` v0.52.0,
+`golang.org/x/mod` v0.42.0, `go-text/typesetting` v0.3.5 and
+`github.com/ebitengine/purego` v0.11.3. The consumers omni and the omni
+plugins that replace `../../../glimmer` don't list those versions yet: for
+example, `omni/go.mod` has `golang.org/x/text` v0.37.0 and
+`golang.org/x/sync` v0.20.0, and `wiki`'s `go.mod` has
+`golang.org/x/image` v0.31.0, `golang.org/x/tools` v0.44.0 and
+`go-text/typesetting` v0.3.0. Those consumers build against glimmer with a
+read-only `go.sum`, so a glimmer move to TARGET would fail that gate until
+omni has raised its requirements. A follow-up Epic does both: first omni
+takes the new versions, then glimmer moves. That move has to settle, from
+section (3) of 'The gate, on both versions': regenerate `docs/shots` in
+light and dark, settle the three `TestLabel_NaturalSizeFitsWhatItPaints`
+`long/*/attr-ellipsis` cases, and rewrite this section.
+
+Glimmer's next move is to TARGET, the version garnish ships — not to 2.11.0.
+At that move, go-text v0.3.5 and the PR 4135 changes become current rather
+than future work: go-text v0.3.5's advances change text widths everywhere
+(Cause 1) and need `internal/typesetting` values and `_ts035` goldens, and
+the PR 4135 changes (TARGET) need the gate on a copy first. The move is a
+replace edit and a `go.sum` settle, then `go build ./... && go vet ./... &&
+go test -short ./...` plus `go run ./cmd/gpu-parity`; the non-`-short` suite,
+which decides `docs/shots` and the label natural-width cases, runs before any
+picture is re-recorded, and every re-recorded picture is looked at beside the
+old one and justified here.
+
+**When upstream releases 2.11.0**, glimmer and garnish move to it together,
+and the replace lines can go once PR 4135 is released. Do not bump the
+require by hand. Compare it against BASE with `cmd/ebiten-compare` (the
+three-version command at the top of this page), and move only when the
+differences are understood and the gate passes.
