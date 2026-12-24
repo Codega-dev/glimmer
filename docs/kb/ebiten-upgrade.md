@@ -10,9 +10,9 @@ come from `cmd/ebiten-compare` and `cmd/gpu-parity -dump` (see
 
 | Role | Module | Version | What it is |
 |---|---|---|---|
-| BASE | `github.com/ricochet2200/ebiten/v2` | `v2.0.0-20260710120053-5d4f53d7c199` | upstream v2.9.9 (`f65118d0`) plus one commit by the owner, `internal/builtinshader: build shader source without text/template`; what garnish ships |
+| BASE | `github.com/ricochet2200/ebiten/v2` | `v2.0.0-20260710120053-5d4f53d7c199` | upstream v2.9.9 (`f65118d0`) plus one commit by the owner, `internal/builtinshader: build shader source without text/template`; garnish shipped BASE until 2026-12-24 and moved to TARGET in task 1169.10; glimmer is on BASE until it moves (see 'The move was made') |
 | ALPHA | `github.com/hajimehoshi/ebiten/v2` | `v2.11.0-alpha` | upstream tag `13dafaed`, 2026-09-05 |
-| TARGET | `github.com/ricochet2200/ebiten/v2` | `v2.0.0-20261223125316-4224c42db4ac` | upstream `main` of 2026-12-23 plus the owner's two commits of hajimehoshi/ebiten PR 4135 |
+| TARGET | `github.com/ricochet2200/ebiten/v2` | `v2.0.0-20261223125316-4224c42db4ac` | upstream `main` of 2026-12-23 plus the owner's two commits of hajimehoshi/ebiten PR 4135; what garnish ships since 2026-12-24 |
 
 Upstream `main` is mentioned only as the commit TARGET was built on
 (`458408d0bdcd`, `internal/glfw: clarify X11 pointer representations and
