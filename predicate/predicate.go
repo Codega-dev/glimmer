@@ -229,6 +229,15 @@ func checkNode(e *Node, depth int, isRefValid func(string) bool) error {
 				return fmt.Errorf("unknown ref %q", e.ValRef)
 			}
 		}
+		if ref, ok := ValueRef(e.Val); ok {
+			switch e.Op {
+			case OpIn, OpNotIn, OpRegex, OpEmpty, OpNotEmpty:
+				return fmt.Errorf("ref value %q not allowed for %s", ref, e.Op)
+			}
+			if isRefValid != nil && !isRefValid(ref) {
+				return fmt.Errorf("unknown ref %q", ref)
+			}
+		}
 		if e.Op == OpRegex {
 			s, _ := e.Val.(string)
 			if _, err := regexp.Compile(s); err != nil {

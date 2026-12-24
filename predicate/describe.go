@@ -79,8 +79,11 @@ func describeCompare(e Node) string {
 }
 
 // valueString renders a predicate value: quoted strings, bracketed
-// lists, plain otherwise.
+// lists, plain otherwise. A ref value renders as the referenced ref.
 func valueString(v any) string {
+	if ref, ok := ValueRef(v); ok {
+		return ref
+	}
 	switch t := v.(type) {
 	case nil:
 		return "—"

@@ -122,8 +122,10 @@ of one model: `field:value` (is), `field!:value` (is not), `field>n`,
 unquoted `@` names a field (`field:@other`, `field!:@other`,
 `field>@other`, `field>=@other`, `field<@other`, `field<=@other`,
 `field:~@other`, `field:^@other`); a right side starting with `"` is a
-literal, so `field:"@other"` compares against the text `@other`.
-Completion shares the schema, and a tail
+literal, so `field:"@other"` compares against the text `@other`. A ref
+value — the value being another field — writes as `@ref`
+(`owner:@actor.id`); a quoted `"@ref"` is a literal text value that
+happens to start with `@`. Completion shares the schema, and a tail
 that does not parse stays visible with a nearest-field suggestion —
 never silently dropped.
 

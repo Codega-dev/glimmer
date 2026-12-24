@@ -57,6 +57,17 @@ multi-select for *is any of* / *is none of* (closed for a choice, typed chips
 for text); a date field for dates. **Free solo appears only for text** — a
 choice's options are its whole domain, a text field's options are suggestions.
 
+## A value that is another field
+
+For a text or choice field with a one-scalar operator, the value segment
+also offers every schema field with `Field.AsValue` set and the same
+kind, shown by its label. Picking one stores a ref value —
+`{"ref": "<ref>"}` (`predicate.RefValue`) — meaning "the current value of
+that field"; evaluation resolves it through the `Resolver`, and when the
+referenced value is absent the comparison is false for every operator.
+A ref value naming a field the schema no longer lists shows as an
+invalid value segment, like any other stale value.
+
 ## Edits carry over
 
 - A new field keeps the operator when its kind offers it (else the kind's

@@ -107,17 +107,33 @@ func formatLeaf(n Node) string {
 }
 
 func exprVal(v any) string {
+	if ref, ok := ValueRef(v); ok {
+		return "@" + ref
+	}
 	switch t := v.(type) {
 	case nil:
 		return ""
 	case string:
-		if strings.HasPrefix(t, "@") || strings.ContainsAny(t, " ,():") {
+		if strings.HasPrefix(t, "@") {
+			return strconv.Quote(t)
+		}
+		if strings.ContainsAny(t, " ,():") {
 			return strconv.Quote(t)
 		}
 		return t
 	default:
 		return normStr(v)
 	}
+}
+
+// exprValueToken reads one value token from ParseExpr: an unquoted
+// "@ref" is a ref value; a quoted "@ref" (and any other token) is a
+// literal string.
+func exprValueToken(s string) any {
+	if strings.HasPrefix(s, "@") && len(s) > 1 {
+		return RefValue(s[1:])
+	}
+	return strings.Trim(s, `"`)
 }
 
 // CompleteAt returns fields matching the token at pos.
@@ -267,7 +283,15 @@ func parseLeafToken(token string, s Schema) (Node, *ExprError) {
 					return Node{}, &ExprError{Start: len(ref) + len(sep), End: len(token), Msg: "no field " + vr, Suggest: nearestField(vr, s)}
 				}
 			}
+			if s != nil {
+				if f, ok := s.Field(vr); ok && f.AsValue {
+					return Node{Op: op, Ref: ref, Val: RefValue(vr)}, nil
+				}
+			}
 			return Node{Op: op, Ref: ref, ValRef: vr}, nil
+		}
+		if v := exprValueToken(rest); v != nil {
+			return Node{Op: op, Ref: ref, Val: v}, nil
 		}
 		return Node{Op: op, Ref: ref, Val: rest}, nil
 	default:
@@ -289,9 +313,14 @@ func parseLeafToken(token string, s Schema) (Node, *ExprError) {
 						return Node{}, &ExprError{Start: len(ref) + 2, End: len(token), Msg: "no field " + vr, Suggest: nearestField(vr, s)}
 					}
 				}
+				if s != nil {
+					if f, ok := s.Field(vr); ok && f.AsValue {
+						return Node{Op: OpContains, Ref: ref, Val: RefValue(vr)}, nil
+					}
+				}
 				return Node{Op: OpContains, Ref: ref, ValRef: vr}, nil
 			}
-			return Node{Op: OpContains, Ref: ref, Val: inner}, nil
+			return Node{Op: OpContains, Ref: ref, Val: exprValueToken(inner)}, nil
 		}
 		if strings.HasPrefix(rest, "^") {
 			inner := strings.TrimPrefix(rest, "^")
@@ -305,9 +334,14 @@ func parseLeafToken(token string, s Schema) (Node, *ExprError) {
 						return Node{}, &ExprError{Start: len(ref) + 2, End: len(token), Msg: "no field " + vr, Suggest: nearestField(vr, s)}
 					}
 				}
+				if s != nil {
+					if f, ok := s.Field(vr); ok && f.AsValue {
+						return Node{Op: OpStartsWith, Ref: ref, Val: RefValue(vr)}, nil
+					}
+				}
 				return Node{Op: OpStartsWith, Ref: ref, ValRef: vr}, nil
 			}
-			return Node{Op: OpStartsWith, Ref: ref, Val: inner}, nil
+			return Node{Op: OpStartsWith, Ref: ref, Val: exprValueToken(inner)}, nil
 		}
 		if strings.HasPrefix(rest, "@") {
 			vr := strings.TrimPrefix(rest, "@")
@@ -319,6 +353,14 @@ func parseLeafToken(token string, s Schema) (Node, *ExprError) {
 					return Node{}, &ExprError{Start: len(ref) + 1, End: len(token), Msg: "no field " + vr, Suggest: nearestField(vr, s)}
 				}
 			}
+			if s != nil {
+				if f, ok := s.Field(vr); ok && f.AsValue {
+					if neg {
+						return Node{Op: OpNe, Ref: ref, Val: RefValue(vr)}, nil
+					}
+					return Node{Op: OpEq, Ref: ref, Val: RefValue(vr)}, nil
+				}
+			}
 			if neg {
 				return Node{Op: OpNe, Ref: ref, ValRef: vr}, nil
 			}
@@ -328,7 +370,7 @@ func parseLeafToken(token string, s Schema) (Node, *ExprError) {
 			parts := strings.Split(rest, ",")
 			vals := make([]any, len(parts))
 			for i, q := range parts {
-				vals[i] = strings.Trim(q, `"`)
+				vals[i] = exprValueToken(q)
 			}
 			if neg {
 				return Node{Op: OpNotIn, Ref: ref, Val: vals}, nil
@@ -336,9 +378,9 @@ func parseLeafToken(token string, s Schema) (Node, *ExprError) {
 			return Node{Op: OpIn, Ref: ref, Val: vals}, nil
 		}
 		if neg {
-			return Node{Op: OpNe, Ref: ref, Val: strings.Trim(rest, `"`)}, nil
+			return Node{Op: OpNe, Ref: ref, Val: exprValueToken(rest)}, nil
 		}
-		return Node{Op: OpEq, Ref: ref, Val: strings.Trim(rest, `"`)}, nil
+		return Node{Op: OpEq, Ref: ref, Val: exprValueToken(rest)}, nil
 	}
 }
 

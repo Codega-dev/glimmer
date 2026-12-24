@@ -16,7 +16,9 @@ import (
 // no ValRef keeps that zero-allocation guarantee. A field comparison
 // (ValRef) resolves its right side at match time and may allocate there
 // (for example when parsing a date), so it is not covered by the
-// zero-allocation guarantee.
+// zero-allocation guarantee. A ref-valued leaf (Val = {"ref": ...})
+// keeps the same guarantee: Compile stores only the ref string, and
+// Match resolves it through the Resolver per call.
 type Program struct {
 	op       string
 	ref      string
@@ -25,7 +27,8 @@ type Program struct {
 	loc      *time.Location
 	need     any // string (eq/ne/contains/starts_with), float64 (numeric), time.Time (before/after), *regexp.Regexp (regex) — boxed at Compile
 	needOK   bool
-	listNeed []any // boxed, normalized needles for in/not_in
+	listNeed []any  // boxed, normalized needles for in/not_in
+	refVal   string // non-empty when Val is a ref value; resolved per Match
 	args     []*Program
 	arg      *Program
 }
@@ -75,6 +78,13 @@ func compileNode(n Node, loc *time.Location) (*Program, error) {
 			// Parse refuses ValRef on any other operator; a hand-built
 			// node denies at match, agreeing with Evaluate.
 			return &Program{op: n.Op, ref: n.Ref, loc: loc, deny: true}, nil
+		}
+	}
+	if ref, ok := ValueRef(n.Val); ok {
+		switch n.Op {
+		case OpEq, OpNe, OpContains, OpStartsWith, OpGt, OpGte, OpLt, OpLte, OpBefore, OpAfter:
+			p.refVal = ref
+			return p, nil
 		}
 	}
 	switch n.Op {
@@ -155,6 +165,14 @@ func (p *Program) Match(resolve Resolver) bool {
 				return false
 			}
 			ok, _ := compareValues(p.op, left, right, p.loc)
+			return ok
+		}
+		if p.refVal != "" {
+			r := resolve(p.refVal)
+			if isAbsent(r) {
+				return false
+			}
+			ok, _ := compareValues(p.op, resolve(p.ref), r, p.loc)
 			return ok
 		}
 		if !p.needOK {
