@@ -5,7 +5,6 @@ import (
 	"slices"
 
 	"github.com/ricochet2200/glimmer/core"
-	"github.com/ricochet2200/glimmer/theme"
 )
 
 // kanbanCardSettings is Board settings' Cards tab: which declared card fields
@@ -58,11 +57,8 @@ func newKanbanCardSettings(id string, board *Kanban) *kanbanCardSettings {
 // part is the id of the tab's named part: <cards>.<name>.
 func (c *kanbanCardSettings) part(name string) string { return c.ID() + "." + name }
 
-// wire makes the receiver Plain (Build's ApplyVariant cannot reach a type
-// that embeds a Container), resolves the parts Build declared and subscribes
-// the controls.
+// wire resolves the parts Build declared and subscribes the controls.
 func (c *kanbanCardSettings) wire() {
-	c.Container.SetVariant(theme.ContainerPlain)
 	c.fields = core.FindByID(c, c.part("fields")).(*Checkbox)
 	c.colorBy = core.FindByID(c, c.part("colorby")).(*ComboBox)
 	c.density = core.FindByID(c, c.part("density")).(*ButtonGroup)

@@ -16,18 +16,16 @@ import (
 // fixed ids. Ids are prefixed with the pill's own id so several pills
 // coexist.
 func (diagnosticsPill *DiagnosticsPill) Build() {
-	diagnosticsPill.SetVariant(theme.ContainerPlain)
+	catalog.ApplyVariant(diagnosticsPill, "Container", "Plain")
 	diagnosticsPill.SetLayout(layout.NewHorizontalLayout(theme.Active().Tokens.Space(theme.GapUnitTight)))
-
 	count := inputs.NewButton(diagnosticsPill.ID()+"-count", "")
-	count.SetSize(theme.ButtonSizeSmall)
 	count.SetShape(render.Pill)
+	count.SetSize(theme.ButtonSizeSmall)
 	diagnosticsPill.AddChild(count)
-
 	next := inputs.NewButton(diagnosticsPill.ID()+"-next", "")
 	catalog.ApplyVariant(next, "Button", "Icon")
-	next.SetIconName(theme.IconArrowDown)
+	next.SetIconName("arrow_downward")
 	next.SetSize(theme.ButtonSizeSmall)
-	next.SetTooltip(diagnosticsPillNextTip)
+	next.SetTooltip("Next problem")
 	diagnosticsPill.AddChild(next)
 }

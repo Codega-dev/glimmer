@@ -14,7 +14,6 @@ import (
 
 // Default texts of a DiagnosticsPill.
 const (
-	diagnosticsPillNextTip       = "Next problem"
 	diagnosticsPillListTip       = "Show every problem"
 	diagnosticsPillWholeFile     = "Whole file"
 	diagnosticsPillInText        = "In the text"

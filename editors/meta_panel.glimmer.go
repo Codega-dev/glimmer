@@ -21,65 +21,56 @@ import (
 // cannot declare. Ids are prefixed with the panel's own id so several
 // panels coexist.
 func (metaPanel *MetaPanel) Build() {
-	metaPanel.SetVariant(theme.ContainerOutlined)
-	metaPanel.SetStretch(1, 0)
+	catalog.ApplyVariant(metaPanel, "Container", "Outlined")
 	metaPanel.SetLayout(layout.NewVerticalLayout(theme.Active().Tokens.Space(theme.GapUnitDefault)))
-
+	metaPanel.SetStretch(1, 0)
 	head := inputs.NewContainer(metaPanel.ID() + "-head")
-	head.SetVariant(theme.ContainerPlain)
+	catalog.ApplyVariant(head, "Container", "Plain")
 	head.SetLayout(layout.NewHorizontalLayout(theme.Active().Tokens.Space(theme.GapUnitDefault)))
 	head.SetStretch(1, 0)
-	metaPanel.AddChild(head)
-
 	chevron := inputs.NewButton(metaPanel.ID()+"-chevron", "")
 	catalog.ApplyVariant(chevron, "Button", "Icon")
-	chevron.SetIconName(theme.IconChevronRight)
+	chevron.SetIconName("chevron_right")
 	chevron.SetSize(theme.ButtonSizeSmall)
 	head.AddChild(chevron)
-
 	title := inputs.NewLabel(metaPanel.ID()+"-title", "")
-	title.Typography = theme.UITextStyleStrong
 	title.TextColor = theme.ColorValue{Token: "OnSurface"}
+	title.Typography = theme.UITextStyleStrong
 	head.AddChild(title)
-
 	add := inputs.NewChip(metaPanel.ID()+"-add", "")
+	add.SetVisible(false)
 	add.SetChipVariant(inputs.ChipOutlined)
 	add.Clickable = true
-	add.Icon = theme.IconAdd
-	add.SetVisible(false)
+	add.Icon = "add"
 	head.AddChild(add)
-
 	summary := inputs.NewLabel(metaPanel.ID()+"-summary", "")
-	summary.Typography = theme.UITextStyleBody
 	summary.TextColor = theme.ColorValue{Token: "OnSurfaceVariant"}
+	summary.Typography = theme.UITextStyleBody
 	summary.Truncate = inputs.TruncateEllipsis
 	summary.SetStretch(1, 0)
 	summary.SetMinSize(0, 0)
 	head.AddChild(summary)
-
 	toggle := inputs.NewButton(metaPanel.ID()+"-toggle", "")
-	toggle.SetSize(theme.ButtonSizeSmall)
 	toggle.SetVisible(false)
+	toggle.SetSize(theme.ButtonSizeSmall)
 	head.AddChild(toggle)
-
+	metaPanel.AddChild(head)
 	message := inputs.NewLabel(metaPanel.ID()+"-message", "")
-	message.Typography = theme.UITextStyleBody
-	message.TextColor = theme.ColorValue{Token: "Error"}
-	message.Wrap = true
 	message.SetVisible(false)
+	message.TextColor = theme.ColorValue{Token: "Error"}
+	message.Typography = theme.UITextStyleBody
+	message.Wrap = true
 	metaPanel.AddChild(message)
-
 	yaml := inputs.NewTextInput(metaPanel.ID() + "-yaml")
+	yaml.SetVisible(false)
 	yaml.Multiline = true
 	yaml.MinRows = 3
 	yaml.MaxRows = 14
-	yaml.SetVisible(false)
 	metaPanel.AddChild(yaml)
-
 	rows := inputs.NewContainer(metaPanel.ID() + "-rows")
-	rows.SetVariant(theme.ContainerPlain)
-	rows.SetStretch(1, 0)
+	catalog.ApplyVariant(rows, "Container", "Plain")
 	rows.SetLayout(layout.NewVerticalLayout(theme.Active().Tokens.Space(theme.GapUnitTight)))
 	rows.SetVisible(false)
+	rows.SetStretch(1, 0)
 	metaPanel.AddChild(rows)
 }

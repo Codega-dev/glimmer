@@ -16,10 +16,9 @@ import (
 // github.com/srwiley/oksvg before the internal copy replaced it. The copy
 // must reproduce every mask byte for byte.
 //
-// The hash is reproduced by the toolchain go.mod names (go1.26.x); an older
-// compiler produces different masks. go1.24.4 on windows/amd64 gave
-// f1729fe9…5890 (Windows run of 2026-12-04). go1.24.4 could not be
-// downloaded on the Linux gate box to repeat it there.
+// The hash is that of a GOAMD64=v3 build, the default of Red Hat's Go and
+// what CI sets. v3 fuses multiply-adds, which rounds some edge pixels
+// differently: a GOAMD64=v1 build of the same source gives f1729fe9…5890.
 const wantMaterialMaskHash = "3583779c1eb1751c5067de3dcec99b9d8e18217f07232e663797e5e4f8a15fee"
 
 func TestMaterialMasksUnchanged(t *testing.T) {
@@ -52,6 +51,6 @@ func TestMaterialMasksUnchanged(t *testing.T) {
 	}
 	got := hex.EncodeToString(h.Sum(nil))
 	if got != wantMaterialMaskHash {
-		t.Errorf("Material mask hash = %s, want %s (%d SVGs): the rasterizer no longer reproduces upstream oksvg's masks, or the compiler differs from the go.mod toolchain (built with %s on %s/%s)", got, wantMaterialMaskHash, len(paths), runtime.Version(), runtime.GOOS, runtime.GOARCH)
+		t.Errorf("Material mask hash = %s, want %s (%d SVGs): the rasterizer no longer reproduces upstream oksvg's masks, or this is not a GOAMD64=v3 build (built with %s on %s/%s)", got, wantMaterialMaskHash, len(paths), runtime.Version(), runtime.GOOS, runtime.GOARCH)
 	}
 }

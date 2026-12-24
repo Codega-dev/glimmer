@@ -69,11 +69,8 @@ func newKanbanLaneEditor(id string, board *Kanban) *kanbanLaneEditor {
 // part is the id of the editor's named part: <editor>.<name>.
 func (e *kanbanLaneEditor) part(name string) string { return e.ID() + "." + name }
 
-// wire makes the receiver Plain (Build's ApplyVariant cannot reach a type
-// that embeds a Container, so the editor used to paint as a Filled surface),
-// resolves the parts Build declared and subscribes the fixed controls.
+// wire resolves the parts Build declared and subscribes the fixed controls.
 func (e *kanbanLaneEditor) wire() {
-	e.Container.SetVariant(theme.ContainerPlain)
 	e.row = core.FindByID(e, e.part("row")).(*Container)
 	e.pool = core.FindByID(e, e.part("pool")).(*kanbanValueColumn)
 	e.add = core.FindByID(e, e.part("add")).(*Button)

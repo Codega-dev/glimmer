@@ -6,6 +6,19 @@ import (
 	"github.com/ricochet2200/glimmer/theme"
 )
 
+// containerHost is what a *Container and every widget embedding one has: the
+// unexported method is promoted through the embedding, so only a real
+// Container can answer it.
+type containerHost interface{ hostContainer() *Container }
+
+func (c *Container) hostContainer() *Container { return c }
+
+// asContainer recovers the Container behind a catalog accessor: w itself, or
+// the one w embeds. A panel built on *Container styles its own root with
+// catalog.ApplyVariant(panel, "Container", …), which reaches these accessors
+// with the panel, not the Container.
+func asContainer(w core.Widget) *Container { return w.(containerHost).hostContainer() }
+
 func init() {
 	catalog.Register(catalog.Widget{
 		Name:            "Container",
@@ -25,8 +38,8 @@ func init() {
 				Name: "Variant", Label: "Variant", Type: catalog.FieldEnum,
 				Default: theme.ContainerFilled,
 				Options: containerVariantOptions,
-				Get:     func(w core.Widget) any { return w.(*Container).Variant() },
-				Set:     func(w core.Widget, v any) { w.(*Container).SetVariant(v.(theme.ContainerVariant)) },
+				Get:     func(w core.Widget) any { return asContainer(w).Variant() },
+				Set:     func(w core.Widget, v any) { asContainer(w).SetVariant(v.(theme.ContainerVariant)) },
 			},
 			{
 				// Surfaces the layout-engine kind as a property panel dropdown. The name
@@ -38,8 +51,8 @@ func init() {
 				Name: "LayoutKind", Label: "Layout", Type: catalog.FieldEnum,
 				Default: LayoutNone,
 				Options: layoutKindOptions,
-				Get:     func(w core.Widget) any { return w.(*Container).LayoutKind() },
-				Set:     func(w core.Widget, v any) { w.(*Container).SetLayoutKind(v.(LayoutKind)) },
+				Get:     func(w core.Widget) any { return asContainer(w).LayoutKind() },
+				Set:     func(w core.Widget, v any) { asContainer(w).SetLayoutKind(v.(LayoutKind)) },
 			},
 			{
 				// Get returns the raw field, so an axis left at Default reads
@@ -47,61 +60,61 @@ func init() {
 				Name: "OverflowX", Label: "Overflow X", Type: catalog.FieldEnum,
 				Default: OverflowDefault,
 				Options: containerOverflowOptions,
-				Get:     func(w core.Widget) any { return w.(*Container).OverflowX },
-				Set:     func(w core.Widget, v any) { w.(*Container).OverflowX = v.(Overflow) },
+				Get:     func(w core.Widget) any { return asContainer(w).OverflowX },
+				Set:     func(w core.Widget, v any) { asContainer(w).OverflowX = v.(Overflow) },
 			},
 			{
 				// Raw field, as OverflowX; the effective mode is EffectiveOverflowY.
 				Name: "OverflowY", Label: "Overflow Y", Type: catalog.FieldEnum,
 				Default: OverflowDefault,
 				Options: containerOverflowOptions,
-				Get:     func(w core.Widget) any { return w.(*Container).OverflowY },
-				Set:     func(w core.Widget, v any) { w.(*Container).OverflowY = v.(Overflow) },
+				Get:     func(w core.Widget) any { return asContainer(w).OverflowY },
+				Set:     func(w core.Widget, v any) { asContainer(w).OverflowY = v.(Overflow) },
 			},
 			{
 				Name: "FollowEnd", Label: "Follow end", Type: catalog.FieldBool, Default: false,
 				Doc: "Keeps the view at the end while content grows, like a log or chat.",
-				Get: func(w core.Widget) any { return w.(*Container).FollowEnd() },
-				Set: func(w core.Widget, v any) { w.(*Container).SetFollowEnd(v.(bool)) },
+				Get: func(w core.Widget) any { return asContainer(w).FollowEnd() },
+				Set: func(w core.Widget, v any) { asContainer(w).SetFollowEnd(v.(bool)) },
 			},
 		},
 		Style: []catalog.FieldSpec{
 			{
 				Name: "Fill", Label: "Fill", Type: catalog.FieldColor, Default: theme.ColorValue{},
-				Get: func(w core.Widget) any { return w.(*Container).effFill() },
-				Set: func(w core.Widget, v any) { c := w.(*Container); c.Fill = v.(theme.ColorValue); c.Repaint() },
+				Get: func(w core.Widget) any { return asContainer(w).effFill() },
+				Set: func(w core.Widget, v any) { c := asContainer(w); c.Fill = v.(theme.ColorValue); c.Repaint() },
 			},
 			{
 				Name: "FillGradient", Label: "Fill gradient", Type: catalog.FieldGradient, Default: theme.GradientValue{},
 				Doc: "Token-bound linear gradient; two or more stops paint instead of Fill.",
-				Get: func(w core.Widget) any { return w.(*Container).FillGradient },
-				Set: func(w core.Widget, v any) { c := w.(*Container); c.FillGradient = v.(theme.GradientValue); c.Repaint() },
+				Get: func(w core.Widget) any { return asContainer(w).FillGradient },
+				Set: func(w core.Widget, v any) { c := asContainer(w); c.FillGradient = v.(theme.GradientValue); c.Repaint() },
 			},
 			{
 				Name: "TextColor", Label: "Text color", Type: catalog.FieldColor, Default: theme.ColorValue{},
-				Get: func(w core.Widget) any { return w.(*Container).effText() },
-				Set: func(w core.Widget, v any) { c := w.(*Container); c.TextColor = v.(theme.ColorValue); c.Repaint() },
+				Get: func(w core.Widget) any { return asContainer(w).effText() },
+				Set: func(w core.Widget, v any) { c := asContainer(w); c.TextColor = v.(theme.ColorValue); c.Repaint() },
 			},
 			{
 				Name: "BorderColor", Label: "Border color", Type: catalog.FieldColor, Default: theme.ColorValue{},
-				Get: func(w core.Widget) any { return w.(*Container).effBorderColor() },
-				Set: func(w core.Widget, v any) { c := w.(*Container); c.BorderColor = v.(theme.ColorValue); c.Repaint() },
+				Get: func(w core.Widget) any { return asContainer(w).effBorderColor() },
+				Set: func(w core.Widget, v any) { c := asContainer(w); c.BorderColor = v.(theme.ColorValue); c.Repaint() },
 			},
 			{
 				Name: "BorderWidth", Label: "Border width", Type: catalog.FieldDim, Default: theme.DimValue{},
-				Get: func(w core.Widget) any { return w.(*Container).effBorderWidth() },
-				Set: func(w core.Widget, v any) { c := w.(*Container); c.BorderWidth = v.(theme.DimValue); c.Repaint() },
+				Get: func(w core.Widget) any { return asContainer(w).effBorderWidth() },
+				Set: func(w core.Widget, v any) { c := asContainer(w); c.BorderWidth = v.(theme.DimValue); c.Repaint() },
 			},
 			{
 				Name: "Elevation", Label: "Elevation", Type: catalog.FieldDim, Default: theme.DimValue{},
-				Get: func(w core.Widget) any { return w.(*Container).effElevation() },
-				Set: func(w core.Widget, v any) { c := w.(*Container); c.Elevation = v.(theme.DimValue); c.Repaint() },
+				Get: func(w core.Widget) any { return asContainer(w).effElevation() },
+				Set: func(w core.Widget, v any) { c := asContainer(w); c.Elevation = v.(theme.DimValue); c.Repaint() },
 			},
 			{
 				Name: "Frost", Label: "Frost", Type: catalog.FieldInt, Default: 0,
 				Doc: "Backdrop blur, in grid units, over the image the container sits on (an Image sibling or a BackgroundImage); 0 is off. A translucent Fill tints it, an opaque Fill hides it.",
-				Get: func(w core.Widget) any { return w.(*Container).Frost },
-				Set: func(w core.Widget, v any) { c := w.(*Container); c.Frost = v.(int); c.Repaint() },
+				Get: func(w core.Widget) any { return asContainer(w).Frost },
+				Set: func(w core.Widget, v any) { c := asContainer(w); c.Frost = v.(int); c.Repaint() },
 			},
 		},
 	})

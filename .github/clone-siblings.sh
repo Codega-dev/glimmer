@@ -3,6 +3,7 @@
 # directive, starting from the module directory given as $1, then recurse into
 # every repository cloned. The sibling list is go.mod; nothing here names one.
 # Each public sibling is cloned from the owner's GitHub at its main branch.
+# jq ends its lines with CRLF on Windows, so the carriage return is stripped.
 set -euo pipefail
 
 module_dir="${1:-.}"
@@ -28,7 +29,7 @@ clone_siblings() {
       fi
       clone_siblings "$target"
     fi
-  done < <(printf '%s' "$mod_json" | jq -r '.Replace[]? | select(.New.Path | startswith("../")) | .New.Path')
+  done < <(printf '%s' "$mod_json" | jq -r '.Replace[]? | select(.New.Path | startswith("../")) | .New.Path' | tr -d '\r')
 }
 
 clone_siblings "$module_abs"

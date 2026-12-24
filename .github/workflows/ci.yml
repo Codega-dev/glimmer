@@ -9,6 +9,11 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      # The committed screenshots and the icon mask hash are drawn by a v3
+      # build (Red Hat's Go defaults to it). v3 fuses multiply-adds, so a v1
+      # build rounds a few edge pixels differently and both checks fail.
+      GOAMD64: v3
     steps:
       - uses: actions/checkout@v4
         with:

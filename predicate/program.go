@@ -12,14 +12,20 @@ import (
 // the hot path — so Match only ever copies an existing interface value
 // into compareValues rather than boxing a fresh one. Match performs no
 // allocation, no regex compilation, no date parsing, and no map access
-// on the hot path; unknown ops fail closed like Evaluate.
+// on the hot path; unknown ops fail closed like Evaluate. A ref-valued
+// leaf (Val = {"ref": ...}) keeps the same guarantee: Compile stores
+// only the ref string, and Match resolves it through the Resolver per
+// call, then passes the resolved value through compareValues as-is.
+// The resolved value is not pre-normalized or pre-parsed, so a
+// ref-valued leaf compares exactly as a literal of that value would.
 type Program struct {
 	op       string
 	ref      string
 	loc      *time.Location
 	need     any // string (eq/ne/contains/starts_with), float64 (numeric), time.Time (before/after), *regexp.Regexp (regex) — boxed at Compile
 	needOK   bool
-	listNeed []any // boxed, normalized needles for in/not_in
+	listNeed []any  // boxed, normalized needles for in/not_in
+	refVal   string // non-empty when Val is a ref value; resolved per Match
 	args     []*Program
 	arg      *Program
 }
@@ -61,6 +67,13 @@ func compileNode(n Node, loc *time.Location) (*Program, error) {
 		return &Program{op: n.Op, arg: c, loc: loc}, nil
 	}
 	p := &Program{op: n.Op, ref: n.Ref, loc: loc, needOK: true}
+	if ref, ok := ValueRef(n.Val); ok {
+		switch n.Op {
+		case OpEq, OpNe, OpContains, OpStartsWith, OpGt, OpGte, OpLt, OpLte, OpBefore, OpAfter:
+			p.refVal = ref
+			return p, nil
+		}
+	}
 	switch n.Op {
 	case OpEq, OpNe, OpContains, OpStartsWith:
 		p.need = normalizeString(stringOf(n.Val))
@@ -132,6 +145,14 @@ func (p *Program) Match(resolve Resolver) bool {
 		}
 		return true
 	case OpEq, OpNe, OpContains, OpStartsWith, OpGt, OpGte, OpLt, OpLte, OpBefore, OpAfter, OpRegex:
+		if p.refVal != "" {
+			r := resolve(p.refVal)
+			if isAbsent(r) {
+				return false
+			}
+			ok, _ := compareValues(p.op, resolve(p.ref), r, p.loc)
+			return ok
+		}
 		if !p.needOK {
 			return false
 		}
