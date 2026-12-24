@@ -18,16 +18,33 @@ import (
 // date is the same in every time zone from UTC-11 to UTC+11.
 var pinnedNow = time.Date(2026, time.May, 28, 12, 0, 0, 0, time.UTC)
 
+// pinnedZone is the local time zone every scene renders in. A chart's time
+// axis labels its ticks in time.Local, so without it the same scene draws
+// other labels on a machine in another zone (a CI runner is in UTC).
+var pinnedZone = time.FixedZone("scenes", -4*60*60)
+
+// pinTime sets the clock to pinnedNow and time.Local to pinnedZone, and
+// returns the function that restores both.
+func pinTime() (restore func()) {
+	restoreClock := clock.Set(clock.Fixed(pinnedNow))
+	prevZone := time.Local
+	time.Local = pinnedZone
+	return func() {
+		time.Local = prevZone
+		restoreClock()
+	}
+}
+
 // Render draws a scene onto a fresh CPU surface at an 8px inset and returns
 // the pixels. It is the single draw path for a scene: the shot harness and
 // every test that wants to know what a scene looks like call this, so a
 // scene renders the same bytes everywhere.
 //
-// **invariant:** Render pins clock to pinnedNow for the call: two calls
-// with the same scene and theme produce byte-identical pixels on any
-// day. The caller picks the theme with theme.SetTheme before calling.
+// **invariant:** Render pins clock to pinnedNow and time.Local to
+// pinnedZone for the call: two calls with the same scene and theme produce
+// byte-identical pixels on any day, in any time zone. The caller picks the theme with theme.SetTheme before calling.
 func Render(s Scene) *image.RGBA {
-	defer clock.Set(clock.Fixed(pinnedNow))()
+	defer pinTime()()
 	surf := canvas.NewCPUSurface(s.W, s.H)
 	bg := theme.Active().Tokens.SurfaceDim
 	if bg.A == 0 {
@@ -52,11 +69,11 @@ func Render(s Scene) *image.RGBA {
 // they can never drift.
 //
 // **invariant:** Place is the one measure-and-place path for a scene.
-// Place pins clock to pinnedNow for the call; the pin is process-wide for
-// the call, so construction and layout read the pinned clock and the
-// caller's clock is restored on return.
+// Place pins the clock and time zone as Render does; the pin is
+// process-wide for the call, so construction and layout read the pinned time
+// and the caller's is restored on return.
 func Place(s Scene) core.Widget {
-	defer clock.Set(clock.Fixed(pinnedNow))()
+	defer pinTime()()
 	w := s.Make()
 	inset := 8
 	natural := w.Measure(render.Constraints{MaxW: s.W - inset*2, MaxH: s.H - inset*2})

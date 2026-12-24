@@ -117,30 +117,48 @@ func flowLinkStyleFields() []catalog.FieldSpec {
 // fields: each applies to the chart's flow layer and does nothing when the
 // chart has none.
 
+// FlowAlign returns how a general flow assigns columns: the flow layer's value, or the zero value without one.
+func (c *Chart) FlowAlign() FlowAlign { return flowLayerOf(c).FlowAlign }
+
 // SetFlowAlign picks how a general flow assigns columns and re-resolves.
 func (c *Chart) SetFlowAlign(a FlowAlign) {
 	flowGeneralLayer(c, true, func(l *Layer) { l.FlowAlign = a })
 }
+
+// LinkColor returns how a general flow colours its ribbons.
+func (c *Chart) LinkColor() LinkColorMode { return flowLayerOf(c).LinkColor }
 
 // SetLinkColor picks how a general flow colours its ribbons.
 func (c *Chart) SetLinkColor(m LinkColorMode) {
 	flowGeneralLayer(c, false, func(l *Layer) { l.LinkColor = m })
 }
 
+// LinkFill returns the ribbon colour used by LinkColorFixed.
+func (c *Chart) LinkFill() theme.ColorValue { return flowLayerOf(c).LinkFill }
+
 // SetLinkFill sets the ribbon colour used by LinkColorFixed.
 func (c *Chart) SetLinkFill(v theme.ColorValue) {
 	flowGeneralLayer(c, false, func(l *Layer) { l.LinkFill = v })
 }
+
+// ShowValues returns whether each node's flow is printed.
+func (c *Chart) ShowValues() bool { return flowLayerOf(c).ShowValues }
 
 // SetShowValues turns each node's printed flow on or off.
 func (c *Chart) SetShowValues(on bool) {
 	flowGeneralLayer(c, false, func(l *Layer) { l.ShowValues = on })
 }
 
+// ValuePrefix returns the text printed before a node's flow.
+func (c *Chart) ValuePrefix() string { return flowLayerOf(c).ValuePrefix }
+
 // SetValuePrefix sets the text printed before a node's flow.
 func (c *Chart) SetValuePrefix(s string) {
 	flowGeneralLayer(c, false, func(l *Layer) { l.ValuePrefix = s })
 }
+
+// ValueSuffix returns the text printed after a node's flow.
+func (c *Chart) ValueSuffix() string { return flowLayerOf(c).ValueSuffix }
 
 // SetValueSuffix sets the text printed after a node's flow.
 func (c *Chart) SetValueSuffix(s string) {

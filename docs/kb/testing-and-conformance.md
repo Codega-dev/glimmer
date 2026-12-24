@@ -152,9 +152,16 @@ scenes on Windows were byte-identical, and the same code cross-compiled for
 Linux and run under WSL produced byte-identical PNGs (fonts are embedded,
 the rasteriser is pure Go). A full run takes about 8 seconds.
 
-Scenes render under a pinned clock (`scenes.Render` and `scenes.Place`
-pin `clock` to 2026-05-28 12:00 UTC), so no scene is exempt from the
-exact comparison.
+Scenes render under a pinned clock and time zone (`scenes.Render` and
+`scenes.Place` pin `clock` to 2026-05-28 12:00 UTC and `time.Local` to
+UTC-4), so no scene is exempt from the exact comparison.
+
+The committed pixels are those of a `GOAMD64=v3` build. v3 fuses
+multiply-adds, so a `v1` build of the same code rounds a few edge pixels
+differently and fails some 300 shots and the icon mask hash
+(`icons/svg/material_masks_test.go`). Red Hat's Go defaults to v3; Go's own
+downloads default to v1, so CI sets `GOAMD64: v3` and a machine using such a
+download must too.
 
 `identicalBacklog` (`"a|b"` keys, names sorted) and `edgeBacklog` (scene
 name to reason) follow the same shrink-only idiom as the conformance
