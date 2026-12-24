@@ -118,9 +118,11 @@ host's business.
 `ParseExpr` / `FormatExpr` / `CompleteAt` make chips and text two views
 of one model: `field:value` (is), `field!:value` (is not), `field>n`,
 `field:~text` (contains), `field:a,b` (any of), `field:*` (is set),
-`AND` / `OR` / parentheses. Completion shares the schema, and a tail
-that does not parse stays visible with a nearest-field suggestion —
-never silently dropped.
+`AND` / `OR` / parentheses. A ref value — the value being another field —
+writes as `@ref` (`owner:@actor.id`); a quoted `"@ref"` is a literal
+text value that happens to start with `@`. Completion shares the schema,
+and a tail that does not parse stays visible with a nearest-field
+suggestion — never silently dropped.
 
 ## Drag and drop
 

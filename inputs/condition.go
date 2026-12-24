@@ -1023,9 +1023,9 @@ func (c *Condition) valueSegment(invalid bool) core.Widget {
 		return c.numberValue(invalid)
 	case kind == predicate.KindDate:
 		return c.dateValue(invalid)
-	case kind == predicate.KindChoice && (len(f.Options) > 0 || len(c.offeredValueSources()) > 0):
+	case kind == predicate.KindChoice && (len(f.Options) > 0 || len(c.offeredValueSources()) > 0 || len(c.offeredAsValues()) > 0):
 		return c.comboValue(f, ComboAutocomplete, invalid)
-	case (len(f.Options) > 0 || len(c.offeredValueSources()) > 0) && c.node.Op != predicate.OpRegex:
+	case (len(f.Options) > 0 || len(c.offeredValueSources()) > 0 || len(c.offeredAsValues()) > 0) && c.node.Op != predicate.OpRegex:
 		return c.comboValue(f, ComboFreeSolo, invalid)
 	}
 	return c.textValue(invalid)
@@ -1088,12 +1088,50 @@ func optionPairs(f predicate.Field) []ComboOption {
 	return pairs
 }
 
+// offeredAsValues reports the schema fields pickable as this leaf's
+// value: the same text/choice scalar rule offeredValueSources applies,
+// plus AsValue, the same Kind, and not the picked field itself.
+func (c *Condition) offeredAsValues() []predicate.Field {
+	kind := c.kind()
+	if kind != predicate.KindText && kind != predicate.KindChoice {
+		return nil
+	}
+	switch c.node.Op {
+	case predicate.OpIn, predicate.OpNotIn, predicate.OpRegex:
+		return nil
+	}
+	s := c.effSchema()
+	if s == nil {
+		return nil
+	}
+	var out []predicate.Field
+	for _, f := range s.Fields() {
+		if !f.AsValue || f.Kind != kind || f.Ref == c.node.Ref {
+			continue
+		}
+		out = append(out, f)
+	}
+	return out
+}
+
+const asValueSentinel = "\x00asvalue:"
+
+func asValueSentinelFor(i int) string { return asValueSentinel + strconv.Itoa(i) }
+
 func (c *Condition) comboValue(f predicate.Field, variant ComboVariant, invalid bool) core.Widget {
 	cb := bareCombo(c.nextID("value"), variant)
 	refs := c.offeredValueSources()
+	asVals := c.offeredAsValues()
 	pairs := optionPairs(f)
 	for i := range refs {
 		pairs = append(pairs, ComboOption{Value: valueRefSentinelFor(i), Label: valueRefLabel(refs[i])})
+	}
+	for i := range asVals {
+		label := asVals[i].Label
+		if strings.TrimSpace(label) == "" {
+			label = asVals[i].Ref
+		}
+		pairs = append(pairs, ComboOption{Value: asValueSentinelFor(i), Label: label})
 	}
 	cb.SetOptionPairs(pairs)
 	cb.keepChipOrder()
@@ -1101,7 +1139,14 @@ func (c *Condition) comboValue(f predicate.Field, variant ComboVariant, invalid 
 	if c.SegmentRoles.Value != "" {
 		cb.StyleRole = c.SegmentRoles.Value
 	}
-	if w, fl, col, ok := valueRefOf(c.node.Val); ok {
+	if ref, ok := predicate.ValueRef(c.node.Val); ok {
+		for i := range asVals {
+			if asVals[i].Ref == ref {
+				cb.SetValue(asValueSentinelFor(i))
+				break
+			}
+		}
+	} else if w, fl, col, ok := valueRefOf(c.node.Val); ok {
 		if i := indexValueSource(refs, w, fl, col); i >= 0 {
 			cb.SetValue(valueRefSentinelFor(i))
 		}
@@ -1111,7 +1156,9 @@ func (c *Condition) comboValue(f predicate.Field, variant ComboVariant, invalid 
 	c.valueErr = markError(&cb.Trigger().TextColor, theme.ColorValue{}, cb.Repaint)
 	c.valueErr(invalid)
 	cb.SubscribeChanged(func(ev ComboChangeEvent) {
-		if i, ok := parseValueRefSentinel(ev.Value); ok && i >= 0 && i < len(refs) {
+		if i, ok := parseAsValueSentinel(ev.Value); ok && i >= 0 && i < len(asVals) {
+			c.node.Val = predicate.RefValue(asVals[i].Ref)
+		} else if i, ok := parseValueRefSentinel(ev.Value); ok && i >= 0 && i < len(refs) {
 			val := map[string]any{"widget": refs[i].Widget, "field": refs[i].Field}
 			if strings.TrimSpace(refs[i].Column) != "" {
 				val["column"] = refs[i].Column
@@ -1123,6 +1170,18 @@ func (c *Condition) comboValue(f predicate.Field, variant ComboVariant, invalid 
 		c.valueEdited()
 	})
 	return cb
+}
+
+func parseAsValueSentinel(v string) (int, bool) {
+	rest, ok := strings.CutPrefix(v, asValueSentinel)
+	if !ok {
+		return 0, false
+	}
+	i, err := strconv.Atoi(rest)
+	if err != nil {
+		return 0, false
+	}
+	return i, true
 }
 
 // offeredValueSources reports the widget outputs pickable as this leaf's
@@ -1293,6 +1352,15 @@ func conditionProblem(schema predicate.Schema, n predicate.Node) ConditionProble
 	if !conditionOpOffered(f.Kind, n.Op) {
 		return ConditionBadOperator
 	}
+	if ref, ok := predicate.ValueRef(n.Val); ok {
+		if !conditionOpOffered(f.Kind, n.Op) {
+			return ConditionBadOperator
+		}
+		if _, ok := schema.Field(ref); !ok {
+			return ConditionBadValue
+		}
+		return ConditionOK
+	}
 	return conditionValueProblem(f, n)
 }
 
@@ -1303,6 +1371,9 @@ func conditionValueProblem(f predicate.Field, n predicate.Node) ConditionProblem
 	// so it never faults the leaf. Existence is checked where the binding
 	// is emitted, not where it is authored.
 	if _, _, _, ok := valueRefOf(n.Val); ok {
+		return ConditionOK
+	}
+	if _, ok := predicate.ValueRef(n.Val); ok {
 		return ConditionOK
 	}
 	switch conditionArity(f.Kind, n.Op) {

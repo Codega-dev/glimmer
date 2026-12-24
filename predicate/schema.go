@@ -33,6 +33,9 @@ type Field struct {
 	Kind    Kind
 	Options []Option
 	Group   string
+	// AsValue reports whether this field may stand on the value side of
+	// another field's comparison (a ref value naming this field).
+	AsValue bool
 }
 
 // Schema answers what can be compared here. Every surface shares one.
