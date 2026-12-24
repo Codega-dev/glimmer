@@ -165,7 +165,7 @@ func (t *TextInput) labelPaint(st *render.Style, th *theme.Theme) (fieldLabelPai
 		col = render.WithOpacity(th.Tokens.OnSurface, render.DisabledContentOpacity)
 	case t.hasError:
 		col = th.Tokens.Error
-	case t.ReadOnly:
+	case t.ReadOnlyEffective():
 		// Read-only keeps the resting label colour even when focused: the
 		// ring (faint OutlineVariant, never Primary) carries the focus.
 		col = th.Tokens.OnSurfaceVariant
@@ -372,7 +372,7 @@ func (t *TextInput) drawBody(layer canvas.Surface, st *render.Style, th *theme.T
 	// Typing-off and read-only inputs never paint a caret (a composer-owned
 	// trigger is a click target, not an editing surface; a caret there reads
 	// as "this is editable" and confuses the affordance).
-	if t.focused && t.Enabled && !t.ReadOnly && !t.typingOff && !t.hasSelection() && (t.caretBlink/40)%2 == 0 {
+	if t.focused && t.Enabled && !t.ReadOnlyEffective() && !t.typingOff && !t.hasSelection() && (t.caretBlink/40)%2 == 0 {
 		caretLine := wrapLineOf(lines, totalRunes, t.caretPos)
 		if caretLine >= startLine && caretLine < endLine && caretLine < len(lines) {
 			caretCol := wrapCol(lines, caretLine, t.caretPos)

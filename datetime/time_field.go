@@ -23,7 +23,7 @@ type TimeField struct {
 }
 
 // NewTimeField constructs a TimeField with the locale's 12-hour layout
-// (with AM/PM).
+// (with AM/PM). At read access it behaves and paints as read-only (no typing, cycling or clearing).
 func NewTimeField(id string) *TimeField {
 	t := &TimeField{
 		segmentedField: newSegmentedField(id, LayoutTime12, kindTime),

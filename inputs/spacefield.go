@@ -61,6 +61,7 @@ const spaceFieldCustom = "custom"
 
 // NewSpaceField builds a SpaceField defaulting to 3 base units (the standard gap)
 // from Build() (the space_field.glimmer.go declaration) and wires its behaviour.
+// At read access it behaves and paints as read-only (no rung or custom edits).
 func NewSpaceField(id string) *SpaceField {
 	f := &SpaceField{BaseWidget: core.NewBaseWidget(id), value: theme.UnitsSpace(3)}
 	f.SetSelf(f)

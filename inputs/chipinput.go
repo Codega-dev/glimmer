@@ -66,7 +66,8 @@ type ChipInput struct {
 }
 
 // NewChipInput builds an empty input. Placeholder text shows only while no
-// chip and no text is present.
+// chip and no text is present. At read access it behaves and paints as
+// read-only (no entry, chip adding or removal).
 func NewChipInput(id string) *ChipInput {
 	c := &ChipInput{BaseWidget: core.NewBaseWidget(id)}
 	c.SetSelf(c)
@@ -237,7 +238,7 @@ func (c *ChipInput) chainFrameHover(w core.Widget) {
 
 // inert reports whether nothing can be added or removed: the field is
 // disabled or read-only.
-func (c *ChipInput) inert() bool { return !c.field.Enabled || c.field.ReadOnly }
+func (c *ChipInput) inert() bool { return !c.field.Enabled || c.field.ReadOnlyEffective() }
 
 // syncFrameState brings the frame and the content in line with the state:
 // a refusal shows over the authored error state, and a read-only or
@@ -422,6 +423,7 @@ func (c *ChipInput) Measure(con render.Constraints) render.Size {
 // Layout gives the frame the whole rect.
 func (c *ChipInput) Layout(r render.Rect) {
 	c.SetBounds(r)
+	c.syncFrameState()
 	c.field.Layout(r)
 }
 
@@ -477,6 +479,10 @@ func (c *ChipInput) has(v string) bool {
 // commit turns the typed text into a chip, or marks it invalid and keeps
 // it. A blank entry is a no-op.
 func (c *ChipInput) commit() {
+	if c.inert() {
+		c.clearEntry()
+		return
+	}
 	text := strings.TrimSpace(c.entry.Text())
 	if text == "" {
 		c.clearEntry()

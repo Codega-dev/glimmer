@@ -220,7 +220,7 @@ func (p *DateRangePicker) Open() {
 // openToolbar opens the popover on the committed value. A disabled or
 // read-only picker does not open.
 func (p *DateRangePicker) openToolbar() {
-	if p.pop != nil || !p.Enabled() || p.ReadOnly() {
+	if p.pop != nil || !p.Enabled() || p.ReadOnly() || core.EffectiveAccess(p) == core.AccessRead {
 		return
 	}
 	t := p.tb

@@ -554,7 +554,7 @@ func (f *segmentedField) syncFromFrame() {
 
 // editable reports whether the user may change the value: enabled and not
 // read-only.
-func (f *segmentedField) editable() bool { return f.frame.Enabled && !f.frame.ReadOnly }
+func (f *segmentedField) editable() bool { return f.frame.Enabled && !f.frame.ReadOnlyEffective() }
 
 // SubscribeChanged registers fn for value-change notifications.
 func (f *segmentedField) SubscribeChanged(fn func(time.Time)) func() {
@@ -895,7 +895,7 @@ func (f *segmentedField) handleKeyDown(ev *core.KeyEvent) {
 		return
 	}
 	// Read-only moves between segments (Tab, Left, Right) and nothing else.
-	if f.frame.ReadOnly {
+	if f.frame.ReadOnlyEffective() {
 		switch ev.Key {
 		case core.KeyTab, core.KeyArrowRight, core.KeyArrowLeft:
 		default:

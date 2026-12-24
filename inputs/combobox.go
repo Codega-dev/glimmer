@@ -475,6 +475,8 @@ func (c *ComboBox) SetExpanded(v bool) {
 		c.collapse()
 	}
 }
+
+// NewComboBox builds a combo box. At read access it behaves and paints as read-only (no opening, clear or chip editing).
 func NewComboBox(id string, options []string) *ComboBox {
 	widget := &ComboBox{
 		BaseWidget: core.NewBaseWidget(id),

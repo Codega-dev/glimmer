@@ -110,7 +110,7 @@ type DateRangePicker struct {
 	tb        *rangeToolbar // Toolbar: the trigger and the open popover's widgets
 }
 
-// NewDateRangePicker is the responsive top-level constructor (Auto).
+// NewDateRangePicker is the responsive top-level constructor (Auto). At read access it behaves and paints as read-only (no field edits, no toolbar opening).
 func NewDateRangePicker(id string) *DateRangePicker { return newDateRangePicker(id, Auto, 2) }
 
 // NewDateRangePickerStatic constructs a static range picker with the MUI
@@ -351,7 +351,7 @@ type TimeRangePicker struct {
 	look    rangeFieldLook
 }
 
-// NewTimeRangePicker builds a time range picker.
+// NewTimeRangePicker builds a time range picker. At read access it behaves and paints as read-only (no field edits).
 func NewTimeRangePicker(id string) *TimeRangePicker {
 	p := &TimeRangePicker{
 		BaseWidget: core.NewBaseWidget(id),
@@ -501,7 +501,7 @@ type DateTimeRangePicker struct {
 	look    rangeFieldLook
 }
 
-// NewDateTimeRangePicker builds a datetime range picker.
+// NewDateTimeRangePicker builds a datetime range picker. At read access it behaves and paints as read-only (no field edits).
 func NewDateTimeRangePicker(id string) *DateTimeRangePicker {
 	p := &DateTimeRangePicker{
 		BaseWidget: core.NewBaseWidget(id),

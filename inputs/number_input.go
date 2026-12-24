@@ -164,6 +164,8 @@ type NumberInput struct {
 	suppressEcho bool // guards the text→value path from re-syncing the text
 }
 
+// NewNumberInput builds a numeric field. At read access it behaves and
+// paints as read-only (no typing, wheel, arrow keys or steppers).
 func NewNumberInput(id string) *NumberInput {
 	n := &NumberInput{
 		BaseWidget:   core.NewBaseWidget(id),
@@ -606,7 +608,7 @@ func (n *NumberInput) ReadOnly() bool { return n.input.ReadOnly }
 
 // inert reports whether no value-mutating interaction can act: the field
 // is disabled or read-only.
-func (n *NumberInput) inert() bool { return !n.input.Enabled || n.input.ReadOnly }
+func (n *NumberInput) inert() bool { return !n.input.Enabled || n.input.ReadOnlyEffective() }
 
 // syncFrameState re-derives everything that follows the frame's state after
 // a setter (or a catalog FieldSpec, which writes the frame directly) moved
@@ -994,6 +996,7 @@ func (n *NumberInput) supportingTextDisplay() string {
 
 func (n *NumberInput) Layout(r render.Rect) {
 	n.SetBounds(r)
+	n.refreshButtonState()
 
 	switch n.SpinnerStyle {
 	case NumberInputSpinner:

@@ -318,7 +318,7 @@ func (c *ComboBox) SetReadOnly(v bool) {
 
 // inert reports whether the combo cannot act: its trigger is disabled or
 // read-only.
-func (c *ComboBox) inert() bool { return !c.input.Enabled || c.input.ReadOnly }
+func (c *ComboBox) inert() bool { return !c.input.Enabled || c.input.ReadOnlyEffective() }
 
 // syncInert follows a change to the trigger's Enabled / ReadOnly (a setter
 // above, or a catalog FieldSpec writing the trigger directly): an inert combo
@@ -339,7 +339,7 @@ func (c *ComboBox) syncInert() {
 // ReadOnly already refuses edits but keeps selection and copy); on for a
 // Select trigger, which shows its value as static text.
 func (c *ComboBox) syncTriggerTyping() {
-	c.input.typingOff = !c.filtering && !c.input.ReadOnly
+	c.input.typingOff = !c.filtering && !c.input.ReadOnlyEffective()
 }
 
 // ErrorText returns the trigger field's error supporting text.

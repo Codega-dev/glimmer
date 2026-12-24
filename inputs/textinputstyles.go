@@ -33,9 +33,9 @@ func (t *TextInput) textInputStateOf() textInputState {
 		return textInputDisabled
 	case t.hasError:
 		return textInputError
-	case t.ReadOnly && t.focused:
+	case t.ReadOnlyEffective() && t.focused:
 		return textInputReadOnlyFocused
-	case t.ReadOnly:
+	case t.ReadOnlyEffective():
 		return textInputReadOnly
 	case t.focused:
 		return textInputFocused

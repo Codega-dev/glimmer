@@ -130,7 +130,7 @@ func (t *TextInput) wrappedCaretLineNow() int {
 }
 func (t *TextInput) Update() {
 	t.frameTick++
-	if t.focused && !t.ReadOnly && !t.typingOff {
+	if t.focused && !t.ReadOnlyEffective() && !t.typingOff {
 		t.caretBlink++
 		if t.caretBlink%40 == 0 { // blink every ~0.67s at 60fps
 			t.RepaintSelf()
@@ -222,7 +222,7 @@ func (t *TextInput) SelectedText() string {
 func (t *TextInput) handleKey(ev *core.KeyEvent) {
 	// A read-only field honours navigation, select-all and copy only:
 	// every editing key (deletion, paste, cut, undo, submit) is dropped.
-	if t.ReadOnly && !readOnlyNavKey(ev) {
+	if t.ReadOnlyEffective() && !readOnlyNavKey(ev) {
 		return
 	}
 	ctrl := ev.Modifiers.Has(core.ModCtrl)

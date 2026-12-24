@@ -25,7 +25,7 @@ type DateField struct {
 }
 
 // NewDateField constructs a DateField with the active locale's
-// short-date layout.
+// short-date layout. At read access it behaves and paints as read-only (no typing, cycling or clearing).
 func NewDateField(id string) *DateField {
 	d := &DateField{
 		segmentedField: newSegmentedField(id, LayoutShortDate, kindDate),
