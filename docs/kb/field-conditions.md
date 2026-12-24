@@ -90,6 +90,19 @@ take) — one comparison core backs both. The rule it follows:
   `bool`); it compares as its `fmt` text. Lists and objects compare as
   empty.
 
+## A value that is another field
+
+A comparison's value can be another field instead of a literal: `Val`
+holding `{"ref": "<ref>"}` (`predicate.RefValue`) means "the current
+value of `<ref>`, read through the same `Resolver`" — `ticket.assignee_id`
+equals `actor.id`. It works for `eq`, `ne`, `gt`, `gte`, `lt`, `lte`,
+`before`, `after`, `contains` and `starts_with`; `in`, `not_in`, `regex`,
+`empty` and `not_empty` refuse it. When the referenced value is absent
+(the resolver returns nil or an empty value) the comparison is false for
+every operator, `ne` included. A schema marks a field that may stand on
+the value side with `Field.AsValue`; the `Condition` value segment then
+offers those fields beside literal values.
+
 ## Visible is common
 
 `catalog.CommonFields()` holds the fields every widget has by being one —
