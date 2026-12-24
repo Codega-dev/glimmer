@@ -109,6 +109,16 @@ func evalCompare(e Node, resolve Resolver, loc *time.Location) (bool, string) {
 	fail := func(defaultMsg string) (bool, string) {
 		return false, msgOr(msg, defaultMsg)
 	}
+	if ref, ok := ValueRef(e.Val); ok {
+		switch e.Op {
+		case OpEq, OpNe, OpGt, OpGte, OpLt, OpLte, OpBefore, OpAfter, OpContains, OpStartsWith:
+			r := resolve(ref)
+			if isAbsent(r) {
+				return fail(fmt.Sprintf("%s must be %s %v", e.Ref, e.Op, e.Val))
+			}
+			e.Val = r
+		}
+	}
 	switch e.Op {
 	case OpEmpty:
 		return isAbsent(v), ""

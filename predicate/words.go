@@ -151,6 +151,9 @@ func plainVal(e Node) string {
 }
 
 func plainStr(v any) string {
+	if ref, ok := ValueRef(v); ok {
+		return ref
+	}
 	switch t := v.(type) {
 	case nil:
 		return ""
@@ -205,7 +208,13 @@ func SummarizeWithSchema(n Node, s Schema) string {
 		switch e.Op {
 		case OpEmpty, OpNotEmpty:
 		default:
-			if v := plainVal(e); v != "" {
+			if ref, ok := ValueRef(e.Val); ok {
+				if l, ok := labels[ref]; ok {
+					out += " " + l
+				} else {
+					out += " " + ref
+				}
+			} else if v := plainVal(e); v != "" {
 				out += " " + v
 			}
 		}
