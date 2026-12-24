@@ -114,7 +114,7 @@ func (c *ComboBox) refilter() {
 		}
 	}
 	if c.content != nil {
-		if len(c.filtered) == 0 && !c.showCreateNew() {
+		if len(c.filtered) == 0 && !c.showCreateNew() && !c.hasFooterAction() {
 			c.collapse()
 			return
 		}
@@ -128,7 +128,7 @@ func (c *ComboBox) refilter() {
 // keystroke subscription, ArrowDown, and the editable trigger click.
 func (c *ComboBox) refilterAndOpen() {
 	c.refilter()
-	if len(c.filtered) == 0 && !c.showCreateNew() {
+	if len(c.filtered) == 0 && !c.showCreateNew() && !c.hasFooterAction() {
 		c.collapse()
 		return
 	}
@@ -152,16 +152,21 @@ func (c *ComboBox) seedEditableHot() {
 	l := c.content.list
 	for i, n := range l.VisibleNodes() {
 		if !n.IsSubheader {
-			l.selectIndex(i)
+			c.content.focusListRow(i)
 			c.content.scrollToRow(i)
-			break
+			c.content.RepaintSelf()
+			return
 		}
+	}
+	if c.content.footer != nil {
+		c.content.focusFooter()
 	}
 	c.content.RepaintSelf()
 }
 
 // moveEditableHot steps the highlighted row by delta over the selectable rows
-// (options + create-new footer, skipping group subheaders), wrapping at the ends.
+// (options + create-new footer + pinned footer action, skipping group
+// subheaders), wrapping at the ends.
 func (c *ComboBox) moveEditableHot(delta int) {
 	if c.content == nil {
 		return
@@ -174,10 +179,18 @@ func (c *ComboBox) moveEditableHot(delta int) {
 			rows = append(rows, i)
 		}
 	}
+	if c.content.footer != nil {
+		// len(vis) is the synthetic row position of the pinned footer, just
+		// below the list's rows.
+		rows = append(rows, len(vis))
+	}
 	if len(rows) == 0 {
 		return
 	}
 	cur := l.firstSelected()
+	if c.content.footerCursor() {
+		cur = len(vis)
+	}
 	pos := -1
 	for i, r := range rows {
 		if r == cur {
@@ -186,8 +199,13 @@ func (c *ComboBox) moveEditableHot(delta int) {
 		}
 	}
 	next := (pos + delta + len(rows)) % len(rows)
-	l.selectIndex(rows[next])
-	c.content.scrollToRow(rows[next])
+	target := rows[next]
+	if c.content.footer != nil && target == len(vis) {
+		c.content.focusFooter()
+	} else {
+		c.content.focusListRow(target)
+		c.content.scrollToRow(target)
+	}
 	c.content.RepaintSelf()
 }
 
@@ -195,6 +213,10 @@ func (c *ComboBox) moveEditableHot(delta int) {
 // row (an option, or the create-new footer), else — for FreeSolo — commit the
 // typed text verbatim, else just close.
 func (c *ComboBox) acceptEditable() {
+	if c.content != nil && c.content.footerCursor() {
+		c.fireFooterAction()
+		return
+	}
 	if c.content != nil {
 		if n := c.hotEditableNode(); n != nil {
 			if isCreateKey(c.content.list.RowKeyOf(n)) {
