@@ -406,7 +406,7 @@ antialiased call draws a ring with an empty centre.
 **What is expected.** The centre stays empty for `width < 2r`, as the AA path
 draws it.
 
-**Versions.** v2.9.9 (BASE, which garnish ships) and v2.11.0-alpha are
+**Versions.** v2.9.9 (BASE, the version garnish shipped until 2026-12-24) and v2.11.0-alpha are
 affected. TARGET (upstream `main` of 2026-12-23) is not: fixed by `19df8ba0`
 (#3678). This is therefore **not a TARGET bug and is not to be reported
 upstream**; the draft is kept as a note that users of v2.11.0-alpha and of
@@ -692,14 +692,35 @@ Ebiten's text/v2.
 
 On 2026-12-24 glimmer moved to BASE: `go.mod` now sets `go 1.26.0` and replaces
 `github.com/hajimehoshi/ebiten/v2` with
-`github.com/ricochet2200/ebiten/v2 v2.0.0-20260710120053-5d4f53d7c199` — the
-version garnish ships, so glimmer is tested on what garnish ships. The fork's
-`go.mod` is dependency-identical to upstream 2.9.9 (go-text stays v0.3.0), and
-the gate passed on the move: `go build ./... && go vet ./... && go test -short
-./...` (93 packages) and `go run ./cmd/gpu-parity`, with the parity numbers
-identical to the BASE run in (1). No golden image was re-recorded: BASE and
-upstream 2.9.9 draw the same scene for scene on both backends, so there is no
-new picture to justify.
+`github.com/ricochet2200/ebiten/v2 v2.0.0-20260710120053-5d4f53d7c199`. The
+fork's `go.mod` is dependency-identical to upstream 2.9.9 (go-text stays
+v0.3.0), and the gate passed on the move: `go build ./... && go vet ./... &&
+go test -short ./...` (93 packages) and `go run ./cmd/gpu-parity`, with the
+parity numbers identical to the BASE run in (1). No golden image was
+re-recorded: BASE and upstream 2.9.9 draw the same scene for scene on both
+backends, so there is no new picture to justify.
+
+This is a step on the way, not the destination. Garnish ships TARGET
+(`v2.0.0-20261223125316-4224c42db4ac`), and glimmer is not yet tested on it:
+the Epic's goal of the same version as garnish is not met yet.
+
+The move to TARGET waits on its consumers. Tidying glimmer on TARGET raises
+glimmer's own `require` lines to TARGET's `go.mod`: `golang.org/x/text`
+v0.43.0, `golang.org/x/sync` v0.24.0, `golang.org/x/sys` v0.49.0,
+`golang.org/x/image` v0.47.0, `golang.org/x/tools` v0.52.0,
+`golang.org/x/mod` v0.42.0, `go-text/typesetting` v0.3.5 and
+`github.com/ebitengine/purego` v0.11.3. The consumers omni and the omni
+plugins that replace `../../../glimmer` don't list those versions yet: for
+example, `omni/go.mod` has `golang.org/x/text` v0.37.0 and
+`golang.org/x/sync` v0.20.0, and `wiki`'s `go.mod` has
+`golang.org/x/image` v0.31.0, `golang.org/x/tools` v0.44.0 and
+`go-text/typesetting` v0.3.0. Those consumers build against glimmer with a
+read-only `go.sum`, so a glimmer move to TARGET would fail that gate until
+omni has raised its requirements. A follow-up Epic does both: first omni
+takes the new versions, then glimmer moves. That move has to settle, from
+section (3) of 'The gate, on both versions': regenerate `docs/shots` in
+light and dark, settle the three `TestLabel_NaturalSizeFitsWhatItPaints`
+`long/*/attr-ellipsis` cases, and rewrite this section.
 
 **When upstream releases 2.11.0**, do not bump the require by hand. Compare it
 against BASE with `cmd/ebiten-compare` (the three-version command at the top of
