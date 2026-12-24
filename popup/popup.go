@@ -122,6 +122,31 @@ func (l *popupLayer) Depth() int {
 	return len(l.popups)
 }
 
+// DismissFor closes every popup whose widget is w or a descendant of w
+// (or whose parent is), newest first. It is the dispatcher's AccessHidden
+// path: a widget that became hidden takes its popups with it.
+func (l *popupLayer) DismissFor(w core.Widget) {
+	if w == nil || len(l.popups) == 0 {
+		return
+	}
+	snapshot := append([]Popup(nil), l.popups...)
+	for i := len(snapshot) - 1; i >= 0; i-- {
+		p := snapshot[i]
+		if popupBelongsTo(p, w) {
+			l.dismiss(p)
+		}
+	}
+}
+
+func popupBelongsTo(p Popup, w core.Widget) bool {
+	for x := core.Widget(p); x != nil; x = x.Parent() {
+		if x.Base() == w.Base() {
+			return true
+		}
+	}
+	return false
+}
+
 // DismissAbove dismisses every popup at index n or above (index 0 is the
 // outermost popup), newest first, through dismiss so each popup's OnDismiss
 // runs exactly once. n <= 0 dismisses the whole stack; n >= Depth does
