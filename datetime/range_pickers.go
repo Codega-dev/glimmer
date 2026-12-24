@@ -581,6 +581,23 @@ func (p *DateTimeRangePicker) Draw(s canvas.Surface) { p.row.Draw(s) }
 // Measure reports the face, body or chrome size by mode. In Desktop mode the
 // row's minimum is one field's minimum, so a tight grant stacks rather than
 // clipping the End field past the picker's edge.
+// Layout closes the Toolbar popover when access becomes read, so an open
+// picker does not linger under a read ancestor.
+func (p *DateRangePicker) Layout(r render.Rect) {
+	if core.EffectiveAccess(p) == core.AccessRead && p.pop != nil {
+		p.closeToolbar()
+	}
+	p.pickerShell.Layout(r)
+}
+
+// Draw is the picker shell's, with the same read-access popover close.
+func (p *DateRangePicker) Draw(dst canvas.Surface) {
+	if core.EffectiveAccess(p) == core.AccessRead && p.pop != nil {
+		p.closeToolbar()
+	}
+	p.pickerShell.Draw(dst)
+}
+
 func (p *DateRangePicker) Measure(c render.Constraints) render.Size {
 	if p.StartField != nil && p.EndField != nil {
 		p.Hints.Min.W = rangePickerMinWidth(p.StartField, p.EndField)
