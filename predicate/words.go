@@ -131,9 +131,7 @@ func summarizeCompare(e Node) string {
 	case OpEmpty, OpNotEmpty:
 	default:
 		if e.ValRef != "" {
-			if e.ValRef != "" {
-				s += " " + e.ValRef
-			}
+			s += " " + e.ValRef
 		} else if v := plainVal(e); v != "" {
 			s += " " + v
 		}

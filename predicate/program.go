@@ -21,6 +21,7 @@ type Program struct {
 	op       string
 	ref      string
 	valRef   string
+	deny     bool
 	loc      *time.Location
 	need     any // string (eq/ne/contains/starts_with), float64 (numeric), time.Time (before/after), *regexp.Regexp (regex) — boxed at Compile
 	needOK   bool
@@ -67,7 +68,14 @@ func compileNode(n Node, loc *time.Location) (*Program, error) {
 	}
 	p := &Program{op: n.Op, ref: n.Ref, valRef: n.ValRef, loc: loc, needOK: true}
 	if n.ValRef != "" {
-		return p, nil
+		switch n.Op {
+		case OpEq, OpNe, OpContains, OpStartsWith, OpGt, OpGte, OpLt, OpLte, OpBefore, OpAfter:
+			return p, nil
+		default:
+			// Parse refuses ValRef on any other operator; a hand-built
+			// node denies at match, agreeing with Evaluate.
+			return &Program{op: n.Op, ref: n.Ref, loc: loc, deny: true}, nil
+		}
 	}
 	switch n.Op {
 	case OpEq, OpNe, OpContains, OpStartsWith:
@@ -98,7 +106,7 @@ func compileNode(n Node, loc *time.Location) (*Program, error) {
 
 // Match reports whether the program holds with no message and no allocation.
 func (p *Program) Match(resolve Resolver) bool {
-	if p == nil || resolve == nil {
+	if p == nil || resolve == nil || p.deny {
 		return false
 	}
 	switch p.op {
