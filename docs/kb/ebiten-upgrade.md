@@ -722,14 +722,19 @@ section (3) of 'The gate, on both versions': regenerate `docs/shots` in
 light and dark, settle the three `TestLabel_NaturalSizeFitsWhatItPaints`
 `long/*/attr-ellipsis` cases, and rewrite this section.
 
-**When upstream releases 2.11.0**, do not bump the require by hand. Compare it
-against BASE with `cmd/ebiten-compare` (the three-version command at the top of
-this page), and move only when the differences are understood and the gate
-passes: the upstream tag will bring go-text v0.3.5, whose advances change
-text widths everywhere (Cause 1) and need `internal/typesetting` values and
-`_ts035` goldens, and the fork's PR 4135 changes (TARGET) need the gate on a
-copy first. The move is a replace edit and a `go.sum` settle, then
-`go build ./... && go vet ./... && go test -short ./...` plus `go run
-./cmd/gpu-parity`; the non-`-short` suite, which decides `docs/shots` and the
-label natural-width cases, runs before any picture is re-recorded, and every
-re-recorded picture is looked at beside the old one and justified here.
+Glimmer's next move is to TARGET, the version garnish ships — not to 2.11.0.
+At that move, go-text v0.3.5 and the PR 4135 changes become current rather
+than future work: go-text v0.3.5's advances change text widths everywhere
+(Cause 1) and need `internal/typesetting` values and `_ts035` goldens, and
+the PR 4135 changes (TARGET) need the gate on a copy first. The move is a
+replace edit and a `go.sum` settle, then `go build ./... && go vet ./... &&
+go test -short ./...` plus `go run ./cmd/gpu-parity`; the non-`-short` suite,
+which decides `docs/shots` and the label natural-width cases, runs before any
+picture is re-recorded, and every re-recorded picture is looked at beside the
+old one and justified here.
+
+**When upstream releases 2.11.0**, glimmer and garnish move to it together,
+and the replace lines can go once PR 4135 is released. Do not bump the
+require by hand. Compare it against BASE with `cmd/ebiten-compare` (the
+three-version command at the top of this page), and move only when the
+differences are understood and the gate passes.
