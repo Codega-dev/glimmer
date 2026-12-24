@@ -687,3 +687,28 @@ pages to widen and two sets of pictures to compare and re-record. Nothing found
 there is an upstream bug. The js/wasm build of glimmer's demo grows 6.6% against
 BASE (not the +50% of ALPHA), and `encoding/xml` is in every build that links
 Ebiten's text/v2.
+
+## The move was made
+
+On 2026-12-24 glimmer moved to BASE: `go.mod` now sets `go 1.26.0` and replaces
+`github.com/hajimehoshi/ebiten/v2` with
+`github.com/ricochet2200/ebiten/v2 v2.0.0-20260710120053-5d4f53d7c199` — the
+version garnish ships, so glimmer is tested on what garnish ships. The fork's
+`go.mod` is dependency-identical to upstream 2.9.9 (go-text stays v0.3.0), and
+the gate passed on the move: `go build ./... && go vet ./... && go test -short
+./...` (93 packages) and `go run ./cmd/gpu-parity`, with the parity numbers
+identical to the BASE run in (1). No golden image was re-recorded: BASE and
+upstream 2.9.9 draw the same scene for scene on both backends, so there is no
+new picture to justify.
+
+**When upstream releases 2.11.0**, do not bump the require by hand. Compare it
+against BASE with `cmd/ebiten-compare` (the three-version command at the top of
+this page), and move only when the differences are understood and the gate
+passes: the upstream tag will bring go-text v0.3.5, whose advances change
+text widths everywhere (Cause 1) and need `internal/typesetting` values and
+`_ts035` goldens, and the fork's PR 4135 changes (TARGET) need the gate on a
+copy first. The move is a replace edit and a `go.sum` settle, then
+`go build ./... && go vet ./... && go test -short ./...` plus `go run
+./cmd/gpu-parity`; the non-`-short` suite, which decides `docs/shots` and the
+label natural-width cases, runs before any picture is re-recorded, and every
+re-recorded picture is looked at beside the old one and justified here.
