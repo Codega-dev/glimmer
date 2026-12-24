@@ -24,6 +24,8 @@ This knowledge base is organized in three tiers. If you're new, read them in ord
 
 - **[Core widget model](core-widget-model.md)** — `core.Widget`, `BaseWidget`,
   sizing and size hints, the measure/arrange passes.
+- **[Access](access.md)** — `AccessWrite` / `AccessRead` / `AccessHidden`, the
+  most-restrictive cascade, and hidden beside `SetVisible`.
 - **[Events & dispatch](events-and-dispatch.md)** — input events, hit-testing,
   layers, focus.
 - **[Drag & drop](drag-and-drop.md)** — the drag controller, drop resolution, and
