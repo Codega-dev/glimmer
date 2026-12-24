@@ -152,6 +152,11 @@ scenes on Windows were byte-identical, and the same code cross-compiled for
 Linux and run under WSL produced byte-identical PNGs (fonts are embedded,
 the rasteriser is pure Go). A full run takes about 8 seconds.
 
+The committed set is glimmer on TARGET (`v2.0.0-20261223125316-4224c42db4ac`,
+go-text v0.3.5), re-recorded on 2026-12-24 for Cause 1's wider text;
+[Ebiten upgrade](ebiten-upgrade.md#the-move-was-made) names the pictures
+compared beside the old ones.
+
 Scenes render under a pinned clock and time zone (`scenes.Render` and
 `scenes.Place` pin `clock` to 2026-05-28 12:00 UTC and `time.Local` to
 UTC-4), so no scene is exempt from the exact comparison.
@@ -583,10 +588,11 @@ comparison of the three versions glimmer cares about.
 #### Expected values that depend on the typesetting release
 
 The Ebiten glimmer is built with decides which `go-text/typesetting` it links
-(Ebiten 2.9.9 brings v0.3.0, newer Ebiten brings v0.3.5), and the two shape the
-same font to different advances. A test that pins a text width, a rune offset,
-a wrapped line count, a picture or its hash therefore has one exact expected
-value per release, chosen with `internal/typesetting`:
+(Ebiten 2.9.9 brings v0.3.0, newer Ebiten brings v0.3.5; glimmer and garnish
+now build on TARGET and link v0.3.5), and the two shape the same font to
+different advances. A test that pins a text width, a rune offset, a wrapped
+line count, a picture or its hash therefore has one exact expected value per
+release, chosen with `internal/typesetting`:
 
 ```go
 want := typesetting.Pick(map[string]int{"v0.3.0": 46, "v0.3.5": 47})
@@ -596,7 +602,11 @@ want := typesetting.Pick(map[string]int{"v0.3.0": 46, "v0.3.5": 47})
 not a silent pass; never widen a tolerance to cover both. Goldens that differ by
 release keep the BASE file as it was and add a `_ts035` file beside it. The
 probe reads the release from a measurement (a test binary carries no module
-list), so a package that is itself under `canvas` cannot use it.
+list), so a package that is itself under `canvas` cannot use it. The label
+natural-width gate settles its release edge by measuring lost ink: it sums
+coverage in the columns a natural width clips and fails only above
+`clippedInkLimit = 0.5` fully inked pixels (a rounded advance's 6% edge pixel is
+0.063 and passes; a clipped letter stem fails).
 
 ### Text-role gate
 

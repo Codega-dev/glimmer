@@ -2,23 +2,25 @@
 
 This page compares glimmer on three Ebiten builds, so that a move is a decision
 with evidence. Every number on it comes from the runs and commands shown on it,
-made on 2026-12-23 against the committed tree of this branch. The pictures
-come from `cmd/ebiten-compare` and `cmd/gpu-parity -dump` (see
+made on 2026-12-23 against the committed tree of this branch, and the move's
+runs on 2026-12-24. The pictures come from `cmd/ebiten-compare` and
+`cmd/gpu-parity -dump` (see
 [Testing & conformance](testing-and-conformance.md#dumping-the-gpus-pictures--dump-and-ebiten-compare)).
 
 ## The three versions and the command
 
 | Role | Module | Version | What it is |
 |---|---|---|---|
-| BASE | `github.com/ricochet2200/ebiten/v2` | `v2.0.0-20260710120053-5d4f53d7c199` | upstream v2.9.9 (`f65118d0`) plus one commit by the owner, `internal/builtinshader: build shader source without text/template`; garnish shipped BASE until 2026-12-24 and moved to TARGET in task 1169.10; glimmer is on BASE until it moves (see 'The move was made') |
+| BASE | `github.com/ricochet2200/ebiten/v2` | `v2.0.0-20260710120053-5d4f53d7c199` | upstream v2.9.9 (`f65118d0`) plus one commit by the owner, `internal/builtinshader: build shader source without text/template`; garnish shipped BASE until 2026-12-24 and moved to TARGET in task 1169.10; glimmer shipped BASE until 2026-12-24, when it moved to TARGET (see 'The move was made') |
 | ALPHA | `github.com/hajimehoshi/ebiten/v2` | `v2.11.0-alpha` | upstream tag `13dafaed`, 2026-09-05 |
-| TARGET | `github.com/ricochet2200/ebiten/v2` | `v2.0.0-20261223125316-4224c42db4ac` | upstream `main` of 2026-12-23 plus the owner's two commits of hajimehoshi/ebiten PR 4135; what garnish ships since 2026-12-24 |
+| TARGET | `github.com/ricochet2200/ebiten/v2` | `v2.0.0-20261223125316-4224c42db4ac` | upstream `main` of 2026-12-23 plus the owner's two commits of hajimehoshi/ebiten PR 4135; what glimmer and garnish ship since 2026-12-24 |
 
 Upstream `main` is mentioned only as the commit TARGET was built on
 (`458408d0bdcd`, `internal/glfw: clarify X11 pointer representations and
-ownership (#4141)`, 2026-12-22). It is not a compared version. glimmer's own
-`go.mod` requires `github.com/hajimehoshi/ebiten/v2 v2.9.9`; that is compared
-with BASE below, not as a fourth version.
+ownership (#4141)`, 2026-12-22). It is not a compared version. glimmer's
+`go.mod` still requires `github.com/hajimehoshi/ebiten/v2 v2.9.9` and replaces
+it with TARGET; that upstream 2.9.9 is compared with BASE below, not as a
+fourth version.
 
 The command (it opens a window, one at a time; `DISPLAY=:0` on WSL; the module
 cache under `/home/rick/go/pkg/mod` was writable, so no copy was needed):
@@ -612,27 +614,25 @@ Both pass. Before this branch's changes, the same gate on TARGET failed in
 
 (1) and (2) are the `-short` gate. On 2026-12-24 the whole suite
 (`go test ./...`) ran on both, on this branch merged with main. On glimmer's
-own go.mod it passes: `ok` for 93 packages. On TARGET 91 pass, and three tests
-in two packages fail. They wait for the move itself, because `go.mod` decides
-which release they run on:
+own go.mod it passed: `ok` for 93 packages. On TARGET 91 passed, and three
+tests in two packages failed; the move settled them (see 'The move was made'):
 
 - `TestCommittedShotsAreCurrent` and `TestCommittedDarkShotsAreCurrent`
-  (`cmd/widget-shots`): 659 of the committed pictures in `docs/shots` differ in
-  each theme. The cause is Cause 1: the CPU backend draws them, and it differs
-  only in text. The light pictures that changed most were looked at beside the
-  old ones: same layout, text a little wider, a line that wraps one word earlier,
-  an ellipsis one letter earlier; nothing broken. The move regenerates them with
-  `go run ./cmd/widget-shots`, and again with `-dark`.
+  (`cmd/widget-shots`): 659 of the committed pictures in `docs/shots` differed
+  in each theme. The cause is Cause 1: the CPU backend draws them, and it
+  differs only in text. The move re-recorded them with `go run ./cmd/widget-shots`
+  and `go run ./cmd/widget-shots -dark`.
 - `TestLabel_NaturalSizeFitsWhatItPaints` (`inputs`), the three
-  `long/*/attr-ellipsis` cases: "natural width 250 clips the content: 251px of
-  ink". An advance is rounded to the nearest pixel, so the antialiased edge of a
-  last letter can fall just outside the natural width. Here that column is
-  239 of 255 on a white ground, a 6% grey nobody sees, and the test counts a
-  pixel as ink up to 240. BASE has such columns too ("label" at the same size
-  leaves one at 249), lighter than the test's limit. **Verdict: glimmer
-  limitation, stays until the move**, which decides between rounding a label's
-  natural width up (it moves layouts on every release) and a test that measures
-  how much ink is lost. Do not raise the limit without that decision.
+  `long/*/attr-ellipsis` cases: a natural width of 250, 290 and 278 px left
+  one antialiased edge column of 239/255 (6% grey) beyond the width. An
+  advance is rounded to the nearest pixel, so the edge of the last letter can
+  fall just outside the natural width; the old test counted a pixel as ink
+  whenever its channel was at most 240, so that one faint pixel failed the
+  width check. BASE has lighter such columns too ("label" at the same size
+  leaves one at 249). **Decision: measure lost ink by coverage, move no
+  layout**; the label's natural-width code is unchanged and the threshold is
+  `clippedInkLimit = 0.5` fully inked pixels. Details are under 'The move was
+  made'.
 
 ## garnish on TARGET
 
@@ -679,8 +679,8 @@ kanban layout bug TARGET exposed is fixed. Nothing blocks glimmer: no TARGET
 bug was found, the one upstream bug is fixed in TARGET, and the pictures that
 differ are text widths (Cause 1) and anti-aliasing coverage (Cause 3).
 
-The move itself regenerates `docs/shots` and settles one label test; see (3) under
-"The gate, on both versions".
+The move was made on 2026-12-24; see "The move was made" for its results and
+the `docs/shots` and label decisions behind (3).
 
 **garnish can move to TARGET: yes, with the work under "garnish on TARGET"**: two
 pages to widen and two sets of pictures to compare and re-record. Nothing found
@@ -690,51 +690,113 @@ Ebiten's text/v2.
 
 ## The move was made
 
-On 2026-12-24 glimmer moved to BASE: `go.mod` now sets `go 1.26.0` and replaces
-`github.com/hajimehoshi/ebiten/v2` with
-`github.com/ricochet2200/ebiten/v2 v2.0.0-20260710120053-5d4f53d7c199`. The
-fork's `go.mod` is dependency-identical to upstream 2.9.9 (go-text stays
-v0.3.0), and the gate passed on the move: `go build ./... && go vet ./... &&
-go test -short ./...` (93 packages) and `go run ./cmd/gpu-parity`, with the
-parity numbers identical to the BASE run in (1). No golden image was
-re-recorded: BASE and upstream 2.9.9 draw the same scene for scene on both
-backends, so there is no new picture to justify.
+On 2026-12-24 glimmer moved to TARGET, the version garnish ships
+(`github.com/ricochet2200/ebiten/v2
+v2.0.0-20261223125316-4224c42db4ac`). `go.mod` keeps `go 1.26.0` and replaces
+`github.com/hajimehoshi/ebiten/v2` with that fork; above the replace is a
+comment naming the ahead-of-time shaders (hajimehoshi/ebiten PR 4135) and
+saying the line can go once upstream releases them. `go mod tidy` raised
+glimmer's requirements to TARGET's: `go-text/typesetting` v0.3.5,
+`golang.org/x/image` v0.47.0, `golang.org/x/mod` v0.42.0,
+`golang.org/x/tools` v0.52.0, `golang.org/x/sync` v0.24.0,
+`golang.org/x/sys` v0.49.0, `golang.org/x/text` v0.43.0,
+`github.com/ebitengine/purego` v0.11.3 and
+`github.com/ebitengine/gomobile` v0.0.0-20260820040257-d11f821a26a6; none is
+higher than garnish's `go.mod` lists for the same module. Omni and its
+plugins took TARGET's requirements, and codega, garnish and mci already list
+them, so the read-only consumer gate builds against this tree.
 
-This is a step on the way, not the destination. Garnish ships TARGET
-(`v2.0.0-20261223125316-4224c42db4ac`), and glimmer is not yet tested on it:
-the Epic's goal of the same version as garnish is not met yet.
+The gate passed on the move (`go build ./... && go vet ./... &&
+go test -short -count=1 ./...`):
 
-The move to TARGET waits on its consumers. Tidying glimmer on TARGET raises
-glimmer's own `require` lines to TARGET's `go.mod`: `golang.org/x/text`
-v0.43.0, `golang.org/x/sync` v0.24.0, `golang.org/x/sys` v0.49.0,
-`golang.org/x/image` v0.47.0, `golang.org/x/tools` v0.52.0,
-`golang.org/x/mod` v0.42.0, `go-text/typesetting` v0.3.5 and
-`github.com/ebitengine/purego` v0.11.3. The consumers omni and the omni
-plugins that replace `../../../glimmer` don't list those versions yet: for
-example, `omni/go.mod` has `golang.org/x/text` v0.37.0 and
-`golang.org/x/sync` v0.20.0, and `wiki`'s `go.mod` has
-`golang.org/x/image` v0.31.0, `golang.org/x/tools` v0.44.0 and
-`go-text/typesetting` v0.3.0. Those consumers build against glimmer with a
-read-only `go.sum`, so a glimmer move to TARGET would fail that gate until
-omni has raised its requirements. A follow-up Epic does both: first omni
-takes the new versions, then glimmer moves. That move has to settle, from
-section (3) of 'The gate, on both versions': regenerate `docs/shots` in
-light and dark, settle the three `TestLabel_NaturalSizeFitsWhatItPaints`
-`long/*/attr-ellipsis` cases, and rewrite this section.
+```
+BUILD-OK
+VET-OK
+...
+ok lines for 93 packages, no FAIL
+exit=0
+```
 
-Glimmer's next move is to TARGET, the version garnish ships — not to 2.11.0.
-At that move, go-text v0.3.5 and the PR 4135 changes become current rather
-than future work: go-text v0.3.5's advances change text widths everywhere
-(Cause 1) and need `internal/typesetting` values and `_ts035` goldens, and
-the PR 4135 changes (TARGET) need the gate on a copy first. The move is a
-replace edit and a `go.sum` settle, then `go build ./... && go vet ./... &&
-go test -short ./...` plus `go run ./cmd/gpu-parity`; the non-`-short` suite,
-which decides `docs/shots` and the label natural-width cases, runs before any
-picture is re-recorded, and every re-recorded picture is looked at beside the
-old one and justified here.
+Then `go run ./cmd/gpu-parity`:
 
-**When upstream releases 2.11.0**, glimmer and garnish move to it together,
-and the replace lines can go once PR 4135 is released. Do not bump the
-require by hand. Compare it against BASE with `cmd/ebiten-compare` (the
-three-version command at the top of this page), and move only when the
-differences are understood and the gate passes.
+```
+primitives: worst per-pixel Δ=137, pixels beyond tol(32)=29
+concave: worst per-pixel Δ=150, pixels beyond tol(32)=172
+texture budget: measured 78.2 MiB, budget 191.0 MiB
+large rounded: worst per-pixel Δ=63, pixels beyond tol(32)=16
+dashed polyline: worst per-pixel Δ=77, pixels beyond tol(48)=40
+halo: worst per-pixel Δ=133, pixels beyond tol(48)=14
+clipped image: worst per-pixel Δ=55, pixels beyond tol(32)=11
+ok  gpu-parity: frame ring exact on both backends; primitives, concave fill/clip, dashed strokes, the text halo and the clipped image within AA tolerance
+exit=0
+```
+
+Those are the same TARGET parity numbers as (2). The full suite
+(`go test -count=1 ./...`) then passed on the moved tree:
+
+```
+ok  	github.com/ricochet2200/glimmer/scenes	0.596s
+ok  	github.com/ricochet2200/glimmer/scenes/all	0.549s
+ok  	github.com/ricochet2200/glimmer/selection	0.005s
+ok  	github.com/ricochet2200/glimmer/stats	0.022s
+ok  	github.com/ricochet2200/glimmer/tests	25.027s
+ok  	github.com/ricochet2200/glimmer/tests/orderlines	3.437s
+ok  	github.com/ricochet2200/glimmer/testutil	0.870s
+ok  	github.com/ricochet2200/glimmer/theme	0.241s
+ok  	github.com/ricochet2200/glimmer/themes	1.621s
+ok  	github.com/ricochet2200/glimmer/timefmt	0.007s
+ok  	github.com/ricochet2200/glimmer/uml	0.132s
+ok  	github.com/ricochet2200/glimmer/undo	0.010s
+exit=0
+```
+
+`ok` for 93 packages, no `FAIL`, in 133 s.
+
+**docs/shots.** The full-suite run before the re-record failed
+`TestCommittedShotsAreCurrent` and `TestCommittedDarkShotsAreCurrent`: 659 of
+the committed light pictures and 659 dark (1318) differed, all from Cause 1 —
+the CPU backend draws them and differs only in text widths. The move ran
+`go run ./cmd/widget-shots` and `go run ./cmd/widget-shots -dark`. Their
+dimensions and palettes are those of the committed set; the one dimension
+change is `architecture-groups` and its dark twin, 654 → 656 px, the
+text-measured figure `TestArchitectureShots_DrawWhatTheyShow` already expects
+at go-text v0.3.5. The ten largest changes in each theme were looked at beside
+the old ones: `discussion-flow-800`, `discussion-states-filtered-800`,
+`sankey-energy`, `flowchart-links`, `discussion-document-380`,
+`diagram-shapes`, `sequence-wiki`, `er-cardinalities`, `c4-container` and
+`c4-context`, each in light and dark (the light and dark changed-pixel masks
+match to 92–100%, with the same bounding boxes). Each is the same widget or
+diagram in the same arrangement with wider text: lines wrap one word earlier,
+ellipses move one letter earlier, text-sized diagram boxes resize and shift
+with their labels, and the vertically centred discussion boards grow and
+re-centre. No non-text change was found, so every changed picture was kept.
+
+**The label decision.** The three `long/*/attr-ellipsis` cases of
+`TestLabel_NaturalSizeFitsWhatItPaints` failed because natural widths 250, 290
+and 278 px left one column holding a single 239/255 (6% grey) antialiased
+pixel; the old check counted any pixel at or under 240 as ink. The decision is
+to measure lost ink by coverage and move no layout: the label's natural-width
+code is unchanged. `clippedInkCoverage` sums `inkCoverage` (0 for the white
+ground, 1 for solid `labelInk`, read from the green channel, which runs 255 →
+0) in the columns from the natural width to the right edge, and the gate fails
+only above `clippedInkLimit = 0.5` fully inked pixels. The threshold is chosen
+so TARGET's 6% edge pixel (0.063 ink-pixels) and BASE's existing lighter edge
+columns (a 249/255 pixel, 0.024) pass, while a clipped letter stem — a
+vertical run of solid ink in the cut column, several ink-pixels — fails. The
+new `TestLabel_ClippedStemFailsTheNaturalWidthGate` paints both faint edge
+pixels (they pass) and a solid ten-row stem in the clipped column (it fails).
+No test was skipped and no other tolerance was changed.
+
+**When upstream releases 2.11.0**, glimmer (already on TARGET) and garnish
+move to it together. Compare 2.11.0 against TARGET with `cmd/ebiten-compare`
+(give TARGET first and upstream 2.11.0 second: the tool reports each later
+version against the first), and understand every difference by cause before
+moving. Drop the fork `replace` once upstream has released PR 4135, taking
+upstream's `require` with `go mod tidy` rather than bumping by hand. Move
+glimmer and garnish in the same step; run `go build ./...`, `go vet ./...`,
+`go test -short ./...` and `go run ./cmd/gpu-parity`, then the non-`-short`
+suite (`go test ./...`) before re-recording anything. Re-record `docs/shots` in
+light and dark with `cmd/widget-shots` only after that suite shows which
+pictures differ, look at each changed picture old beside new, and keep
+`internal/typesetting` and the release-dependent values in
+[Testing & conformance](testing-and-conformance.md) in step.
