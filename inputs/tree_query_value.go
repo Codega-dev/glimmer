@@ -650,7 +650,7 @@ func canonNode(n predicate.Node) predicate.Node {
 		}
 		return out
 	}
-	out := predicate.Node{Op: op, Ref: n.Ref}
+	out := predicate.Node{Op: op, Ref: n.Ref, ValRef: n.ValRef}
 	switch op {
 	case predicate.OpAnd, predicate.OpOr:
 		args := make([]predicate.Node, 0, len(n.Args))
@@ -680,7 +680,9 @@ func canonNode(n predicate.Node) predicate.Node {
 	case predicate.OpIn, predicate.OpNotIn:
 		out.Val = canonicalSetVal(n.Val)
 	default:
-		out.Val = n.Val
+		if n.ValRef == "" {
+			out.Val = n.Val
+		}
 	}
 	return out
 }

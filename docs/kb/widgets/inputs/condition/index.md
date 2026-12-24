@@ -40,7 +40,7 @@ The host supplies a `predicate.Schema` — the fields that can be compared, each
 with a ref, label, kind (text / number / choice / date / flag) and, for a
 choice, its options. In code that is `SetSchema`; in the designer it comes from
 a data binding (`DataShapeSchema`) that emits the schema from a source's
-columns. The condition stores only `{op, ref, val}` and looks the kind up again
+columns. The condition stores only `{op, ref, val, val_ref}` and looks the kind up again
 on every rebuild, so a schema that changed under a stored condition shows as an
 invalid segment instead of being silently reinterpreted.
 
@@ -59,14 +59,27 @@ choice's options are its whole domain, a text field's options are suggestions.
 
 ## A value that is another field
 
-For a text or choice field with a one-scalar operator, the value segment
-also offers every schema field with `Field.AsValue` set and the same
-kind, shown by its label. Picking one stores a ref value —
+For every kind, a one-value operator offers the schema's other fields of
+the same kind as the value, shown by their schema labels. Picking one
+stores `node.ValRef` and clears `node.Val` — a field comparison: the
+left field is compared with the right field's current value at evaluation
+time. Typing or picking a fixed value clears `ValRef`; changing the row's
+field or operator so the chosen field is no longer offered clears it too.
+With a nil schema, or no other field of that kind, nothing is offered and
+the segment behaves as before. A `ValRef` naming no field of the schema
+(or of a different kind) is reported like an unknown left field; a `ValRef`
+naming a field of the schema makes the row `Complete()`. A set operator
+never offers a field pick.
+
+Separately, for a text or choice field with a one-scalar operator, the
+value segment also offers every schema field with `Field.AsValue` set and
+the same kind, shown by its label. Picking one stores a ref value —
 `{"ref": "<ref>"}` (`predicate.RefValue`) — meaning "the current value of
 that field"; evaluation resolves it through the `Resolver`, and when the
 referenced value is absent the comparison is false for every operator.
 A ref value naming a field the schema no longer lists shows as an
-invalid value segment, like any other stale value.
+invalid value segment, like any other stale value. Widget-output value
+sources (`SetValueSources`) are offered next to both, unchanged.
 
 ## Edits carry over
 
