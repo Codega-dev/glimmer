@@ -184,7 +184,8 @@ owns one job:
 - **`variant-shots`** — renders each widget's variant pages: the golden images,
   one shot per visual permutation, regenerated rather than hand-edited.
 - **`kbupload`** — pushes the local `docs/kb` tree (pages and image assets) to
-  the wiki server.
+  the wiki server: glimmer's knowledge base goes to the `/glimmer` folder in
+  the wiki, which the tool works out from the module path in `go.mod`.
 
 The rendering tools run headless on a pure-Go CPU surface, so the whole context
 corpus regenerates in CI without a display or a GPU.
