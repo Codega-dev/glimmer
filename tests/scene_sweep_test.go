@@ -52,7 +52,33 @@ var knownBroken = map[string]map[string]string{
 		"timepicker-static-digital": "tps-d-clock gets H:-48 at 40x24",
 		"datetimepicker-static":     "dtps-body gets H:-48 at 40x24",
 	},
+	// diagram/view's chartFigure keeps one chart, for one width. Measured at its
+	// natural width and laid out wider, it builds a new chart in each, on every
+	// pass, and building one marks the frame: a stretched figure keeps the
+	// window drawing.
+	"idle": {
+		"pie-basic":          chartRebuilt,
+		"pie-data":           chartRebuilt,
+		"pie-donut":          chartRebuilt,
+		"pie-many":           chartRebuilt,
+		"pie-tiny":           chartRebuilt,
+		"pie-long":           chartRebuilt,
+		"xychart-vertical":   chartRebuilt,
+		"xychart-horizontal": chartRebuilt,
+		"xychart-mixed":      chartRebuilt,
+		"xychart-negative":   chartRebuilt,
+		"xychart-labels":     chartRebuilt,
+		"xychart-range":      chartRebuilt,
+		"xychart-outside":    chartRebuilt,
+		"sankey-basic":       chartRebuilt,
+		"sankey-energy":      chartRebuilt,
+		"sankey-settings":    chartRebuilt,
+		"sankey-link-colour": chartRebuilt,
+		"sankey-cycle":       chartRebuilt,
+	},
 }
+
+const chartRebuilt = "the chart is rebuilt in Measure and again in Layout when the two widths differ"
 
 // blankByDesign names the scenes whose whole point is that nothing shows: a
 // badge with a zero count, a dismissed snackbar, an invisible spacer.

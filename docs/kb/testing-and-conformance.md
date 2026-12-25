@@ -108,6 +108,13 @@ out, nothing fails to compile: `All` and `Lookup` return only the scenes
 `scenes` defines itself, and the sweeps quietly shrink to that set. A new shot
 package goes into `scenes/all` in the same change that adds it.
 
+`tests/idle_sweep_test.go` holds every catalog widget and every scene to the
+[frame-skipping rule](core-widget-model.md#repaint-and-frame-skipping): hosted
+in a small tree at write and at read access, with no input, it must reach a run
+of frames that invalidates nothing. A failure names the widgets that kept
+marking and the calls that marked them. A widget that animates while shown goes
+in `animatesByDesign` with its reason; one that stops animating fails there.
+
 ### Screenshot gate
 
 Every PNG committed under `docs/shots` must have a scene that draws it,

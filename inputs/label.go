@@ -423,8 +423,12 @@ func (l *Label) mutateStyle(fn func(*render.Style)) {
 }
 
 // SetTextColor overrides the label's text color, preserving any other explicit
-// style fields. Handler for a color input's Changed(color.RGBA).
+// style fields. Handler for a color input's Changed(color.RGBA). Setting the
+// color it already has does nothing, so a host may call it on every draw.
 func (l *Label) SetTextColor(c color.RGBA) {
+	if st := l.Style(); st != nil && st.TextColor != nil && *st.TextColor == c {
+		return
+	}
 	cc := c
 	l.mutateStyle(func(st *render.Style) { st.TextColor = &cc })
 }

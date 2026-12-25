@@ -270,7 +270,9 @@ The rules that follow from this:
 - **Steady-state Layout and Draw mark nothing.** A Layout that re-applies the
   same rect must leave the widget clean (`SetBounds` already does). Never call
   `Repaint` or `SetNeedsRepaint(true)` unconditionally from Layout or Draw; that
-  keeps the window drawing every frame. Mark only on a real change.
+  keeps the window drawing every frame. Mark only on a real change: a setter or
+  sync that Layout, Update or Draw calls compares first. `TestIdleSweep_Catalog`
+  and `TestSceneSweep_GoesIdle` check every widget and scene.
 - **Animations tick only while shown.** A widget that animates from `Update`
   invalidates each frame it moves, and gates that on `core.Shown` so a hidden
   spinner does not keep the window awake.
