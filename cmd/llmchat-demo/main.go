@@ -30,9 +30,6 @@ func main() {
 	if *key != "" {
 		client.SetBearer(*key)
 	}
-	if models, err := client.Models(context.Background()); err == nil {
-		_ = models
-	}
 	sess := llmchat.NewSession(client)
 	if *model != "" {
 		sess.SetDefaultModel(*model)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -59,6 +60,9 @@ func TestRespondPlain(t *testing.T) {
 	if len(msgs) != 1 {
 		t.Fatalf("messages %v", msgs)
 	}
+	if m0, _ := msgs[0].(map[string]any); m0["role"] != "user" || m0["content"] != "hi" {
+		t.Fatalf("first message %v", msgs[0])
+	}
 	// Last sunk rows: assistant text full.
 	var last string
 	for _, r := range rows {
@@ -83,10 +87,13 @@ func (f approverFunc) AwaitApproval(ctx context.Context, p inputs.ChatToolPropos
 func TestRespondToolApproval(t *testing.T) {
 	var mu sync.Mutex
 	var reqs int
+	var bodies []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
 		mu.Lock()
 		reqs++
 		n := reqs
+		bodies = append(bodies, string(raw))
 		mu.Unlock()
 		w.Header().Set("Content-Type", "text/event-stream")
 		if n == 1 {
@@ -106,11 +113,30 @@ func TestRespondToolApproval(t *testing.T) {
 		return true, nil
 	}))
 	var rows []inputs.ChatMessage
-	if err := s.Respond(context.Background(), inputs.ChatRequest{Text: "go"}, collectRows(nil, &rows)); err != nil {
+	var statuses []string
+	collect := collectRows(nil, &rows)
+	err := s.Respond(context.Background(), inputs.ChatRequest{Text: "go"}, func(ch inputs.ChatChunk) {
+		collect(ch)
+		for _, r := range ch.Rows {
+			if r.Role == inputs.ChatRoleTool {
+				st := r.Meta["status"]
+				if len(statuses) == 0 || statuses[len(statuses)-1] != st {
+					statuses = append(statuses, st)
+				}
+			}
+		}
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
 	if asked != 1 || !src.called["echo"] {
 		t.Fatalf("asked=%d called=%v", asked, src.called)
+	}
+	if len(statuses) < 2 || statuses[0] != "running" || statuses[len(statuses)-1] != "done" {
+		t.Fatalf("statuses %v", statuses)
+	}
+	if len(bodies) != 2 || !strings.Contains(bodies[1], "ok echo") || !strings.Contains(bodies[1], `"tool_call_id":"call1"`) {
+		t.Fatalf("second request %v", bodies)
 	}
 	var toolRow inputs.ChatMessage
 	for _, r := range rows {
@@ -125,8 +151,13 @@ func TestRespondToolApproval(t *testing.T) {
 
 func TestRespondToolDeclined(t *testing.T) {
 	var reqs int
+	var second string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		reqs++
+		if reqs == 2 {
+			raw, _ := io.ReadAll(r.Body)
+			second = string(raw)
+		}
 		w.Header().Set("Content-Type", "text/event-stream")
 		if reqs == 1 {
 			sse(w, `{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"c1","function":{"name":"echo","arguments":"{}"}}]}}]}`)
@@ -151,6 +182,9 @@ func TestRespondToolDeclined(t *testing.T) {
 	}
 	if toolRow.Meta["status"] != "declined" || !strings.Contains(toolRow.Detail, "The person declined this tool call.") {
 		t.Fatalf("tool row %+v", toolRow)
+	}
+	if !strings.Contains(second, "The person declined this tool call.") {
+		t.Fatalf("second request %s", second)
 	}
 }
 
@@ -233,7 +267,9 @@ func TestRespond500(t *testing.T) {
 }
 
 func TestStepLimit(t *testing.T) {
+	var reqs int
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		reqs++
 		w.Header().Set("Content-Type", "text/event-stream")
 		sse(w, `{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"c","function":{"name":"echo","arguments":"{}"}}]}}]}`)
 	}))
@@ -244,6 +280,9 @@ func TestStepLimit(t *testing.T) {
 	var rows []inputs.ChatMessage
 	if err := s.Respond(context.Background(), inputs.ChatRequest{Text: "go"}, collectRows(nil, &rows)); err != nil {
 		t.Fatal(err)
+	}
+	if reqs != DefaultMaxSteps {
+		t.Fatalf("rounds %d, want %d", reqs, DefaultMaxSteps)
 	}
 	found := false
 	for _, r := range rows {

@@ -32,16 +32,16 @@ func TestModelsShapes(t *testing.T) {
 	if ms[0].ID != "basalt-1" || ms[0].Label != "Basalt One" || ms[0].Group != "basalt" {
 		t.Errorf("first %+v", ms[0])
 	}
-	if got := ms[0].Efforts; len(got) != 4 || got[0] != "low" || got[3] != "xhigh" {
+	if got := ms[0].Efforts; len(got) != 4 || got[0] != "low" || got[1] != "medium" || got[2] != "high" || got[3] != "xhigh" {
 		t.Errorf("efforts %v", got)
 	}
 	if ms[0].DefaultEffort != "xhigh" {
 		t.Errorf("default %q", ms[0].DefaultEffort)
 	}
-	if ms[1].Label != "" || ms[1].Group != "opencode" {
+	if ms[1].ID != "oc-1" || ms[1].Label != "" || ms[1].Group != "opencode" {
 		t.Errorf("second %+v", ms[1])
 	}
-	if got := ms[1].Efforts; len(got) != 3 || got[0] != "low" || got[2] != "max" {
+	if got := ms[1].Efforts; len(got) != 3 || got[0] != "low" || got[1] != "high" || got[2] != "max" {
 		t.Errorf("second efforts %v", got)
 	}
 	_ = inputs.ChatModel{}
