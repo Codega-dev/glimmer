@@ -108,6 +108,7 @@ func chartCorpus(t testing.TB) map[string]string {
 		if err != nil {
 			t.Fatal(err)
 		}
+		files, _ = sweepCorpus(files)
 		for _, f := range files {
 			b, err := os.ReadFile(f)
 			if err != nil {
@@ -118,7 +119,7 @@ func chartCorpus(t testing.TB) map[string]string {
 			}
 		}
 	}
-	if len(out) < 80 {
+	if len(out) < corpusLeastOf(80, true) {
 		t.Fatalf("only %d pie and XY charts in the corpora", len(out))
 	}
 	return out

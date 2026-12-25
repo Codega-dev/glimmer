@@ -1002,21 +1002,79 @@ checked only by a YAML parse and by the judging program's test.
 The `diagram/view` random sweeps (`TestBlockView_RulesOnRandomGrids`,
 `TestArchitectureView_RulesOnRandomDiagrams`, `TestC4View_RulesOnRandomRows` and
 `TestLayeredView_RulesOnRandomDiagrams`) share the `sweepSeeds` helper: under
-`-short` with `ROUTE_SEEDS` unset they run every 4th seed (and
-`TestBlockView_RandomDiagrams` runs its first 40 trials, at both widths in both
-themes), while without `-short`, or when `ROUTE_SEEDS` is set, the sweeps run the
-full range. `TestShortSweepsRunASubset` pins this behaviour.
+`-short` with `ROUTE_SEEDS` unset they run every 16th seed (a range of fewer than 16
+seeds runs whole), while without `-short`, or when `ROUTE_SEEDS` is set, the sweeps run
+the full range. `TestBlockView_RandomDiagrams` runs 40 trials under `-short`, and only
+the first of them at both widths in both themes: every later trial is built,
+measured, drawn and audited at one width in one theme. `TestShortSweepsRunASubset`
+pins the seed behaviour.
 
 Some corpus passes there are also cheaper. Under `-short`, `TestGantt_Corpora`
 and `TestC4View_Corpus` run their layout checks at one width in one theme, and
-`TestSeqView_Corpora` checks the half width in one theme. In every mode,
-`TestLabels_ClearOfLinesAndLabels` and `TestRoutes_NeverThroughAGroupTitle` read
-one shared audit (`graphAudits`), `TestArchitectureView_Corpora` and
+`TestSeqView_Corpora` checks the half width in one theme. `shortWidths` keeps only the
+first width under `-short` and **ignores `ROUTE_SEEDS`**: it has eight callers
+(`architecture_test.go`, `block_test.go`, `c4_test.go`, `chart_test.go`,
+`gantt_test.go`, `layered_rules_test.go`, `mindmap_test.go`, `sankey_test.go`), a
+`-short` run with `ROUTE_SEEDS` set depends on exactly what they run, and it must not
+gain callers or change. A new reduction goes through `sweepSeeds`, `sweepCorpus`,
+`corpusLeastOf` or `corpusFloor`.
+
+`sweepCorpus` (in `helpers_test.go`) is the file list of a corpus pass. Without
+`-short`, or with `ROUTE_SEEDS` set, it returns the files it is given. Under `-short`
+with `ROUTE_SEEDS` unset a directory of 40 files or more (`corpusSmall`) gives every
+8th file (`corpusStride`), starting with the first; a smaller one (pie, sankey) is read
+whole. It answers two values: the files it keeps, and whether it stepped over any of
+them. The corpus loaders of the architecture, block, C4, chart, class, ER, flowchart,
+Gantt, mindmap, sequence and state passes read their globs through it, so every test
+that reads one of those loaders reads the same subset; `TestMindLayout_Corpus` globs
+the mindmap corpus directories itself rather than through `mindCorpus`, and so still
+reads all of their files under `-short`. The large
+directories are numbered in
+the order of the documents they were taken from or generated in, and neighbours differ
+in a word or an option, not in the constructs they use, so the files kept cover what
+the ones stepped over do. `corpusLeastOf(least, stepped)` is the matching floor for the
+checks that the corpus was found at all: `least` as it stands, and two thirds of what
+`sweepCorpus` keeps of it — never less than one — only where `stepped` says that glob
+lost files. A directory read whole keeps its floor untouched, so a pass over a small
+corpus (sankey: its two directories hold 14 and 32 files, both below `corpusSmall`)
+asserts the same number it asserts without `-short`. The floors a `drawn` count reads
+(`TestArchitectureView_Corpora`, `TestBlockView_Corpora`, `TestMindmap_Corpora`) count
+drawings, not files found, so they go through `corpusFloor(full, short, reduced)`
+instead: the full floors (800, 400 and 200) without `-short`, today's `-short` floors
+(249, 277 and 145) under `-short` with `ROUTE_SEEDS` set, and the reduced floors
+(32, 36 and 20) only under `-short` with `ROUTE_SEEDS` empty, where the pass runs
+over the subset `sweepCorpus` kept. No floor is lowered with a raw `testing.Short()`
+branch. `TestShortCorpusPassesRunASubset`
+pins all of this under `-short`: the reduced set, element by element, with
+`ROUTE_SEEDS` set to `""`, and the full input with `ROUTE_SEEDS` non-empty, the floor
+with a glob stepped over and with one read whole, the floor of a `least` too small
+to shrink, and `corpusFloor`'s `-short` and reduced values in both `ROUTE_SEEDS`
+modes (the full floor is only reachable without `-short`).
+
+In every mode, `TestLabels_ClearOfLinesAndLabels` and
+`TestRoutes_NeverThroughAGroupTitle` read one shared audit (`graphAudits`), and the
+wiki flowcharts are built once for three tests. That second fixture is
+`wikiFlowcharts` (in `flowchart_test.go`): for each wiki flowchart, built under the
+light theme and settled at width 800, it keeps the document, the counts of the graph's
+nodes and edges, the node positions as built, the size, whether it drew anything,
+whether its summary is the document's and its route audit: numbers, not the figure,
+which is unmounted when the first test to ask ends. `TestFlowchartView_WikiCorpus`
+checks the counts, size and summary from it (and without `-short` builds each
+flowchart again in the dark theme), `TestFlowchartView_Deterministic` compares its
+positions with one fresh build, and `graphAudits` takes the audit of every `wiki/`
+diagram from it. `TestWikiFlowchartsAreBuiltOnce` pins that the fixture is built once
+however often it is asked for. `TestArchitectureView_Corpora` and
 `TestBlockView_Corpora` build each figure once per theme and settle it at both
-widths, and the pure layout tests `TestMindLayout_Shapes`,
-`TestArchPlace_RandomDiagrams`, `TestSeqLayout_Random` and
-`TestSeqLayout_Corpus` run in parallel. A test there that builds a widget or
-touches the theme or the clock stays serial.
+widths. The pure layout tests `TestMindLayout_Shapes`, `TestArchPlace_RandomDiagrams`,
+`TestSeqLayout_Random`, `TestSeqLayout_Corpus` and the route tests
+`TestRoute_EveryPairOfSides`, `TestRoute_OnALattice`,
+`TestRoute_FacingSidesAreStraight`, `TestRoute_SidesSideBySide`,
+`TestRoute_BesideABox`, `TestRoute_ThroughASmallBox`,
+`TestRoute_AHeadingMakesWay` and `TestRoute_ThroughTheMiddleOfABox` run in
+parallel. The route tests take their separations from `routeTokens`, the light
+theme's tokens built once, so they neither read nor set the active theme;
+`TestRouteTokensAreBuiltOnce` pins that it is built once. A test there that
+builds a widget or touches the theme or the clock stays serial.
 
 ## What this buys you
 

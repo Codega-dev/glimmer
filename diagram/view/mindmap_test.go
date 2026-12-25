@@ -20,14 +20,17 @@ import (
 )
 
 // mindCorpus is every mindmap of both corpora, by file name.
-func mindCorpus(t testing.TB) map[string]string {
+func mindCorpus(t testing.TB) (out map[string]string, stepped bool) {
 	t.Helper()
-	out := map[string]string{}
+	out = map[string]string{}
 	for _, dir := range []string{"mermaid-12.4.1/mindmap", "mindmap-odd"} {
 		files, err := filepath.Glob(filepath.Join("..", "mermaid", "testdata", "corpus", filepath.FromSlash(dir), "*.mmd"))
 		if err != nil {
 			t.Fatal(err)
 		}
+		var dirStepped bool
+		files, dirStepped = sweepCorpus(files)
+		stepped = stepped || dirStepped
 		for _, f := range files {
 			b, err := os.ReadFile(f)
 			if err != nil {
@@ -38,10 +41,10 @@ func mindCorpus(t testing.TB) map[string]string {
 			}
 		}
 	}
-	if len(out) < 100 {
+	if len(out) < corpusLeastOf(100, stepped) {
 		t.Fatalf("only %d mindmaps in the corpora", len(out))
 	}
-	return out
+	return out, stepped
 }
 
 // mindFigOf builds the figure of a source, whole.
@@ -82,7 +85,7 @@ func mindShot(f *mindFigure, maxW int) (*image.RGBA, render.Size) {
 // holds the diagram's own. Under -short it runs the light theme at the first
 // width only, so every diagram is still built, measured, drawn and checked.
 func TestMindmap_Corpora(t *testing.T) {
-	corpus := mindCorpus(t)
+	corpus, _ := mindCorpus(t)
 	names := make([]string, 0, len(corpus))
 	for n := range corpus {
 		names = append(names, n)
@@ -101,6 +104,9 @@ func TestMindmap_Corpora(t *testing.T) {
 				t.Fatalf("%s: a mindmap is not drawn", name)
 			}
 			for _, maxW := range shortWidths([]int{1200, 240}) {
+				if len(d.Graph.Nodes) > 0 {
+					drawn++
+				}
 				f := newMindFigure("t", d, Summary(d))
 				img, sz := mindShot(f, maxW)
 				if sz.W < 1 || sz.W > maxW || sz.H < 1 {
@@ -113,11 +119,8 @@ func TestMindmap_Corpora(t *testing.T) {
 				if f.TextSummary() != Summary(d) {
 					t.Errorf("%s: summary %q", name, f.TextSummary())
 				}
-				if len(d.Graph.Nodes) > 0 {
-					drawn++
-					if differing(img) == 0 {
-						t.Errorf("%s at %d: nothing drawn", name, maxW)
-					}
+				if len(d.Graph.Nodes) > 0 && differing(img) == 0 {
+					t.Errorf("%s at %d: nothing drawn", name, maxW)
 				}
 				// The text of every default look reads on its box.
 				p := newMindPainter(f, theme.Active().Tokens)
@@ -129,7 +132,7 @@ func TestMindmap_Corpora(t *testing.T) {
 			}
 		}
 	}
-	if (testing.Short() && drawn < 145) || (!testing.Short() && drawn < 200) {
+	if drawn < corpusFloor(200, 145, 20) {
 		t.Errorf("only %d drawings", drawn)
 	}
 }

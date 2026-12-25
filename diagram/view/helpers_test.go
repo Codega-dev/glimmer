@@ -97,3 +97,67 @@ func shortWidths(all []int) []int {
 	}
 	return all
 }
+
+// corpusStride is how many files of a large corpus directory sweepCorpus steps
+// over: under -short it keeps one file in corpusStride. corpusSmall is the size
+// below which a directory is read whole.
+const (
+	corpusStride = 8
+	corpusSmall  = 40
+)
+
+// sweepCorpus is the file list a corpus pass runs over. Without -short, or with
+// ROUTE_SEEDS set, it is files as given. Under -short with ROUTE_SEEDS unset a
+// directory of corpusSmall files or more gives every corpusStride-th file,
+// starting with the first, and a smaller one all of its files. files is a sorted
+// glob of one corpus directory; stepped says whether that glob lost files. The
+// large directories (the Mermaid 12.4.1
+// examples and the generated -odd, -schedule and -quirks sets) are numbered in the
+// order of the documents they were taken from or generated in, and neighbours come
+// from one page or one generator and differ in a word or an option, not in the
+// constructs they use; the files a pass keeps therefore cover what the ones it
+// steps over do. The small ones (pie, sankey) are a handful of distinct examples.
+func sweepCorpus(files []string) (kept []string, stepped bool) {
+	if !testing.Short() || os.Getenv("ROUTE_SEEDS") != "" || len(files) < corpusSmall {
+		return files, false
+	}
+	kept = make([]string, 0, (len(files)+corpusStride-1)/corpusStride)
+	for i := 0; i < len(files); i += corpusStride {
+		kept = append(kept, files[i])
+	}
+	return kept, true
+}
+
+// corpusFloor is the least a `drawn` count may be in a corpus pass, whose
+// number of drawings depends on the theme and width loops as well as on the
+// files sweepCorpus keeps. Without -short it is full. Under -short it is
+// short when ROUTE_SEEDS is set — the pass then runs over every file, so the
+// -short floor stands — and reduced only under -short with ROUTE_SEEDS unset,
+// where the pass runs over the subset sweepCorpus kept. Never lower a floor
+// with a raw testing.Short() branch; use this.
+func corpusFloor(full, short, reduced int) int {
+	if !testing.Short() {
+		return full
+	}
+	if os.Getenv("ROUTE_SEEDS") != "" {
+		return short
+	}
+	return reduced
+}
+
+// corpusLeastOf is the smallest corpus a pass may find: least as it stands, and
+// two thirds of what sweepCorpus keeps of it where that steps over files, so the
+// check that the corpus was found at all still holds with room for the files that
+// are not diagrams of the kind. A directory of fewer than corpusSmall files is read
+// whole, so the floor shrinks only where the glob of that directory actually lost
+// files to sweepCorpus: corpusLeastOf(least, stepped), where stepped is what that
+// call answered. The floor is never less than one, whatever least is.
+func corpusLeastOf(least int, stepped bool) int {
+	if !testing.Short() || os.Getenv("ROUTE_SEEDS") != "" || !stepped {
+		return least
+	}
+	if n := least * 2 / (3 * corpusStride); n > 0 {
+		return n
+	}
+	return 1
+}

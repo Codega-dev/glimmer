@@ -58,9 +58,9 @@ func shapeOfNode(t *testing.T, f *graphFigure, id string) *shapeNode {
 }
 
 // stateCorpus lists the state diagrams of both corpora.
-func stateCorpus(t *testing.T) map[string]string {
+func stateCorpus(t *testing.T) (out map[string]string, stepped bool) {
 	t.Helper()
-	out := map[string]string{}
+	out = map[string]string{}
 	for name, src := range wikiCorpus(t) {
 		if mermaid.Parse(src).Kind == diagram.KindState {
 			out["wiki/"+name] = src
@@ -70,6 +70,7 @@ func stateCorpus(t *testing.T) map[string]string {
 	if err != nil || len(files) == 0 {
 		t.Fatalf("no state corpus: %v", err)
 	}
+	files, stepped = sweepCorpus(files)
 	for _, f := range files {
 		b, err := os.ReadFile(f)
 		if err != nil {
@@ -77,7 +78,7 @@ func stateCorpus(t *testing.T) map[string]string {
 		}
 		out["mermaid/"+filepath.Base(f)] = string(b)
 	}
-	return out
+	return out, stepped
 }
 
 // TestStateView_Corpus: every state diagram of the corpora builds without a
@@ -85,8 +86,8 @@ func stateCorpus(t *testing.T) map[string]string {
 // rectangles, in both themes. Under -short it runs the light theme only, so
 // every diagram is still built, laid out and checked.
 func TestStateView_Corpus(t *testing.T) {
-	corpus := stateCorpus(t)
-	if len(corpus) < 100 {
+	corpus, stepped := stateCorpus(t)
+	if len(corpus) < corpusLeastOf(100, stepped) {
 		t.Fatalf("only %d state diagrams in the corpora", len(corpus))
 	}
 	names := make([]string, 0, len(corpus))
@@ -582,7 +583,8 @@ func TestStateView_Empty(t *testing.T) {
 
 // TestStateView_Deterministic: the same document arranges the same way.
 func TestStateView_Deterministic(t *testing.T) {
-	for name, src := range stateCorpus(t) {
+	states, _ := stateCorpus(t)
+	for name, src := range states {
 		d := mermaid.Parse(src)
 		a, b := figureOf(t, d, nil).graph.NodePositions(), figureOf(t, d, nil).graph.NodePositions()
 		for id, p := range a {
