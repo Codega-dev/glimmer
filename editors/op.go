@@ -414,6 +414,14 @@ func (o *OpSplitNode) Apply(doc Node) error {
 		}
 	}
 	newBlock.AppendChild(newLeaf)
+	// What follows the leaf in its block follows the split point too. Left
+	// behind, it would end up ahead of the text it came after, and the join
+	// that undoes this would put the two back in the wrong order.
+	kids := block.Children()
+	for _, ch := range kids[leafIdx+1:] {
+		newBlock.AppendChild(ch)
+	}
+	block.SetChildren(append([]Node(nil), kids[:leafIdx+1]...))
 	// Continue a checklist: prepend a fresh unchecked checkbox embed so the
 	// new block reads as a checkbox item, mirroring how list/heading attrs
 	// are copied above.
