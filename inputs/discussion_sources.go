@@ -1,6 +1,7 @@
 package inputs
 
 import (
+	"slices"
 	"strings"
 	"time"
 
@@ -81,8 +82,12 @@ type CommentFlag struct {
 
 // CommentProposal is a suggested change: Summary is the one-line ask,
 // Detail the expandable diff (removed line, then added line).
+//
+// Unplaced says that the text it was about is gone: it can be rejected, and no
+// longer accepted. Undecidable is for a viewer who may not decide it.
 type CommentProposal struct {
-	Summary, Detail string
+	Summary, Detail       string
+	Unplaced, Undecidable bool
 }
 
 // Comment is one post in a thread — the row a DiscussionSource serves.
@@ -122,6 +127,22 @@ type Comment struct {
 	Flags      []CommentFlag
 	Mine       bool
 	ReplyCount int
+	// What this viewer may not do with the post, or may do although it is not
+	// theirs. The zero value offers Reply to everyone, Resolve on an anchored
+	// post, and Edit and Delete on Mine.
+	NoReply, NoResolve, CanDelete bool
+}
+
+// sameComment reports whether two posts show the same.
+func sameComment(a, b Comment) bool {
+	if (a.Proposal == nil) != (b.Proposal == nil) || a.Proposal != nil && *a.Proposal != *b.Proposal {
+		return false
+	}
+	return a.ID == b.ID && a.ParentID == b.ParentID && a.Author == b.Author && a.Audience == b.Audience && a.Channel == b.Channel &&
+		a.Body == b.Body && a.At.Equal(b.At) && a.EditedAt.Equal(b.EditedAt) && slices.Equal(a.Attachments, b.Attachments) &&
+		a.Delivery == b.Delivery && a.Anchor == b.Anchor && slices.Equal(a.Flags, b.Flags) &&
+		a.Resolution.State == b.Resolution.State && a.Resolution.By == b.Resolution.By && a.Resolution.At.Equal(b.Resolution.At) &&
+		a.Mine == b.Mine && a.ReplyCount == b.ReplyCount && a.NoReply == b.NoReply && a.NoResolve == b.NoResolve && a.CanDelete == b.CanDelete
 }
 
 // Mention is a resolved @mention carried by a submission.
