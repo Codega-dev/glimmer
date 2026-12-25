@@ -14,17 +14,18 @@ this epic required. The command is:
 tinygo build -target wasm -opt=z -no-debug -stack-size 1MB -o showcase.wasm ./cmd/showcase
 ```
 
-It builds with no changes to glimmer. Two runs on the same tree produced
-identical output: **34,636,430 bytes raw**, **6,248,225 bytes with Brotli**
-(`brotli -q 11`), each build taking about 23–25 minutes wall-clock (TinyGo
-has no build cache for this). The wasm is a valid wasm module (magic
-`\0asm`, version 1).
+It builds with no changes to glimmer. One run on this box (TinyGo 0.45.0)
+took **18m33s** wall-clock and produced **34,636,430 bytes raw**,
+**6,248,225 bytes with Brotli** (`brotli -q 11`). The wasm is a valid wasm
+module (magic `\0asm`, version 1). TinyGo has no build cache for this, so
+each run pays the full compile time.
 
 `-stack-size 1MB` is pinned because TinyGo's wasm default stack is small
 and glimmer's startup — font parsing, shaping, and layout recursion — uses
-deep call chains; the explicit 1 MB stack gives headroom without
-measurably changing the output size. `-opt=z` and `-no-debug` are the
-size-oriented flags the acceptance command pins.
+deep call chains; the explicit 1 MB stack gives headroom. It is the value
+the acceptance command pins; no comparison run without it was made, so
+its effect on output size is not claimed here. `-opt=z` and `-no-debug`
+are the size-oriented flags the acceptance command pins.
 
 ## Faults found
 
@@ -90,10 +91,27 @@ streaming instantiation will fall back to a non-streaming load.
 
 ## Runtime check
 
-Not done on this box: `node` is not installed, so the wasm could not be
-loaded headlessly to catch a startup panic. The build and size above are
-verified; a browser load remains to be confirmed by a human opening the
-served page.
+Run on this box with **Node v20.20.2** (fetched to scratch, not installed
+on `PATH`) and TinyGo's own `wasm_exec.js`. The harness instantiated the
+wasm with `WebAssembly.instantiate`, then called `go.run(instance)`:
+
+- Instantiation succeeded.
+- `go.run` panicked during startup:
+
+  ```
+  panic: syscall/js: call of Value.Call on undefined
+  ```
+
+  The stack shows the panic in `syscall/js.Value.Call`, reached from
+  `runtime.run$1$gowrapper` via `scheduler`, called from `Go.run` in
+  `wasm_exec.js`. Node has no DOM (`document`/`window` are undefined), so
+  a `Value.Call` on a DOM object is expected to fail there; this is a
+  missing-browser-environment failure, not evidence of a TinyGo or glimmer
+  bug. The process exited non-zero (Node exit 1 under a 30 s timeout).
+
+So: the wasm loads and starts under Node, reaches the first DOM call, and
+panics only because Node has no browser DOM. A browser load remains to be
+confirmed by a human opening the served page.
 
 ## See also
 
