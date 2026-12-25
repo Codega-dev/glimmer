@@ -12,15 +12,18 @@ import (
 // the hot path — so Match only ever copies an existing interface value
 // into compareValues rather than boxing a fresh one. Match performs no
 // allocation, no regex compilation, no date parsing, and no map access
-// on the hot path; unknown ops fail closed like Evaluate. A ref-valued
-// leaf (Val = {"ref": ...}) keeps the same guarantee: Compile stores
-// only the ref string, and Match resolves it through the Resolver per
-// call, then passes the resolved value through compareValues as-is.
-// The resolved value is not pre-normalized or pre-parsed, so a
-// ref-valued leaf compares exactly as a literal of that value would.
+// on the hot path; unknown ops fail closed like Evaluate. A tree with
+// no ValRef keeps that zero-allocation guarantee. A field comparison
+// (ValRef) resolves its right side at match time and may allocate there
+// (for example when parsing a date), so it is not covered by the
+// zero-allocation guarantee. A ref-valued leaf (Val = {"ref": ...})
+// keeps the same guarantee: Compile stores only the ref string, and
+// Match resolves it through the Resolver per call.
 type Program struct {
 	op       string
 	ref      string
+	valRef   string
+	deny     bool
 	loc      *time.Location
 	need     any // string (eq/ne/contains/starts_with), float64 (numeric), time.Time (before/after), *regexp.Regexp (regex) — boxed at Compile
 	needOK   bool
@@ -66,7 +69,17 @@ func compileNode(n Node, loc *time.Location) (*Program, error) {
 		}
 		return &Program{op: n.Op, arg: c, loc: loc}, nil
 	}
-	p := &Program{op: n.Op, ref: n.Ref, loc: loc, needOK: true}
+	p := &Program{op: n.Op, ref: n.Ref, valRef: n.ValRef, loc: loc, needOK: true}
+	if n.ValRef != "" {
+		switch n.Op {
+		case OpEq, OpNe, OpContains, OpStartsWith, OpGt, OpGte, OpLt, OpLte, OpBefore, OpAfter:
+			return p, nil
+		default:
+			// Parse refuses ValRef on any other operator; a hand-built
+			// node denies at match, agreeing with Evaluate.
+			return &Program{op: n.Op, ref: n.Ref, loc: loc, deny: true}, nil
+		}
+	}
 	if ref, ok := ValueRef(n.Val); ok {
 		switch n.Op {
 		case OpEq, OpNe, OpContains, OpStartsWith, OpGt, OpGte, OpLt, OpLte, OpBefore, OpAfter:
@@ -103,7 +116,7 @@ func compileNode(n Node, loc *time.Location) (*Program, error) {
 
 // Match reports whether the program holds with no message and no allocation.
 func (p *Program) Match(resolve Resolver) bool {
-	if p == nil || resolve == nil {
+	if p == nil || resolve == nil || p.deny {
 		return false
 	}
 	switch p.op {
@@ -145,6 +158,15 @@ func (p *Program) Match(resolve Resolver) bool {
 		}
 		return true
 	case OpEq, OpNe, OpContains, OpStartsWith, OpGt, OpGte, OpLt, OpLte, OpBefore, OpAfter, OpRegex:
+		if p.valRef != "" {
+			left := resolve(p.ref)
+			right := resolve(p.valRef)
+			if isAbsent(left) || isAbsent(right) {
+				return false
+			}
+			ok, _ := compareValues(p.op, left, right, p.loc)
+			return ok
+		}
 		if p.refVal != "" {
 			r := resolve(p.refVal)
 			if isAbsent(r) {

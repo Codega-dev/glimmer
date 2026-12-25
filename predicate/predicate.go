@@ -12,6 +12,10 @@ import (
 // comparison.
 const Version = "v2"
 
+// VersionRefs is the envelope prefix used when a predicate contains a
+// field comparison (ValRef): "v3:{...}".
+const VersionRefs = "v3"
+
 // Canonical operator words. Short forms are canonical; the descriptive
 // filter words read as aliases (see aliases).
 const (
@@ -54,12 +58,13 @@ var aliases = map[string]string{
 // Pure data — all fields exported — so every consumer constructs,
 // compares, and marshals it directly.
 type Node struct {
-	Op   string `json:"op"`
-	Args []Node `json:"args,omitempty"`
-	Arg  *Node  `json:"arg,omitempty"`
-	Ref  string `json:"ref,omitempty"`
-	Val  any    `json:"val,omitempty"`
-	Msg  string `json:"msg,omitempty"`
+	Op     string `json:"op"`
+	Args   []Node `json:"args,omitempty"`
+	Arg    *Node  `json:"arg,omitempty"`
+	Ref    string `json:"ref,omitempty"`
+	Val    any    `json:"val,omitempty"`
+	ValRef string `json:"val_ref,omitempty"`
+	Msg    string `json:"msg,omitempty"`
 }
 
 // combinators and comparators partition the operator set for validation.
@@ -138,15 +143,24 @@ func Parse(text string, isRefValid func(string) bool) (Node, error) {
 func Decode(text string) (Node, error) {
 	var zero Node
 	t := strings.TrimSpace(text)
-	rest, ok := strings.CutPrefix(t, Version+":")
-	if !ok {
-		return zero, fmt.Errorf("predicate must start with %q", Version+":")
+	var rest string
+	v2 := false
+	if r, ok := strings.CutPrefix(t, VersionRefs+":"); ok {
+		rest = r
+	} else if r, ok := strings.CutPrefix(t, Version+":"); ok {
+		rest = r
+		v2 = true
+	} else {
+		return zero, fmt.Errorf("predicate must start with %q or %q", Version+":", VersionRefs+":")
 	}
 	var e Node
 	dec := json.NewDecoder(strings.NewReader(strings.TrimSpace(rest)))
 	dec.UseNumber()
 	if err := dec.Decode(&e); err != nil {
 		return zero, fmt.Errorf("predicate JSON: %w", err)
+	}
+	if v2 && hasValRef(e) {
+		return zero, fmt.Errorf("predicate with val_ref must use %q prefix", VersionRefs+":")
 	}
 	return e, nil
 }
@@ -157,7 +171,11 @@ func (n Node) Canonical() string {
 	if err != nil {
 		return ""
 	}
-	return Version + ":" + string(raw)
+	prefix := Version
+	if hasValRef(n) {
+		prefix = VersionRefs
+	}
+	return prefix + ":" + string(raw)
 }
 
 // checkNode validates shape: known ops (aliases normalized in place),
@@ -173,6 +191,9 @@ func checkNode(e *Node, depth int, isRefValid func(string) bool) error {
 	e.Op = c
 	switch {
 	case combinators[e.Op]:
+		if e.ValRef != "" {
+			return fmt.Errorf("%s does not allow val_ref", e.Op)
+		}
 		if e.Op == OpNot {
 			if e.Arg == nil || len(e.Args) != 0 {
 				return fmt.Errorf("not takes exactly one arg")
@@ -195,6 +216,19 @@ func checkNode(e *Node, depth int, isRefValid func(string) bool) error {
 		if isRefValid != nil && !isRefValid(e.Ref) {
 			return fmt.Errorf("unknown ref %q", e.Ref)
 		}
+		if e.ValRef != "" {
+			switch e.Op {
+			case OpEq, OpNe, OpContains, OpStartsWith, OpGt, OpGte, OpLt, OpLte, OpBefore, OpAfter:
+			default:
+				return fmt.Errorf("%s does not allow val_ref", e.Op)
+			}
+			if e.Val != nil {
+				return fmt.Errorf("val_ref and val are mutually exclusive")
+			}
+			if isRefValid != nil && !isRefValid(e.ValRef) {
+				return fmt.Errorf("unknown ref %q", e.ValRef)
+			}
+		}
 		if ref, ok := ValueRef(e.Val); ok {
 			switch e.Op {
 			case OpIn, OpNotIn, OpRegex, OpEmpty, OpNotEmpty:
@@ -214,4 +248,20 @@ func checkNode(e *Node, depth int, isRefValid func(string) bool) error {
 	default:
 		return fmt.Errorf("unknown op %q", e.Op)
 	}
+}
+
+// hasValRef reports whether any node in the tree carries a ValRef.
+func hasValRef(n Node) bool {
+	if n.ValRef != "" {
+		return true
+	}
+	if n.Arg != nil && hasValRef(*n.Arg) {
+		return true
+	}
+	for _, a := range n.Args {
+		if hasValRef(a) {
+			return true
+		}
+	}
+	return false
 }

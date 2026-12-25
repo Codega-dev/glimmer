@@ -130,7 +130,9 @@ func summarizeCompare(e Node) string {
 	switch e.Op {
 	case OpEmpty, OpNotEmpty:
 	default:
-		if v := plainVal(e); v != "" {
+		if e.ValRef != "" {
+			s += " " + e.ValRef
+		} else if v := plainVal(e); v != "" {
 			s += " " + v
 		}
 	}
@@ -208,7 +210,13 @@ func SummarizeWithSchema(n Node, s Schema) string {
 		switch e.Op {
 		case OpEmpty, OpNotEmpty:
 		default:
-			if ref, ok := ValueRef(e.Val); ok {
+			if e.ValRef != "" {
+				rv := e.ValRef
+				if l, ok := labels[rv]; ok {
+					rv = l
+				}
+				out += " " + rv
+			} else if ref, ok := ValueRef(e.Val); ok {
 				if l, ok := labels[ref]; ok {
 					out += " " + l
 				} else {
@@ -316,7 +324,11 @@ func describeStatementCompare(e Node) string {
 	switch e.Op {
 	case OpEmpty, OpNotEmpty:
 	default:
-		s += " " + valueString(e.Val)
+		if e.ValRef != "" {
+			s += " " + e.ValRef
+		} else {
+			s += " " + valueString(e.Val)
+		}
 	}
 	if e.Msg != "" {
 		s += " (" + e.Msg + ")"

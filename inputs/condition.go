@@ -20,9 +20,10 @@ import (
 // are assembled from.
 //
 // What each segment is comes from the host's predicate.Schema, never from the
-// condition: the stored node carries only {op, ref, val}, and the field's Kind
-// is looked up again on every rebuild, so a schema that changed under a stored
-// condition surfaces as an invalid segment rather than a silent reinterpretation.
+// condition: the stored node carries only {op, ref, val, val_ref}, and the
+// field's Kind is looked up again on every rebuild, so a schema that changed
+// under a stored condition surfaces as an invalid segment rather than a
+// silent reinterpretation.
 //
 //   - Field: ComboAutocomplete over Schema.Fields(), led by the kind glyph;
 //     once picked its clear ✕ returns the condition to unpicked. Hidden when the schema offers exactly one field (a one-option picker is a
@@ -37,11 +38,19 @@ import (
 //     Text that lists suggestions, else a TextInput; a Multiple ComboBox for is
 //     any of / is none of (closed for Choice, free-solo chips for Text); the
 //     registered date editor for Date (see RegisterConditionDateEditor); a
-//     TextInput for matches.
+//     TextInput for matches. A one-value operator also offers the schema's
+//     other fields of the same kind as the value (field comparison, ValRef):
+//     the pick stores ValRef and clears Val; typing a fixed value clears
+//     ValRef. Number and Date use a free-solo combo when fields are offered
+//     (the typed editor only when none are); Text and Choice carry the picks
+//     beside their fixed options and value sources. A Choice with no Options
+//     of its own (and no value sources or as-values) uses a free-solo combo
+//     when only fields are offered, so a typed value commits as Val.
 //
-// Free solo appears only where the value domain is open — Text values. Choice
-// Options are the whole domain; a Text field's Options are suggestions (a
-// funnel's values come from the rows loaded so far, not from every row).
+// Free solo appears only where the value domain is open — Text values, and
+// a Choice with no fixed options of its own. Choice Options are the whole
+// domain when listed; a Text field's Options are suggestions (a funnel's
+// values come from the rows loaded so far, not from every row).
 //
 // Until a field is picked the shell is dashed and shows only the field segment:
 // an operator and value mean nothing yet.
@@ -82,6 +91,9 @@ type Condition struct {
 	// parked holds the value while an arity-0 operator hides the value
 	// segment, so a detour through "is set" loses nothing.
 	parked any
+	// parkedValRef holds the field pick while an arity-0 operator hides the
+	// value segment, alongside parked.
+	parkedValRef string
 
 	shell    *SegmentedRow
 	caption  *Label
@@ -312,7 +324,9 @@ func (c *Condition) SetNode(n predicate.Node) {
 		c.node.Op = op
 	}
 	c.parked = nil
+	c.parkedValRef = ""
 	c.adoptSoleField()
+	c.revalidateValRef()
 	c.rebuild()
 }
 
@@ -324,7 +338,35 @@ func (c *Condition) Schema() predicate.Schema { return c.schema }
 func (c *Condition) SetSchema(s predicate.Schema) {
 	c.schema = s
 	c.adoptSoleField()
+	c.revalidateValRef()
 	c.rebuild()
+}
+
+// revalidateValRef drops a stored ValRef (or a parked one) that the current
+// schema no longer offers — a schema swap, a field or operator change.
+func (c *Condition) revalidateValRef() {
+	if c.node.ValRef != "" && !c.valRefOffered(c.node.ValRef) {
+		c.node.ValRef = ""
+		c.node.Val = nil
+	}
+	if c.parkedValRef != "" && !c.valRefOffered(c.parkedValRef) {
+		c.parkedValRef = ""
+	}
+}
+
+// valRefOffered reports whether ref is currently pickable as this leaf's
+// value: a same-kind schema field other than the row's own field, for an
+// arity-one operator.
+func (c *Condition) valRefOffered(ref string) bool {
+	if ref == "" {
+		return false
+	}
+	for _, f := range c.offeredFields() {
+		if f.Ref == ref {
+			return true
+		}
+	}
+	return false
 }
 
 // SetOptionSource attaches the live value list behind the schema's refs. The
@@ -532,6 +574,9 @@ func (c *Condition) Complete() bool {
 	if conditionArity(c.kind(), c.node.Op) == 0 {
 		return true
 	}
+	if c.node.ValRef != "" {
+		return true
+	}
 	switch v := c.node.Val.(type) {
 	case nil:
 		return false
@@ -699,10 +744,7 @@ func (c *Condition) readOnlyValueSegment(invalid bool) core.Widget {
 	if conditionArity(kind, c.node.Op) == arityNone {
 		return nil
 	}
-	text := conditionStr(c.node.Val)
-	if len(conditionVals(c.node.Val)) > 1 {
-		text = strings.Join(conditionVals(c.node.Val), ", ")
-	}
+	text := c.readOnlyValueText()
 	if text == "" {
 		text = conditionPlaceholderValue
 	}
@@ -711,6 +753,35 @@ func (c *Condition) readOnlyValueSegment(invalid bool) core.Widget {
 		lbl.TextColor = theme.TokenColor(theme.ColorError)
 	}
 	return lbl
+}
+
+// readOnlyValueText renders the stored value as the read sentence's static
+// value: a ValRef (a field comparison, or an AsValue pick stored as a ref
+// value) shows the referenced field's label, and a widget value source
+// shows its label; otherwise the plain stored value.
+func (c *Condition) readOnlyValueText() string {
+	if c.node.ValRef != "" {
+		if c.schema != nil {
+			return fieldLabelForRef(c.schema, c.node.ValRef)
+		}
+		return c.node.ValRef
+	}
+	if ref, ok := predicate.ValueRef(c.node.Val); ok {
+		if c.schema != nil {
+			return fieldLabelForRef(c.schema, ref)
+		}
+		return ref
+	}
+	if w, fl, col, ok := valueRefOf(c.node.Val); ok {
+		if i := indexValueSource(c.valSrcs, w, fl, col); i >= 0 {
+			return valueRefLabel(c.valSrcs[i])
+		}
+	}
+	text := conditionStr(c.node.Val)
+	if len(conditionVals(c.node.Val)) > 1 {
+		text = strings.Join(conditionVals(c.node.Val), ", ")
+	}
+	return text
 }
 
 func fieldLabelForRef(schema predicate.Schema, ref string) string {
@@ -955,6 +1026,8 @@ func (c *Condition) pickField(ref string) {
 		c.node.Val = nil
 	}
 	c.parked = nil
+	c.parkedValRef = ""
+	c.revalidateValRef()
 	c.rebuild()
 	c.fire()
 }
@@ -1063,17 +1136,26 @@ func (c *Condition) pickOp(ch conditionOpChoice) {
 	switch {
 	case ch.val != nil:
 		c.node.Val = ch.val
+		c.node.ValRef = ""
 	case to == 0:
 		if from != 0 {
 			c.parked = c.node.Val
+			c.parkedValRef = c.node.ValRef
 		}
 		c.node.Val = nil
+		c.node.ValRef = ""
 	case from == 0:
 		c.node.Val = c.parked
+		c.node.ValRef = c.parkedValRef
 		c.parked = nil
+		c.parkedValRef = ""
 		c.node.Val = conditionCoerce(c.node.Val, to)
+		if c.node.ValRef != "" && !c.valRefOffered(c.node.ValRef) {
+			c.node.ValRef = ""
+		}
 	default:
 		c.node.Val = conditionCoerce(c.node.Val, to)
+		c.revalidateValRef()
 	}
 	c.rebuild()
 	c.fire()
@@ -1105,6 +1187,9 @@ func conditionArity(kind predicate.Kind, op string) int {
 func conditionCoerce(v any, to int) any {
 	switch to {
 	case arityMany:
+		if v == nil {
+			return nil
+		}
 		vals := conditionVals(v)
 		if len(vals) == 0 {
 			return nil
@@ -1166,16 +1251,43 @@ func (c *Condition) valueSegment(invalid bool) core.Widget {
 		return c.setValue(f, kind, invalid)
 	}
 	switch {
-	case kind == predicate.KindNumber:
+	case kind == predicate.KindNumber && len(c.offeredFields()) == 0:
 		return c.numberValue(invalid)
-	case kind == predicate.KindDate:
+	case kind == predicate.KindDate && len(c.offeredFields()) == 0:
 		return c.dateValue(invalid)
+	case kind == predicate.KindNumber || kind == predicate.KindDate:
+		return c.fieldValue(kind, invalid)
 	case kind == predicate.KindChoice && (len(f.Options) > 0 || len(c.offeredValueSources()) > 0 || len(c.offeredAsValues()) > 0):
 		return c.comboValue(f, ComboAutocomplete, invalid)
-	case (len(f.Options) > 0 || len(c.offeredValueSources()) > 0 || len(c.offeredAsValues()) > 0) && c.node.Op != predicate.OpRegex:
+	case (len(f.Options) > 0 || len(c.offeredValueSources()) > 0 || len(c.offeredAsValues()) > 0 || len(c.offeredFields()) > 0) && c.node.Op != predicate.OpRegex:
 		return c.comboValue(f, ComboFreeSolo, invalid)
 	}
 	return c.textValue(invalid)
+}
+
+// offeredFields reports the schema fields pickable as this leaf's value for a
+// one-value operator: same kind as the row's field, excluding the row's own
+// field. Empty with a nil schema or no other field of that kind.
+func (c *Condition) offeredFields() []predicate.Field {
+	kind := c.kind()
+	if kind == predicate.KindFlag {
+		return nil
+	}
+	if conditionArity(kind, c.node.Op) != arityOne {
+		return nil
+	}
+	s := c.effSchema()
+	if s == nil {
+		return nil
+	}
+	var out []predicate.Field
+	for _, f := range s.Fields() {
+		if f.Kind != kind || f.Ref == c.node.Ref {
+			continue
+		}
+		out = append(out, f)
+	}
+	return out
 }
 
 // ValueSource names one live widget output offered as a condition value.
@@ -1261,6 +1373,78 @@ func (c *Condition) offeredAsValues() []predicate.Field {
 	return out
 }
 
+// fieldValue is the Number/Date value segment when other fields of the
+// same kind are offered: a free-solo combo — type a fixed value, or pick
+// another field of the same kind. Picking a field stores ValRef and clears
+// Val; typing or picking a fixed value clears ValRef.
+func (c *Condition) fieldValue(kind predicate.Kind, invalid bool) core.Widget {
+	_ = kind
+	return c.fieldPickValue(invalid)
+}
+
+// fieldPickValue builds the free-solo combo offering same-kind fields as
+// the value. Used for Number and Date when fields are offered.
+func (c *Condition) fieldPickValue(invalid bool) core.Widget {
+	fields := c.offeredFields()
+	pairs := make([]ComboOption, len(fields))
+	for i, f := range fields {
+		pairs[i] = ComboOption{Value: fieldSentinelFor(i), Label: fieldLabel(f)}
+	}
+	cb := bareCombo(c.nextID("value"), ComboFreeSolo)
+	cb.SetOptionPairs(pairs)
+	cb.keepChipOrder()
+	cb.SetPlaceholder(conditionPlaceholderValue)
+	if c.SegmentRoles.Value != "" {
+		cb.StyleRole = c.SegmentRoles.Value
+	}
+	if c.node.ValRef != "" {
+		for i := range fields {
+			if fields[i].Ref == c.node.ValRef {
+				cb.SetValue(fieldSentinelFor(i))
+				break
+			}
+		}
+	} else if v := conditionStr(c.node.Val); v != "" {
+		cb.SetValue(v)
+	}
+	c.valueErr = markError(&cb.Trigger().TextColor, theme.ColorValue{}, cb.Repaint)
+	c.valueErr(invalid)
+	cb.SubscribeChanged(func(ev ComboChangeEvent) {
+		if c.accessRead() {
+			return // read access: input never touches the node
+		}
+		if i, ok := parseFieldSentinel(ev.Value); ok && i >= 0 && i < len(fields) {
+			c.node.ValRef = fields[i].Ref
+			c.node.Val = nil
+		} else {
+			c.node.ValRef = ""
+			if strings.TrimSpace(ev.Value) == "" {
+				c.node.Val = nil
+			} else {
+				c.node.Val = ev.Value
+			}
+		}
+		c.valueEdited()
+	})
+	return cb
+}
+
+const fieldSentinel = "\x00field:"
+
+func fieldSentinelFor(i int) string { return fieldSentinel + strconv.Itoa(i) }
+
+func parseFieldSentinel(v string) (int, bool) {
+	rest, ok := strings.CutPrefix(v, fieldSentinel)
+	if !ok {
+		return 0, false
+	}
+	i, err := strconv.Atoi(rest)
+	if err != nil {
+		return 0, false
+	}
+	return i, true
+}
+
 const asValueSentinel = "\x00asvalue:"
 
 func asValueSentinelFor(i int) string { return asValueSentinel + strconv.Itoa(i) }
@@ -1269,6 +1453,7 @@ func (c *Condition) comboValue(f predicate.Field, variant ComboVariant, invalid 
 	cb := bareCombo(c.nextID("value"), variant)
 	refs := c.offeredValueSources()
 	asVals := c.offeredAsValues()
+	fields := c.offeredFields()
 	pairs := optionPairs(f)
 	for i := range refs {
 		pairs = append(pairs, ComboOption{Value: valueRefSentinelFor(i), Label: valueRefLabel(refs[i])})
@@ -1280,13 +1465,23 @@ func (c *Condition) comboValue(f predicate.Field, variant ComboVariant, invalid 
 		}
 		pairs = append(pairs, ComboOption{Value: asValueSentinelFor(i), Label: label})
 	}
+	for i := range fields {
+		pairs = append(pairs, ComboOption{Value: fieldSentinelFor(i), Label: fieldLabel(fields[i])})
+	}
 	cb.SetOptionPairs(pairs)
 	cb.keepChipOrder()
 	cb.SetPlaceholder(conditionPlaceholderValue)
 	if c.SegmentRoles.Value != "" {
 		cb.StyleRole = c.SegmentRoles.Value
 	}
-	if ref, ok := predicate.ValueRef(c.node.Val); ok {
+	if c.node.ValRef != "" {
+		for i := range fields {
+			if fields[i].Ref == c.node.ValRef {
+				cb.SetValue(fieldSentinelFor(i))
+				break
+			}
+		}
+	} else if ref, ok := predicate.ValueRef(c.node.Val); ok {
 		for i := range asVals {
 			if asVals[i].Ref == ref {
 				cb.SetValue(asValueSentinelFor(i))
@@ -1306,15 +1501,21 @@ func (c *Condition) comboValue(f predicate.Field, variant ComboVariant, invalid 
 		if c.accessRead() {
 			return // read access: input never touches the node
 		}
-		if i, ok := parseAsValueSentinel(ev.Value); ok && i >= 0 && i < len(asVals) {
+		if i, ok := parseFieldSentinel(ev.Value); ok && i >= 0 && i < len(fields) {
+			c.node.ValRef = fields[i].Ref
+			c.node.Val = nil
+		} else if i, ok := parseAsValueSentinel(ev.Value); ok && i >= 0 && i < len(asVals) {
+			c.node.ValRef = ""
 			c.node.Val = predicate.RefValue(asVals[i].Ref)
 		} else if i, ok := parseValueRefSentinel(ev.Value); ok && i >= 0 && i < len(refs) {
+			c.node.ValRef = ""
 			val := map[string]any{"widget": refs[i].Widget, "field": refs[i].Field}
 			if strings.TrimSpace(refs[i].Column) != "" {
 				val["column"] = refs[i].Column
 			}
 			c.node.Val = val
 		} else {
+			c.node.ValRef = ""
 			c.node.Val = ev.Value
 		}
 		c.valueEdited()
@@ -1408,6 +1609,7 @@ func (c *Condition) setValue(f predicate.Field, kind predicate.Kind, invalid boo
 			return // read access: input never touches the node
 		}
 		placeholder(len(vs))
+		c.node.ValRef = ""
 		if len(vs) == 0 {
 			c.node.Val = nil
 		} else {
@@ -1442,6 +1644,7 @@ func (c *Condition) numberValue(invalid bool) core.Widget {
 		} else {
 			c.node.Val = s
 		}
+		c.node.ValRef = ""
 		c.valueEdited()
 	})
 	return ed
@@ -1458,6 +1661,7 @@ func (c *Condition) dateValue(invalid bool) core.Widget {
 		} else {
 			c.node.Val = s
 		}
+		c.node.ValRef = ""
 		c.valueEdited()
 	}
 	if conditionDateEditor != nil {
@@ -1485,6 +1689,7 @@ func (c *Condition) textValue(invalid bool) core.Widget {
 			return // read access: input never touches the node
 		}
 		c.node.Val = s
+		c.node.ValRef = ""
 		c.valueEdited()
 	})
 	return ed
@@ -1505,6 +1710,9 @@ func conditionProblem(schema predicate.Schema, n predicate.Node) ConditionProble
 		if !conditionIsComparator(n.Op) {
 			return ConditionBadOperator
 		}
+		if n.ValRef != "" {
+			return ConditionUnknownField
+		}
 		return conditionValueProblem(predicate.Field{Ref: n.Ref, Kind: predicate.KindText}, n)
 	}
 	f, ok := schema.Field(n.Ref)
@@ -1513,6 +1721,15 @@ func conditionProblem(schema predicate.Schema, n predicate.Node) ConditionProble
 	}
 	if !conditionOpOffered(f.Kind, n.Op) {
 		return ConditionBadOperator
+	}
+	if n.ValRef != "" {
+		if conditionArity(f.Kind, n.Op) != arityOne || !conditionValRefOffered(f, n.ValRef, schema) {
+			return ConditionUnknownField
+		}
+		if n.Val != nil {
+			return ConditionBadValue
+		}
+		return ConditionOK
 	}
 	if ref, ok := predicate.ValueRef(n.Val); ok {
 		if !conditionOpOffered(f.Kind, n.Op) {
@@ -1524,6 +1741,16 @@ func conditionProblem(schema predicate.Schema, n predicate.Node) ConditionProble
 		return ConditionOK
 	}
 	return conditionValueProblem(f, n)
+}
+
+// conditionValRefOffered reports whether ref may stand as the value of a
+// leaf on f: a schema field of the same kind, other than f itself.
+func conditionValRefOffered(f predicate.Field, ref string, schema predicate.Schema) bool {
+	if ref == "" || ref == f.Ref {
+		return false
+	}
+	other, ok := schema.Field(ref)
+	return ok && other.Kind == f.Kind
 }
 
 // conditionValueProblem reports whether n's value fits field f. An absent

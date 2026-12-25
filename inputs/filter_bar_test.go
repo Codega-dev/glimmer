@@ -383,11 +383,12 @@ func TestFilterPanel_AddMode_RoutesToPickedColumn(t *testing.T) {
 			break
 		}
 	}
-	texts := ruleEditorTexts(p.ruleEditor)
-	if len(texts) == 0 {
-		t.Fatal("picked leaf should offer a free-text value field")
+	cbs = ruleEditorCombos(p.ruleEditor)
+	if len(cbs) < 3 {
+		t.Fatalf("picked leaf should offer field, operator and value combos, got %d", len(cbs))
 	}
-	texts[0].SetText("open")
+	cbs[2].Trigger().SetText("open")
+	cbs[2].CommitPendingText()
 	p.apply()
 	if _, ok := tt.ColumnFilters()[1]; !ok {
 		t.Errorf("after apply: want filter on col 1, got %v", tt.ColumnFilters())

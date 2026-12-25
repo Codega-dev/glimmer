@@ -317,22 +317,8 @@ func ruleIsLocalState(n predicate.Node) bool {
 
 // collectRuleRefs adds every leaf reference in n to out.
 func collectRuleRefs(n predicate.Node, out map[string]bool) {
-	switch n.Op {
-	case predicate.OpAnd, predicate.OpOr:
-		for _, a := range n.Args {
-			collectRuleRefs(a, out)
-		}
-	case predicate.OpNot:
-		if n.Arg != nil {
-			collectRuleRefs(*n.Arg, out)
-		}
-		for _, a := range n.Args {
-			collectRuleRefs(a, out)
-		}
-	default:
-		if n.Ref != "" {
-			out[n.Ref] = true
-		}
+	for _, ref := range predicate.Refs(n) {
+		out[ref] = true
 	}
 }
 

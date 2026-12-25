@@ -83,7 +83,7 @@ func TestConditionValueSegmentFollowsKindAndOperator(t *testing.T) {
 		{"number compare", predicate.Node{Op: predicate.OpGt, Ref: "amount", Val: "1000"}, want{3, "number", 0, false}},
 		{"choice is: closed list", predicate.Node{Op: predicate.OpEq, Ref: "ticket.status", Val: "open"}, want{3, "combo", ComboAutocomplete, false}},
 		{"choice any of: closed chips", predicate.Node{Op: predicate.OpIn, Ref: "ticket.status", Val: []string{"open"}}, want{3, "combo", ComboAutocomplete, true}},
-		{"text without options: plain text", predicate.Node{Op: predicate.OpContains, Ref: "title", Val: "auth"}, want{3, "text", 0, false}},
+		{"text without options: free solo with other text fields", predicate.Node{Op: predicate.OpContains, Ref: "title", Val: "auth"}, want{3, "combo", ComboFreeSolo, false}},
 		{"text with options: free solo", predicate.Node{Op: predicate.OpEq, Ref: "assignee", Val: "ana"}, want{3, "combo", ComboFreeSolo, false}},
 		{"text any of: free-solo chips", predicate.Node{Op: predicate.OpIn, Ref: "title", Val: []string{"a"}}, want{3, "combo", ComboFreeSolo, true}},
 		{"is set: no value", predicate.Node{Op: predicate.OpNotEmpty, Ref: "title"}, want{2, "", 0, false}},
@@ -572,10 +572,10 @@ func TestConditionSetValueRefusesWhatItCannotShow(t *testing.T) {
 
 func TestConditionChangedCarriesValueAndCompleteness(t *testing.T) {
 	installCardTheme(t)
-	c := NewCondition("c", condTestSchema(), predicate.Node{Op: predicate.OpEq, Ref: "title"})
+	c := NewCondition("c", predicate.SliceSchema{{Ref: "title", Label: "Title", Kind: predicate.KindText}}, predicate.Node{Op: predicate.OpEq, Ref: "title"})
 	var got []ConditionChangeEvent
 	c.SubscribeChanged(func(ev ConditionChangeEvent) { got = append(got, ev) })
-	ed := condSegments(c)[2].(*TextInput)
+	ed := condSegments(c)[1].(*TextInput)
 	ed.SetText("auth")
 	ed.SetText("")
 	if len(got) != 2 {
@@ -688,13 +688,13 @@ func TestConditionCatalogDeclaration(t *testing.T) {
 // floor bolted on by the Condition).
 func TestConditionEmptyValueFitsPlaceholder(t *testing.T) {
 	installCardTheme(t)
-	c := NewCondition("c", condTestSchema(), predicate.Node{Op: predicate.OpEq, Ref: "title"})
+	c := NewCondition("c", predicate.SliceSchema{{Ref: "title", Label: "Title", Kind: predicate.KindText}}, predicate.Node{Op: predicate.OpEq, Ref: "title"})
 	segs := condSegments(c)
-	if len(segs) != 3 {
-		t.Fatalf("want 3 segments, got %d", len(segs))
+	if len(segs) != 2 {
+		t.Fatalf("want 2 segments, got %d", len(segs))
 	}
-	if _, ok := segs[2].(*TextInput); !ok {
-		t.Fatalf("value segment is %T, want *TextInput", segs[2])
+	if _, ok := segs[1].(*TextInput); !ok {
+		t.Fatalf("value segment is %T, want *TextInput", segs[1])
 	}
 	layoutAtNatural(c)
 	if got := droppedText(c); len(got) > 0 {

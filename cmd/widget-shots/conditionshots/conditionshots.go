@@ -28,6 +28,7 @@ func schema() predicate.Schema {
 		{Ref: "amount", Label: "Amount", Kind: predicate.KindNumber},
 		{Ref: "title", Label: "Title", Kind: predicate.KindText},
 		{Ref: "due", Label: "Due", Kind: predicate.KindDate},
+		{Ref: "deadline", Label: "Deadline", Kind: predicate.KindDate},
 		{Ref: "state.selected", Label: "Selected", Kind: predicate.KindFlag},
 	}
 }
@@ -84,6 +85,8 @@ func All() []Shot {
 			predicate.Node{Op: predicate.OpContains, Ref: "title", Val: "auth"}),
 		shot("condition-date", "Date field, before: the registered bare DateField.",
 			predicate.Node{Op: predicate.OpBefore, Ref: "due", Val: "2026-10-02"}),
+		shot("condition-field", "Date field, before: another date field as the value (ValRef).",
+			predicate.Node{Op: predicate.OpBefore, Ref: "due", ValRef: "deadline"}),
 		shot("condition-flag", "Flag field: value folded into the operator (is on), no value segment.",
 			predicate.Node{Op: predicate.OpEq, Ref: "state.selected", Val: "true"}),
 		shot("condition-isset", "is set: no value segment.",

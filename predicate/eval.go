@@ -109,6 +109,24 @@ func evalCompare(e Node, resolve Resolver, loc *time.Location) (bool, string) {
 	fail := func(defaultMsg string) (bool, string) {
 		return false, msgOr(msg, defaultMsg)
 	}
+	if e.ValRef != "" {
+		rv := resolve(e.ValRef)
+		if isAbsent(v) || isAbsent(rv) {
+			return false, msgOr(msg, fmt.Sprintf("%s and %s are not both set", e.Ref, e.ValRef))
+		}
+		switch e.Op {
+		case OpEq, OpNe, OpContains, OpStartsWith, OpGt, OpGte, OpLt, OpLte, OpBefore, OpAfter:
+			ok, err := compareValues(e.Op, v, rv, loc)
+			if err != nil {
+				return fail(fmt.Sprintf("%s and %s are not comparable", e.Ref, e.ValRef))
+			}
+			if !ok {
+				return fail(fmt.Sprintf("%s must %s %s", e.Ref, e.Op, e.ValRef))
+			}
+			return true, ""
+		}
+		return false, "unknown op " + e.Op
+	}
 	if ref, ok := ValueRef(e.Val); ok {
 		switch e.Op {
 		case OpEq, OpNe, OpGt, OpGte, OpLt, OpLte, OpBefore, OpAfter, OpContains, OpStartsWith:

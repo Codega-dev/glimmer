@@ -579,7 +579,7 @@ func TestAccessRead_TreeResizeFilterAndDrops(t *testing.T) {
 
 func TestAccessRead_ConditionStaleSegmentInput(t *testing.T) {
 	installCardTheme(t)
-	c := NewCondition("cond2", condTestSchema(), predicate.Node{Op: predicate.OpEq, Ref: "title", Val: "a"})
+	c := NewCondition("cond2", condTestSchema(), predicate.Node{Op: predicate.OpEq, Ref: "amount", Val: "a"})
 	p := NewContainer("cp2")
 	p.AddChild(c)
 	c.Layout(render.Rect{W: 300, H: 60})
