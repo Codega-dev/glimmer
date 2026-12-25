@@ -54,8 +54,9 @@ Value editors: none for *is set* / *is not set* and for flags; a numeric text
 field for numbers (empty reads as empty, never `0`); a closed autocomplete for a
 choice; a free-solo combo for text that lists suggestions, else a text field; a
 multi-select for *is any of* / *is none of* (closed for a choice, typed chips
-for text); a date field for dates. **Free solo appears only for text** — a
-choice's options are its whole domain, a text field's options are suggestions.
+for text); a date field for dates. **Free solo appears only for text, and for
+a choice with no options of its own** — a choice's listed options are its whole
+domain, a text field's options are suggestions.
 
 ## A value that is another field
 

@@ -43,11 +43,14 @@ import (
 //     the pick stores ValRef and clears Val; typing a fixed value clears
 //     ValRef. Number and Date use a free-solo combo when fields are offered
 //     (the typed editor only when none are); Text and Choice carry the picks
-//     beside their fixed options and value sources.
+//     beside their fixed options and value sources. A Choice with no Options
+//     of its own (and no value sources or as-values) uses a free-solo combo
+//     when only fields are offered, so a typed value commits as Val.
 //
-// Free solo appears only where the value domain is open — Text values. Choice
-// Options are the whole domain; a Text field's Options are suggestions (a
-// funnel's values come from the rows loaded so far, not from every row).
+// Free solo appears only where the value domain is open — Text values, and
+// a Choice with no fixed options of its own. Choice Options are the whole
+// domain when listed; a Text field's Options are suggestions (a funnel's
+// values come from the rows loaded so far, not from every row).
 //
 // Until a field is picked the shell is dashed and shows only the field segment:
 // an operator and value mean nothing yet.
