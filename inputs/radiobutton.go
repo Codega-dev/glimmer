@@ -43,7 +43,10 @@ type RadioButton struct {
 }
 
 // NewRadioButton returns a single-select RadioButton backed by a
-// [SelectableList].
+// [SelectableList]. At read access (core.AccessRead, own or inherited) the
+// selected ring and dot show at full strength, clicks and hover change
+// nothing and fire no change event, and no state layer paints; a disabled
+// widget that is also read looks disabled.
 func NewRadioButton(id string, options []string) *RadioButton {
 	sl := NewSelectableList(id, options)
 	sl.Indicator = SelectableIndicatorRing

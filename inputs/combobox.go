@@ -482,7 +482,12 @@ func (c *ComboBox) SetExpanded(v bool) {
 	}
 }
 
-// NewComboBox builds a combo box. At read access it behaves and paints as read-only (no opening, clear or chip editing).
+// NewComboBox builds a combo box. At read access (core.AccessRead, own or
+// inherited) it behaves and paints as read-only: the selected option's text
+// shows at full strength behind the faint OutlineVariant ring, no chevron
+// paints, and no popup opens on a click anywhere on the trigger or on
+// Space, Enter or the arrow keys; a caller-set ReadOnly is untouched and
+// still applies when the widget returns to write.
 func NewComboBox(id string, options []string) *ComboBox {
 	widget := &ComboBox{
 		BaseWidget: core.NewBaseWidget(id),
@@ -516,8 +521,9 @@ func NewComboBox(id string, options []string) *ComboBox {
 	widget.trailingAdorn.SetParent(widget.input)
 	widget.input.EndAdornment = widget.trailingAdorn
 	widget.OnMouseDown = func(ev *core.MouseEvent) {
-		// A disabled or read-only combo never opens; a read-only trigger's
-		// own handler already placed the caret / selection for copying.
+		// A disabled or read-only combo never opens on a click anywhere on
+		// the trigger; a read-only trigger's own handler already placed the
+		// caret / selection for copying.
 		if ev.Button != core.MouseButtonLeft || widget.inert() {
 			return
 		}

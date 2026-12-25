@@ -174,6 +174,10 @@ func (bg *ButtonGroup) Children() []core.Widget {
 	return out
 }
 func (bg *ButtonGroup) selectButton(idx int) {
+	// At read, clicks change nothing and fire no change event.
+	if bg.isRead() {
+		return
+	}
 	// Only destination entries can be selected; spacers and actions are
 	// silently ignored so the caller doesn't have to guard.
 	if bg.kindAt(idx) != kindButton {

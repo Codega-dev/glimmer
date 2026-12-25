@@ -56,6 +56,11 @@ type SliderMark struct {
 
 // Slider is a draggable value selector matching MUI's Slider component.
 //
+// NewSlider builds a slider. At read access (core.AccessRead, own or
+// inherited) the filled track and value label show at full strength but the
+// thumb is not drawn, and drags, clicks, keys and hover change nothing and
+// fire no change event; a disabled slider that is also read looks disabled.
+//
 // Variants supported (mirrors https://mui.com/material-ui/react-slider/):
 //   - Continuous (default) and discrete (Step > 0).
 //   - Single (Range=false) and dual-handle range (Range=true) selection.
@@ -141,6 +146,11 @@ func (s *Slider) Value() float64 { return s.value }
 // Range is false.
 func (s *Slider) Value2() float64 { return s.value2 }
 
+// isRead reports whether effective access is AccessRead: the filled track
+// and value label show at full strength, but no thumb paints and drags,
+// clicks, keys and hover change nothing.
+func (s *Slider) isRead() bool { return core.EffectiveAccess(s) == core.AccessRead }
+
 // SetEnabled toggles the enabled state and repaints. A disabled slider
 // draws at disabled tones and ignores drags, clicks and keys.
 func (s *Slider) SetEnabled(enabled bool) {
@@ -193,7 +203,7 @@ func NewSlider(id string) *Slider {
 	s.SetShape(render.Pill)
 	s.SetStretch(1, 0)
 	s.OnMouseDown = func(ev *core.MouseEvent) {
-		if !s.Enabled || ev.Button != core.MouseButtonLeft {
+		if !s.Enabled || s.isRead() || ev.Button != core.MouseButtonLeft {
 			return
 		}
 		// Snapshot the pre-drag value(s) so the entire drag becomes
@@ -228,7 +238,7 @@ func NewSlider(id string) *Slider {
 		}
 	}
 	s.OnMouseMove = func(ev *core.MouseMoveEvent) {
-		if !s.dragging {
+		if s.isRead() || !s.dragging {
 			return
 		}
 		if !ev.Buttons.IsPressed(core.MouseButtonLeft) {
@@ -238,6 +248,13 @@ func NewSlider(id string) *Slider {
 		s.setValueFromPoint(ev.Pos)
 	}
 	s.OnHover = func(ev *core.HoverEvent) {
+		if s.isRead() {
+			if s.hovered {
+				s.hovered = false
+				s.Repaint()
+			}
+			return
+		}
 		s.hovered = ev.Entered
 		s.Repaint()
 	}
@@ -246,7 +263,7 @@ func NewSlider(id string) *Slider {
 		s.Repaint()
 	}
 	s.OnKeyDown = func(ev *core.KeyEvent) {
-		if !s.Enabled {
+		if !s.Enabled || s.isRead() {
 			return
 		}
 		ctrl := ev.Modifiers.Primary()
@@ -619,10 +636,13 @@ func (s *Slider) Draw(surf canvas.Surface) {
 		// Tick marks on the track.
 		s.drawMarksHorizontal(layer, trackX, trackY, trackW, denom, t.Tokens.OnSurfaceVariant)
 
-		// Hover/active state layer + handle.
-		s.drawHandleHorizontal(layer, trackX, trackW, trackY, s.clampedValue(), denom, handleCol, 0)
-		if s.Range {
-			s.drawHandleHorizontal(layer, trackX, trackW, trackY, s.clampedValue2(), denom, handleCol, 1)
+		// Hover/active state layer + handle. At read the thumb is the handle
+		// that changes the value, so it is not drawn.
+		if !s.isRead() {
+			s.drawHandleHorizontal(layer, trackX, trackW, trackY, s.clampedValue(), denom, handleCol, 0)
+			if s.Range {
+				s.drawHandleHorizontal(layer, trackX, trackW, trackY, s.clampedValue2(), denom, handleCol, 1)
+			}
 		}
 
 		// Value-label bubble above the active handle(s).
@@ -651,13 +671,15 @@ func (s *Slider) drawVertical(layer canvas.Surface, active, inactive, handleCol 
 			layer.FillRect(image.Rect(trackX, trackY+trackH-activeH, trackX+s.trackPx(), trackY+trackH), fillCol)
 		}
 	}
-	progress := (s.clampedValue() - s.Min) / denom
-	handleY := trackY + int(float64(trackH)*progress) - s.handlePx()/2
-	handleRect := render.Rect{X: 0, Y: handleY, W: s.Bounds().W, H: s.handlePx()}
-	render.DrawBackgroundBorder(layer, &render.Style{
-		BackgroundColor: rgba(handleCol),
-		BorderRadius:    theme.ShapeRadius(s.Shape(), handleRect.W, handleRect.H),
-	}, handleRect)
+	if !s.isRead() {
+		progress := (s.clampedValue() - s.Min) / denom
+		handleY := trackY + int(float64(trackH)*progress) - s.handlePx()/2
+		handleRect := render.Rect{X: 0, Y: handleY, W: s.Bounds().W, H: s.handlePx()}
+		render.DrawBackgroundBorder(layer, &render.Style{
+			BackgroundColor: rgba(handleCol),
+			BorderRadius:    theme.ShapeRadius(s.Shape(), handleRect.W, handleRect.H),
+		}, handleRect)
+	}
 }
 
 func (s *Slider) drawMarksHorizontal(layer canvas.Surface, trackX, trackY, trackW int, denom float64, dotCol color.RGBA) {

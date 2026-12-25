@@ -186,7 +186,7 @@ func NewSelectableList(id string, options []string) *SelectableList {
 		hot:               -1,
 	}
 	s.OnMouseDown = func(ev *core.MouseEvent) {
-		if !s.Enabled || s.Mode == selection.None || ev.Button != core.MouseButtonLeft {
+		if !s.Enabled || s.isRead() || s.Mode == selection.None || ev.Button != core.MouseButtonLeft {
 			return
 		}
 		idx := s.optionAt(ev.Pos.X, ev.Pos.Y)
@@ -211,6 +211,13 @@ func NewSelectableList(id string, options []string) *SelectableList {
 		}
 	}
 	s.OnMouseMove = func(ev *core.MouseMoveEvent) {
+		if s.isRead() {
+			if s.hot != -1 {
+				s.hot = -1
+				s.RepaintSelf()
+			}
+			return
+		}
 		newHot := s.optionAt(ev.Pos.X, ev.Pos.Y)
 		if newHot != s.hot {
 			s.hot = newHot
@@ -245,6 +252,10 @@ func (s *SelectableList) SetStrikeOnComplete(b bool) {
 // as a Tree cell editor. Implements the cellInsetEditor interface for use with
 // [Tree.Layout] so checkboxes and radios align correctly with other cell editors.
 func (s *SelectableList) SetContentInsetX(px int) { s.ContentInsetX = px }
+
+// isRead reports whether effective access is AccessRead: the list shows its
+// marks at full strength but ignores clicks and hover.
+func (s *SelectableList) isRead() bool { return core.EffectiveAccess(s) == core.AccessRead }
 
 // SetEnabled sets the list's Enabled field, the flag its click handling and
 // paint read, alongside the base widget's enabled flag, and repaints. It
@@ -726,7 +737,7 @@ func (s *SelectableList) drawCardTiles(surf canvas.Surface) {
 			fill := tok.SurfaceLow
 			if selected {
 				fill = render.ApplyStateLayer(tok.SurfaceLow, fillCol, render.StateFocusOpacity)
-			} else if i == s.hot && s.Enabled {
+			} else if i == s.hot && s.Enabled && !s.isRead() {
 				fill = render.HoverColor(tok.SurfaceLow)
 			}
 			render.DrawRoundedFilled(layer, tile, radius, fill)
@@ -981,7 +992,7 @@ func (s *SelectableList) drawIndicatorRows(surf canvas.Surface) {
 			rowY := y + i*(rowH+s.optionGap())
 			indY := rowY + (rowH-indicatorW)/2
 
-			if i == s.hot && s.Enabled {
+			if i == s.hot && s.Enabled && !s.isRead() {
 				layerCol := render.WithOpacity(fillCol, render.StateHoverOpacity)
 				off := (stateLayerSize - indicatorW) / 2
 				layerR := render.Rect{X: x - off, Y: indY - off, W: stateLayerSize, H: stateLayerSize}

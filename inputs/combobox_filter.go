@@ -31,6 +31,13 @@ func (c *ComboBox) wireFilterInput() {
 	})
 	origKey := c.input.OnKeyDown
 	c.input.OnKeyDown = func(ev *core.KeyEvent) {
+		if c.inert() {
+			// Read-only / disabled: arrows never open the popup.
+			if ev.Key == core.KeyArrowDown || ev.Key == core.KeyArrowUp ||
+				ev.Key == core.KeyEnter || ev.Key == core.KeySpace {
+				return
+			}
+		}
 		if c.filtering {
 			switch ev.Key {
 			case core.KeyArrowDown:

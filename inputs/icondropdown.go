@@ -1,9 +1,11 @@
 package inputs
 
 import (
+	"github.com/ricochet2200/glimmer/canvas"
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/menus"
 	"github.com/ricochet2200/glimmer/render"
+	"github.com/ricochet2200/glimmer/theme"
 )
 
 // IconDropdownOption is one choice in an IconDropdown: the icon the
@@ -42,6 +44,11 @@ type IconDropdown struct {
 }
 
 // NewIconDropdown builds an empty dropdown; options follow via AddOption.
+// At read access (core.AccessRead, own or inherited) the selected option's
+// icon shows at full strength inside the same faint OutlineVariant ring a
+// read-only text field has, clicks and keys open no menu and change nothing,
+// and no hover or press layer paints; a disabled dropdown that is also read
+// looks disabled.
 func NewIconDropdown(id string) *IconDropdown {
 	d := &IconDropdown{BaseWidget: core.NewBaseWidget(id), selected: -1}
 	d.SetSelf(d)
@@ -54,7 +61,12 @@ func NewIconDropdown(id string) *IconDropdown {
 // the click that opens the menu.
 func (d *IconDropdown) wire() {
 	d.button = core.FindByID(d, d.ID()+"_trigger").(*Button)
-	d.button.SubscribeClicked(func() { d.openMenu() })
+	d.button.SubscribeClicked(func() {
+		if core.EffectiveAccess(d) == core.AccessRead {
+			return
+		}
+		d.openMenu()
+	})
 }
 
 // AddOption appends a choice and returns its index. The first option added
@@ -151,6 +163,18 @@ func (d *IconDropdown) Layout(r render.Rect) {
 	}
 }
 
+// Draw paints the trigger, and at read access the faint OutlineVariant ring
+// around it, like a read-only text field.
+func (d *IconDropdown) Draw(s canvas.Surface) {
+	d.BaseWidget.Draw(s)
+	if d.button == nil || core.EffectiveAccess(d) != core.AccessRead || !d.button.Enabled {
+		return
+	}
+	b := d.Bounds()
+	radius := theme.ShapeRadius(render.Soft, b.W, b.H)
+	render.DrawRoundedOutline(s, b, radius, 1, theme.Active().Tokens.OutlineVariant)
+}
+
 // syncTrigger points the trigger button at the selected option's icon.
 func (d *IconDropdown) syncTrigger() {
 	if d.button == nil {
@@ -167,7 +191,7 @@ func (d *IconDropdown) syncTrigger() {
 // Each pick adopts the selection and publishes — the menu is a detour,
 // not a second path.
 func (d *IconDropdown) openMenu() {
-	if len(d.options) == 0 {
+	if len(d.options) == 0 || core.EffectiveAccess(d) == core.AccessRead {
 		return
 	}
 	items := make([]menus.MenuItem, 0, len(d.options))
