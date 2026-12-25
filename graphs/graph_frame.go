@@ -82,9 +82,10 @@ func newGraphNodeFrame(g *Graph, n *GraphNode) *graphNodeFrame {
 		f.scaled.parent.handleNodeMouseDown(f.nodeID, ev)
 	}
 	f.OnContextMenu = func(ev *core.MouseEvent) {
+		f.scaled.parent.syncAccess()
 		// A figure has no node actions to offer, and a host's menu would be
 		// an edit affordance on it.
-		if f.scaled.parent.ReadOnly {
+		if f.scaled.parent.readOnlyNow() {
 			return
 		}
 		f.scaled.parent.nodeContextMenu.Publish(NodeContextMenuEvent{NodeID: f.nodeID, Event: ev})
@@ -168,10 +169,10 @@ func (f *graphNodeFrame) Draw(s canvas.Surface) {
 	if n != nil && n.Active {
 		f.scaled.parent.drawActiveChrome(s, f.Bounds(), n.Widget)
 	}
-	if f.scaled.parent.hoverNodeID == f.nodeID && !f.scaled.parent.ReadOnly {
+	if f.scaled.parent.hoverNodeID == f.nodeID && !f.scaled.parent.readOnlyNow() {
 		f.scaled.parent.drawPortHandles(s, f.Bounds())
 	}
-	if n != nil && n.FixedChrome && !f.scaled.parent.ReadOnly {
+	if n != nil && n.FixedChrome && !f.scaled.parent.readOnlyNow() {
 		col := graphPaletteFor(theme.Active().Tokens).PortHandle
 		if col.A == 0 {
 			col = theme.Active().Tokens.OutlineVariant
