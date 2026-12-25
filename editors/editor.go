@@ -54,7 +54,14 @@ type Editor struct {
 	// of applying them directly: typed text stamps suggest=ins, deletions
 	// stamp suggest=del, leaving accept/reject to AcceptSuggestions and
 	// friends. Structural ops (split/join) stay direct. Defaults off.
+	//
+	// SetSuggesting switches it and tells whoever shows the mode.
 	Suggesting bool
+
+	// ReviewApart says that the host stores comments and pending suggestions by
+	// themselves, and not only when the text is saved. IsDirty is then about the
+	// text alone, and the host tracks the rest (DiffReview).
+	ReviewApart bool
 
 	// Variant selects the chrome: a form-control box (EditorField, the zero
 	// value) or a chrome-free document surface (EditorPage). Independent of
@@ -280,6 +287,12 @@ type Editor struct {
 	// heldReview is the part of the loaded review state that found no place
 	// in the document, kept to be saved again. See LoadReview.
 	heldReview Review
+
+	// suggestingChanged fires when SetSuggesting switches the mode.
+	suggestingChanged core.Publisher[bool]
+
+	// synced is what SyncReview has done to the tree under the undo steps.
+	synced syncedNodes
 
 	// dirtyChanged fires when IsDirty transitions between false and true,
 	// not on every mutation. Hosts subscribe to drive tab dirty-dots
@@ -630,6 +643,7 @@ func (e *Editor) SetSource(src string) {
 	e.pendingAnchor = ""
 	e.metaClashes = nil
 	e.heldReview = Review{}
+	e.synced = syncedNodes{}
 	e.invalidateLayout()
 	e.metaChanged.Publish(struct{}{})
 }
@@ -766,12 +780,18 @@ func (e *Editor) Reload(src string) {
 	e.pendingAnchor = ""
 	e.metaClashes = nil
 	e.heldReview = Review{}
+	e.synced = syncedNodes{}
 	e.savedBaseline = e.Source()
 	e.savedPending = e.pendingState()
 	if e.lastDirty {
 		e.lastDirty = false
 		e.dirtyChanged.Publish(false)
 	}
+	// What the checks found was about the old text. The next run says what is
+	// true of this one; until then DiagnosticsPill keeps its last count.
+	e.Diagnostics = nil
+	e.validateGen++
+	e.framesSinceEdit = 0
 	e.invalidateLayout()
 	e.metaChanged.Publish(struct{}{})
 	e.Repaint()

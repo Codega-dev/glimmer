@@ -1459,14 +1459,32 @@ func (e *Editor) endUndoGroup() {
 // opposite group (so it can be stored and replayed symmetrically). The
 // op last applied is returned for caret snapping.
 func (e *Editor) applyOpGroup(group undoGroup) (produced undoGroup, lastApplied Op) {
-	for i := len(group) - 1; i >= 0; i-- {
-		op := group[i]
+	apply := func(op Op) {
 		inv := op.Inverse(e.Doc)
 		if err := e.OpLog.Apply(op); err != nil {
-			continue
+			return
 		}
 		produced = append(produced, inv)
 		lastApplied = op
+	}
+	var had []ReviewSuggestion
+	if e.synced.gen > 0 && hasSuggestions(e.Doc) {
+		had = newExtractor(e.Doc, Review{}).items
+	}
+	rerouted := false
+	for i := len(group) - 1; i >= 0; i-- {
+		ops := e.routed(group[i])
+		rerouted = rerouted || len(ops) != 1 || ops[0] != group[i]
+		for _, op := range ops {
+			apply(op)
+		}
+	}
+	if rerouted && len(had) > 0 {
+		e.beginUndoGroup()
+		e.keepSynced(had)
+		produced = append(produced, e.pendingUndoGroup...)
+		e.pendingUndoGroup = nil
+		e.endUndoGroup()
 	}
 	return produced, lastApplied
 }

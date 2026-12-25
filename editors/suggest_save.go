@@ -57,14 +57,16 @@ func (e *Editor) LoadReview(r Review) Review {
 
 // pendingState identifies the pending suggestions of the document, for
 // IsDirty. It is empty when there are none, and for a flavor whose Source()
-// holds the marked text anyway.
-func (e *Editor) pendingState() string {
-	if _, apart := e.Flavor.(interface{ leavesOutSuggestions() }); !apart || e.Doc == nil || !hasSuggestions(e.Doc) {
+// holds the marked text anyway, or when the host tracks them (ReviewApart).
+func (e *Editor) pendingState() string { return e.pendingStateOf(e.Doc) }
+
+func (e *Editor) pendingStateOf(doc Node) string {
+	if _, apart := e.Flavor.(interface{ leavesOutSuggestions() }); !apart || e.ReviewApart || doc == nil || !hasSuggestions(doc) {
 		return ""
 	}
 	h := fnv.New64a()
 	at := 0 // runes of settled text so far
-	for _, l := range LeavesInOrder(e.Doc) {
+	for _, l := range LeavesInOrder(doc) {
 		marks := suggestMarks(l)
 		if len(marks) > 0 && l.Text() != "" {
 			fmt.Fprintf(h, "%d %v %q %v\n", at, marks, l.Text(), map[string]any(runMarks(l)))

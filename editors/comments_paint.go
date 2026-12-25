@@ -4,7 +4,6 @@ import (
 	"image/color"
 
 	"github.com/ricochet2200/glimmer/canvas"
-	"github.com/ricochet2200/glimmer/render"
 )
 
 // MarkHighlight is one host-supplied background tint over a range: the
@@ -23,9 +22,8 @@ func (e *Editor) SetMarkHighlights(marks []MarkHighlight) {
 	e.Repaint()
 }
 
-// paintMarkHighlights tints every host highlight's background. Mirrors
-// paintFindMatches: per-leaf rects from the layout cache, clamped to the
-// leaf, skipped off-screen — under the doc text, under the selection.
+// paintMarkHighlights tints every host highlight's background as
+// paintFindMatches does its matches, under the doc text and the selection.
 func (e *Editor) paintMarkHighlights(layer canvas.Surface) {
 	if len(e.markHighlights) == 0 {
 		return
@@ -35,29 +33,7 @@ func (e *Editor) paintMarkHighlights(layer canvas.Surface) {
 			continue
 		}
 		for _, span := range e.spansOfRange(m.Range) {
-			leaf := FindNode(e.Doc, span.id)
-			if leaf == nil {
-				continue
-			}
-			lo, ok := e.layoutCache[span.id]
-			if !ok {
-				continue
-			}
-			runes := []rune(leaf.Text())
-			a, b := span.start, span.end
-			if a < 0 {
-				a = 0
-			}
-			if b > len(runes) {
-				b = len(runes)
-			}
-			if a >= b {
-				continue
-			}
-			startX := lo.Origin.X + render.MeasureTextWidth(string(runes[:a]))
-			endX := lo.Origin.X + render.MeasureTextWidth(string(runes[:b]))
-			y := lo.Origin.Y - e.offsetY
-			fillRect(layer, float64(startX), float64(y), float64(endX-startX), float64(render.BasicTextHeight), m.Color)
+			e.paintRunBand(layer, span.id, span.start, span.end, m.Color)
 		}
 	}
 }

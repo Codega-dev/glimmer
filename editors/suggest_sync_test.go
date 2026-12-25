@@ -1,0 +1,471 @@
+package editors
+
+import (
+	"fmt"
+	"math/rand"
+	"slices"
+	"strings"
+	"testing"
+)
+
+// syncCase is an editor on src with r loaded, as a host opens a page.
+func syncCase(t *testing.T, src string, r Review) *Editor {
+	t.Helper()
+	e := NewEditorFromSource("e", src, MarkdownFlavor{})
+	t.Cleanup(e.Close)
+	e.Author = "ana"
+	e.LoadReview(r)
+	return e
+}
+
+// suggestedBy is the review of src after edit, made by who.
+func suggestedBy(t *testing.T, src, who string, edit func(e *Editor, at func(string, int) Position)) Review {
+	t.Helper()
+	e := reviewCase(t, src, func(e *Editor, at func(string, int) Position) {
+		e.Author = who
+		edit(e, at)
+	})
+	return e.SavePoint().Review
+}
+
+func at(t *testing.T, e *Editor, text string, off int) Position {
+	t.Helper()
+	for _, l := range LeavesInOrder(e.Doc) {
+		if i := strings.Index(l.Text(), text); i >= 0 {
+			return Position{NodeID: l.NodeID(), Offset: len([]rune(l.Text()[:i])) + off}
+		}
+	}
+	t.Fatalf("no %q in %q", text, marked(e.Doc))
+	return Position{}
+}
+
+// caretText is the text before and after the caret in its block.
+func caretText(e *Editor) string {
+	p := e.Selection.Focus
+	var b strings.Builder
+	block := BlockOf(e.Doc, p.NodeID)
+	if block == nil {
+		return "nowhere"
+	}
+	for _, l := range block.Children() {
+		if l.NodeID() == p.NodeID {
+			r := []rune(l.Text())
+			b.WriteString(string(r[:p.Offset]) + "|" + string(r[p.Offset:]))
+			continue
+		}
+		b.WriteString(l.Text())
+	}
+	return b.String()
+}
+
+// logged counts the ops an editor's log was given.
+type logged struct {
+	*LocalOpLog
+	n int
+}
+
+func (l *logged) Apply(op Op) error { l.n++; return l.LocalOpLog.Apply(op) }
+
+// Another person's suggestions and comments arrive while text is being typed in
+// the same paragraph.
+func TestSyncReview_WhileTyping(t *testing.T) {
+	const src = "Keep the sample cold until testing.\n\nStore upright."
+	e := syncCase(t, src, Review{})
+	log := &logged{LocalOpLog: NewLocalOpLog(e.Doc)}
+	e.OpLog = log
+	e.Selection = Range{Anchor: at(t, e, "cold", 4), Focus: at(t, e, "cold", 4)}
+	e.InsertText(e.Selection.Focus, " and dark")
+	theirs := suggestedBy(t, src, "ben", func(e *Editor, at func(string, int) Position) {
+		e.DeleteRange(Range{Anchor: at("the ", 0), Focus: at("sample", 0)})
+		e.InsertText(at("testing", 0), "the day of ")
+		e.Comments.Add(AnchorForRange(e.Doc, Range{Anchor: at("upright", 0), Focus: at("upright", 7)}), "ben", "Why?")
+	})
+	source, ops := e.Source(), log.n
+	fired := 0
+	e.SubscribeChanged(func(string) { fired++ })
+	if held := e.SyncReview(theirs); len(held.Suggestions)+len(held.Comments) != 0 {
+		t.Fatalf("held %s", reviewJSON(held))
+	}
+	if got := marked(e.Doc); got != "Keep [-the -]sample cold and dark until {+the day of +}testing.\nStore upright." {
+		t.Fatalf("shown %q", got)
+	}
+	if e.Source() != source || !e.IsDirty() {
+		t.Fatalf("the text changed, or counts as saved: %q", e.Source())
+	}
+	if log.n != ops || fired != 0 {
+		t.Fatalf("%d ops and %d change events; it is not an edit", log.n-ops, fired)
+	}
+	if got := caretText(e); got != "Keep the sample cold and dark| until the day of testing." {
+		t.Fatalf("caret %q", got)
+	}
+	if th := e.Comments.Threads(); len(th) != 1 || th[0].Text != "Why?" {
+		t.Fatalf("threads %+v", th)
+	}
+
+	// Undo takes the typing back and nothing else; redo gives it again.
+	for e.Undo() {
+	}
+	if got := marked(e.Doc); got != "Keep [-the -]sample cold until {+the day of +}testing.\nStore upright." {
+		t.Fatalf("after undo %q", got)
+	}
+	if e.IsDirty() {
+		t.Fatal("undoing the typing leaves the page unsaved")
+	}
+	for e.Redo() {
+	}
+	if got := marked(e.Doc); got != "Keep [-the -]sample cold and dark until {+the day of +}testing.\nStore upright." {
+		t.Fatalf("after redo %q", got)
+	}
+
+	// The same again changes nothing: no node is replaced.
+	ids := func() string { return reviewJSON(encodeNode(e.Doc)) }
+	before := ids()
+	e.SyncReview(theirs)
+	if ids() != before {
+		t.Fatal("syncing the same review twice changed the tree")
+	}
+
+	// They are settled elsewhere: the marks go as if declined.
+	e.SyncReview(Review{Removed: map[string]int64{theirs.Suggestions[0].ID: 1, theirs.Suggestions[1].ID: 1, theirs.Comments[0].ID: 1}})
+	if marked(e.Doc) != "Keep the sample cold and dark until testing.\nStore upright." || e.Source() != source || len(e.Comments.Threads()) != 0 {
+		t.Fatalf("after removal %q, %d threads", marked(e.Doc), len(e.Comments.Threads()))
+	}
+}
+
+// An undo step that puts a run back whole keeps the suggestion that came in it
+// since.
+func TestSyncReview_UndoAnOwnSuggestionAfter(t *testing.T) {
+	const src = "one two three four"
+	e := syncCase(t, src, Review{})
+	e.Suggesting = true
+	e.InsertText(at(t, e, "two", 0), "new ")
+	mine := e.SavePoint().Review
+	theirs := suggestedBy(t, src, "ben", func(e *Editor, at func(string, int) Position) {
+		e.DeleteRange(Range{Anchor: at("four", 0), Focus: at("four", 4)})
+	})
+	e.SyncReview(MergeReview(mine, theirs))
+	if got := marked(e.Doc); got != "one {+new +}two three [-four-]" {
+		t.Fatalf("shown %q", got)
+	}
+	e.Undo()
+	if got := marked(e.Doc); got != "one two three [-four-]" {
+		t.Fatalf("after undo %q", got)
+	}
+	e.Redo()
+	if got := marked(e.Doc); got != "one {+new +}two three [-four-]" {
+		t.Fatalf("after redo %q", got)
+	}
+}
+
+// A paragraph only a suggestion filled goes with it, the caret beside it.
+func TestSyncReview_NewBlocks(t *testing.T) {
+	const src = "- one\n- two"
+	r := suggestedBy(t, src, "ben", func(e *Editor, at func(string, int) Position) {
+		e.SplitNode(at("two", 3))
+		e.InsertText(e.Selection.Focus, "three")
+	})
+	e := syncCase(t, src, Review{})
+	was := e.Source()
+	e.SyncReview(r)
+	if marked(e.Doc) != "one\ntwo\n{+three+}" || e.Source() != was {
+		t.Fatalf("shown %q, source %q", marked(e.Doc), e.Source())
+	}
+	e.Selection = Range{Anchor: at(t, e, "three", 2), Focus: at(t, e, "three", 2)}
+	e.SyncReview(Review{Removed: map[string]int64{r.Suggestions[0].ID: 1}})
+	if marked(e.Doc) != "one\ntwo" || caretText(e) != "two|" {
+		t.Fatalf("shown %q, caret %q", marked(e.Doc), caretText(e))
+	}
+}
+
+// Two editors that hold the same tree hold the same tree after the same sync,
+// ids included, or the ops of one would miss in the other.
+func TestSyncReview_PeersStayAlike(t *testing.T) {
+	const src = "one two three\n\nfour five"
+	r := suggestedBy(t, src, "ben", func(e *Editor, at func(string, int) Position) {
+		e.ReplaceRange(Range{Anchor: at("two", 0), Focus: at("two", 3)}, "2")
+		e.InsertText(at("five", 0), "and ")
+	})
+	form := func() string {
+		e := syncCase(t, src, Review{})
+		e.SyncReview(r)
+		return reviewJSON(encodeNode(e.Doc))
+	}
+	if a, b := form(), form(); a != b {
+		t.Fatalf("two editors differ\n%s\n%s", a, b)
+	}
+}
+
+// Over random documents: syncing from one review to another gives what loading
+// the other gives, and never touches the text, typed text included.
+func TestSyncReview_IsLoadingOnALiveDocument(t *testing.T) {
+	n := 1500
+	if testing.Short() {
+		n = 300
+	}
+	some := func(r *rand.Rand, all Review) Review {
+		out := Review{Removed: map[string]int64{}}
+		for _, th := range all.Comments {
+			if r.Intn(3) > 0 {
+				out.Comments = append(out.Comments, th)
+			} else {
+				out.Removed[th.ID] = 1
+			}
+		}
+		for _, s := range all.Suggestions {
+			if r.Intn(3) > 0 {
+				out.Suggestions = append(out.Suggestions, s)
+			} else {
+				out.Removed[s.ID] = 1
+			}
+		}
+		return out
+	}
+	tried := 0
+	for seed := 0; seed < n; seed++ {
+		r := rand.New(rand.NewSource(int64(seed)))
+		a := NewEditorFromSource("a", randomReviewDoc(r), MarkdownFlavor{})
+		a.Comments = NewCommentStore()
+		randomSuggesting(r, a, 1+r.Intn(8))
+		p := a.SavePoint()
+		a.Close()
+		fl := MarkdownFlavor{}
+		if fl.Serialize(fl.Parse(p.Source)) != p.Source || sharePoint(p.Review) {
+			continue
+		}
+		from, to := some(r, p.Review), some(r, p.Review)
+		load := func(rv Review) (*Editor, Review) {
+			e := NewEditorFromSource("e", p.Source, fl)
+			e.Author = "zoe"
+			return e, e.LoadReview(rv)
+		}
+		want, wantHeld := load(to)
+		e, _ := load(from)
+		var problem string
+		check := func(when string) {
+			if problem != "" {
+				return
+			}
+			switch {
+			case e.Source() != p.Source:
+				problem = fmt.Sprintf("%s the text is %q, want %q", when, e.Source(), p.Source)
+			case markedText(e.Doc) != markedText(want.Doc):
+				problem = fmt.Sprintf("%s it shows\n%s\nwant\n%s", when, markedText(e.Doc), markedText(want.Doc))
+			case len(e.heldReview.Suggestions) != len(wantHeld.Suggestions):
+				problem = fmt.Sprintf("%s %d are held, want %d", when, len(e.heldReview.Suggestions), len(wantHeld.Suggestions))
+			}
+		}
+		// Typed before and undone after.
+		var runs []Node
+		for _, l := range LeavesInOrder(e.Doc) {
+			if isTextRun(l) && l.RuneCount() > 0 && suggestKind(l) == "" && !e.inCodeBlock(l.NodeID()) {
+				runs = append(runs, l)
+			}
+		}
+		typed := len(runs) > 0 && r.Intn(2) == 0
+		if typed {
+			l := runs[r.Intn(len(runs))]
+			e.InsertText(Position{NodeID: l.NodeID(), Offset: r.Intn(l.RuneCount() + 1)}, "zz")
+		}
+		held := e.SyncReview(to)
+		if typed {
+			if len(held.Suggestions) == len(wantHeld.Suggestions) && len(held.Comments) == len(wantHeld.Comments) {
+				e.Undo()
+				check("after undo")
+				tried++
+			}
+		} else {
+			check("after the sync")
+			if got, w := len(e.Comments.Highlights(e.Doc)), len(want.Comments.Highlights(want.Doc)); got != w {
+				problem = fmt.Sprintf("%d threads have a place, want %d", got, w)
+			}
+			tried++
+		}
+		ids := map[string]bool{}
+		walkNodes(e.Doc, func(n Node) bool {
+			if ids[n.NodeID()] {
+				problem = "two nodes have the id " + n.NodeID()
+			}
+			ids[n.NodeID()] = true
+			return true
+		})
+		e.Close()
+		want.Close()
+		if problem != "" {
+			t.Fatalf("seed %d: %s\nsource %q\nfrom %s\nto %s", seed, problem, p.Source, reviewJSON(from), reviewJSON(to))
+		}
+	}
+	if tried < n/2 {
+		t.Fatalf("only %d of %d documents could be checked", tried, n)
+	}
+}
+
+// sharePoint reports whether two insertions stand at one point. Which comes
+// first is settled when they are loaded together, not when one arrives later.
+func sharePoint(r Review) bool {
+	seen := map[ReviewAnchor]bool{}
+	for _, s := range r.Suggestions {
+		if s.Kind == ReviewInsert {
+			if seen[s.Anchor] {
+				return true
+			}
+			seen[s.Anchor] = true
+		}
+	}
+	return false
+}
+
+// markedText is marked without empty blocks, which a reload drops.
+func markedText(doc Node) string {
+	return strings.Join(slices.DeleteFunc(strings.Split(marked(doc), "\n"), func(s string) bool { return strings.TrimSpace(s) == "" }), "\n")
+}
+
+// Text typed beside a comment does not cost it its place; text typed in it does.
+func TestReattachComments(t *testing.T) {
+	e := syncCase(t, "Keep the sample cold until testing begins in the lab.", Review{})
+	e.Comments = NewCommentStore()
+	th := e.Comments.Add(AnchorForRange(e.Doc, Range{Anchor: at(t, e, "sample", 0), Focus: at(t, e, "cold", 4)}), "ana", "How cold?")
+	status := func() AnchorStatus { _, s := e.Comments.Resolve(th, e.Doc); return s }
+	e.ReattachComments() // notes the place while it is known
+	for _, w := range []string{"small ", "very "} {
+		e.InsertText(at(t, e, "sample", 0), w)
+		if status() != AnchorOrphaned {
+			t.Fatal("typing there cost nothing; the check would prove nothing")
+		}
+		if !e.ReattachComments() || status() != AnchorAttached {
+			t.Fatalf("the thread lost its place after %q", w)
+		}
+	}
+	if r, _ := e.Comments.Resolve(th, e.Doc); textIn(e, r) != "sample cold" {
+		t.Fatalf("the thread is on %q", textIn(e, r))
+	}
+	e.InsertText(at(t, e, "cold", 0), "ice ")
+	if e.ReattachComments(); status() != AnchorOrphaned {
+		t.Fatal("a thread whose own text changed was given a place")
+	}
+}
+
+func textIn(e *Editor, r Range) string {
+	var b strings.Builder
+	for _, sp := range leavesInRange(e.Doc, r) {
+		b.WriteString(string([]rune(sp.leaf.Text())[sp.a:sp.b]))
+	}
+	return b.String()
+}
+
+func TestRebaseReview(t *testing.T) {
+	th := func(id, author, text string, open bool, replies ...ReviewReply) ReviewThread {
+		return ReviewThread{ID: id, Author: author, Text: text, Open: open, Replies: replies, At: 1, Updated: 1}
+	}
+	rp := func(id, text string) ReviewReply { return ReviewReply{ID: id, Author: "x", Text: text, At: 1} }
+	ins := func(id, text string) ReviewSuggestion {
+		return ReviewSuggestion{ID: id, Kind: ReviewInsert, Text: text, By: "x", At: 1, Updated: 1}
+	}
+	base := Review{Comments: []ReviewThread{th("a", "x", "a", true, rp("a1", "one")), th("b", "x", "b", true), th("g", "x", "g", true)},
+		Suggestions: []ReviewSuggestion{ins("s", "s"), ins("t", "t"), ins("u", "u")}}
+	mine := Review{Comments: []ReviewThread{th("a", "x", "a", true, rp("a1", "one"), rp("a2", "mine")), th("g", "x", "g", true, rp("g1", "typed")), th("n", "me", "new", true)},
+		Suggestions: []ReviewSuggestion{ins("s", "s more"), ins("u", "u"), ins("v", "v")}}
+	theirs := Review{Comments: []ReviewThread{th("a", "x", "a", false, rp("a1", "one"), rp("a3", "theirs")), th("b", "x", "b", true), th("m", "y", "other", true)},
+		Suggestions: []ReviewSuggestion{ins("s", "s"), ins("t", "t"), ins("w", "w")}, Removed: map[string]int64{"g": 5, "u": 5}}
+
+	change, any := DiffReview(base, mine, true)
+	if !any || len(change.Comments) != 3 || len(change.Suggestions) != 2 || len(change.Removed) != 2 {
+		t.Fatalf("change %s", reviewJSON(change))
+	}
+	got, lost := RebaseReview(base, mine, theirs)
+	var ids []string
+	for _, x := range got.Comments {
+		s := x.ID
+		if !x.Open {
+			s += "closed"
+		}
+		for _, r := range x.Replies {
+			s += "+" + r.ID
+		}
+		ids = append(ids, s)
+	}
+	for _, x := range got.Suggestions {
+		ids = append(ids, x.ID+":"+x.Text)
+	}
+	slices.Sort(ids)
+	if s := strings.Join(ids, " "); s != "aclosed+a1+a2+a3 m n s:s more v:v w:w" {
+		t.Errorf("rebased: %s", s)
+	}
+	if len(lost) != 1 || lost[0].Text != "typed" {
+		t.Errorf("lost %+v, want the reply to the removed thread", lost)
+	}
+	for _, id := range []string{"b", "t", "g", "u"} {
+		if _, ok := got.Removed[id]; !ok {
+			t.Errorf("%s is not removed", id)
+		}
+	}
+	// Doing it again on what came of it changes nothing.
+	again, _ := RebaseReview(theirs, got, got)
+	if reviewJSON(again) != reviewJSON(got) {
+		t.Errorf("again %s\nwant %s", reviewJSON(again), reviewJSON(got))
+	}
+	if _, any := DiffReview(got, got, true); any {
+		t.Error("a review differs from itself")
+	}
+}
+
+// Someone who opens a document others have been writing in takes their tree:
+// from then on ops land where they were meant, in both directions.
+func TestAdoptSnapshot(t *testing.T) {
+	const src = "---\ntitle: T\n---\n\none two\n\nthree four"
+	fl := MarkdownFlavor{FrontMatter: true}
+	open := func(author string) (*Editor, *MergeOpLog) {
+		e := NewEditorFromSource(author, src, fl)
+		t.Cleanup(e.Close)
+		l := NewMergeOpLog(e.Doc)
+		e.OpLog, e.Author = l, author
+		return e, l
+	}
+	send := func(from *MergeOpLog, to *MergeOpLog) {
+		from.OnRemote(func(op Op) {
+			b, err := MarshalOp(op)
+			if err != nil {
+				t.Fatal(err)
+			}
+			in, err := UnmarshalOp(b, fl, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			to.Receive(in)
+		})
+	}
+	a, la := open("ana")
+	a.Suggesting = true
+	a.InsertText(at(t, a, "two", 0), "new ")
+	a.Suggesting = false
+	a.SplitNode(at(t, a, "three", 5))
+	b, lb := open("ben")
+	b.Comments = NewCommentStore()
+	th := b.Comments.Add(AnchorForRange(b.Doc, Range{Anchor: at(t, b, "two", 0), Focus: at(t, b, "two", 3)}), "ben", "why two?")
+	b.Selection = Range{Anchor: at(t, b, "two", 1), Focus: at(t, b, "two", 1)}
+	if b.SavedSource() != a.SavedSource() {
+		t.Fatal("they did not load the same text")
+	}
+	snap, err := a.DocSnapshot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := b.AdoptSnapshot(snap, nil); err != nil {
+		t.Fatal(err)
+	}
+	if reviewJSON(encodeNode(a.Doc)) != reviewJSON(encodeNode(b.Doc)) || b.Source() != a.Source() || !b.IsDirty() {
+		t.Fatalf("not the same tree: %q", b.Source())
+	}
+	if r, st := b.Comments.Resolve(b.Comments.Get(th.ID), b.Doc); st != AnchorAttached || textIn(b, r) != "two" {
+		t.Error("the comment lost its place")
+	}
+	send(la, lb)
+	send(lb, la)
+	b.InsertText(at(t, b, "four", 0), "and ")
+	a.InsertText(at(t, a, "one", 0), "zero ")
+	if a.Source() != b.Source() || marked(a.Doc) != marked(b.Doc) || !strings.Contains(marked(a.Doc), "zero one {+new +}two") || !strings.Contains(a.Source(), "and four") {
+		t.Fatalf("a has %q\nb has %q", marked(a.Doc), marked(b.Doc))
+	}
+	if err := b.AdoptSnapshot([]byte(`{"v":1,"doc":{"type":"paragraph"}}`), nil); err == nil {
+		t.Error("something that is no document was taken")
+	}
+}
