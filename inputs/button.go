@@ -244,17 +244,6 @@ func (b *Button) SetShotState(s catalog.ShotState) bool {
 	return ok
 }
 
-// readLocked reports whether effective access is AccessRead and this button
-// sits in a group: the group's read state gates its members. A standalone
-// button is not gated by access alone.
-func (b *Button) readLocked() bool {
-	if core.EffectiveAccess(b) != core.AccessRead {
-		return false
-	}
-	_, ok := b.Parent().(*ButtonGroup)
-	return ok
-}
-
 func (b *Button) TriggerClick() {
 	if !b.Enabled || b.Loading {
 		return
@@ -656,12 +645,6 @@ func NewButton(id, text string) *Button {
 	minDim := theme.Active().Tokens.Space(buttonMinHeightUnits)
 	bw.SetMinSize(minDim, minDim)
 	bw.OnHover = func(ev *core.HoverEvent) {
-		if btn.readLocked() {
-			btn.hovered = false
-			btn.pressed = false
-			btn.applyVisualState()
-			return
-		}
 		btn.hovered = ev.Entered
 		btn.applyVisualState()
 	}
@@ -677,7 +660,7 @@ func NewButton(id, text string) *Button {
 		btn.Repaint()
 	}
 	bw.OnMouseDown = func(ev *core.MouseEvent) {
-		if ev.Button != core.MouseButtonLeft || !btn.Enabled || btn.readLocked() {
+		if ev.Button != core.MouseButtonLeft || !btn.Enabled {
 			return
 		}
 		btn.pressed = true
@@ -691,15 +674,12 @@ func NewButton(id, text string) *Button {
 		btn.applyVisualState()
 	}
 	bw.OnClick = func(ev *core.MouseEvent) {
-		if ev.Button != core.MouseButtonLeft || btn.readLocked() {
+		if ev.Button != core.MouseButtonLeft {
 			return
 		}
 		btn.TriggerClick()
 	}
 	bw.OnKeyDown = func(ev *core.KeyEvent) {
-		if btn.readLocked() {
-			return
-		}
 		if ev.Key == core.KeyEnter || ev.Key == core.KeySpace {
 			btn.TriggerClick()
 			ev.Handled = true
