@@ -3,6 +3,7 @@ package graphs
 import (
 	"math"
 
+	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
 )
@@ -21,7 +22,10 @@ const fitPadMult = 2
 // and in-flight gesture, so nothing editable survives the switch.
 func (g *Graph) SetReadOnly(on bool) {
 	g.ReadOnly = on
-	g.Focusable = !on
+	// Keep the last-acted-on effective value in step so syncAccess does
+	// not re-cancel gestures when a frame next runs.
+	g.lastReadOnly = on || core.EffectiveAccess(g) == core.AccessRead
+	g.Focusable = !g.lastReadOnly
 	if !on {
 		return
 	}
@@ -165,7 +169,7 @@ func (g *Graph) applyFit(r render.Rect) {
 // canPanHorizontally reports whether a FitWidth, ReadOnly figure is wider
 // than its bounds, so a drag has somewhere to go.
 func (g *Graph) canPanHorizontally() bool {
-	if !g.ReadOnly {
+	if !g.readOnlyNow() {
 		return true
 	}
 	if !g.FitWidth {
