@@ -134,6 +134,10 @@ func (kb *Kanban) Layout(r render.Rect) {
 	} else if kb.movableSet {
 		// A host-chosen Movable stands once access returns to write.
 		kb.Movable = kb.movableValue
+	} else {
+		// No host choice: the constructor default stands once access
+		// returns to write.
+		kb.Movable = true
 	}
 	kb.syncBoardEmptyLanes()
 	kb.BaseWidget.Layout(r)

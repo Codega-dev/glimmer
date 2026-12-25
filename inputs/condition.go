@@ -268,6 +268,7 @@ func NewCondition(id string, schema predicate.Schema, init predicate.Node) *Cond
 	c.adoptSoleField()
 	c.Build()
 	c.rebuild()
+	c.lastAccessInit, c.lastAccessRead = true, c.accessRead()
 	return c
 }
 

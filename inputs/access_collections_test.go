@@ -9,6 +9,7 @@ import (
 	"github.com/ricochet2200/glimmer/data"
 	"github.com/ricochet2200/glimmer/predicate"
 	"github.com/ricochet2200/glimmer/render"
+	"github.com/ricochet2200/glimmer/testutil"
 )
 
 func accessParent(t *testing.T, w core.Widget) *Container {
@@ -443,6 +444,7 @@ func TestAccessRead_TableEditable(t *testing.T) {
 
 func TestAccessRead_DrawOverlay(t *testing.T) {
 	ov := NewDrawOverlay("ov")
+	ov.SetContent(testutil.NewFakeLeaf("content", 400, 300))
 	p := accessParent(t, ov)
 	ov.Layout(render.Rect{X: 0, Y: 0, W: 400, H: 300})
 	ov.SetTool(ToolPen)
