@@ -225,5 +225,12 @@ func TestAccess_HandlesDifferential(t *testing.T) {
 	if probeRegionsDiffer(hoverRead, plainRead, rects) {
 		t.Error("at read hovered paint differs from no-hover paint in handle/corner regions")
 	}
+	// The FixedChrome resize handle is static (not hover-dependent), so
+	// compare the corner between the write and read paints of the same
+	// graph: the dots are present at write and absent at read.
+	corner := rects[len(rects)-1]
+	if !probeRegionsDiffer(plainRead, plain, []render.Rect{corner}) {
+		t.Error("FixedChrome corner paint is identical at read and write: resize handle not gated at read")
+	}
 	_ = color.RGBA{}
 }
