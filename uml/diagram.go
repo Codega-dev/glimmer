@@ -39,10 +39,10 @@ import (
 //
 // **invariant:** graph and fab are non-nil after construction and
 // graph is a child of this widget; fab is a child iff the diagram is not
-// ReadOnly. Classes, packages and notes are keyed by the same NodeID used in
-// the inner Graph.
-// **invariant:** a ReadOnly diagram accepts no drop and shows no control that
-// edits it, whatever kinds were registered.
+// effectively read-only (ReadOnly or an ancestor's AccessRead). Classes,
+// packages and notes are keyed by the same NodeID used in the inner Graph.
+// **invariant:** an effectively read-only diagram accepts no drop and shows
+// no control that edits it, whatever kinds were registered.
 // **invariant:** panel is nil or a child of this widget holding the
 // host's floating control surface.
 type Diagram struct {
@@ -73,6 +73,10 @@ type Diagram struct {
 
 	// dropSeq drives unique IDs for nodes spawned via the FAB menu or OnDrop.
 	dropSeq int
+
+	// builtRead is the effective read value the diagram last rebuilt for;
+	// it starts at the construction-time value (write).
+	builtRead bool
 }
 
 // fabMargin is the corner margin pinning the FAB and the panel: 16px from
@@ -84,7 +88,9 @@ const fabMargin = 16 // conformance:ignore custom-spacing -- corner margin pinne
 
 // NewDiagram constructs an empty UML diagram. The underlying Graph is
 // pre-wired to keep ClassNode.TenantID synchronised with GraphNode.ParentID
-// when the user drags a class into or out of a package.
+// when the user drags a class into or out of a package. A diagram under an
+// ancestor at core.AccessRead behaves as read-only (no FAB, no drop, figure
+// measure, classes rebuilt for read), without changing its ReadOnly field.
 func NewDiagram(id string) *Diagram {
 	d := &Diagram{
 		BaseWidget: core.NewBaseWidget(id),
@@ -120,7 +126,8 @@ func NewDiagram(id string) *Diagram {
 // A ReadOnly diagram measures to its content instead (the Graph's FitWidth
 // size), so a figure is as tall as its drawing.
 func (d *Diagram) Measure(c render.Constraints) render.Size {
-	if d.ReadOnly {
+	d.syncRead()
+	if d.readOnlyNow() {
 		return d.ClampToHints(d.graph.Measure(c), c)
 	}
 	return d.ClampToHints(render.Size{W: 400, H: 300}, c)
@@ -130,11 +137,12 @@ func (d *Diagram) Measure(c render.Constraints) render.Size {
 // bottom-right corner, and pins the panel (when set) to the top-left
 // corner, each with a screen margin.
 func (d *Diagram) Layout(r render.Rect) {
+	d.syncRead()
 	d.graph.ShowGrid = d.ShowGrid
 	d.SetBounds(r)
 	d.graph.Layout(r)
 
-	if !d.ReadOnly {
+	if !d.readOnlyNow() {
 		sz := d.fab.Measure(render.Constraints{MaxW: r.W, MaxH: r.H}).W
 		d.fab.Layout(render.Rect{
 			X: r.X + r.W - sz - fabMargin,
@@ -188,6 +196,7 @@ func (d *Diagram) SetReadOnly(on bool) {
 		return
 	}
 	d.ReadOnly = on
+	d.builtRead = on
 	d.graph.SetReadOnly(on)
 	d.graph.FitWidth = on
 	if on {
@@ -212,7 +221,7 @@ func (d *Diagram) SetReadOnly(on bool) {
 	for id, p := range d.packages {
 		if n := d.graph.Node(id); n != nil {
 			n.W, n.H = d.packageSize()
-			n.ZBack, n.Container = d.ReadOnly, d.ReadOnly
+			n.ZBack, n.Container = on, on
 			d.graph.SetNodeWidget(id, d.packageWidget(*p))
 			d.graph.InvalidateNodeSize(id)
 		}
@@ -233,7 +242,7 @@ func (d *Diagram) resizeClass(id string, c ClassNode) {
 		return
 	}
 	n.W, n.H = d.classSize(c)
-	d.graph.SetNodeWidget(id, classNodeWidget(c, d.ReadOnly, d.linkFollowed.Publish))
+	d.graph.SetNodeWidget(id, classNodeWidget(c, d.readOnlyNow(), d.linkFollowed.Publish))
 	d.graph.InvalidateNodeSize(id)
 }
 
@@ -241,7 +250,7 @@ func (d *Diagram) resizeClass(id string, c ClassNode) {
 // and zero (the widget's measured size) for a figure, whose members have no
 // fixed width.
 func (d *Diagram) classSize(c ClassNode) (int, int) {
-	if d.ReadOnly {
+	if d.readOnlyNow() {
 		return 0, 0
 	}
 	return defaultClassSize(c)
@@ -249,7 +258,7 @@ func (d *Diagram) classSize(c ClassNode) (int, int) {
 
 // packageWidget is the header of a package in the current mode.
 func (d *Diagram) packageWidget(p Package) core.Widget {
-	if d.ReadOnly {
+	if d.readOnlyNow() {
 		return figurePackageWidget(p)
 	}
 	return PackageWidget(p)
@@ -258,7 +267,7 @@ func (d *Diagram) packageWidget(p Package) core.Widget {
 // packageSize is a package header's declared size, zero (measured) in a
 // figure.
 func (d *Diagram) packageSize() (int, int) {
-	if d.ReadOnly {
+	if d.readOnlyNow() {
 		return 0, 0
 	}
 	return 140, 24
@@ -329,7 +338,7 @@ func (d *Diagram) AddClass(c ClassNode) error {
 		ParentID: c.TenantID,
 		W:        w,
 		H:        h,
-		Widget:   classNodeWidget(c, d.ReadOnly, d.linkFollowed.Publish),
+		Widget:   classNodeWidget(c, d.readOnlyNow(), d.linkFollowed.Publish),
 		UserData: &stored,
 	})
 }
@@ -353,10 +362,10 @@ func (d *Diagram) AddPackage(p Package) error {
 		ParentID: p.TenantID,
 		W:        w,
 		H:        h,
-		ZBack:    d.ReadOnly,
+		ZBack:    d.readOnlyNow(),
 		// A figure's package has only the graph's frame for a box, so it needs
 		// one while it is empty too; an editable one draws its own strip.
-		Container: d.ReadOnly,
+		Container: d.readOnlyNow(),
 		Widget:    d.packageWidget(p),
 		UserData:  &stored,
 	})
@@ -472,7 +481,8 @@ func (d *Diagram) AddDependency(fromID, toID, label string) error {
 // dispatcher only routes drag events for known kinds. A ReadOnly diagram
 // accepts none.
 func (d *Diagram) AcceptedTypes() []string {
-	if d.ReadOnly {
+	d.syncRead()
+	if d.readOnlyNow() {
 		return nil
 	}
 	out := make([]string, 0, len(d.kinds))
@@ -488,7 +498,8 @@ func (d *Diagram) OnDragEnter(_ *core.DragEvent) {}
 // OnDragOver accepts the drag only when the cursor is within the diagram
 // and the payload type is a registered kind.
 func (d *Diagram) OnDragOver(ev *core.DragEvent) {
-	if d.ReadOnly || !d.graph.Bounds().ContainsPoint(ev.Pos) {
+	d.syncRead()
+	if d.readOnlyNow() || !d.graph.Bounds().ContainsPoint(ev.Pos) {
 		ev.Accept = false
 		return
 	}
@@ -506,7 +517,8 @@ func (d *Diagram) OnDragLeave(_ *core.DragEvent) {}
 // invokes the registered Factory, pre-assigns ParentID if the drop point
 // falls inside an existing tenant chrome, and registers the new node.
 func (d *Diagram) OnDrop(ev *core.DropEvent) bool {
-	if d.ReadOnly {
+	d.syncRead()
+	if d.readOnlyNow() {
 		return false
 	}
 	k, ok := d.kinds[ev.PayloadType]
