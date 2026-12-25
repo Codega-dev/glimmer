@@ -349,7 +349,7 @@ var gateRules = []gateRule{
 		Name:     "ci-fetches-siblings-and-gates",
 		Severity: "Blocking",
 		Scope:    []string{"glimmer"},
-		Tests:    []string{"TestCIClonesSiblingsFromGoMod", "TestTinyGoWorkflowRules"},
+		Tests:    []string{"TestCIClonesSiblingsFromGoMod"},
 		Page:     "../testing-and-conformance.md#continuous-integration",
 		Backlog:  func() int { return 0 },
 	},

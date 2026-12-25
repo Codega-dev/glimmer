@@ -48,7 +48,7 @@ The columns are: Scope is the Go package pattern from the workspace root; Check 
 | `widget gates cover every widget package` | Blocking | `glimmer/...` | `.:TestWidgetGateScopeCoversEveryWidgetPackage` | empty | [rules.md](rules.md#widget-gates-cover-every-widget-package) |
 | `backlogs are exact` | Blocking | `glimmer/...` | `.:TestEveryBacklogIsExact` | listed | [rules.md](rules.md#backlogs-are-exact) |
 | `ignore directives name a rule and a reason` | Blocking | `glimmer/...` | `.:TestIgnoreDirectivesHaveReasonAndBudget` | empty | [rules.md](rules.md#ignore-directives-name-a-rule-and-a-reason) |
-| `ci-fetches-siblings-and-gates` | Blocking | `glimmer` | `.:TestCIClonesSiblingsFromGoMod`, `.:TestTinyGoWorkflowRules` | empty | [testing-and-conformance.md](../testing-and-conformance.md#continuous-integration) |
+| `ci-fetches-siblings-and-gates` | Blocking | `glimmer` | `.:TestCIClonesSiblingsFromGoMod` | empty | [testing-and-conformance.md](../testing-and-conformance.md#continuous-integration) |
 
 The `documentation-links-resolve` gate holds `docs/notes` at an exact docs/notes backlog: 83 broken links across six files (historical notes whose targets were deleted or live in a sibling checkout); the map fails when a file gains links, drops below its recorded count, or is unlisted.
 
