@@ -8,6 +8,7 @@ import (
 )
 
 func (g *Graph) Measure(c render.Constraints) render.Size {
+	g.syncAccess()
 	if g.FitWidth {
 		return g.measureFit(c)
 	}
@@ -20,6 +21,7 @@ func (g *Graph) Measure(c render.Constraints) render.Size {
 // the union of its declared header rect plus every descendant's frame plus
 // GraphContainerPadding (world units (scaled by zoom).
 func (g *Graph) Layout(r render.Rect) {
+	g.syncAccess()
 	g.SetBounds(r)
 	if g.FitWidth {
 		g.applyFit(r)

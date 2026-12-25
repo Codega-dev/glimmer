@@ -60,7 +60,7 @@ func (e *Editor) LinkSpanAt(p Position) (LinkSpan, bool) {
 // collapsed range checks its caret leaf; a table, image, checkbox or fence
 // embed, a range across blocks, or a range holding an image all refuse.
 func (e *Editor) CanLink(r Range) bool {
-	if !e.editable {
+	if !e.effectiveEditable() {
 		return false
 	}
 	parentA, ia := FindParent(e.Doc, r.Anchor.NodeID)
@@ -140,7 +140,7 @@ func (e *Editor) SetLink(r Range, text, target string) bool {
 // and marks, as one undo step. It returns false on a read-only editor or when
 // p is not in a link.
 func (e *Editor) Unlink(p Position) bool {
-	if !e.editable {
+	if !e.effectiveEditable() {
 		return false
 	}
 	if _, ok := e.LinkSpanAt(p); !ok {

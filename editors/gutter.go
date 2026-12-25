@@ -86,7 +86,7 @@ func (e *Editor) paintGutter(layer canvas.Surface) {
 	// lint marks — the dot is an edit affordance — but Diagnostics stays
 	// computed and readable by code either way.
 	var severityByLine map[int]Severity
-	if e.editable {
+	if e.effectiveEditable() {
 		severityByLine = e.diagnosticSeverityByLine()
 	}
 

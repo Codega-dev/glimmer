@@ -6,7 +6,7 @@ import "github.com/ricochet2200/glimmer/core"
 // without starting a new block by inserting a HardBreakNode at the caret.
 // It reports whether the key was handled; false lets the key reach the host.
 func (e *Editor) insertHardBreak() bool {
-	if !e.editable {
+	if !e.effectiveEditable() {
 		return false
 	}
 	// A code block holds literal newlines in one run; Shift+Enter is just
@@ -67,7 +67,7 @@ func (e *Editor) insertHardBreak() bool {
 // caret sits at offset 0 of a text run directly after a hard break, so Enter
 // keeps its default binding everywhere else.
 func (e *Editor) enterAfterHardBreak() bool {
-	if !e.editable || !e.Selection.IsCollapsed() {
+	if !e.effectiveEditable() || !e.Selection.IsCollapsed() {
 		return false
 	}
 	p := normalizePosition(e.Doc, e.Selection.Focus)

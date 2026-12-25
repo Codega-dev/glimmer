@@ -25,6 +25,7 @@ func (tt *Tree) SetReadOnly(on bool) {
 		tt.Selection = SelectionNone
 		tt.ClearSelection()
 	}
+	tt.invalidateCellCache()
 	tt.staleColumnWidths()
 	tt.Repaint()
 }

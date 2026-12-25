@@ -143,7 +143,7 @@ func (g *Graph) ScrollBy(dx, dy int) (restX, restY int) {
 	if dx == 0 && dy == 0 {
 		return 0, 0
 	}
-	if g.ReadOnly {
+	if g.readOnlyNow() {
 		// A figure pans horizontally only, and only when it overflows;
 		// everything else is left to the page.
 		if dx == 0 || !g.canPanHorizontally() {
@@ -171,7 +171,7 @@ func (g *Graph) CanScroll(_ render.Point, dx, dy int) bool {
 	if dx == 0 && dy == 0 {
 		return false
 	}
-	if g.ReadOnly {
+	if g.readOnlyNow() {
 		return dx != 0 && g.canPanHorizontally()
 	}
 	return true

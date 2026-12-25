@@ -64,7 +64,8 @@ func defaultGoFlavor() GoFlavor {
 // registered. The analyzer set comes from DefaultGoAnalyzers; type
 // information is computed against the default build context. Callers
 // who want a different setup should construct an Editor directly with
-// a custom GoFlavor.
+// a custom GoFlavor. Under core.AccessRead the editor is read-only,
+// exactly as SetEditable(false).
 func NewGoEditor(id string) *editors.Editor {
 	flavor := defaultGoFlavor()
 	e := editors.NewEditor(id, flavor)

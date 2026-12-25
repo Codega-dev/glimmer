@@ -3,7 +3,7 @@ package editors
 // SplitNode splits the block containing p at p. For plain text this is
 // "insert a paragraph break at the caret".
 func (e *Editor) SplitNode(p Position) {
-	if !e.editable || p.NodeID == "" {
+	if !e.effectiveEditable() || p.NodeID == "" {
 		return
 	}
 	// The caret sits on an atomic embed (or inside an atomic block): there
@@ -77,7 +77,7 @@ func (e *Editor) insertParagraphBeside(block Node, before bool) {
 // JoinNodes joins the block containing nodeID with its previous sibling.
 // Used by Backspace at offset 0 of a paragraph's first leaf.
 func (e *Editor) JoinNodes(nodeID string) {
-	if !e.editable || nodeID == "" {
+	if !e.effectiveEditable() || nodeID == "" {
 		return
 	}
 	block := BlockOf(e.Doc, nodeID)

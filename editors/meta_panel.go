@@ -129,6 +129,8 @@ type MetaPanel struct {
 // NewMetaPanel returns an unbound panel titled "Properties". Its Build
 // declares the chrome; wire resolves it and attaches the behaviour. Bind it
 // to an editor and give it a schema before it shows anything but the title.
+// Under core.AccessRead every field is locked and the panel refuses writes,
+// exactly as with a non-editable editor.
 func NewMetaPanel(id string) *MetaPanel {
 	p := &MetaPanel{
 		Container: inputs.NewContainer(id),
@@ -293,11 +295,12 @@ func (p *MetaPanel) SubscribeViewChanged(fn func(yamlView bool)) func() {
 // Summary is the header's one-line summary for the current document.
 func (p *MetaPanel) Summary() string { return p.summaryLbl.Text }
 
-// Update re-syncs when the editor's editability changed, which publishes no
-// event of its own.
+// Update re-syncs when the wanted editable state or the access lock
+// actually changes, which publishes no event of its own — never on
+// every frame.
 func (p *MetaPanel) Update() {
 	p.Container.Update()
-	if p.ed != nil && p.ed.metaEditable() != p.editable {
+	if p.wantedEditable() != p.editable {
 		p.sync(true)
 	}
 	if in := p.focusInside(); in != p.inside {
@@ -354,7 +357,7 @@ func keptRaw(m *Meta, keys []string) string {
 
 // commitYAML turns an edit of the text field into one metadata op.
 func (p *MetaPanel) commitYAML(text string) {
-	if p.pushing || p.ed == nil || !p.ed.metaEditable() {
+	if p.pushing || !p.wantedEditable() {
 		return
 	}
 	p.committing = true
@@ -406,6 +409,17 @@ func (p *MetaPanel) writeRaw(text string) {
 	}
 }
 
+// wantedEditable is the state the panel should show: the bound editor
+// is editable (setter and access) and its flavor reads front matter,
+// and the panel itself is not under AccessRead. p.editable records
+// what the panel was last synced with.
+func (p *MetaPanel) wantedEditable() bool {
+	if p.ed == nil || !p.ed.metaEditable() {
+		return false
+	}
+	return core.EffectiveAccess(p) != core.AccessRead
+}
+
 // sync reconciles the children with the editor's front matter and the panel
 // state. resetText says the text field may be overwritten from the document:
 // false while the change is the panel's own edit.
@@ -414,7 +428,7 @@ func (p *MetaPanel) sync(resetText bool) {
 		return
 	}
 	m := p.meta()
-	p.editable = p.ed != nil && p.ed.metaEditable()
+	p.editable = p.wantedEditable()
 	none := m == nil
 	invalid := !none && !m.Valid()
 	open := !none && p.expanded

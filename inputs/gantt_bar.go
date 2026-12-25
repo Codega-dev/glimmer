@@ -173,10 +173,17 @@ const (
 	GanttBarEdgeBody
 )
 
+// accessRead reports whether the bar's effective access is AccessRead.
+func (b *GanttBar) accessRead() bool {
+	return core.EffectiveAccess(b) == core.AccessRead
+}
+
 // NewGanttBar builds a bar reading scale. The constructor floors the
 // intrinsic minimum (a milestone diamond + label pad) so a shrinking
 // parent layout never crushes the cell below a legible size; BarHeightUnits
 // defaults to 5 grid units (20dp at base 4) with 1 unit of vertical pad.
+// At AccessRead the bar starts no drag or resize, whether standalone or
+// inside a Tree.
 func NewGanttBar(id string, scale *GanttTimescale) *GanttBar {
 	b := &GanttBar{BaseWidget: core.NewBaseWidget(id), Scale: scale, BarHeightUnits: 5}
 	b.SetShape(render.Soft)
@@ -556,7 +563,7 @@ func (b *GanttBar) onMouseDown(ev *core.MouseEvent) {
 	if ev.Button == core.MouseButtonLeft {
 		b.pressedOnBar = b.HitRect().ContainsPoint(ev.Pos)
 	}
-	if !b.Editable || b.Scale == nil || !b.Scheduled || b.Kind != GanttBarTask {
+	if !b.Editable || b.accessRead() || b.Scale == nil || !b.Scheduled || b.Kind != GanttBarTask {
 		return
 	}
 	if ev.Button != core.MouseButtonLeft {
@@ -585,6 +592,11 @@ func (b *GanttBar) onMouseDown(ev *core.MouseEvent) {
 }
 
 func (b *GanttBar) onMouseMove(ev *core.MouseMoveEvent) {
+	if b.accessRead() {
+		b.dragging = false
+		b.dragEdge = GanttBarEdgeNone
+		return
+	}
 	if !b.dragging || b.Scale == nil {
 		return
 	}
@@ -661,6 +673,9 @@ func (b *GanttBar) onMouseUp(ev *core.MouseEvent) {
 // commitDrag publishes what the drag changed and reports whether it changed
 // anything, so a press and release in place still counts as a click.
 func (b *GanttBar) commitDrag() bool {
+	if b.accessRead() {
+		return false
+	}
 	switch b.dragEdge {
 	case GanttBarEdgeProgress:
 		b.progressPub.Publish(b.liveProg)

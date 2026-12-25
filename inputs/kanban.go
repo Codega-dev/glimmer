@@ -360,7 +360,8 @@ type Kanban struct {
 // kanbanDefaultLaneLimit is a new board's LaneLimit.
 const kanbanDefaultLaneLimit = 20
 
-// NewKanban builds an empty board.
+// NewKanban builds an empty board. At AccessRead no card can be
+// dragged; the Movable setter keeps working either way.
 func NewKanban(id string) *Kanban {
 	kb := &Kanban{
 		BaseWidget: core.NewBaseWidget(id),

@@ -114,7 +114,7 @@ func (e *Editor) stampSuggestionRangeAs(r Range, kind, by string) (Position, Pos
 func (e *Editor) stampSuggestionRangeWith(r Range, kind, by string, extra map[string]any) (Position, Position) {
 	start, end := r.Start(e.Doc), r.End(e.Doc)
 	spans := leavesInRange(e.Doc, r)
-	if !e.editable || len(spans) == 0 {
+	if !e.effectiveEditable() || len(spans) == 0 {
 		return start, end
 	}
 	now := suggestNow()
@@ -228,7 +228,7 @@ func (e *Editor) splitLeafForAttrs(leaf Node, a, b int, override map[string]any)
 // AcceptSuggestions accepts suggestions intersecting r: inserted text goes
 // plain, deletion-marked text is really deleted. One undo group.
 func (e *Editor) AcceptSuggestions(r Range) {
-	if !e.editable {
+	if !e.effectiveEditable() {
 		return
 	}
 	saved := e.Suggesting
@@ -253,7 +253,7 @@ func (e *Editor) AcceptSuggestions(r Range) {
 // RejectSuggestions rejects suggestions intersecting r: inserted text is
 // deleted, deletion-marked text goes plain. One undo group.
 func (e *Editor) RejectSuggestions(r Range) {
-	if !e.editable {
+	if !e.effectiveEditable() {
 		return
 	}
 	saved := e.Suggesting

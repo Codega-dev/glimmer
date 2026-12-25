@@ -229,6 +229,11 @@ func rangeContains(r Range, p Position, doc Node) bool {
 // ShowQuickFixMenu opens a popup Menu listing every Fix attached to a
 // diagnostic touching the caret. No-op if the caret has no diagnostic.
 func (e *Editor) ShowQuickFixMenu() {
+	// Access-only: SetEditable(false) did not gate the quick-fix menu
+	// before, so that behaviour is left untouched.
+	if e.accessLocked() {
+		return
+	}
 	fixes := e.QuickFixesAt(e.Selection.Focus)
 	if len(fixes) == 0 {
 		return

@@ -20,7 +20,7 @@ import (
 // exit-on-empty, and demote with the same gestures as bullet / ordered
 // lists. A plain (non-task) list item is promoted to a checkbox in place.
 func (e *Editor) InsertCheckboxBlock() {
-	if !e.editable {
+	if !e.effectiveEditable() {
 		return
 	}
 	p := e.Selection.Focus
@@ -49,7 +49,7 @@ func (e *Editor) InsertCheckboxBlock() {
 // empty body row) as a new block after the block containing the caret, and
 // hands keyboard focus to the table's first cell.
 func (e *Editor) InsertTableBlock() {
-	if !e.editable {
+	if !e.effectiveEditable() {
 		return
 	}
 	block := BlockOf(e.Doc, e.Selection.Focus.NodeID)
@@ -177,7 +177,7 @@ func parseImageDataURI(s string) (data []byte, ext string, ok bool) {
 // the editor is read-only, the active flavor can't build image embeds, url
 // is empty, or the insert op fails.
 func (e *Editor) insertImageBlockAfter(blockIdx int, url, alt, title string) *EmbedNode {
-	if !e.editable || url == "" {
+	if !e.effectiveEditable() || url == "" {
 		return nil
 	}
 	f, ok := e.Flavor.(imageEmbedFlavor)
@@ -360,7 +360,7 @@ func (e *Editor) pasteImageSource(text string) bool {
 		blockID := caretTopLevelBlockID(e)
 		pastedAlt, pastedTitle := alt, title
 		e.ImageImporter.ImportImage(url, func(storedURL string, err error) {
-			if err != nil || storedURL == "" || !e.editable {
+			if err != nil || storedURL == "" || !e.effectiveEditable() {
 				return
 			}
 			e.beginUndoGroup()
@@ -393,7 +393,7 @@ func (e *Editor) pasteImageSource(text string) bool {
 // url is empty. Shared by clipboard paste, the Insert-Image dialog, and
 // file-add from the explorer.
 func (e *Editor) InsertImageBlock(url, alt string) {
-	if !e.editable || url == "" {
+	if !e.effectiveEditable() || url == "" {
 		return
 	}
 	e.insertImageBlockAfter(e.indexAfterCaretBlock(), url, alt, "")
@@ -432,7 +432,7 @@ func (e *Editor) pasteClipboardImage() bool {
 // pasted one is — local now, B2 later); otherwise the picked path is
 // embedded directly.
 func (e *Editor) openInsertImageDialog() {
-	if !e.editable {
+	if !e.effectiveEditable() {
 		return
 	}
 	if _, ok := e.Flavor.(imageEmbedFlavor); !ok {

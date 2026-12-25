@@ -16,7 +16,7 @@ func codeBlockActiveAtCaret(e *Editor) bool {
 // heading levels on the converted paragraphs are dropped. A paragraph that
 // holds a non-text leaf (e.g. an embed) is never converted.
 func (e *Editor) ToggleCodeBlock() {
-	if !e.editable {
+	if !e.effectiveEditable() {
 		return
 	}
 	e.beginUndoGroup()

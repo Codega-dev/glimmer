@@ -45,7 +45,7 @@ func isEmptyParagraph(n Node) bool {
 // document gets an empty paragraph below it so the caret has somewhere to go.
 // Both directions run as a single undo step and leave the caret where it was.
 func (e *Editor) ToggleRule() {
-	if !e.editable {
+	if !e.effectiveEditable() {
 		return
 	}
 	idx := topLevelIndex(e)

@@ -215,6 +215,9 @@ func (e *RuleEditor) headerCell(node *TreeNode) core.Widget {
 // lone-leaf model into an And group first. The Full footer and the
 // Inline "+" share it.
 func (e *RuleEditor) appendCondition() {
+	if e.accessRead() {
+		return
+	}
 	if isRuleGroupNode(&e.model) {
 		args := groupArgs(&e.model)
 		*args = append(*args, predicate.Node{Op: predicate.OpEq})
@@ -234,6 +237,9 @@ func (e *RuleEditor) appendCondition() {
 // straight back out. A lone leaf wraps into an All of the leaf and an
 // Any subgroup, matching the mockup's Title-plus-nested-Any shape.
 func (e *RuleEditor) appendGroup() {
+	if e.accessRead() {
+		return
+	}
 	nestedOp := predicate.OpOr
 	switch rootOp(e.model) {
 	case predicate.OpOr:
@@ -381,6 +387,9 @@ func isPathPrefix(a, b []int) bool {
 // group with a blank leaf so the model stays emittable, and publishes.
 // Group headers never reach here (NoDelete); an unknown row is a no-op.
 func (e *RuleEditor) ruleOnDeleteRow(n *TreeNode) {
+	if e.accessRead() {
+		return
+	}
 	if n == nil {
 		return
 	}
@@ -412,6 +421,9 @@ func (e *RuleEditor) ruleOnDeleteRow(n *TreeNode) {
 // drag (group moves are out of scope), and neither does anything when the
 // model root is a lone leaf (nothing to reorder against).
 func (e *RuleEditor) ruleRowPayload(set []*TreeNode) *dnd.Payload {
+	if e.accessRead() {
+		return nil
+	}
 	if len(set) != 1 {
 		return nil
 	}
@@ -435,6 +447,9 @@ func (e *RuleEditor) ruleRowPayload(set []*TreeNode) *dnd.Payload {
 // addresses, so a target pointer captured before the removal can dangle
 // and the move silently loses the leaf.
 func (e *RuleEditor) ruleOnRowDrop(ev *RowDropEvent) {
+	if e.accessRead() {
+		return
+	}
 	dragged, ok := ev.Payload.(*TreeNode)
 	if !ok || dragged == nil {
 		return
@@ -707,6 +722,9 @@ func (e *RuleEditor) leafCell(n, parent *predicate.Node) core.Widget {
 	e.live[n] = cond
 	ln := n
 	cond.SubscribeChanged(func(ev ConditionChangeEvent) {
+		if e.accessRead() {
+			return
+		}
 		// Write through the model pointer: the Tree row records alias
 		// this node, so structural commits (delete, drop, combinator)
 		// keep seeing the edited leaf. Msg rides along untouched —
@@ -742,6 +760,9 @@ func (e *RuleEditor) leafCell(n, parent *predicate.Node) core.Widget {
 		msg.Hints.Max.W = msgW
 		ln := n
 		msg.SubscribeChanged(func(s string) {
+			if e.accessRead() {
+				return
+			}
 			ln.Msg = s
 			e.refloorCell(box, cond)
 			e.equaliseConditions()
@@ -761,7 +782,12 @@ func (e *RuleEditor) leafCell(n, parent *predicate.Node) core.Widget {
 		plus.SetStartIcon(theme.IconAdd)
 		plus.SetSize(theme.ButtonSizeSmall)
 		plus.SetTooltip("Add condition")
-		plus.SubscribeClicked(func() { e.appendCondition() })
+		plus.SubscribeClicked(func() {
+			if e.accessRead() {
+				return
+			}
+			e.appendCondition()
+		})
 		box.AddChild(plus)
 	}
 	e.refloorCell(box, cond)

@@ -66,7 +66,7 @@ func (e *Editor) linkAtPoint(local render.Point) (string, bool) {
 // always in a read-only view, and while editing only when Ctrl/Cmd is held
 // (the modifier that follows the link rather than placing the caret).
 func (e *Editor) updateLinkCursor(local render.Point) {
-	follow := !e.editable || e.heldMods.Primary()
+	follow := !e.effectiveEditable() || e.heldMods.Primary()
 	if _, ok := e.linkAtPoint(local); ok && follow {
 		core.SetCursorShape(core.CursorShapePointer)
 		return
@@ -394,7 +394,7 @@ func (e *Editor) wireTextInput() {
 				}
 			}
 		}
-		if !e.editable {
+		if !e.effectiveEditable() {
 			return
 		}
 		// Reject control characters here; the keymap handles Enter / Tab
@@ -486,7 +486,7 @@ func (e *Editor) wireMouse() {
 		// A double-click on an image opens its dialog instead of selecting
 		// the word: the embed is one atomic slot, and editing its alt, name,
 		// location and width is what a user means by clicking it twice.
-		if e.editable {
+		if e.effectiveEditable() {
 			if eb, ok := leafAtPosition(e, pos).(*EmbedNode); ok && eb.Kind() == "image" {
 				if e.OpenImageDialog(eb.NodeID()) {
 					ev.Handled = true
@@ -637,7 +637,7 @@ func (e *Editor) handleEditorMouseDown(ev *core.MouseEvent) {
 	// click navigates; while editing a click places the caret and only
 	// Ctrl/Cmd+click follows (so link text is still editable). Anchors
 	// scroll within the doc; everything else is published for the host.
-	if href, ok := e.linkAtPoint(local); ok && (!e.editable || ev.Modifiers.Primary()) {
+	if href, ok := e.linkAtPoint(local); ok && (!e.effectiveEditable() || ev.Modifiers.Primary()) {
 		e.activateLink(href)
 		ev.Handled = true
 		return
@@ -671,7 +671,7 @@ func (e *Editor) handleEditorMouseDown(ev *core.MouseEvent) {
 	// painted marker (not a child widget with its own hit target), so the
 	// editor hit-tests the recorded box here. Edit-mode only — view-only
 	// is read-only.
-	if e.editable {
+	if e.effectiveEditable() {
 		if id := e.taskMarkerAtPoint(local); id != "" {
 			if item, ok := FindNode(e.Doc, id).(*ListItemNode); ok && e.toggleTaskItem(item) {
 				ev.Handled = true
@@ -683,7 +683,7 @@ func (e *Editor) handleEditorMouseDown(ev *core.MouseEvent) {
 	// placement, no widget dispatch — Children() doesn't expose the
 	// widget in edit mode). Present mode skips this branch so the
 	// widget receives the click via the dispatcher's normal hit-test.
-	if e.editable {
+	if e.effectiveEditable() {
 		if id := e.embedAtPoint(local); id != "" {
 			// A focusable embed (table) is a live dispatcher child:
 			// the click is routed into the table widget, not used to

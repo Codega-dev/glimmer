@@ -124,7 +124,7 @@ func (tt *Tree) styleChipDropdown(col int, dd *CellDropdown) *CellDropdown {
 // active mutator (nothing to commit through). Such a cell renders a Label, not
 // an inert dropdown — the "no dead controls" rule.
 func (tt *Tree) dropdownReadOnly(dd *CellDropdown) bool {
-	return dd.Disabled || len(dd.Options) == 0 || tt.activeMutator() == nil
+	return tt.accessRead() || dd.Disabled || len(dd.Options) == 0 || tt.activeMutator() == nil
 }
 
 // dropdownCell builds the in-cell editor for a column the host marked as

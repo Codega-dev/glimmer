@@ -8,6 +8,7 @@ import (
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/layout"
 	"github.com/ricochet2200/glimmer/predicate"
+	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
 )
 
@@ -55,6 +56,10 @@ type RuleEditor struct {
 	seq      int
 	mime     string
 	tree     *Tree
+	// lastAccessInit / lastAccessRead track the effective access the
+	// view was last refreshed at, so Layout refreshes on a change.
+	lastAccessInit bool
+	lastAccessRead bool
 
 	// schemaName is the registered name the schema was set by — the form a
 	// glimmer file writes ("" when the schema was set as a value or never
@@ -103,10 +108,32 @@ type RuleEditor struct {
 	GapMult    float64
 }
 
+// accessRead reports whether the editor's effective access is AccessRead.
+func (e *RuleEditor) accessRead() bool {
+	return core.EffectiveAccess(e) == core.AccessRead
+}
+
+// Layout refreshes the view when effective access changed since the last
+// layout, so a parent's SetAccess reaches the editor through its normal
+// frame without the host touching internals.
+func (e *RuleEditor) Layout(r render.Rect) {
+	read := e.accessRead()
+	if !e.lastAccessInit || read != e.lastAccessRead {
+		// Refresh on first layout too: construction ran refresh() while
+		// the editor was parentless (write access), so mounting under
+		// an already-read parent must switch to the read layout here.
+		e.refresh()
+	}
+	e.lastAccessInit, e.lastAccessRead = true, read
+	e.BaseWidget.Layout(r)
+}
+
 // NewRuleEditor builds the editor over init (blank leaf when empty) at
 // RulePanel density; SetVariant picks another. Redundant same-operator
 // nesting normalizes away on the way in, so a loaded tree can never open
-// showing back-to-back combinators for one flat list.
+// showing back-to-back combinators for one flat list. At AccessRead the
+// sentence still shows, but no chip opens an editor and nothing can be
+// added or removed.
 func NewRuleEditor(id string, schema predicate.Schema, init predicate.Node) *RuleEditor {
 	if init.Op == "" {
 		init = predicate.Node{Op: predicate.OpEq}
@@ -119,6 +146,10 @@ func NewRuleEditor(id string, schema predicate.Schema, init predicate.Node) *Rul
 	}
 	e.Build()
 	e.refresh()
+	// Seed the remembered access from the parent chain at construction
+	// so a first Layout under an already-read parent sees the read
+	// layout, not a stale write one.
+	e.lastAccessInit, e.lastAccessRead = true, e.accessRead()
 	return e
 }
 
@@ -401,7 +432,12 @@ func (e *RuleEditor) SubscribeChanged(fn func(predicate.Node)) func() {
 // AcceptsChildren reports false: children mirror the model.
 func (e *RuleEditor) AcceptsChildren() bool { return false }
 
-func (e *RuleEditor) fire() { e.changed.Publish(e.Node()) }
+func (e *RuleEditor) fire() {
+	if e.accessRead() {
+		return
+	}
+	e.changed.Publish(e.Node())
+}
 
 func (e *RuleEditor) nextID() string {
 	e.seq++
@@ -412,6 +448,10 @@ func (e *RuleEditor) nextID() string {
 // the rule Tree with rows mirrored from the predicate tree.
 func (e *RuleEditor) refresh() {
 	e.clearView()
+	if e.accessRead() && e.density != RuleCollapsed {
+		e.refreshReadOnly()
+		return
+	}
 	if e.density == RuleCollapsed {
 		lbl := NewLabel(e.nextID(), e.Summary())
 		lbl.Truncate = TruncateEllipsis
@@ -442,6 +482,14 @@ func (e *RuleEditor) refresh() {
 	e.rebuildRuleRows()
 }
 
+// refreshReadOnly shows the sentence as static text: no adder bar, no
+// editable tree. The model is untouched.
+func (e *RuleEditor) refreshReadOnly() {
+	lbl := NewLabel(e.nextID(), e.Summary())
+	lbl.Truncate = TruncateEllipsis
+	e.AddChild(lbl)
+}
+
 func (e *RuleEditor) combinatorFor(n *predicate.Node) string {
 	if _, ok := predicate.AsNone(*n); ok {
 		return "None"
@@ -453,6 +501,9 @@ func (e *RuleEditor) combinatorFor(n *predicate.Node) string {
 }
 
 func (e *RuleEditor) applyCombinator(n *predicate.Node, choice string) {
+	if e.accessRead() {
+		return
+	}
 	switch choice {
 	case "All":
 		if n.Op == predicate.OpNot && n.Arg != nil {

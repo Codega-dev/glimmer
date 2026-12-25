@@ -148,6 +148,9 @@ func (tt *Tree) moveCursorTab(shift bool) {
 // refreshes the visible list. The static built-in appends to root.Children
 // (the original behaviour); a source-backed tree routes to its host mutator.
 func (tt *Tree) appendGridRow() {
+	if tt.accessRead() {
+		return
+	}
 	if m := tt.activeMutator(); m != nil {
 		m.InsertRow(nil, nil)
 	}
@@ -155,6 +158,9 @@ func (tt *Tree) appendGridRow() {
 
 // clearCursorCell empties the text of the cell under the cursor.
 func (tt *Tree) clearCursorCell() {
+	if tt.accessRead() {
+		return
+	}
 	if tt.cursorRow < 0 || tt.cursorRow >= len(tt.visible) {
 		return
 	}
@@ -183,6 +189,9 @@ func (tt *Tree) clearCursorCell() {
 // beginCursorEdit enters edit mode on the cursor cell without forwarding a
 // rune — used by double-click. Type-to-edit goes through gridHandleTextInput.
 func (tt *Tree) beginCursorEdit() {
+	if tt.accessRead() {
+		return
+	}
 	if cell := tt.cursorCell(); cell != nil && !cell.IsEditing() {
 		cell.BeginEdit()
 		tt.Repaint()
@@ -193,6 +202,9 @@ func (tt *Tree) beginCursorEdit() {
 // forwarding a rune, as a double-click does. With the cursor unset or on
 // a cell that takes no grid edit it does nothing.
 func (tt *Tree) BeginCellEdit() {
+	if tt.accessRead() {
+		return
+	}
 	tt.beginCursorEdit()
 }
 
@@ -201,6 +213,72 @@ func (tt *Tree) BeginCellEdit() {
 func (tt *Tree) gridHandleKey(ev *core.KeyEvent) bool {
 	if !tt.GridEdit {
 		return false
+	}
+	if tt.accessRead() {
+		// Cursor moves and copy keep working; edits, clears, paste and
+		// row-append do not.
+		switch ev.Key {
+		case core.KeyArrowLeft, core.KeyArrowRight, core.KeyArrowUp, core.KeyArrowDown,
+			core.KeyHome, core.KeyEnd, core.KeyTab:
+			// Tab appends a row past the end; keep only navigation.
+			if ev.Key == core.KeyTab {
+				return true
+			}
+			if ev.Key == core.KeyArrowLeft || ev.Key == core.KeyArrowRight {
+				if tt.cursorRow < 0 {
+					tt.SetCellCursor(0, 0)
+					return true
+				}
+				nr := tt.cursorRow
+				nc := tt.cursorCol
+				if ev.Key == core.KeyArrowLeft {
+					nc--
+				} else {
+					nc++
+				}
+				if nc < 0 || nc >= len(tt.columns) {
+					return true
+				}
+				tt.SetCellCursor(nr, nc)
+				return true
+			}
+			if ev.Key == core.KeyHome {
+				if tt.cursorRow >= 0 {
+					tt.SetCellCursor(tt.cursorRow, 0)
+				}
+				return true
+			}
+			if ev.Key == core.KeyEnd {
+				if tt.cursorRow >= 0 {
+					tt.SetCellCursor(tt.cursorRow, len(tt.columns)-1)
+				}
+				return true
+			}
+			if tt.cursorRow < 0 {
+				tt.SetCellCursor(0, 0)
+				return true
+			}
+			nr := tt.cursorRow
+			if ev.Key == core.KeyArrowUp {
+				nr--
+			} else {
+				nr++
+			}
+			if nr < 0 || nr >= len(tt.visible) {
+				return true
+			}
+			tt.SetCellCursor(nr, tt.cursorCol)
+			return true
+		case core.KeyC:
+			if ev.Modifiers.Primary() {
+				if cell := tt.cursorCell(); cell != nil {
+					_ = clipboard.SetClipboard(quoteTSVField(cell.GridValue()))
+				}
+				return true
+			}
+			return false
+		}
+		return true
 	}
 	cell := tt.cursorCell()
 	editing := cell != nil && cell.IsEditing()
@@ -311,6 +389,9 @@ func (tt *Tree) gridHandleKey(ev *core.KeyEvent) bool {
 // them a paste into a data-bound table changed only the in-memory nodes: it
 // looked applied, and was gone on the next reload.
 func (tt *Tree) pasteFromClipboard(text string) {
+	if tt.accessRead() {
+		return
+	}
 	if tt.cursorRow < 0 || tt.cursorCol < 0 {
 		return
 	}
@@ -342,7 +423,7 @@ func (tt *Tree) pasteFromClipboard(text string) {
 // gridHandleTextInput starts (or continues) editing the cursor cell with a
 // typed rune. Wired as Tree.OnTextInput; a no-op unless GridEdit is set.
 func (tt *Tree) gridHandleTextInput(r rune) {
-	if !tt.GridEdit || r < 0x20 {
+	if !tt.GridEdit || tt.accessRead() || r < 0x20 {
 		return
 	}
 	cell := tt.cursorCell()

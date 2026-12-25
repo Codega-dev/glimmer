@@ -156,7 +156,7 @@ func (p *MetaPanel) drop(f MetaField) {
 
 // canWrite reports whether an edit of f should reach the document now.
 func (p *MetaPanel) canWrite(f MetaField) bool {
-	if p.pushing || p.ed == nil || f.ReadOnly || !p.ed.metaEditable() {
+	if p.pushing || p.ed == nil || f.ReadOnly || !p.wantedEditable() {
 		return false
 	}
 	m := MetaOf(p.ed.Doc)

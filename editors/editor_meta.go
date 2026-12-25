@@ -62,7 +62,7 @@ type frontMatterFlavor interface{ readsFrontMatter() bool }
 // metaEditable reports whether metadata edits are allowed: the editor is
 // editable and its flavor serializes front matter.
 func (e *Editor) metaEditable() bool {
-	if !e.editable {
+	if !e.effectiveEditable() {
 		return false
 	}
 	f, ok := e.Flavor.(frontMatterFlavor)

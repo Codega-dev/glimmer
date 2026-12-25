@@ -137,14 +137,14 @@ var defaultEditorKeymap = Keymap{
 		return true
 	}},
 	{Key: core.KeyX, Mods: core.ModPrimary, Run: func(e *Editor) bool {
-		if text := e.SelectedSerialized(); text != "" && e.editable {
+		if text := e.SelectedSerialized(); text != "" && e.effectiveEditable() {
 			_ = clipboard.SetClipboard(text)
 			e.DeleteRange(e.Selection)
 		}
 		return true
 	}},
 	{Key: core.KeyV, Mods: core.ModPrimary, Run: func(e *Editor) bool {
-		if !e.editable {
+		if !e.effectiveEditable() {
 			return true
 		}
 		// Image on the clipboard wins over text — pasting a screenshot or
@@ -239,7 +239,7 @@ func (e *Editor) backspaceAtCaret() bool {
 				Anchor: anchor,
 				Focus:  p,
 			})
-		} else if prev, ok := inlineLeafNeighbor(e.Doc, p, false); ok && e.editable {
+		} else if prev, ok := inlineLeafNeighbor(e.Doc, p, false); ok && e.effectiveEditable() {
 			// Offset 0 of a run that still has a previous leaf in
 			// its block: delete that neighbour (one rune from the
 			// text run, or the whole atomic leaf) instead of
@@ -294,7 +294,7 @@ func (e *Editor) deleteForwardAtCaret() bool {
 			// join at the other edge. Without this, Delete at EOL
 			// is a silent no-op — the symmetric counterpart to
 			// Backspace at SOL.
-			if next, ok := inlineLeafNeighbor(e.Doc, p, true); ok && e.editable {
+			if next, ok := inlineLeafNeighbor(e.Doc, p, true); ok && e.effectiveEditable() {
 				// End of a run that still has a next leaf in its
 				// block: delete that neighbour (the first rune of
 				// the next text run, or the whole atomic leaf)

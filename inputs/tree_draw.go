@@ -29,6 +29,7 @@ type treeDrawState struct {
 }
 
 func (tt *Tree) Draw(s canvas.Surface) {
+	tt.syncAccess()
 	if f := tt.frameless(); f != tt.paintedFrameless {
 		tt.paintedFrameless = f
 		tt.Repaint()

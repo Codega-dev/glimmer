@@ -47,7 +47,7 @@ func (e *Editor) Children() []core.Widget {
 	// InteractiveEmbed widget IS the interaction (toggling state), and
 	// checkboxes must be clickable in edit mode.
 	// Present mode (Editable == false) exposes all interactive embeds.
-	if e.editable {
+	if e.effectiveEditable() {
 		var extra []core.Widget
 		for _, eb := range e.embedLeaves {
 			if eb.Renderer == nil {
@@ -149,7 +149,7 @@ func (e *Editor) renderCtx(maxW int) *RenderCtx {
 		MaxW:                 maxW,
 		Flavor:               e.Flavor,
 		Doc:                  e.Doc,
-		Editable:             e.editable,
+		Editable:             e.effectiveEditable(),
 		StrikeCompletedTasks: strikeTasks,
 	}
 }
@@ -337,7 +337,7 @@ func (e *Editor) Measure(c render.Constraints) render.Size {
 // path that serves paragraphs would produce a second block instead of a second
 // line.
 func (e *Editor) insertNewlineInCodeBlock() bool {
-	if !e.editable {
+	if !e.effectiveEditable() {
 		return false
 	}
 	parent, _ := FindParent(e.Doc, e.Selection.Focus.NodeID)

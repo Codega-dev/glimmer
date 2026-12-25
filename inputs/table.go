@@ -5,7 +5,8 @@ package inputs
 // header strip kept. Add rows with AppendRow or by populating Root().Children.
 //
 // Table used to be its own type (struct{ *Tree }); it is now just this
-// constructor over the consolidated Tree + TreeVariant.
+// constructor over the consolidated Tree + TreeVariant. At AccessRead
+// the table behaves as with Editable off.
 func NewTable(id string) *Tree {
 	t := NewTree(id)
 	t.SetVariant(TreeTable)
