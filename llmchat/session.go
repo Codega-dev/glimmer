@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -112,21 +113,6 @@ func (s *Session) Respond(ctx context.Context, req inputs.ChatRequest, sink func
 	userIdx := len(s.messages)
 	s.messages = append(s.messages, Message{Role: "user", Content: req.Text, Images: images})
 
-	// Resolve image URLs for the request (encoder or data: URI).
-	urls := make([]string, len(images))
-	for i, a := range images {
-		if s.encoder != nil {
-			u, err := s.encoder.EncodeAttachment(ctx, a)
-			if err != nil {
-				s.messages = s.messages[:userIdx]
-				return err
-			}
-			urls[i] = u
-		} else {
-			urls[i] = "data:" + a.MIME + ";base64," + base64.StdEncoding.EncodeToString(a.Data)
-		}
-	}
-
 	// Offer tools.
 	var tools []Tool
 	if s.tools != nil {
@@ -153,7 +139,7 @@ func (s *Session) Respond(ctx context.Context, req inputs.ChatRequest, sink func
 			turn.sinkRows()
 			return nil
 		}
-		round, err := s.doRound(ctx, model, effort, tools, urls, turn)
+		round, err := s.doRound(ctx, model, effort, tools, turn)
 		if err != nil {
 			if ctx.Err() != nil {
 				// Cancellation: keep a partly received assistant text.
@@ -162,7 +148,7 @@ func (s *Session) Respond(ctx context.Context, req inputs.ChatRequest, sink func
 				}
 				return ctx.Err()
 			}
-			if isStatusErr(err) {
+			if isStatusErr(err) || isEncodeErr(err) {
 				s.messages = s.messages[:userIdx]
 			}
 			return err
@@ -274,12 +260,35 @@ type wireTool struct {
 	} `json:"function"`
 }
 
-func (s *Session) buildMessages(urls []string) []wireMessage {
+// encodeError marks a failure of the AttachmentEncoder.
+type encodeError struct{ err error }
+
+func (e encodeError) Error() string { return e.err.Error() }
+func (e encodeError) Unwrap() error { return e.err }
+
+func isEncodeErr(err error) bool {
+	var e encodeError
+	return errors.As(err, &e)
+}
+
+// imageURL resolves one image attachment for this request.
+func (s *Session) imageURL(ctx context.Context, img inputs.ChatAttachment) (string, error) {
+	if s.encoder != nil {
+		u, err := s.encoder.EncodeAttachment(ctx, img)
+		if err != nil {
+			return "", encodeError{err}
+		}
+		return u, nil
+	}
+	return "data:" + img.MIME + ";base64," + base64.StdEncoding.EncodeToString(img.Data), nil
+}
+
+func (s *Session) buildMessages(ctx context.Context) ([]wireMessage, error) {
 	var out []wireMessage
 	if s.system != "" {
 		out = append(out, wireMessage{Role: "system", Content: json.RawMessage(strconvQuote(s.system))})
 	}
-	for i, m := range s.messages {
+	for _, m := range s.messages {
 		switch m.Role {
 		case "user":
 			if len(m.Images) > 0 {
@@ -287,14 +296,10 @@ func (s *Session) buildMessages(urls []string) []wireMessage {
 				if m.Content != "" {
 					parts = append(parts, map[string]any{"type": "text", "text": m.Content})
 				}
-				// urls only align with the first user message's images; other
-				// messages fall back to data URIs computed inline below.
-				for j, img := range m.Images {
-					u := ""
-					if i == len(s.messages)-1 && j < len(urls) {
-						u = urls[j]
-					} else {
-						u = "data:" + img.MIME + ";base64," + base64.StdEncoding.EncodeToString(img.Data)
+				for _, img := range m.Images {
+					u, err := s.imageURL(ctx, img)
+					if err != nil {
+						return nil, err
 					}
 					parts = append(parts, map[string]any{
 						"type":      "image_url",
@@ -321,7 +326,7 @@ func (s *Session) buildMessages(urls []string) []wireMessage {
 			out = append(out, wireMessage{Role: m.Role, Content: json.RawMessage(strconvQuote(m.Content))})
 		}
 	}
-	return out
+	return out, nil
 }
 
 func strconvQuote(s string) string {
@@ -329,8 +334,12 @@ func strconvQuote(s string) string {
 	return string(b)
 }
 
-func (s *Session) doRound(ctx context.Context, model, effort string, tools []Tool, urls []string, turn *turnState) (*roundResult, error) {
-	body := chatRequest{Model: model, Messages: s.buildMessages(urls), Stream: true, ReasoningEffort: effort}
+func (s *Session) doRound(ctx context.Context, model, effort string, tools []Tool, turn *turnState) (*roundResult, error) {
+	msgs, err := s.buildMessages(ctx)
+	if err != nil {
+		return nil, err
+	}
+	body := chatRequest{Model: model, Messages: msgs, Stream: true, ReasoningEffort: effort}
 	for _, t := range tools {
 		var wt wireTool
 		wt.Type = "function"
@@ -475,10 +484,6 @@ func (s *Session) doRound(ctx context.Context, model, effort string, tools []Too
 }
 
 func (s *Session) runTool(ctx context.Context, call ToolCall, byName map[string]Tool, turn *turnState) error {
-	key := call.ID
-	if key == "" {
-		key = call.Name
-	}
 	// Find the row for this call: match by name (rows were keyed by index).
 	// Use the first tool row with this name still running.
 	var rowID string

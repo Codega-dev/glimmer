@@ -208,10 +208,17 @@ func TestToolResultMeta(t *testing.T) {
 	if err := s.Respond(context.Background(), inputs.ChatRequest{Text: "go"}, collectRows(nil, &rows)); err != nil {
 		t.Fatal(err)
 	}
+	sawTool := false
 	for _, r := range rows {
-		if r.Role == inputs.ChatRoleTool && r.Meta["marker"] != "yes" {
-			t.Fatalf("tool row %+v", r)
+		if r.Role == inputs.ChatRoleTool {
+			sawTool = true
+			if r.Meta["marker"] != "yes" {
+				t.Fatalf("tool row %+v", r)
+			}
 		}
+	}
+	if !sawTool {
+		t.Fatal("no tool row was sunk")
 	}
 }
 
@@ -292,5 +299,37 @@ func TestStepLimit(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("rows %v", rows)
+	}
+}
+
+type countEncoder struct{ n int }
+
+func (c *countEncoder) EncodeAttachment(ctx context.Context, a inputs.ChatAttachment) (string, error) {
+	c.n++
+	return "https://img.example/" + a.Name, nil
+}
+
+func TestEncoderUsedForEarlierImages(t *testing.T) {
+	var bodies []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		bodies = append(bodies, string(b))
+		w.Header().Set("Content-Type", "text/event-stream")
+		sse(w, `{"choices":[{"delta":{"content":"ok"}}]}`)
+	}))
+	defer srv.Close()
+	enc := &countEncoder{}
+	s := NewSession(NewClient(srv.URL + "/v1"))
+	s.SetDefaultModel("m")
+	s.SetAttachmentEncoder(enc)
+	for _, name := range []string{"a.png", "b.png"} {
+		req := inputs.ChatRequest{Text: "look", Attachments: []inputs.ChatAttachment{{Name: name, MIME: "image/png", Data: []byte("x")}}}
+		if err := s.Respond(context.Background(), req, func(inputs.ChatChunk) {}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	last := bodies[len(bodies)-1]
+	if !strings.Contains(last, "https://img.example/a.png") || !strings.Contains(last, "https://img.example/b.png") || strings.Contains(last, "data:image") {
+		t.Fatalf("body %s", last)
 	}
 }

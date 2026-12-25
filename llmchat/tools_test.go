@@ -101,3 +101,16 @@ func TestActionSource(t *testing.T) {
 		t.Fatalf("res %+v ran=%v err=%v", res, ran, err)
 	}
 }
+
+func TestActionSourceUnderscoreID(t *testing.T) {
+	reg := action.New()
+	_ = reg.Declare(action.Action{ID: "file_save", Label: "Save", Doc: "Save"})
+	_, _ = reg.Handle(nil, "file_save", action.Handler{Run: func(ctx context.Context, args action.Args) (action.Result, error) {
+		return action.Result{Message: "saved"}, nil
+	}})
+	src := NewActionSource(reg, core.NewBaseWidget("root"), func(run func()) { run() })
+	res, err := src.Call(context.Background(), "file_save", json.RawMessage(`{}`))
+	if err != nil || res.IsError || res.Text != "saved" {
+		t.Fatalf("res %+v err %v", res, err)
+	}
+}

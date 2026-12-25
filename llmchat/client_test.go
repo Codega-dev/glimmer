@@ -17,7 +17,7 @@ func TestModelsShapes(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"data":[
 			{"id":"basalt-1","name":"Basalt One","owned_by":"basalt","reasoning":{"supported_efforts":["xhigh","high","medium","low"],"default_effort":"xhigh"}},
-			{"id":"oc-1","owned_by":"opencode","capabilities":{"reasoning":{"effort":["low","high","max"]}}}
+			{"id":"oc-1","name":"OC One","owned_by":"opencode","capabilities":{"reasoning":{"effort":["low","high","max"]}}}
 		]}`))
 	}))
 	defer srv.Close()
@@ -38,7 +38,7 @@ func TestModelsShapes(t *testing.T) {
 	if ms[0].DefaultEffort != "xhigh" {
 		t.Errorf("default %q", ms[0].DefaultEffort)
 	}
-	if ms[1].ID != "oc-1" || ms[1].Label != "" || ms[1].Group != "opencode" {
+	if ms[1].ID != "oc-1" || ms[1].Label != "OC One" || ms[1].Group != "opencode" {
 		t.Errorf("second %+v", ms[1])
 	}
 	if got := ms[1].Efforts; len(got) != 3 || got[0] != "low" || got[1] != "high" || got[2] != "max" {

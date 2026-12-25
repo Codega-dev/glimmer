@@ -269,7 +269,6 @@ func jsonTypeFor(t catalog.FieldType) string {
 }
 
 func (a *actionSource) Call(ctx context.Context, name string, arguments json.RawMessage) (ToolResult, error) {
-	id := strings.ReplaceAll(name, "_", ".")
 	// Find the declared action by tool name so args bind by name.
 	var act action.Action
 	found := false
@@ -295,7 +294,7 @@ func (a *actionSource) Call(ctx context.Context, name string, arguments json.Raw
 	var result action.Result
 	var runErr error
 	run := func() {
-		result, runErr = a.reg.Run(ctx, a.from, id, args)
+		result, runErr = a.reg.Run(ctx, a.from, act.ID, args)
 	}
 	if a.dispatch != nil {
 		a.dispatch(run)
