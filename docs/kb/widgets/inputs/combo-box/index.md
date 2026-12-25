@@ -65,6 +65,22 @@ Besides the shared TextInput fields above: Fields `Value`, `Options`,
 `MinWidth`'s default is `Space(45)` of the active theme, 180 on the default
 4px grid.
 
+## Footer action
+
+`SetFooterAction(label)` adds an optional action row pinned at the bottom of
+the open list; `FooterAction()` reads the current label, and an empty label
+removes the row (the default is none). `SubscribeFooterAction(fn)` runs `fn`
+each time the row is activated and returns a cancel function.
+
+The row stays in view below the scrolling options and below the create-new row
+when both show. It is shown whatever is typed in the filter, including when no
+option matches. A click, or Enter with the keyboard cursor on it (the arrow
+keys reach it as they reach the create-new row), closes the list and publishes
+once — without changing the value or the typed text, and without firing
+`Changed` or `Select`. It is never an option: it does not appear in `Options`,
+`Selection` or `Value`, and commit-on-blur ignores it. It uses the same tokens
+and state layers as the create-new row, with a divider above it.
+
 ## Option list changes
 
 `SetOptions` / `SetOptionPairs` keep the selection by value: when the list is
