@@ -117,6 +117,7 @@ func NewPropertyGrid(id string) *PropertyGrid {
 	grid.SetSelf(grid)
 	grid.Build()
 	grid.wire()
+	grid.lastAccessInit, grid.lastAccessRead = true, grid.accessRead()
 	return grid
 }
 

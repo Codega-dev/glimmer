@@ -244,8 +244,8 @@ type Kanban struct {
 	// target accept a card. True from NewKanban; set via SetMovable.
 	// Catalog Feature "Cards can be moved".
 	Movable bool
-	// movableSet records whether SetMovable was called, so Layout's
-	// read-access handling only restores a host-chosen Movable value.
+	// movableSet / movableValue record the last SetMovable call so the
+	// catalog Set path stays idempotent across a no-op call.
 	movableSet   bool
 	movableValue bool
 	selected     data.Key
@@ -573,10 +573,6 @@ func (kb *Kanban) SetMoveSource(s KanbanMoveSource) {
 // target accept a card; true restores the board's drag behaviour.
 func (kb *Kanban) SetMovable(m bool) {
 	kb.movableSet, kb.movableValue = true, m
-	if kb.accessRead() {
-		kb.Movable = false
-		return
-	}
 	if kb.Movable == m {
 		return
 	}

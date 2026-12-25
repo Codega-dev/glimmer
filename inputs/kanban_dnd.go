@@ -555,7 +555,7 @@ func (kb *Kanban) OnDragOver(ev *core.DragEvent) {
 		return
 	}
 	kb.ensureDragTargets(drag.Key)
-	if !kb.Movable {
+	if !kb.Movable || kb.accessRead() {
 		ev.Accept = false
 		kb.setHoveredZone(nil)
 		return
@@ -673,7 +673,7 @@ func (kb *Kanban) OnDrop(ev *core.DropEvent) bool {
 		return false
 	}
 	kb.ensureDragTargets(drag.Key)
-	if !kb.Movable {
+	if !kb.Movable || kb.accessRead() {
 		return false
 	}
 	if z := kb.zoneAt(ev.Pos); z != nil {

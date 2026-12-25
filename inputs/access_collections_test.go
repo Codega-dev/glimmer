@@ -350,7 +350,48 @@ func TestAccessRead_RuleEditorChip(t *testing.T) {
 	}
 	p.SetAccess(core.AccessWrite)
 	ed.Layout(render.Rect{W: 400, H: 200})
-	if ed.tree == nil || len(ed.tree.visible) == 0 {
+	found := false
+	for _, ch := range ed.Children() {
+		if ch == core.Widget(ed.tree) {
+			found = true
+		}
+	}
+	if !found || len(ed.tree.visible) == 0 {
+		t.Fatal("rule tree not rebuilt after returning to write")
+	}
+}
+
+// TestAccessRead_RuleEditorFirstLayoutUnderReadParent pins that a
+// RuleEditor mounted under a parent already at AccessRead shows its read
+// layout on its very first Layout, with no prior write pass to seed it.
+func TestAccessRead_RuleEditorFirstLayoutUnderReadParent(t *testing.T) {
+	installCardTheme(t)
+	p := NewContainer("rep-first")
+	p.SetAccess(core.AccessRead)
+	ed := NewRuleEditor("re-first", ruleTestSchema(), predicate.Node{Op: predicate.OpEq, Ref: "title", Val: "a"})
+	p.AddChild(ed)
+	ed.Layout(render.Rect{W: 400, H: 200})
+	for _, ch := range ed.Children() {
+		if ch == core.Widget(ed.tree) {
+			t.Fatal("rule tree shown on first layout under a read parent; want read layout")
+		}
+	}
+	if len(ed.Children()) == 0 {
+		t.Fatal("read layout shows no sentence on first layout")
+	}
+	ed.appendCondition()
+	if ed.Node().Op != predicate.OpEq {
+		t.Fatalf("appendCondition changed model at read: op=%q", ed.Node().Op)
+	}
+	p.SetAccess(core.AccessWrite)
+	ed.Layout(render.Rect{W: 400, H: 200})
+	found := false
+	for _, ch := range ed.Children() {
+		if ch == core.Widget(ed.tree) {
+			found = true
+		}
+	}
+	if !found || len(ed.tree.visible) == 0 {
 		t.Fatal("rule tree not rebuilt after returning to write")
 	}
 }

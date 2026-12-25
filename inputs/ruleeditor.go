@@ -118,7 +118,10 @@ func (e *RuleEditor) accessRead() bool {
 // frame without the host touching internals.
 func (e *RuleEditor) Layout(r render.Rect) {
 	read := e.accessRead()
-	if e.lastAccessInit && read != e.lastAccessRead {
+	if !e.lastAccessInit || read != e.lastAccessRead {
+		// Refresh on first layout too: construction ran refresh() while
+		// the editor was parentless (write access), so mounting under
+		// an already-read parent must switch to the read layout here.
 		e.refresh()
 	}
 	e.lastAccessInit, e.lastAccessRead = true, read
@@ -143,6 +146,10 @@ func NewRuleEditor(id string, schema predicate.Schema, init predicate.Node) *Rul
 	}
 	e.Build()
 	e.refresh()
+	// Seed the remembered access from the parent chain at construction
+	// so a first Layout under an already-read parent sees the read
+	// layout, not a stale write one.
+	e.lastAccessInit, e.lastAccessRead = true, e.accessRead()
 	return e
 }
 

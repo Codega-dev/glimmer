@@ -129,16 +129,9 @@ func (kb *Kanban) AllChildren() []core.Widget {
 // labels with the board's empty state, and lays the EmptyState out in its
 // slot while it shows.
 func (kb *Kanban) Layout(r render.Rect) {
-	if kb.accessRead() {
-		kb.Movable = false
-	} else if kb.movableSet {
-		// A host-chosen Movable stands once access returns to write.
-		kb.Movable = kb.movableValue
-	} else {
-		// No host choice: the constructor default stands once access
-		// returns to write.
-		kb.Movable = true
-	}
+	// Drag gating reads effective access live in the drag path
+	// (StartDrag, OnDragOver, OnDrop, requestMove), so Layout never
+	// rewrites the exported Movable field.
 	kb.syncBoardEmptyLanes()
 	kb.BaseWidget.Layout(r)
 	kb.layoutEmptyState()

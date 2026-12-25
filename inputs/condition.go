@@ -227,8 +227,6 @@ const (
 	conditionTrue             = "true"
 )
 
-// NewCondition builds a condition over init, edited against schema (nil
-// accepts any ref). An init with no Op starts as "is".
 // accessRead reports whether the Condition's effective access is
 // AccessRead. Read live on every build and input path, so a parent
 // returning to write restores editing with no registry to clear.
@@ -248,8 +246,9 @@ func (c *Condition) Layout(r render.Rect) {
 	c.BaseWidget.Layout(r)
 }
 
-// NewCondition builds a condition. At AccessRead it still shows the
-// sentence, but no segment opens an editor.
+// NewCondition builds a condition over init, edited against schema (nil
+// accepts any ref). An init with no Op starts as "is". At AccessRead it
+// still shows the sentence, but no segment opens an editor.
 func NewCondition(id string, schema predicate.Schema, init predicate.Node) *Condition {
 	c := &Condition{
 		BaseWidget: core.NewBaseWidget(id),
