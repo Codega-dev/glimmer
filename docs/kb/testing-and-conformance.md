@@ -977,6 +977,28 @@ sibling script, `go build ./...` and `go vet ./...`. The mutation job
 mutator-coverage thresholds. Failing conformance fails CI; that is the
 enforcement gate.
 
+The weekly TinyGo job (`.github/workflows/tinygo.yml`) is the only proof
+that the TinyGo build actually runs: a build alone is no proof, because the
+shader fault the owner's Ebiten fork fixes compiled well and then panicked
+on the first frame. It runs on a weekly schedule and by hand
+(`workflow_dispatch`), never on a push, needs no secret and no new setting,
+and is held to the same rules as `ci.yml` by `TestTinyGoWorkflowRules` in
+`ci_conformance_test.go` (sibling cloning from go.mod, no secret or token,
+no sibling name in the workflow). It installs TinyGo pinned by the version
+`docs/kb/tinygo.md` names, checked against a SHA-256 written in the
+workflow, builds `./cmd/showcase` with
+`tinygo build -target wasm -opt=z -no-debug -stack-size 1MB`, serves the
+page with TinyGo's own `wasm_exec.js` and a page kept in `.github/tinygo`,
+and opens it in the runner's Chrome, headless, with
+`--use-gl=angle --use-angle=swiftshader-webgl --enable-unsafe-swiftshader`
+(the flags upstream Ebiten's own CI uses; without them a runner has no
+WebGL2). After the first frames it screenshots the canvas, fails when the
+console logs a panic, and judges the picture with `cmd/wasm-frame-check`:
+a blank picture or one flat colour fails, a drawn one passes. The
+screenshot, the console log and the wasm size are uploaded as artifacts.
+The first real run of the job is still to come; until then the job is
+checked only by a YAML parse and by the judging program's test.
+
 The `diagram/view` random sweeps (`TestBlockView_RulesOnRandomGrids`,
 `TestArchitectureView_RulesOnRandomDiagrams`, `TestC4View_RulesOnRandomRows` and
 `TestLayeredView_RulesOnRandomDiagrams`) share the `sweepSeeds` helper: under
