@@ -117,7 +117,9 @@ func (e *Editor) FlavorKind() EditorFlavorKind {
 // SetFlavorKind swaps the editor's document behavior to the default
 // flavor for kind, preserving the current source text across the swap:
 // the source is read through the old flavor, the new flavor is
-// installed, and the source is re-parsed (Reload). Selection collapses
+// installed, and the source is re-parsed (Reload). Suggestion marks do not
+// survive that, so the text of pending insertions and deletions is all kept
+// as plain text rather than lost. Selection collapses
 // to the document start and the dirty baseline resets to the re-parsed
 // source, matching Reload. Validators attached via AddValidator are left
 // in place; hosts own adding or clearing analyzers for the new kind.
@@ -127,7 +129,7 @@ func (e *Editor) SetFlavorKind(k EditorFlavorKind) {
 	}
 	src := ""
 	if e.Flavor != nil {
-		src = e.Source()
+		src = e.flattenedSource(e.Doc)
 	}
 	e.SetFlavor(FlavorForKind(k))
 	e.Reload(src)

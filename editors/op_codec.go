@@ -427,11 +427,18 @@ func decodeNode(v any, flavor Flavor, resolveEmbed func(kind string, attrs map[s
 	// Containers restore their chrome by kind; unknown chromes stay
 	// transparent rather than failing the op.
 	if c, ok := n.(*ContainerNode); ok {
-		if chrome, _ := m["chrome"].(string); chrome == "blockquote" {
-			c.Chrome = blockquoteChrome{}
-		}
+		chrome, _ := m["chrome"].(string)
+		restoreChrome(c, chrome)
 	}
 	return n, nil
+}
+
+// restoreChrome gives a container the decoration its saved kind names; an
+// unknown kind leaves it transparent.
+func restoreChrome(c *ContainerNode, kind string) {
+	if kind == "blockquote" {
+		c.Chrome = blockquoteChrome{}
+	}
 }
 
 // baseOf reaches a node's BaseNode for ID restoration (same package).

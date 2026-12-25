@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -23,6 +24,10 @@ type IncomingResult struct {
 	Changed     bool
 	Clashes     int
 	MetaClashes []Clash
+	// Unplaced holds the suggestions that were pending in a block the merge
+	// replaced and found no place in the new text. The editor keeps them for
+	// the next SavePoint.
+	Unplaced []ReviewSuggestion
 }
 
 // Private-use runes that mark a clash's halves while the merged text is
@@ -57,7 +62,8 @@ type clashMark struct {
 // base and theirs are read through the flavor first, so they compare in the
 // form Source() writes. The merge is Merge3's, applied as ops: front matter
 // through one OpSetMetaBlock, and each changed top-level block removed and
-// replaced, so untouched blocks keep their nodes, caret and suggestions. The
+// replaced, so untouched blocks keep their nodes, caret and suggestions, and
+// a replaced block's suggestions are put back on its new text. The
 // whole call is one undo step. The caret stays where it was, or moves to the
 // block that replaced its own. The saved baseline does not move and the
 // editor stays dirty.
@@ -152,6 +158,14 @@ func (e *Editor) ApplyIncoming(base, theirs, by string) (IncomingResult, error) 
 	anchor := e.caretSpot(e.Selection.Anchor)
 	focus := e.caretSpot(e.Selection.Focus)
 
+	replaced := map[string]bool{}
+	for _, ed := range edits {
+		for _, b := range cur[ed.start:ed.end] {
+			replaced[b.NodeID()] = true
+		}
+	}
+	displaced := e.suggestionsIn(replaced)
+
 	e.beginUndoGroup()
 	if metaChanged {
 		if wantMeta == nil {
@@ -190,6 +204,9 @@ func (e *Editor) ApplyIncoming(base, theirs, by string) (IncomingResult, error) 
 			Focus:  e.flatPos(FindNode(e.Doc, placed[r.to.block]), r.to.off, true),
 		}, kind, by, map[string]any{clashAttr: fmt.Sprintf("%d.%d", e.incomingSeq, r.clash)})
 	}
+	var added map[string]bool
+	res.Unplaced, added = e.restoreSuggestions(displaced)
+	e.heldReview.Suggestions = append(slices.Clip(e.heldReview.Suggestions), res.Unplaced...)
 	e.endUndoGroup()
 	if st := e.History.undos[e.Author]; len(st) > 0 && len(st[len(st)-1]) > 0 {
 		e.incomingAnchor = st[len(st)-1][0]
@@ -198,7 +215,12 @@ func (e *Editor) ApplyIncoming(base, theirs, by string) (IncomingResult, error) 
 	res.Changed = true
 	res.Clashes = len(plans)
 
-	blocks := e.Doc.Children()
+	var blocks []Node
+	for _, b := range e.Doc.Children() {
+		if !added[b.NodeID()] {
+			blocks = append(blocks, b)
+		}
+	}
 	e.Selection = Range{
 		Anchor: e.landCaret(e.Selection.Anchor, anchor, edits, blocks),
 		Focus:  e.landCaret(e.Selection.Focus, focus, edits, blocks),

@@ -400,6 +400,14 @@ func (o *OpSplitNode) Apply(doc Node) error {
 	// here since those are the plain-text block/leaf pair.
 	newLeaf := &TextRunNode{BaseNode: BaseNode{id: o.NewLeafID, leaf: true}}
 	newLeaf.SetText(rightText)
+	if rightText != "" {
+		// Both halves of a pending suggestion stay pending.
+		for _, k := range suggestAttrs {
+			if v := leaf.Attr(k); v != nil {
+				newLeaf.SetAttr(k, v)
+			}
+		}
+	}
 	newBlock := &ParagraphNode{BaseNode: BaseNode{id: o.NewBlockID, block: true}}
 	// Preserve list attributes from the original block when splitting so
 	// pressing Enter in a list item continues the list. Heading level is

@@ -315,8 +315,8 @@ func TestMDShortcut_DoesNotFire(t *testing.T) {
 		e := mdEditor("")
 		e.Suggesting = true
 		typeText(e, "# a")
-		if got, want := e.Source(), `\# a`; got != want {
-			t.Errorf("source %q, want %q", got, want)
+		if got, want := shownText(e), `\# a`; got != want {
+			t.Errorf("text %q, want %q", got, want)
 		}
 		assertPlainParagraph(t, e)
 		e.Close()

@@ -40,12 +40,20 @@ observe edits via `SubscribeChanged(func(string))` and
 `SubscribeDirtyChanged(func(bool))`. `Author` tags every Op for per-author undo;
 override it with a username before mounting if you want named history.
 
-**Dirty and saving.** `IsDirty` compares `Source()` with a saved baseline. A
-host with an asynchronous save captures `src := Source()`, sends it, and calls
-`MarkSavedAs(src)` from the reply, so text typed while the request was in
-flight stays dirty. `MarkSaved()` is `MarkSavedAs(Source())`, for a save with
-no gap. `SubscribeDirtyChanged` fires whenever either call, an edit or an undo
-moves `IsDirty`.
+**Dirty and saving.** `IsDirty` compares `Source()` with a saved baseline, and
+the pending suggestions too where `Source()` leaves them out, as markdown does.
+A host with an asynchronous save captures `p := SavePoint()`, sends `p.Source`
+and `p.Review`, and calls `MarkSavedAt(p)` from the reply, so anything typed
+while the request was in flight stays dirty. A host with no review state may
+capture `Source()` and call `MarkSavedAs(src)`; a pending suggestion then keeps
+the editor dirty, because nothing stored it. `MarkSaved()` takes the document as
+it stands, for a save with no gap. `SubscribeDirtyChanged` fires whenever one of
+these, an edit or an undo moves `IsDirty`, once per gesture.
+
+**Comments and suggested edits.** With `Suggesting` on, edits are recorded as
+pending suggestions, and `Comments` holds threads on the text. `Source()` reads
+as if every suggestion were declined; `SavePoint` and `LoadReview` save and
+restore the rest. See [Saved review state](review.md).
 
 ### Front-matter metadata
 
@@ -274,12 +282,14 @@ holds three texts: the version it loaded (base), the editor's unsaved text
   Text is kept byte for byte (CRLF, a last line without a newline).
 - `Editor.ApplyIncoming(base, theirs, by)` applies that merge to the live
   editor as one undo step. Only the changed top-level blocks are replaced, so
-  the rest keep their nodes, caret and suggestions. Each body clash becomes a
+  the rest keep their nodes, caret and suggestions; the suggestions of a
+  replaced block are put back on its new text, and any that no longer fit are in
+  `IncomingResult.Unplaced` and the next `SavePoint`. Each body clash becomes a
   suggested deletion of mine and a suggested insertion of theirs, credited to
   `by`: accepting gives theirs, rejecting gives mine. The saved baseline does
   not move, so the editor stays dirty. Until the user decides, `Source()` holds
-  both texts (suggestion marks flatten in markdown), so the host should not
-  save while `SuggestionHighlights()` is non-empty.
+  mine alone and theirs is only a suggestion, so the host should not save while
+  `UnresolvedClashes()` is above zero.
 - A clash that cannot be marked (inside a code block, a table cell, a fence)
   makes `ApplyIncoming` return `ErrClashNotShown` and change nothing, so the
   host keeps the file stale. A front-matter clash is not text: the editor keeps

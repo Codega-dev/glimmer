@@ -3,6 +3,7 @@ package docx
 import (
 	"archive/zip"
 	"bytes"
+	"reflect"
 	"sort"
 	"strings"
 	"testing"
@@ -280,8 +281,16 @@ func TestDocxRevisions_RoundTrip(t *testing.T) {
 	if !ins || !del {
 		t.Errorf("revision marks lost: ins=%v del=%v", ins, del)
 	}
-	// Markdown export flattens (text-safe, state dropped).
-	if got := (editors.MarkdownFlavor{}).Serialize(doc2); got != "say hello brave new world" {
-		t.Errorf("flattened = %q", got)
+	// Markdown export reads as if both were declined, and the review state
+	// beside it holds both, under ids that do not change from read to read.
+	if got := (editors.MarkdownFlavor{}).Serialize(doc2); got != "hello brave new world" {
+		t.Errorf("stripped = %q", got)
+	}
+	first := editors.ExtractReview(doc2, nil, editors.Review{})
+	if len(first.Suggestions) != 2 || first.Suggestions[0].ID == "" {
+		t.Fatalf("review of a Word file: %+v", first)
+	}
+	if again := editors.ExtractReview(doc2, nil, editors.Review{}); !reflect.DeepEqual(first, again) {
+		t.Errorf("reading twice differs: %+v, %+v", first, again)
 	}
 }

@@ -10,12 +10,6 @@ import (
 // merge clashes ApplyIncoming left unresolved.
 const MergeClashSource = "merge"
 
-// clashAttr marks a run as part of a clash ApplyIncoming made, valued with the
-// clash's id. It rides the same runs as the suggestion marks, so it splits,
-// undoes and clones with them, and counts only while the run is still a
-// suggestion.
-const clashAttr = "suggestClash"
-
 // holdMetaClashes remembers front-matter clashes from a merge, replacing any
 // held for the same key.
 func (e *Editor) holdMetaClashes(cs []Clash) {
@@ -52,8 +46,9 @@ func bodyClashes(doc Node) (ids []string, first Node) {
 // UnresolvedClashes counts the merge clashes ApplyIncoming left that nobody
 // has settled: each body clash whose suggestion is still pending, and each
 // front-matter key in IncomingResult.MetaClashes not yet set or resolved.
-// While it is above zero, Source() holds both sides' text for the body
-// clashes, so a host must not save. A validation run reports them as errors
+// While it is above zero, Source() holds only this side's text for the body
+// clashes, the other side's being a suggestion, so a host must not save it as
+// settled. A validation run reports them as errors
 // (see MergeClashSource); this is the same count, available at once.
 func (e *Editor) UnresolvedClashes() int {
 	ids, _ := bodyClashes(e.Doc)

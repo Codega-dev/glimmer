@@ -509,6 +509,13 @@ func (w *docxWalker) cellContent(c *docxCell) (plain, md string) {
 	// backslash plus <br>. The raw embed is the leaf a cell's <br> parses
 	// to, so the cell's source round-trips through the grid unchanged.
 	replaceBreaksWithCellBreaks(tmp)
+	// The grid cannot hold a tracked change, so a cell takes the text of both
+	// sides; markdown on its own would leave the insertions out.
+	for _, leaf := range editors.LeavesInOrder(tmp) {
+		if leaf.Attr(editors.SuggestAttr) != nil {
+			leaf.SetAttr(editors.SuggestAttr, nil)
+		}
+	}
 	md = editors.MarkdownFlavor{}.Serialize(tmp)
 	if md == plain {
 		md = ""

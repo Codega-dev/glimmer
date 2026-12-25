@@ -106,6 +106,33 @@ func (e *Editor) JoinNodes(nodeID string) {
 		NodeID: leftLeaves[len(leftLeaves)-1].NodeID(),
 		Offset: len([]rune(leftLeaves[len(leftLeaves)-1].Text())),
 	}
+	// OpJoinNodes adds the right block's first run to the left block's last
+	// one. When only one of them is a suggestion (or they are different ones)
+	// the text needs a run of its own to land in, or document text would
+	// become part of a pending insertion.
+	if last := leftLeaves[len(leftLeaves)-1]; isTextRun(last) {
+		first := block.Children()[0]
+		if leadingCheckboxEmbed(block) != nil && len(block.Children()) > 1 {
+			first = block.Children()[1]
+		}
+		if isTextRun(first) && first.Text() != "" && !sameSuggestion(last, first) {
+			e.beginUndoGroup()
+			defer e.endUndoGroup()
+			host := NewTextRunNode("")
+			for k, v := range first.Attrs() {
+				host.SetAttr(k, v)
+			}
+			if err := e.applyOp(&OpInsertNode{
+				ParentID: left.NodeID(),
+				Index:    len(left.Children()),
+				Inserted: host,
+				AuthorID: e.Author,
+				Stamp:    nextLamportTS(),
+			}); err != nil {
+				return
+			}
+		}
+	}
 	op := &OpJoinNodes{
 		LeftBlockID:  left.NodeID(),
 		RightBlockID: block.NodeID(),

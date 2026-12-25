@@ -1,23 +1,22 @@
 package editors
 
-import (
-	"image/color"
-	"strings"
-
-	"github.com/ricochet2200/glimmer/canvas"
-	"github.com/ricochet2200/glimmer/render"
-)
+import "strings"
 
 // Comment anchors, threads, and the host seams for margin UI.
 //
 // Anchors are context quotes, not offsets (see the collab plan): an anchor
 // carries a block hint plus up-to-40-char leading/trailing quotes cut at
 // word boundaries. Resolution is lazy — recomputed on demand, never
-// migrated per keystroke — and exact-match in v1: zero or ambiguous matches
-// orphan the thread (retained, quotes displayed) rather than guessing.
+// migrated per keystroke — and exact-match: zero or ambiguous matches
+// orphan the thread (retained, quotes displayed) rather than guessing. The one
+// thing that settles a repeated text is node identity: an anchor made on this
+// very tree attaches in the block it was made in, when it matches once there.
 // Matching is raw and case-sensitive; whitespace edits inside an anchor
 // orphan it. Non-text targets (images, atomic blocks) and whole-block
 // comments attach by node identity instead of quotes.
+//
+// These anchors live and die with the tree. ExtractReview writes the form that
+// is saved and survives a reload.
 
 // commentQuoteLen bounds each quote side in runes.
 const commentQuoteLen = 40
@@ -38,13 +37,25 @@ const (
 // CommentAnchor locates a thread: a block hint plus context quotes. Empty
 // quotes with a hint attach whole-block; a hint resolving to the document
 // root attaches document-level (see AnchorForDoc).
+//
+// **invariant:** the anchor is never changed once made; an edit can only stop
+// it from matching.
 type CommentAnchor struct {
 	BlockHint             string
 	Before, Target, After string
+
+	// root is the document the anchor was made on, whose node ids BlockHint
+	// can be trusted against; ids repeat from one parse to the next.
+	root Node
+	// saved is the anchor ApplyReview read, kept for ExtractReview to write
+	// back when the thread has no place in the document.
+	saved *ReviewAnchor
 }
 
-// CommentReply is one follow-up post on a thread.
+// CommentReply is one follow-up post on a thread. ID is unique within the
+// thread; ExtractReview derives one for a reply that has none.
 type CommentReply struct {
+	ID           string
 	Author, Text string
 	At           int64 // unix seconds; 0 when unknown
 }
@@ -61,7 +72,10 @@ type CommentThread struct {
 	Open         bool
 	Author, Text string
 	At           int64
-	Replies      []CommentReply
+	// Updated is when the thread last changed, as the saved review had it; 0
+	// for a thread never saved.
+	Updated int64
+	Replies []CommentReply
 }
 
 // CommentStore holds threads keyed by ID in insertion order. It carries no
@@ -80,22 +94,29 @@ func NewCommentStore() *CommentStore {
 	return &CommentStore{threads: map[string]*CommentThread{}}
 }
 
-// Add opens a thread on anchor, returning it. The ID mints process-unique
-// like NodeIDs.
+// Add opens a thread on anchor, returning it. The ID is unique across
+// processes, so threads made by different people can share one saved review.
 func (s *CommentStore) Add(anchor CommentAnchor, author, text string) *CommentThread {
 	t := &CommentThread{
-		ID:     "c" + nextNodeID(),
+		ID:     newReviewID("c"),
 		Anchor: anchor,
 		Open:   true,
 		Author: author,
 		Text:   text,
 	}
+	s.put(t)
+	return t
+}
+
+// put adds a thread that already has its ID, replacing one with the same.
+func (s *CommentStore) put(t *CommentThread) {
 	if s.threads == nil {
 		s.threads = map[string]*CommentThread{}
 	}
+	if _, ok := s.threads[t.ID]; !ok {
+		s.order = append(s.order, t.ID)
+	}
 	s.threads[t.ID] = t
-	s.order = append(s.order, t.ID)
-	return t
 }
 
 // Get returns the thread, or nil.
@@ -130,7 +151,7 @@ func (s *CommentStore) Threads() []*CommentThread {
 // Reply appends a follow-up post. It is a no-op on a missing thread.
 func (s *CommentStore) Reply(id, author, text string, at int64) {
 	if t, ok := s.threads[id]; ok {
-		t.Replies = append(t.Replies, CommentReply{Author: author, Text: text, At: at})
+		t.Replies = append(t.Replies, CommentReply{ID: newReviewID("r"), Author: author, Text: text, At: at})
 	}
 }
 
@@ -147,7 +168,7 @@ func AnchorForDoc(doc Node) CommentAnchor {
 	if doc == nil {
 		return CommentAnchor{}
 	}
-	return CommentAnchor{BlockHint: doc.NodeID()}
+	return CommentAnchor{BlockHint: doc.NodeID(), root: doc}
 }
 
 // AnchorForBlock returns a whole-block identity anchor: no quotes, so the
@@ -204,6 +225,7 @@ func AnchorForRange(doc Node, r Range) CommentAnchor {
 		endOff = len(runes)
 	}
 	return CommentAnchor{
+		root:      doc,
 		BlockHint: block.NodeID(),
 		Before:    cutBefore(runes, base),
 		Target:    string(runes[base:endOff]),
@@ -295,50 +317,46 @@ func locateInLeaves(leaves []Node, p Position) (Position, bool) {
 }
 
 // Resolve locates the thread against doc: hint block first, then the whole
-// document, requiring exactly one match of Before+Target+After. Identity
-// anchors (no quotes) attach to their block; doc-root hints are doc-level.
+// document, requiring exactly one match of Before+Target+After. An anchor made
+// on doc itself needs one match in its own block only. Identity anchors (no
+// quotes) attach to their block; doc-root hints are doc-level.
 func (s *CommentStore) Resolve(t *CommentThread, doc Node) (Range, AnchorStatus) {
 	if t == nil || doc == nil {
 		return Range{}, AnchorOrphaned
 	}
 	a := t.Anchor
+	hinted := FindNode(doc, a.BlockHint)
 	if a.BlockHint == "" {
-		return Range{}, AnchorOrphaned
+		hinted = nil
 	}
-	if node := FindNode(doc, a.BlockHint); node == nil {
-		return Range{}, AnchorOrphaned
-	} else if node == doc {
+	if hinted == doc && hinted != nil {
 		return Range{}, AnchorDocLevel
-	}
-	if a.Before == "" && a.Target == "" && a.After == "" {
-		return s.resolveIdentity(a.BlockHint, doc)
 	}
 	needle := a.Before + a.Target + a.After
 	if needle == "" {
-		return Range{}, AnchorOrphaned
-	}
-	// Hint fast path: exactly one match inside the hinted block.
-	if block := s.hintBlock(doc, a.BlockHint); block != nil {
-		if r, ok := matchInBlock(block, a, needle); ok {
-			// Ambiguity check: a second match anywhere orphans.
-			if countMatches(doc, needle) == 1 {
-				return r, AnchorAttached
-			}
+		if hinted == nil {
 			return Range{}, AnchorOrphaned
 		}
+		return s.resolveIdentity(a.BlockHint, doc)
 	}
-	// Whole-document search across every block in order.
+	if block := s.hintBlock(doc, a.BlockHint); hinted != nil && block != nil && a.root == doc {
+		if r, ok := matchInBlock(block, a, needle); ok {
+			return r, AnchorAttached
+		}
+	}
 	var found Range
 	hits := 0
 	for _, block := range docBlocks(doc) {
+		if !holdsLeaves(block) {
+			// A container's text is its blocks', which are searched themselves.
+			continue
+		}
 		if r, n := matchInBlockCount(block, a, needle); n > 0 {
 			hits += n
-			if hits == 1 {
-				found = r
-			}
+			found = r
 		}
 		if hits > 1 {
-			break
+			return Range{}, AnchorOrphaned
 		}
 	}
 	if hits == 1 {
@@ -399,7 +417,11 @@ func matchInBlockCount(block Node, a CommentAnchor, needle string) (Range, int) 
 	if idx < 0 {
 		return Range{}, 0
 	}
-	count := strings.Count(text, needle)
+	count := 1
+	if strings.Contains(text[idx+1:], needle) {
+		// Counted from the next byte on, so copies that overlap count too.
+		count = 2
+	}
 	// Map the target span (after Before) back to leaf positions. idx is a
 	// byte offset; convert the prefix to runes first.
 	startOff := len([]rune(text[:idx])) + len([]rune(a.Before))
@@ -446,19 +468,6 @@ func offsetToPosition(leaves []Node, off int) (Position, bool) {
 	return Position{NodeID: last.NodeID(), Offset: last.RuneCount()}, true
 }
 
-// countMatches counts needle occurrences across every block.
-func countMatches(doc Node, needle string) int {
-	n := 0
-	for _, block := range docBlocks(doc) {
-		text, _ := blockLeavesText(block)
-		n += strings.Count(text, needle)
-		if n > 1 {
-			break
-		}
-	}
-	return n
-}
-
 // docBlocks collects every block node in document order, descending into
 // lists and containers.
 func docBlocks(doc Node) []Node {
@@ -492,119 +501,6 @@ func (s *CommentStore) Highlights(doc Node) []CommentHighlight {
 		}
 		if r, st := s.Resolve(t, doc); st == AnchorAttached {
 			out = append(out, CommentHighlight{ThreadID: t.ID, Range: r, Open: t.Open})
-		}
-	}
-	return out
-}
-
-// MarkHighlight is one host-supplied background tint over a range: the
-// generic seam comment highlights (and future range treatments) paint
-// through. Zero colors never paint.
-type MarkHighlight struct {
-	Range Range
-	Color color.RGBA
-}
-
-// SetMarkHighlights replaces the editor's host highlight layer. Ranges
-// may span leaves; each covered leaf paints its slice. Stale node IDs and
-// fully-transparent colors skip at paint.
-func (e *Editor) SetMarkHighlights(marks []MarkHighlight) {
-	e.markHighlights = marks
-	e.Repaint()
-}
-
-// paintMarkHighlights tints every host highlight's background. Mirrors
-// paintFindMatches: per-leaf rects from the layout cache, clamped to the
-// leaf, skipped off-screen — under the doc text, under the selection.
-func (e *Editor) paintMarkHighlights(layer canvas.Surface) {
-	if len(e.markHighlights) == 0 {
-		return
-	}
-	for _, m := range e.markHighlights {
-		if m.Color.A == 0 || m.Range.Anchor.NodeID == "" {
-			continue
-		}
-		for _, span := range e.spansOfRange(m.Range) {
-			leaf := FindNode(e.Doc, span.id)
-			if leaf == nil {
-				continue
-			}
-			lo, ok := e.layoutCache[span.id]
-			if !ok {
-				continue
-			}
-			runes := []rune(leaf.Text())
-			a, b := span.start, span.end
-			if a < 0 {
-				a = 0
-			}
-			if b > len(runes) {
-				b = len(runes)
-			}
-			if a >= b {
-				continue
-			}
-			startX := lo.Origin.X + render.MeasureTextWidth(string(runes[:a]))
-			endX := lo.Origin.X + render.MeasureTextWidth(string(runes[:b]))
-			y := lo.Origin.Y - e.offsetY
-			fillRect(layer, float64(startX), float64(y), float64(endX-startX), float64(render.BasicTextHeight), m.Color)
-		}
-	}
-}
-
-// markSpan is one leaf's slice of a highlight range.
-type markSpan struct {
-	id         string
-	start, end int
-}
-
-// spansOfRange splits a range into per-leaf spans in document order,
-// clamping both ends into their leaves. Stale endpoints resolve empty.
-func (e *Editor) spansOfRange(r Range) []markSpan {
-	if e.Doc == nil {
-		return nil
-	}
-	start := r.Start(e.Doc)
-	end := r.End(e.Doc)
-	var out []markSpan
-	inRange := false
-	for _, leaf := range LeavesInOrder(e.Doc) {
-		id := leaf.NodeID()
-		if id == start.NodeID {
-			inRange = true
-			a := start.Offset
-			if a < 0 {
-				a = 0
-			}
-			if id == end.NodeID {
-				b := end.Offset
-				if b > leaf.RuneCount() {
-					b = leaf.RuneCount()
-				}
-				if b > a {
-					out = append(out, markSpan{id: id, start: a, end: b})
-				}
-				break
-			}
-			if a < leaf.RuneCount() {
-				out = append(out, markSpan{id: id, start: a, end: leaf.RuneCount()})
-			}
-			continue
-		}
-		if id == end.NodeID && inRange {
-			b := end.Offset
-			if b > leaf.RuneCount() {
-				b = leaf.RuneCount()
-			}
-			if b > 0 {
-				out = append(out, markSpan{id: id, start: 0, end: b})
-			}
-			break
-		}
-		if inRange {
-			if leaf.RuneCount() > 0 {
-				out = append(out, markSpan{id: id, start: 0, end: leaf.RuneCount()})
-			}
 		}
 	}
 	return out

@@ -126,7 +126,7 @@ func TestCommentAnchor_OrphansOnInnerEdit(t *testing.T) {
 	}
 }
 
-func TestCommentAnchor_DuplicateTextOrphans(t *testing.T) {
+func TestCommentAnchor_DuplicateText(t *testing.T) {
 	e := NewEditorFromSource("e", "same same\n\nsame same", MarkdownFlavor{})
 	defer e.Close()
 	leaf := LeavesInOrder(e.Doc)[0]
@@ -136,8 +136,38 @@ func TestCommentAnchor_DuplicateTextOrphans(t *testing.T) {
 	}
 	s := NewCommentStore()
 	th := s.Add(AnchorForRange(e.Doc, r), "ada", "which same?")
-	if _, st := s.Resolve(th, e.Doc); st != AnchorOrphaned {
+	// On the tree it was made on, the block's id says which one.
+	if got, st := s.Resolve(th, e.Doc); st != AnchorAttached || got.Anchor != r.Anchor {
+		t.Fatalf("status = %d range %+v, want attached at %+v", st, got, r)
+	}
+	// On another parse the same id proves nothing.
+	other := MarkdownFlavor{}.Parse("new\n\nsame same\n\nsame same")
+	if _, st := s.Resolve(th, other); st != AnchorOrphaned {
 		t.Fatalf("status = %d, want orphaned on ambiguity", st)
+	}
+	// Repeats that overlap are still two candidates.
+	aa := NewCommentStore()
+	at := aa.Add(CommentAnchor{BlockHint: "x", Target: "aa"}, "ada", "")
+	if _, st := aa.Resolve(at, MarkdownFlavor{}.Parse("aaa")); st != AnchorOrphaned {
+		t.Fatalf("status = %d for an overlapping repeat, want orphaned", st)
+	}
+}
+
+func TestCommentAnchor_InsideListAndQuote(t *testing.T) {
+	doc := MarkdownFlavor{}.Parse("- one alpha\n- two\n\n> three beta")
+	s := NewCommentStore()
+	for _, word := range []string{"alpha", "beta"} {
+		for _, l := range LeavesInOrder(doc) {
+			if i := strings.Index(l.Text(), word); i >= 0 {
+				th := s.Add(AnchorForRange(doc, Range{
+					Anchor: Position{NodeID: l.NodeID(), Offset: i},
+					Focus:  Position{NodeID: l.NodeID(), Offset: i + len(word)},
+				}), "ada", "")
+				if _, st := s.Resolve(th, doc.Clone()); st != AnchorAttached {
+					t.Errorf("%s: status = %d, want attached", word, st)
+				}
+			}
+		}
 	}
 }
 
