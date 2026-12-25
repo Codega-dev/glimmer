@@ -37,29 +37,29 @@ import (
 //
 //   - Fed rows (DataShapeRows / DataShapeBoard): step 3 — a writer must not
 //     let an insert, update, delete or move reach its source at AccessRead.
-//   - Own value (DataShapeNone / DataShapeOptions / DataShapeValue with a
-//     BindOutput or a ReadOnly/Editable/Enabled feature, and not one with no
-//     value of its own): step 2 — gestures change a bind output or fire a
-//     change event at AccessWrite and neither at AccessRead.
+//   - Own value (DataShapeNone / DataShapeOptions / DataShapeValue that
+//     holds a value of its own): step 2 — gestures change a bind output or
+//     fire a change event at AccessWrite and neither at AccessRead.
 //   - Everything else, including every Series / Diagram / Schema /
 //     Notifications widget: step 4 only — AccessHidden gives no layout
 //     space, no hit and no tab stop.
 //
-// The no-value-of-its-own rule is: a widget whose signals are only
-// action signals (Clicked, Activated, PageChanged, TabChanged, … — no
-// signal that reports a change to a held value) and which has no bind
-// output is an action/navigation widget, not a value holder. Widgets whose
-// only change signal is Changed but which hold no bindable value (Editor,
-// RuleEditor, PropertyGrid, …) are covered by their own sibling-task
-// tests and are also excluded here by the bind-output requirement — see
-// the rules page.
+// The rule over the registration for "holds a value of its own" is:
+//   - DataShape must be None, Options or Value (any collection shape —
+//     Rows, Board, Series, Diagram, Schema, Notifications — is never
+//     own-value, whatever outputs and features it declares);
+//   - it must declare a ReadOnly feature (a value the host can show
+//     read-only), or a BindOutput;
+//   - a widget with a BindOutput that accepts children and declares none
+//     of ReadOnly/Editable/Enabled is a navigation host (AppShell,
+//     Stepper): its output names which child page is active, not a value
+//     access gates;
+//   - Editable and Enabled alone on a widget with no BindOutput and no
+//     ReadOnly feature are action affordances (buttons, links, chips),
+//     not a held value.
 //
-// A widget with no value of its own is decided by: it has no BindOutput
-// and none of its signals is a value-change signal (Changed, Edited,
-// StepChanged, SelectedChanged, …). The value-change set is closed under
-// the names the catalog uses; an action-only widget (Button, Link, FAB,
-// RecordButton, TabView, StackedWidget, AppShell, …) never changes a held
-// value, so read access cannot change anything it does.
+// Widgets a person can edit that fall outside this group are covered by
+// their own sibling-task tests listed on the rules page.
 func TestAccessConformance(t *testing.T) {
 	ws := catalog.All()
 	if len(ws) == 0 {
@@ -70,9 +70,11 @@ func TestAccessConformance(t *testing.T) {
 	for _, w := range ws {
 		switch {
 		case w.DataShape == catalog.DataShapeRows || w.DataShape == catalog.DataShapeBoard:
-			if p, isWriter := accessFedRows(t, w); isWriter {
+			p, isWriter := accessFedRows(t, w)
+			if isWriter {
 				writers = append(writers, w.Name)
-			} else if p != "" {
+			}
+			if p != "" {
 				problems = append(problems, p)
 			}
 		case accessOwnValue(w):
@@ -102,60 +104,27 @@ func TestAccessConformance(t *testing.T) {
 	}
 }
 
-// accessOwnValue reports whether w is an own-value widget: DataShape is
-// None, Options or Value, it has a bind output or a ReadOnly/Editable/
-// Enabled feature, and it is not one with no value of its own (an
-// action/navigation widget — no bind output and no value-change signal).
+// accessOwnValue reports whether w holds a value of its own, by the rule
+// over its registration documented on TestAccessConformance.
 func accessOwnValue(w catalog.Widget) bool {
 	switch w.DataShape {
 	case catalog.DataShapeNone, catalog.DataShapeOptions, catalog.DataShapeValue:
 	default:
 		return false
 	}
-	if len(w.Outputs) == 0 && !hasFeature(w, "ReadOnly", "Editable", "Enabled") {
-		return false
-	}
-	if !(len(w.Outputs) == 0 && !hasValueChangeSignal(w)) {
-		// Navigation widgets (AppShell, Stepper, TabView, …) report only
-		// navigation signals (PageChanged, StepChanged, TabChanged) and
-		// hold no editable value: their output is which page is shown,
-		// which read access does not gate. Decided by the signal set,
-		// not by name: a widget with any value-change signal stays in.
-		if len(w.Signals) > 0 {
-			navOnly := true
-			for _, sg := range w.Signals {
-				switch sg.Name {
-				case "PageChanged", "StepChanged", "TabChanged", "TabClose":
-				default:
-					navOnly = false
-				}
-			}
-			if navOnly {
-				return false
-			}
-		}
+	if hasFeature(w, "ReadOnly") {
 		return true
 	}
-	return false
-}
-
-// hasValueChangeSignal reports whether any of w's signals reports a change
-// to a held value rather than an action (click, activation, navigation).
-func hasValueChangeSignal(w catalog.Widget) bool {
-	for _, s := range w.Signals {
-		switch s.Name {
-		case "Changed", "Edited", "StepChanged", "SelectedChanged",
-			"SelectionChanged", "SelectionCountChanged", "Toggled",
-			"Submitted", "RecordStart", "RecordStop", "RecordCancel",
-			"Send", "KeyDown", "ActionPressed", "RowsChanged",
-			"HSLAChanged", "RChanged", "GChanged", "BChanged",
-			"AChanged", "HChanged", "SChanged", "LChanged",
-			"RangeSelected", "PointClicked", "ZoomChanged",
-			"FlowSelected", "StageSelected":
-			return true
-		}
+	if len(w.Outputs) == 0 {
+		return false
 	}
-	return false
+	// A bind output on a host that accepts children, with no editable or
+	// enabled capability, reports navigation state (which child is active),
+	// not a value access gates.
+	if w.AcceptsChildren && !hasFeature(w, "Editable", "Enabled") {
+		return false
+	}
+	return true
 }
 
 func hasFeature(w catalog.Widget, names ...string) bool {
@@ -170,8 +139,8 @@ func hasFeature(w catalog.Widget, names ...string) bool {
 }
 
 // accessHiddenProblems checks step 4 for one widget: with AccessHidden on
-// the widget itself, a vertical layout gives it no space, it is not hit,
-// and it is not in the tab order.
+// the widget itself, a vertical layout gives it no space, it is not hit at
+// the place it occupied when visible, and it is not in the tab order.
 func accessHiddenProblems(t *testing.T, w catalog.Widget) []string {
 	t.Helper()
 	if w.New == nil {
@@ -181,37 +150,93 @@ func accessHiddenProblems(t *testing.T, w catalog.Widget) []string {
 	if inst == nil {
 		return []string{w.Name + ": constructor returned nil"}
 	}
+	// Make the widget focusable so the tab-order check is not trivially
+	// satisfied by a widget that never had a tab stop.
+	inst.Base().Focusable = true
+	host := inputs.NewContainer("access-hidden-host")
+	host.SetVariant(theme.ContainerPlain)
+	host.SetLayout(layout.NewVerticalLayout(0))
+	host.AddChild(inst)
+	// Find where the visible widget sits and prove a point there hits it
+	// (or a descendant), so the hidden hit check is over real space.
+	host.Layout(render.Rect{X: 0, Y: 0, W: 400, H: 400})
+	if inst.Bounds().IsEmpty() {
+		inst.Base().SetFixedSize(120, 40)
+		host.Layout(render.Rect{X: 0, Y: 0, W: 400, H: 400})
+	}
+	vis := inst.Bounds()
+	// The hit point is the centre of the space the visible widget occupied,
+	// so the hidden hit check is over real space (a widget with no natural
+	// size at all gets the middle of the host).
+	hitPoint := render.Point{X: 200, Y: 200}
+	if !vis.IsEmpty() {
+		hitPoint = render.Point{X: vis.X + vis.W/2, Y: vis.Y + vis.H/2}
+	}
 	inst.Base().SetAccess(core.AccessHidden)
 	// Layout space: a vertical container holding only the hidden widget
 	// measures 0 for it (LayoutInputs drops invisible children; the
 	// widget's own Measure still reports its natural size, as with
 	// SetVisible(false)).
-	host := inputs.NewContainer("access-hidden-host")
-	host.SetVariant(theme.ContainerPlain)
-	host.SetLayout(layout.NewVerticalLayout(0))
-	host.AddChild(inst)
 	if sz := host.Measure(render.Constraints{MaxW: 400, MaxH: 400}); sz.W != 0 || sz.H != 0 {
 		return []string{fmt.Sprintf("%s: hidden widget takes %dx%d in a vertical layout, want 0x0", w.Name, sz.W, sz.H)}
 	}
-	// Laid out in a vertical layout the hidden widget gets no bounds.
-	host.Layout(render.Rect{X: 0, Y: 0, W: 200, H: 200})
+	host.Layout(render.Rect{X: 0, Y: 0, W: 400, H: 400})
 	if b := inst.Bounds(); !b.IsEmpty() {
 		return []string{fmt.Sprintf("%s: hidden widget laid out at %v, want empty", w.Name, b)}
 	}
-	// Hit: lay the host out at a size and hit-test the widget's own
-	// would-be centre. The hit must not be the widget.
-	host.Layout(render.Rect{X: 0, Y: 0, W: 200, H: 200})
-	hit := dispatch.HitTest(host, render.Point{X: 100, Y: 100})
-	if hit == core.Widget(inst) {
-		return []string{w.Name + ": hidden widget is hit"}
+	// Hit: the point that hit the visible widget must no longer hit it or
+	// a descendant.
+	if hit := dispatch.HitTest(host, hitPoint); accessIsSelfOrDescendant(hit, inst) {
+		return []string{w.Name + ": hidden widget is hit at its would-be centre"}
 	}
-	// Tab order: the widget must not be focusable when hidden. A hidden
-	// widget reports IsVisible false, which removes it from the tab
-	// order; assert that directly.
 	if inst.Base().IsVisible() {
 		return []string{w.Name + ": hidden widget reports IsVisible"}
 	}
+	// Tab order through the real dispatcher: a host holding the hidden
+	// (focusable) widget and a visible focusable sentinel; Tab must only
+	// ever land on the sentinel.
+	tabInst := w.New("access-hidden-tab-" + w.Name)
+	if tabInst == nil {
+		return []string{w.Name + ": constructor returned nil for tab check"}
+	}
+	tabInst.Base().Focusable = true
+	tabInst.Base().SetAccess(core.AccessHidden)
+	sentinel := inputs.NewButton("access-hidden-sentinel", "sentinel")
+	tabHost := inputs.NewContainer("access-hidden-tab-host")
+	tabHost.SetVariant(theme.ContainerPlain)
+	tabHost.SetLayout(layout.NewVerticalLayout(0))
+	tabHost.AddChild(tabInst)
+	tabHost.AddChild(sentinel)
+	d, _ := accessGestureEnv(t)
+	d.SetFocus(nil)
+	sawSentinel := false
+	for i := 0; i < 4; i++ {
+		d.SimulateKeyDown(tabHost, core.KeyTab, 0)
+		f := d.Focused()
+		if accessIsSelfOrDescendant(f, tabInst) {
+			return []string{w.Name + ": hidden widget is in the tab order"}
+		}
+		if f == core.Widget(sentinel) {
+			sawSentinel = true
+		}
+	}
+	if !sawSentinel {
+		return []string{w.Name + ": tab traversal never reached the visible sentinel"}
+	}
 	return nil
+}
+
+// accessIsSelfOrDescendant reports whether node is target or below it.
+func accessIsSelfOrDescendant(node, target core.Widget) bool {
+	if node == nil || target == nil {
+		return false
+	}
+	for w := node; w != nil; w = w.Parent() {
+		if w == target {
+			return true
+		}
+	}
+	return false
 }
 
 func accessOwnValueProblems(t *testing.T, w catalog.Widget) []string {
@@ -450,6 +475,17 @@ func accessOwnValueSeed(inst core.Widget) {
 		v.SetValue(time.Date(2026, time.January, 1, 11, 15, 0, 0, time.UTC))
 	case *datetime.DateTimeField:
 		v.SetValue(time.Date(2026, time.May, 28, 14, 30, 0, 0, time.UTC))
+	case *datetime.DateRangePicker:
+		v.WithMode(datetime.Desktop)
+		v.SetValue(datetime.Range{
+			Start: time.Date(2026, time.May, 28, 0, 0, 0, 0, time.UTC),
+			End:   time.Date(2026, time.June, 2, 0, 0, 0, 0, time.UTC),
+		})
+	case *datetime.DateTimeRangePicker:
+		v.SetValue(datetime.Range{
+			Start: time.Date(2026, time.May, 28, 9, 30, 0, 0, time.UTC),
+			End:   time.Date(2026, time.June, 2, 17, 15, 0, 0, time.UTC),
+		})
 	case *inputs.AppShell:
 		v.AddPage("One", "", inputs.NewLabel("app-one", "One"))
 		v.AddPage("Two", "", inputs.NewLabel("app-two", "Two"))
@@ -482,25 +518,275 @@ func accessGestureEnv(t *testing.T) (*dispatch.Dispatcher, *dispatch.ScriptInput
 // returns (problem, isWriter). A writer is a widget for which at least
 // one insert, update, delete or move reached the recorder at write.
 // Non-writers are logged by name and do not fail.
+//
+// Which write path a widget gets is decided by the capabilities its
+// instance offers (a row mutator setter/field, a move-source setter, a
+// SetSource contract), never by the widget's name: a new fed-rows widget
+// reaches the same recorder wiring and gesture script automatically.
 func accessFedRows(t *testing.T, w catalog.Widget) (string, bool) {
 	t.Helper()
-	switch w.Name {
-	case "Tree", "Table", "List":
+	inst := w.New("access-fed-probe-" + w.Name)
+	if inst == nil {
+		return w.Name + ": constructor returned nil", false
+	}
+	if _, ok := inst.(interface {
+		SetSource(inputs.DataSource)
+		SetMutator(inputs.RowMutator)
+		RowCenterY(int) (int, bool)
+		SelectedRowKey() string
+	}); ok {
 		return accessTreeFedRows(t, w)
-	case "Kanban":
+	}
+	if _, ok := inst.(interface {
+		SetSource(inputs.KanbanSource)
+		SetMoveSource(inputs.KanbanMoveSource)
+		SelectedCardKey() string
+	}); ok {
 		return accessKanbanFedRows(t, w)
-	case "Container":
-		t.Logf("fed-rows non-writer: Container (stamps one template per row, never writes to its source)")
+	}
+	return accessGenericFedRows(t, w)
+}
+
+// accessGenericRowSource is an in-memory data.PagedSource[data.Row] for
+// fed-rows widgets that take the generic paged row contract.
+type accessGenericRowSource struct {
+	changes core.Publisher[data.Change[data.Row]]
+	rows    []data.Row
+}
+
+func (s *accessGenericRowSource) Changes() *core.Publisher[data.Change[data.Row]] {
+	return &s.changes
+}
+func (s *accessGenericRowSource) Page(_ data.Key, offset, limit int, done func(data.Page[data.Row], error)) {
+	if offset < 0 {
+		offset = 0
+	}
+	if offset > len(s.rows) {
+		offset = len(s.rows)
+	}
+	end := len(s.rows)
+	if limit > 0 && offset+limit < end {
+		end = offset + limit
+	}
+	done(data.Page[data.Row]{Items: append([]data.Row(nil), s.rows[offset:end]...), Total: len(s.rows)}, nil)
+}
+
+// accessAttachWriteRecorders installs the test's recorders on every write
+// path the instance offers, by capability: any Set* method taking an
+// interface the recorder implements, or any exported field assignable
+// from it. Returns which paths were found.
+func accessAttachWriteRecorders(inst core.Widget) (mut *accessRecordingMutator, move *accessKanbanMoveRecorder, hasMut, hasMove bool) {
+	mut = &accessRecordingMutator{}
+	move = &accessKanbanMoveRecorder{}
+	rv := reflect.ValueOf(inst)
+	if !rv.IsValid() || rv.Kind() != reflect.Pointer {
+		return mut, move, false, false
+	}
+	rt := rv.Type()
+	for i := 0; i < rt.NumMethod(); i++ {
+		m := rv.Method(i)
+		mt := m.Type()
+		if mt.NumIn() != 1 || mt.In(0).Kind() != reflect.Interface {
+			continue
+		}
+		pt := mt.In(0)
+		if reflect.TypeOf(mut).Implements(pt) {
+			m.Call([]reflect.Value{reflect.ValueOf(mut)})
+			hasMut = true
+		}
+		if reflect.TypeOf(move).Implements(pt) {
+			m.Call([]reflect.Value{reflect.ValueOf(move)})
+			hasMove = true
+		}
+	}
+	ev := rv.Elem()
+	if ev.IsValid() && ev.Kind() == reflect.Struct {
+		et := ev.Type()
+		for i := 0; i < ev.NumField(); i++ {
+			f := ev.Field(i)
+			if !f.CanSet() || f.Kind() != reflect.Interface {
+				continue
+			}
+			ft := et.Field(i).Type
+			if reflect.TypeOf(mut).Implements(ft) {
+				f.Set(reflect.ValueOf(mut))
+				hasMut = true
+			}
+			if reflect.TypeOf(move).Implements(ft) {
+				f.Set(reflect.ValueOf(move))
+				hasMove = true
+			}
+		}
+	}
+	return mut, move, hasMut, hasMove
+}
+
+// accessFeedGeneric feeds an in-memory slice source through whichever
+// SetSource contract the instance declares, and returns a snapshot of the
+// source's item labels.
+func accessFeedGeneric(inst core.Widget) func() []string {
+	cols := []inputs.TreeColumn{
+		{Title: "Name", Field: "name", Editor: inputs.CellEditor{Kind: inputs.EditText}, Sortable: true},
+	}
+	if s, ok := inst.(interface{ SetSource(inputs.DataSource) }); ok {
+		if c, ok := inst.(interface{ SetColumns([]inputs.TreeColumn) }); ok {
+			c.SetColumns(cols)
+		}
+		src := &inputs.SliceSource[accessTreeItem]{
+			Items: []accessTreeItem{{Name: "alpha"}, {Name: "beta"}},
+			Cols:  cols,
+			Key:   func(it accessTreeItem) inputs.RowKey { return inputs.RowKey(it.Name) },
+			Row: func(it accessTreeItem) inputs.Row {
+				return inputs.Row{Key: inputs.RowKey(it.Name), Label: it.Name, Texts: []string{it.Name}, Record: map[string]any{"name": it.Name}}
+			},
+			SetField: func(it *accessTreeItem, field, text string) error {
+				if field == "name" {
+					it.Name = text
+				}
+				return nil
+			},
+		}
+		s.SetSource(src)
+		return func() []string {
+			out := make([]string, 0, len(src.Items))
+			for _, it := range src.Items {
+				out = append(out, it.Name)
+			}
+			return out
+		}
+	}
+	if s, ok := inst.(interface{ SetSource(inputs.KanbanSource) }); ok {
+		if c, ok := inst.(interface{ SetColumns([]inputs.KanbanColumn) }); ok {
+			c.SetColumns([]inputs.KanbanColumn{
+				{Key: "todo", Title: "To Do"},
+				{Key: "doing", Title: "Doing"},
+				{Key: "done", Title: "Done"},
+			})
+		}
+		src := inputs.NewKanbanSliceSource(
+			inputs.KanbanCard{Key: "a", Column: "todo", Title: "First"},
+			inputs.KanbanCard{Key: "b", Column: "todo", Title: "Second"},
+			inputs.KanbanCard{Key: "c", Column: "doing", Title: "Third"},
+		)
+		s.SetSource(src)
+		return func() []string {
+			var out []string
+			src.Page("", 0, 0, func(p data.Page[inputs.KanbanCard], _ error) {
+				for _, c := range p.Items {
+					out = append(out, string(c.Key)+":"+string(c.Column)+":"+c.Title)
+				}
+			})
+			return out
+		}
+	}
+	if s, ok := inst.(interface {
+		SetSource(data.PagedSource[data.Row], inputs.ItemTemplate)
+	}); ok {
+		src := &accessGenericRowSource{rows: []data.Row{
+			{Key: "alpha", Label: "alpha", Texts: []string{"alpha"}},
+			{Key: "beta", Label: "beta", Texts: []string{"beta"}},
+		}}
+		s.SetSource(src, func() (core.Widget, func(data.Row)) {
+			lbl := inputs.NewLabel("access-generic-row", "")
+			return lbl, func(r data.Row) { lbl.SetText(r.Label) }
+		})
+		return func() []string {
+			out := make([]string, 0, len(src.rows))
+			for _, r := range src.rows {
+				out = append(out, r.Label)
+			}
+			return out
+		}
+	}
+	return func() []string { return nil }
+}
+
+// accessGenericFedRows is the behaviour-driven path for a fed-rows widget
+// that is neither tree-shaped nor board-shaped: feed it a slice source,
+// attach recorders to every write path it exposes, drive the gestures at
+// write and read, and classify it by what actually reached a recorder.
+func accessGenericFedRows(t *testing.T, w catalog.Widget) (string, bool) {
+	t.Helper()
+	run := func(access core.Access) (mut *accessRecordingMutator, move *accessKanbanMoveRecorder, before, after []string) {
+		inst := w.New("access-fed-" + w.Name)
+		mut, move, hasMut, hasMove := accessAttachWriteRecorders(inst)
+		snapshot := accessFeedGeneric(inst)
+		before = snapshot()
+		host := inputs.NewContainer("access-fed-host")
+		host.SetLayout(layout.NewVerticalLayout(0))
+		host.AddChild(inst)
+		host.Base().SetAccess(access)
+		host.Layout(render.Rect{X: 0, Y: 0, W: 400, H: 300})
+		if hasMut || hasMove {
+			accessGenericFedRowsDrive(t, host, inst)
+		}
+		return mut, move, before, snapshot()
+	}
+	mutW, moveW, _, _ := run(core.AccessWrite)
+	writesAtWrite := 0
+	if mutW != nil {
+		writesAtWrite += mutW.inserts + mutW.updates + mutW.deletes
+	}
+	if moveW != nil {
+		writesAtWrite += moveW.moves
+	}
+	if writesAtWrite == 0 {
+		t.Logf("fed-rows non-writer: %s (nothing reached a write recorder at AccessWrite)", w.Name)
 		return "", false
-	case "Graph":
-		t.Logf("fed-rows non-writer: Graph (edits its own nodes, never writes to a source)")
-		return "", false
-	case "FileExplorer":
-		t.Logf("fed-rows non-writer: FileExplorer (feeds rows through its embedded Tree; its own tests cover access)")
-		return "", false
-	default:
-		t.Logf("fed-rows non-writer: %s (no source write path in this check)", w.Name)
-		return "", false
+	}
+	mutR, moveR, beforeR, afterR := run(core.AccessRead)
+	writesAtRead := 0
+	if mutR != nil {
+		writesAtRead += mutR.inserts + mutR.updates + mutR.deletes
+	}
+	if moveR != nil {
+		writesAtRead += moveR.moves
+	}
+	if writesAtRead > 0 {
+		return fmt.Sprintf("%s: %d write(s) reached the recorder under AccessRead", w.Name, writesAtRead), true
+	}
+	if !reflect.DeepEqual(beforeR, afterR) {
+		return fmt.Sprintf("%s: source items changed under AccessRead (%v -> %v)", w.Name, beforeR, afterR), true
+	}
+	return "", true
+}
+
+// accessGenericFedRowsDrive runs the fed-rows gesture script (double click
+// and typing on a cell, Enter, Delete, drag across the widget) over the
+// host.
+func accessGenericFedRowsDrive(t *testing.T, host core.Widget, inst core.Widget) {
+	t.Helper()
+	b := inst.Bounds()
+	if b.W <= 0 || b.H <= 0 {
+		b = render.Rect{X: 0, Y: 0, W: 400, H: 300}
+	}
+	x := b.X + 20
+	y0 := b.Y + 40
+	if y0 >= b.Y+b.H {
+		y0 = b.Y + b.H/2
+	}
+	y1 := b.Y + b.H - 20
+	if y1 <= y0 {
+		y1 = b.Y + b.H/2
+	}
+	d, si := accessGestureEnv(t)
+	steps := []testutil.Step{
+		{Kind: testutil.GestureMove, X: x, Y: y0},
+		{Kind: testutil.GesturePress, X: x, Y: y0, Button: core.MouseButtonLeft},
+		{Kind: testutil.GestureRelease, X: x, Y: y0, Button: core.MouseButtonLeft},
+		{Kind: testutil.GesturePress, X: x, Y: y0, Button: core.MouseButtonLeft},
+		{Kind: testutil.GestureRelease, X: x, Y: y0, Button: core.MouseButtonLeft},
+		{Kind: testutil.GestureType, Text: "x"},
+		{Kind: testutil.GestureKey, Key: core.KeyEnter},
+		{Kind: testutil.GestureKeyUp, Key: core.KeyEnter},
+		{Kind: testutil.GestureKey, Key: core.KeyDelete},
+		{Kind: testutil.GestureKeyUp, Key: core.KeyDelete},
+		{Kind: testutil.GesturePress, X: x, Y: y0, Button: core.MouseButtonLeft},
+		{Kind: testutil.GestureMove, X: x, Y: y1},
+		{Kind: testutil.GestureRelease, X: x, Y: y1, Button: core.MouseButtonLeft},
+	}
+	for _, p := range testutil.RunGesture(t, host, 400, 300, testutil.Gesture{Steps: steps}, nil, d, si) {
+		t.Logf("fed-rows gesture problem: %s", p)
 	}
 }
 
@@ -564,13 +850,6 @@ func accessTreeFedRows(t *testing.T, w catalog.Widget) (string, bool) {
 	}
 	mutW, srcW, _, _ := run(core.AccessWrite)
 	writesAtWrite := mutW.inserts + mutW.updates + mutW.deletes
-	if writesAtWrite == 0 {
-		// The gesture script may not have reached the mutator; fall back
-		// to driving the cell editor directly so a writer is still
-		// detected. If that also writes nothing, Tree is a non-writer
-		// for this check and fails as such below.
-		t.Logf("Tree: gesture script wrote nothing at AccessWrite (inserts=%d updates=%d deletes=%d)", mutW.inserts, mutW.updates, mutW.deletes)
-	}
 	mutR, srcR, selBeforeR, selAfterR := run(core.AccessRead)
 	if mutR.inserts+mutR.updates+mutR.deletes > 0 {
 		return fmt.Sprintf("%s: %d write(s) reached the mutator under AccessRead", w.Name, mutR.inserts+mutR.updates+mutR.deletes), writesAtWrite > 0

@@ -55,5 +55,53 @@ the other.
 
 ## What each widget shows at read
 
+Read stops changing data; it does not stop a person looking around.
+Selecting a row or card, activating it, expanding, scrolling, sorting and
+filtering are not changes to data and stay at `AccessRead`.
+
+The rows below cover every widget the access check treats as holding a
+value of its own, every fed-rows widget, and every editable widget the
+check does not reach (covered by its own sibling-task test).
+
 | Widget | At read |
 | ------ | ------- |
+| ButtonGroup | Selected segment shows at full strength; member clicks and keys change nothing and fire no change event; no hover or press layer paints. |
+| Checkbox | Checked marks show at full strength; clicks and hover change nothing and fire no change event; no state layer paints. |
+| ChipInput | Behaves and paints as read-only: no entry, no chip added or removed. |
+| ColorField | Read-only: no hex editing and the colour dialog does not open. |
+| ColorWheel | Wheel paints at full strength; drags and keys change no colour and fire no change event. |
+| ComboBox | Selected text shows at full strength behind the faint ring, no chevron; click, Space, Enter and arrow keys open no popup and change nothing. Caller `ReadOnly` is untouched. |
+| DateField | Read-only: no typing, segment cycling or clearing. |
+| DateRangePicker | Read-only: no field edits, calendar or range edits, and no toolbar opening in Auto/Desktop/Mobile/Toolbar modes. |
+| DateTimeField | Read-only: no typing, segment cycling or clearing. |
+| DateTimeRangePicker | Read-only: no field edits. |
+| FontPicker | Behaves as its ComboBox: selected family shows, no dropdown, no type-to-filter edit. |
+| IconDropdown | Selected icon shows at full strength behind the faint ring; clicks and keys open no menu and change nothing; no hover or press layer. |
+| NumberInput | Read-only: no typing, wheel, arrow keys or steppers. |
+| RadioButton | Selected ring and dot show at full strength; clicks and hover change nothing and fire no change event; no state layer paints. |
+| Slider | Filled track and value label show at full strength, thumb not drawn; drags, clicks, keys and hover change nothing and fire no change event. |
+| SpaceField | Read-only: no rung or custom edits. |
+| TextInput | Read-only: no typing, caret or selection editing. |
+| TimeField | Read-only: no typing, segment cycling or clearing. |
+| TimeRangePicker | Read-only: no field edits. |
+| Tree (Tree, Table and List variants) | Rows show, cells do not edit, rows are not inserted, deleted or reordered; selection, expansion, sorting, filtering and scrolling stay, and the selection outputs still change. |
+| Kanban | Cards show; a drag reaches no move source; cards can still be selected and activated and `selectedCard` still changes. |
+| Container | Stamped rows show; the template inputs inside them are own-value widgets and follow the rows above through the read cascade; the Container never writes to its source. |
+| Graph | Canvas shows; nodes and edges are not dragged, resized, created or deleted; selection, pan and wheel zoom stay (`graphs/access_test.go`). |
+| Diagram | Read-only figure: no drag, resize, edge edit, FAB or drop; selection and link follow stay (`uml/access_test.go`). |
+| Condition | Sentence shows; no segment opens an editor (`inputs/access_collections_test.go`). |
+| ExpressionBar | Typed text shows; no typing edits it or publishes `Changed`; the chips toggle stays an action. |
+| Editor | Read-only exactly as `SetEditable(false)`: no edits, undo/redo or quick fix (`editors/access_test.go`). |
+| MetaPanel | Every field is locked (`editors/access_test.go`). |
+| Label | Text shows; an editable Label does not enter edit on double click (`inputs/access_fields_test.go`). |
+| Chip | Label shows; an editable Chip does not enter edit on double click (`inputs/access_fields_test.go`). |
+| Link | Text shows; an editable Link does not enter edit on double click (`inputs/access_fields_test.go`). |
+| GanttBar | Bar starts no drag or resize, standalone or inside a Tree (`inputs/access_collections_test.go`). |
+| PropertyGrid | Every row behaves as ReadOnly (`inputs/access_collections_test.go`). |
+| RuleEditor | Sentence shows; no chip opens an editor and nothing can be added or removed (`inputs/access_collections_test.go`). |
+| DrawOverlay | Behaves as the ReadOnly variant: no pointer input (`inputs/access_collections_test.go`). |
+| DurationField | Read-only: no typing, wheel, arrow keys or stepper changes (`datetime/access_fields_test.go`). |
+| DurationPicker | Read-only: no field edits or column option picks (`datetime/access_fields_test.go`). |
+| NotificationList | Selection and activation stay; read is not a data editor's gate, so notice selection and activation outputs still change. |
+| Chart | Series paints; range/point selection and zoom stay (looking, not editing data). |
+| FileExplorer | Embedded Tree shows rows; selection and opening files stay, while row edit/delete/drag are gated by the Tree's read state. |

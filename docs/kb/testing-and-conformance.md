@@ -448,6 +448,27 @@ registered field or no longer fails, and `TestCatalogSaveAccessFires` proves
 the rule bites on a synthetic widget under `-short`. The rule itself is
 explained in [glimmer-files-and-catalog.md](glimmer-files-and-catalog.md#how-a-catalog-field-is-saved).
 
+
+### Access gate
+
+Rules: `access-honoured`.
+
+**TestAccessConformance** (`access_conformance_test.go`) walks every
+registered catalog widget and sorts it by its registration alone, `DataShape`
+first. Fed-rows widgets (`DataShapeRows`, `DataShapeBoard`) are fed an
+in-memory slice source and a recorder on every write path they offer; a
+writer must let no insert, update, delete or move reach its source under
+`AccessRead`. Own-value widgets (`DataShapeNone`, `DataShapeOptions`,
+`DataShapeValue` with a `ReadOnly` feature or a `BindOutput`, excluding
+navigation and action-only widgets by a registration rule) are driven with a
+click, typing, Enter, Space and a drag: at `AccessWrite` a bind output or
+change event must change, and under `AccessRead` neither may. Every
+registered widget is also checked with `AccessHidden`: no layout space, no
+hit at its would-be centre and no tab stop through the dispatcher. There is
+no backlog and no exemption by name. The rule itself and the list of widgets
+covered by their own tests are in
+[rules.md](conformance/rules.md#access-honoured).
+
 ### Glyph gate
 
 Rules: `drawable-glyph`.
