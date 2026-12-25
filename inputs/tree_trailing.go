@@ -61,7 +61,7 @@ func (tt *Tree) rowShowsTrash(row int) bool {
 		return false
 	}
 	n := tt.visible[row]
-	if n == nil || n.IsSubheader || n.NoDelete || n == tt.draftNode {
+	if n == nil || n.IsSubheader || n.NoDelete || rowAccess(n) != core.AccessWrite || n == tt.draftNode {
 		return false
 	}
 	if core.HoverAvailable() {
@@ -133,7 +133,7 @@ func (tt *Tree) rowActionGroup(node *TreeNode) []core.Widget {
 		}
 		out = append(out, cell)
 	}
-	if tt.Deletable && !node.NoDelete {
+	if tt.Deletable && !node.NoDelete && rowAccess(node) == core.AccessWrite {
 		out = append(out, tt.deleteBtnFor(node))
 	}
 	return out
@@ -594,7 +594,7 @@ func (tt *Tree) SetDescendantRules(rules []catalog.DescendantRule) {
 // consumers can wire their own "delete" affordance (toolbar button,
 // menu) without re-implementing the detach/refresh dance.
 func (tt *Tree) DeleteNode(n *TreeNode) bool {
-	if tt.accessRead() {
+	if tt.accessRead() || rowAccess(n) != core.AccessWrite {
 		return false
 	}
 	if tt.source != nil {
@@ -670,7 +670,7 @@ func (tt *Tree) DeleteSelected() {
 	// the user shift-selected across a deletable + non-deletable range).
 	filtered := victims[:0]
 	for _, n := range victims {
-		if !n.NoDelete {
+		if !n.NoDelete && rowAccess(n) == core.AccessWrite {
 			filtered = append(filtered, n)
 		}
 	}
@@ -713,7 +713,15 @@ func (tt *Tree) addRowEnabled() bool {
 // the show/hide rule for the action — no disabled Delete sitting at zero
 // selection (see syncTrailingGroup).
 func (tt *Tree) trailingDeleteVisible() bool {
-	return !tt.accessRead() && tt.Deletable && tt.Selection == SelectionMulti && len(tt.selected) > 0
+	if tt.accessRead() || !tt.Deletable || tt.Selection != SelectionMulti || len(tt.selected) == 0 {
+		return false
+	}
+	for _, n := range tt.SelectedNodes() {
+		if !n.NoDelete && rowAccess(n) == core.AccessWrite {
+			return true
+		}
+	}
+	return false
 }
 
 // selectionActionsVisible reports whether any selection action shows. The

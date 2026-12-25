@@ -162,6 +162,16 @@ func formatEditorNumber(v float64) string {
 // **invariant:** this is the single place that reads Tree.Editable for cell
 // building, so the table-wide flag and the per-column Editors cannot drift.
 func (tt *Tree) cellEditable(col int) bool {
+	return tt.cellEditableFor(nil, col)
+}
+
+// cellEditableFor is cellEditable for one node: the column must be
+// editable as before and the cell must be writable for that node
+// (Tree effective access, row access and field access all write).
+func (tt *Tree) cellEditableFor(node *TreeNode, col int) bool {
+	if node != nil && !tt.cellWritable(node, col) {
+		return false
+	}
 	if tt.ReadOnly || tt.accessRead() {
 		return false
 	}
@@ -342,7 +352,7 @@ func (tt *Tree) drawCellMessage(target canvas.Surface, ds treeDrawState) {
 // **invariant:** the write goes by the column's Field when it has one and the
 // mutator is a FieldUpdater (see dispatchCellWrite), else by column index.
 func (tt *Tree) commitCell(node *TreeNode, col int, text string) bool {
-	if tt.accessRead() {
+	if tt.accessRead() || !tt.cellWritable(node, col) {
 		return false
 	}
 	if col >= 0 && col < len(tt.columns) {
@@ -362,7 +372,7 @@ func (tt *Tree) commitCell(node *TreeNode, col int, text string) bool {
 // it. InDesigner label commits write raw text here too, since the Designer
 // edits any cell with no Editor check.
 func (tt *Tree) writeCell(node *TreeNode, col int, text string) bool {
-	if tt.accessRead() {
+	if tt.accessRead() || !tt.cellWritable(node, col) {
 		return false
 	}
 	m := tt.activeMutator()

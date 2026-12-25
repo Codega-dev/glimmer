@@ -41,6 +41,10 @@ type KanbanCard struct {
 	// (SetCardFields), at most one per key (the first wins). A value whose
 	// key the board does not declare is never shown.
 	Values []KanbanCardValue
+	// Access is the card's row access (mirroring data.Row.Access).
+	// The zero value (AccessWrite) is draggable; AccessRead or
+	// AccessHidden refuses StartDrag.
+	Access core.Access
 }
 
 // KanbanCardField declares one optional fact a card may show. The host

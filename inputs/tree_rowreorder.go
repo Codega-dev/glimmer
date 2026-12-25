@@ -1,6 +1,7 @@
 package inputs
 
 import (
+	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
 )
@@ -290,7 +291,7 @@ func (tt *Tree) rowHandleAt(p render.Point) (int, bool) {
 		return -1, false
 	}
 	n := tt.visible[row]
-	if n == nil || n.IsSeparator || n.IsSubheader || tt.isSourceSentinel(n) {
+	if n == nil || n.IsSeparator || n.IsSubheader || rowAccess(n) != core.AccessWrite || tt.isSourceSentinel(n) {
 		return -1, false
 	}
 	return row, true
@@ -314,6 +315,9 @@ func (tt *Tree) moveSelectedSibling(idx, dir int) {
 		return
 	}
 	node := tt.visible[idx]
+	if rowAccess(node) != core.AccessWrite {
+		return
+	}
 	parent := node.parent
 	if parent == nil {
 		parent = tt.findParent(tt.root, node)

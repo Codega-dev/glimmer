@@ -127,6 +127,13 @@ func (tt *Tree) dropdownReadOnly(dd *CellDropdown) bool {
 	return tt.accessRead() || dd.Disabled || len(dd.Options) == 0 || tt.activeMutator() == nil
 }
 
+// dropdownCellReadOnly reports whether the dropdown at (node, col)
+// renders read-only, adding the per-row access gate to
+// dropdownReadOnly.
+func (tt *Tree) dropdownCellReadOnly(node *TreeNode, col int, dd *CellDropdown) bool {
+	return tt.dropdownReadOnly(dd) || !tt.cellWritable(node, col)
+}
+
 // dropdownCell builds the in-cell editor for a column the host marked as
 // a dropdown via Designer.CellDropdownFor: a compact ComboBox over the option
 // pairs whose committed pick routes through the active mutator's UpdateCell,
@@ -141,7 +148,10 @@ func (tt *Tree) dropdownReadOnly(dd *CellDropdown) bool {
 // is pushed to the source, the source owns the order and the host's reload
 // re-places the row.
 func (tt *Tree) dropdownCell(node *TreeNode, col int, dd *CellDropdown) core.Widget {
-	if tt.dropdownReadOnly(dd) {
+	if tt.cellHidden(node, col) {
+		return tt.lockCell(node, col)
+	}
+	if tt.dropdownCellReadOnly(node, col, dd) {
 		lbl := NewLabel(tt.cellID(node, col), tt.dropdownShownText(dd))
 		if tt.CellTruncate == TruncateWrap {
 			lbl.Wrap = true
