@@ -306,7 +306,8 @@ func TestLabel_NaturalSizeFitsWhatItPaints(t *testing.T) {
 				t.Fatalf("natural height must be positive, got %+v", nat)
 			}
 			tight := allInk(paint(newCase(c), nat.W, nat.H))
-			slack := allInk(paint(newCase(c), nat.W+60, nat.H+60))
+			withSlack := paint(newCase(c), nat.W+60, nat.H+60)
+			slack := allInk(withSlack)
 			if slack.IsEmpty() {
 				return // nothing to paint (an empty label with no icon)
 			}
@@ -314,11 +315,97 @@ func TestLabel_NaturalSizeFitsWhatItPaints(t *testing.T) {
 				t.Errorf("natural height %d clips the content: %dpx of ink with slack, %dpx at natural size",
 					nat.H, slack.H, tight.H)
 			}
-			if leadingPinned(newCase(c)) && tight.W < slack.W {
-				t.Errorf("natural width %d clips the content: %dpx of ink with slack, %dpx at natural size",
-					nat.W, slack.W, tight.W)
+			if leadingPinned(newCase(c)) && naturalWidthClips(withSlack, nat.W) {
+				t.Errorf("natural width %d clips %.2f ink-pixels (%dpx of ink with slack, %dpx at natural size)",
+					nat.W, clippedInkCoverage(withSlack, nat.W), slack.W, tight.W)
 			}
 		})
+	}
+}
+
+// clippedInkLimit is how much ink, in fully-covered pixels, a natural width
+// may leave in the columns it clips. Rounding an advance to a whole pixel can
+// put a 6%-covered antialiased edge pixel (0.063 px of ink) beyond the natural
+// width; that is invisible. BASE's lighter edge columns (a 249/255 pixel,
+// 0.024 px) are below it too. A clipped letter stem puts a vertical run of
+// solid ink in the cut column — several pixels, far above this limit — so the
+// gate still fails when a natural width really cuts a glyph.
+const clippedInkLimit = 0.5
+
+// inkCoverage is the fraction of one pixel painted with labelInk over the
+// opaque white ground: 0 for ground, 1 for solid ink. labelInk is (0xd0,0,0),
+// so the green channel runs from 255 (ground) to 0 (ink) linearly with
+// coverage.
+func inkCoverage(c color.RGBA) float64 {
+	cov := float64(255-int(c.G)) / 255
+	if cov < 0 {
+		return 0
+	}
+	if cov > 1 {
+		return 1
+	}
+	return cov
+}
+
+// clippedInkCoverage sums the ink coverage, in fully-covered pixels, in every
+// column from x0 to the right edge of img.
+func clippedInkCoverage(img *image.RGBA, x0 int) float64 {
+	b := img.Bounds()
+	if x0 < b.Min.X {
+		x0 = b.Min.X
+	}
+	total := 0.0
+	for y := b.Min.Y; y < b.Max.Y; y++ {
+		for x := x0; x < b.Max.X; x++ {
+			total += inkCoverage(img.RGBAAt(x, y))
+		}
+	}
+	return total
+}
+
+// naturalWidthClips reports whether the columns a natural width cuts hold
+// more ink than clippedInkLimit allows.
+func naturalWidthClips(slack *image.RGBA, natW int) bool {
+	return clippedInkCoverage(slack, natW) > clippedInkLimit
+}
+
+// TestLabel_ClippedStemFailsTheNaturalWidthGate checks the natural-width gate
+// against the pixel coverage it is meant to measure: a faint antialiased edge
+// (the 6%-grey TARGET column, and BASE's lighter 249/255 edge) passes, while a
+// clipped letter stem — solid ink in the cut column — fails.
+func TestLabel_ClippedStemFailsTheNaturalWidthGate(t *testing.T) {
+	const natW, h = 10, 16
+	blank := func() *image.RGBA {
+		img := image.NewRGBA(image.Rect(0, 0, natW+1, h))
+		for y := 0; y < h; y++ {
+			for x := 0; x <= natW; x++ {
+				img.SetRGBA(x, y, color.RGBA{R: 0xff, G: 0xff, B: 0xff, A: 0xff})
+			}
+		}
+		return img
+	}
+	for _, tc := range []struct {
+		name  string
+		pixel color.RGBA
+	}{
+		{"target-6pct", color.RGBA{R: 252, G: 239, B: 239, A: 0xff}},
+		{"base-edge-249", color.RGBA{R: 254, G: 249, B: 249, A: 0xff}},
+	} {
+		edge := blank()
+		// The faint pixel lies in the column the natural width clips.
+		edge.SetRGBA(natW, 5, tc.pixel)
+		if naturalWidthClips(edge, natW) {
+			t.Errorf("%s edge pixel coverage %.3f is rejected by the %.2f limit",
+				tc.name, clippedInkCoverage(edge, natW), clippedInkLimit)
+		}
+	}
+	stem := blank()
+	for y := 2; y < 12; y++ {
+		stem.SetRGBA(natW, y, labelInk)
+	}
+	if !naturalWidthClips(stem, natW) {
+		t.Fatalf("clipped letter stem coverage %.2f is not over the %.2f limit",
+			clippedInkCoverage(stem, natW), clippedInkLimit)
 	}
 }
 

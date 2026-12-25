@@ -152,6 +152,11 @@ scenes on Windows were byte-identical, and the same code cross-compiled for
 Linux and run under WSL produced byte-identical PNGs (fonts are embedded,
 the rasteriser is pure Go). A full run takes about 8 seconds.
 
+The committed set is glimmer on TARGET (`v2.0.0-20261223125316-4224c42db4ac`,
+go-text v0.3.5), re-recorded on 2026-12-24 for Cause 1's wider text;
+[Ebiten upgrade](ebiten-upgrade.md#the-move-was-made) names the pictures
+compared beside the old ones.
+
 Scenes render under a pinned clock and time zone (`scenes.Render` and
 `scenes.Place` pin `clock` to 2026-05-28 12:00 UTC and `time.Local` to
 UTC-4), so no scene is exempt from the exact comparison.
@@ -583,10 +588,11 @@ comparison of the three versions glimmer cares about.
 #### Expected values that depend on the typesetting release
 
 The Ebiten glimmer is built with decides which `go-text/typesetting` it links
-(Ebiten 2.9.9 brings v0.3.0, newer Ebiten brings v0.3.5), and the two shape the
-same font to different advances. A test that pins a text width, a rune offset,
-a wrapped line count, a picture or its hash therefore has one exact expected
-value per release, chosen with `internal/typesetting`:
+(Ebiten 2.9.9 brings v0.3.0, newer Ebiten brings v0.3.5; glimmer and garnish
+now build on TARGET and link v0.3.5), and the two shape the same font to
+different advances. A test that pins a text width, a rune offset, a wrapped
+line count, a picture or its hash therefore has one exact expected value per
+release, chosen with `internal/typesetting`:
 
 ```go
 want := typesetting.Pick(map[string]int{"v0.3.0": 46, "v0.3.5": 47})
@@ -596,7 +602,11 @@ want := typesetting.Pick(map[string]int{"v0.3.0": 46, "v0.3.5": 47})
 not a silent pass; never widen a tolerance to cover both. Goldens that differ by
 release keep the BASE file as it was and add a `_ts035` file beside it. The
 probe reads the release from a measurement (a test binary carries no module
-list), so a package that is itself under `canvas` cannot use it.
+list), so a package that is itself under `canvas` cannot use it. The label
+natural-width gate settles its release edge by measuring lost ink: it sums
+coverage in the columns a natural width clips and fails only above
+`clippedInkLimit = 0.5` fully inked pixels (a rounded advance's 6% edge pixel is
+0.063 and passes; a clipped letter stem fails).
 
 ### Text-role gate
 
@@ -966,6 +976,28 @@ sibling script, `go build ./...` and `go vet ./...`. The mutation job
 (`workflow_dispatch` only) runs a pinned gremlins with per-package efficacy and
 mutator-coverage thresholds. Failing conformance fails CI; that is the
 enforcement gate.
+
+The weekly TinyGo job (`.github/workflows/tinygo.yml`) is the only proof
+that the TinyGo build actually runs: a build alone is no proof, because the
+shader fault the owner's Ebiten fork fixes compiled well and then panicked
+on the first frame. It runs on a weekly schedule and by hand
+(`workflow_dispatch`), never on a push, needs no secret and no new setting,
+and is held to the same rules as `ci.yml` by `TestTinyGoWorkflowRules` in
+`ci_conformance_test.go` (sibling cloning from go.mod, no secret or token,
+no sibling name in the workflow). It installs TinyGo pinned by the version
+`docs/kb/tinygo.md` names, checked against a SHA-256 written in the
+workflow, builds `./cmd/showcase` with
+`tinygo build -target wasm -opt=z -no-debug -stack-size 1MB`, serves the
+page with TinyGo's own `wasm_exec.js` and a page kept in `.github/tinygo`,
+and opens it in the runner's Chrome, headless, with
+`--use-gl=angle --use-angle=swiftshader-webgl --enable-unsafe-swiftshader`
+(the flags upstream Ebiten's own CI uses; without them a runner has no
+WebGL2). After the first frames it screenshots the canvas, fails when the
+console logs a panic, and judges the picture with `cmd/wasm-frame-check`:
+a blank picture or one flat colour fails, a drawn one passes. The
+screenshot, the console log and the wasm size are uploaded as artifacts.
+The first real run of the job is still to come; until then the job is
+checked only by a YAML parse and by the judging program's test.
 
 The `diagram/view` random sweeps (`TestBlockView_RulesOnRandomGrids`,
 `TestArchitectureView_RulesOnRandomDiagrams`, `TestC4View_RulesOnRandomRows` and
