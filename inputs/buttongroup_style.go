@@ -372,6 +372,7 @@ func (bg *ButtonGroup) ensureOverflowBtn() *Button {
 	b.SetTooltip("More actions")
 	b.Checkable = false
 	b.SetParent(bg)
+	bg.gateMemberRead(b)
 	b.SubscribeClicked(func() { bg.openOverflowMenu() })
 	bg.overflowBtn = b
 	bg.inheritGroupProps(b)

@@ -289,7 +289,7 @@ func trailingBackslashDiagnostic(p *ParagraphNode, leaves []Node) (Diagnostic, b
 // backslash) is removed whole when the document keeps another block.
 func removeTrailingBackslash(e *Editor, runID, paraID string, spacer bool) {
 	run := FindNode(e.Doc, runID)
-	if run == nil || !e.editable {
+	if run == nil || !e.effectiveEditable() {
 		return
 	}
 	runes := []rune(run.Text())
@@ -317,7 +317,7 @@ func removeTrailingBackslash(e *Editor, runID, paraID string, spacer bool) {
 // replaceLeaf swaps the leaf id for next in its parent as one undo step.
 // Nothing happens when the leaf is gone or the editor is read-only.
 func replaceLeaf(e *Editor, id string, next Node) {
-	if !e.editable {
+	if !e.effectiveEditable() {
 		return
 	}
 	parent, idx := FindParent(e.Doc, id)

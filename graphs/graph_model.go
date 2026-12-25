@@ -32,7 +32,9 @@ func (g *Graph) SubscribeNodeActivated(fn func(nodeID string)) func() {
 
 // NewGraph constructs an empty graph widget. Defaults: zoom=1, GridSpacing=50,
 // MinZoom=0.2, MaxZoom=4. Focusable so Delete/Escape key handlers work after
-// a click.
+// a click. A graph under an ancestor at core.AccessRead behaves as read-only
+// (no editing, handles, context menus or selection), without changing its
+// ReadOnly field; returning to write restores editing.
 func NewGraph(id string) *Graph {
 	g := &Graph{
 		BaseWidget:           core.NewBaseWidget(id),

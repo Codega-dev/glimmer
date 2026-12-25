@@ -3,7 +3,7 @@ package editors
 // ToggleHeader sets the header level of the block containing the caret.
 // Passing the level that's already active clears the header.
 func (e *Editor) ToggleHeader(level int) {
-	if !e.editable {
+	if !e.effectiveEditable() {
 		return
 	}
 	block := BlockOf(e.Doc, e.Selection.Focus.NodeID)
@@ -31,7 +31,7 @@ func (e *Editor) ToggleHeader(level int) {
 // toolbar's heading-level dropdown where the menu choice is the target,
 // not a toggle.
 func (e *Editor) SetHeaderLevel(level int) {
-	if !e.editable {
+	if !e.effectiveEditable() {
 		return
 	}
 	block := BlockOf(e.Doc, e.Selection.Focus.NodeID)
@@ -76,7 +76,7 @@ func (e *Editor) toggleTaskItem(item *ListItemNode) bool {
 // of a checkbox line toggles the box (Notion / Bear behavior) rather
 // than inserting a literal space.
 func (e *Editor) toggleCheckboxAtCaret() bool {
-	if !e.editable {
+	if !e.effectiveEditable() {
 		return false
 	}
 	if e.Selection.Focus.Offset != 0 {
@@ -125,7 +125,7 @@ func (e *Editor) toggleCheckboxAtCaret() bool {
 // though its leaf list isn't empty — the checkbox embed is structural,
 // not content.
 func (e *Editor) exitEmptyListItem(p Position) bool {
-	if !e.editable {
+	if !e.effectiveEditable() {
 		return false
 	}
 	list, item, idx, block := e.listItemContext(p)
@@ -151,7 +151,7 @@ func (e *Editor) exitEmptyListItem(p Position) bool {
 // the previous block. Heading takes precedence over list (a heading
 // can't also be a list item).
 func (e *Editor) demoteBlockAtCaret(p Position) bool {
-	if !e.editable {
+	if !e.effectiveEditable() {
 		return false
 	}
 	block := BlockOf(e.Doc, p.NodeID)
@@ -187,7 +187,7 @@ func (e *Editor) demoteBlockAtCaret(p Position) bool {
 // that kind — unwraps it back to a plain paragraph. Toggling to the
 // other kind re-wraps. Operates on the ListNode model.
 func (e *Editor) ToggleListType(kind string) {
-	if !e.editable {
+	if !e.effectiveEditable() {
 		return
 	}
 	p := e.Selection.Focus

@@ -33,6 +33,8 @@ fields read and write through the `Fill()` / `SetFill()`, `TextColor()` /
 `SetBorderWidth()` pairs, which forward to the trigger's fields of the same
 names, so an authored value draws.
 
+**Read state.** At `core.AccessRead` (own or inherited) the selected option's text shows at full strength behind the faint `OutlineVariant` ring, no chevron paints, and no popup opens on a click anywhere on the trigger or on Space, Enter or the arrow keys; a caller-set `ReadOnly` is untouched and still applies when the widget returns to write.
+
 **Inert combos hide their controls.** A disabled or read-only ComboBox never
 opens — not from a click, a key (Down, Enter, Alt+Down, Space) or
 `SetExpanded(true)` / `Open()` — and hides the trailing chevron, the clear ✕

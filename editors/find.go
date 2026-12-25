@@ -108,6 +108,11 @@ func (e *Editor) OpenFind() {
 	})
 	st.replaceInput = inputs.NewTextInput(e.ID() + ".find-replace")
 	st.replaceInput.SetPlaceholder("Replace")
+	// Under AccessRead the find bar's query stays usable but the replace
+	// input is locked; refreshAccess unlocks it when write returns.
+	// SetEditable(false) does not lock it here — that behaviour is
+	// unchanged from before access gating.
+	st.replaceInput.SetReadOnly(e.accessLocked())
 	st.replaceInput.SubscribeChanged(func(s string) {
 		if e.find != nil {
 			e.find.Replace = s
@@ -281,7 +286,7 @@ func (e *Editor) replaceCurrent() {
 	if e.find == nil || e.find.Current < 0 || e.find.Current >= len(e.find.Matches) {
 		return
 	}
-	if !e.editable {
+	if !e.effectiveEditable() {
 		return
 	}
 	m := e.find.Matches[e.find.Current]
@@ -306,7 +311,7 @@ func (e *Editor) replaceAll() {
 	if e.find == nil || len(e.find.Matches) == 0 {
 		return
 	}
-	if !e.editable {
+	if !e.effectiveEditable() {
 		return
 	}
 	matches := append([]findMatch(nil), e.find.Matches...)

@@ -273,6 +273,14 @@ type Editor struct {
 	// OnSave anyway, and the comparison is amortized across mutations.
 	savedBaseline string
 
+	// savedPending is the pendingState() of the saved baseline: suggestions
+	// are not in Source(), so they are compared apart from it.
+	savedPending string
+
+	// heldReview is the part of the loaded review state that found no place
+	// in the document, kept to be saved again. See LoadReview.
+	heldReview Review
+
 	// dirtyChanged fires when IsDirty transitions between false and true,
 	// not on every mutation. Hosts subscribe to drive tab dirty-dots
 	// without re-running the baseline diff themselves.
@@ -298,6 +306,11 @@ type Editor struct {
 	// or remote metadata op, an undo or redo of one, or a replaced document
 	// (Reload, SetSource). See SubscribeMetaChanged.
 	metaChanged core.Publisher[struct{}]
+
+	// accessRead is the effective-access read state last observed by
+	// refreshAccess (Update / Draw). The transition into it cancels edit
+	// state; the transition out restores it.
+	accessRead bool
 
 	// lastDirty mirrors the most recently broadcast IsDirty value. Used
 	// to suppress duplicate dirtyChanged fires when consecutive mutations
@@ -430,7 +443,8 @@ type Editor struct {
 	markHighlights []MarkHighlight
 }
 
-// NewEditor constructs an empty editor of the given flavor.
+// NewEditor constructs an empty editor of the given flavor. Under
+// core.AccessRead the editor is read-only, exactly as SetEditable(false).
 func NewEditor(id string, flavor Flavor) *Editor {
 	if flavor == nil {
 		flavor = PlainTextFlavor{}
@@ -455,6 +469,7 @@ func NewEditor(id string, flavor Flavor) *Editor {
 	e.Focusable = true
 	e.SetStretch(variantStretch(e.variant))
 	e.savedBaseline = e.Source()
+	e.savedPending = e.pendingState()
 	e.wireEvents()
 	e.wireFlavorHighlight()
 	go e.validateWorker()
@@ -494,7 +509,8 @@ func (e *Editor) Close() {
 }
 
 // NewEditorFromSource parses src with the flavor and constructs an editor
-// pointed at the resulting doc.
+// pointed at the resulting doc. Under core.AccessRead the editor is
+// read-only, exactly as SetEditable(false).
 func NewEditorFromSource(id, src string, flavor Flavor) *Editor {
 	e := NewEditor(id, flavor)
 	doc := e.Flavor.Parse(src)
@@ -510,6 +526,7 @@ func NewEditorFromSource(id, src string, flavor Flavor) *Editor {
 	first := FirstPosition(doc)
 	e.Selection = Range{Anchor: first, Focus: first}
 	e.savedBaseline = e.Source()
+	e.savedPending = e.pendingState()
 	e.invalidateLayout()
 	return e
 }
@@ -518,6 +535,8 @@ func NewEditorFromSource(id, src string, flavor Flavor) *Editor {
 // and Awareness with other Editors. Used by the in-process collab demo to
 // run two views over the same in-process doc; the same shape
 // fronts a networked OpLog so peers across the wire stay in sync.
+// Under core.AccessRead the editor is read-only, exactly as
+// SetEditable(false).
 //
 // Each shared editor still has its own selection, layout cache, history,
 // and validation worker — those are local-user concerns. Pass a unique
@@ -557,15 +576,16 @@ func NewSharedEditor(id string, flavor Flavor, doc Node, opLog OpLog, awareness 
 	e.Focusable = true
 	e.SetStretch(variantStretch(e.variant))
 	e.savedBaseline = e.Source()
+	e.savedPending = e.pendingState()
 	e.wireEvents()
 	e.wireFlavorHighlight()
 	go e.validateWorker()
 	return e
 }
 
-// Source returns the editor's current content as text via the flavor's
-// Source returns the editor's current serialized source.
-// Convenience for save / copy paths.
+// Source returns the editor's current content as text, written by the flavor:
+// what a save stores. Markdown leaves pending suggestions out as if declined;
+// SavePoint has them beside it.
 func (e *Editor) Source() string { return e.Flavor.Serialize(e.Doc) }
 
 // SetSource replaces the editor's entire document with the parse of src
@@ -609,6 +629,7 @@ func (e *Editor) SetSource(src string) {
 	// A remembered anchor scroll named the old document.
 	e.pendingAnchor = ""
 	e.metaClashes = nil
+	e.heldReview = Review{}
 	e.invalidateLayout()
 	e.metaChanged.Publish(struct{}{})
 }
@@ -654,17 +675,19 @@ func (e *Editor) drainRemote() bool {
 }
 
 // IsDirty reports whether the editor has unsaved changes — i.e. its
-// current Source() differs from the baseline captured at construction or
-// at the most recent MarkSaved.
+// current Source(), or its pending suggestions where Source() leaves them out,
+// differ from the baseline captured at construction or at the most recent
+// MarkSaved.
 func (e *Editor) IsDirty() bool {
-	return e.Source() != e.savedBaseline
+	return e.Source() != e.savedBaseline || e.pendingState() != e.savedPending
 }
 
-// MarkSaved records the current Source() as the new clean baseline and
-// clears IsDirty. It is MarkSavedAs(Source()): use it only when nothing can
-// have been typed between the text being sent and this call. A host whose
-// save is asynchronous calls MarkSavedAs with the text it sent instead.
+// MarkSaved records the document as it stands, pending suggestions included,
+// as the new clean baseline and clears IsDirty: use it only when nothing can
+// have been typed between the content being sent and this call. A host whose
+// save is asynchronous calls MarkSavedAt with the SavePoint it sent instead.
 func (e *Editor) MarkSaved() {
+	e.savedPending = e.pendingState()
 	e.MarkSavedAs(e.Source())
 }
 
@@ -673,6 +696,9 @@ func (e *Editor) MarkSaved() {
 // against it, so an edit typed while the save was in flight stays dirty. A
 // host calls it from the reply to its save, passing the Source() it captured
 // when it sent. SubscribeDirtyChanged fires if the call moves IsDirty.
+//
+// It says nothing about pending suggestions: with one that no save has stored
+// the editor stays dirty. A host that stores them calls MarkSavedAt.
 //
 // **invariant:** MarkSavedAs is, with Reload and SetSource, an operation
 // that moves the baseline; the baseline is never changed by an edit.
@@ -739,7 +765,9 @@ func (e *Editor) Reload(src string) {
 	// A remembered anchor scroll named the old document.
 	e.pendingAnchor = ""
 	e.metaClashes = nil
+	e.heldReview = Review{}
 	e.savedBaseline = e.Source()
+	e.savedPending = e.pendingState()
 	if e.lastDirty {
 		e.lastDirty = false
 		e.dirtyChanged.Publish(false)

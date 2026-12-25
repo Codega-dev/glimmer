@@ -14,6 +14,8 @@ with `Segmented`. `SubscribeChanged` delivers a `RadioChangeEvent`
 
 Bindable output: `value` (string) — read via `Value()`, subscribed via `SubscribeChanged`; a condition refs it as `<id>.value`.
 
+**Read state.** At `core.AccessRead` (own or inherited) the selected ring and dot show at full strength, clicks and hover change nothing and fire no change event, and no state layer paints; a disabled widget that is also read looks disabled.
+
 **Catalog fields.** Every property a page saves is a catalog field under its Go name ([how a catalog field is saved](../../../glimmer-files-and-catalog.md#how-a-catalog-field-is-saved)).
 Fields: `Options`, `Descriptions`, `Trailing`, `Value`, `OptionIcons`,
 `SelectedIndex` (the saved seed; the `Selected` map is runtime state).

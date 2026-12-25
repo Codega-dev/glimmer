@@ -8,6 +8,7 @@ package main
 import (
 	"flag"
 	"fmt"
+	_ "github.com/ricochet2200/glimmer/cmd/widget-shots/accessshots"
 	_ "github.com/ricochet2200/glimmer/cmd/widget-shots/appshellshots"
 	_ "github.com/ricochet2200/glimmer/cmd/widget-shots/avatargroupshots"
 	"github.com/ricochet2200/glimmer/cmd/widget-shots/badgeshots"

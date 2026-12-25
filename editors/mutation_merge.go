@@ -22,9 +22,10 @@ func (e *Editor) mergeBlockInto(dst, src Node) {
 		// appending into one — SetText is a no-op there) used to inject
 		// a replacement char into prose or silently drop the embed.
 		if _, kok := kids[i].(*TextRunNode); kok {
-			if _, dok := dstLeaves[len(dstLeaves)-1].(*TextRunNode); dok {
+			// Runs of different suggestions stay apart too, or document text
+			// would become part of a pending insertion.
+			if last := dstLeaves[len(dstLeaves)-1]; isTextRun(last) && sameSuggestion(last, kids[i]) {
 				if text := kids[i].Text(); text != "" {
-					last := dstLeaves[len(dstLeaves)-1]
 					op := &OpInsertText{
 						NodeID:   last.NodeID(),
 						Offset:   last.RuneCount(),

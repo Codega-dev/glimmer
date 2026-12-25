@@ -25,9 +25,13 @@ type Checkbox struct {
 }
 
 // NewCheckbox returns a multi-select Checkbox backed by a
-// [SelectableList].
+// [SelectableList]. At read access (core.AccessRead, own or inherited) the
+// checked marks show at full strength, clicks and hover change nothing and
+// fire no change event, and no state layer paints; a disabled widget that is
+// also read looks disabled.
 func NewCheckbox(id string, options []string) *Checkbox {
 	sl := NewSelectableList(id, options)
+	sl.readGated = true
 	sl.Indicator = SelectableIndicatorBox
 	sl.Orientation = SelectableOrientationVertical
 	sl.Mode = selection.Multi

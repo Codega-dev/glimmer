@@ -315,6 +315,13 @@ func (d *Dispatcher) HoverAvailable() bool {
 // is true.
 func init() {
 	core.HoverReporter = func() bool { return ActiveDispatcher().HoverAvailable() }
+	core.AccessHiddenHook = func(w core.Widget) {
+		d := ActiveDispatcher()
+		if d != nil {
+			d.dropFocusForHidden(w)
+			d.closePopupsForHidden(w)
+		}
+	}
 }
 
 // handleTouchCancel ends a primary touch the browser cancelled: releases a

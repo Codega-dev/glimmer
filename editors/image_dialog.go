@@ -228,7 +228,7 @@ func (e *Editor) OpenImageDialog(nodeID string) bool {
 		e.imageDialog.Close()
 		e.imageDialog = nil
 	}
-	if !e.editable {
+	if !e.effectiveEditable() {
 		return false
 	}
 	eb, ok := FindNode(e.Doc, nodeID).(*EmbedNode)

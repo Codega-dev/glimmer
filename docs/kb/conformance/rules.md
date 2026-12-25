@@ -22,6 +22,7 @@ The columns are: Scope is the Go package pattern from the workspace root; Check 
 | `catalog-signals-resolve` | Blocking | `glimmer/...` | `.:TestCatalogSignalsConformance` | empty | [testing-and-conformance.md](../testing-and-conformance.md#catalog-signal-gate) |
 | `value-input-output` | Blocking | `glimmer/...` | `.:TestValueInputsDeclareOutputs` | listed | [testing-and-conformance.md](../testing-and-conformance.md#catalog-signal-gate) |
 | `catalog-save-access` | Blocking | `glimmer/...` | `.:TestCatalogSaveAccess` | listed | [testing-and-conformance.md](../testing-and-conformance.md#catalog-save-access-gate) |
+| `access-honoured` | Blocking | `glimmer/...` | `.:TestAccessConformance` | empty | [testing-and-conformance.md](../testing-and-conformance.md#access-gate) |
 | `drawable-glyph` | Blocking | `glimmer/...` | `.:TestGlyphConformance` | listed | [testing-and-conformance.md](../testing-and-conformance.md#glyph-gate) |
 | `icon-name-resolves` | Blocking | `glimmer/...` | `.:TestIconNameConformance` | empty | [testing-and-conformance.md](../testing-and-conformance.md#icon-gates) |
 | `catalog-icon-resolves` | Blocking | `glimmer/...` | `.:TestCatalogIconValuesResolve` | empty | [testing-and-conformance.md](../testing-and-conformance.md#icon-gates) |
@@ -262,6 +263,47 @@ widget, variant or combination is no longer in the catalog), or its catalog
 inputs changed. The check is source-only — it does not render — so it does not
 detect a change in a widget's drawing code; regenerate the shots after visual
 work and bump the render-settings version for tool-side setting changes.
+
+## Access honoured
+
+Rule: `access-honoured`. Gate: `TestAccessConformance` in
+`access_conformance_test.go`.
+
+Every widget sorted from its catalog registration into the own-value or
+fed-rows group honours access. The sort is by `DataShape` first:
+
+- **Fed rows** (`DataShapeRows`, `DataShapeBoard`): a widget that can write
+  to its source (through a row mutator or a move source) must not let an
+  insert, update, delete or move reach the source at `AccessRead`. A
+  fed-rows widget where nothing reaches a recorder at write is a non-writer
+  and is logged; the test fails if no fed-rows widget is a writer. Selection
+  and activation stay at read: a Tree and a Kanban still change their
+  selection output on a click.
+- **Own value** (`DataShapeNone`, `DataShapeOptions`, `DataShapeValue` with
+  a `ReadOnly` feature or a `BindOutput`, excluding navigation hosts whose
+  output names the active child and action-only widgets whose
+  Editable/Enabled features are affordances): gestures (click, typing,
+  Enter, Space, drag) must change a bind output or fire a change event at
+  `AccessWrite` and must change neither at `AccessRead`. A widget whose
+  gestures change nothing at write fails as not covered, by name.
+- **Everything else** — every widget whose `DataShape` is series, diagram,
+  schema or notifications, whatever outputs and features it registers — gets
+  only the hidden rule: `AccessHidden` gives it no layout space, no hit at
+  the space it occupied when visible, and no place in the tab order. The
+  hidden rule is checked for every registered widget.
+
+Widgets a person can edit that this check does not reach are covered by
+their own tests: `uml.Diagram` (`uml/access_test.go`,
+`TestAccess_DragAtReadMovesNothing` and `TestAccess_FABAndDrop`),
+`graphs.Graph` (`graphs/access_test.go`, `TestAccess_DragAtReadMovesNothing`
+and `TestAccess_SelectionAndFocus`), `inputs.Condition`
+(`inputs/access_collections_test.go`, `TestAccessRead_ConditionChip` and
+`TestAccessRead_ConditionStaleSegmentInput`), and `inputs.ExpressionBar`
+(`inputs/expressionbar_access_test.go`, `TestAccessRead_ExpressionBar`).
+`inputs.NotificationList` and `charts.Chart` are not data editors: notice and
+series selection, activation and zoom are navigation and stay at read. The
+inputs inside a stamped Container are own-value widgets covered through the
+read cascade by the own-value step.
 
 ## Adding a rule
 

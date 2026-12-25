@@ -162,7 +162,7 @@ func formatEditorNumber(v float64) string {
 // **invariant:** this is the single place that reads Tree.Editable for cell
 // building, so the table-wide flag and the per-column Editors cannot drift.
 func (tt *Tree) cellEditable(col int) bool {
-	if tt.ReadOnly {
+	if tt.ReadOnly || tt.accessRead() {
 		return false
 	}
 	if len(tt.columns) == 0 {
@@ -342,6 +342,9 @@ func (tt *Tree) drawCellMessage(target canvas.Surface, ds treeDrawState) {
 // **invariant:** the write goes by the column's Field when it has one and the
 // mutator is a FieldUpdater (see dispatchCellWrite), else by column index.
 func (tt *Tree) commitCell(node *TreeNode, col int, text string) bool {
+	if tt.accessRead() {
+		return false
+	}
 	if col >= 0 && col < len(tt.columns) {
 		if ed := tt.columns[col].Editor; ed.Kind != EditNone {
 			if _, ok := ed.Check(text); !ok {
@@ -359,6 +362,9 @@ func (tt *Tree) commitCell(node *TreeNode, col int, text string) bool {
 // it. InDesigner label commits write raw text here too, since the Designer
 // edits any cell with no Editor check.
 func (tt *Tree) writeCell(node *TreeNode, col int, text string) bool {
+	if tt.accessRead() {
+		return false
+	}
 	m := tt.activeMutator()
 	if m == nil {
 		return false

@@ -209,7 +209,7 @@ func CommonFields() []FieldSpec {
 		{
 			Name: "Visible", Label: "Visible", Type: FieldBool, Default: true,
 			Doc: "Show the widget. Give it conditions to show it only when something on the page holds.",
-			Get: func(w core.Widget) any { return w.Base().IsVisible() },
+			Get: func(w core.Widget) any { return w.Base().OwnVisible() },
 			Set: func(w core.Widget, v any) { w.Base().SetVisible(v.(bool)); w.Base().Repaint() },
 		},
 		{

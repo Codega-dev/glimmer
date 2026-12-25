@@ -174,6 +174,17 @@ func (bg *ButtonGroup) Children() []core.Widget {
 	return out
 }
 func (bg *ButtonGroup) selectButton(idx int) {
+	// At read, clicks change nothing and fire no change event. The direct
+	// TriggerClick path still toggles a checkable member's own checked
+	// state before reaching here, so re-assert the selection as it was.
+	if bg.isRead() {
+		for i, btn := range bg.buttons {
+			if btn != nil && btn.Checkable {
+				btn.SetChecked(i == bg.active)
+			}
+		}
+		return
+	}
 	// Only destination entries can be selected; spacers and actions are
 	// silently ignored so the caller doesn't have to guard.
 	if bg.kindAt(idx) != kindButton {

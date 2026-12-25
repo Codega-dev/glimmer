@@ -9,6 +9,7 @@ import (
 )
 
 func (g *Graph) handleGraphMouseDown(ev *core.MouseEvent) {
+	g.syncAccess()
 	if ev.Handled {
 		return
 	}
@@ -32,7 +33,7 @@ func (g *Graph) handleGraphMouseDown(ev *core.MouseEvent) {
 		g.startPan(ev)
 		ev.Handled = true
 	case core.MouseButtonLeft:
-		if g.ReadOnly {
+		if g.readOnlyNow() {
 			// Edge-widget badges still own their press.
 			if g.pressOnEdgeWidget(ev) {
 				ev.Handled = true
@@ -114,6 +115,7 @@ func (g *Graph) startReadOnlyPan(ev *core.MouseEvent) {
 // OnMouseDown fires. Exported only on the package level (lowercase 'h' kept
 // for internal use); the frame is package-private.
 func (g *Graph) handleNodeMouseDown(nodeID string, ev *core.MouseEvent) {
+	g.syncAccess()
 	switch ev.Button {
 	case core.MouseButtonMiddle:
 		g.startPan(ev)
@@ -127,7 +129,7 @@ func (g *Graph) handleNodeMouseDown(nodeID string, ev *core.MouseEvent) {
 	default:
 		return
 	}
-	if g.ReadOnly {
+	if g.readOnlyNow() {
 		// A figure's nodes are not selectable, draggable or connectable;
 		// a left press on one pans an overflowing figure like the canvas.
 		g.startReadOnlyPan(ev)
@@ -252,6 +254,7 @@ func (g *Graph) startNodeResize(nodeID string, ev *core.MouseEvent) {
 }
 
 func (g *Graph) handleMouseMove(ev *core.MouseMoveEvent) {
+	g.syncAccess()
 	switch g.interaction {
 	case isPanning:
 		dx := float64(ev.Pos.X - g.panStartScreen.X)
@@ -329,7 +332,7 @@ func (g *Graph) handleMouseMove(ev *core.MouseMoveEvent) {
 	// drawEdges can highlight it. Skipped during drags/pans so
 	// we don't waste cycles or flicker the highlight while the
 	// user is focused on something else.
-	if g.interaction == isIdle && !g.ReadOnly {
+	if g.interaction == isIdle && !g.readOnlyNow() {
 		g.updateEdgeHover(ev.Pos)
 	}
 }
@@ -441,6 +444,7 @@ func (g *Graph) resetInteraction() {
 }
 
 func (g *Graph) handleMouseUp(ev *core.MouseEvent) {
+	g.syncAccess()
 	// A cancelled release ends the gesture without completing it: a touch the
 	// browser took over, or a press a pinch claimed. Any interaction state the
 	// press started is dropped so the canvas is idle again, but nothing the
@@ -597,8 +601,11 @@ func (g *Graph) handleMouseUp(ev *core.MouseEvent) {
 }
 
 func (g *Graph) handleWheel(ev *core.WheelEvent) {
-	// A figure does not take the wheel: leaving the event unhandled lets
-	// the page scroll.
+	g.syncAccess()
+	// Kept on raw ReadOnly on purpose: a figure set through SetReadOnly
+	// leaves the wheel to the page, but an ancestor's AccessRead still
+	// allows pinch/wheel/pan zoom (see the plan: those stay available
+	// at read); the effective check belongs in syncAccess, not here.
 	if g.ReadOnly || ev.DY == 0 {
 		return
 	}
@@ -625,6 +632,7 @@ func (g *Graph) handleWheel(ev *core.WheelEvent) {
 // ScrollBy's finger pan (the content tracks the fingers), so a pinch over the
 // canvas feels like the same gesture as a wheel zoom plus a drag.
 func (g *Graph) handlePinch(ev *core.PinchEvent) {
+	g.syncAccess()
 	// A zero scale (the source lost the previous finger distance) means "no
 	// scaling this frame", not "zoom to nothing"; a zero zoom is likewise read
 	// as 1, so the world conversion below never divides by zero.
@@ -662,6 +670,7 @@ func (g *Graph) handlePinch(ev *core.PinchEvent) {
 }
 
 func (g *Graph) handleKeyDown(ev *core.KeyEvent) {
+	g.syncAccess()
 	// Delete/Backspace are intentionally NOT bound to node deletion: nodes
 	// often host text-editing widgets (editable card titles, field rows),
 	// where those keys must reach the focused editor. Node removal goes

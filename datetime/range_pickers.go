@@ -110,24 +110,28 @@ type DateRangePicker struct {
 	tb        *rangeToolbar // Toolbar: the trigger and the open popover's widgets
 }
 
-// NewDateRangePicker is the responsive top-level constructor (Auto).
+// NewDateRangePicker is the responsive top-level constructor (Auto). At read access it behaves and paints as read-only (no field edits, no toolbar opening).
 func NewDateRangePicker(id string) *DateRangePicker { return newDateRangePicker(id, Auto, 2) }
 
 // NewDateRangePickerStatic constructs a static range picker with the MUI
-// default of 2 calendars.
+// default of 2 calendars. At read access it behaves and paints as read-only
+// (no calendar or range edits).
 func NewDateRangePickerStatic(id string) *DateRangePicker { return NewDateRangePickerStaticN(id, 2) }
 
 // NewDateRangePickerStaticN builds with n side-by-side calendars (1, 2, or 3).
+// At read access it behaves and paints as read-only (no calendar or range edits).
 func NewDateRangePickerStaticN(id string, n int) *DateRangePicker {
 	return newDateRangePicker(id, Static, n)
 }
 
 // NewDateRangePickerDesktop constructs a Desktop range picker with two separate
-// input fields (MUI's MultiInputDateRangeField default).
+// input fields (MUI's MultiInputDateRangeField default). At read access it
+// behaves and paints as read-only (no field edits).
 func NewDateRangePickerDesktop(id string) *DateRangePicker { return newDateRangePicker(id, Desktop, 2) }
 
 // NewDateRangePickerMobile builds a mobile range picker with a single summary
-// field and a modal calendar dialog.
+// field and a modal calendar dialog. At read access it behaves and paints as
+// read-only (no field edit or dialog opening).
 func NewDateRangePickerMobile(id string) *DateRangePicker { return newDateRangePicker(id, Mobile, 1) }
 
 // WithMode rebuilds the picker in mode and returns it. Call it straight after
@@ -351,7 +355,7 @@ type TimeRangePicker struct {
 	look    rangeFieldLook
 }
 
-// NewTimeRangePicker builds a time range picker.
+// NewTimeRangePicker builds a time range picker. At read access it behaves and paints as read-only (no field edits).
 func NewTimeRangePicker(id string) *TimeRangePicker {
 	p := &TimeRangePicker{
 		BaseWidget: core.NewBaseWidget(id),
@@ -501,7 +505,7 @@ type DateTimeRangePicker struct {
 	look    rangeFieldLook
 }
 
-// NewDateTimeRangePicker builds a datetime range picker.
+// NewDateTimeRangePicker builds a datetime range picker. At read access it behaves and paints as read-only (no field edits).
 func NewDateTimeRangePicker(id string) *DateTimeRangePicker {
 	p := &DateTimeRangePicker{
 		BaseWidget: core.NewBaseWidget(id),
@@ -587,4 +591,21 @@ func (p *DateRangePicker) Measure(c render.Constraints) render.Size {
 	}
 	sz := p.pickerShell.Measure(c)
 	return p.ClampToHints(sz, c)
+}
+
+// Layout closes the Toolbar popover when access becomes read, so an open
+// picker does not linger under a read ancestor.
+func (p *DateRangePicker) Layout(r render.Rect) {
+	if core.EffectiveAccess(p) == core.AccessRead && p.pop != nil {
+		p.closeToolbar()
+	}
+	p.pickerShell.Layout(r)
+}
+
+// Draw is the picker shell's, with the same read-access popover close.
+func (p *DateRangePicker) Draw(dst canvas.Surface) {
+	if core.EffectiveAccess(p) == core.AccessRead && p.pop != nil {
+		p.closeToolbar()
+	}
+	p.pickerShell.Draw(dst)
 }

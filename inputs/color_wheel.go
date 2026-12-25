@@ -122,7 +122,7 @@ func NewColorWheel(id string) *ColorWheel {
 	c.SetMaxSize(theme.Active().Tokens.Space(70), theme.Active().Tokens.Space(70))
 
 	c.OnMouseDown = func(ev *core.MouseEvent) {
-		if ev.Button != core.MouseButtonLeft {
+		if ev.Button != core.MouseButtonLeft || core.EffectiveAccess(c) == core.AccessRead {
 			return
 		}
 		c.dragStartRGBA = c.rgba

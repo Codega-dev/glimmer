@@ -201,7 +201,7 @@ func (l *Label) BeginEdit() {
 	if len(l.Runs) > 0 {
 		return
 	}
-	if l.editing || !l.Editable {
+	if l.editing || !l.Editable || core.EffectiveAccess(l) == core.AccessRead {
 		return
 	}
 	l.editing = true

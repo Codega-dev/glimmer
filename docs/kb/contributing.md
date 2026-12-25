@@ -223,6 +223,7 @@ are Advisory:
 - **An icon name must exist in the bundled set** (docs/kb/icons.md): an unknown name shows the missing-icon glyph, and the gates below fail on it.
 - **A widget draws an icon through `theme.Active().ResolveIcon`, never `IconProvider.Get`** (TestIconsResolveThroughTheSeam).
 - **A widget that paints text reports it** (`TestTextPaintersReportTheirText`): implement `core.TextPainter` so page checks can judge it.
+- **A widget that holds a value honours access.** Read stops changes to data and leaves looking around (selection, activation, sorting, filtering, scrolling) free; `TestAccessConformance` enforces it for every own-value and fed-rows widget and the hidden rule for every widget.
 - **No dead controls.** Hide a control that can't act in the current state; never render a no-op.
   But when one control of a set can act and its sibling can't (a stepper's + at the maximum while −
   still works), the inactive one stays and dims as a state signal; when none of the set can act (the

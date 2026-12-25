@@ -37,6 +37,8 @@ real Buttons, so the group paints only frame chrome — the outline and the
 dividers — while each segment keeps the Button sizes, hover/pressed
 layers, focus, per-member disable, icons and tooltips.
 
+**Read state.** At `core.AccessRead` (own or inherited) the selected segment shows at full strength, but member clicks and keys change nothing and fire no change event, and members show no hover or press layer; a disabled group that is also read looks disabled.
+
 **Switch** is the multi-state switch: a pill track with a thumb over the
 active segment and equal-width segments, on a horizontal flush rail only.
 

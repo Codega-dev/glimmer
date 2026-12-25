@@ -257,6 +257,11 @@ func (e *Editor) unwrapListItem(list *ListNode, item *ListItemNode, idx int) {
 // second paragraph inside the same bullet. The new item inherits the
 // original's task state. Caret lands at the start of the moved tail.
 func (e *Editor) splitListItem(list *ListNode, item *ListItemNode, idx int, p Position) {
+	// Access-only: a SetEditable(false) editor previously reached this
+	// through the keymap and was stopped by the mutation gates below.
+	if e.accessLocked() {
+		return
+	}
 	e.beginUndoGroup()
 	defer e.endUndoGroup()
 
@@ -315,7 +320,7 @@ func (e *Editor) splitListItem(list *ListNode, item *ListItemNode, idx int, p Po
 // the item is first in its list (no previous sibling to nest under), so the
 // caller can let the key fall through. The caret stays on the same text.
 func (e *Editor) indentListItemAtCaret() bool {
-	if !e.editable {
+	if !e.effectiveEditable() {
 		return false
 	}
 	list, item, idx, _ := e.listItemContext(e.Selection.Focus)
@@ -369,7 +374,7 @@ func (e *Editor) indentListItemAtCaret() bool {
 // the key fall through. Trailing siblings in the sub-list stay nested; the
 // sub-list is dropped when it empties.
 func (e *Editor) outdentListItemAtCaret() bool {
-	if !e.editable {
+	if !e.effectiveEditable() {
 		return false
 	}
 	list, item, idx, _ := e.listItemContext(e.Selection.Focus)

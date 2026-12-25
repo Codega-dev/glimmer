@@ -14,6 +14,8 @@ is `Value2` (`SetValue2`). Horizontal (default) or vertical orientation.
 
 Bindable output: `value` (float64) — read via `Value()`, subscribed via `SubscribeChanged`; a condition refs it as `<id>.value`.
 
+**Read state.** At `core.AccessRead` (own or inherited) the filled track and value label show at full strength but the thumb is not drawn, and drags, clicks, keys and hover change nothing and fire no change event; a disabled slider that is also read looks disabled.
+
 ---
 
 ## Variants

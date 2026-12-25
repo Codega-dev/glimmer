@@ -78,6 +78,7 @@ const colorFieldSwatchSize = 18
 // The id-only constructor keeps it palette-droppable; clicking the swatch
 // opens the colour dialog while the hex text stays editable. Add a Label /
 // HelperText for a labelled form field, and SetColor to seed a value.
+// At read access it behaves and paints as read-only (no hex editing and no picker).
 func NewColorField(id string) *ColorField {
 	f := &ColorField{
 		BaseWidget: core.NewBaseWidget(id),
@@ -335,7 +336,7 @@ func (f *ColorField) ReadOnly() bool { return f.input.ReadOnly }
 
 // inert reports whether the field cannot change its value: it is disabled or
 // read-only, so the swatch opens no picker.
-func (f *ColorField) inert() bool { return !f.input.Enabled || f.input.ReadOnly }
+func (f *ColorField) inert() bool { return !f.input.Enabled || f.input.ReadOnlyEffective() }
 
 // UseCellVariant bares the field when the Tree mounts it as a cell, so it sits
 // flush in the grid. Satisfies the tree's TreeCellVariant interface.
@@ -526,6 +527,9 @@ func (f *ColorField) Measure(c render.Constraints) render.Size {
 
 func (f *ColorField) Layout(r render.Rect) {
 	f.SetBounds(r)
+	if f.inert() && f.DialogOpen() && f.picker != nil && f.picker.Dialog() != nil {
+		f.picker.Dialog().Close()
+	}
 	f.input.Layout(r)
 }
 

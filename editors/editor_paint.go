@@ -10,6 +10,7 @@ import (
 )
 
 func (e *Editor) Update() {
+	e.refreshAccess()
 	// Remote work first: collab ops and control messages posted from
 	// subscription goroutines run here, on the UI thread, in post order
 	// — the doc is never touched off-thread. Remote edits never touch
@@ -60,6 +61,7 @@ debounce:
 }
 
 func (e *Editor) Draw(s canvas.Surface) {
+	e.refreshAccess()
 	st := e.themedStyle()
 	gw := e.gutterWidth()
 	if e.embedBounds == nil {
@@ -144,7 +146,7 @@ func (e *Editor) Draw(s canvas.Surface) {
 		// position stays visually dominant on top.
 		e.paintRemoteAwareness(layer)
 
-		if e.focused && e.editable && e.caretVisible {
+		if e.focused && e.effectiveEditable() && e.caretVisible {
 			e.paintCaret(layer, ctx)
 		}
 
@@ -152,7 +154,7 @@ func (e *Editor) Draw(s canvas.Surface) {
 		// embed's painted bounds — chrome-light analog of CanvasNode's
 		// selection ring. Present mode never paints this since selection
 		// is an edit-mode concept.
-		if e.editable && e.selectedEmbedID != "" {
+		if e.effectiveEditable() && e.selectedEmbedID != "" {
 			if rect, ok := e.embedBounds[e.selectedEmbedID]; ok {
 				e.paintEmbedSelection(layer, rect)
 			}
@@ -407,7 +409,7 @@ type diagnosticSeg struct {
 // sits under the painted glyphs in proportional faces and follows soft
 // wraps instead of collapsing onto the paragraph's first line.
 func (e *Editor) paintDiagnostics(layer canvas.Surface) {
-	if !e.editable {
+	if !e.effectiveEditable() {
 		return
 	}
 	for _, d := range e.Diagnostics {

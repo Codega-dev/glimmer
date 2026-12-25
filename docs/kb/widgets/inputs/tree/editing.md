@@ -157,3 +157,16 @@ once per row per in-memory sort pass, so it must be cheap. A dropdown that is
 `Disabled` or carries no `Options` renders a read-only `Label` showing its
 current text rather than an inert dropdown, rebuilt by the host's rerun of
 `CellDropdownFor` once options land.
+
+## Read access
+
+At `AccessRead` (own or inherited) the Tree shows its rows but does not
+edit them: cells do not enter edit, commits are refused, and rows are not
+inserted, deleted or reordered through drag or keys. Looking around is not
+editing data, so sorting a column, filtering, expanding and collapsing,
+scrolling and selecting a row stay — the selection and activation outputs
+still publish. This is the access cascade's read state, not
+`Tree.SetReadOnly`: `SetReadOnly` is the widget's own figure/read-only
+switch and is independent, so a Tree that is read-only by `SetReadOnly`
+stays read-only at `AccessWrite`, and a Tree at `AccessRead` is read-only
+even when `SetReadOnly(false)`.

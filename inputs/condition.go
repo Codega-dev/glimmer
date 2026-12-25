@@ -99,6 +99,10 @@ type Condition struct {
 	caption  *Label
 	valueErr func(bool)
 	seq      int
+	// lastAccessInit / lastAccessRead track the effective access the
+	// segments were last built at, so Layout rebuilds on a change.
+	lastAccessInit bool
+	lastAccessRead bool
 	// freeField is the typed field segment a nil schema uses. It survives
 	// rebuilds so the caret stays put when the first keystroke turns an
 	// unpicked condition into a picked one (adding the other segments).
@@ -235,8 +239,28 @@ const (
 	conditionTrue             = "true"
 )
 
+// accessRead reports whether the Condition's effective access is
+// AccessRead. Read live on every build and input path, so a parent
+// returning to write restores editing with no registry to clear.
+func (c *Condition) accessRead() bool {
+	return core.EffectiveAccess(c) == core.AccessRead
+}
+
+// Layout rebuilds the segments when effective access changed since the
+// last layout, so a parent's SetAccess reaches the Condition through its
+// normal frame without the host touching internals.
+func (c *Condition) Layout(r render.Rect) {
+	read := c.accessRead()
+	if c.lastAccessInit && read != c.lastAccessRead {
+		c.rebuild()
+	}
+	c.lastAccessInit, c.lastAccessRead = true, read
+	c.BaseWidget.Layout(r)
+}
+
 // NewCondition builds a condition over init, edited against schema (nil
-// accepts any ref). An init with no Op starts as "is".
+// accepts any ref). An init with no Op starts as "is". At AccessRead it
+// still shows the sentence, but no segment opens an editor.
 func NewCondition(id string, schema predicate.Schema, init predicate.Node) *Condition {
 	c := &Condition{
 		BaseWidget: core.NewBaseWidget(id),
@@ -255,6 +279,7 @@ func NewCondition(id string, schema predicate.Schema, init predicate.Node) *Cond
 	c.adoptSoleField()
 	c.Build()
 	c.rebuild()
+	c.lastAccessInit, c.lastAccessRead = true, c.accessRead()
 	return c
 }
 
@@ -368,6 +393,9 @@ func (c *Condition) SetValueSources(srcs []ValueSource) {
 // the new control, and the stored leaf is unchanged. Reports whether anything
 // was rebuilt. Hosts call it after the source's Poll names changed refs.
 func (c *Condition) SyncOptions() bool {
+	if c.accessRead() {
+		return false
+	}
 	if c.optSrc == nil {
 		return false
 	}
@@ -473,6 +501,9 @@ func equalPredicateOptions(a, b []predicate.Option) bool {
 // commit button pressed with typed text reads what the user sees. Called
 // by composing hosts before reading Node.
 func (c *Condition) CommitPendingText() {
+	if c.accessRead() {
+		return
+	}
 	var walk func(w core.Widget)
 	walk = func(w core.Widget) {
 		if cb, ok := w.(*ComboBox); ok {
@@ -560,6 +591,9 @@ func (c *Condition) Complete() bool {
 }
 
 func (c *Condition) fire() {
+	if c.accessRead() {
+		return
+	}
 	c.changed.Publish(ConditionChangeEvent{Value: c.Value(), Node: c.Node(), Complete: c.Complete()})
 }
 
@@ -601,6 +635,10 @@ func (c *Condition) kind() predicate.Kind {
 // rebuild regenerates the segments from the model. Structural edits (field,
 // operator) call it; value edits do not, so focus survives typing.
 func (c *Condition) rebuild() {
+	if c.accessRead() {
+		c.rebuildReadOnly()
+		return
+	}
 	// Terminal for every rebuilt segment, except the cached free-form field
 	// which is re-attached below and must stay mounted.
 	for _, ch := range append([]core.Widget(nil), c.shell.Children()...) {
@@ -628,6 +666,129 @@ func (c *Condition) rebuild() {
 	c.shell.Dashed = unpicked
 	c.builtOptions = c.currentOptions()
 	c.applyProblem(problem)
+}
+
+// rebuildReadOnly builds the sentence as static text: no editor opens, no
+// value changes. The caption and shell styling still follow Problem.
+func (c *Condition) rebuildReadOnly() {
+	for _, ch := range append([]core.Widget(nil), c.shell.Children()...) {
+		if c.freeField != nil && ch == core.Widget(c.freeField) {
+			c.shell.DetachChild(ch)
+		} else {
+			c.shell.RemoveChild(ch)
+		}
+	}
+	c.valueErr = nil
+	problem := c.Problem()
+	unpicked := strings.TrimSpace(c.node.Ref) == ""
+	if !c.soleField() {
+		c.shell.AddChild(c.readOnlyFieldSegment(problem == ConditionUnknownField))
+	}
+	if !unpicked {
+		if seg := c.readOnlyOpSegment(problem == ConditionBadOperator); seg != nil {
+			c.shell.AddChild(seg)
+		}
+		if seg := c.readOnlyValueSegment(problem == ConditionBadValue || problem == ConditionNotAnOption); seg != nil {
+			c.shell.AddChild(seg)
+		}
+	}
+	c.shell.Dashed = unpicked
+	c.builtOptions = c.currentOptions()
+	c.applyProblem(problem)
+}
+
+func (c *Condition) readOnlyText(id string, text string) *Label {
+	lbl := NewLabel(id, text)
+	lbl.SetSelectable(true)
+	return lbl
+}
+
+func (c *Condition) readOnlyFieldSegment(invalid bool) core.Widget {
+	if c.schema == nil {
+		return c.readOnlyText(c.nextID("field"), c.node.Ref)
+	}
+	if c.node.Ref == "" {
+		return c.readOnlyText(c.nextID("field"), conditionPlaceholderField)
+	}
+	lbl := c.readOnlyText(c.nextID("field"), fieldLabelForRef(c.schema, c.node.Ref))
+	if invalid {
+		lbl.TextColor = theme.TokenColor(theme.ColorError)
+	}
+	return lbl
+}
+
+func (c *Condition) readOnlyOpSegment(invalid bool) core.Widget {
+	kind := c.kind()
+	choices := conditionOpChoices(kind)
+	for _, ch := range choices {
+		if ch.op == c.node.Op {
+			lbl := c.readOnlyText(c.nextID("op"), ch.label)
+			if invalid {
+				lbl.TextColor = theme.TokenColor(theme.ColorError)
+			}
+			return lbl
+		}
+	}
+	if len(choices) == 1 && !invalid {
+		return nil
+	}
+	lbl := c.readOnlyText(c.nextID("op"), predicate.OpLabel(c.node.Op))
+	if invalid {
+		lbl.TextColor = theme.TokenColor(theme.ColorError)
+	}
+	return lbl
+}
+
+func (c *Condition) readOnlyValueSegment(invalid bool) core.Widget {
+	kind := c.kind()
+	if conditionArity(kind, c.node.Op) == arityNone {
+		return nil
+	}
+	text := c.readOnlyValueText()
+	if text == "" {
+		text = conditionPlaceholderValue
+	}
+	lbl := c.readOnlyText(c.nextID("value"), text)
+	if invalid {
+		lbl.TextColor = theme.TokenColor(theme.ColorError)
+	}
+	return lbl
+}
+
+// readOnlyValueText renders the stored value as the read sentence's static
+// value: a ValRef (a field comparison, or an AsValue pick stored as a ref
+// value) shows the referenced field's label, and a widget value source
+// shows its label; otherwise the plain stored value.
+func (c *Condition) readOnlyValueText() string {
+	if c.node.ValRef != "" {
+		if c.schema != nil {
+			return fieldLabelForRef(c.schema, c.node.ValRef)
+		}
+		return c.node.ValRef
+	}
+	if ref, ok := predicate.ValueRef(c.node.Val); ok {
+		if c.schema != nil {
+			return fieldLabelForRef(c.schema, ref)
+		}
+		return ref
+	}
+	if w, fl, col, ok := valueRefOf(c.node.Val); ok {
+		if i := indexValueSource(c.valSrcs, w, fl, col); i >= 0 {
+			return valueRefLabel(c.valSrcs[i])
+		}
+	}
+	text := conditionStr(c.node.Val)
+	if len(conditionVals(c.node.Val)) > 1 {
+		text = strings.Join(conditionVals(c.node.Val), ", ")
+	}
+	return text
+}
+
+func fieldLabelForRef(schema predicate.Schema, ref string) string {
+	if f, ok := schema.Field(ref); ok {
+		return fieldLabel(f)
+	}
+	return ref
 }
 
 // applyProblem pushes the style fields into the shell and paints its outline
@@ -719,6 +880,9 @@ func (c *Condition) effDividerColor() theme.ColorValue {
 // valueEdited re-checks the model after an in-place value edit: no rebuild,
 // just the error state of the value segment, outline and caption.
 func (c *Condition) valueEdited() {
+	if c.accessRead() {
+		return
+	}
 	problem := c.Problem()
 	if c.valueErr != nil {
 		c.valueErr(problem == ConditionBadValue || problem == ConditionNotAnOption)
@@ -783,6 +947,9 @@ func (c *Condition) fieldSegment(invalid bool) core.Widget {
 				if c.syncing {
 					return
 				}
+				if c.accessRead() {
+					return // read access: input never touches the node
+				}
 				wasUnpicked := strings.TrimSpace(c.node.Ref) == ""
 				c.node.Ref = s
 				if wasUnpicked != (strings.TrimSpace(s) == "") {
@@ -841,6 +1008,9 @@ func fieldLabel(f predicate.Field) string {
 // pickField moves the leaf to ref, carrying the operator and value across
 // when the new field's kind still accepts them.
 func (c *Condition) pickField(ref string) {
+	if c.accessRead() {
+		return
+	}
 	c.node.Ref = ref
 	kind := c.kind()
 	if !conditionOpOffered(kind, c.node.Op) {
@@ -957,6 +1127,9 @@ func (c *Condition) opSegment(invalid bool) core.Widget {
 
 // pickOp switches the operator, carrying the value across arities.
 func (c *Condition) pickOp(ch conditionOpChoice) {
+	if c.accessRead() {
+		return
+	}
 	kind := c.kind()
 	from, to := conditionArity(kind, c.node.Op), conditionArity(kind, ch.op)
 	c.node.Op = ch.op
@@ -1237,6 +1410,9 @@ func (c *Condition) fieldPickValue(invalid bool) core.Widget {
 	c.valueErr = markError(&cb.Trigger().TextColor, theme.ColorValue{}, cb.Repaint)
 	c.valueErr(invalid)
 	cb.SubscribeChanged(func(ev ComboChangeEvent) {
+		if c.accessRead() {
+			return // read access: input never touches the node
+		}
 		if i, ok := parseFieldSentinel(ev.Value); ok && i >= 0 && i < len(fields) {
 			c.node.ValRef = fields[i].Ref
 			c.node.Val = nil
@@ -1322,6 +1498,9 @@ func (c *Condition) comboValue(f predicate.Field, variant ComboVariant, invalid 
 	c.valueErr = markError(&cb.Trigger().TextColor, theme.ColorValue{}, cb.Repaint)
 	c.valueErr(invalid)
 	cb.SubscribeChanged(func(ev ComboChangeEvent) {
+		if c.accessRead() {
+			return // read access: input never touches the node
+		}
 		if i, ok := parseFieldSentinel(ev.Value); ok && i >= 0 && i < len(fields) {
 			c.node.ValRef = fields[i].Ref
 			c.node.Val = nil
@@ -1426,6 +1605,9 @@ func (c *Condition) setValue(f predicate.Field, kind predicate.Kind, invalid boo
 	c.valueErr = markError(&cb.Trigger().TextColor, theme.ColorValue{}, cb.Repaint)
 	c.valueErr(invalid)
 	cb.SubscribeMultiChanged(func(vs []string) {
+		if c.accessRead() {
+			return // read access: input never touches the node
+		}
 		placeholder(len(vs))
 		c.node.ValRef = ""
 		if len(vs) == 0 {
@@ -1454,6 +1636,9 @@ func (c *Condition) numberValue(invalid bool) core.Widget {
 	c.valueErr = markError(&ed.TextColor, theme.ColorValue{}, ed.Repaint)
 	c.valueErr(invalid)
 	ed.SubscribeChanged(func(s string) {
+		if c.accessRead() {
+			return // read access: input never touches the node
+		}
 		if s = strings.TrimSpace(s); s == "" {
 			c.node.Val = nil
 		} else {
@@ -1468,6 +1653,9 @@ func (c *Condition) numberValue(invalid bool) core.Widget {
 func (c *Condition) dateValue(invalid bool) core.Widget {
 	iso := strings.TrimSpace(conditionStr(c.node.Val))
 	commit := func(s string) {
+		if c.accessRead() {
+			return // read access: input never touches the node
+		}
 		if s == "" {
 			c.node.Val = nil
 		} else {
@@ -1497,6 +1685,9 @@ func (c *Condition) textValue(invalid bool) core.Widget {
 	c.valueErr = markError(&ed.TextColor, theme.ColorValue{}, ed.Repaint)
 	c.valueErr(invalid)
 	ed.SubscribeChanged(func(s string) {
+		if c.accessRead() {
+			return // read access: input never touches the node
+		}
 		c.node.Val = s
 		c.node.ValRef = ""
 		c.valueEdited()

@@ -19,7 +19,7 @@ type DateTimeField struct {
 
 // NewDateTimeField constructs a DateTimeField with the default
 // [LayoutDateTime] layout — DateField's short date joined with TimeField's
-// 12-hour time ("1/2/2006 3:04 PM", e.g. "5/28/2026 2:30 PM").
+// 12-hour time ("1/2/2006 3:04 PM", e.g. "5/28/2026 2:30 PM"). At read access it behaves and paints as read-only (no typing, cycling or clearing).
 func NewDateTimeField(id string) *DateTimeField {
 	d := &DateTimeField{
 		segmentedField: newSegmentedField(id, LayoutDateTime, kindDateTime),

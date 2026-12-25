@@ -305,6 +305,10 @@ const (
 	kindDivider                  // fixed-width painted divider line (never flexes, never folds)
 )
 
+// NewButtonGroup builds a button group. At read access (core.AccessRead,
+// own or inherited) the selected segment shows at full strength, but member
+// clicks and keys change nothing and fire no change event, and members show
+// no hover or press layer; a disabled group that is also read looks disabled.
 func NewButtonGroup(id string, variant theme.ButtonVariant) *ButtonGroup {
 	bg := &ButtonGroup{
 		BaseWidget: core.NewBaseWidget(id),
@@ -459,6 +463,11 @@ func (bg *ButtonGroup) SetEnabled(v bool) {
 	bg.Repaint()
 }
 
+// isRead reports whether effective access is AccessRead: the selected
+// segment shows at full strength, but member clicks and keys change nothing
+// and fire no change event.
+func (bg *ButtonGroup) isRead() bool { return core.EffectiveAccess(bg) == core.AccessRead }
+
 // Enabled reports the group's enabled state (true unless SetEnabled(false)
 // was called).
 func (bg *ButtonGroup) Enabled() bool { return bg.enabled }
@@ -513,6 +522,7 @@ func (bg *ButtonGroup) attachDestination(btn *Button, idx int) {
 	// toggle out. Everywhere else destinations stay checkable.
 	btn.Checkable = !bg.MultiToggle
 	btn.SetParent(bg)
+	bg.gateMemberRead(btn)
 	btn.SubscribeClicked(func() { bg.selectButton(bg.IndexOf(btn)) })
 	bg.insertEntry(idx, btn, kindButton)
 	bg.inheritGroupProps(btn)
@@ -571,6 +581,7 @@ func (bg *ButtonGroup) AddActionButton(id, label string, onClick func()) *Button
 	btn := NewButton(id, label)
 	btn.Checkable = false
 	btn.SetParent(bg)
+	bg.gateMemberRead(btn)
 	btn.SubscribeClicked(func() {
 		if onClick != nil {
 			onClick()

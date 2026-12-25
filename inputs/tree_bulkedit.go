@@ -142,7 +142,7 @@ func optionValuesByLabel(opts []ComboOption) map[string]string {
 // selected, writes have somewhere to go, and at least one column still has a
 // choice common to the whole selection. It is the show/hide rule for Edit.
 func (tt *Tree) hasBulkEdit() bool {
-	if tt.Selection != SelectionMulti || len(tt.selected) == 0 || tt.activeMutator() == nil {
+	if tt.accessRead() || tt.Selection != SelectionMulti || len(tt.selected) == 0 || tt.activeMutator() == nil {
 		return false
 	}
 	for _, r := range tt.bulkEditRows(tt.SelectedNodes()) {
@@ -343,6 +343,9 @@ func (tt *Tree) OpenBulkEdit() { tt.openBulkEdit() }
 // openBulkEdit mounts the panel in a [Popover] on the popup layer, anchored
 // beneath the Edit action, the same way the column filter editor is hosted.
 func (tt *Tree) openBulkEdit() {
+	if tt.accessRead() {
+		return
+	}
 	tt.closeBulkEdit()
 	nodes := tt.SelectedNodes()
 	rows := tt.bulkEditRows(nodes)

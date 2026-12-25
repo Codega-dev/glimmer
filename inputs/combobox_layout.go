@@ -66,6 +66,9 @@ func (c *ComboBox) Measure(cs render.Constraints) render.Size {
 	return c.ClampToHints(natural, cs)
 }
 func (c *ComboBox) Layout(r render.Rect) {
+	if c.inert() && c.Expanded() {
+		c.collapse()
+	}
 	// Repaint only when the chrome actually moved: an unconditional
 	// Repaint here re-rasterises the whole tree at the frame rate, since
 	// parents re-run child Layout on every pass.
@@ -136,6 +139,9 @@ func (c *ComboBox) selectionSummary() string {
 	return strings.Join(parts, ", ")
 }
 func (c *ComboBox) Draw(s canvas.Surface) {
+	if c.inert() && c.Expanded() {
+		c.collapse()
+	}
 	// Trigger chrome (background, border, focus ring, hover state-layer)
 	// is painted by the embedded TextInput; we just sync its visible
 	// text + adornment wiring, then let it draw. The chevron paints

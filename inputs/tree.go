@@ -588,6 +588,13 @@ type Tree struct {
 	// no control that would. Set it through SetReadOnly.
 	ReadOnly bool
 
+	// lastAccess is the effective access (core.EffectiveAccess) the Tree last
+	// laid out or painted at; accessInit is false until the first syncAccess.
+	// A change in either direction invalidates the cell cache and, toward
+	// read, cancels open editors — see syncAccess in tree_access.go.
+	lastAccess core.Access
+	accessInit bool
+
 	// OverflowX / OverflowY make the Tree scroll ITSELF rather than growing to
 	// its content and making an ancestor scroll. Default OverflowVisible, which
 	// is the historical behaviour: the Tree measures to its full content and
@@ -1515,6 +1522,9 @@ type cellInsetEditor interface {
 // the common case; callers that want a different column shape overwrite
 // Columns directly (the existing one-column default is discarded). Set
 // Root, then call Refresh (or use SetRoot which refreshes for you).
+// At AccessRead the Tree shows but no cell edits, no row insert or
+// delete, and no reorder or reparent drag; sorting, filtering,
+// selection, expanding, column resizing and copying keep working.
 func NewTree(id string) *Tree {
 	tt := &Tree{
 		BaseWidget:    core.NewBaseWidget(id),

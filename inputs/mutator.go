@@ -48,6 +48,12 @@ type HierarchicalInserter interface {
 	InsertChildRow(parent *TreeNode, cells []string, done func(ok bool))
 }
 
+// SetMutator installs the RowMutator that commits row edits (insert / cell
+// update / delete). Passing nil clears it: a static Tree falls back to its
+// built-in staticMutator, and a source-backed Tree to the source's own
+// writer when it has one.
+func (tt *Tree) SetMutator(m RowMutator) { tt.Mutator = m }
+
 // activeMutator returns the RowMutator the editing UI should drive: a
 // host-installed Mutator wins; otherwise a static Tree falls back to the
 // built-in staticMutator. A source-backed Tree with no host mutator returns nil

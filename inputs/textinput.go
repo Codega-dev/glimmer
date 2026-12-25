@@ -298,7 +298,7 @@ func (t *TextInput) syncAdornmentTones() {
 // setHovered records the pointer-inside state and repaints. Read-only and
 // disabled fields never enter the hover state.
 func (t *TextInput) setHovered(entered bool) {
-	if !t.Enabled || t.ReadOnly {
+	if !t.Enabled || t.ReadOnlyEffective() {
 		return
 	}
 	if t.hovered == entered {
@@ -461,6 +461,14 @@ func (t *TextInput) SetError(v bool) {
 	t.hasError = v
 	t.ownsError = false // the host took the error state over
 	t.Repaint()
+}
+
+// ReadOnlyEffective reports whether the field is read-only for editing: either its
+// own ReadOnly setter wrote true, or effective access (own or ancestor)
+// is AccessRead. The ReadOnly field itself keeps reporting only what the
+// setter wrote. AccessHidden is not read-only here — visibility handles it.
+func (t *TextInput) ReadOnlyEffective() bool {
+	return t.ReadOnly || core.EffectiveAccess(t) == core.AccessRead
 }
 
 // SetReadOnly toggles the read-only state and repaints.
@@ -672,6 +680,9 @@ type PasteImageEvent struct {
 func (t *TextInput) SubscribePasteImage(fn func(*PasteImageEvent)) func() {
 	return t.pasteImagePub.Subscribe(fn)
 }
+
+// NewTextInput builds a single-line text field. At read access it behaves and
+// paints as read-only (no typing, caret or selection editing).
 func NewTextInput(id string) *TextInput {
 	w := &TextInput{
 		BaseWidget: core.NewBaseWidget(id),
@@ -701,7 +712,7 @@ func NewTextInput(id string) *TextInput {
 			// Blur is a commit boundary: subscribers (e.g. a "save on blur"
 			// persister) run once the user moves off the field.
 			w.blurred.Publish(struct{}{})
-			if w.validateOn == ValidateOnBlur && w.Enabled && !w.ReadOnly {
+			if w.validateOn == ValidateOnBlur && w.Enabled && !w.ReadOnlyEffective() {
 				w.Validate()
 			}
 		}
@@ -786,7 +797,7 @@ func NewTextInput(id string) *TextInput {
 		w.SetSelection(start, end)
 	}
 	w.OnTextInput = func(r rune) {
-		if !w.Enabled || w.ReadOnly || w.typingOff {
+		if !w.Enabled || w.ReadOnlyEffective() || w.typingOff {
 			return
 		}
 		if !acceptsTextInputRune(w, r) {

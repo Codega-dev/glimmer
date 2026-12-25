@@ -25,8 +25,9 @@
 // edits into their own persisted document without holding pointers into
 // the card's internal state.
 //
-// **invariant:** a ReadOnly Diagram never changes its model in response to
-// input: no gesture adds, moves, selects, resizes or removes anything in it.
+// **invariant:** an effectively read-only Diagram (ReadOnly, or an ancestor
+// at core.AccessRead) never changes its model in response to input: no
+// gesture adds, moves, selects, resizes or removes anything in it.
 // **invariant:** every event a Card publishes carries a copy of the
 // affected field (or a stable index), never a pointer into the card's
 // internal slice — subscribers can rely on the value living past the

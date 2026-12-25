@@ -130,7 +130,7 @@ func (tt *Tree) injectDraftRows() {
 // (which sets OnAdd) and the live app (which doesn't) render the affordance in
 // different places.
 func (tt *Tree) footerH() int {
-	if !tt.Insertable || len(tt.columns) == 0 || !tt.drafting {
+	if tt.accessRead() || !tt.Insertable || len(tt.columns) == 0 || !tt.drafting {
 		return 0
 	}
 	return tt.rowH()
@@ -140,7 +140,7 @@ func (tt *Tree) footerH() int {
 // cells, and puts the caret in the first one. This is what the top band's "Add
 // row" button calls on an Insertable tree.
 func (tt *Tree) beginDraft() {
-	if !tt.Insertable || len(tt.columns) == 0 || !tt.canInsertHere() {
+	if tt.accessRead() || !tt.Insertable || len(tt.columns) == 0 || !tt.canInsertHere() {
 		return
 	}
 	tt.ensureDraft()
@@ -276,6 +276,9 @@ func (tt *Tree) anyDraftCellFocused() bool {
 // so source-backed inserts behave exactly as before until a parent-field
 // mapping exists for their schema.
 func (tt *Tree) commitDraft() {
+	if tt.accessRead() {
+		return
+	}
 	if tt.draftNode == nil {
 		return
 	}

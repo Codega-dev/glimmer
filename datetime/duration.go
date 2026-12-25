@@ -48,7 +48,7 @@ type DurationField struct {
 }
 
 // NewDurationField builds a duration field for the given unit list. An
-// empty units list defaults to [Hour, Minute].
+// empty units list defaults to [Hour, Minute]. At read access it behaves as read-only (no typing, wheel, arrow keys or steppers).
 func NewDurationField(id string, units ...DurationUnit) *DurationField {
 	if len(units) == 0 {
 		units = []DurationUnit{UnitHour, UnitMinute}
@@ -141,7 +141,7 @@ type DurationPicker struct {
 }
 
 // NewDurationPicker builds a duration picker with scroll columns per
-// unit.
+// unit. At read access it behaves as read-only (no column or field edits).
 func NewDurationPicker(id string, units ...DurationUnit) *DurationPicker {
 	if len(units) == 0 {
 		units = []DurationUnit{UnitHour, UnitMinute}
@@ -165,7 +165,7 @@ func NewDurationPicker(id string, units ...DurationUnit) *DurationPicker {
 		l.Options = opts
 		unit := u
 		l.SubscribeChanged(func(sel []int) {
-			if len(sel) == 0 {
+			if core.EffectiveAccess(p) == core.AccessRead || len(sel) == 0 {
 				return
 			}
 			p.Field.inputs[unit].SetValue(float64(sel[0]))

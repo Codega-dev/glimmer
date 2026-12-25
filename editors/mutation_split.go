@@ -3,7 +3,7 @@ package editors
 // SplitNode splits the block containing p at p. For plain text this is
 // "insert a paragraph break at the caret".
 func (e *Editor) SplitNode(p Position) {
-	if !e.editable || p.NodeID == "" {
+	if !e.effectiveEditable() || p.NodeID == "" {
 		return
 	}
 	// The caret sits on an atomic embed (or inside an atomic block): there
@@ -77,7 +77,7 @@ func (e *Editor) insertParagraphBeside(block Node, before bool) {
 // JoinNodes joins the block containing nodeID with its previous sibling.
 // Used by Backspace at offset 0 of a paragraph's first leaf.
 func (e *Editor) JoinNodes(nodeID string) {
-	if !e.editable || nodeID == "" {
+	if !e.effectiveEditable() || nodeID == "" {
 		return
 	}
 	block := BlockOf(e.Doc, nodeID)
@@ -105,6 +105,33 @@ func (e *Editor) JoinNodes(nodeID string) {
 	caretTarget := Position{
 		NodeID: leftLeaves[len(leftLeaves)-1].NodeID(),
 		Offset: len([]rune(leftLeaves[len(leftLeaves)-1].Text())),
+	}
+	// OpJoinNodes adds the right block's first run to the left block's last
+	// one. When only one of them is a suggestion (or they are different ones)
+	// the text needs a run of its own to land in, or document text would
+	// become part of a pending insertion.
+	if last := leftLeaves[len(leftLeaves)-1]; isTextRun(last) {
+		first := block.Children()[0]
+		if leadingCheckboxEmbed(block) != nil && len(block.Children()) > 1 {
+			first = block.Children()[1]
+		}
+		if isTextRun(first) && first.Text() != "" && !sameSuggestion(last, first) {
+			e.beginUndoGroup()
+			defer e.endUndoGroup()
+			host := NewTextRunNode("")
+			for k, v := range first.Attrs() {
+				host.SetAttr(k, v)
+			}
+			if err := e.applyOp(&OpInsertNode{
+				ParentID: left.NodeID(),
+				Index:    len(left.Children()),
+				Inserted: host,
+				AuthorID: e.Author,
+				Stamp:    nextLamportTS(),
+			}); err != nil {
+				return
+			}
+		}
 	}
 	op := &OpJoinNodes{
 		LeftBlockID:  left.NodeID(),

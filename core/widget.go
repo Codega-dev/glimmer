@@ -77,6 +77,7 @@ type BaseWidget struct {
 	bounds       render.Rect
 	visible      bool
 	enabled      bool
+	access       Access
 	needsRepaint bool
 	cacheSurface canvas.Surface
 	cacheW       int
@@ -240,7 +241,7 @@ func (b *BaseWidget) Update() {
 	}
 }
 func (b *BaseWidget) Base() *BaseWidget { return b }
-func (b *BaseWidget) IsVisible() bool   { return b.visible }
+func (b *BaseWidget) IsVisible() bool   { return b.visible && b.access != AccessHidden }
 func (b *BaseWidget) IsEnabled() bool   { return b.enabled }
 
 // SetSelf records the outer concrete Widget that embeds this

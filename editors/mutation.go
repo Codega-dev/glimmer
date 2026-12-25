@@ -71,6 +71,15 @@ func (e *Editor) refreshAfterMutation() {
 	e.Diagnostics = nil
 	e.dismissHover()
 	e.changed.Publish(e.Source())
+	// Halfway through a gesture the document can look saved, or not, for a
+	// moment; only where it ends counts.
+	if e.undoGroupDepth == 0 {
+		e.publishDirty()
+	}
+}
+
+// publishDirty announces IsDirty when it has moved.
+func (e *Editor) publishDirty() {
 	if d := e.IsDirty(); d != e.lastDirty {
 		e.lastDirty = d
 		e.dirtyChanged.Publish(d)
@@ -81,7 +90,7 @@ func (e *Editor) refreshAfterMutation() {
 // a leaf with multiple-rune attrs (rich-text); for plain text the leaf
 // holds a single run so we just OpInsertText.
 func (e *Editor) InsertText(p Position, text string) {
-	if !e.editable || text == "" || p.NodeID == "" {
+	if !e.effectiveEditable() || text == "" || p.NodeID == "" {
 		return
 	}
 	// The caret can rest on an atomic block-level embed — e.g. a click in
@@ -125,6 +134,13 @@ func (e *Editor) InsertText(p Position, text string) {
 		e.insertTextWithMarks(p, text, marks)
 		return
 	}
+	// Suggesting mode records the insertion, in the same undo step: undoing
+	// only the mark would leave the text in the document for good. Typing on
+	// in a pending run needs no new mark, and coalesces as any typing does.
+	if leaf := FindNode(e.Doc, p.NodeID); !grouped && e.suggesting(p) && leaf != nil && suggestKind(leaf) != suggestIns {
+		e.beginUndoGroup()
+		grouped = true
+	}
 	op := &OpInsertText{
 		NodeID:   p.NodeID,
 		Offset:   p.Offset,
@@ -135,11 +151,9 @@ func (e *Editor) InsertText(p Position, text string) {
 	if err := e.applyOp(op); err != nil {
 		return
 	}
-	// Suggesting mode records the insertion: undo first lifts the mark
-	// (keeping plain text), then removes the text — two reversible steps.
 	// The stamp retires leaf IDs, so the caret re-anchors to its mapped
 	// end rather than the pre-split position.
-	if e.Suggesting {
+	if e.suggesting(p) {
 		_, end := e.stampSuggestionRange(Range{
 			Anchor: Position{NodeID: p.NodeID, Offset: p.Offset},
 			Focus:  Position{NodeID: p.NodeID, Offset: p.Offset + len([]rune(text))},
@@ -250,13 +264,18 @@ func (e *Editor) insertTextWithMarks(p Position, text string, marks map[string]b
 	}
 	// Suggesting mode folds provenance into every constructed run, so
 	// formatted typing stays a suggestion too. One timestamp per gesture.
+	// Inside a pending insertion the new run is part of it.
 	var suggest map[string]any
-	if e.Suggesting {
-		suggest = map[string]any{
-			suggestAttr:   suggestIns,
-			suggestByAttr: e.Author,
-			suggestAtAttr: suggestNow(),
+	if e.suggesting(p) && suggestKind(leaf) != suggestIns {
+		id := ""
+		if p.Offset <= 0 {
+			id = touchingID(e.suggestNeighbor(leaf, -1), suggestIns, e.Author)
 		}
+		if id == "" {
+			id = newReviewID("s")
+		}
+		now := suggestNow()
+		suggest = markAttrs([]suggestMark{{Kind: suggestIns, ID: id, By: e.Author, At: now, Updated: now}})
 	}
 	// Empty leaf — no splitting needed; stamp attrs in place and reuse
 	// the normal insert path so coalescing and undo stay simple.
@@ -271,6 +290,9 @@ func (e *Editor) insertTextWithMarks(p Position, text string, marks map[string]b
 			})
 		}
 		for k, v := range suggest {
+			if v == nil && leaf.Attr(k) == nil {
+				continue
+			}
 			_ = e.applyOp(&OpSetAttr{
 				NodeID:   leaf.NodeID(),
 				Key:      k,
@@ -293,20 +315,7 @@ func (e *Editor) insertTextWithMarks(p Position, text string, marks map[string]b
 		}
 	}
 	if !differs {
-		op := &OpInsertText{
-			NodeID:   p.NodeID,
-			Offset:   p.Offset,
-			Text:     text,
-			AuthorID: e.Author,
-			Stamp:    nextLamportTS(),
-		}
-		if err := e.applyOp(op); err != nil {
-			return
-		}
-		e.Selection = Range{
-			Anchor: Position{NodeID: p.NodeID, Offset: p.Offset + len([]rune(text))},
-			Focus:  Position{NodeID: p.NodeID, Offset: p.Offset + len([]rune(text))},
-		}
+		e.InsertText(p, text)
 		return
 	}
 	parent, idx := FindParent(e.Doc, leaf.NodeID())
@@ -331,9 +340,7 @@ func (e *Editor) insertTextWithMarks(p Position, text string, marks map[string]b
 				n.SetAttr(k, v)
 			}
 		}
-		for k, v := range override {
-			n.SetAttr(k, v)
-		}
+		setAttrs(n, override)
 		return n
 	}
 
@@ -395,15 +402,15 @@ func (e *Editor) insertTextWithMarks(p Position, text string, marks map[string]b
 // trims, interior-block removes, and a final OpJoinNodes that fuses
 // the remaining halves of the start and end blocks.
 func (e *Editor) DeleteRange(r Range) {
-	if !e.editable || r.IsCollapsed() {
+	if !e.effectiveEditable() || r.IsCollapsed() {
 		return
 	}
 	// Suggesting mode records deletions as marks instead of removing
 	// text; accept/reject decides later. Structural removal never runs
 	// here — interior blocks survive untouched. The caret re-anchors to
 	// the mapped start (stamping retires leaf IDs).
-	if e.Suggesting {
-		start, _ := e.stampSuggestionRange(r, suggestDel)
+	if e.Suggesting && !e.rangeInCodeBlock(r) {
+		start := e.suggestDeletion(r)
 		e.Selection = Range{Anchor: start, Focus: start}
 		return
 	}
@@ -866,18 +873,17 @@ func blocksBetween(doc Node, startID, endID string) []string {
 // Ctrl+Z reverts the whole gesture rather than just the insert half.
 // Caller must ensure r is intra-leaf (Anchor.NodeID == Focus.NodeID).
 func (e *Editor) ReplaceRange(r Range, newText string) {
-	if !e.editable {
+	if !e.effectiveEditable() {
 		return
 	}
 	// Suggesting mode records both halves: the replaced text stamps as a
 	// suggested deletion, the new text inserts (and stamps itself as a
 	// suggested insertion through InsertText below). One undo group. The
 	// stamp retires leaf IDs, so insertion re-anchors to the mapped start.
-	if e.Suggesting {
+	if e.Suggesting && !e.rangeInCodeBlock(r) {
 		e.beginUndoGroup()
 		defer e.endUndoGroup()
-		start, _ := e.stampSuggestionRange(r, suggestDel)
-		e.InsertText(start, newText)
+		e.InsertText(e.suggestDeletion(r), newText)
 		return
 	}
 	// A replacement covering the whole document is the Ctrl+A-then-type
@@ -921,7 +927,7 @@ func (e *Editor) ReplaceRange(r Range, newText string) {
 // typed run (unchanged). A range whose ends name different leaves is
 // applied across every leaf in between, in one undo group.
 func (e *Editor) ApplyMark(r Range, mark string, value bool) {
-	if !e.editable {
+	if !e.effectiveEditable() {
 		return
 	}
 	if r.IsCollapsed() {
@@ -941,11 +947,18 @@ func (e *Editor) ApplyMark(r Range, mark string, value bool) {
 		e.storedMarksAt = r.Focus
 		return
 	}
-	if r.Anchor.NodeID == r.Focus.NodeID {
-		if e.Suggesting {
-			s, e2 := e.stampSuggestionRange(r, suggestIns)
-			r = Range{Anchor: s, Focus: e2}
+	if e.rangeInCodeBlock(r) {
+		// A code block's text is one plain run by invariant; cutting it to
+		// format a part would drop the rest from the saved source.
+		return
+	}
+	if e.Suggesting {
+		if !markRangeAlreadyHas(e.Doc, r, mark, value) {
+			e.Selection = e.suggestMark(r, mark, value)
 		}
+		return
+	}
+	if r.Anchor.NodeID == r.Focus.NodeID {
 		leaf := FindNode(e.Doc, r.Anchor.NodeID)
 		if leaf == nil {
 			return
@@ -1034,11 +1047,6 @@ func (e *Editor) ApplyMark(r Range, mark string, value bool) {
 
 	if markRangeAlreadyHas(e.Doc, r, mark, value) {
 		return
-	}
-
-	if e.Suggesting {
-		s, e2 := e.stampSuggestionRange(r, suggestIns)
-		r = Range{Anchor: s, Focus: e2}
 	}
 
 	grouped := false
@@ -1347,7 +1355,7 @@ func (e *Editor) ToggleMark(mark string) {
 // Used for font-family assignment; not suitable for marks the user applies
 // character-by-character (use ApplyMark for those).
 func (e *Editor) ApplyStringAttr(key, value string) {
-	if !e.editable || e.Selection.IsCollapsed() {
+	if !e.effectiveEditable() || e.Selection.IsCollapsed() {
 		return
 	}
 	r := e.Selection
@@ -1434,6 +1442,9 @@ func (e *Editor) endUndoGroup() {
 	group := e.pendingUndoGroup
 	e.pendingUndoGroup = nil
 	e.History.PushGroup(e.Author, group)
+	if len(group) > 0 {
+		e.publishDirty()
+	}
 }
 
 // applyOpGroup applies an undo group's inverse ops to the doc and returns
@@ -1468,6 +1479,12 @@ func (e *Editor) applyOpGroup(group undoGroup) (produced undoGroup, lastApplied 
 // key on an empty history and let it bubble to the host's own undo (matching
 // requestSave's contract — see the Ctrl+S binding).
 func (e *Editor) Undo() bool {
+	// AccessRead gates Undo, but SetEditable(false) does not: this is the
+	// only gate Undo has, and it must stay access-only so the setter keeps
+	// its previous behaviour exactly.
+	if e.accessLocked() {
+		return false
+	}
 	group := e.History.PopUndo(e.Author)
 	if group == nil {
 		return false
@@ -1490,6 +1507,10 @@ func (e *Editor) Undo() bool {
 // Redo replays the most recently undone group. Reports whether anything was
 // redone; see Undo.
 func (e *Editor) Redo() bool {
+	// Access-only, like Undo: SetEditable(false) does not gate Redo.
+	if e.accessLocked() {
+		return false
+	}
 	group := e.History.PopRedo(e.Author)
 	if group == nil {
 		return false
