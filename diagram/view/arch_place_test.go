@@ -23,6 +23,7 @@ func archCorpus(t testing.TB) (src map[string]string, names []string) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		files, _ = sweepCorpus(files) // the architecture corpora are stepped, the floor of archCorpus reflects it
 		for _, f := range files {
 			b, err := os.ReadFile(f)
 			if err != nil {
@@ -34,7 +35,7 @@ func archCorpus(t testing.TB) (src map[string]string, names []string) {
 			}
 		}
 	}
-	if len(names) < 300 {
+	if len(names) < corpusLeastOf(300, true) {
 		t.Fatalf("only %d architecture diagrams in the corpora", len(names))
 	}
 	sort.Strings(names)
@@ -276,6 +277,10 @@ func TestArchPlace_Rules(t *testing.T) {
 func TestArchPlace_AgreesWithTheCells(t *testing.T) {
 	src, names := archCorpus(t)
 	sign := func(v int) int { return min(max(v, -1), 1) }
+	// The architecture corpora are stepped under -short (archCorpus sweeps them), so
+	// the floor on how many diagrams this compares shrinks with them; corpusLeastOf
+	// (10, true) is never less than one, so a pass that compares nothing still fails.
+	comparedLeast := corpusLeastOf(10, true)
 	compared := 0
 	for _, n := range names {
 		d := mermaid.Parse(src[n])
@@ -311,7 +316,7 @@ func TestArchPlace_AgreesWithTheCells(t *testing.T) {
 			}
 		}
 	}
-	if compared < 10 {
+	if compared < comparedLeast {
 		t.Errorf("only %d diagrams compared", compared)
 	}
 	t.Logf("%d diagrams compared", compared)

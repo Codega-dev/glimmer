@@ -26,6 +26,7 @@ func sankeyCorpus(t testing.TB) map[string]string {
 		if err != nil {
 			t.Fatal(err)
 		}
+		files, _ = sweepCorpus(files) // both sankey directories are read whole
 		for _, f := range files {
 			b, err := os.ReadFile(f)
 			if err != nil {

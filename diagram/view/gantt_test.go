@@ -579,14 +579,17 @@ func TestGantt_WheelAndKeysPassToThePage(t *testing.T) {
 }
 
 // ganttCorpus lists the Gantt files of all corpora.
-func ganttCorpus(t testing.TB) map[string]string {
+func ganttCorpus(t testing.TB) (out map[string]string, stepped bool) {
 	t.Helper()
-	out := map[string]string{}
+	out = map[string]string{}
 	for _, dir := range []string{"mermaid-12.4.1/gantt", "gantt-schedule", "wiki"} {
 		files, err := filepath.Glob(filepath.Join("..", "mermaid", "testdata", "corpus", filepath.FromSlash(dir), "*.mmd"))
 		if err != nil {
 			t.Fatal(err)
 		}
+		var dirStepped bool
+		files, dirStepped = sweepCorpus(files)
+		stepped = stepped || dirStepped
 		for _, f := range files {
 			b, err := os.ReadFile(f)
 			if err != nil {
@@ -597,17 +600,17 @@ func ganttCorpus(t testing.TB) map[string]string {
 			}
 		}
 	}
-	if len(out) < 100 {
+	if len(out) < corpusLeastOf(100, stepped) {
 		t.Fatalf("only %d Gantt charts in the corpora", len(out))
 	}
-	return out
+	return out, stepped
 }
 
 // Every Gantt chart of both corpora builds and draws, in both themes, wide and
 // narrow, and its text names every task.
 func TestGantt_Corpora(t *testing.T) {
 	ganttFixedClock(t, ganttToday)
-	corpus := ganttCorpus(t)
+	corpus, _ := ganttCorpus(t)
 	names := make([]string, 0, len(corpus))
 	for n := range corpus {
 		names = append(names, n)

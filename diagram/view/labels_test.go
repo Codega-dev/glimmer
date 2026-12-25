@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"testing"
 
 	"github.com/ricochet2200/glimmer/diagram"
@@ -15,7 +16,7 @@ import (
 // corpora, by name.
 func graphCorpus(t *testing.T) map[string]string {
 	t.Helper()
-	out := stateCorpus(t)
+	out, _ := stateCorpus(t)
 	for name, src := range wikiCorpus(t) {
 		if mermaid.Parse(src).Kind == diagram.KindFlowchart {
 			out["wiki/"+name] = src
@@ -25,6 +26,7 @@ func graphCorpus(t *testing.T) map[string]string {
 	if err != nil || len(files) == 0 {
 		t.Fatalf("no flowchart corpus: %v", err)
 	}
+	files, _ = sweepCorpus(files)
 	for _, f := range files {
 		b, err := os.ReadFile(f)
 		if err != nil {
@@ -64,8 +66,18 @@ func graphAudits(t *testing.T) (map[string]graphs.RouteAudit, []string) {
 			all = append(all, n)
 		}
 		sort.Strings(all)
+		// A wiki flowchart is audited at the same width under the same theme
+		// as wikiFlowcharts builds it, and read from there.
+		wiki, _ := wikiFlowcharts(t)
 		audits := map[string]graphs.RouteAudit{}
 		for _, n := range all {
+			if w, ok := wiki[strings.TrimPrefix(n, "wiki/")]; ok && strings.HasPrefix(n, "wiki/") {
+				if !w.summaryOK {
+					t.Errorf("%s: summary differs from the document's", n)
+				}
+				audits[n] = w.audit
+				continue
+			}
 			audits[n] = auditOf(t, corpus[n])
 		}
 		corpusAudits = audits
@@ -82,7 +94,7 @@ func graphAudits(t *testing.T) (map[string]graphs.RouteAudit, []string) {
 // of the corpora, no label meets another label, a foreign line or a node.
 func TestLabels_ClearOfLinesAndLabels(t *testing.T) {
 	audits, names := graphAudits(t)
-	least := 498
+	least := corpusLeastOf(498, true)
 	if len(audits) < least {
 		t.Fatalf("only %d diagrams in the corpora", len(audits))
 	}

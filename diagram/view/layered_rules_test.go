@@ -103,10 +103,11 @@ func layeredCorpus(t *testing.T) map[string]string {
 	for n, src := range graphCorpus(t) {
 		out[n] = src
 	}
-	for n, src := range classCorpus(t) {
+	for n, src := range mustClassCorpus(t) {
 		out[n] = src
 	}
-	for n, src := range erCorpus(t) {
+	er := erCorpus(t)
+	for n, src := range er {
 		out["mermaid/er/"+n] = src
 	}
 	return out

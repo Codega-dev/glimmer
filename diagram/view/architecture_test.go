@@ -65,7 +65,7 @@ func TestArchitectureView_Corpora(t *testing.T) {
 			}
 		}
 	}
-	if (testing.Short() && drawn < 249) || (!testing.Short() && drawn < 800) {
+	if drawn < corpusFloor(800, 249, 32) {
 		t.Errorf("only %d drawings", drawn)
 	}
 }
