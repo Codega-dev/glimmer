@@ -725,11 +725,3 @@ PNG become a regression golden under `inputs/testdata/tree_goldens/`.
 
 **Expect:** Popover under the picker titled 'Save filter': the Name field, then the 'Visible to' select with its dropdown open above the popover listing 'Only me', 'Sales', 'Support' in that order; the checkbox, summary and buttons stay in the popover beneath.
 
-## tree-row-access
-
-![tree-row-access](../shots/tree-row-access.png)
-
-**Config:** One editable column, three rows: the same column writable, read-only and hidden by field access.
-
-**Expect:** First row shows the editable text cell, second row shows the same value as plain text, third row shows only a lock icon in muted colour with no value.
-
