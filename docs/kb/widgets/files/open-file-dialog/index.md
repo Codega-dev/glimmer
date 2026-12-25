@@ -47,6 +47,11 @@ Every list is source-driven — there is no manual node mode:
   column 0, size and modified timestamps beside it), so the presentation
   survives source reloads, and selection survives them by key.
 
+The list shows each entry's `Label` (else its `Name`), and the search box and
+name sort use that text; type filters and the filename field use `Name`.
+Over an `Ordered` FS the list keeps the served order until a column header is
+clicked ([Display order](../../../glimmer-files-and-catalog.md#display-order)).
+
 `ReadDir` is the dialog's data function: both live panes read through it
 (the default reads the OS filesystem), swapping it takes effect on the next
 load, and a read error surfaces as an empty pane with the path field

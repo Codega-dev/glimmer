@@ -47,6 +47,10 @@ type Row struct {
 	// navigation skip it and it paints dimmed. Mirrors TreeNode.Disabled.
 	Disabled bool
 
+	// Dimmed draws the row's text in the theme's muted text colour; unlike
+	// Disabled the row stays interactive. Mirrors TreeNode.Dimmed.
+	Dimmed bool
+
 	// NoDelete opts the row out of bulk and per-row delete affordances
 	// even on a Deletable tree. Mirrors TreeNode.NoDelete.
 	NoDelete bool

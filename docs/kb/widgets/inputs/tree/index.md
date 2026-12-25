@@ -39,6 +39,13 @@ preserved by stable row keys across reloads. Three kinds exist:
 Prefer a source over hand-built nodes for anything that reloads, pages, or
 shares row identity across frames; keep the static graph for fixed chrome.
 
+## Dimmed rows
+
+`Row.Dimmed` (`TreeNode.Dimmed`) draws the Tree's own label and text-parts
+cells in `OnSurfaceVariant`. Unlike `Disabled` the row stays selectable.
+`Disabled` and a non-zero `RowTextColor` outrank it; host-supplied cells keep
+their own styling.
+
 ## Column-0 lead
 
 Column 0 reserves, per row, the handle gutter, the selection checkbox slot

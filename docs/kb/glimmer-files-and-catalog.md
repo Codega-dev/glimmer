@@ -401,6 +401,41 @@ A backend that *can* enumerate refs implements the optional `Refser` interface;
 callers type-assert to it before listing available refs. Code that doesn't need
 versions passes `""` and works against every implementation unchanged.
 
+### Entry labels and dimmed rows
+
+A `FileEntry` may carry a `Label`, the text shown for it (empty shows `Name`),
+and `Dimmed`, which draws its row in the theme's muted text colour
+(`OnSurfaceVariant`) while leaving it usable. `Path` and `Name` stay the
+entry's identity: inline rename starts from `Name`, type-filter patterns match
+`Name`, and every callback receives both unchanged. Explorer rows,
+`FSTreeSource` rows, the dialog's file list, its search box and name sort, and
+the delete confirmation all use the shown text.
+
+### Display order
+
+`FileExplorer` and `FSTreeSource` show entries in the order `ReadDir` returns
+them. `OpenFileDialog` sorts its file list (folders first, then by the chosen
+column). A backend whose order is meaningful implements the optional `Ordered`
+interface, `Ordered(path) bool`, answered per directory so each root of a
+multi-root explorer can differ. For an ordered directory the dialog shows the
+listing as served until a column sort is picked, and the explorer moves its
+rows when a re-read returns a different order, keeping selection and open
+folders.
+
+### Batch changes
+
+The optional `Batcher` interface, `WriteBatch(ops []BatchOp, done
+func(BatchResult))`, applies writes, removes and renames as one change. Ops
+take effect in order. When `BatchResult.Err` is non-nil nothing was applied;
+`PathErrs` names the refused paths when the backend can tell. `done` is called
+exactly once, on the UI goroutine, and `Changes` fires after success.
+`MemFS` implements it and is the reference.
+
+`files.ApplyBatch(fsys, ops, done)` uses `Batcher` when present. Otherwise it
+makes the single calls one by one, which is **not atomic**: it stops at the
+first failure, earlier ops stay applied, and `PathErrs` holds that error plus
+`ErrBatchNotAttempted` for the paths it never reached.
+
 ### Implementations
 
 `files.FS` is an interface with implementations — glimmer is accurate to call

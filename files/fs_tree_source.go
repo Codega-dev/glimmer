@@ -97,7 +97,8 @@ func (s *FSTreeSource) Page(parent inputs.RowKey, offset, limit int, done func(i
 			}
 			rows = append(rows, inputs.Row{
 				Key:     inputs.RowKey(e.Path),
-				Label:   e.Name,
+				Label:   e.displayName(),
+				Dimmed:  e.Dimmed,
 				HasKids: e.IsDir,
 			})
 		}

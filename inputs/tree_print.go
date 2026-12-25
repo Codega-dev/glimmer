@@ -295,6 +295,7 @@ func copyPrintRow(n *TreeNode) Row {
 		Icon:      n.Icon,
 		Separator: n.IsSeparator,
 		Disabled:  n.Disabled,
+		Dimmed:    n.Dimmed,
 		NoDelete:  n.NoDelete,
 	}
 	r.Texts = append([]string(nil), n.Texts...)

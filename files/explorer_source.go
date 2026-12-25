@@ -143,6 +143,11 @@ func (s *explorerSource) publishDir(dir string) {
 	}
 	parent := inputs.RowKey(dir)
 	old := s.listed[parent]
+	if fe.fs != nil && listingOrdered(fe.fs, dir) && reordered(old, entries) {
+		s.listed[parent] = entries
+		s.reorderDir(parent)
+		return
+	}
 	oldByPath := make(map[string]FileEntry, len(old))
 	for _, e := range old {
 		oldByPath[e.Path] = e
@@ -174,7 +179,7 @@ func (s *explorerSource) publishDir(dir string) {
 				Kind: inputs.ChangeInsert, Parent: parent,
 				Index: i, Key: inputs.RowKey(e.Path), Item: &r,
 			})
-		case prev.Name != e.Name:
+		case prev.Name != e.Name || prev.Label != e.Label || prev.Dimmed != e.Dimmed:
 			r := row
 			s.changes.Publish(inputs.Change{
 				Kind: inputs.ChangeUpdate, Key: inputs.RowKey(e.Path), Item: &r,
@@ -184,11 +189,42 @@ func (s *explorerSource) publishDir(dir string) {
 	s.listed[parent] = entries
 }
 
+// reordered reports whether the paths present in both listings changed their
+// relative order.
+func reordered(old, next []FileEntry) bool {
+	at := make(map[string]int, len(next))
+	for i, e := range next {
+		at[e.Path] = i
+	}
+	last := -1
+	for _, e := range old {
+		i, ok := at[e.Path]
+		if !ok {
+			continue
+		}
+		if i < last {
+			return true
+		}
+		last = i
+	}
+	return false
+}
+
+// reorderDir re-pages one directory whose Ordered listing moved rows around,
+// which the keyed insert and remove changes cannot express. Selected rows
+// keep their nodes through a reload; open folders are reopened by path.
+func (s *explorerSource) reorderDir(parent inputs.RowKey) {
+	open := s.fe.expandedDirPaths()
+	s.changes.Publish(inputs.Change{Kind: inputs.ChangeReload, Parent: parent})
+	s.fe.restoreExpanded(open)
+}
+
 // rowFor builds the row payload for one entry.
 func (s *explorerSource) rowFor(e FileEntry) inputs.Row {
 	return inputs.Row{
 		Key:     inputs.RowKey(e.Path),
-		Label:   e.Name,
+		Label:   e.displayName(),
+		Dimmed:  e.Dimmed,
 		HasKids: e.IsDir,
 	}
 }

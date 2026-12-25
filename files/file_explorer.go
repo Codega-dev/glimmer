@@ -134,7 +134,11 @@ func (r *fileExplorerRow) Draw(s canvas.Surface) {
 	// (mono) which is reserved for the code editor and looks dated in a
 	// file tree.
 	textY := b.Y + (b.H-render.UITextHeight)/2 + render.UITextBaseline
-	render.DrawUIText(s, r.node.Label, x, textY, tk.OnSurface)
+	ink := tk.OnSurface
+	if entry.Dimmed {
+		ink = tk.OnSurfaceVariant
+	}
+	render.DrawUIText(s, r.node.Label, x, textY, ink)
 }
 
 // defaultFileIconName is the built-in row icon used when no IconFor is set: an
@@ -155,12 +159,28 @@ func defaultFileIconName(e FileEntry, expanded bool) string {
 // FileExplorer never reads filesystem state itself — entries come from the
 // caller-supplied ReadDir hook (DefaultReadDir wraps os.ReadDir for the
 // common case).
+//
+// Name is the entry's identity beside Path: rename starts from it, and file
+// patterns, extensions and every callback read Name and Path. What a person
+// reads (explorer and FSTreeSource rows, the OpenFileDialog list and its
+// search box and name sort, the delete confirmation) is Label, or Name when
+// Label is empty.
 type FileEntry struct {
 	Path     string // absolute or relative path the host process can use
-	Name     string // basename, used as the row label
+	Name     string // basename
 	IsDir    bool
 	Size     int64
 	Modified time.Time
+	Label    string // display text; empty means Name
+	Dimmed   bool   // draw the row in the theme's muted text colour
+}
+
+// displayName is the text shown for e.
+func (e FileEntry) displayName() string {
+	if e.Label != "" {
+		return e.Label
+	}
+	return e.Name
 }
 
 // FileRenamedEvent is published after a rename commit succeeds: OldPath is
