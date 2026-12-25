@@ -49,6 +49,7 @@ type RadioButton struct {
 // widget that is also read looks disabled.
 func NewRadioButton(id string, options []string) *RadioButton {
 	sl := NewSelectableList(id, options)
+	sl.readGated = true
 	sl.Indicator = SelectableIndicatorRing
 	sl.Orientation = SelectableOrientationVertical
 	sl.Mode = selection.Single

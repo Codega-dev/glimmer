@@ -164,6 +164,11 @@ type SelectableList struct {
 	// teardown.
 	source      data.PagedSource[string]
 	sourceUnsub func()
+
+	// readGated, when true (Checkbox / RadioButton facades), makes the
+	// read state ignore clicks and hover. A bare SelectableList is not
+	// gated: composite hosts drive its columns directly.
+	readGated bool
 }
 
 // NewSelectableList constructs a generic SelectableList with no options
@@ -253,9 +258,12 @@ func (s *SelectableList) SetStrikeOnComplete(b bool) {
 // [Tree.Layout] so checkboxes and radios align correctly with other cell editors.
 func (s *SelectableList) SetContentInsetX(px int) { s.ContentInsetX = px }
 
-// isRead reports whether effective access is AccessRead: the list shows its
-// marks at full strength but ignores clicks and hover.
-func (s *SelectableList) isRead() bool { return core.EffectiveAccess(s) == core.AccessRead }
+// isRead reports whether effective access is AccessRead and this list is
+// read-gated (Checkbox / RadioButton): the marks show at full strength but
+// clicks and hover are ignored.
+func (s *SelectableList) isRead() bool {
+	return s.readGated && core.EffectiveAccess(s) == core.AccessRead
+}
 
 // SetEnabled sets the list's Enabled field, the flag its click handling and
 // paint read, alongside the base widget's enabled flag, and repaints. It

@@ -31,6 +31,7 @@ type Checkbox struct {
 // also read looks disabled.
 func NewCheckbox(id string, options []string) *Checkbox {
 	sl := NewSelectableList(id, options)
+	sl.readGated = true
 	sl.Indicator = SelectableIndicatorBox
 	sl.Orientation = SelectableOrientationVertical
 	sl.Mode = selection.Multi
