@@ -498,6 +498,9 @@ type Graph struct {
 	// fitAppliedZoom is the zoom applyFit last set (0 before the first fit),
 	// so a change of fit zoom resets the horizontal pan to the left edge.
 	fitAppliedZoom float64
+	// lastReadOnly is the effective read state (ReadOnly or ancestor
+	// AccessRead) the graph last acted on; syncAccess compares against it.
+	lastReadOnly bool
 	// panButton is the mouse button that started the current pan, so mouse
 	// up releases on the same button (middle always pans; a ReadOnly graph
 	// also pans on left-drag).

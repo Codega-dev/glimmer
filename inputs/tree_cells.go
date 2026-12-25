@@ -193,7 +193,7 @@ func (tt *Tree) syncDisabledCell(cell core.Widget, node *TreeNode, col int, tok 
 		return
 	}
 	if cb, ok := cell.(*Checkbox); ok && cb.ID() == id && tt.boolCellOwnsCell(node, col) {
-		editable := tt.cellEditable(col) || tt.Designer.InDesigner || tt.GridEdit
+		editable := !tt.accessRead() && (tt.cellEditable(col) || tt.Designer.InDesigner || tt.GridEdit)
 		if want := editable && !node.Disabled; cb.Enabled != want {
 			cb.Enabled = want
 			cb.RepaintSelf()
@@ -588,7 +588,7 @@ func (tt *Tree) defaultCellFor(node *TreeNode, col int) core.Widget {
 		lbl.SetStyle(&render.Style{TextColor: &c})
 	}
 	switch {
-	case tt.Designer.InDesigner, tt.cellEditable(col):
+	case tt.Designer.InDesigner && !tt.accessRead(), tt.cellEditable(col):
 		// Double-click a cell to edit it in place; on commit SubscribeEdited
 		// routes through the shared commitCell gate (Editor check, then the
 		// active mutator: static write-back, or a source UpdateCell to the
@@ -605,7 +605,7 @@ func (tt *Tree) defaultCellFor(node *TreeNode, col int) core.Widget {
 				setEditMessageCallback(lbl, tt.noteCellMessage)
 			}
 		}
-	case tt.GridEdit:
+	case tt.GridEdit && !tt.accessRead():
 		// Grid-edit drives BeginEdit/CommitEdit by forwarding keys; the cell
 		// Label stays non-focusable so it never steals focus from the Tree.
 		lbl.Editable = true
@@ -654,7 +654,7 @@ func (tt *Tree) defaultCellFor(node *TreeNode, col int) core.Widget {
 func (tt *Tree) boolCell(node *TreeNode, col int, checked bool) core.Widget {
 	cb := NewCheckbox(tt.cellID(node, col), []string{""})
 	cb.SetChecked(checked)
-	editable := tt.cellEditable(col) || tt.Designer.InDesigner || tt.GridEdit
+	editable := !tt.accessRead() && (tt.cellEditable(col) || tt.Designer.InDesigner || tt.GridEdit)
 	cb.Enabled = editable
 	if editable {
 		cb.SubscribeChanged(func(sel []int) {

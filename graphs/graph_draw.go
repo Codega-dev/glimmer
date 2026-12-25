@@ -54,7 +54,7 @@ func (g *Graph) drawKey(b render.Rect) graphDrawKey {
 		gridSpacing:       g.GridSpacing,
 		edgesVisible:      g.EdgesVisible,
 		edgeLabelsOnHover: g.EdgeLabelsOnHover,
-		readOnly:          g.ReadOnly,
+		readOnly:          g.readOnlyNow(),
 		draggingNodes:     g.interaction == isDraggingNodes,
 		hoverAvailable:    core.HoverAvailable(),
 	}
@@ -78,13 +78,14 @@ func (g *Graph) embeddedWidgetsDirty() bool {
 }
 
 func (g *Graph) Draw(s canvas.Surface) {
+	g.syncAccess()
 	b := g.Bounds()
 	if b.W <= 0 || b.H <= 0 {
 		return
 	}
 	g.drawStaticLayer(s, b)
 	out := s
-	if g.ReadOnly {
+	if g.readOnlyNow() {
 		// A figure that overflows its embed (the 0.5 floor) must not bleed
 		// onto the page around it; the editable canvas is left as it was.
 		out = s.SubSurface(image.Rect(b.X, b.Y, b.X+b.W, b.Y+b.H))
@@ -117,7 +118,7 @@ func (g *Graph) drawStaticLayer(dst canvas.Surface, b render.Rect) {
 func (g *Graph) drawStaticContent(s canvas.Surface) {
 	surface := g.ResolveStyle(g.surfaceChrome())
 	render.DrawBackgroundBorder(s, surface, g.Bounds())
-	if g.ReadOnly {
+	if g.readOnlyNow() {
 		b := g.Bounds()
 		s = s.SubSurface(image.Rect(b.X, b.Y, b.X+b.W, b.Y+b.H))
 	}
@@ -168,7 +169,7 @@ func (g *Graph) drawStaticContent(s canvas.Surface) {
 // drawTransientOverlays paints hover chrome, the drag preview, ghost pills and
 // the rubber-band selection rectangle over the cached static layer.
 func (g *Graph) drawTransientOverlays(s canvas.Surface) {
-	if !g.ReadOnly && g.hoverNodeID != "" {
+	if !g.readOnlyNow() && g.hoverNodeID != "" {
 		if f := g.frames[g.hoverNodeID]; f != nil {
 			if n := g.nodeIdx[g.hoverNodeID]; n != nil && !n.Hidden && f.Bounds().Overlaps(g.Bounds()) {
 				g.drawPortHandles(s, f.Bounds())

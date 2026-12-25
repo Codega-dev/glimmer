@@ -302,7 +302,8 @@ func (g *Graph) startWaypointDrag(edgeID string, idx int, ev *core.MouseEvent) {
 // publishing nodeActivated — so no hit-test scoping beyond the handles is
 // needed.
 func (g *Graph) handleGraphDoubleClick(ev *core.MouseEvent) {
-	if ev.Handled || ev.Button != core.MouseButtonLeft || !g.WaypointsEditable || g.ReadOnly {
+	g.syncAccess()
+	if ev.Handled || ev.Button != core.MouseButtonLeft || !g.WaypointsEditable || g.readOnlyNow() {
 		return
 	}
 	if edgeID, idx, ok := g.waypointHandleAt(ev.Pos); ok {
@@ -316,7 +317,7 @@ func (g *Graph) handleGraphDoubleClick(ev *core.MouseEvent) {
 // so handles sit above every edge halo. Handles are user artifacts (few
 // by construction); the per-point WorldToScreen walk is negligible.
 func (g *Graph) drawWaypointHandles(s canvas.Surface) {
-	if g.ReadOnly {
+	if g.readOnlyNow() {
 		return
 	}
 	any := false

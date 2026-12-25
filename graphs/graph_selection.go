@@ -3,7 +3,7 @@ package graphs
 // SetSelected toggles a node's selection state and fires OnSelectionChanged.
 func (g *Graph) SetSelected(id string, sel bool) {
 	n := g.nodeIdx[id]
-	if n == nil || n.Selected == sel || (sel && g.ReadOnly) {
+	if n == nil || n.Selected == sel || (sel && g.readOnlyNow()) {
 		return
 	}
 	n.Selected = sel

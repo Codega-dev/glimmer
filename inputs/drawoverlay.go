@@ -124,7 +124,14 @@ const (
 	modeClick             // select / erase candidate, decided on release
 )
 
-// NewDrawOverlay constructs an empty Overlay-variant widget.
+// accessRead reports whether the overlay's effective access is
+// AccessRead, in which case it behaves as the ReadOnly variant.
+func (d *DrawOverlay) accessRead() bool {
+	return core.EffectiveAccess(d) == core.AccessRead
+}
+
+// NewDrawOverlay constructs an empty Overlay-variant widget. At
+// AccessRead it behaves as with the ReadOnly variant: no pointer input.
 func NewDrawOverlay(id string) *DrawOverlay {
 	d := &DrawOverlay{BaseWidget: core.NewBaseWidget(id)}
 	d.SetSelf(d)
@@ -317,6 +324,9 @@ func (d *DrawOverlay) naturalContent() render.Size {
 // horizontally and flush with the top of r, so spare height sits below it.
 func (d *DrawOverlay) Layout(r render.Rect) {
 	d.SetBounds(r)
+	if d.accessRead() {
+		d.cancelGesture()
+	}
 	d.cancelGestureIfIdleBounds()
 	cr := containTopRect(d.naturalContent(), r)
 	if d.content == nil {
@@ -368,6 +378,9 @@ func (d *DrawOverlay) norm(p render.Point) Point {
 func (d *DrawOverlay) tk() theme.Tokens { return theme.Active().Tokens }
 
 func (d *DrawOverlay) mouseDown(ev *core.MouseEvent) {
+	if d.accessRead() {
+		return
+	}
 	if ev.Button != core.MouseButtonLeft || d.contentRect.W <= 0 || d.contentRect.H <= 0 {
 		return
 	}
@@ -393,6 +406,10 @@ func (d *DrawOverlay) mouseDown(ev *core.MouseEvent) {
 }
 
 func (d *DrawOverlay) mouseMove(ev *core.MouseMoveEvent) {
+	if d.accessRead() {
+		d.cancelGesture()
+		return
+	}
 	if d.mode == modeIdle {
 		return
 	}
@@ -412,6 +429,10 @@ func (d *DrawOverlay) mouseMove(ev *core.MouseMoveEvent) {
 }
 
 func (d *DrawOverlay) mouseUp(ev *core.MouseEvent) {
+	if d.accessRead() {
+		d.cancelGesture()
+		return
+	}
 	if ev.Button != core.MouseButtonLeft || d.mode == modeIdle {
 		return
 	}

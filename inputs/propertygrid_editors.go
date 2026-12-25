@@ -109,6 +109,9 @@ func propertyGradientEqual(a, b theme.GradientValue) bool {
 // type, FieldFunc included, shows read-only text.
 func (g *PropertyGrid) valueCell(id string, row PropertyRow) core.Widget {
 	publish := func(v any) {
+		if g.accessRead() {
+			return
+		}
 		g.edited.Publish(PropertyEdited{Key: row.Key, Field: row.Field.Name, Value: v})
 	}
 	size := theme.TextInputSizeMedium
@@ -120,8 +123,8 @@ func (g *PropertyGrid) valueCell(id string, row PropertyRow) core.Widget {
 	case catalog.FieldBool:
 		box := NewCheckbox(id, []string{""})
 		box.SetChecked(row.Value == true)
-		box.Enabled = !row.ReadOnly
-		if !row.ReadOnly {
+		box.Enabled = !row.ReadOnly && !g.accessRead()
+		if !row.ReadOnly && !g.accessRead() {
 			box.SubscribeChanged(func(sel []int) {
 				publish(len(sel) > 0 && sel[0] == 0)
 			})
@@ -129,7 +132,7 @@ func (g *PropertyGrid) valueCell(id string, row PropertyRow) core.Widget {
 		return box
 
 	case catalog.FieldString:
-		if row.Secret && row.ReadOnly {
+		if row.Secret && (row.ReadOnly || g.accessRead()) {
 			text := row.Note
 			if text == "" {
 				text = propertySecretMask
@@ -152,7 +155,7 @@ func (g *PropertyGrid) valueCell(id string, row PropertyRow) core.Widget {
 		if _, isList := row.Field.Default.([]string); isList {
 			items, _ := row.Value.([]string)
 			joined := strings.Join(items, ", ")
-			if row.ReadOnly {
+			if row.ReadOnly || g.accessRead() {
 				label := NewLabel(id, joined)
 				label.Typography = theme.UITextStyleCaption
 				return label
@@ -170,7 +173,7 @@ func (g *PropertyGrid) valueCell(id string, row PropertyRow) core.Widget {
 			for i, option := range options {
 				labels[i] = option.Label
 			}
-			if row.ReadOnly {
+			if row.ReadOnly || g.accessRead() {
 				return propertyValueLabel(id, row)
 			}
 			combo := NewComboBox(id, labels)
@@ -184,7 +187,7 @@ func (g *PropertyGrid) valueCell(id string, row PropertyRow) core.Widget {
 			combo.SubscribeChanged(func(e ComboChangeEvent) { publish(e.Value) })
 			return combo
 		}
-		if row.ReadOnly {
+		if row.ReadOnly || g.accessRead() {
 			return propertyValueLabel(id, row)
 		}
 		input := NewTextInput(id)
@@ -196,7 +199,7 @@ func (g *PropertyGrid) valueCell(id string, row PropertyRow) core.Widget {
 		return input
 
 	case catalog.FieldInt, catalog.FieldFloat, catalog.FieldDim:
-		if row.ReadOnly {
+		if row.ReadOnly || g.accessRead() {
 			return propertyValueLabel(id, row)
 		}
 		text, ok := catalog.EncodeFieldValue(row.Field, row.Value)
@@ -217,7 +220,7 @@ func (g *PropertyGrid) valueCell(id string, row PropertyRow) core.Widget {
 
 	case catalog.FieldEnum:
 		options := row.Field.Options
-		if row.ReadOnly || len(options) == 0 {
+		if row.ReadOnly || g.accessRead() || len(options) == 0 {
 			return propertyValueLabel(id, row)
 		}
 		labels := make([]string, len(options))
@@ -240,7 +243,7 @@ func (g *PropertyGrid) valueCell(id string, row PropertyRow) core.Widget {
 		return combo
 
 	case catalog.FieldColor:
-		if row.ReadOnly {
+		if row.ReadOnly || g.accessRead() {
 			return propertyValueLabel(id, row)
 		}
 		field := NewColorField(id)
@@ -252,7 +255,7 @@ func (g *PropertyGrid) valueCell(id string, row PropertyRow) core.Widget {
 		return field
 
 	case catalog.FieldGradient:
-		if row.ReadOnly {
+		if row.ReadOnly || g.accessRead() {
 			return propertyValueLabel(id, row)
 		}
 		current, _ := row.Value.(theme.GradientValue)
@@ -272,7 +275,7 @@ func (g *PropertyGrid) valueCell(id string, row PropertyRow) core.Widget {
 		return field
 
 	case catalog.FieldIcon:
-		if row.ReadOnly {
+		if row.ReadOnly || g.accessRead() {
 			return propertyValueLabel(id, row)
 		}
 		combo := NewComboBox(id, propertyIconOptions())
