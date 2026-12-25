@@ -101,7 +101,8 @@ type PropertyGrid struct {
 	activated core.Publisher[PropertyActivated]
 }
 
-// NewPropertyGrid builds an empty grid; rows arrive through SetSource.
+// NewPropertyGrid builds an empty grid; rows arrive through SetSource. At
+// AccessRead every row behaves as ReadOnly.
 //
 // Show, hide or dim: a read-only row shows text, never a disabled editor (a
 // bool shows a disabled checkbox, the Tree's own read-only bool); an action not

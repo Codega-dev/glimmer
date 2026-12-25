@@ -1522,6 +1522,9 @@ type cellInsetEditor interface {
 // the common case; callers that want a different column shape overwrite
 // Columns directly (the existing one-column default is discarded). Set
 // Root, then call Refresh (or use SetRoot which refreshes for you).
+// At AccessRead the Tree shows but no cell edits, no row insert or
+// delete, and no reorder or reparent drag; sorting, filtering,
+// selection, expanding, column resizing and copying keep working.
 func NewTree(id string) *Tree {
 	tt := &Tree{
 		BaseWidget:    core.NewBaseWidget(id),

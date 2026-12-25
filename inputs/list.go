@@ -8,7 +8,8 @@ package inputs
 // switches to the compact 32dp row height.
 //
 // List used to be its own type (struct{ *Tree }); it is now just this
-// constructor over the consolidated Tree + TreeVariant.
+// constructor over the consolidated Tree + TreeVariant. At AccessRead
+// the list behaves as with Editable off.
 func NewList(id string) *Tree {
 	l := NewTree(id)
 	l.SetVariant(TreeList)
