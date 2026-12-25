@@ -50,6 +50,10 @@ type ChipInput struct {
 	// it overrides the authored error state on the frame.
 	refusal string
 	syncing bool
+	// synced is the frame state the content was last brought in line with, so
+	// a sync that finds nothing new repaints nothing: Layout runs one on every
+	// pass to follow an ancestor's access.
+	synced chipFrameState
 
 	// errOn and errText are the authored error state (SetError,
 	// SetErrorText, or the catalog writing the frame); a refusal shows over
@@ -64,6 +68,10 @@ type ChipInput struct {
 
 	changed core.Publisher[[]string]
 }
+
+// chipFrameState is what the content's look follows from the frame: whether it
+// is enabled, and whether it is read-only (its own setting or read access).
+type chipFrameState struct{ enabled, readOnly bool }
 
 // NewChipInput builds an empty input. Placeholder text shows only while no
 // chip and no text is present. At read access it behaves and paints as
@@ -243,7 +251,7 @@ func (c *ChipInput) inert() bool { return !c.field.Enabled || c.field.ReadOnlyEf
 // syncFrameState brings the frame and the content in line with the state:
 // a refusal shows over the authored error state, and a read-only or
 // disabled field hides the entry and every chip's ✕ (disabled also dims the
-// chips).
+// chips). It repaints only what changed, so a settled field stays clean.
 func (c *ChipInput) syncFrameState() {
 	if c.refusal != "" {
 		c.field.SetError(true)
@@ -258,11 +266,18 @@ func (c *ChipInput) syncFrameState() {
 	inert := c.inert()
 	c.entry.SetVisible(!inert)
 	for _, ch := range c.chips {
-		ch.Deletable = !inert
+		if ch.Deletable == inert {
+			ch.Deletable = !inert
+			ch.Repaint()
+		}
 		ch.SetEnabled(c.field.Enabled)
 	}
+	now := chipFrameState{enabled: c.field.Enabled, readOnly: c.field.ReadOnlyEffective()}
+	if c.synced == now {
+		return
+	}
+	c.synced = now
 	c.field.Repaint()
-	c.Repaint()
 }
 
 // syncFromFrame follows a catalog field spec that wrote the frame directly:

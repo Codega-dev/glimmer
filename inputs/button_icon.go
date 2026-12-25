@@ -87,8 +87,13 @@ func (b *Button) SetFlat(flat bool) {
 // an icon button over its own coloured surface — a Notice's action and close ✕
 // that must follow the severity accent on its tinted banner — sets
 // the resting glyph colour here; hover and press are luminance-aware shifts of
-// it and disabled desaturates. Implies Flat.
+// it and disabled desaturates. Implies Flat. Setting the tint it already has
+// does nothing, so a host may call it on every draw.
 func (b *Button) SetFlatTint(base color.RGBA) {
+	if b.Flat && isFlatTint(b.NormalStyle, base) && isFlatTint(b.HoverStyle, render.HoverColor(base)) &&
+		isFlatTint(b.PressStyle, render.PressedColor(base)) && isFlatTint(b.DisabledStyle, render.DisabledContent(base)) {
+		return
+	}
 	b.Flat = true
 	transparent := func(text color.RGBA) *render.Style {
 		t := text
@@ -100,4 +105,10 @@ func (b *Button) SetFlatTint(base color.RGBA) {
 	b.DisabledStyle = transparent(render.DisabledContent(base))
 	b.rebuildResolvedStyles()
 	b.applyVisualState()
+}
+
+// isFlatTint reports whether st is the style SetFlatTint installs for text.
+func isFlatTint(st *render.Style, text color.RGBA) bool {
+	return st != nil && st.BackgroundColor != nil && *st.BackgroundColor == (color.RGBA{}) &&
+		st.TextColor != nil && *st.TextColor == text
 }

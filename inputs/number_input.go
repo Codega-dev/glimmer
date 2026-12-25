@@ -1106,10 +1106,13 @@ func stepButtonSize(s theme.TextInputSize) theme.ButtonSize {
 	}
 }
 
-// stepGlyphKey is what a step button's baked glyph depends on.
+// stepGlyphKey is what a step button's baked glyph depends on, and the glyph
+// baked for it.
 type stepGlyphKey struct {
-	px   int
-	tint color.RGBA
+	theme *theme.Theme
+	px    int
+	tint  color.RGBA
+	glyph image.Image
 }
 
 // syncStepButton applies the field's Size (re-applying the Sharp shape,
@@ -1146,8 +1149,11 @@ func syncStepButton(b *Button, icon string, v theme.TextInputVariant, size theme
 	if st := b.resolveVisualStyle(); st != nil && st.TextColor != nil {
 		tint = *st.TextColor
 	}
-	want := stepGlyphKey{px: b.startGlyphSize(), tint: tint}
-	if want == key && !b.Label.IconTint && b.Label.Icon != nil {
+	want := stepGlyphKey{theme: theme.Active(), px: b.startGlyphSize(), tint: tint, glyph: key.glyph}
+	if want == key && key.glyph != nil && b.Label.Icon == key.glyph {
+		// Button.Layout turns the tint back on for every named icon, on every
+		// pass; the glyph is still the baked one, so there is nothing to repaint.
+		b.Label.IconTint = false
 		return key
 	}
 	img := theme.Active().ResolveIcon(icon, want.px)
@@ -1157,7 +1163,8 @@ func syncStepButton(b *Button, icon string, v theme.TextInputVariant, size theme
 	ib := img.Bounds()
 	baked := canvas.NewCPUSurface(ib.Dx(), ib.Dy())
 	baked.DrawImageRectTinted(img, image.Rect(0, 0, ib.Dx(), ib.Dy()), tint)
-	b.Label.Icon = baked.Image()
+	want.glyph = baked.Image()
+	b.Label.Icon = want.glyph
 	b.Label.IconTint = false
 	b.Label.Repaint()
 	return want

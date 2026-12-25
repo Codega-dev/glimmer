@@ -1118,7 +1118,9 @@ func (n *NotificationList) Layout(r render.Rect) {
 		if n.emptyStateShown() {
 			st := n.emptyStateFor()
 			st.Layout(n.emptyStateSlot.rect(r))
-		} else {
+		} else if n.empty.IsVisible() {
+			// A hidden label is left to the sweep below: placing it first would
+			// move it out and back on every pass.
 			size := n.empty.Measure(render.Constraints{MaxW: r.W, MaxH: r.H})
 			w := min(size.W, r.W)
 			h := min(size.H, r.H)
