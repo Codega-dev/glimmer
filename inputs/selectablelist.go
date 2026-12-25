@@ -210,6 +210,15 @@ func NewSelectableList(id string, options []string) *SelectableList {
 		ev.Handled = true
 	}
 	s.OnHover = func(ev *core.HoverEvent) {
+		if s.isRead() {
+			// Default cursor at read: the rows are shown, not clickable.
+			core.SetCursorShape(core.CursorShapeDefault)
+			if s.hot != -1 {
+				s.hot = -1
+				s.RepaintSelf()
+			}
+			return
+		}
 		if !ev.Entered && s.hot != -1 {
 			s.hot = -1
 			s.RepaintSelf()

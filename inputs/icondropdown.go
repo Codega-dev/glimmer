@@ -58,11 +58,47 @@ func NewIconDropdown(id string) *IconDropdown {
 }
 
 // wire resolves the trigger Build() declared, by its fixed id, and attaches
-// the click that opens the menu.
+// the click that opens the menu. At read access the trigger's own hover,
+// press, click and key handlers are gated too, so no hover or press layer
+// paints and keys open no menu.
 func (d *IconDropdown) wire() {
 	d.button = core.FindByID(d, d.ID()+"_trigger").(*Button)
+	isRead := func() bool { return core.EffectiveAccess(d) == core.AccessRead }
+	if hover := d.button.OnHover; hover != nil {
+		d.button.OnHover = func(ev *core.HoverEvent) {
+			if isRead() {
+				core.SetCursorShape(core.CursorShapeDefault)
+				if d.button.IsHovered() {
+					d.button.SetHovered(false)
+				}
+				return
+			}
+			hover(ev)
+		}
+	}
+	if down := d.button.OnMouseDown; down != nil {
+		d.button.OnMouseDown = func(ev *core.MouseEvent) {
+			if !isRead() {
+				down(ev)
+			}
+		}
+	}
+	if click := d.button.OnClick; click != nil {
+		d.button.OnClick = func(ev *core.MouseEvent) {
+			if !isRead() {
+				click(ev)
+			}
+		}
+	}
+	if key := d.button.OnKeyDown; key != nil {
+		d.button.OnKeyDown = func(ev *core.KeyEvent) {
+			if !isRead() {
+				key(ev)
+			}
+		}
+	}
 	d.button.SubscribeClicked(func() {
-		if core.EffectiveAccess(d) == core.AccessRead {
+		if isRead() {
 			return
 		}
 		d.openMenu()

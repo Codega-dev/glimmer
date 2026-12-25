@@ -522,6 +522,7 @@ func (bg *ButtonGroup) attachDestination(btn *Button, idx int) {
 	// toggle out. Everywhere else destinations stay checkable.
 	btn.Checkable = !bg.MultiToggle
 	btn.SetParent(bg)
+	bg.gateMemberRead(btn)
 	btn.SubscribeClicked(func() { bg.selectButton(bg.IndexOf(btn)) })
 	bg.insertEntry(idx, btn, kindButton)
 	bg.inheritGroupProps(btn)
@@ -580,6 +581,7 @@ func (bg *ButtonGroup) AddActionButton(id, label string, onClick func()) *Button
 	btn := NewButton(id, label)
 	btn.Checkable = false
 	btn.SetParent(bg)
+	bg.gateMemberRead(btn)
 	btn.SubscribeClicked(func() {
 		if onClick != nil {
 			onClick()

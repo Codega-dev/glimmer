@@ -249,6 +249,8 @@ func NewSlider(id string) *Slider {
 	}
 	s.OnHover = func(ev *core.HoverEvent) {
 		if s.isRead() {
+			// Default cursor at read: no thumb to drag.
+			core.SetCursorShape(core.CursorShapeDefault)
 			if s.hovered {
 				s.hovered = false
 				s.Repaint()

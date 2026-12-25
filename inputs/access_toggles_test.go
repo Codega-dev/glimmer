@@ -21,6 +21,34 @@ func accessToggleKeys() []*core.KeyEvent {
 	}
 }
 
+// sendToggleMatrix drives every interaction the read state must ignore:
+// a click, a drag (down + move with button held + up), Space, Enter and
+// the arrow keys. Handlers are passed as funcs (they are fields on the
+// widget). pos is a point on the widget's first option.
+func sendToggleMatrix(down func(*core.MouseEvent), up func(*core.MouseEvent), move func(*core.MouseMoveEvent), key func(*core.KeyEvent), pos render.Point) {
+	if down != nil {
+		down(&core.MouseEvent{Button: core.MouseButtonLeft, Pos: pos})
+	}
+	if up != nil {
+		up(&core.MouseEvent{Button: core.MouseButtonLeft, Pos: pos})
+	}
+	held := render.Point{X: pos.X + 20, Y: pos.Y}
+	if down != nil {
+		down(&core.MouseEvent{Button: core.MouseButtonLeft, Pos: pos})
+	}
+	if move != nil {
+		move(&core.MouseMoveEvent{Pos: held, Buttons: core.MouseButtonMask(1 << core.MouseButtonLeft)})
+	}
+	if up != nil {
+		up(&core.MouseEvent{Button: core.MouseButtonLeft, Pos: held})
+	}
+	if key != nil {
+		for _, ev := range accessToggleKeys() {
+			key(ev)
+		}
+	}
+}
+
 func TestAccessRead_Checkbox(t *testing.T) {
 	cb := NewCheckbox("cb", []string{"A", "B"})
 	cb.SetChecked(true)
@@ -28,8 +56,7 @@ func TestAccessRead_Checkbox(t *testing.T) {
 	cb.SubscribeChanged(func([]int) { changed++ })
 	p := readParent(t, cb)
 	cb.Layout(render.Rect{X: 0, Y: 0, W: 200, H: 60})
-	cb.OnMouseDown(&core.MouseEvent{Button: core.MouseButtonLeft, Pos: render.Point{X: 10, Y: 10}})
-	cb.OnMouseMove(&core.MouseMoveEvent{Pos: render.Point{X: 10, Y: 10}})
+	sendToggleMatrix(cb.OnMouseDown, cb.OnMouseUp, cb.OnMouseMove, cb.OnKeyDown, render.Point{X: 10, Y: 10})
 	if !cb.Checked() || changed != 0 {
 		t.Fatalf("read: checked=%v changed=%d", cb.Checked(), changed)
 	}
@@ -47,7 +74,9 @@ func TestAccessRead_RadioButton(t *testing.T) {
 	r.SubscribeChanged(func(RadioChangeEvent) { changed++ })
 	p := readParent(t, r)
 	r.Layout(render.Rect{X: 0, Y: 0, W: 200, H: 60})
-	r.OnMouseDown(&core.MouseEvent{Button: core.MouseButtonLeft, Pos: render.Point{X: 10, Y: 34}})
+	// A click, drag and keys aimed at the second option must not move the
+	// selection off the first.
+	sendToggleMatrix(r.OnMouseDown, r.OnMouseUp, r.OnMouseMove, r.OnKeyDown, render.Point{X: 10, Y: 34})
 	if r.Value() != "A" || changed != 0 {
 		t.Fatalf("read: value=%q changed=%d", r.Value(), changed)
 	}
@@ -66,11 +95,7 @@ func TestAccessRead_Slider(t *testing.T) {
 	s.SubscribeChanged(func(float64) { changed++ })
 	p := readParent(t, s)
 	s.Layout(render.Rect{X: 0, Y: 0, W: 200, H: 20})
-	s.OnMouseDown(&core.MouseEvent{Button: core.MouseButtonLeft, Pos: render.Point{X: 190, Y: 10}})
-	s.OnMouseMove(&core.MouseMoveEvent{Pos: render.Point{X: 190, Y: 10}, Buttons: core.MouseButtonMask(1 << core.MouseButtonLeft)})
-	for _, ev := range accessToggleKeys() {
-		s.OnKeyDown(ev)
-	}
+	sendToggleMatrix(s.OnMouseDown, s.OnMouseUp, s.OnMouseMove, s.OnKeyDown, render.Point{X: 190, Y: 10})
 	if s.Value() != 40 || changed != 0 {
 		t.Fatalf("read: value=%v changed=%d", s.Value(), changed)
 	}
@@ -92,10 +117,18 @@ func TestAccessRead_ButtonGroup(t *testing.T) {
 	if second == nil {
 		t.Fatal("no second member")
 	}
+	bg.Layout(render.Rect{X: 0, Y: 0, W: 200, H: 40})
+	// Drive the member's real handlers: click and drag on its bounds,
+	// then Space, Enter and the arrow keys. None may select it, and its
+	// hover must not stick.
+	rb := second.Bounds()
+	pos := render.Point{X: rb.X + 5, Y: rb.Y + 5}
+	sendToggleMatrix(second.OnMouseDown, second.OnMouseUp, second.OnMouseMove, second.OnKeyDown, pos)
 	second.TriggerClick()
-	second.OnKeyDown(&core.KeyEvent{Key: core.KeySpace})
-	second.OnKeyDown(&core.KeyEvent{Key: core.KeyEnter})
-	second.OnKeyDown(&core.KeyEvent{Key: core.KeyArrowRight})
+	second.OnHover(&core.HoverEvent{Entered: true})
+	if second.IsHovered() {
+		t.Fatal("member hovered at read")
+	}
 	if bg.Active() != 0 || changed != 0 {
 		t.Fatalf("read: active=%d changed=%d", bg.Active(), changed)
 	}
@@ -113,9 +146,10 @@ func TestAccessRead_ComboBoxToggle(t *testing.T) {
 	c.SubscribeChanged(func(ComboChangeEvent) { changed++ })
 	p := readParent(t, c)
 	c.Layout(render.Rect{X: 0, Y: 0, W: 220, H: 40})
-	c.OnMouseDown(&core.MouseEvent{Button: core.MouseButtonLeft, Pos: render.Point{X: 10, Y: 10}})
+	// Click and drag on the trigger, then the key matrix on both the
+	// ComboBox and its embedded input.
+	sendToggleMatrix(c.OnMouseDown, c.OnMouseUp, c.OnMouseMove, c.OnKeyDown, render.Point{X: 10, Y: 10})
 	for _, ev := range accessToggleKeys() {
-		c.OnKeyDown(ev)
 		c.input.OnKeyDown(ev)
 	}
 	if c.Expanded() || c.Value() != "Beta" || changed != 0 {
@@ -202,8 +236,18 @@ func TestAccessRead_IconDropdown(t *testing.T) {
 	d.SubscribeChanged(func(int) { changed++ })
 	p := readParent(t, d)
 	d.Layout(render.Rect{X: 0, Y: 0, W: 40, H: 40})
+	// Click, drag and keys on the trigger Button itself; plus direct
+	// attempts to open the menu. None may open a menu or change state.
+	sendToggleMatrix(d.button.OnMouseDown, d.button.OnMouseUp, d.button.OnMouseMove, d.button.OnKeyDown, render.Point{X: 20, Y: 20})
 	d.button.TriggerClick()
 	d.openMenu()
+	d.button.OnHover(&core.HoverEvent{Entered: true})
+	if d.button.IsHovered() {
+		t.Fatal("trigger hovered at read")
+	}
+	if d.menu != nil {
+		t.Fatal("menu opened at read")
+	}
 	if d.Selected() != 0 || changed != 0 {
 		t.Fatalf("read: selected=%d changed=%d", d.Selected(), changed)
 	}
