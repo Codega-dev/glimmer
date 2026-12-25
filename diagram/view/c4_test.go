@@ -28,6 +28,7 @@ func c4Corpus(t *testing.T) map[string]string {
 		if err != nil || len(files) == 0 {
 			t.Fatalf("no C4 corpus in %s: %v", dir, err)
 		}
+		files, _ = sweepCorpus(files)
 		for _, f := range files {
 			b, err := os.ReadFile(f)
 			if err != nil {
@@ -51,7 +52,7 @@ type c4Counts struct{ labels, overlaps, ends int }
 // the most of each count that any of the four shows, by name.
 func c4MeasureCorpus(t *testing.T) map[string]c4Counts {
 	corpus := c4Corpus(t)
-	if len(corpus) < 270 {
+	if len(corpus) < corpusLeastOf(270, true) {
 		t.Fatalf("only %d C4 diagrams", len(corpus))
 	}
 	out := map[string]c4Counts{}

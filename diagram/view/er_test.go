@@ -65,6 +65,7 @@ func erCorpus(t *testing.T) map[string]string {
 	if err != nil || len(files) == 0 {
 		t.Fatalf("no ER corpus: %v", err)
 	}
+	files, _ = sweepCorpus(files)
 	out := map[string]string{}
 	for _, f := range files {
 		b, err := os.ReadFile(f)
@@ -85,7 +86,7 @@ func erCorpus(t *testing.T) map[string]string {
 // out and checked.
 func TestERView_Corpus(t *testing.T) {
 	corpus := erCorpus(t)
-	if len(corpus) < 100 {
+	if len(corpus) < corpusLeastOf(100, true) {
 		t.Fatalf("only %d entity relationship diagrams in the corpus", len(corpus))
 	}
 	var names []string

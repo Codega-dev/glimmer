@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -34,6 +35,57 @@ func wikiCorpus(t *testing.T) map[string]string {
 		out[filepath.Base(f)] = string(b)
 	}
 	return out
+}
+
+// wikiFact is what the flowcharts tests read of one wiki flowchart built under
+// the light theme and settled at width 800: numbers and positions, never the
+// figure, which is unmounted when the building test ends.
+type wikiFact struct {
+	doc        *diagram.Doc
+	graphNodes int                     // nodes and groups of the graph
+	graphEdges int                     // edges of the graph
+	positions  map[string]render.Point // as built, before any layout
+	size       render.Size
+	drawn      bool
+	summaryOK  bool
+	audit      graphs.RouteAudit
+}
+
+var (
+	wikiOnce   sync.Once
+	wikiFacts  map[string]*wikiFact
+	wikiNames  []string // sorted names of wikiFacts
+	wikiBuilds int      // how many times the fixture was built; TestWikiFlowchartsAreBuiltOnce pins it at one
+)
+
+// wikiFlowcharts builds every flowchart of the wiki corpus once for the test
+// binary and answers what TestFlowchartView_WikiCorpus, TestFlowchartView_Deterministic
+// and graphAudits each need of it, in the order of the names. The light theme is in
+// force while it builds and back afterwards.
+func wikiFlowcharts(t *testing.T) (map[string]*wikiFact, []string) {
+	t.Helper()
+	wikiOnce.Do(func() {
+		wikiBuilds++
+		prev := theme.Active()
+		theme.SetTheme(lightTheme())
+		defer theme.SetTheme(prev)
+		wikiFacts = map[string]*wikiFact{}
+		for name, src := range wikiCorpus(t) {
+			d := mermaid.Parse(src)
+			if d.Kind != diagram.KindFlowchart {
+				continue
+			}
+			f := figureOf(t, d, nil)
+			w := &wikiFact{doc: d, graphNodes: len(f.graph.Nodes()), graphEdges: len(f.graph.Edges()), positions: f.graph.NodePositions()}
+			w.size, w.drawn = settle(f, 800)
+			w.summaryOK = f.TextSummary() == Summary(d)
+			w.audit = f.graph.AuditRoutes()
+			wikiFacts[name] = w
+			wikiNames = append(wikiNames, name)
+		}
+		sort.Strings(wikiNames)
+	})
+	return wikiFacts, wikiNames
 }
 
 // figureOf builds d and returns the figure that Build made for it.
@@ -77,41 +129,50 @@ func settle(f core.Widget, width int) (render.Size, bool) {
 // edge; it measures, lays out and draws something, in both themes (the light
 // one only under -short).
 func TestFlowchartView_WikiCorpus(t *testing.T) {
-	n := 0
-	for name, src := range wikiCorpus(t) {
-		d := mermaid.Parse(src)
-		if d.Kind != diagram.KindFlowchart {
+	facts, names := wikiFlowcharts(t)
+	for _, name := range names {
+		w := facts[name]
+		d := w.doc
+		// The light theme is the fixture's.
+		if want := len(d.Graph.Nodes) + len(d.Graph.Groups); w.graphNodes != want {
+			t.Errorf("%s: %d graph nodes, model has %d nodes and groups", name, w.graphNodes, want)
+		}
+		if w.graphEdges != len(d.Graph.Edges) {
+			t.Errorf("%s: %d graph edges, model has %d", name, w.graphEdges, len(d.Graph.Edges))
+		}
+		if w.size.W <= 0 || w.size.H <= 0 || !w.drawn {
+			t.Errorf("%s: size %v, drew something: %v", name, w.size, w.drawn)
+		}
+		if !w.summaryOK {
+			t.Errorf("%s: summary differs from the document's", name)
+		}
+		if w.size.W > 800 {
+			t.Errorf("%s: %d wide at a width of 800", name, w.size.W)
+		}
+		if testing.Short() {
 			continue
 		}
-		n++
-		themes := []*theme.Theme{lightTheme(), darkTheme()}
-		if testing.Short() {
-			themes = []*theme.Theme{lightTheme()}
+		useTheme(t, darkTheme())
+		f := figureOf(t, d, nil)
+		if got, want := len(f.graph.Nodes()), len(d.Graph.Nodes)+len(d.Graph.Groups); got != want {
+			t.Errorf("%s: %d graph nodes, model has %d nodes and groups", name, got, want)
 		}
-		for _, th := range themes {
-			useTheme(t, th)
-			f := figureOf(t, d, nil)
-			g := f.graph
-			if got, want := len(g.Nodes()), len(d.Graph.Nodes)+len(d.Graph.Groups); got != want {
-				t.Errorf("%s: %d graph nodes, model has %d nodes and groups", name, got, want)
-			}
-			if got, want := len(g.Edges()), len(d.Graph.Edges); got != want {
-				t.Errorf("%s: %d graph edges, model has %d", name, got, want)
-			}
-			sz, drawn := settle(f, 800)
-			if sz.W <= 0 || sz.H <= 0 || !drawn {
-				t.Errorf("%s: size %v, drew something: %v", name, sz, drawn)
-			}
-			if f.TextSummary() != Summary(d) {
-				t.Errorf("%s: summary %q", name, f.TextSummary())
-			}
-			if sz.W > 800 {
-				t.Errorf("%s: %d wide at a width of 800", name, sz.W)
-			}
+		if got, want := len(f.graph.Edges()), len(d.Graph.Edges); got != want {
+			t.Errorf("%s: %d graph edges, model has %d", name, got, want)
+		}
+		sz, drawn := settle(f, 800)
+		if sz.W <= 0 || sz.H <= 0 || !drawn {
+			t.Errorf("%s: size %v, drew something: %v", name, sz, drawn)
+		}
+		if f.TextSummary() != Summary(d) {
+			t.Errorf("%s: summary %q", name, f.TextSummary())
+		}
+		if sz.W > 800 {
+			t.Errorf("%s: %d wide at a width of 800", name, sz.W)
 		}
 	}
-	if n < 20 {
-		t.Errorf("only %d flowcharts in the corpus", n)
+	if len(names) < 20 {
+		t.Errorf("only %d flowcharts in the corpus", len(names))
 	}
 }
 
@@ -286,14 +347,10 @@ func TestFlowchartView_PositionsHonoured(t *testing.T) {
 
 // TestFlowchartView_Deterministic: the same document arranges the same way.
 func TestFlowchartView_Deterministic(t *testing.T) {
-	for name, src := range wikiCorpus(t) {
-		d := mermaid.Parse(src)
-		if d.Kind != diagram.KindFlowchart {
-			continue
-		}
-		a := figureOf(t, d, nil).graph.NodePositions()
-		b := figureOf(t, d, nil).graph.NodePositions()
-		for id, p := range a {
+	facts, names := wikiFlowcharts(t)
+	for _, name := range names {
+		b := figureOf(t, facts[name].doc, nil).graph.NodePositions()
+		for id, p := range facts[name].positions {
 			if b[id] != p {
 				t.Errorf("%s: %s at %v then %v", name, id, p, b[id])
 			}

@@ -23,6 +23,7 @@ func blockCorpus(t testing.TB) map[string]string {
 		if err != nil {
 			t.Fatal(err)
 		}
+		files, _ = sweepCorpus(files)
 		for _, f := range files {
 			b, err := os.ReadFile(f)
 			if err != nil {
@@ -33,7 +34,7 @@ func blockCorpus(t testing.TB) map[string]string {
 			}
 		}
 	}
-	if len(out) < 250 {
+	if len(out) < corpusLeastOf(250, true) {
 		t.Fatalf("only %d block diagrams in the corpora", len(out))
 	}
 	return out
@@ -138,7 +139,7 @@ func TestBlockView_Corpora(t *testing.T) {
 			}
 		}
 	}
-	if (testing.Short() && drawn < 277) || (!testing.Short() && drawn < 400) {
+	if drawn < corpusFloor(400, 277, 36) {
 		t.Errorf("only %d drawings", drawn)
 	}
 }

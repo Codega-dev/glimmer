@@ -76,7 +76,7 @@ func seqBackground() color.RGBA { return theme.Active().Tokens.SurfaceDim }
 // no wider than it is given. Under -short it runs in the light theme only, so
 // every diagram is still checked both ways once.
 func TestSeqView_Corpora(t *testing.T) {
-	corpus := seqCorpus(t)
+	corpus, _ := seqCorpus(t)
 	names := make([]string, 0, len(corpus))
 	for n := range corpus {
 		names = append(names, n)

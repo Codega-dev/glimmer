@@ -65,14 +65,17 @@ func seqOf(t *testing.T, src string) (*diagram.Sequence, *seqLayout) {
 }
 
 // seqCorpus is every sequence diagram of both corpora, by file name.
-func seqCorpus(t testing.TB) map[string]*diagram.Sequence {
+func seqCorpus(t testing.TB) (out map[string]*diagram.Sequence, stepped bool) {
 	t.Helper()
-	out := map[string]*diagram.Sequence{}
+	out = map[string]*diagram.Sequence{}
 	for _, dir := range []string{"mermaid-12.4.1/sequence", "wiki"} {
 		files, err := filepath.Glob(filepath.Join("..", "mermaid", "testdata", "corpus", filepath.FromSlash(dir), "*.mmd"))
 		if err != nil {
 			t.Fatal(err)
 		}
+		var dirStepped bool
+		files, dirStepped = sweepCorpus(files)
+		stepped = stepped || dirStepped
 		for _, f := range files {
 			b, err := os.ReadFile(f)
 			if err != nil {
@@ -83,10 +86,10 @@ func seqCorpus(t testing.TB) map[string]*diagram.Sequence {
 			}
 		}
 	}
-	if len(out) < 180 {
+	if len(out) < corpusLeastOf(180, stepped) {
 		t.Fatalf("only %d sequence diagrams in the corpus", len(out))
 	}
-	return out
+	return out, stepped
 }
 
 // seqBoxed is a rectangle that nothing else may overlap.
@@ -557,7 +560,8 @@ func checkSeqFrames(t testing.TB, l *seqLayout, cols map[string]*seqColumn) {
 // the model is left alone.
 func TestSeqLayout_Corpus(t *testing.T) {
 	t.Parallel()
-	for name, s := range seqCorpus(t) {
+	seqs, _ := seqCorpus(t)
+	for name, s := range seqs {
 		t.Run(name, func(t *testing.T) {
 			before := (&diagram.Doc{Sequence: s}).Clone().Sequence
 			for _, m := range []seqMeasurer{seqLabelMeasurer{}, gridMeasurer{}} {

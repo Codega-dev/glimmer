@@ -2,11 +2,35 @@ package view
 
 import (
 	"fmt"
+	"sync"
 	"testing"
 
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
 )
+
+// routeTokens are the light theme's tokens, built once: the route cases take
+// their separations from them without reading or setting the active theme, so a
+// test that only builds and routes a case can run in parallel.
+var (
+	routeTokenBuilds int // how many times routeTokens was built; TestRouteTokensAreBuiltOnce pins it at one
+	routeTokens      = sync.OnceValue(func() theme.Tokens {
+		routeTokenBuilds++
+		return lightTheme().Tokens
+	})
+)
+
+// TestRouteTokensAreBuiltOnce: the tokens the parallel route tests share are
+// built once however many times they are asked for.
+func TestRouteTokensAreBuiltOnce(t *testing.T) {
+	a, b := routeTokens(), routeTokens()
+	if routeTokenBuilds != 1 {
+		t.Fatalf("routeTokens was built %d times, want once", routeTokenBuilds)
+	}
+	if a != b {
+		t.Fatal("the two answers differ")
+	}
+}
 
 // routeCase is a picture for the router with no diagram behind it: boxes at the
 // cells of a grid, a group round some of them, and lines with sides of their own.
@@ -19,7 +43,7 @@ type routeCase struct {
 // each in the middle of its cell. The middle one is a group g that holds e and f
 // side by side.
 func newRouteCase() *routeCase {
-	sep := routeSeps(theme.Active().Tokens)
+	sep := routeSeps(routeTokens())
 	sep.pad, sep.head, sep.gx, sep.gy = 12, 8, 32, 32
 	c := &routeCase{in: routeInput{sep: sep, page: &routeBox{}}, box: map[string]*routeBox{}}
 	add := func(to *routeBox, row, col int, id string) *routeBox {
@@ -113,7 +137,7 @@ func (c *routeCase) check(t *testing.T, name string) {
 // sides it names, whichever two those are and wherever the boxes stand, with a
 // label and without.
 func TestRoute_EveryPairOfSides(t *testing.T) {
-	useTheme(t, lightTheme())
+	t.Parallel() // routes boxes of its own: no widget, theme or clock
 	for _, pair := range [][2]string{{"a", "b"}, {"b", "a"}, {"a", "c"}, {"a", "d"}, {"a", "k"}, {"e", "f"}, {"d", "f"}, {"b", "g"}, {"g", "j"}, {"g", "h"}, {"a", "a"}, {"e", "e"}, {"g", "e"}, {"f", "g"}, {"g", "g"}} {
 		for out := sideLeft; out <= sideBottom; out++ {
 			for in := sideLeft; in <= sideBottom; in++ {
@@ -134,7 +158,7 @@ func TestRoute_EveryPairOfSides(t *testing.T) {
 // TestRoute_FacingSidesAreStraight: the sides that face each other make one
 // straight line, and any other choice does not.
 func TestRoute_FacingSidesAreStraight(t *testing.T) {
-	useTheme(t, lightTheme())
+	t.Parallel() // routes boxes of its own: no widget, theme or clock
 	for _, k := range []struct {
 		from     string
 		out      routeSides
@@ -165,7 +189,7 @@ func TestRoute_FacingSidesAreStraight(t *testing.T) {
 // TestRoute_SidesSideBySide: several lines from one side of a box and of a group
 // keep their distance, and the grid its promises.
 func TestRoute_SidesSideBySide(t *testing.T) {
-	useTheme(t, lightTheme())
+	t.Parallel() // routes boxes of its own: no widget, theme or clock
 	c := newRouteCase()
 	c.line("a", sidesOf(sideRight), "b", sidesOf(sideLeft), 50)
 	c.line("a", sidesOf(sideBottom), "g", sidesOf(sideLeft), 50)
@@ -195,7 +219,7 @@ func TestRoute_SidesSideBySide(t *testing.T) {
 // and f. p is a box no larger than the pitch of two lines, in the fourth row under j,
 // and q one like it in g, under f.
 func newLatticeCase() *routeCase {
-	sep := routeSeps(theme.Active().Tokens)
+	sep := routeSeps(routeTokens())
 	sep.pad, sep.head, sep.gx, sep.gy = 16, 8, 40, 40
 	c := &routeCase{in: routeInput{sep: sep, page: &routeBox{lattice: &routeLattice{}}}, box: map[string]*routeBox{}}
 	for axis, n := range [2]int{4, 5} {
@@ -231,7 +255,7 @@ func newLatticeCase() *routeCase {
 // smallest of boxes; the lines of the lattice stay straight and in their order, and
 // the group holds its members and no other.
 func TestRoute_OnALattice(t *testing.T) {
-	useTheme(t, lightTheme())
+	t.Parallel() // routes boxes of its own: no widget, theme or clock
 	for _, pair := range [][2]string{{"a", "b"}, {"b", "a"}, {"a", "k"}, {"d", "f"}, {"b", "g"}, {"g", "j"}, {"g", "h"}, {"a", "a"}, {"g", "e"}, {"f", "g"}, {"p", "j"}, {"q", "g"}, {"h", "q"}} {
 		for out := sideLeft; out <= sideBottom; out++ {
 			for in := sideLeft; in <= sideBottom; in++ {
@@ -284,7 +308,7 @@ func (c *routeCase) checkLattice(t *testing.T, name string) {
 // beside that box, whichever side it is on, also when the box has one place for a
 // line and the other end lies in the group; two lines to two boxes stand apart.
 func TestRoute_BesideABox(t *testing.T) {
-	useTheme(t, lightTheme())
+	t.Parallel() // routes boxes of its own: no widget, theme or clock
 	for side := sideLeft; side <= sideBottom; side++ {
 		for _, k := range [][2]string{{"d", "e"}, {"c", "f"}, {"h", "q"}, {"k", "q"}, {"e", "q"}} {
 			c := newLatticeCase()
@@ -311,7 +335,7 @@ func TestRoute_BesideABox(t *testing.T) {
 // TestRoute_ThroughASmallBox: a line that ends at a box no larger than the pitch
 // leaves the box's other sides free, whether it is straight or not.
 func TestRoute_ThroughASmallBox(t *testing.T) {
-	useTheme(t, lightTheme())
+	t.Parallel() // routes boxes of its own: no widget, theme or clock
 	c := newLatticeCase()
 	c.line("j", sidesOf(sideBottom), "p", sidesOf(sideTop), 0)
 	c.line("p", sidesOf(sideBottom), "i", sidesOf(sideBottom), 40)
@@ -325,7 +349,7 @@ func TestRoute_ThroughASmallBox(t *testing.T) {
 // moves past the line, which is then straight, and one that is not in the way stays;
 // either way it lies in its group, clear of every line.
 func TestRoute_AHeadingMakesWay(t *testing.T) {
-	useTheme(t, lightTheme())
+	t.Parallel() // routes boxes of its own: no widget, theme or clock
 	for _, k := range []struct {
 		wide  int // the heading
 		aside bool
@@ -351,7 +375,7 @@ func TestRoute_AHeadingMakesWay(t *testing.T) {
 // through the point each has on the line, though a box beside it leaves more room
 // on one side, and two of them stand about it.
 func TestRoute_ThroughTheMiddleOfABox(t *testing.T) {
-	useTheme(t, lightTheme())
+	t.Parallel() // routes boxes of its own: no widget, theme or clock
 	c := newLatticeCase()
 	one := c.line("b", sidesOf(sideBottom), "j", sidesOf(sideTop), 0)
 	c.box["g"].kids = c.box["g"].kids[1:] // e makes room

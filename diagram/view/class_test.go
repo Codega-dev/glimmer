@@ -20,9 +20,9 @@ import (
 )
 
 // classCorpus lists the class diagrams of the wiki and Mermaid corpora.
-func classCorpus(t *testing.T) map[string]string {
+func classCorpus(t *testing.T) (out map[string]string, stepped bool) {
 	t.Helper()
-	out := map[string]string{}
+	out = map[string]string{}
 	for name, src := range wikiCorpus(t) {
 		if mermaid.Parse(src).Kind == diagram.KindClass {
 			out["wiki/"+name] = src
@@ -32,6 +32,7 @@ func classCorpus(t *testing.T) map[string]string {
 	if err != nil || len(files) == 0 {
 		t.Fatalf("no class corpus: %v", err)
 	}
+	files, stepped = sweepCorpus(files)
 	for _, f := range files {
 		b, err := os.ReadFile(f)
 		if err != nil {
@@ -41,7 +42,14 @@ func classCorpus(t *testing.T) map[string]string {
 			out["mermaid/class/"+filepath.Base(f)] = string(b)
 		}
 	}
-	return out
+	return out, stepped
+}
+
+// mustClassCorpus is classCorpus for a caller that iterates the corpus and has
+// no floor of its own to check.
+func mustClassCorpus(t *testing.T) map[string]string {
+	corpus, _ := classCorpus(t)
+	return corpus
 }
 
 func sortedKeys(m map[string]string) []string {
@@ -57,8 +65,8 @@ func sortedKeys(m map[string]string) []string {
 // themes, with finite node bounds that do not overlap. Under -short it runs the
 // light theme only, so every diagram is still built, laid out and checked.
 func TestClassView_Corpus(t *testing.T) {
-	corpus := classCorpus(t)
-	if len(corpus) < 300 {
+	corpus, stepped := classCorpus(t)
+	if len(corpus) < corpusLeastOf(300, stepped) {
 		t.Fatalf("only %d class diagrams in the corpora", len(corpus))
 	}
 	names := sortedKeys(corpus)
@@ -109,7 +117,7 @@ func TestClassView_Corpus(t *testing.T) {
 // meets another label, a line or a node, no line runs through the title of a namespace, and no two markers on one side
 // of a class draw over each other.
 func TestClassView_AuditsClean(t *testing.T) {
-	corpus := classCorpus(t)
+	corpus, _ := classCorpus(t)
 	names := sortedKeys(corpus)
 	labels := 0
 	for _, name := range names {
@@ -765,7 +773,8 @@ func TestClassView_EmptyAndNilGraph(t *testing.T) {
 
 // TestClassView_ArrangementIsStable: the same document gives the same picture.
 func TestClassView_ArrangementIsStable(t *testing.T) {
-	src := classCorpus(t)["wiki/wiki-26.mmd"]
+	corpus, _ := classCorpus(t)
+	src := corpus["wiki/wiki-26.mmd"]
 	a, b := classFigure(t, src, nil), classFigure(t, src, nil)
 	for id, p := range a.graph.NodePositions() {
 		if q := b.graph.NodePositions()[id]; p != q {
@@ -777,7 +786,8 @@ func TestClassView_ArrangementIsStable(t *testing.T) {
 // TestClassView_LinesDoNotCrossBoxes: with many lines on one class (the wiki
 // diagram), no line runs through a class or along another line.
 func TestClassView_LinesDoNotCrossBoxes(t *testing.T) {
-	f := classFigure(t, classCorpus(t)["wiki/wiki-26.mmd"], nil)
+	corpus, _ := classCorpus(t)
+	f := classFigure(t, corpus["wiki/wiki-26.mmd"], nil)
 	a := f.graph.AuditRoutes()
 	if a.LabelsOnNodes != 0 || a.MarkersOnMarkers != 0 {
 		t.Errorf("audit %+v", a)
