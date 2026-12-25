@@ -108,6 +108,8 @@ This knowledge base is organized in three tiers. If you're new, read them in ord
   widget.
 - **[Contributing](contributing.md)** — the internal bar for changes to glimmer
   itself.
+- **[LLM chat](llm-chat.md)** — the `llmchat` package: answering an `inputs.Chat`
+  from any OpenAI-compatible server.
 
 ## Optional tooling
 
