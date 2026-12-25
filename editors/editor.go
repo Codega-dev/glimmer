@@ -522,10 +522,11 @@ func NewEditorFromSource(id, src string, flavor Flavor) *Editor {
 }
 
 // NewSharedEditor constructs an Editor that shares its document, OpLog,
-// and Awareness with other Editors. Under core.AccessRead the editor is
-// read-only, exactly as SetEditable(false). Used by the in-process collab demo to
+// and Awareness with other Editors. Used by the in-process collab demo to
 // run two views over the same in-process doc; the same shape
 // fronts a networked OpLog so peers across the wire stay in sync.
+// Under core.AccessRead the editor is read-only, exactly as
+// SetEditable(false).
 //
 // Each shared editor still has its own selection, layout cache, history,
 // and validation worker — those are local-user concerns. Pass a unique

@@ -1468,9 +1468,10 @@ func (e *Editor) applyOpGroup(group undoGroup) (produced undoGroup, lastApplied 
 // key on an empty history and let it bubble to the host's own undo (matching
 // requestSave's contract — see the Ctrl+S binding).
 func (e *Editor) Undo() bool {
-	// Gated the same way as the rest of the editing surface: a read-only
-	// editor (SetEditable(false) or AccessRead) changes nothing.
-	if !e.effectiveEditable() {
+	// AccessRead gates Undo, but SetEditable(false) does not: this is the
+	// only gate Undo has, and it must stay access-only so the setter keeps
+	// its previous behaviour exactly.
+	if e.accessLocked() {
 		return false
 	}
 	group := e.History.PopUndo(e.Author)
@@ -1495,7 +1496,8 @@ func (e *Editor) Undo() bool {
 // Redo replays the most recently undone group. Reports whether anything was
 // redone; see Undo.
 func (e *Editor) Redo() bool {
-	if !e.effectiveEditable() {
+	// Access-only, like Undo: SetEditable(false) does not gate Redo.
+	if e.accessLocked() {
 		return false
 	}
 	group := e.History.PopRedo(e.Author)

@@ -320,8 +320,6 @@ func (e *Editor) SetEditable(on bool) {
 		return
 	}
 	e.editable = on
-	e.refreshAccess()
-	e.setReplaceReadOnly(!on)
 	if !on {
 		// selectedEmbedID is an edit-mode concept (the embed-resize ring);
 		// drop it so read-only never paints the selection chrome.

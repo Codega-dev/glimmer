@@ -64,8 +64,11 @@ func TestAccessRead_EditorAcceptsNoEdits(t *testing.T) {
 	}
 }
 
-// caretPixels paints the focused editor and counts pixels of the caret
-// colour in the 1px-wide column at the caret's position and height.
+// caretPixels paints the editor after a click places the caret at the
+// end of the text (the public focus/mouse paths, which set focused and
+// caretVisible) and counts pixels of the caret colour in the 1px-wide
+// column at the caret's position and height. The click also leaves the
+// selection collapsed at the last position.
 func caretPixels(t *testing.T, e *Editor) int {
 	t.Helper()
 	prev := theme.Active()
@@ -78,17 +81,23 @@ func caretPixels(t *testing.T, e *Editor) int {
 	theme.SetTheme(&th)
 	t.Cleanup(func() { theme.SetTheme(prev) })
 
-	e.focused = true
-	e.caretVisible = true
 	// Caret at the end of the text: the column there holds no glyph,
 	// so marker pixels in it are the caret alone.
 	last := LastPosition(e.Doc)
 	e.Selection = Range{Anchor: last, Focus: last}
 	e.Layout(render.Rect{X: 0, Y: 0, W: 300, H: 100})
+	e.OnFocus(&core.FocusEvent{Gained: true})
+	// A click at the caret's last position sets caretVisible through
+	// the public mouse path.
+	pt := e.pointForPosition(last)
+	e.OnMouseDown(&core.MouseEvent{
+		Pos:    render.Point{X: e.Bounds().X + pt.X, Y: e.Bounds().Y + pt.Y},
+		Button: core.MouseButtonLeft,
+	})
 	e.Repaint()
 	surf := canvas.NewCPUSurface(300, 100)
 	e.Draw(surf)
-	pt := e.pointForPosition(e.Selection.Focus)
+	pt = e.pointForPosition(e.Selection.Focus)
 	img := surf.Image()
 	// The caret is a 1px column at pt.X, spanning the glyph band;
 	// count marker pixels in that column from pt.Y down to the
@@ -154,7 +163,7 @@ func TestAccessRead_MetaPanelLocksEveryField(t *testing.T) {
 }
 
 func TestAccessRead_MetaPanelDoesNotResyncEveryFrame(t *testing.T) {
-	p, _ := newForm(t, "---\ntitle: One\n---\nBody")
+	p, ed := newForm(t, "---\ntitle: One\n---\nBody")
 	parent := inputs.NewContainer("read-parent")
 	parent.AddChild(p)
 	parent.SetAccess(core.AccessRead)
@@ -162,18 +171,31 @@ func TestAccessRead_MetaPanelDoesNotResyncEveryFrame(t *testing.T) {
 	if !p.ReadOnly() {
 		t.Fatal("panel should be locked under AccessRead")
 	}
-	// Repeated frames with no state change must not re-sync: the
-	// control identity must stay the same and stay locked. A re-sync
-	// would reload the field from the document and rebuild the form.
+	// A re-sync with resetText reloads the field from the document,
+	// overwriting local uncommitted text. So: dirty the field
+	// locally without writing, then run frames. If Update re-syncs
+	// every frame the local text is clobbered back to "One"; if it
+	// only re-syncs on a state change, the local text survives.
 	ti := textOf(t, p, "title")
+	ti.SetText("LocalEdit")
+	if ti.Text() != "LocalEdit" {
+		t.Fatalf("setup: field did not hold local text: %q", ti.Text())
+	}
 	for i := 0; i < 3; i++ {
 		p.Update()
-		if textOf(t, p, "title") != ti {
-			t.Fatalf("frame %d rebuilt the control; a read panel re-syncs every frame", i)
+		if ti.Text() != "LocalEdit" {
+			t.Fatalf("frame %d reset the field to %q; a read panel re-syncs every frame", i, ti.Text())
 		}
-		if !ti.ReadOnly {
-			t.Fatalf("frame %d unlocked the field", i)
-		}
+	}
+	if ed.Source() == "" {
+		t.Fatal("setup: document empty")
+	}
+	// Returning to write is a state change: the panel re-syncs once
+	// and the locked field unlocks.
+	parent.SetAccess(core.AccessWrite)
+	p.Update()
+	if ti.ReadOnly {
+		t.Fatal("field still locked after AccessWrite")
 	}
 }
 
@@ -262,14 +284,18 @@ func TestAccessRead_UndoRedoAndQuickFixGated(t *testing.T) {
 	}
 }
 
-// hoverPopupFor parks the cursor and drives the real per-frame hover
-// path past the idle threshold, then returns the popup's lines.
+// hoverPopupFor parks the cursor via the public mouse-move path and
+// drives the real per-frame Update past the idle threshold, then
+// returns the popup's lines.
 func hoverPopupFor(t *testing.T, e *Editor) []string {
 	t.Helper()
 	leaf := LeavesInOrder(e.Doc)[0]
-	e.noteHoverCursor(e.pointForPosition(Position{NodeID: leaf.NodeID(), Offset: 1}))
+	local := e.pointForPosition(Position{NodeID: leaf.NodeID(), Offset: 1})
+	e.OnMouseMove(&core.MouseMoveEvent{
+		Pos: render.Point{X: e.Bounds().X + local.X, Y: e.Bounds().Y + local.Y},
+	})
 	for i := 0; i < hoverIdleThreshold+1; i++ {
-		e.maybeFireHover()
+		e.Update()
 	}
 	// The provider runs on a goroutine; wait for it to install.
 	deadline := time.Now().Add(2 * time.Second)
@@ -296,12 +322,56 @@ func TestAccessRead_EditorKeepsProviderHoverDocs(t *testing.T) {
 		t.Fatalf("SetEditable(false) editor lost provider docs: %q", lines)
 	}
 	e.SetEditable(true)
-	// Under AccessRead the same docs must show.
+	// Under AccessRead the same docs must show. Moving the cursor
+	// dismisses the first popup through the public mouse path.
+	leaf := LeavesInOrder(e.Doc)[0]
+	other := e.pointForPosition(Position{NodeID: leaf.NodeID(), Offset: 3})
+	e.OnMouseMove(&core.MouseMoveEvent{
+		Pos: render.Point{X: e.Bounds().X + other.X, Y: e.Bounds().Y + other.Y},
+	})
 	parent := readParent(t, e)
 	_ = parent
-	e.dismissHover()
 	lines = hoverPopupFor(t, e)
 	if !strings.Contains(strings.Join(lines, "\n"), "hello docs") {
 		t.Fatalf("AccessRead editor lost provider docs: %q", lines)
+	}
+}
+
+// TestSetEditableFalse_BehavesAsBefore pins the behaviours the access
+// gating must not change: Undo and Redo still work, the quick-fix menu
+// still opens, and the find bar's replace input is not locked.
+func TestSetEditableFalse_BehavesAsBefore(t *testing.T) {
+	e := NewEditorFromSource("e", "hello", PlainTextFlavor{})
+	defer e.Close()
+	last := LastPosition(e.Doc)
+	e.Selection = Range{Anchor: last, Focus: last}
+	e.OnTextInput('!')
+	if e.Source() != "hello!" {
+		t.Fatalf("setup edit did not land: %q", e.Source())
+	}
+	e.SetEditable(false)
+	if !e.Undo() || e.Source() != "hello" {
+		t.Fatalf("SetEditable(false) blocked Undo: %q", e.Source())
+	}
+	if !e.Redo() || e.Source() != "hello!" {
+		t.Fatalf("SetEditable(false) blocked Redo: %q", e.Source())
+	}
+	leaf := LeavesInOrder(e.Doc)[0]
+	e.Diagnostics = []Diagnostic{{
+		Range:    Range{Anchor: Position{NodeID: leaf.NodeID(), Offset: 0}, Focus: Position{NodeID: leaf.NodeID(), Offset: 5}},
+		Severity: SeverityError, Message: "bad",
+		Fixes: []Fix{{Label: "Fix it", Apply: func(*Editor) {}}},
+	}}
+	e.Selection = Range{Anchor: Position{NodeID: leaf.NodeID(), Offset: 1}, Focus: Position{NodeID: leaf.NodeID(), Offset: 1}}
+	e.ShowQuickFixMenu()
+	if e.quickFixMenu == nil {
+		t.Fatal("SetEditable(false) blocked the quick-fix menu")
+	}
+	e.dismissQuickFix()
+	e.SetEditable(true)
+	e.Layout(render.Rect{X: 0, Y: 0, W: 400, H: 120})
+	e.OpenFind()
+	if e.find.replaceInput.ReadOnly {
+		t.Fatal("SetEditable(false) left the find replace input locked")
 	}
 }

@@ -42,7 +42,9 @@ func (e *Editor) refreshAccess() {
 			e.selectedEmbedID = ""
 		}
 	} else {
-		e.setReplaceReadOnly(!e.editable)
+		// Leaving read unlocks the replace input. This is access-only:
+		// SetEditable(false) never locked it, so it does not lock it here.
+		e.setReplaceReadOnly(false)
 	}
 	e.Repaint()
 }

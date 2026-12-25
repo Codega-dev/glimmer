@@ -257,7 +257,9 @@ func (e *Editor) unwrapListItem(list *ListNode, item *ListItemNode, idx int) {
 // second paragraph inside the same bullet. The new item inherits the
 // original's task state. Caret lands at the start of the moved tail.
 func (e *Editor) splitListItem(list *ListNode, item *ListItemNode, idx int, p Position) {
-	if !e.effectiveEditable() {
+	// Access-only: a SetEditable(false) editor previously reached this
+	// through the keymap and was stopped by the mutation gates below.
+	if e.accessLocked() {
 		return
 	}
 	e.beginUndoGroup()

@@ -409,9 +409,6 @@ func (p *MetaPanel) writeRaw(text string) {
 	}
 }
 
-// sync reconciles the children with the editor's front matter and the panel
-// state. resetText says the text field may be overwritten from the document:
-// false while the change is the panel's own edit.
 // wantedEditable is the state the panel should show: the bound editor
 // is editable (setter and access) and its flavor reads front matter,
 // and the panel itself is not under AccessRead. p.editable records
@@ -423,6 +420,9 @@ func (p *MetaPanel) wantedEditable() bool {
 	return core.EffectiveAccess(p) != core.AccessRead
 }
 
+// sync reconciles the children with the editor's front matter and the panel
+// state. resetText says the text field may be overwritten from the document:
+// false while the change is the panel's own edit.
 func (p *MetaPanel) sync(resetText bool) {
 	if p.head == nil {
 		return
