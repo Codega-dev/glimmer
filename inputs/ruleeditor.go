@@ -8,6 +8,7 @@ import (
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/layout"
 	"github.com/ricochet2200/glimmer/predicate"
+	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
 )
 
@@ -55,6 +56,10 @@ type RuleEditor struct {
 	seq      int
 	mime     string
 	tree     *Tree
+	// lastAccessInit / lastAccessRead track the effective access the
+	// view was last refreshed at, so Layout refreshes on a change.
+	lastAccessInit bool
+	lastAccessRead bool
 
 	// schemaName is the registered name the schema was set by — the form a
 	// glimmer file writes ("" when the schema was set as a value or never
@@ -106,6 +111,18 @@ type RuleEditor struct {
 // accessRead reports whether the editor's effective access is AccessRead.
 func (e *RuleEditor) accessRead() bool {
 	return core.EffectiveAccess(e) == core.AccessRead
+}
+
+// Layout refreshes the view when effective access changed since the last
+// layout, so a parent's SetAccess reaches the editor through its normal
+// frame without the host touching internals.
+func (e *RuleEditor) Layout(r render.Rect) {
+	read := e.accessRead()
+	if e.lastAccessInit && read != e.lastAccessRead {
+		e.refresh()
+	}
+	e.lastAccessInit, e.lastAccessRead = true, read
+	e.BaseWidget.Layout(r)
 }
 
 // NewRuleEditor builds the editor over init (blank leaf when empty) at

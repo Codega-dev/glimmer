@@ -7,6 +7,7 @@ import (
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/data"
 	"github.com/ricochet2200/glimmer/layout"
+	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
 )
 
@@ -99,6 +100,10 @@ type PropertyGrid struct {
 	toggled   core.Publisher[PropertyToggled]
 	action    core.Publisher[PropertyActionEvent]
 	activated core.Publisher[PropertyActivated]
+	// lastAccessInit / lastAccessRead track the effective access the
+	// cells were last built at, so Layout invalidates on a change.
+	lastAccessInit bool
+	lastAccessRead bool
 }
 
 // NewPropertyGrid builds an empty grid; rows arrive through SetSource. At
@@ -252,6 +257,18 @@ func (g *PropertyGrid) applyDensity() {
 // accessRead reports whether the grid's effective access is AccessRead.
 func (g *PropertyGrid) accessRead() bool {
 	return core.EffectiveAccess(g) == core.AccessRead
+}
+
+// Layout invalidates the underlying Tree's cell cache when effective
+// access changed since the last layout, so a parent's SetAccess reaches
+// the grid through its normal frame without the host touching internals.
+func (g *PropertyGrid) Layout(r render.Rect) {
+	read := g.accessRead()
+	if g.lastAccessInit && read != g.lastAccessRead && g.gridTree != nil {
+		g.gridTree.invalidateCellCache()
+	}
+	g.lastAccessInit, g.lastAccessRead = true, read
+	g.BaseWidget.Layout(r)
 }
 
 // cellFor builds the widget for one row and column from the row's record.

@@ -87,6 +87,10 @@ type Condition struct {
 	caption  *Label
 	valueErr func(bool)
 	seq      int
+	// lastAccessInit / lastAccessRead track the effective access the
+	// segments were last built at, so Layout rebuilds on a change.
+	lastAccessInit bool
+	lastAccessRead bool
 	// freeField is the typed field segment a nil schema uses. It survives
 	// rebuilds so the caret stays put when the first keystroke turns an
 	// unpicked condition into a picked one (adding the other segments).
@@ -230,6 +234,18 @@ const (
 // returning to write restores editing with no registry to clear.
 func (c *Condition) accessRead() bool {
 	return core.EffectiveAccess(c) == core.AccessRead
+}
+
+// Layout rebuilds the segments when effective access changed since the
+// last layout, so a parent's SetAccess reaches the Condition through its
+// normal frame without the host touching internals.
+func (c *Condition) Layout(r render.Rect) {
+	read := c.accessRead()
+	if c.lastAccessInit && read != c.lastAccessRead {
+		c.rebuild()
+	}
+	c.lastAccessInit, c.lastAccessRead = true, read
+	c.BaseWidget.Layout(r)
 }
 
 // NewCondition builds a condition. At AccessRead it still shows the

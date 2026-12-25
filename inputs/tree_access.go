@@ -37,6 +37,13 @@ func (tt *Tree) syncAccess() bool {
 	return true
 }
 
+// syncAccessRead reports whether the Tree is at read access, syncing
+// first so a pending change is applied before the answer is used.
+func (tt *Tree) syncAccessRead() bool {
+	tt.syncAccess()
+	return tt.accessRead()
+}
+
 // cancelEditorsForRead drops every in-flight edit without writing: open
 // cell editors (label and grid), a header rename, open popups and menus,
 // an open insert draft, and any column resize or reorder drag.
