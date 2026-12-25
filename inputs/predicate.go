@@ -112,6 +112,9 @@ func nodeEmpty(n predicate.Node) bool {
 		if n.Op == "" {
 			return true
 		}
+		if n.ValRef != "" {
+			return false
+		}
 		if s, ok := n.Val.(string); ok {
 			return strings.TrimSpace(s) == ""
 		}
