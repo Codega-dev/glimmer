@@ -92,6 +92,21 @@ func (c *ComboBox) optionNode(idx int) *TreeNode {
 // single- vs multi-select, plus the RenderRow cell bridge when set.
 func (c *ComboBox) configureList() {
 	l := c.content.list
+	if c.content.footer != nil {
+		// A mouse selection in the option list supersedes a keyboard cursor
+		// left on the pinned footer row — keep only one row highlighted.
+		l.SubscribeSelectionChanged(func(*TreeNode) {
+			ft := c.content.footer
+			if ft == nil {
+				return
+			}
+			ft.ClearSelection()
+			if ft.hot != nil {
+				ft.hot = nil
+				ft.RepaintSelf()
+			}
+		})
+	}
 	switch {
 	case c.Multiple && c.filtering:
 		// Editable multi: a click ADDS the row's value (dropdown stays open);
