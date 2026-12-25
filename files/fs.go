@@ -99,3 +99,21 @@ type FS interface {
 	// async backends).
 	Changes() *core.Publisher[FSChange]
 }
+
+// Ordered is an optional interface implemented by FS backends whose ReadDir
+// already returns display order. OpenFileDialog then does not sort it until a
+// column sort is picked, and FileExplorer moves its rows when a re-read
+// returns a different order.
+//
+// **invariant:** Ordered answers for one directory, so an FS can order some
+// roots and not others, and answers without blocking.
+type Ordered interface {
+	// Ordered reports whether ReadDir(path) returns display order.
+	Ordered(path string) bool
+}
+
+// listingOrdered reports whether fsys declares the listing of p ordered.
+func listingOrdered(fsys FS, p string) bool {
+	o, ok := fsys.(Ordered)
+	return ok && o.Ordered(p)
+}

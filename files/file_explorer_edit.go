@@ -262,7 +262,7 @@ func (fe *FileExplorer) buildDeleteBody(sel []FileEntry) core.Widget {
 	}
 	add("Head", fmt.Sprintf("Delete %d %s? This cannot be undone.", len(sel), noun))
 	for i, e := range sel {
-		add(fmt.Sprintf("Sel%d", i), "• "+e.Name)
+		add(fmt.Sprintf("Sel%d", i), "• "+e.displayName())
 	}
 	if fe.DeleteExtras != nil {
 		for i, p := range fe.DeleteExtras(sel) {

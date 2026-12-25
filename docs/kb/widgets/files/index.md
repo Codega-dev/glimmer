@@ -21,6 +21,12 @@ different view (e.g. a draft or branch) means binding a different `FS`. Backends
 that *can* enumerate versions implement the optional `Refser` interface, and
 widgets carry a `Ref` (the empty string means "current/default").
 
+Entries may carry a display `Label` and be `Dimmed`, and two more optional
+interfaces exist: `Ordered` (the listing is already in display order) and
+`Batcher` (all-or-nothing writes, removes and renames; `ApplyBatch` falls back
+to single calls). See
+[Entry labels and dimmed rows](../../glimmer-files-and-catalog.md#entry-labels-and-dimmed-rows).
+
 glimmer ships exactly one implementation:
 
 - **`MemFS`** — an in-memory FS (`NewMemFS()`; `Seed(map)` bulk-loads). It serves

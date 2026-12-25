@@ -112,13 +112,19 @@ func (tt *Tree) rowFillFor(node *TreeNode) color.RGBA {
 	return fill.Resolve(theme.Active().Tokens)
 }
 
-// rowTextColorFor resolves node's text colour; zero keeps the cell's own.
+// rowTextColorFor resolves node's text colour; zero keeps the cell's own. A
+// Dimmed node with no row text colour takes the theme's muted one. A Disabled
+// node is left to syncDisabledCell: tinting it too would have the two
+// repaint each other on every frame.
 func (tt *Tree) rowTextColorFor(node *TreeNode) theme.ColorValue {
+	c := tt.RowTextColor
 	if v, ok := tt.rowValue("RowTextColor", node, true); ok {
-		c, _ := v.(theme.ColorValue)
-		return c
+		c, _ = v.(theme.ColorValue)
 	}
-	return tt.RowTextColor
+	if c.IsZero() && node.Dimmed && !node.Disabled {
+		return theme.TokenColor(theme.ColorOnSurfaceVariant)
+	}
+	return c
 }
 
 // rowShown reports whether node passes RowVisible.
@@ -156,7 +162,13 @@ func (tt *Tree) tintDefaultCell(cell any, node *TreeNode, col int, tint theme.Co
 // text tone back when tint is zero.
 func (tt *Tree) tintTreeLabel(lbl *Label, tint theme.ColorValue) {
 	if lbl.TextColor == tint {
-		return
+		if !tint.IsToken() {
+			return
+		}
+		// A token re-resolves: cached cells outlive a theme change.
+		if st := lbl.Style(); st != nil && st.TextColor != nil && *st.TextColor == tint.Resolve(theme.Active().Tokens) {
+			return
+		}
 	}
 	lbl.TextColor = tint
 	// The Tree hands its default cells an explicit style colour (its own

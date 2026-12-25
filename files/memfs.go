@@ -1,7 +1,9 @@
 package files
 
 import (
+	"errors"
 	"io/fs"
+	"maps"
 	"path"
 	"sort"
 	"strings"
@@ -124,16 +126,24 @@ func (m *MemFS) ReadFile(p string, _ Ref, done func([]byte, error)) {
 func (m *MemFS) WriteFile(p string, data []byte, done func(error)) {
 	p = normPath(p)
 	m.mu.Lock()
-	if m.dirs[p] {
-		m.mu.Unlock()
-		done(&fs.PathError{Op: "write", Path: p, Err: fs.ErrInvalid})
+	err := m.writeLocked(p, data)
+	m.mu.Unlock()
+	if err != nil {
+		done(err)
 		return
+	}
+	m.changes.Publish(FSChange{Kind: FSChangeWrite, Path: p})
+	done(nil)
+}
+
+// writeLocked is WriteFile's mutation; p is normalized and m.mu is held.
+func (m *MemFS) writeLocked(p string, data []byte) error {
+	if m.dirs[p] {
+		return &fs.PathError{Op: "write", Path: p, Err: fs.ErrInvalid}
 	}
 	m.ensureParents(p)
 	m.files[p] = append([]byte(nil), data...)
-	m.mu.Unlock()
-	m.changes.Publish(FSChange{Kind: FSChangeWrite, Path: p})
-	done(nil)
+	return nil
 }
 
 func (m *MemFS) Mkdir(p string, done func(error)) {
@@ -148,8 +158,16 @@ func (m *MemFS) Mkdir(p string, done func(error)) {
 
 func (m *MemFS) Remove(p string, done func(error)) {
 	p = normPath(p)
-	prefix := strings.TrimSuffix(p, "/") + "/"
 	m.mu.Lock()
+	m.removeLocked(p)
+	m.mu.Unlock()
+	m.changes.Publish(FSChange{Kind: FSChangeRemove, Path: p})
+	done(nil)
+}
+
+// removeLocked is Remove's mutation; p is normalized and m.mu is held.
+func (m *MemFS) removeLocked(p string) {
+	prefix := strings.TrimSuffix(p, "/") + "/"
 	delete(m.files, p)
 	delete(m.dirs, p)
 	for fp := range m.files {
@@ -162,15 +180,22 @@ func (m *MemFS) Remove(p string, done func(error)) {
 			delete(m.dirs, dp)
 		}
 	}
-	m.mu.Unlock()
-	m.changes.Publish(FSChange{Kind: FSChangeRemove, Path: p})
-	done(nil)
 }
 
 func (m *MemFS) Rename(oldPath, newPath string, done func(error)) {
 	o, n := normPath(oldPath), normPath(newPath)
-	oprefix := strings.TrimSuffix(o, "/") + "/"
 	m.mu.Lock()
+	m.renameLocked(o, n)
+	m.mu.Unlock()
+	// Rename can cross directories; a coarse whole-tree reload keeps every
+	// affected parent consistent without computing two precise deltas.
+	m.changes.Publish(FSChange{Kind: FSChangeReload, Path: ""})
+	done(nil)
+}
+
+// renameLocked is Rename's mutation; o and n are normalized and m.mu is held.
+func (m *MemFS) renameLocked(o, n string) {
+	oprefix := strings.TrimSuffix(o, "/") + "/"
 	if data, ok := m.files[o]; ok {
 		delete(m.files, o)
 		m.ensureParents(n)
@@ -193,9 +218,55 @@ func (m *MemFS) Rename(oldPath, newPath string, done func(error)) {
 			m.dirs[n+strings.TrimPrefix(dp, o)] = true
 		}
 	}
+}
+
+// WriteBatch implements Batcher. The ops run against a copy of the tree,
+// which replaces the live one only when every op is accepted. Each op follows
+// the rules of the single call of its kind, so removing or renaming a missing
+// path is accepted and changes nothing. A successful batch publishes one
+// Changes event per write and remove, or a single whole-tree reload when any
+// op renames.
+func (m *MemFS) WriteBatch(ops []BatchOp, done func(BatchResult)) {
+	m.mu.Lock()
+	next := &MemFS{files: maps.Clone(m.files), dirs: maps.Clone(m.dirs)}
+	var errs []error
+	pathErrs := map[string]error{}
+	changes := make([]FSChange, 0, len(ops))
+	renamed := false
+	for _, op := range ops {
+		p := normPath(op.Path)
+		var err error
+		switch op.Kind {
+		case BatchWrite:
+			err = next.writeLocked(p, op.Data)
+			changes = append(changes, FSChange{Kind: FSChangeWrite, Path: p})
+		case BatchRemove:
+			next.removeLocked(p)
+			changes = append(changes, FSChange{Kind: FSChangeRemove, Path: p})
+		case BatchRename:
+			next.renameLocked(p, normPath(op.NewPath))
+			renamed = true
+		default:
+			err = unknownBatchOp(op)
+		}
+		if err != nil {
+			errs = append(errs, err)
+			pathErrs[op.Path] = err
+		}
+	}
+	if len(errs) == 0 {
+		m.files, m.dirs = next.files, next.dirs
+	}
 	m.mu.Unlock()
-	// Rename can cross directories; a coarse whole-tree reload keeps every
-	// affected parent consistent without computing two precise deltas.
-	m.changes.Publish(FSChange{Kind: FSChangeReload, Path: ""})
-	done(nil)
+	if len(errs) > 0 {
+		done(BatchResult{Err: errors.Join(errs...), PathErrs: pathErrs})
+		return
+	}
+	if renamed {
+		changes = []FSChange{{Kind: FSChangeReload, Path: ""}}
+	}
+	for _, c := range changes {
+		m.changes.Publish(c)
+	}
+	done(BatchResult{})
 }
