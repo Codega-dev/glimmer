@@ -166,7 +166,7 @@ func blockIDOf(doc Node, nodeID string) string {
 // still holds a Selection (offset 0 on a fresh document), but has no
 // caret to anchor the match to and never shows one.
 func (e *Editor) paintBracketMatch(layer canvas.Surface) {
-	if !e.editable || !e.focused {
+	if !e.effectiveEditable() || !e.focused {
 		return
 	}
 	r, pos, ok := findBracketAtCaret(e.Doc, e.Selection.Focus)

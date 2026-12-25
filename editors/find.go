@@ -108,6 +108,10 @@ func (e *Editor) OpenFind() {
 	})
 	st.replaceInput = inputs.NewTextInput(e.ID() + ".find-replace")
 	st.replaceInput.SetPlaceholder("Replace")
+	// A read editor (SetEditable(false) or AccessRead) keeps the find
+	// bar's query usable but locks the replace input; refreshAccess
+	// unlocks it when write returns.
+	st.replaceInput.SetReadOnly(!e.effectiveEditable())
 	st.replaceInput.SubscribeChanged(func(s string) {
 		if e.find != nil {
 			e.find.Replace = s
@@ -281,7 +285,7 @@ func (e *Editor) replaceCurrent() {
 	if e.find == nil || e.find.Current < 0 || e.find.Current >= len(e.find.Matches) {
 		return
 	}
-	if !e.editable {
+	if !e.effectiveEditable() {
 		return
 	}
 	m := e.find.Matches[e.find.Current]
@@ -306,7 +310,7 @@ func (e *Editor) replaceAll() {
 	if e.find == nil || len(e.find.Matches) == 0 {
 		return
 	}
-	if !e.editable {
+	if !e.effectiveEditable() {
 		return
 	}
 	matches := append([]findMatch(nil), e.find.Matches...)

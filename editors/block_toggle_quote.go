@@ -11,7 +11,7 @@ package editors
 // structural move is not a content suggestion. All of its ops run inside one
 // undo group, so one Ctrl+Z reverts the whole toggle.
 func (e *Editor) ToggleBlockquote() {
-	if !e.editable {
+	if !e.effectiveEditable() {
 		return
 	}
 	s := leafAtPosition(e, e.Selection.Start(e.Doc))

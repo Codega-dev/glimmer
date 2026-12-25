@@ -81,7 +81,7 @@ func (e *Editor) refreshAfterMutation() {
 // a leaf with multiple-rune attrs (rich-text); for plain text the leaf
 // holds a single run so we just OpInsertText.
 func (e *Editor) InsertText(p Position, text string) {
-	if !e.editable || text == "" || p.NodeID == "" {
+	if !e.effectiveEditable() || text == "" || p.NodeID == "" {
 		return
 	}
 	// The caret can rest on an atomic block-level embed — e.g. a click in
@@ -395,7 +395,7 @@ func (e *Editor) insertTextWithMarks(p Position, text string, marks map[string]b
 // trims, interior-block removes, and a final OpJoinNodes that fuses
 // the remaining halves of the start and end blocks.
 func (e *Editor) DeleteRange(r Range) {
-	if !e.editable || r.IsCollapsed() {
+	if !e.effectiveEditable() || r.IsCollapsed() {
 		return
 	}
 	// Suggesting mode records deletions as marks instead of removing
@@ -866,7 +866,7 @@ func blocksBetween(doc Node, startID, endID string) []string {
 // Ctrl+Z reverts the whole gesture rather than just the insert half.
 // Caller must ensure r is intra-leaf (Anchor.NodeID == Focus.NodeID).
 func (e *Editor) ReplaceRange(r Range, newText string) {
-	if !e.editable {
+	if !e.effectiveEditable() {
 		return
 	}
 	// Suggesting mode records both halves: the replaced text stamps as a
@@ -921,7 +921,7 @@ func (e *Editor) ReplaceRange(r Range, newText string) {
 // typed run (unchanged). A range whose ends name different leaves is
 // applied across every leaf in between, in one undo group.
 func (e *Editor) ApplyMark(r Range, mark string, value bool) {
-	if !e.editable {
+	if !e.effectiveEditable() {
 		return
 	}
 	if r.IsCollapsed() {
@@ -1347,7 +1347,7 @@ func (e *Editor) ToggleMark(mark string) {
 // Used for font-family assignment; not suitable for marks the user applies
 // character-by-character (use ApplyMark for those).
 func (e *Editor) ApplyStringAttr(key, value string) {
-	if !e.editable || e.Selection.IsCollapsed() {
+	if !e.effectiveEditable() || e.Selection.IsCollapsed() {
 		return
 	}
 	r := e.Selection
@@ -1468,6 +1468,11 @@ func (e *Editor) applyOpGroup(group undoGroup) (produced undoGroup, lastApplied 
 // key on an empty history and let it bubble to the host's own undo (matching
 // requestSave's contract — see the Ctrl+S binding).
 func (e *Editor) Undo() bool {
+	// Gated the same way as the rest of the editing surface: a read-only
+	// editor (SetEditable(false) or AccessRead) changes nothing.
+	if !e.effectiveEditable() {
+		return false
+	}
 	group := e.History.PopUndo(e.Author)
 	if group == nil {
 		return false
@@ -1490,6 +1495,9 @@ func (e *Editor) Undo() bool {
 // Redo replays the most recently undone group. Reports whether anything was
 // redone; see Undo.
 func (e *Editor) Redo() bool {
+	if !e.effectiveEditable() {
+		return false
+	}
 	group := e.History.PopRedo(e.Author)
 	if group == nil {
 		return false

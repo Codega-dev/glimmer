@@ -33,7 +33,7 @@ type mdShortcutArm struct {
 // because a false negative (the Space types literally) is a hiccup while a
 // false positive would mangle text the user never meant as markup.
 func (e *Editor) applySpaceShortcut() bool {
-	if !e.editable || e.Suggesting || !e.Selection.IsCollapsed() {
+	if !e.effectiveEditable() || e.Suggesting || !e.Selection.IsCollapsed() {
 		return false
 	}
 	leaf, para, ok := e.shortcutContext()
@@ -157,7 +157,7 @@ func (e *Editor) applySpaceShortcut() bool {
 // as prose. The triggers and parent rules are documented on
 // MarkdownFlavor.OnTextInput.
 func (e *Editor) applyEnterShortcut() bool {
-	if !e.editable || e.Suggesting || !e.Selection.IsCollapsed() {
+	if !e.effectiveEditable() || e.Suggesting || !e.Selection.IsCollapsed() {
 		return false
 	}
 	caret := e.Selection.Focus

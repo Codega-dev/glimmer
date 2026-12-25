@@ -84,7 +84,7 @@ func (p *MetaPanel) ReadOnly() bool { return !p.editable }
 // collapsed panel opens so the user sees them. An error clears on the next
 // edit that fixes it.
 func (p *MetaPanel) Validate() bool {
-	if p.ed == nil || !p.ed.metaEditable() {
+	if !p.wantedEditable() {
 		return true
 	}
 	m := MetaOf(p.ed.Doc)

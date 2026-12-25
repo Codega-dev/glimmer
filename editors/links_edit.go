@@ -24,7 +24,7 @@ import (
 // attributes and the link syntax of table cells change; one Undo restores all.
 // **On a document with no matching link:** returns 0 and records no undo entry.
 func (e *Editor) RemoveLinks(match func(href string) bool) int {
-	if !e.editable || match == nil || e.Doc == nil {
+	if !e.effectiveEditable() || match == nil || e.Doc == nil {
 		return 0
 	}
 	type cellEdit struct {

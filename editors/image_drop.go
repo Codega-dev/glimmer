@@ -16,7 +16,7 @@ func (e *Editor) DropFiles(ev *core.FileDropEvent) {
 	if ev == nil {
 		return
 	}
-	if !e.editable {
+	if !e.effectiveEditable() {
 		return
 	}
 	if e.OnInsertImage == nil {

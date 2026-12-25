@@ -200,7 +200,7 @@ func hostFix(a HostAnchor, f HostFix) Fix {
 	return Fix{
 		Label: f.Label,
 		Apply: func(e *Editor) {
-			if !e.editable || e.Doc == nil {
+			if !e.effectiveEditable() || e.Doc == nil {
 				return
 			}
 			sites := collectHostSites(e.Doc)

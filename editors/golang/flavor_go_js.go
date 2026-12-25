@@ -43,6 +43,8 @@ func defaultGoFlavor() GoFlavor {
 
 // NewGoEditor returns a Go-flavored Editor with scanner highlighting and
 // parser diagnostics. Unlike the native build it registers no analyzers.
+// Under core.AccessRead the editor is read-only, exactly as
+// SetEditable(false).
 func NewGoEditor(id string) *editors.Editor {
 	flavor := defaultGoFlavor()
 	e := editors.NewEditor(id, flavor)

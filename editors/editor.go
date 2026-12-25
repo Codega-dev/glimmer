@@ -299,6 +299,11 @@ type Editor struct {
 	// (Reload, SetSource). See SubscribeMetaChanged.
 	metaChanged core.Publisher[struct{}]
 
+	// accessRead is the effective-access read state last observed by
+	// refreshAccess (Update / Draw). The transition into it cancels edit
+	// state; the transition out restores it.
+	accessRead bool
+
 	// lastDirty mirrors the most recently broadcast IsDirty value. Used
 	// to suppress duplicate dirtyChanged fires when consecutive mutations
 	// keep the editor dirty (the common case during typing).
@@ -430,7 +435,8 @@ type Editor struct {
 	markHighlights []MarkHighlight
 }
 
-// NewEditor constructs an empty editor of the given flavor.
+// NewEditor constructs an empty editor of the given flavor. Under
+// core.AccessRead the editor is read-only, exactly as SetEditable(false).
 func NewEditor(id string, flavor Flavor) *Editor {
 	if flavor == nil {
 		flavor = PlainTextFlavor{}
@@ -494,7 +500,8 @@ func (e *Editor) Close() {
 }
 
 // NewEditorFromSource parses src with the flavor and constructs an editor
-// pointed at the resulting doc.
+// pointed at the resulting doc. Under core.AccessRead the editor is
+// read-only, exactly as SetEditable(false).
 func NewEditorFromSource(id, src string, flavor Flavor) *Editor {
 	e := NewEditor(id, flavor)
 	doc := e.Flavor.Parse(src)
@@ -515,7 +522,8 @@ func NewEditorFromSource(id, src string, flavor Flavor) *Editor {
 }
 
 // NewSharedEditor constructs an Editor that shares its document, OpLog,
-// and Awareness with other Editors. Used by the in-process collab demo to
+// and Awareness with other Editors. Under core.AccessRead the editor is
+// read-only, exactly as SetEditable(false). Used by the in-process collab demo to
 // run two views over the same in-process doc; the same shape
 // fronts a networked OpLog so peers across the wire stay in sync.
 //

@@ -67,7 +67,7 @@ type clashMark struct {
 // (front matter: in the text or in IncomingResult.MetaClashes).
 // **On ErrClashNotShown:** nothing changed, including undo history.
 func (e *Editor) ApplyIncoming(base, theirs, by string) (IncomingResult, error) {
-	if !e.editable {
+	if !e.effectiveEditable() {
 		return IncomingResult{}, errors.New("editors: ApplyIncoming on a read-only editor")
 	}
 	if by == "" {
