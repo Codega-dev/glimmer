@@ -18,6 +18,8 @@ which binds one per compacted group and syncs it from the group's
 selection. Picks re-fire the option's own click (or the section button's),
 so the menu is a detour, never a second path.
 
+**Read state.** At `core.AccessRead` (own or inherited) the selected option's icon shows at full strength inside the same faint `OutlineVariant` ring a read-only text field has, clicks and keys open no menu and change nothing, and no hover or press layer paints; a disabled dropdown that is also read looks disabled.
+
 ## Variants
 
 - [Default](default.md) - one icon button over an options menu.
