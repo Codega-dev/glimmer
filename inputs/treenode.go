@@ -117,6 +117,13 @@ type TreeNode struct {
 	// "has no children".
 	hasKids bool
 
+	// Dimmed draws this row's Tree-built default label and text-parts cells
+	// in the theme's muted text colour (OnSurfaceVariant). The row stays
+	// selectable and focusable, unlike Disabled, which outranks it. A
+	// non-zero row text colour (Tree.RowTextColor) outranks it too. Cells a
+	// host supplies keep their own styling.
+	Dimmed bool
+
 	// IsSubheader marks this node as a section header (MUI ListSubheader).
 	// Tree paints these with ListViewStyles.Subheader and skips
 	// selection / hover state for them. Used by List to insert

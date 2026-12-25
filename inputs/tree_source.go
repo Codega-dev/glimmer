@@ -278,6 +278,7 @@ func (tt *Tree) makeNodeFromRow(r Row) *TreeNode {
 		Icon:                r.Icon,
 		IsSeparator:         r.Separator,
 		Disabled:            r.Disabled,
+		Dimmed:              r.Dimmed,
 		NoDelete:            r.NoDelete,
 	}
 	if tt.colPerm != nil {
@@ -321,6 +322,7 @@ func (tt *Tree) applyRowTo(n *TreeNode, r Row) {
 	n.Icon = r.Icon
 	n.IsSeparator = r.Separator
 	n.Disabled = r.Disabled
+	n.Dimmed = r.Dimmed
 	n.NoDelete = r.NoDelete
 	if tt.colPerm != nil {
 		permuteNodeCells(n, tt.colPerm)

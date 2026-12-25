@@ -100,6 +100,9 @@ type OpenFileDialog struct {
 	sortKey     fileSortKey
 	sortAsc     bool
 	filterIdx   int
+	// userSorted is set once a column sort is picked; until then an Ordered
+	// FS's listing is shown as served.
+	userSorted bool
 
 	// Widgets. Some are removed/re-added by refreshChrome to enforce
 	// "no dead controls" — they exist for the lifetime of the dialog
@@ -202,7 +205,7 @@ func (d *OpenFileDialog) makeSources() {
 			// node.Icon); columns 1+ read the positional Texts slots. Keep
 			// the trailing slash on directories so they still scan as
 			// folders in the flat name column.
-			name := e.Name
+			name := e.displayName()
 			if e.IsDir {
 				name += "/"
 			}
@@ -215,6 +218,8 @@ func (d *OpenFileDialog) makeSources() {
 				Label: name,
 				Icon:  defaultFileIconName(e, false),
 				Texts: []string{"", size, e.Modified.Format("2006-01-02 15:04")},
+
+				Dimmed: e.Dimmed,
 			}
 		},
 	}
@@ -311,6 +316,7 @@ func (d *OpenFileDialog) wire() {
 	d.fileList.SubscribeSortChanged(func(ev inputs.SortChangedEvent) {
 		col, dir := ev.Column, ev.Dir
 		d.sortAsc = dir != inputs.SortDesc
+		d.userSorted = true
 		switch col {
 		case 1:
 			d.sortKey = sortBySize
@@ -528,6 +534,7 @@ var errAsyncFS = errors.New("files: OpenFileDialog needs a synchronous FS")
 // before Show; paths are the FS's slash-separated absolute paths.
 func (d *OpenFileDialog) SetFS(fsys FS) {
 	d.fs = fsys
+	d.userSorted = false
 	if d.dw != nil {
 		d.dw.Stop()
 		d.dw = nil
@@ -712,6 +719,8 @@ func (d *OpenFileDialog) applyFilterAndHidden() {
 // paintable; skipped before the first layout (zero bounds) where there is
 // nothing to preserve yet.
 func (d *OpenFileDialog) rebindFileSource() {
+	// Before the reload: the Tree sorts by its header state as it pages.
+	d.syncSortIndicator()
 	d.fileSrc.Items = d.fileEntries
 	d.fileIndex = make(map[inputs.RowKey]int, len(d.fileEntries))
 	for i, e := range d.fileEntries {
@@ -724,7 +733,8 @@ func (d *OpenFileDialog) rebindFileSource() {
 }
 
 func (d *OpenFileDialog) matchesFilter(e FileEntry) bool {
-	if d.searchQuery != "" && !strings.Contains(strings.ToLower(e.Name), d.searchQuery) {
+	// The search box matches what is shown; type patterns match the Name.
+	if d.searchQuery != "" && !strings.Contains(strings.ToLower(e.displayName()), d.searchQuery) {
 		return false
 	}
 	// Directories always match — users need to descend regardless of filter.
@@ -746,7 +756,16 @@ func (d *OpenFileDialog) matchesFilter(e FileEntry) bool {
 	return false
 }
 
+// keepsListingOrder reports whether the list shows the current directory as
+// the FS served it: the FS is Ordered there and no column sort was picked.
+func (d *OpenFileDialog) keepsListingOrder() bool {
+	return !d.userSorted && d.fs != nil && listingOrdered(d.fs, d.currentDir)
+}
+
 func (d *OpenFileDialog) sortEntries() {
+	if d.keepsListingOrder() {
+		return
+	}
 	sort.SliceStable(d.fileEntries, func(i, j int) bool {
 		a, b := d.fileEntries[i], d.fileEntries[j]
 		if a.IsDir != b.IsDir {
@@ -759,7 +778,7 @@ func (d *OpenFileDialog) sortEntries() {
 		case sortByModified:
 			less = a.Modified.Before(b.Modified)
 		default:
-			less = strings.ToLower(a.Name) < strings.ToLower(b.Name)
+			less = strings.ToLower(a.displayName()) < strings.ToLower(b.displayName())
 		}
 		if !d.sortAsc {
 			less = !less
@@ -769,7 +788,9 @@ func (d *OpenFileDialog) sortEntries() {
 }
 
 func (d *OpenFileDialog) toggleSort(key fileSortKey) {
-	if d.sortKey == key {
+	unsorted := d.keepsListingOrder()
+	d.userSorted = true
+	if d.sortKey == key && !unsorted {
 		d.sortAsc = !d.sortAsc
 	} else {
 		d.sortKey = key
@@ -801,6 +822,9 @@ func (d *OpenFileDialog) syncSortIndicator() {
 	dir := inputs.SortAsc
 	if !d.sortAsc {
 		dir = inputs.SortDesc
+	}
+	if d.keepsListingOrder() {
+		col, dir = -1, inputs.SortNone
 	}
 	if d.fileList != nil {
 		d.fileList.SortColumn, d.fileList.SortDir = col, dir

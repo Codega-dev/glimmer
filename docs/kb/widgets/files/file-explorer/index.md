@@ -15,6 +15,13 @@ Tree-based file system browser.
 `MinimalChrome` and `IndentGuides` are the two style slots the variants pin; the
 shots are of an empty explorer, since the shot tool binds no file system.
 
+## Rows
+
+A row shows the entry's `Label`, or its `Name` when that is empty, and a
+`Dimmed` entry's text is muted. Rename starts from `Name`. Rows keep the
+`ReadDir` order; see
+[Display order](../../../glimmer-files-and-catalog.md#display-order).
+
 ## Toolbar
 
 The icon-button strip (New File / New Folder) exists only while a creation
