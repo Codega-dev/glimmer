@@ -1081,7 +1081,7 @@ func (c *Condition) valueSegment(invalid bool) core.Widget {
 		return c.dateValue(invalid)
 	case kind == predicate.KindNumber || kind == predicate.KindDate:
 		return c.fieldValue(kind, invalid)
-	case kind == predicate.KindChoice && (len(f.Options) > 0 || len(c.offeredValueSources()) > 0 || len(c.offeredAsValues()) > 0 || len(c.offeredFields()) > 0):
+	case kind == predicate.KindChoice && (len(f.Options) > 0 || len(c.offeredValueSources()) > 0 || len(c.offeredAsValues()) > 0):
 		return c.comboValue(f, ComboAutocomplete, invalid)
 	case (len(f.Options) > 0 || len(c.offeredValueSources()) > 0 || len(c.offeredAsValues()) > 0 || len(c.offeredFields()) > 0) && c.node.Op != predicate.OpRegex:
 		return c.comboValue(f, ComboFreeSolo, invalid)
