@@ -66,9 +66,15 @@ A host `AppShell` (the [AppShell](widgets/containers/app-shell/index.md) widget,
 - `Changed` (`core.Publisher[string]`) publishes once per navigation, never
   on a no-op.
 - `Restore()` reads the browser history once at startup and goes there.
+- `Showing(w, url)` says that `w` now shows what `url` names (a row picked in
+  a list), so a refresh or a bookmark finds it again. It pushes history but
+  selects no page and runs no route handler. The router remembers it per page:
+  raising that page later goes to `url` instead of the bare page. An empty
+  `url` clears it. Pages call the package-level `nav.Showing`.
 - `HandleRoute(name, fn)` registers a route whose `name` is a first path segment.
   `fn` receives the remaining segments, percent-decoded, and returns an error to
-  abort the navigation. It returns a function that removes the route. A route
+  abort the navigation. Page changes and `Showing` calls made while `fn` runs
+  add no history entries: the route is one navigation. It returns a function that removes the route. A route
   wins over a page with the same id.
 
 No reflection, no global widget registry: the page host and `FindByID` are

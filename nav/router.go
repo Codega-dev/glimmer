@@ -57,18 +57,19 @@ type Router struct {
 	back      []string
 	forward   []string
 	changed   core.Publisher[string]
-	inGo      bool
+	inGo      bool // a navigation is running and records itself at the end
 	hostUnsub func()
 	histUnsub func()
 	routes    map[string]routeRegistration
 	routeSeq  int
+	showing   map[string]string // page id -> the URL Showing named on it
 }
 
 // New builds a Router over host. It subscribes to the host's page changes
 // (so person-driven shell clicks update Current and history) and to
 // browser history arrivals (Back/Forward, typed hashes).
 func New(host PageHost) *Router {
-	r := &Router{host: host, routes: map[string]routeRegistration{}}
+	r := &Router{host: host, routes: map[string]routeRegistration{}, showing: map[string]string{}}
 	r.hostUnsub = host.SubscribePageChanged(r.onHostPageChanged)
 	r.histUnsub = browser.SubscribeHistoryChanged(r.onBrowserChanged)
 	return r
@@ -280,8 +281,7 @@ func (r *Router) matchRoute(raw string) (string, []string, string, bool) {
 // nothing.
 func (r *Router) Go(url string) error {
 	if name, rest, norm, ok := r.matchRoute(url); ok {
-		fn := r.routes[name].fn
-		if err := fn(rest); err != nil {
+		if err := r.runRoute(name, rest); err != nil {
 			return err
 		}
 		r.setCurrent(norm, true, histPush)
@@ -292,6 +292,57 @@ func (r *Router) Go(url string) error {
 		return err
 	}
 	return r.navigate(t, true, histPush)
+}
+
+// runRoute calls the handler of the registered route name with rest. Page
+// changes the handler makes are not recorded on their own: the caller records
+// one navigation when it returns.
+func (r *Router) runRoute(name string, rest []string) error {
+	was := r.inGo
+	r.inGo = true
+	defer func() { r.inGo = was }()
+	return r.routes[name].fn(rest)
+}
+
+// Showing says that w now shows what the app URL url names, such as a list
+// page that opened one ticket, so a refresh, a bookmark and Back find it
+// again. It never navigates: no page is selected and no route handler runs.
+// While w's page is active a new url is pushed to history like Go; the router
+// also remembers it, and raising that page later goes to url instead of the
+// bare page. An empty url says w shows nothing in particular again. A call
+// that repeats the last url, or a w outside the host's pages, does nothing.
+func (r *Router) Showing(w core.Widget, url string) {
+	page := r.pageOf(w)
+	if page == nil || r.showing[page.ID()] == url {
+		return
+	}
+	if url == "" {
+		delete(r.showing, page.ID())
+	} else {
+		r.showing[page.ID()] = url
+	}
+	// A running navigation records itself at the end.
+	if r.inGo || r.host.PageAt(r.host.Active()) != page {
+		return
+	}
+	if url == "" {
+		r.setCurrent(r.pageURL(page), false, histReplace)
+		return
+	}
+	r.setCurrent(r.pageURL(page), true, histPush)
+}
+
+// pageURL is the URL that brings page back as it is: what Showing last named
+// on it, else the bare page.
+func (r *Router) pageURL(page core.Widget) string {
+	shown := r.showing[page.ID()]
+	if _, _, norm, ok := r.matchRoute(shown); ok {
+		return norm
+	}
+	if t, err := Parse(shown); err == nil {
+		return Format(t)
+	}
+	return Format(Target{Page: page.ID()})
 }
 
 // Current returns the URL of the active page (or of the last revealed
@@ -309,7 +360,7 @@ func (r *Router) Back() bool {
 	if name, rest, norm, ok := r.matchRoute(url); ok {
 		// A failing route handler records nothing — the stacks stay put, so
 		// a later Back can retry the same entry once the handler succeeds.
-		if err := r.routes[name].fn(rest); err != nil {
+		if err := r.runRoute(name, rest); err != nil {
 			return false
 		}
 		r.back = r.back[:len(r.back)-1]
@@ -334,7 +385,7 @@ func (r *Router) Forward() bool {
 	}
 	url := r.forward[len(r.forward)-1]
 	if name, rest, norm, ok := r.matchRoute(url); ok {
-		if err := r.routes[name].fn(rest); err != nil {
+		if err := r.runRoute(name, rest); err != nil {
 			return false
 		}
 		r.forward = r.forward[:len(r.forward)-1]
@@ -375,8 +426,7 @@ func (r *Router) Restore() {
 		return
 	}
 	if name, rest, norm, ok := r.matchRoute(cur); ok {
-		fn := r.routes[name].fn
-		if err := fn(rest); err != nil {
+		if err := r.runRoute(name, rest); err != nil {
 			return
 		}
 		r.setCurrent(norm, false, histReplace)
@@ -400,7 +450,7 @@ func (r *Router) onHostPageChanged(i int) {
 	if page == nil {
 		return
 	}
-	r.setCurrent(Format(Target{Page: page.ID()}), true, histPush)
+	r.setCurrent(r.pageURL(page), true, histPush)
 }
 
 // followBrowserTravel aligns the router's own stacks with an arrival the
@@ -445,7 +495,7 @@ func (r *Router) onBrowserChanged(raw string) {
 		}
 		// A failing handler records nothing: the arrival never happened
 		// from the router's point of view, so the stacks stay untouched.
-		if err := r.routes[name].fn(rest); err != nil {
+		if err := r.runRoute(name, rest); err != nil {
 			return
 		}
 		r.followBrowserTravel(norm, r.current)
@@ -486,6 +536,14 @@ func Go(url string) error {
 		return r.Go(url)
 	}
 	return ErrNoRouter
+}
+
+// Showing tells the default router what w now shows (see Router.Showing) —
+// what a page calls. An app with no router ignores it.
+func Showing(w core.Widget, url string) {
+	if r := Default(); r != nil {
+		r.Showing(w, url)
+	}
 }
 
 // Open routes url: an app URL (leading "#/" or "/") goes to Go; anything
