@@ -75,7 +75,7 @@ func NewRecordButton(id string) *RecordButton {
 		if prevDown != nil {
 			prevDown(ev)
 		}
-		if ev.Button != core.MouseButtonLeft {
+		if ev.Button != core.MouseButtonLeft || core.EffectiveAccess(r) == core.AccessRead {
 			return
 		}
 		r.beginHold()
