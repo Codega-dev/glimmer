@@ -2,11 +2,9 @@ package inputs
 
 import (
 	"testing"
-	"time"
 
 	"github.com/ricochet2200/glimmer/catalog"
 	"github.com/ricochet2200/glimmer/core"
-	"github.com/ricochet2200/glimmer/data"
 	"github.com/ricochet2200/glimmer/predicate"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/testutil"
@@ -458,6 +456,7 @@ func TestAccessRead_GanttBar(t *testing.T) {
 func TestAccessRead_ListEditable(t *testing.T) {
 	l := NewList("l")
 	l.Editable = true
+	l.SetColumns([]TreeColumn{{Editor: CellEditor{Kind: EditText}}})
 	root := &TreeNode{Expanded: true}
 	root.Children = append(root.Children, &TreeNode{Label: "one"})
 	l.SetRoot(root)
@@ -531,9 +530,6 @@ func TestAccessRead_TreeSetReadOnlyUnchanged(t *testing.T) {
 		t.Fatalf("after SetReadOnly(false) cell = %T editable=%v, want editable Label", tt.cellFor(node, 0), ok)
 	}
 }
-
-var _ = time.Now
-var _ data.Key
 
 func TestAccessRead_TreeResizeFilterAndDrops(t *testing.T) {
 	tt, _ := accessEditTree()

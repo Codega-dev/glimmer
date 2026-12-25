@@ -168,12 +168,6 @@ func (tt *Tree) cellEditable(col int) bool {
 	if len(tt.columns) == 0 {
 		return tt.Editable
 	}
-	// A List carries one implicit column with no Editor declaration, so
-	// its editability comes from Tree.Editable, like a column-less tree.
-	if tt.variant == TreeList && col >= 0 && col < len(tt.columns) &&
-		tt.columns[col].Editor.Kind == EditNone {
-		return tt.Editable
-	}
 	if col < 0 || col >= len(tt.columns) {
 		return false
 	}

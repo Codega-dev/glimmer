@@ -243,13 +243,9 @@ type Kanban struct {
 	// Movable gates card drags: false makes StartDrag refuse and no drop
 	// target accept a card. True from NewKanban; set via SetMovable.
 	// Catalog Feature "Cards can be moved".
-	Movable bool
-	// movableSet / movableValue record the last SetMovable call so the
-	// catalog Set path stays idempotent across a no-op call.
-	movableSet   bool
-	movableValue bool
-	selected     data.Key
-	selPub       core.Publisher[data.Key]
+	Movable  bool
+	selected data.Key
+	selPub   core.Publisher[data.Key]
 	// clickPub fires a card key on every click on its tile, after the click
 	// selected it. Subscribe via SubscribeCardClicked.
 	clickPub core.Publisher[data.Key]
@@ -572,7 +568,6 @@ func (kb *Kanban) SetMoveSource(s KanbanMoveSource) {
 // SetMovable gates card drags: false makes StartDrag return nil and no drop
 // target accept a card; true restores the board's drag behaviour.
 func (kb *Kanban) SetMovable(m bool) {
-	kb.movableSet, kb.movableValue = true, m
 	if kb.Movable == m {
 		return
 	}

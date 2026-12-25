@@ -495,15 +495,15 @@ func (kb *Kanban) relayoutDrag() {
 	}
 }
 
-// StartDrag implements dnd.DragSource: a press on a tile arms a card
-// drag; anywhere else, or while the board is not movable, cancels. The
-// payload carries a picture of the pressed tile, drawn fresh — not a
-// cached image of the whole board — so the cursor carries the card.
 // accessRead reports whether the board's effective access is AccessRead.
 func (kb *Kanban) accessRead() bool {
 	return core.EffectiveAccess(kb) == core.AccessRead
 }
 
+// StartDrag implements dnd.DragSource: a press on a tile arms a card
+// drag; anywhere else, or while the board is not movable, cancels. The
+// payload carries a picture of the pressed tile, drawn fresh — not a
+// cached image of the whole board — so the cursor carries the card.
 func (kb *Kanban) StartDrag(at render.Point) *dnd.Payload {
 	if !kb.Movable || kb.accessRead() {
 		return nil
