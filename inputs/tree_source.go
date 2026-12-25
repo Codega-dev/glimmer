@@ -280,6 +280,8 @@ func (tt *Tree) makeNodeFromRow(r Row) *TreeNode {
 		Disabled:            r.Disabled,
 		Dimmed:              r.Dimmed,
 		NoDelete:            r.NoDelete,
+		Access:              r.Access,
+		FieldAccess:         r.FieldAccess,
 	}
 	if tt.colPerm != nil {
 		permuteNodeCells(n, tt.colPerm)
@@ -324,6 +326,10 @@ func (tt *Tree) applyRowTo(n *TreeNode, r Row) {
 	n.Disabled = r.Disabled
 	n.Dimmed = r.Dimmed
 	n.NoDelete = r.NoDelete
+	n.Access = r.Access
+	if r.FieldAccess != nil {
+		n.FieldAccess = r.FieldAccess
+	}
 	if tt.colPerm != nil {
 		permuteNodeCells(n, tt.colPerm)
 		n.permApplied = tt.colPerm

@@ -54,4 +54,17 @@ type Row struct {
 	// NoDelete opts the row out of bulk and per-row delete affordances
 	// even on a Deletable tree. Mirrors TreeNode.NoDelete.
 	NoDelete bool
+
+	// Access is the whole row's access. The zero value (AccessWrite) is
+	// writable; AccessRead makes the row read-only; AccessHidden on a
+	// whole row behaves as read (a source does not serve a row the
+	// person may not see). Mirrors TreeNode.Access.
+	Access core.Access
+
+	// FieldAccess holds per-field access, keyed by the field name a
+	// column or an item template binds (TreeColumn.Field, the key of
+	// Record). A field's access is the most restrictive of Access and
+	// its FieldAccess entry; a missing entry is write. Mirrors
+	// TreeNode.FieldAccess.
+	FieldAccess map[string]core.Access
 }

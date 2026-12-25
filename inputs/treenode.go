@@ -166,6 +166,18 @@ type TreeNode struct {
 	// deletable when the Tree is).
 	NoDelete bool
 
+	// Access is the whole row's access, mirrored from data.Row.Access
+	// by a source-mode Tree. The zero value (AccessWrite) is writable;
+	// AccessRead makes the row read-only; AccessHidden on a whole row
+	// behaves as read.
+	Access core.Access
+
+	// FieldAccess holds per-field access, mirrored from
+	// data.Row.FieldAccess, keyed by the field name a column binds
+	// (TreeColumn.Field). A field's access is the most restrictive of
+	// Access and its FieldAccess entry; a missing entry is write.
+	FieldAccess map[string]core.Access
+
 	// permApplied records the column permutation currently applied to this
 	// node's cell data (nil = record order). Source-mode column moves
 	// permute materialised rows in place; the adapter un-permutes through
