@@ -1059,6 +1059,7 @@ func (tt *Tree) SelectedNode() *TreeNode {
 // handleMouseDown routes a press through gutters, the sticky page
 // band, the header strip, drag handles, and row selection/activation.
 func (tt *Tree) handleMouseDown(ev *core.MouseEvent) {
+	tt.syncAccess()
 	if ev.Button != core.MouseButtonLeft {
 		return
 	}
@@ -1171,9 +1172,11 @@ func (tt *Tree) handleMouseDown(ev *core.MouseEvent) {
 // handleDoubleClick autofits divider double-clicks, renames header
 // double-clicks, and expands/activates row double-clicks.
 func (tt *Tree) handleDoubleClick(ev *core.MouseEvent) {
+	tt.syncAccess()
 	if ev.Button != core.MouseButtonLeft || tt.ReadOnly {
 		return
 	}
+	read := tt.accessRead()
 	inHeader := !tt.SuppressHeader &&
 		ev.Pos.Y >= tt.headerTop() && ev.Pos.Y < tt.headerTop()+tt.headerH()
 	// Double-clicking a resizable column's divider fits it to its content,
@@ -1191,7 +1194,7 @@ func (tt *Tree) handleDoubleClick(ev *core.MouseEvent) {
 	// column (when the host hook is wired). Runs before the row
 	// hit-test so clicks on the header don't fall through to row
 	// activation. Skipped on the "+ Add column" slot.
-	if inHeader && tt.designerColumnRenamePub.HasSubscribers() {
+	if !read && inHeader && tt.designerColumnRenamePub.HasSubscribers() {
 		if tt.addColumnRect().ContainsPoint(ev.Pos) {
 			return
 		}
@@ -1206,10 +1209,12 @@ func (tt *Tree) handleDoubleClick(ev *core.MouseEvent) {
 		return
 	}
 	// Grid-edit: a double-click positions the cursor and enters edit
-	// mode on that cell.
+	// mode on that cell. At read access only the cursor moves.
 	if tt.GridEdit {
 		tt.SetCellCursor(row, col)
-		tt.beginCursorEdit()
+		if !read {
+			tt.beginCursorEdit()
+		}
 		ev.Handled = true
 		return
 	}

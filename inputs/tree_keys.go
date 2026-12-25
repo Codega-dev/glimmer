@@ -12,7 +12,52 @@ import (
 // arrows move the selection itself. Arrow right/left (expand/collapse),
 // Enter (activate), Alt+Up/Down (reorder) and Ctrl+C (copy) are shared.
 func (tt *Tree) handleKey(ev *core.KeyEvent) {
+	tt.syncAccess()
 	if tt.ReadOnly {
+		return
+	}
+	if tt.accessRead() {
+		// Navigation, selection, expand and activation keep working; editing,
+		// reorder, delete, bulk-edit, grid-edit and paste do not.
+		if tt.GridEdit {
+			return
+		}
+		if idx := tt.firstSelected(); idx >= 0 && ev.Modifiers.Has(core.ModAlt) {
+			return // reorder
+		}
+		if tt.cursorRow >= 0 && tt.cursorCol >= 0 && (ev.Key == core.KeyDelete || ev.Key == core.KeyBackspace) {
+			return
+		}
+		if ev.Key == core.KeyF2 {
+			return
+		}
+		if ev.Key == core.KeyV && ev.Modifiers.Primary() {
+			return // paste
+		}
+		switch ev.Key {
+		case core.KeyArrowUp, core.KeyArrowDown, core.KeyHome, core.KeyEnd,
+			core.KeyPageUp, core.KeyPageDown, core.KeySpace, core.KeyA,
+			core.KeyEscape, core.KeyArrowRight, core.KeyArrowLeft,
+			core.KeyEnter, core.KeyC:
+			// fall through to the shared navigation below
+		default:
+			return
+		}
+		if ev.Key == core.KeyC && !ev.Modifiers.Primary() {
+			return
+		}
+		if ev.Key == core.KeyA && !(tt.Selection == SelectionMulti && ev.Modifiers.Primary()) {
+			return
+		}
+		if ev.Key == core.KeySpace && ev.Modifiers != 0 {
+			return
+		}
+		if ev.Key == core.KeyEscape && !(tt.Selection == SelectionMulti && len(tt.selected) > 0) {
+			return
+		}
+		// Shared navigation: arrows move, expand/collapse, Enter activates,
+		// Primary+A selects all, Escape clears, Primary+C copies.
+		tt.handleKeyNavigation(ev)
 		return
 	}
 	// Shift+F10 (the platform "context menu" chord) opens the keyboard-cursor
@@ -33,6 +78,14 @@ func (tt *Tree) handleKey(ev *core.KeyEvent) {
 		}
 		return
 	}
+	tt.handleKeyNavigation(ev)
+}
+
+// handleKeyNavigation is the shared navigation half of handleKey: cursor
+// moves, expand/collapse, activation, select-all, clear and copy. The
+// Alt+Up/Down reorder inside it is gated by rowsReorderable, which is
+// false at read access, so the read path can use it as-is.
+func (tt *Tree) handleKeyNavigation(ev *core.KeyEvent) {
 	if len(tt.visible) == 0 {
 		return
 	}

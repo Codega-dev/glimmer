@@ -246,7 +246,7 @@ func (tt *Tree) MoveNodes(nodes []*TreeNode, newParent *TreeNode, index int) {
 // no-dead-controls gate: the handle is hidden when a drag couldn't be
 // honored, and every non-reorderable Tree keeps its exact prior layout.
 func (tt *Tree) rowsReorderable() bool {
-	if tt.ReadOnly || tt.RowReorder == RowReorderOff {
+	if tt.ReadOnly || tt.accessRead() || tt.RowReorder == RowReorderOff {
 		return false
 	}
 	if tt.source == nil {

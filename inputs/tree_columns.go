@@ -382,6 +382,11 @@ func (tt *Tree) columnResizable(c int) bool {
 	if tt.ReadOnly || tt.cellFolded(c) || tt.actionColumnFloats(c) {
 		return false
 	}
+	// At read access only the Tree-wide ResizableColumns switch keeps
+	// divider drags; per-column Resizable is an editing affordance.
+	if tt.accessRead() {
+		return tt.ResizableColumns
+	}
 	return tt.ResizableColumns || tt.columns[c].Resizable
 }
 
@@ -682,12 +687,28 @@ func composeColPerm(existing, move []int) []int {
 // and column-menu affordances, pending reorder, and sort clicks.
 // It reports whether the press was consumed.
 func (tt *Tree) handleHeaderPress(pos render.Point) bool {
+	tt.syncAccess()
 	if !(!tt.SuppressHeader && pos.Y >= tt.headerTop() && pos.Y < tt.headerTop()+tt.headerH()) {
 		return false
 	}
 	if tt.ReadOnly {
 		// A figure's header is a caption: nothing in it sorts, filters, resizes
 		// or reorders, but a press on it is still not a press on a row.
+		return true
+	}
+	if tt.accessRead() {
+		// Read access keeps sort and resize; filter, menu, reorder and
+		// add-column stay off. A press is still not a press on a row.
+		if c := tt.dividerAt(pos.X); c >= 0 && tt.columnResizable(c) {
+			tt.beginResize(c, pos.X)
+			return true
+		}
+		if c := tt.headerColAt(pos.X); c >= 0 {
+			if (tt.ShowSort || tt.columns[c].Sortable) && tt.sortHitRect(c).ContainsPoint(pos) {
+				tt.toggleSort(c)
+				return true
+			}
+		}
 		return true
 	}
 	// Header strip hit-test: column-divider drag (Resizable),

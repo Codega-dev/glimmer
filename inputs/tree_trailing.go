@@ -57,7 +57,7 @@ func (tt *Tree) trailingReserveW() int {
 // draw all read this predicate, so the trash is drawn, laid out, exposed and
 // routed by exactly one rule.
 func (tt *Tree) rowShowsTrash(row int) bool {
-	if !tt.Deletable || tt.ActionsReveal != ActionsRevealAlways || row < 0 || row >= len(tt.visible) {
+	if tt.accessRead() || !tt.Deletable || tt.ActionsReveal != ActionsRevealAlways || row < 0 || row >= len(tt.visible) {
 		return false
 	}
 	n := tt.visible[row]
@@ -594,6 +594,9 @@ func (tt *Tree) SetDescendantRules(rules []catalog.DescendantRule) {
 // consumers can wire their own "delete" affordance (toolbar button,
 // menu) without re-implementing the detach/refresh dance.
 func (tt *Tree) DeleteNode(n *TreeNode) bool {
+	if tt.accessRead() {
+		return false
+	}
 	if tt.source != nil {
 		// Source mode: removing the row is the backend's job. The
 		// consumer's OnDelete issues the mutation; the source then
@@ -659,7 +662,7 @@ func (tt *Tree) deleteSelected() {
 // static rows detach from Root. No-op when nothing is selected or the
 // Tree is not Deletable; NoDelete rows survive.
 func (tt *Tree) DeleteSelected() {
-	if !tt.Deletable || len(tt.selected) == 0 {
+	if tt.accessRead() || !tt.Deletable || len(tt.selected) == 0 {
 		return
 	}
 	victims := tt.SelectedNodes()
@@ -699,6 +702,9 @@ func (tt *Tree) DeleteSelected() {
 // insert draft). Keeping it a single predicate is what stops the two from
 // drifting into separate affordances in separate places again.
 func (tt *Tree) addRowEnabled() bool {
+	if tt.accessRead() {
+		return false
+	}
 	return tt.designerAddPub.HasSubscribers() || (tt.Insertable && len(tt.columns) > 0 && tt.canInsertHere())
 }
 
@@ -707,7 +713,7 @@ func (tt *Tree) addRowEnabled() bool {
 // the show/hide rule for the action — no disabled Delete sitting at zero
 // selection (see syncTrailingGroup).
 func (tt *Tree) trailingDeleteVisible() bool {
-	return tt.Deletable && tt.Selection == SelectionMulti && len(tt.selected) > 0
+	return !tt.accessRead() && tt.Deletable && tt.Selection == SelectionMulti && len(tt.selected) > 0
 }
 
 // selectionActionsVisible reports whether any selection action shows. The

@@ -92,7 +92,7 @@ func (tt *Tree) StartDrag(at render.Point) *dnd.Payload {
 	}
 	node := tt.pressHandleNode
 	tt.pressHandleNode = nil
-	if tt.ReadOnly || node == nil || tt.RowReorder == RowReorderOff {
+	if tt.ReadOnly || tt.accessRead() || node == nil || tt.RowReorder == RowReorderOff {
 		if dnd.Trace != nil {
 			dnd.Trace(fmt.Sprintf("tree %s StartDrag refused: stashed=%v reorder=%d dragAlways=%v",
 				tt.ID(), node != nil, tt.RowReorder, tt.RowDragAlways))

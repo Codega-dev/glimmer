@@ -220,6 +220,7 @@ func (tt *Tree) Measure(c render.Constraints) (size render.Size) {
 }
 
 func (tt *Tree) measure(c render.Constraints) render.Size {
+	tt.syncAccess()
 	rows := len(tt.visible)
 	// emptyW / emptyH are the shown empty state's size (0 while none shows).
 	// The empty state fills the body: a content-sized Tree's body is exactly
@@ -359,6 +360,7 @@ func (tt *Tree) measure(c render.Constraints) render.Size {
 }
 
 func (tt *Tree) Layout(r render.Rect) {
+	tt.syncAccess()
 	tt.SetBounds(r)
 	tt.fitTimeline()
 	// Repaint only when layout flips visible chrome: the fold decision and

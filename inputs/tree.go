@@ -588,6 +588,13 @@ type Tree struct {
 	// no control that would. Set it through SetReadOnly.
 	ReadOnly bool
 
+	// lastAccess is the effective access (core.EffectiveAccess) the Tree last
+	// laid out or painted at; accessInit is false until the first syncAccess.
+	// A change in either direction invalidates the cell cache and, toward
+	// read, cancels open editors — see syncAccess in tree_access.go.
+	lastAccess core.Access
+	accessInit bool
+
 	// OverflowX / OverflowY make the Tree scroll ITSELF rather than growing to
 	// its content and making an ancestor scroll. Default OverflowVisible, which
 	// is the historical behaviour: the Tree measures to its full content and
