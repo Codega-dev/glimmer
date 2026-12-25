@@ -52,6 +52,9 @@ func (c *ComboBox) hotOption() int {
 // option when open (or Selected if none), otherwise Selected.
 func (c *ComboBox) cursorIndex() int {
 	if c.content != nil {
+		if c.content.footerCursor() {
+			return -1
+		}
 		if i := c.hotOption(); i >= 0 {
 			return i
 		}
@@ -70,6 +73,9 @@ func (c *ComboBox) setCursor(idx int) {
 		idx = len(c.options) - 1
 	}
 	if c.content != nil {
+		if c.content.footer != nil {
+			c.content.clearFooterFocus()
+		}
 		row := c.optionRow(idx)
 		if row < 0 {
 			return
@@ -100,7 +106,18 @@ func (c *ComboBox) setCursor(idx int) {
 // see. A cursor that isn't on a visible option enters from the near edge.
 func (c *ComboBox) moveCursor(delta int) {
 	order := c.visibleOptionIndices()
+	hasFooter := c.content != nil && c.content.footer != nil
+	if hasFooter && c.content.footerCursor() {
+		if delta < 0 && len(order) > 0 {
+			c.setCursor(order[len(order)-1]) // setCursor clears the footer focus
+		}
+		return
+	}
 	if len(order) == 0 {
+		if hasFooter && delta > 0 {
+			c.content.focusFooter()
+			c.content.RepaintSelf()
+		}
 		return
 	}
 	pos := displayPos(order, c.cursorIndex())
@@ -116,6 +133,11 @@ func (c *ComboBox) moveCursor(delta int) {
 		pos = 0
 	}
 	if pos >= len(order) {
+		if hasFooter && delta > 0 {
+			c.content.focusFooter()
+			c.content.RepaintSelf()
+			return
+		}
 		pos = len(order) - 1
 	}
 	c.setCursor(order[pos])
@@ -140,6 +162,10 @@ func (c *ComboBox) lastVisible() int {
 // toggles its checkbox (stays open); single-select records it and closes.
 // No-op when the cursor isn't on a real option.
 func (c *ComboBox) commitCursor() {
+	if c.content != nil && c.content.footerCursor() {
+		c.fireFooterAction()
+		return
+	}
 	idx := c.cursorIndex()
 	if idx < 0 || idx >= len(c.options) {
 		return

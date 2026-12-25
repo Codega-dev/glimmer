@@ -129,6 +129,12 @@ type ComboBox struct {
 	// already selected, which is almost never what a user reopening a menu wants.
 	browsing        bool
 	createRequested core.Publisher[string]
+	// footerLabel is the optional action pinned at the bottom of the open
+	// list (see SetFooterAction); empty means no footer row. footerAction
+	// publishes when that row is activated — it is not an option and never
+	// touches the value or trigger text.
+	footerLabel  string
+	footerAction core.Publisher[struct{}]
 	// quietDismiss marks a programmatic collapse (housekeeping, Escape
 	// after revert, commit paths) so the popover's OnDismiss hook skips
 	// settling: only a real user dismissal adopts or reverts trigger
@@ -279,7 +285,7 @@ type ComboBox struct {
 	// combo's child tree — it draws above siblings and gets clicks routed to
 	// it (and thence to the List rows) directly by the dispatcher.
 	pop     *Popover
-	content *dropdownList
+	content *comboDropdown
 	// The dropdown List is source-bound (option rows keyed "opt<i>", group
 	// subheaders "group#<n>", create-new footer "create"); ComboBox stays
 	// the selection model (Selected / multiPicked authoritative), seeding
@@ -688,8 +694,10 @@ func (c *ComboBox) open() {
 	if c.Expanded() || c.inert() {
 		return
 	}
-	c.content = newDropdownList(c.ID() + "_content")
+	c.content = newComboDropdown(c.ID() + "_content")
 	c.content.SetRowHeight(c.RowHeight)
+	c.content.footerActivate = func() { c.fireFooterAction() }
+	c.content.setFooter(c.footerLabel)
 	// Option rows keep the list's uniform cell inset (cellPad == the vertical
 	// RowPadV, one Space multiple on all four sides) so the row's left margin
 	// matches its top/bottom and the gap between items — and the leading
