@@ -79,6 +79,32 @@ mutator implements it, `UpdateCell` by index otherwise (see "Writing back" in
 [files and the catalog](../../../glimmer-files-and-catalog.md#data-driven-containers)). Bulk edit skips a refused row and
 leaves it unchanged. Gantt bars keep their own path.
 
+## Row and field access
+
+A row carries access of its own, below the Tree's. `data.Row`
+has `Access core.Access` for the whole row and
+`FieldAccess map[string]core.Access` for single fields, keyed
+by the field name a column binds (`TreeColumn.Field`, the key
+of `Record`); `inputs.TreeNode` mirrors both, copied from the
+row by a source-mode Tree. A field's access is the most
+restrictive of the row's `Access` and its `FieldAccess` entry;
+a missing entry is write. `AccessHidden` on a whole row
+behaves as read.
+
+A cell edits only when the Tree's effective access, the row's
+access and the field's access are all write. Otherwise a text,
+choice or bool cell renders as it does for a column with no
+editor, and a dropdown cell as it does with
+`CellDropdown.Disabled`. A cell whose field access is hidden
+shows the lock icon (`theme.IconLock`) in the muted text colour
+and nothing else: no value, no editor, nothing copied for that
+cell. A row whose access is read has no delete affordance and
+cannot be dragged to reorder or reparent. Sorting, filtering
+and selecting are unaffected. A bulk change of a column is
+offered only when that cell is writable in every selected row,
+the same way a transitions column offers only the moves common
+to all of them.
+
 ## Grid copy and paste
 
 In `GridEdit` mode Ctrl+C copies the single cursor cell's value (the raw edit
