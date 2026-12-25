@@ -518,7 +518,7 @@ func shotToolbarActive() Shot {
 // a toolbar with the mode button.
 func shotSuggestions() Shot {
 	return Shot{
-		Name: "editor-suggestions", W: 1040, H: 420,
+		Name: "editor-suggestions", W: 760, H: 560,
 		Desc:   "Pending suggested edits in the text, with the Editing / Suggesting button in the toolbar",
 		Expect: "The toolbar starts with a menu button that says Suggesting. In the text \"upright and \" is struck through on a red wash, \"in the dark \" is underlined on a green wash, a bold word \"cold\" stands as a struck copy and an underlined bold one, and a new paragraph under the last item is underlined whole. In a grey copy of the picture the struck and the underlined runs still differ.",
 		Make: func() core.Widget {
