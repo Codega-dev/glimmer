@@ -1,0 +1,96 @@
+name: TinyGo
+
+# Weekly proof that the TinyGo wasm build of the showcase actually runs:
+# a build alone is no proof, because the shader fault the owner's Ebiten
+# fork fixes compiled well and then panicked on the first frame. This job
+# builds with TinyGo, serves the page in headless Chrome with software
+# WebGL, screenshots the first frames, and fails on a console panic or a
+# blank/flat canvas. It runs weekly and by hand, never on a push, and
+# needs no secret and no new setting.
+on:
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+jobs:
+  tinygo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      # Pinned by docs/kb/tinygo.md; the download below is checked against
+      # the SHA-256 written here before it is unpacked.
+      TINYGO_VERSION: "0.45.0"
+      TINYGO_SHA256: "a8557e525b8b125b02ca52b6ece5ec3bd9bda8e6d9a04321a3b3a9c5c82bc8a8"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: glimmer
+          lfs: false
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: glimmer/go.mod
+          cache-dependency-path: glimmer/go.sum
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Clone sibling modules
+        shell: bash
+        run: bash glimmer/.github/clone-siblings.sh glimmer
+
+      - name: Install TinyGo
+        shell: bash
+        run: |
+          set -euo pipefail
+          url="https://github.com/tinygo-org/tinygo/releases/download/v${TINYGO_VERSION}/tinygo${TINYGO_VERSION}.linux-amd64.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/tinygo.tar.gz" "$url"
+          echo "${TINYGO_SHA256}  $RUNNER_TEMP/tinygo.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/tinygo.tar.gz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/tinygo/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/tinygo/bin/tinygo" version
+
+      - name: Build the showcase with TinyGo
+        working-directory: glimmer
+        run: |
+          mkdir -p tinygo-showcase
+          tinygo build -target wasm -opt=z -no-debug -stack-size 1MB -o tinygo-showcase/showcase.wasm ./cmd/showcase
+
+      - name: Assemble the served page
+        working-directory: glimmer
+        run: |
+          set -euo pipefail
+          mkdir -p tinygo-showcase
+          cp .github/tinygo/index.html tinygo-showcase/index.html
+          cp "$(tinygo env TINYGOROOT)/targets/wasm_exec.js" tinygo-showcase/wasm_exec.js
+          ls -l tinygo-showcase
+          du -h tinygo-showcase/showcase.wasm | tee tinygo-showcase/wasm-size.txt
+
+      - name: Serve the page and screenshot the first frames
+        working-directory: glimmer
+        run: |
+          set -euo pipefail
+          node .github/tinygo/serve.mjs "$GITHUB_WORKSPACE/glimmer/tinygo-showcase" 8080 > tinygo-showcase/server.log 2>&1 &
+          server_pid=$!
+          trap 'kill $server_pid 2>/dev/null || true' EXIT
+          for i in $(seq 1 50); do
+            if curl -fsS http://127.0.0.1:8080/ > /dev/null; then break; fi
+            sleep 0.2
+          done
+          node .github/tinygo/run-headless.mjs http://127.0.0.1:8080/ tinygo-showcase/screenshot.png 20 2>&1 | tee tinygo-showcase/console.log
+          grep -qiE 'panic' tinygo-showcase/console.log && { echo "console log shows a panic"; exit 1; } || true
+
+      - name: Judge the screenshot
+        working-directory: glimmer
+        run: go run ./cmd/wasm-frame-check -png tinygo-showcase/screenshot.png
+
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tinygo-showcase
+          path: |
+            glimmer/tinygo-showcase/screenshot.png
+            glimmer/tinygo-showcase/console.log
+            glimmer/tinygo-showcase/wasm-size.txt
