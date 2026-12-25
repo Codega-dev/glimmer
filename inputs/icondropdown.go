@@ -200,14 +200,15 @@ func (d *IconDropdown) Layout(r render.Rect) {
 }
 
 // Draw paints the trigger, and at read access the faint OutlineVariant ring
-// around it, like a read-only text field.
+// around it, like a read-only text field. The ring takes the trigger's own
+// shape, as Button's focus ring does, so it follows the button's corners.
 func (d *IconDropdown) Draw(s canvas.Surface) {
 	d.BaseWidget.Draw(s)
 	if d.button == nil || core.EffectiveAccess(d) != core.AccessRead || !d.button.Enabled {
 		return
 	}
 	b := d.Bounds()
-	radius := theme.ShapeRadius(render.Soft, b.W, b.H)
+	radius := theme.ShapeRadius(d.button.Shape(), b.W, b.H)
 	render.DrawRoundedOutline(s, b, radius, 1, theme.Active().Tokens.OutlineVariant)
 }
 
