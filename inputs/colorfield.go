@@ -79,7 +79,6 @@ const colorFieldSwatchSize = 18
 // opens the colour dialog while the hex text stays editable. Add a Label /
 // HelperText for a labelled form field, and SetColor to seed a value.
 // At read access it behaves and paints as read-only (no hex editing and no picker).
-
 func NewColorField(id string) *ColorField {
 	f := &ColorField{
 		BaseWidget: core.NewBaseWidget(id),

@@ -8,7 +8,7 @@ import (
 	"github.com/ricochet2200/glimmer/undo"
 )
 
-// TextInput is the single-line editable text widget. At read access it behaves and paints as read-only (no typing, caret or selection editing). It is also the editing
+// TextInput is the single-line editable text widget. It is also the editing
 // engine that NumberInput (and any future input widget that wants a one-line
 // text field with the standard keyboard/mouse shortcuts) embeds — handling
 // selection, mouse drag, double-click, key repeat, clipboard, and word
@@ -463,7 +463,7 @@ func (t *TextInput) SetError(v bool) {
 	t.Repaint()
 }
 
-// readOnly reports whether the field is read-only for editing: either its
+// ReadOnlyEffective reports whether the field is read-only for editing: either its
 // own ReadOnly setter wrote true, or effective access (own or ancestor)
 // is AccessRead. The ReadOnly field itself keeps reporting only what the
 // setter wrote. AccessHidden is not read-only here — visibility handles it.
@@ -680,6 +680,9 @@ type PasteImageEvent struct {
 func (t *TextInput) SubscribePasteImage(fn func(*PasteImageEvent)) func() {
 	return t.pasteImagePub.Subscribe(fn)
 }
+
+// NewTextInput builds a single-line text field. At read access it behaves and
+// paints as read-only (no typing, caret or selection editing).
 func NewTextInput(id string) *TextInput {
 	w := &TextInput{
 		BaseWidget: core.NewBaseWidget(id),

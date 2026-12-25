@@ -114,20 +114,24 @@ type DateRangePicker struct {
 func NewDateRangePicker(id string) *DateRangePicker { return newDateRangePicker(id, Auto, 2) }
 
 // NewDateRangePickerStatic constructs a static range picker with the MUI
-// default of 2 calendars.
+// default of 2 calendars. At read access it behaves and paints as read-only
+// (no calendar or range edits).
 func NewDateRangePickerStatic(id string) *DateRangePicker { return NewDateRangePickerStaticN(id, 2) }
 
 // NewDateRangePickerStaticN builds with n side-by-side calendars (1, 2, or 3).
+// At read access it behaves and paints as read-only (no calendar or range edits).
 func NewDateRangePickerStaticN(id string, n int) *DateRangePicker {
 	return newDateRangePicker(id, Static, n)
 }
 
 // NewDateRangePickerDesktop constructs a Desktop range picker with two separate
-// input fields (MUI's MultiInputDateRangeField default).
+// input fields (MUI's MultiInputDateRangeField default). At read access it
+// behaves and paints as read-only (no field edits).
 func NewDateRangePickerDesktop(id string) *DateRangePicker { return newDateRangePicker(id, Desktop, 2) }
 
 // NewDateRangePickerMobile builds a mobile range picker with a single summary
-// field and a modal calendar dialog.
+// field and a modal calendar dialog. At read access it behaves and paints as
+// read-only (no field edit or dialog opening).
 func NewDateRangePickerMobile(id string) *DateRangePicker { return newDateRangePicker(id, Mobile, 1) }
 
 // WithMode rebuilds the picker in mode and returns it. Call it straight after
@@ -581,6 +585,14 @@ func (p *DateTimeRangePicker) Draw(s canvas.Surface) { p.row.Draw(s) }
 // Measure reports the face, body or chrome size by mode. In Desktop mode the
 // row's minimum is one field's minimum, so a tight grant stacks rather than
 // clipping the End field past the picker's edge.
+func (p *DateRangePicker) Measure(c render.Constraints) render.Size {
+	if p.StartField != nil && p.EndField != nil {
+		p.Hints.Min.W = rangePickerMinWidth(p.StartField, p.EndField)
+	}
+	sz := p.pickerShell.Measure(c)
+	return p.ClampToHints(sz, c)
+}
+
 // Layout closes the Toolbar popover when access becomes read, so an open
 // picker does not linger under a read ancestor.
 func (p *DateRangePicker) Layout(r render.Rect) {
@@ -596,12 +608,4 @@ func (p *DateRangePicker) Draw(dst canvas.Surface) {
 		p.closeToolbar()
 	}
 	p.pickerShell.Draw(dst)
-}
-
-func (p *DateRangePicker) Measure(c render.Constraints) render.Size {
-	if p.StartField != nil && p.EndField != nil {
-		p.Hints.Min.W = rangePickerMinWidth(p.StartField, p.EndField)
-	}
-	sz := p.pickerShell.Measure(c)
-	return p.ClampToHints(sz, c)
 }
