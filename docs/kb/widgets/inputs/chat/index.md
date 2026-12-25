@@ -275,6 +275,44 @@ at 50). `SetDropdowns` puts borderless pickers (Bare, small combos: text and
 a chevron) in the bar after the + button; each submission carries the live
 values in `ChatSubmission.Context`.
 
+## Model picker
+
+`SetModels([]ChatModel)` installs one model picker as the first control in
+`.composer.options`, before any `SetDropdowns` picker. A `ChatModel` carries
+an `ID` (what is sent), a `Label` (shown; empty shows the ID), a `Group`
+(heading the entry sits under; empty means no heading), `Efforts` (reasoning
+effort levels in display order, lowest first; empty means none) and
+`DefaultEffort`. The picker is a searchable (by label) borderless combo
+with no sorting: entries sit under their group headings in first-appearance
+order, list order kept inside a group. `SetModels` keeps the current choice
+when its model is still listed, otherwise the first model becomes the
+choice; empty hides the picker. `Models()` returns a copy of the list;
+`SetModelChoice(modelID, effort)` selects without publishing (unknown ids
+are ignored, bad efforts are re-resolved by the rule below); `ModelChoice()`
+returns the current pair, both empty when no models are set.
+`SubscribeModelChanged` fires after the person picks a model or an effort.
+
+Directly after the picker sits a small muted effort label showing the
+chosen effort, first letter upper case (`xhigh` reads `XHigh`), hidden when
+the chosen model has no effort levels. Open, the list pins a row at the
+bottom with one segmented group, one button per effort level of the model
+the keyboard cursor or the selection is on; picking an effort does not
+close the list, and the row is absent when that model has no levels.
+
+When the model changes, the effort is re-resolved: keep the current effort
+if the new model lists it, else the model's `DefaultEffort`, else its first
+level, else empty. Submissions carry the choice as `ChatContextModel`
+(`"model"`) and `ChatContextEffort` (`"effort"`) in `ChatSubmission.Context`;
+the effort key is left out when the effort is empty. A `SetDropdowns`
+dropdown whose ID is `model` or `effort` is refused (left out) while
+models are set, so the two never collide.
+
+When nothing is connected — no service bound and no `Send` subscriber —
+pressing Send keeps the typed text and staged attachments, records nothing
+for Up/Down recall, and shows one `ChatRoleSystem` row reading `No AI is
+connected.` (not repeated while it is already the last message). Local `/`
+actions still run as before.
+
 Staged attachments (`Attach`, or an image pasted into the input) show as
 removable chips inside the box above the input, in a wrapping row: left to
 right `Space(1)` apart, a new row `Space(1)` below when the row is full. A

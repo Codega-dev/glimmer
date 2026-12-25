@@ -133,6 +133,10 @@ func (c *Chat) SetModelChoice(modelID, effort string) {
 	c.syncModelPicker()
 }
 
+// ModelPicker returns the model picker's ComboBox, or nil when no models
+// are set. It is the first control in .composer.options.
+func (c *Chat) ModelPicker() *ComboBox { return c.modelCombo }
+
 // ModelChoice returns the current model id and effort; both empty when no
 // models are set.
 func (c *Chat) ModelChoice() (modelID, effort string) {

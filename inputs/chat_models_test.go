@@ -3,6 +3,7 @@ package inputs
 import (
 	"testing"
 
+	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/render"
 )
 
@@ -95,7 +96,11 @@ func TestChatModelEffortButtonKeepsListOpen(t *testing.T) {
 	if !ok {
 		t.Fatalf("footer child = %T, want *ButtonGroup", holder.Children()[0])
 	}
-	grp.Button(2).TriggerClick() // high
+	// Click the button the way the dispatcher does: mouse down, then the
+	// click dispatch — the handler Chat wired on the button fires.
+	btn := grp.Button(2)
+	btn.Base().OnMouseDown(&core.MouseEvent{Button: core.MouseButtonLeft, Pos: render.Point{X: btn.Bounds().X + 2, Y: btn.Bounds().Y + 2}})
+	btn.Base().OnClick(&core.MouseEvent{Button: core.MouseButtonLeft, Pos: render.Point{X: btn.Bounds().X + 2, Y: btn.Bounds().Y + 2}})
 	if !cb.Expanded() {
 		t.Fatal("effort pick closed the list")
 	}
