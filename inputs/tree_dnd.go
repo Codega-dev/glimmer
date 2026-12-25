@@ -253,6 +253,9 @@ func (tt *Tree) AcceptedTypes() []string {
 		return tt.dndDelegate.AcceptedTypes()
 	}
 	var types []string
+	if tt.accessRead() {
+		return types // a read-only tree accepts no row drops
+	}
 	if tt.RowReorder != RowReorderOff {
 		types = append(types, TreeRowPayloadType)
 	}
@@ -367,6 +370,9 @@ func (tt *Tree) DropGapRow() int { return tt.dropGapRow }
 // AcceptedRowTypes. ok is false only for an empty tree, where only a
 // tree-rows append is valid.
 func (tt *Tree) validRowDrop(payloadType string, payload any, row int, zone RowDropZone, ok bool) bool {
+	if tt.accessRead() {
+		return false
+	}
 	if payloadType == TreeRowPayloadType {
 		if tt.RowReorder == RowReorderOff {
 			return false
@@ -412,6 +418,9 @@ func (tt *Tree) OnDrop(ev *core.DropEvent) bool {
 		return tt.dndDelegate.OnDrop(ev)
 	}
 	defer tt.clearRowDrop()
+	if tt.accessRead() {
+		return false
+	}
 	row, zone, ok := tt.rowDropTargetAt(ev.Pos, tt.RowReorder)
 
 	if ev.PayloadType == TreeRowPayloadType {

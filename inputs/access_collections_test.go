@@ -81,9 +81,11 @@ func TestAccessRead_TreeCellsNoEdit(t *testing.T) {
 	if cell.Editable {
 		t.Fatal("text cell built editable at read access")
 	}
-	cell.BeginEdit()
+	if cell.OnDoubleClick != nil {
+		cell.OnDoubleClick(&core.MouseEvent{Button: core.MouseButtonLeft})
+	}
 	if cell.IsEditing() {
-		t.Fatal("BeginEdit entered edit mode at read access")
+		t.Fatal("double click entered edit mode at read access")
 	}
 	tt.OnKeyDown(&core.KeyEvent{Key: core.KeyF2})
 	tt.OnKeyDown(&core.KeyEvent{Key: core.KeyEnter})
@@ -128,9 +130,12 @@ func TestAccessRead_TreeCellsNoEdit(t *testing.T) {
 	if !cell.Editable {
 		t.Fatal("text cell not editable after returning to write")
 	}
-	cell.BeginEdit()
+	if cell.OnDoubleClick == nil {
+		t.Fatal("text cell has no double-click editor after returning to write")
+	}
+	cell.OnDoubleClick(&core.MouseEvent{Button: core.MouseButtonLeft})
 	if !cell.IsEditing() {
-		t.Fatal("BeginEdit did not enter edit mode after returning to write")
+		t.Fatal("double click did not enter edit mode after returning to write")
 	}
 	cell.CancelEdit()
 	if cb, ok := tt.cellFor(node, 1).(*ComboBox); !ok {
@@ -149,7 +154,6 @@ func TestAccessRead_TreeKeepsSortSelectAutofitExpand(t *testing.T) {
 	tt.Layout(render.Rect{X: 0, Y: 0, W: 500, H: 200})
 
 	// Sort on a header click.
-	tt.ResizableColumns = true
 	tt.Layout(render.Rect{X: 0, Y: 0, W: 500, H: 200})
 	widths := tt.columnWidths()
 	sr := tt.sortHitRect(0)
@@ -179,7 +183,6 @@ func TestAccessRead_TreeKeepsSortSelectAutofitExpand(t *testing.T) {
 	// Expand on row double click.
 	tt2 := NewTree("acc2")
 	tt2.SetColumns([]TreeColumn{{Title: "Name", Sortable: true}})
-	tt2.ResizableColumns = true
 	accessParent(t, tt2)
 	root := &TreeNode{Expanded: true, Label: "root"}
 	child := &TreeNode{Label: "kid"}
@@ -244,10 +247,17 @@ func TestAccessRead_GridEdit(t *testing.T) {
 	if c := tt.cursorCell(); c != nil && c.IsEditing() {
 		t.Fatal("grid edit entered at read access")
 	}
-	tt.gridHandleTextInput('X')
+	tt.OnTextInput('X')
 	if c := tt.cursorCell(); c != nil && c.IsEditing() {
 		t.Fatal("typing started grid edit at read access")
 	}
+	// Navigation keeps working at read.
+	ke := &core.KeyEvent{Key: core.KeyArrowRight}
+	tt.OnKeyDown(ke)
+	if tt.cursorCol != 1 || !ke.Handled {
+		t.Fatalf("grid cursor did not move at read: col=%d handled=%v", tt.cursorCol, ke.Handled)
+	}
+	tt.SetCellCursor(0, 0)
 	tt.OnKeyDown(&core.KeyEvent{Key: core.KeyDelete})
 	if got := cellTextFor(tt.visible[0], 0); got != "a" {
 		t.Fatalf("Delete cleared cell at read: %q", got)
@@ -483,3 +493,108 @@ func TestAccessRead_TreeSetReadOnlyUnchanged(t *testing.T) {
 
 var _ = time.Now
 var _ data.Key
+
+func TestAccessRead_TreeResizeFilterAndDrops(t *testing.T) {
+	tt, _ := accessEditTree()
+	other, _ := accessEditTree()
+	p := accessParent(t, tt)
+	r := render.Rect{X: 0, Y: 0, W: 500, H: 200}
+	tt.Layout(r)
+
+	// A default column (Resizable, tree-wide switch off) still resizes at read.
+	if tt.ResizableColumns || !tt.columnResizable(0) {
+		t.Fatalf("column 0 not resizable at read: ResizableColumns=%v", tt.ResizableColumns)
+	}
+
+	// A filtered column's funnel opens the filter popup at read.
+	tt.ShowFilter = true
+	tt.SetColumnFilter(0, ColumnFilter{Op: FilterContains, Value: "a"})
+	tt.Layout(r)
+	fr := tt.columnFilterRect(0)
+	if fr.W == 0 {
+		t.Fatal("no funnel rect for the filtered column")
+	}
+	tt.OnMouseDown(&core.MouseEvent{Button: core.MouseButtonLeft, Pos: render.Point{X: fr.X + fr.W/2, Y: fr.Y + fr.H/2}})
+	if tt.filterPopup == nil {
+		t.Fatal("filter popup did not open at read")
+	}
+	tt.closeFilterPopup()
+
+	// Row drops are refused at read, whatever the payload was at drag start.
+	if len(tt.AcceptedTypes()) != 0 {
+		t.Fatalf("AcceptedTypes at read = %v, want none", tt.AcceptedTypes())
+	}
+	tt.RowReorder = RowReorderFlat
+	before := len(tt.root.Children)
+	drag := TreeRowDrag{Source: other, Nodes: []*TreeNode{other.root.Children[0]}}
+	if tt.OnDrop(&core.DropEvent{Pos: render.Point{X: 10, Y: tt.bodyTop() + 5}, PayloadType: TreeRowPayloadType, Payload: drag}) {
+		t.Fatal("OnDrop accepted a row drop at read")
+	}
+	if len(tt.root.Children) != before || len(other.root.Children) != 2 {
+		t.Fatal("row drop moved rows at read")
+	}
+	p.SetAccess(core.AccessWrite)
+	tt.Layout(r)
+	if len(tt.AcceptedTypes()) == 0 {
+		t.Fatal("tree accepts no row drops after returning to write")
+	}
+}
+
+func TestAccessRead_ConditionStaleSegmentInput(t *testing.T) {
+	installCardTheme(t)
+	c := NewCondition("cond2", condTestSchema(), predicate.Node{Op: predicate.OpEq, Ref: "title", Val: "a"})
+	p := NewContainer("cp2")
+	p.AddChild(c)
+	c.Layout(render.Rect{W: 300, H: 60})
+	changed := 0
+	c.SubscribeChanged(func(ConditionChangeEvent) { changed++ })
+	var ed *TextInput
+	for _, ch := range c.shell.Children() {
+		if ti, ok := ch.(*TextInput); ok {
+			ed = ti
+		}
+	}
+	if ed == nil {
+		t.Fatal("no text value editor at write")
+	}
+	// The parent flips to read before the Condition re-lays out: the segment
+	// is still mounted, and its input must not touch the node.
+	p.SetAccess(core.AccessRead)
+	ed.SetText("zzz")
+	if c.Node().Val != "a" || changed != 0 {
+		t.Fatalf("stale segment edited the node at read: val=%v changed=%d", c.Node().Val, changed)
+	}
+}
+
+func TestAccessRead_PropertyGridCheckboxClick(t *testing.T) {
+	g := NewPropertyGrid("pgc")
+	g.SetSource(NewPropertySliceSource(
+		PropertyRow{Key: "f:Flag", Field: catalog.FieldSpec{Name: "Flag", Type: catalog.FieldBool}, Value: true},
+	))
+	p := accessParent(t, g)
+	r := render.Rect{W: 400, H: 300}
+	g.Layout(r)
+	edited := 0
+	g.SubscribeEdited(func(PropertyEdited) { edited++ })
+	cbx, ok := gridWidget(g, "pgc-f:Flag-val").(*Checkbox)
+	if !ok {
+		t.Fatalf("flag cell = %T", gridWidget(g, "pgc-f:Flag-val"))
+	}
+	b := cbx.Bounds()
+	click := render.Point{X: b.X + 2, Y: b.Y + b.H/2}
+	cbx.OnMouseDown(&core.MouseEvent{Button: core.MouseButtonLeft, Pos: click})
+	if edited != 0 {
+		t.Fatalf("checkbox click edited the grid at read: %d", edited)
+	}
+	p.SetAccess(core.AccessWrite)
+	g.Layout(r)
+	cbx, _ = gridWidget(g, "pgc-f:Flag-val").(*Checkbox)
+	if cbx == nil || !cbx.Enabled {
+		t.Fatal("checkbox not enabled after returning to write")
+	}
+	b = cbx.Bounds()
+	cbx.OnMouseDown(&core.MouseEvent{Button: core.MouseButtonLeft, Pos: render.Point{X: b.X + 2, Y: b.Y + b.H/2}})
+	if edited != 1 {
+		t.Fatalf("checkbox click did not edit the grid after returning to write: %d", edited)
+	}
+}

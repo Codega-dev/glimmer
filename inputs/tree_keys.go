@@ -20,6 +20,9 @@ func (tt *Tree) handleKey(ev *core.KeyEvent) {
 		// Navigation, selection, expand and activation keep working; editing,
 		// reorder, delete, bulk-edit, grid-edit and paste do not.
 		if tt.GridEdit {
+			if tt.gridHandleKey(ev) {
+				ev.Handled = true
+			}
 			return
 		}
 		if idx := tt.firstSelected(); idx >= 0 && ev.Modifiers.Has(core.ModAlt) {

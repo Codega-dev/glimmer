@@ -877,6 +877,9 @@ func (c *Condition) fieldSegment(invalid bool) core.Widget {
 				if c.syncing {
 					return
 				}
+				if c.accessRead() {
+					return // read access: input never touches the node
+				}
 				wasUnpicked := strings.TrimSpace(c.node.Ref) == ""
 				c.node.Ref = s
 				if wasUnpicked != (strings.TrimSpace(s) == "") {
@@ -1301,6 +1304,9 @@ func (c *Condition) comboValue(f predicate.Field, variant ComboVariant, invalid 
 	c.valueErr = markError(&cb.Trigger().TextColor, theme.ColorValue{}, cb.Repaint)
 	c.valueErr(invalid)
 	cb.SubscribeChanged(func(ev ComboChangeEvent) {
+		if c.accessRead() {
+			return // read access: input never touches the node
+		}
 		if i, ok := parseAsValueSentinel(ev.Value); ok && i >= 0 && i < len(asVals) {
 			c.node.Val = predicate.RefValue(asVals[i].Ref)
 		} else if i, ok := parseValueRefSentinel(ev.Value); ok && i >= 0 && i < len(refs) {
@@ -1399,6 +1405,9 @@ func (c *Condition) setValue(f predicate.Field, kind predicate.Kind, invalid boo
 	c.valueErr = markError(&cb.Trigger().TextColor, theme.ColorValue{}, cb.Repaint)
 	c.valueErr(invalid)
 	cb.SubscribeMultiChanged(func(vs []string) {
+		if c.accessRead() {
+			return // read access: input never touches the node
+		}
 		placeholder(len(vs))
 		if len(vs) == 0 {
 			c.node.Val = nil
@@ -1426,6 +1435,9 @@ func (c *Condition) numberValue(invalid bool) core.Widget {
 	c.valueErr = markError(&ed.TextColor, theme.ColorValue{}, ed.Repaint)
 	c.valueErr(invalid)
 	ed.SubscribeChanged(func(s string) {
+		if c.accessRead() {
+			return // read access: input never touches the node
+		}
 		if s = strings.TrimSpace(s); s == "" {
 			c.node.Val = nil
 		} else {
@@ -1439,6 +1451,9 @@ func (c *Condition) numberValue(invalid bool) core.Widget {
 func (c *Condition) dateValue(invalid bool) core.Widget {
 	iso := strings.TrimSpace(conditionStr(c.node.Val))
 	commit := func(s string) {
+		if c.accessRead() {
+			return // read access: input never touches the node
+		}
 		if s == "" {
 			c.node.Val = nil
 		} else {
@@ -1467,6 +1482,9 @@ func (c *Condition) textValue(invalid bool) core.Widget {
 	c.valueErr = markError(&ed.TextColor, theme.ColorValue{}, ed.Repaint)
 	c.valueErr(invalid)
 	ed.SubscribeChanged(func(s string) {
+		if c.accessRead() {
+			return // read access: input never touches the node
+		}
 		c.node.Val = s
 		c.valueEdited()
 	})
