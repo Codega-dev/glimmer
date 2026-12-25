@@ -225,6 +225,15 @@ const (
 
 // NewCondition builds a condition over init, edited against schema (nil
 // accepts any ref). An init with no Op starts as "is".
+// accessRead reports whether the Condition's effective access is
+// AccessRead. Read live on every build and input path, so a parent
+// returning to write restores editing with no registry to clear.
+func (c *Condition) accessRead() bool {
+	return core.EffectiveAccess(c) == core.AccessRead
+}
+
+// NewCondition builds a condition. At AccessRead it still shows the
+// sentence, but no segment opens an editor.
 func NewCondition(id string, schema predicate.Schema, init predicate.Node) *Condition {
 	c := &Condition{
 		BaseWidget: core.NewBaseWidget(id),
@@ -326,6 +335,9 @@ func (c *Condition) SetValueSources(srcs []ValueSource) {
 // the new control, and the stored leaf is unchanged. Reports whether anything
 // was rebuilt. Hosts call it after the source's Poll names changed refs.
 func (c *Condition) SyncOptions() bool {
+	if c.accessRead() {
+		return false
+	}
 	if c.optSrc == nil {
 		return false
 	}
@@ -431,6 +443,9 @@ func equalPredicateOptions(a, b []predicate.Option) bool {
 // commit button pressed with typed text reads what the user sees. Called
 // by composing hosts before reading Node.
 func (c *Condition) CommitPendingText() {
+	if c.accessRead() {
+		return
+	}
 	var walk func(w core.Widget)
 	walk = func(w core.Widget) {
 		if cb, ok := w.(*ComboBox); ok {
@@ -515,6 +530,9 @@ func (c *Condition) Complete() bool {
 }
 
 func (c *Condition) fire() {
+	if c.accessRead() {
+		return
+	}
 	c.changed.Publish(ConditionChangeEvent{Value: c.Value(), Node: c.Node(), Complete: c.Complete()})
 }
 
@@ -556,6 +574,10 @@ func (c *Condition) kind() predicate.Kind {
 // rebuild regenerates the segments from the model. Structural edits (field,
 // operator) call it; value edits do not, so focus survives typing.
 func (c *Condition) rebuild() {
+	if c.accessRead() {
+		c.rebuildReadOnly()
+		return
+	}
 	// Terminal for every rebuilt segment, except the cached free-form field
 	// which is re-attached below and must stay mounted.
 	for _, ch := range append([]core.Widget(nil), c.shell.Children()...) {
@@ -583,6 +605,103 @@ func (c *Condition) rebuild() {
 	c.shell.Dashed = unpicked
 	c.builtOptions = c.currentOptions()
 	c.applyProblem(problem)
+}
+
+// rebuildReadOnly builds the sentence as static text: no editor opens, no
+// value changes. The caption and shell styling still follow Problem.
+func (c *Condition) rebuildReadOnly() {
+	for _, ch := range append([]core.Widget(nil), c.shell.Children()...) {
+		if c.freeField != nil && ch == core.Widget(c.freeField) {
+			c.shell.DetachChild(ch)
+		} else {
+			c.shell.RemoveChild(ch)
+		}
+	}
+	c.valueErr = nil
+	problem := c.Problem()
+	unpicked := strings.TrimSpace(c.node.Ref) == ""
+	if !c.soleField() {
+		c.shell.AddChild(c.readOnlyFieldSegment(problem == ConditionUnknownField))
+	}
+	if !unpicked {
+		if seg := c.readOnlyOpSegment(problem == ConditionBadOperator); seg != nil {
+			c.shell.AddChild(seg)
+		}
+		if seg := c.readOnlyValueSegment(problem == ConditionBadValue || problem == ConditionNotAnOption); seg != nil {
+			c.shell.AddChild(seg)
+		}
+	}
+	c.shell.Dashed = unpicked
+	c.builtOptions = c.currentOptions()
+	c.applyProblem(problem)
+}
+
+func (c *Condition) readOnlyText(id string, text string) *Label {
+	lbl := NewLabel(id, text)
+	lbl.SetSelectable(true)
+	return lbl
+}
+
+func (c *Condition) readOnlyFieldSegment(invalid bool) core.Widget {
+	if c.schema == nil {
+		return c.readOnlyText(c.nextID("field"), c.node.Ref)
+	}
+	if c.node.Ref == "" {
+		return c.readOnlyText(c.nextID("field"), conditionPlaceholderField)
+	}
+	lbl := c.readOnlyText(c.nextID("field"), fieldLabelForRef(c.schema, c.node.Ref))
+	if invalid {
+		lbl.TextColor = theme.TokenColor(theme.ColorError)
+	}
+	return lbl
+}
+
+func (c *Condition) readOnlyOpSegment(invalid bool) core.Widget {
+	kind := c.kind()
+	choices := conditionOpChoices(kind)
+	for _, ch := range choices {
+		if ch.op == c.node.Op {
+			lbl := c.readOnlyText(c.nextID("op"), ch.label)
+			if invalid {
+				lbl.TextColor = theme.TokenColor(theme.ColorError)
+			}
+			return lbl
+		}
+	}
+	if len(choices) == 1 && !invalid {
+		return nil
+	}
+	lbl := c.readOnlyText(c.nextID("op"), predicate.OpLabel(c.node.Op))
+	if invalid {
+		lbl.TextColor = theme.TokenColor(theme.ColorError)
+	}
+	return lbl
+}
+
+func (c *Condition) readOnlyValueSegment(invalid bool) core.Widget {
+	kind := c.kind()
+	if conditionArity(kind, c.node.Op) == arityNone {
+		return nil
+	}
+	text := conditionStr(c.node.Val)
+	if len(conditionVals(c.node.Val)) > 1 {
+		text = strings.Join(conditionVals(c.node.Val), ", ")
+	}
+	if text == "" {
+		text = conditionPlaceholderValue
+	}
+	lbl := c.readOnlyText(c.nextID("value"), text)
+	if invalid {
+		lbl.TextColor = theme.TokenColor(theme.ColorError)
+	}
+	return lbl
+}
+
+func fieldLabelForRef(schema predicate.Schema, ref string) string {
+	if f, ok := schema.Field(ref); ok {
+		return fieldLabel(f)
+	}
+	return ref
 }
 
 // applyProblem pushes the style fields into the shell and paints its outline
@@ -674,6 +793,9 @@ func (c *Condition) effDividerColor() theme.ColorValue {
 // valueEdited re-checks the model after an in-place value edit: no rebuild,
 // just the error state of the value segment, outline and caption.
 func (c *Condition) valueEdited() {
+	if c.accessRead() {
+		return
+	}
 	problem := c.Problem()
 	if c.valueErr != nil {
 		c.valueErr(problem == ConditionBadValue || problem == ConditionNotAnOption)
@@ -796,6 +918,9 @@ func fieldLabel(f predicate.Field) string {
 // pickField moves the leaf to ref, carrying the operator and value across
 // when the new field's kind still accepts them.
 func (c *Condition) pickField(ref string) {
+	if c.accessRead() {
+		return
+	}
 	c.node.Ref = ref
 	kind := c.kind()
 	if !conditionOpOffered(kind, c.node.Op) {
@@ -910,6 +1035,9 @@ func (c *Condition) opSegment(invalid bool) core.Widget {
 
 // pickOp switches the operator, carrying the value across arities.
 func (c *Condition) pickOp(ch conditionOpChoice) {
+	if c.accessRead() {
+		return
+	}
 	kind := c.kind()
 	from, to := conditionArity(kind, c.node.Op), conditionArity(kind, ch.op)
 	c.node.Op = ch.op

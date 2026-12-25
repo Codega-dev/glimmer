@@ -248,11 +248,19 @@ func (g *PropertyGrid) applyDensity() {
 	g.gridTree.SetDense(g.density == PropertyGridCompact)
 }
 
+// accessRead reports whether the grid's effective access is AccessRead.
+func (g *PropertyGrid) accessRead() bool {
+	return core.EffectiveAccess(g) == core.AccessRead
+}
+
 // cellFor builds the widget for one row and column from the row's record.
 func (g *PropertyGrid) cellFor(node *TreeNode, col int) core.Widget {
 	row, ok := node.Record[propertyRowKey].(PropertyRow)
 	if !ok {
 		return nil // a placeholder for a page still in flight
+	}
+	if g.accessRead() {
+		row.ReadOnly = true
 	}
 	if g.toggleTitle != "" {
 		col-- // the toggle column is -1, so name and value keep fixed indexes
@@ -277,8 +285,11 @@ func (g *PropertyGrid) toggleCell(id string, row PropertyRow) core.Widget {
 	}
 	box := NewCheckbox(id, []string{""})
 	box.SetChecked(row.Toggle == ToggleOn)
-	box.Enabled = !row.ToggleLocked
+	box.Enabled = !row.ToggleLocked && !g.accessRead()
 	box.SubscribeChanged(func([]int) {
+		if g.accessRead() {
+			return
+		}
 		g.toggled.Publish(PropertyToggled{Key: row.Key, On: box.Checked()})
 	})
 	return box
@@ -310,7 +321,11 @@ func (g *PropertyGrid) rowValueCell(id string, row PropertyRow) core.Widget {
 	case PropertyCommand:
 		button := NewButton(id, row.Note)
 		button.SetSize(theme.ButtonSizeSmall)
+		button.SetEnabled(!g.accessRead())
 		button.SubscribeClicked(func() {
+			if g.accessRead() {
+				return
+			}
 			g.activated.Publish(PropertyActivated{Key: row.Key, Anchor: button})
 		})
 		return button
@@ -330,7 +345,11 @@ func (g *PropertyGrid) actionsCell(id string, row PropertyRow) core.Widget {
 		catalog.ApplyVariant(button, "Button", "Icon")
 		button.SetIconName(a.Icon)
 		button.SetTooltip(a.Tooltip)
+		button.SetEnabled(!g.accessRead())
 		button.SubscribeClicked(func() {
+			if g.accessRead() {
+				return
+			}
 			g.action.Publish(PropertyActionEvent{Key: row.Key, Action: a.Name, Anchor: button})
 		})
 		box.AddChild(button)

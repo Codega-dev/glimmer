@@ -193,6 +193,9 @@ func (kb *Kanban) wipBlocked(key, newLane data.Key) bool {
 // through the move source when registered (fire-and-reconcile — no local
 // permute, a done(false) publishes one MoveFailed), directly otherwise.
 func (kb *Kanban) requestMove(card data.Key, target KanbanMoveTarget, index int) {
+	if kb.accessRead() {
+		return
+	}
 	lane, ok := kb.laneOf(target.Value)
 	if !ok || kb.wipBlocked(card, lane) {
 		kb.Repaint()
@@ -222,7 +225,7 @@ func (kb *Kanban) requestMove(card data.Key, target KanbanMoveTarget, index int)
 // of these, a target whose value no lane collects — and a target in a lane
 // at its WIP limit that the card is not already in — is dropped.
 func (kb *Kanban) targetsFor(card data.Key) ([]KanbanMoveTarget, bool) {
-	if !kb.Movable {
+	if !kb.Movable || kb.accessRead() {
 		return nil, false
 	}
 	if guide, ok := kb.moveSource.(KanbanMoveGuide); ok {
@@ -496,8 +499,13 @@ func (kb *Kanban) relayoutDrag() {
 // drag; anywhere else, or while the board is not movable, cancels. The
 // payload carries a picture of the pressed tile, drawn fresh — not a
 // cached image of the whole board — so the cursor carries the card.
+// accessRead reports whether the board's effective access is AccessRead.
+func (kb *Kanban) accessRead() bool {
+	return core.EffectiveAccess(kb) == core.AccessRead
+}
+
 func (kb *Kanban) StartDrag(at render.Point) *dnd.Payload {
-	if !kb.Movable {
+	if !kb.Movable || kb.accessRead() {
 		return nil
 	}
 	key, ok := kb.cardAt(at)
@@ -654,6 +662,9 @@ func (kb *Kanban) OnDragLeave(*core.DragEvent) { kb.setHoveredZone(nil) }
 // and routes through requestMove (source-persisted, or a local permute
 // with no move source). With no resolved target it declines.
 func (kb *Kanban) OnDrop(ev *core.DropEvent) bool {
+	if kb.accessRead() {
+		return false
+	}
 	if ev.PayloadType != KanbanCardPayloadType {
 		return false
 	}

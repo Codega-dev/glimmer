@@ -243,9 +243,13 @@ type Kanban struct {
 	// Movable gates card drags: false makes StartDrag refuse and no drop
 	// target accept a card. True from NewKanban; set via SetMovable.
 	// Catalog Feature "Cards can be moved".
-	Movable  bool
-	selected data.Key
-	selPub   core.Publisher[data.Key]
+	Movable bool
+	// movableSet records whether SetMovable was called, so Layout's
+	// read-access handling only restores a host-chosen Movable value.
+	movableSet   bool
+	movableValue bool
+	selected     data.Key
+	selPub       core.Publisher[data.Key]
 	// clickPub fires a card key on every click on its tile, after the click
 	// selected it. Subscribe via SubscribeCardClicked.
 	clickPub core.Publisher[data.Key]
@@ -360,7 +364,8 @@ type Kanban struct {
 // kanbanDefaultLaneLimit is a new board's LaneLimit.
 const kanbanDefaultLaneLimit = 20
 
-// NewKanban builds an empty board.
+// NewKanban builds an empty board. At AccessRead no card can be
+// dragged; the Movable setter keeps working either way.
 func NewKanban(id string) *Kanban {
 	kb := &Kanban{
 		BaseWidget: core.NewBaseWidget(id),
@@ -567,6 +572,11 @@ func (kb *Kanban) SetMoveSource(s KanbanMoveSource) {
 // SetMovable gates card drags: false makes StartDrag return nil and no drop
 // target accept a card; true restores the board's drag behaviour.
 func (kb *Kanban) SetMovable(m bool) {
+	kb.movableSet, kb.movableValue = true, m
+	if kb.accessRead() {
+		kb.Movable = false
+		return
+	}
 	if kb.Movable == m {
 		return
 	}
