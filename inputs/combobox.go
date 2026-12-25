@@ -135,6 +135,16 @@ type ComboBox struct {
 	// touches the value or trigger text.
 	footerLabel  string
 	footerAction core.Publisher[struct{}]
+	// footerContent is the optional widget pinned above the footer action
+	// row, below the scrolling options (see SetFooterContent). It is not an
+	// option and never touches the value; clicks inside it do not close the
+	// list.
+	footerContent core.Widget
+	// onCursorMoved, when set, runs after the dropdown's keyboard cursor
+	// moves or the filter rebuilds the list (combobox_body.go's pinned
+	// footer content follows the cursor). No exported callback field: set
+	// only by the Chat's model picker.
+	onCursorMoved func()
 	// quietDismiss marks a programmatic collapse (housekeeping, Escape
 	// after revert, commit paths) so the popover's OnDismiss hook skips
 	// settling: only a real user dismissal adopts or reverts trigger
@@ -476,6 +486,9 @@ func (c *ComboBox) SetExpanded(v bool) {
 		return
 	}
 	if v {
+		if c.filtering {
+			c.browsing = true // a programmatic open browses the whole list
+		}
 		c.open()
 	} else {
 		c.collapse()
@@ -698,6 +711,7 @@ func (c *ComboBox) open() {
 	c.content.SetRowHeight(c.RowHeight)
 	c.content.footerActivate = func() { c.fireFooterAction() }
 	c.content.setFooter(c.footerLabel)
+	c.content.setFooterContent(c.footerContent)
 	// Option rows keep the list's uniform cell inset (cellPad == the vertical
 	// RowPadV, one Space multiple on all four sides) so the row's left margin
 	// matches its top/bottom and the gap between items — and the leading
@@ -730,5 +744,6 @@ func (c *ComboBox) open() {
 		c.content.scrollToRow(row)
 	}
 	c.syncTriggerFocus()
+	c.notifyCursorMoved()
 	c.Repaint()
 }

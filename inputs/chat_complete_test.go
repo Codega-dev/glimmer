@@ -98,6 +98,7 @@ func TestChat_SendClosesCompletion(t *testing.T) {
 	installChatTheme(t)
 	installPopupLayer(t)
 	c := NewChat("chat")
+	c.SubscribeSend(func(ChatSubmission) {})
 	c.SetCompletionItems([]CompletionItem{{Name: "help", Usage: "/help"}})
 	c.input.SetText("/")
 

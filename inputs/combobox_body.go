@@ -21,6 +21,7 @@ type comboDropdown struct {
 	*dropdownList
 	footer         *Tree
 	footerActivate func()
+	footerContent  core.Widget
 }
 
 // footerRowKey is the single row key of the pinned footer action list.
@@ -83,6 +84,35 @@ func (d *comboDropdown) setFooter(label string) {
 	d.RepaintSelf()
 }
 
+// setFooterContent mounts (or replaces, or removes) the pinned footer
+// content widget above the footer action row. It is a plain child of the
+// body, so the dispatcher's hit test routes clicks into it without
+// closing the list.
+func (d *comboDropdown) setFooterContent(w core.Widget) {
+	if d.footerContent != nil {
+		d.RemoveChild(d.footerContent)
+		d.footerContent = nil
+	}
+	if w != nil {
+		d.AddChild(w)
+		d.footerContent = w
+	}
+	d.RepaintSelf()
+}
+
+// footerContentHeight is the pinned footer content's natural height plus a
+// 1px divider above it, or 0 when none is set.
+func (d *comboDropdown) footerContentHeight() int {
+	if d.footerContent == nil {
+		return 0
+	}
+	h := d.footerContent.Measure(render.Constraints{MaxW: d.Bounds().W, MaxH: 1 << 30}).H
+	if h <= 0 {
+		h = d.rowHeight()
+	}
+	return h + 1
+}
+
 // footerHeight is the pinned footer's height including the 1px divider above
 // it, or 0 when no footer action is set.
 func (d *comboDropdown) footerHeight() int {
@@ -92,10 +122,16 @@ func (d *comboDropdown) footerHeight() int {
 	return d.rowHeight() + 1
 }
 
+// pinnedHeight is the total height of the pinned bands at the bottom: the
+// footer content band (above) plus the footer action row (below).
+func (d *comboDropdown) pinnedHeight() int {
+	return d.footerContentHeight() + d.footerHeight()
+}
+
 // listViewportHeight is the height left for the scrolling option list once
-// the pinned footer has its band at the bottom.
+// the pinned bands have their bands at the bottom.
 func (d *comboDropdown) listViewportHeight() int {
-	h := d.Bounds().H - d.footerHeight()
+	h := d.Bounds().H - d.pinnedHeight()
 	if h < 0 {
 		return 0
 	}
@@ -150,12 +186,18 @@ func (d *comboDropdown) SetRowHeight(h int) {
 	}
 }
 
-// naturalWidth is the paper width at which every visible row — option rows
-// and the pinned footer action — renders without clipping.
+// naturalWidth is the paper width at which every visible row — option rows,
+// the pinned footer action and the pinned footer content — renders without
+// clipping.
 func (d *comboDropdown) naturalWidth() int {
 	w := d.dropdownList.naturalWidth()
 	if d.footer != nil {
 		if fw := 2*d.footer.cellPad() + d.footer.measureColumnCellWidth(0); fw > w {
+			w = fw
+		}
+	}
+	if d.footerContent != nil {
+		if fw := d.footerContent.Measure(render.Constraints{MaxW: 1 << 30, MaxH: 1 << 30}).W; fw > w {
 			w = fw
 		}
 	}
@@ -232,11 +274,11 @@ func (d *comboDropdown) scrollToRow(row int) {
 }
 
 // Measure reports the natural body size: the scrolling list plus the pinned
-// footer band, if any.
+// bands, if any.
 func (d *comboDropdown) Measure(render.Constraints) render.Size {
 	h := d.contentHeight()
-	if d.footer != nil {
-		h += d.footerHeight()
+	if d.footer != nil || d.footerContent != nil {
+		h += d.pinnedHeight()
 	}
 	return render.Size{H: h}
 }
@@ -249,7 +291,7 @@ func (d *comboDropdown) Layout(r render.Rect) {
 		d.scrollY = m
 	}
 	d.list.ScrollY = d.scrollY
-	listH := r.H - d.footerHeight()
+	listH := r.H - d.pinnedHeight()
 	if listH < 0 {
 		listH = 0
 	}
@@ -258,8 +300,14 @@ func (d *comboDropdown) Layout(r render.Rect) {
 		body.W -= theme.Active().Tokens.ScrollbarGutter(dropdownScrollbarW())
 	}
 	d.list.Layout(body)
+	y := r.Y + listH
+	if d.footerContent != nil {
+		ch := d.footerContentHeight() - 1
+		d.footerContent.Layout(render.Rect{X: r.X, Y: y + 1, W: r.W, H: ch})
+		y += d.footerContentHeight()
+	}
 	if d.footer != nil {
-		d.footer.Layout(render.Rect{X: r.X, Y: r.Y + listH + 1, W: r.W, H: d.rowHeight()})
+		d.footer.Layout(render.Rect{X: r.X, Y: y + 1, W: r.W, H: d.rowHeight()})
 	}
 }
 
@@ -272,31 +320,39 @@ func (d *comboDropdown) Draw(s canvas.Surface) {
 		d.scrollY = m
 	}
 	d.list.ScrollY = d.scrollY
-	listH := b.H - d.footerHeight()
+	listH := b.H - d.pinnedHeight()
 	if listH < 0 {
 		listH = 0
 	}
 	// Clip the List's rows to the scrolling body so scrolled-out rows can't
-	// bleed past the paper or under the pinned footer.
+	// bleed past the paper or under the pinned bands.
 	if listH > 0 {
 		clip := image.Rect(b.X, b.Y, b.X+b.W, b.Y+listH)
 		d.list.Draw(s.SubSurface(clip))
 	}
 	// Scrollbar, when the content overflows. Reconstruct the enclosing paper
 	// (body ± paddingY) so the shared helper places the track over the list
-	// viewport, not over the pinned footer.
+	// viewport, not over the pinned bands.
 	contentH := d.contentHeight()
 	if contentH > listH {
 		paper := render.Rect{X: b.X, Y: b.Y - DropdownPaperPadY(), W: b.W, H: b.H + 2*DropdownPaperPadY()}
 		DrawDropdownScrollbar(s, paper, d.scrollY, contentH, listH)
 	}
-	if d.footer != nil {
-		divY := b.Y + listH
-		tok := theme.Active().Tokens
+	tok := theme.Active().Tokens
+	divider := func(divY int) {
 		if tok.OutlineVariant.A > 0 {
 			pad := d.list.cellPad()
 			s.FillRect(image.Rect(b.X+pad, divY, b.X+b.W-pad, divY+1), tok.OutlineVariant)
 		}
+	}
+	y := b.Y + listH
+	if d.footerContent != nil {
+		divider(y)
+		d.footerContent.Draw(s)
+		y += d.footerContentHeight()
+	}
+	if d.footer != nil {
+		divider(y)
 		d.footer.Draw(s)
 	}
 	if d.rowTooltips {

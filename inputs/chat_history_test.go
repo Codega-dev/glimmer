@@ -16,6 +16,7 @@ func pressArrow(in *TextInput, key core.Key, mods core.Modifiers) {
 func TestChat_SentRecallUpDown(t *testing.T) {
 	installChatTheme(t)
 	c := NewChat("chat")
+	c.SubscribeSend(func(ChatSubmission) {})
 
 	sendText(t, c, "first")
 	sendText(t, c, "second")
@@ -86,6 +87,7 @@ func TestChat_RecallEditExitsNavigation(t *testing.T) {
 func TestChat_RecallIgnoresModifiers(t *testing.T) {
 	installChatTheme(t)
 	c := NewChat("chat")
+	c.SubscribeSend(func(ChatSubmission) {})
 	sendText(t, c, "sent earlier")
 
 	in := c.input
@@ -99,6 +101,7 @@ func TestChat_RecallIgnoresModifiers(t *testing.T) {
 func TestChat_RecallCap(t *testing.T) {
 	installChatTheme(t)
 	c := NewChat("chat")
+	c.SubscribeSend(func(ChatSubmission) {})
 	for i := 0; i < sentHistoryCap+10; i++ {
 		sendText(t, c, fmt.Sprintf("msg %d", i))
 	}
