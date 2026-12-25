@@ -28,10 +28,12 @@ func (tt *Tree) syncAccess() bool {
 	}
 	prev := tt.lastAccess
 	tt.lastAccess = eff
-	tt.invalidateCellCache()
 	if eff == core.AccessRead {
+		// Cancel open editors before invalidating the cache: the
+		// editing Label is dropped from tt.cells by the invalidation.
 		tt.cancelEditorsForRead()
 	}
+	tt.invalidateCellCache()
 	tt.Repaint()
 	_ = prev
 	return true
@@ -46,7 +48,9 @@ func (tt *Tree) syncAccessRead() bool {
 
 // cancelEditorsForRead drops every in-flight edit without writing: open
 // cell editors (label and grid), a header rename, open popups and menus,
-// an open insert draft, and any column resize or reorder drag.
+// an open insert draft, and any column resize or reorder drag. The cell
+// cache is invalidated before this runs, so the still-editing Label is
+// not in tt.cells any more: cancel through the editor's own state too.
 func (tt *Tree) cancelEditorsForRead() {
 	for _, w := range tt.cells {
 		switch c := w.(type) {
