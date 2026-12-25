@@ -400,6 +400,14 @@ func (o *OpSplitNode) Apply(doc Node) error {
 	// here since those are the plain-text block/leaf pair.
 	newLeaf := &TextRunNode{BaseNode: BaseNode{id: o.NewLeafID, leaf: true}}
 	newLeaf.SetText(rightText)
+	if rightText != "" {
+		// Both halves of a pending suggestion stay pending.
+		for _, k := range suggestAttrs {
+			if v := leaf.Attr(k); v != nil {
+				newLeaf.SetAttr(k, v)
+			}
+		}
+	}
 	newBlock := &ParagraphNode{BaseNode: BaseNode{id: o.NewBlockID, block: true}}
 	// Preserve list attributes from the original block when splitting so
 	// pressing Enter in a list item continues the list. Heading level is
@@ -414,6 +422,14 @@ func (o *OpSplitNode) Apply(doc Node) error {
 		}
 	}
 	newBlock.AppendChild(newLeaf)
+	// What follows the leaf in its block follows the split point too. Left
+	// behind, it would end up ahead of the text it came after, and the join
+	// that undoes this would put the two back in the wrong order.
+	kids := block.Children()
+	for _, ch := range kids[leafIdx+1:] {
+		newBlock.AppendChild(ch)
+	}
+	block.SetChildren(append([]Node(nil), kids[:leafIdx+1]...))
 	// Continue a checklist: prepend a fresh unchecked checkbox embed so the
 	// new block reads as a checkbox item, mirroring how list/heading attrs
 	// are copied above.

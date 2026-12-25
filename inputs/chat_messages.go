@@ -358,6 +358,17 @@ func (c *Chat) trySend() {
 		c.runChatActionLocally(text, atts)
 		return
 	}
+	if c.resolveService() == nil && !c.send.HasSubscribers() {
+		// Not connected: no service and no Send subscriber. Keep the typed
+		// text and staged attachments, record nothing for Up/Down recall,
+		// and say so once — a second press while the notice is already the
+		// last message adds nothing.
+		if len(c.messages) == 0 || c.messages[len(c.messages)-1].Role != ChatRoleSystem ||
+			c.messages[len(c.messages)-1].Text != "No AI is connected." {
+			c.AppendMessage(ChatRoleSystem, "No AI is connected.")
+		}
+		return
+	}
 	// Record the send for Up/Down recall and exit any navigation: the
 	// composer is empty again either way. Attachments-only sends record
 	// nothing recallable.

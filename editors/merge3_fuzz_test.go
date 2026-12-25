@@ -225,7 +225,7 @@ func TestApplyIncoming_NoContentIsLostOverRandomEdits(t *testing.T) {
 		if err != nil {
 			t.Fatalf("paragraph clashes can always be shown: %v\nbase %q\nmine %q\ntheirs %q", err, src(base), src(mine), src(theirs))
 		}
-		got := e.Source()
+		got := shownText(e)
 		for _, side := range [][]string{mine, theirs} {
 			inBase := map[string]bool{}
 			for _, p := range base {
@@ -245,12 +245,15 @@ func TestApplyIncoming_NoContentIsLostOverRandomEdits(t *testing.T) {
 		if !res.Changed {
 			continue
 		}
+		if saved := e.Source(); tidy(saved) != tidy(norm(merged)) {
+			t.Fatalf("an unsettled clash must save as mine: %q, want %q", saved, norm(merged))
+		}
 		e.RejectSuggestions(wholeDoc(e))
 		if want := norm(merged); tidy(e.Source()) != tidy(want) {
 			t.Fatalf("rejecting must give the merge keeping mine\nbase %q\nmine %q\ntheirs %q\ngot %q\nwant %q", src(base), src(mine), src(theirs), e.Source(), want)
 		}
-		if res.Clashes > 0 && (!e.Undo() || tidy(e.Source()) != tidy(got)) {
-			t.Fatalf("undo of the rejection: %q, want %q", e.Source(), got)
+		if res.Clashes > 0 && (!e.Undo() || tidy(shownText(e)) != tidy(got)) {
+			t.Fatalf("undo of the rejection: %q, want %q", shownText(e), got)
 		}
 		if !e.Undo() || e.Source() != before {
 			t.Fatalf("one undo must give mine back\nbase %q\nmine %q\ntheirs %q\ngot %q\nwant %q", src(base), src(mine), src(theirs), e.Source(), before)

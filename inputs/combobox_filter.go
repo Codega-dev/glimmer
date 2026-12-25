@@ -79,6 +79,14 @@ func (c *ComboBox) wireFilterInput() {
 	}
 }
 
+// notifyCursorMoved runs the cursor-moved hook (if any) after the open
+// dropdown's highlight changed, so pinned footer content can follow it.
+func (c *ComboBox) notifyCursorMoved() {
+	if c.onCursorMoved != nil {
+		c.onCursorMoved()
+	}
+}
+
 // visibleOptionIndices is the ordered set of option indices the dropdown shows:
 // the filter matches for the editable variants, every option for ComboSelect,
 // in label order when SortOptions is set (see combobox_sort.go). It is the one
@@ -87,7 +95,9 @@ func (c *ComboBox) wireFilterInput() {
 // disagree.
 func (c *ComboBox) visibleOptionIndices() []int {
 	idx := c.filtered
-	if !c.filtering {
+	if !c.filtering || c.browsing {
+		// Browsing shows every option: a fresh open() builds its rows before
+		// refilter ever runs, and c.filtered is empty then.
 		idx = make([]int, len(c.options))
 		for i := range c.options {
 			idx[i] = i
@@ -106,6 +116,19 @@ func (c *ComboBox) visibleOptionIndices() []int {
 func (c *ComboBox) refilter() {
 	c.filtered = c.filtered[:0]
 	q := strings.ToLower(c.input.Text())
+	// Browsing: an open list being reseeded from the committed display must
+	// show every option — the committed label is not a filter query. The
+	// browse flag alone cannot be trusted here: a first open() calls
+	// refilter indirectly through the trigger subscription with the
+	// committed text already in place and browsing unset.
+	if !c.browsing && c.Expanded() {
+		// A just-opened list whose trigger still shows the committed value
+		// (no keystroke yet) is browsing too: the user opened to look, not
+		// to filter. Detect it by the committed value being on screen.
+		if c.committedValue != "" && strings.EqualFold(c.input.Text(), c.committedValue) {
+			c.browsing = true
+		}
+	}
 	if c.browsing {
 		q = "" // browse-open: the committed label in the trigger is not a filter
 	}
@@ -121,12 +144,13 @@ func (c *ComboBox) refilter() {
 		}
 	}
 	if c.content != nil {
-		if len(c.filtered) == 0 && !c.showCreateNew() && !c.hasFooterAction() {
+		if len(c.filtered) == 0 && !c.showCreateNew() && !c.hasFooterAction() && !c.hasFooterContent() {
 			c.collapse()
 			return
 		}
 		c.buildListNodes()
 		c.seedEditableHot()
+		c.notifyCursorMoved()
 	}
 }
 
@@ -135,7 +159,7 @@ func (c *ComboBox) refilter() {
 // keystroke subscription, ArrowDown, and the editable trigger click.
 func (c *ComboBox) refilterAndOpen() {
 	c.refilter()
-	if len(c.filtered) == 0 && !c.showCreateNew() && !c.hasFooterAction() {
+	if len(c.filtered) == 0 && !c.showCreateNew() && !c.hasFooterAction() && !c.hasFooterContent() {
 		c.collapse()
 		return
 	}
@@ -214,6 +238,7 @@ func (c *ComboBox) moveEditableHot(delta int) {
 		c.content.scrollToRow(target)
 	}
 	c.content.RepaintSelf()
+	c.notifyCursorMoved()
 }
 
 // acceptEditable handles Enter in an editable variant: commit the highlighted

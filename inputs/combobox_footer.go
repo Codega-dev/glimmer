@@ -1,6 +1,9 @@
 package inputs
 
-import "github.com/ricochet2200/glimmer/render"
+import (
+	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/render"
+)
 
 // SetFooterAction shows an optional action row pinned at the bottom of the
 // open list, labelled label. An empty label removes the row; the default is
@@ -41,8 +44,30 @@ func (c *ComboBox) SubscribeFooterAction(fn func()) func() {
 	return c.footerAction.Subscribe(func(struct{}) { fn() })
 }
 
+// SetFooterContent pins w at the bottom of the open list, below the
+// scrolling options and above the footer action row when both are set. It
+// shows regardless of the filter, is not an option, never changes the value
+// or the typed text, and a click inside it does not close the list. nil
+// removes it. The default is none.
+func (c *ComboBox) SetFooterContent(w core.Widget) {
+	c.footerContent = w
+	if c.content != nil {
+		c.content.setFooterContent(w)
+		if c.pop != nil {
+			c.pop.Layout(render.Rect{})
+		}
+	}
+	c.Repaint()
+}
+
+// FooterContent returns the pinned footer widget, or nil.
+func (c *ComboBox) FooterContent() core.Widget { return c.footerContent }
+
 // hasFooterAction reports whether the open list has a footer action row.
 func (c *ComboBox) hasFooterAction() bool { return c.footerLabel != "" }
+
+// hasFooterContent reports whether the open list has a footer content widget.
+func (c *ComboBox) hasFooterContent() bool { return c.footerContent != nil }
 
 // fireFooterAction publishes the footer action and closes the dropdown,
 // leaving the value and the trigger text untouched.

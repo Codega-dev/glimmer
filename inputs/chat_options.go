@@ -48,16 +48,23 @@ type ChatDropdown struct {
 }
 
 // snapshotContext reads the live dropdown values. Must run on the UI
-// goroutine; trySend already does.
+// goroutine; trySend already does. When models are set it also adds the
+// model picker's choice: ChatContextModel always, ChatContextEffort only
+// when the chosen model has an effort.
 func (c *Chat) snapshotContext() ChatContext {
-	if len(c.optCombos) == 0 {
-		return ChatContext{}
-	}
-	out := make(map[string]string, len(c.optCombos))
+	out := make(map[string]string, len(c.optCombos)+2)
 	for id, box := range c.optCombos {
 		opts := box.Options()
 		if box.Selected >= 0 && box.Selected < len(opts) {
 			out[id] = opts[box.Selected]
+		}
+	}
+	if len(c.models) > 0 {
+		if model, effort := c.ModelChoice(); model != "" {
+			out[ChatContextModel] = model
+			if effort != "" {
+				out[ChatContextEffort] = effort
+			}
 		}
 	}
 	if len(out) == 0 {
@@ -74,11 +81,18 @@ func (c *Chat) snapshotContext() ChatContext {
 // narrow for everything they give up width and shorten their text, and the
 // buttons keep theirs. Order is the slice order — sorting stays off so
 // caller priority (model, thinking, backend) survives.
+//
+// A dropdown whose ID is "model" or "effort" is refused (left out) while
+// models are set: those keys belong to the model picker (SetModels), so the
+// two never collide in ChatContext.Values.
 func (c *Chat) SetDropdowns(defs []ChatDropdown) {
 	c.optCombos = map[string]*ComboBox{}
 	// Terminal: the previous dropdown pickers are discarded, not reused.
 	c.optBar.ClearChildren()
 	for _, d := range defs {
+		if len(c.models) > 0 && (d.ID == ChatContextModel || d.ID == ChatContextEffort) {
+			continue
+		}
 		d := d
 		box := NewComboBox(c.ID()+".composer.opt."+d.ID, append([]string(nil), d.Options...))
 		box.SetVariant(theme.TextInputBare)
@@ -97,7 +111,7 @@ func (c *Chat) SetDropdowns(defs []ChatDropdown) {
 		c.optCombos[d.ID] = box
 		c.optBar.AddChild(box)
 	}
-	c.optBar.SetVisible(len(defs) > 0)
+	c.rebuildModelPicker()
 	if b := c.Bounds(); b.W > 0 && b.H > 0 {
 		c.Layout(b)
 	}

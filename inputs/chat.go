@@ -253,6 +253,14 @@ type Chat struct {
 	// optCombos maps dropdown ID to its live combo; empty means the
 	// option bar is hidden.
 	optCombos map[string]*ComboBox
+	// Model picker state (chat_models.go): modelCombo is the first control in
+	// optBar (id "<id>.composer.opt.model"), effortLabel the muted label after
+	// it. models / modelChoice / modelChanged hold the picker's data.
+	modelCombo   *ComboBox
+	effortLabel  *Label
+	models       []ChatModel
+	modelChoice  ChatModelChoice
+	modelChanged core.Publisher[ChatModelChoice]
 	// inputRows is the painted row count the composer last laid out at.
 	// syncComposerHeight compares against it so only a row-count change
 	// re-runs the chat split — and clearing the input after a send

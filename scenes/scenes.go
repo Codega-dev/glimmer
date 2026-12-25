@@ -141,6 +141,30 @@ func All() []Scene {
 			return c
 		}},
 
+		// The model picker open on its second model: three models in two
+		// groups, the second chosen with efforts low/medium/high and high
+		// selected, the effort segmented group pinned at the bottom of the
+		// open list.
+		{Name: "chat-model-picker", W: 480, H: 620, Make: func() core.Widget {
+			c := inputs.NewChat("chat")
+			c.AppendMessage(inputs.ChatRoleUser, "Which model should write this?")
+			c.AppendMessage(inputs.ChatRoleAssistant, "Pick one in the bar below — effort follows the model.")
+			c.SetModels([]inputs.ChatModel{
+				{ID: "local-fast", Label: "Local Fast", Group: "Local", Efforts: []string{"low", "medium", "high", "xhigh"}},
+				{ID: "local-think", Label: "Local Thinker", Group: "Local", Efforts: []string{"low", "medium", "high"}, DefaultEffort: "medium"},
+				{ID: "remote-pro", Label: "Remote Pro", Group: "Remote"},
+			})
+			c.SetModelChoice("local-think", "high")
+			c.SetPlaceholder("Message…")
+			c.Layout(render.Rect{X: 0, Y: 0, W: 480, H: 620})
+			if cb := c.ModelPicker(); cb != nil {
+				cb.SetBounds(render.Rect{X: 8, Y: 8, W: 220, H: 28})
+				cb.Layout(cb.Bounds())
+				cb.SetExpanded(true)
+			}
+			return c
+		}},
+
 		{Name: "chat-tabs", W: 480, H: 620, Make: func() core.Widget {
 			ct := inputs.NewChatTabs("ct")
 			c1 := ct.NewSession("Design")

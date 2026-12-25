@@ -22,7 +22,9 @@ func (e *Editor) SelectedSerialized() string {
 	if e.Flavor == nil {
 		return ""
 	}
-	return e.Flavor.Serialize(frag)
+	// The clipboard takes what is selected on screen: the text of pending
+	// insertions and deletions alike, without the marks.
+	return e.flattenedSource(frag)
 }
 
 // extractFragment returns a fresh DocNode containing copies of just the

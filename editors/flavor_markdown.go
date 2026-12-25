@@ -657,9 +657,15 @@ func (r *imageEmbedRenderer) Paint(layer canvas.Surface, origin render.Point) {
 // to the same tree, and the nested model (ListNode, CodeBlockNode,
 // nested blockquotes) round-trips.
 //
+// Pending suggestions are written as if declined (see StripReview): insertions
+// absent, deletions present. ExtractReview gives what this leaves out.
+//
 // With FrontMatter on, the root's Meta block (delimiters, text and gap) is
 // written first, unchanged, then the body. Without it, the body only.
 func (f MarkdownFlavor) Serialize(root Node) string {
+	if hasSuggestions(root) {
+		root = StripReview(root)
+	}
 	if !f.FrontMatter {
 		return serializeGLFM(root)
 	}
@@ -667,6 +673,10 @@ func (f MarkdownFlavor) Serialize(root Node) string {
 	body := serializeGLFMLead(root, meta == nil)
 	return meta.Block() + body
 }
+
+// leavesOutSuggestions marks a flavor whose Serialize does not hold pending
+// suggestions, so an editor must track them apart from its source.
+func (f MarkdownFlavor) leavesOutSuggestions() {}
 
 // Validate produces diagnostics for common markdown problems. Reports
 // unmatched emphasis markers (**, *, _, `), trailing whitespace, and

@@ -11,6 +11,10 @@ func suggestEditor() *Editor {
 	return e
 }
 
+// shownText is the document's text as the editor shows it, pending insertions
+// and deletions alike.
+func shownText(e *Editor) string { return e.flattenedSource(e.Doc) }
+
 func suggestAttrOf(e *Editor, text string) (string, bool) {
 	for _, l := range LeavesInOrder(e.Doc) {
 		if l.Text() == text {
@@ -28,8 +32,11 @@ func TestSuggest_TypingStampsIns(t *testing.T) {
 	e.InsertText(Position{NodeID: leaf.NodeID(), Offset: 5}, "!")
 	// The caret must keep working after the stamp split the leaf.
 	e.InsertText(e.Selection.Focus, "?")
-	if got := e.Source(); got != "hello!? brave new world" {
-		t.Fatalf("source = %q", got)
+	if got := shownText(e); got != "hello!? brave new world" {
+		t.Fatalf("text = %q", got)
+	}
+	if got := e.Source(); got != "hello brave new world" {
+		t.Fatalf("source holds a pending insertion: %q", got)
 	}
 	if v, _ := suggestAttrOf(e, "!?"); v != suggestIns {
 		t.Errorf("typed run suggest = %q, want ins", v)
@@ -189,7 +196,10 @@ func TestSuggest_ReplaceRangeSuggestsBoth(t *testing.T) {
 		Anchor: Position{NodeID: leaf.NodeID(), Offset: 6},
 		Focus:  Position{NodeID: leaf.NodeID(), Offset: 11},
 	}, "bold")
-	if got := e.Source(); got != "hello boldbrave new world" {
+	if got := e.Source(); got != "hello brave new world" {
+		t.Fatalf("source = %q", got)
+	}
+	if got := shownText(e); got != "hello boldbrave new world" {
 		t.Fatalf("replace = %q", got)
 	}
 	if v, _ := suggestAttrOf(e, "bold"); v != suggestIns {
@@ -200,7 +210,7 @@ func TestSuggest_ReplaceRangeSuggestsBoth(t *testing.T) {
 	}
 	// Caret kept working: type after the replacement.
 	e.InsertText(e.Selection.Focus, "+")
-	if !strings.Contains(e.Source(), "bold+") {
+	if !strings.Contains(shownText(e), "bold+") {
 		t.Errorf("caret stalled after replace: %q", e.Source())
 	}
 }
@@ -214,11 +224,32 @@ func TestSuggest_MarkToggleSuggests(t *testing.T) {
 		Focus:  Position{NodeID: leaf.NodeID(), Offset: 5},
 	}
 	e.ToggleMark("bold")
-	if got := e.Source(); got != "**hello** brave new world" {
+	// Formatting replaces: declining it must give the plain word back.
+	if got := e.Source(); got != "hello brave new world" {
 		t.Fatalf("source = %q", got)
 	}
-	if v, _ := suggestAttrOf(e, "hello"); v != suggestIns {
-		t.Errorf("formatted run suggest = %q, want ins", v)
+	var del, ins Node
+	for _, l := range LeavesInOrder(e.Doc) {
+		switch suggestKind(l) {
+		case suggestDel:
+			del = l
+		case suggestIns:
+			ins = l
+		}
+	}
+	if del == nil || del.Text() != "hello" || del.Attr("bold") != nil {
+		t.Fatalf("no plain deletion of hello: %q", shownText(e))
+	}
+	if ins == nil || ins.Text() != "hello" || ins.Attr("bold") != true {
+		t.Fatalf("no bold insertion of hello: %q", shownText(e))
+	}
+	// Toggling back works on the pending copy, not on another one.
+	e.ToggleMark("bold")
+	if n := len(ExtractReview(e.Doc, nil, Review{}).Suggestions); n != 2 {
+		t.Fatalf("%d suggestions after toggling twice, want 2", n)
+	}
+	if ins := e.Selection.Anchor; FindNode(e.Doc, ins.NodeID).Attr("bold") == true {
+		t.Fatal("second toggle left the copy bold")
 	}
 }
 

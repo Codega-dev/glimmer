@@ -83,6 +83,16 @@ once — without changing the value or the typed text, and without firing
 `Selection` or `Value`, and commit-on-blur ignores it. It uses the same tokens
 and state layers as the create-new row, with a divider above it.
 
+## Footer content
+
+`SetFooterContent(w)` pins a widget at the bottom of the open list, below
+the scrolling options and above the footer action row when both are set.
+`FooterContent()` reads the current widget; nil removes it. The widget
+shows regardless of the filter, including when no option matches. It is
+not an option: it never changes the value or the typed text, never fires
+`Changed` or `Select`, and a click inside it does not close the list.
+The model picker's effort row is built on it.
+
 ## Option list changes
 
 `SetOptions` / `SetOptionPairs` keep the selection by value: when the list is

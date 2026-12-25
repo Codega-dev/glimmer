@@ -62,6 +62,7 @@ func TestChatAddCompleterHiddenOnSend(t *testing.T) {
 	installChatTheme(t)
 	installPopupLayer(t)
 	c := NewChat("chat")
+	c.SubscribeSend(func(ChatSubmission) {})
 	pages := pageCompleter(c)
 
 	c.input.SetText("see #")

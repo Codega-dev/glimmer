@@ -82,6 +82,11 @@ rely on them:
 
 - **Link reference definitions are inlined.** `[text][ref]` plus a `[ref]: url`
   definition becomes `[text](url)`; the definition block disappears.
+- **Pending suggestions are left out.** A document with suggested edits is
+  written as if each were declined: suggested insertions absent, suggested
+  deletions present as plain text. The marks have no markdown form; a host saves
+  them beside the text (see [Saved review state](widgets/editors/review.md)). A
+  document with none is written the same as ever.
 - **A fenced block cannot contain a fence.** The writer always emits three backticks,
   so the four-backtick wrapper that would nest one is not preserved. To show fence
   syntax in a document, put the body in a fence and describe the opening line in

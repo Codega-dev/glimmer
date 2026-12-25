@@ -152,11 +152,15 @@ func TestApplyIncoming_ClashBecomesOneDelInsPair(t *testing.T) {
 			t.Fatalf("suggestion credited to %v", l.Attr(suggestByAttr))
 		}
 	}
-	// Nothing lost: both texts are in the source until one is chosen.
+	// Nothing lost: both texts are shown until one is chosen, and the source
+	// is mine meanwhile.
 	for _, want := range []string{"Hello brave world", "Hello new world", "end"} {
-		if !strings.Contains(e.Source(), want) {
-			t.Fatalf("source %q lost %q", e.Source(), want)
+		if !strings.Contains(shownText(e), want) {
+			t.Fatalf("text %q lost %q", shownText(e), want)
 		}
+	}
+	if e.Source() != mine {
+		t.Fatalf("source %q, want mine %q", e.Source(), mine)
 	}
 
 	// Accepting gives theirs.
@@ -190,8 +194,8 @@ func TestApplyIncoming_ClashUndoesInOneStep(t *testing.T) {
 	if suggested(e, suggestIns) != "" || suggested(e, suggestDel) != "" {
 		t.Fatal("suggestions survived the undo")
 	}
-	if !e.Redo() || !strings.Contains(e.Source(), "Hello new world") || !strings.Contains(e.Source(), "END") {
-		t.Fatalf("redo %q", e.Source())
+	if !e.Redo() || !strings.Contains(shownText(e), "Hello new world") || !strings.Contains(e.Source(), "END") {
+		t.Fatalf("redo %q", shownText(e))
 	}
 }
 
@@ -418,8 +422,8 @@ func TestApplyIncoming_MultiLineClashRejectsToMineExactly(t *testing.T) {
 		t.Fatalf("%+v %v", res, err)
 	}
 	for _, want := range []string{"first mine", "second mine", "first theirs", "second theirs"} {
-		if !strings.Contains(e.Source(), want) {
-			t.Fatalf("lost %q: %q", want, e.Source())
+		if !strings.Contains(shownText(e), want) {
+			t.Fatalf("lost %q: %q", want, shownText(e))
 		}
 	}
 	e.RejectSuggestions(wholeDoc(e))

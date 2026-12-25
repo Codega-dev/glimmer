@@ -139,14 +139,16 @@ func (e *Editor) InvalidateChromeStyle() { e.chromeStyle = nil }
 
 // Suggestion attribute keys and values. Tracked-change runs (Word
 // revisions, suggest mode) mark leaves with the SuggestAttr key holding
-// SuggestIns or SuggestDel, plus optional SuggestByAttr (author) and
-// SuggestAtAttr (unix provenance timestamp). Exported for the docx leaf,
+// SuggestIns or SuggestDel, plus optional SuggestByAttr (author),
+// SuggestAtAttr (unix provenance timestamp) and SuggestIDAttr (the id the
+// suggestion is saved under; ExtractReview derives one when it is absent). Exported for the docx leaf,
 // which round-trips w:ins/w:del through the same marks; see suggest.go
 // for the suggestion lifecycle.
 const (
 	SuggestAttr   = suggestAttr
 	SuggestByAttr = suggestByAttr
 	SuggestAtAttr = suggestAtAttr
+	SuggestIDAttr = suggestIDAttr
 	SuggestIns    = suggestIns
 	SuggestDel    = suggestDel
 )
