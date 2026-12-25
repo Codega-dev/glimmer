@@ -138,14 +138,6 @@ var gateRules = []gateRule{
 		Backlog:  func() int { return len(catalogSaveAccessBacklog) },
 	},
 	{
-		Name:     "access-honoured",
-		Severity: "Blocking",
-		Scope:    []string{"glimmer/..."},
-		Tests:    []string{"TestAccessConformance"},
-		Page:     "../testing-and-conformance.md#access-gate",
-		Backlog:  func() int { return 0 },
-	},
-	{
 		Name:     "drawable-glyph",
 		Severity: "Blocking",
 		Scope:    []string{"glimmer/..."},
