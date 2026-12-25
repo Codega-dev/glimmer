@@ -96,6 +96,10 @@ func (e *Editor) hideCompletion() {
 // small files, well below a render frame. An LSP-backed flavor would move
 // the path to async via the validator-style worker pattern.
 func (e *Editor) refreshCompletion(force bool) {
+	if !e.effectiveEditable() {
+		e.hideCompletion()
+		return
+	}
 	if e.Flavor == nil {
 		e.hideCompletion()
 		return
@@ -329,6 +333,9 @@ func (e *Editor) handleCompletionMouseDown(local render.Point) bool {
 // paintCompletion draws the popup. Painted last in Draw so it overlays
 // caret + diagnostics.
 func (e *Editor) paintCompletion(layer canvas.Surface) {
+	if !e.effectiveEditable() {
+		return
+	}
 	x, y, w, h, rows, ok := e.completionRect()
 	if !ok {
 		return
