@@ -2,6 +2,7 @@ package inputs
 
 import (
 	"image"
+	"slices"
 
 	"github.com/ricochet2200/glimmer/canvas"
 	"github.com/ricochet2200/glimmer/catalog"
@@ -144,29 +145,53 @@ func (kb *Kanban) Draw(s canvas.Surface) {
 	kb.drawEmptyState(s)
 }
 
+// laneLoading reports whether a lane holding n cards is a loading lane:
+// the board awaits its first answer and the lane holds no card.
+func (kb *Kanban) laneLoading(n int) bool {
+	return kb.awaitingFirst && n == 0
+}
+
 // syncLaneEmpty mounts the lane's "No cards" label while its column holds n
 // cards, unless the board's empty state fills the body now — then the label
-// stays hidden and the board's state speaks for every lane.
-func (kb *Kanban) syncLaneEmpty(lane *kanbanLane, n int) {
+// stays hidden and the board's state speaks for every lane. A loading lane
+// mounts no label either.
+func (kb *Kanban) syncLaneEmpty(lane *kanbanLane, n int, loading bool) {
 	if kb.emptyStateShown() {
 		lane.hideEmpty()
 		return
 	}
-	lane.syncEmpty(n)
+	lane.syncEmpty(n, loading)
 }
 
 // syncBoardEmptyLanes brings every lane's "No cards" label in line with the
 // board's empty state: hidden on every lane while it shows, mounted or
-// removed per lane otherwise. Reconcile owns the counts while it runs;
-// Layout calls this so a direct EmptyTitle write (no reconcile) still
-// converges on the next pass.
+// removed per lane otherwise. It also syncs the loading placeholders and
+// the count chip visibility, so a Layout pass after SetSource converges
+// without a reconcile. Reconcile owns the counts while it runs; Layout
+// calls this so a direct EmptyTitle write (no reconcile) still converges
+// on the next pass.
 func (kb *Kanban) syncBoardEmptyLanes() {
 	for _, col := range kb.columns {
 		lane := kb.laneByKey[col.Key]
 		if lane == nil {
 			continue
 		}
-		kb.syncLaneEmpty(lane, len(kb.visibleColumnCards(col.Key)))
+		n := len(kb.visibleColumnCards(col.Key))
+		loading := kb.laneLoading(n)
+		lane.syncLoading(loading)
+		if loading {
+			setVisibleIfChanged(lane.count, false)
+			loadingKids := make([]core.Widget, len(lane.loading))
+			for i, s := range lane.loading {
+				loadingKids[i] = s
+			}
+			if !slices.Equal(lane.body.Children(), loadingKids) {
+				lane.body.SetChildren(loadingKids)
+			}
+		} else if !lane.count.Base().IsVisible() {
+			setVisibleIfChanged(lane.count, true)
+		}
+		kb.syncLaneEmpty(lane, n, loading)
 	}
 }
 

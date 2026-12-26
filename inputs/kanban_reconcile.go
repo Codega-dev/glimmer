@@ -109,7 +109,9 @@ func (kb *Kanban) reconcile() {
 	for _, col := range kb.columns {
 		lane := kb.laneByKey[col.Key]
 		cards := byLane[col.Key]
-		lane.setHeader(col, len(cards), kb.LaneAgeAvailable())
+		loading := kb.laneLoading(len(cards))
+		lane.setHeader(col, len(cards), kb.LaneAgeAvailable(), loading)
+		lane.syncLoading(loading)
 		show := kb.shownCards(col.Key, cards)
 		kids := make([]core.Widget, 0, len(show)+len(kept[col.Key])+1)
 		if kb.dragCard != "" {
@@ -140,12 +142,18 @@ func (kb *Kanban) reconcile() {
 				if !slices.Equal(kids, lane.body.Children()) {
 					lane.body.SetChildren(kids)
 				}
-				kb.syncLaneEmpty(lane, len(cards))
+				kb.syncLaneEmpty(lane, len(cards), loading)
 				continue
 			}
 		}
-		for _, card := range show {
-			kids = append(kids, kb.tileFor(col, card))
+		if loading {
+			for _, s := range lane.loading {
+				kids = append(kids, s)
+			}
+		} else {
+			for _, card := range show {
+				kids = append(kids, kb.tileFor(col, card))
+			}
 		}
 		if more := lane.moreButton(len(cards)-len(show), kb.expandLane); more != nil {
 			kids = append(kids, more)
@@ -153,7 +161,7 @@ func (kb *Kanban) reconcile() {
 		if !slices.Equal(kids, lane.body.Children()) {
 			lane.body.SetChildren(kids)
 		}
-		kb.syncLaneEmpty(lane, len(cards))
+		kb.syncLaneEmpty(lane, len(cards), loading)
 	}
 	kb.syncSelection()
 	kb.Repaint()
