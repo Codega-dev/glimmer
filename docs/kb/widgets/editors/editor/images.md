@@ -28,7 +28,7 @@ When a host saves an image under a different name than the address it first retu
 
 ## Dropping files
 
-A drop of image files onto the editor inserts each as its own image block after the block under the pointer, in the order the files arrived, as one undo step. A file that is not an image, carries an error, or is refused by the host is skipped. A drop with no usable image file is left unhandled so it can bubble up to an ancestor. Requires `OnInsertImage` to be wired and an editable editor.
+A drop of image files onto the editor inserts each as its own image block after the block under the pointer, in the order the files arrived, as one undo step. A file that is not an image, is of a format the host does not store ([`ImageFormatHost`](image-dialog.md#imagedialoghost)), carries an error, or is refused by the host is skipped. A drop with no usable image file is left unhandled so it can bubble up to an ancestor. Requires `OnInsertImage` to be wired and an editable editor.
 
 ## Auto-open after one image lands
 

@@ -533,7 +533,7 @@ func (d *ImageDialog) repairNotice() {
 	switch {
 	case parseImageDataURIAccepts(url):
 		data, ext, _ := parseImageDataURI(url)
-		stored, err := e.OnInsertImage(data, ext)
+		stored, err := e.storeImage(data, ext)
 		if err != nil {
 			d.repairFailed("Couldn't store the image: " + err.Error())
 			return
@@ -600,10 +600,7 @@ func (d *ImageDialog) openReplacePicker(missingURL string) {
 	nodeID := d.nodeID
 	dlg := files.NewOpenFileDialog(replaceImageDialogID)
 	dlg.Title = "Insert Image"
-	dlg.Filters = []files.FileFilter{
-		{Label: "Images", Patterns: []string{"*.png", "*.jpg", "*.jpeg", "*.gif", "*.webp", "*.bmp", "*.svg", "*.avif", "*.ico"}},
-		{Label: "All Files", Patterns: []string{"*"}},
-	}
+	dlg.Filters = e.imageFileFilters()
 	dlg.OnAccept = func(entries []files.FileEntry) {
 		defer dlg.Dispose() // stop the fsnotify watcher goroutine
 		if len(entries) == 0 {
@@ -611,7 +608,7 @@ func (d *ImageDialog) openReplacePicker(missingURL string) {
 		}
 		entry := entries[0]
 		ext := strings.TrimPrefix(filepath.Ext(entry.Path), ".")
-		if !isImageFileExt(ext) || entry.Size > maxImageFileBytes {
+		if !e.takesImage(ext) || entry.Size > maxImageFileBytes {
 			return
 		}
 		// Read the same way insertPickedImage reads a pick, so a replacement
@@ -620,8 +617,8 @@ func (d *ImageDialog) openReplacePicker(missingURL string) {
 		if err != nil || len(data) > maxImageFileBytes {
 			return
 		}
-		stored, err := e.OnInsertImage(data, ext)
-		if err != nil || stored == "" {
+		stored, err := e.storeImage(data, ext)
+		if err != nil {
 			return
 		}
 		if FindNode(e.Doc, nodeID) == nil {

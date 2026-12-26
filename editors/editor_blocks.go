@@ -2,8 +2,10 @@ package editors
 
 import (
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -122,14 +124,82 @@ var imageDataTypes = map[string]string{
 	"image/vnd.microsoft.icon": "ico",
 }
 
-// isImageFileExt reports whether ext (without a dot) names an image format
-// the Insert Image picker and image host support.
-func isImageFileExt(ext string) bool {
-	switch strings.ToLower(ext) {
-	case "png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "avif", "ico":
-		return true
+// imageExts are the image formats the editor knows, as extensions.
+var imageExts = []string{"png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "avif", "ico"}
+
+// ImageFormatHost is an optional part of an ImageDialogHost: the image formats it
+// stores, as extensions ("png"). The file pickers offer those and no other file,
+// and a pasted or dropped image of another format is not handed to OnInsertImage.
+// "jpg" and "jpeg" each stand for both. A host that names none takes every format the
+// editor knows.
+//
+// **invariant:** called as the methods of ImageDialogHost are.
+type ImageFormatHost interface{ ImageFormats() []string }
+
+// imageFormats are the extensions of the images that may come in, and whether the
+// host named them.
+func (e *Editor) imageFormats() (exts []string, named bool) {
+	if h, ok := e.ImageDialogHost.(ImageFormatHost); ok {
+		for _, ext := range h.ImageFormats() {
+			ext = strings.TrimPrefix(strings.ToLower(ext), ".")
+			if ext == "" || slices.Contains(exts, ext) {
+				continue
+			}
+			if ext == "jpg" || ext == "jpeg" {
+				exts = append(exts, "jpg", "jpeg")
+				continue
+			}
+			exts = append(exts, ext)
+		}
 	}
-	return false
+	if len(exts) == 0 {
+		return imageExts, false
+	}
+	return exts, true
+}
+
+// takesImage reports whether an image with extension ext may come in.
+func (e *Editor) takesImage(ext string) bool {
+	exts, _ := e.imageFormats()
+	return slices.Contains(exts, strings.TrimPrefix(strings.ToLower(ext), "."))
+}
+
+// imageFileFilters are the filters of the pickers for an image file.
+func (e *Editor) imageFileFilters() []files.FileFilter {
+	exts, named := e.imageFormats()
+	images := files.FileFilter{Label: "Images"}
+	for _, ext := range exts {
+		images.Patterns = append(images.Patterns, "*."+ext)
+	}
+	if named {
+		return []files.FileFilter{images}
+	}
+	return []files.FileFilter{images, {Label: "All Files", Patterns: []string{"*"}}}
+}
+
+// storeImage hands image bytes to the host's OnInsertImage and returns the address
+// it stored them at. The host owns storage; the editor only normalizes the
+// extension it names the format with, and holds back a format the host does not
+// store.
+func (e *Editor) storeImage(data []byte, ext string) (string, error) {
+	if e.OnInsertImage == nil {
+		return "", errors.New("insert image: no OnInsertImage handler")
+	}
+	ext = strings.TrimPrefix(strings.ToLower(ext), ".")
+	if _, named := e.imageFormats(); named && !e.takesImage(ext) {
+		return "", fmt.Errorf("%s images are not supported here", strings.ToUpper(ext))
+	}
+	if ext == "jpeg" {
+		ext = "jpg"
+	}
+	url, err := e.OnInsertImage(data, ext)
+	if err != nil {
+		return "", err
+	}
+	if url == "" {
+		return "", errors.New("insert image: OnInsertImage returned an empty address")
+	}
+	return url, nil
 }
 
 // parseImageDataURI decodes a base64 image data address (`data:<type>;base64,
@@ -206,23 +276,12 @@ func (e *Editor) insertImageBlockAfter(blockIdx int, url, alt, title string) *Em
 	return embed
 }
 
-// insertImageBytes hands image bytes to the host's OnInsertImage seam and
-// inserts the returned address at blockIdx. The host owns storage; the
-// editor only normalizes the extension it names the format with.
+// insertImageBytes stores image bytes through storeImage and inserts the returned
+// address at blockIdx.
 func (e *Editor) insertImageBytes(data []byte, ext, alt, title string, blockIdx int) (*EmbedNode, error) {
-	if e.OnInsertImage == nil {
-		return nil, fmt.Errorf("insert image: no OnInsertImage handler")
-	}
-	ext = strings.TrimPrefix(strings.ToLower(ext), ".")
-	if ext == "jpeg" {
-		ext = "jpg"
-	}
-	url, err := e.OnInsertImage(data, ext)
+	url, err := e.storeImage(data, ext)
 	if err != nil {
 		return nil, err
-	}
-	if url == "" {
-		return nil, fmt.Errorf("insert image: OnInsertImage returned an empty address")
 	}
 	return e.insertImageBlockAfter(blockIdx, url, alt, title), nil
 }
@@ -288,7 +347,7 @@ func (e *Editor) insertPickedImage(entry files.FileEntry) {
 		return
 	}
 	ext := strings.TrimPrefix(filepath.Ext(entry.Path), ".")
-	if !isImageFileExt(ext) || entry.Size > maxImageFileBytes {
+	if !e.takesImage(ext) || entry.Size > maxImageFileBytes {
 		return
 	}
 	data, err := files.DefaultReadFile(entry.Path)
@@ -378,11 +437,15 @@ func (e *Editor) pasteImageSource(text string) bool {
 	if !ok || e.OnInsertImage == nil {
 		return false
 	}
+	stored, err := e.storeImage(data, ext)
+	if err != nil {
+		return true // the address is no text to paste, and what is selected stays
+	}
 	e.beginUndoGroup()
 	if !e.Selection.IsCollapsed() {
 		e.DeleteRange(e.Selection)
 	}
-	_, _ = e.insertImageBytes(data, ext, alt, title, e.indexAfterCaretBlock())
+	e.insertImageBlockAfter(e.indexAfterCaretBlock(), stored, alt, title)
 	e.endUndoGroup()
 	return true
 }
@@ -411,8 +474,8 @@ func (e *Editor) pasteClipboardImage() bool {
 	if !ok || len(data) == 0 {
 		return false
 	}
-	url, err := e.OnInsertImage(data, ext)
-	if err != nil || url == "" {
+	url, err := e.storeImage(data, ext)
+	if err != nil {
 		return false
 	}
 	e.beginUndoGroup()
@@ -440,10 +503,7 @@ func (e *Editor) openInsertImageDialog() {
 	}
 	dlg := files.NewOpenFileDialog("insert-image-dlg")
 	dlg.Title = "Insert Image"
-	dlg.Filters = []files.FileFilter{
-		{Label: "Images", Patterns: []string{"*.png", "*.jpg", "*.jpeg", "*.gif", "*.webp", "*.bmp", "*.svg", "*.avif", "*.ico"}},
-		{Label: "All Files", Patterns: []string{"*"}},
-	}
+	dlg.Filters = e.imageFileFilters()
 	dlg.OnAccept = func(entries []files.FileEntry) {
 		defer dlg.Dispose() // stop the fsnotify watcher goroutine
 		if len(entries) == 0 {
