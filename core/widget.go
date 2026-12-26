@@ -481,24 +481,47 @@ type LayoutChildrenOwner interface {
 	LayoutChildren() []Widget
 }
 
+// OutOfFlow is implemented by a widget that takes no part in its parent's
+// layout: the parent does not measure it, does not give it a slot or a gap,
+// and does not call Layout on it. The widget itself owns its bounds.
+//
+// **invariant:** a widget returning true from OutOfFlow() is excluded from
+// layout by VisibleChildren / LayoutInputs and by the no-layout default
+// stack, but remains a visible child for drawing, hit-testing and the tree
+// walk; its bounds are whatever the widget itself set.
+type OutOfFlow interface {
+	OutOfFlow() bool
+}
+
+func isOutOfFlow(c Widget) bool {
+	if c == nil {
+		return false
+	}
+	if o, ok := c.(OutOfFlow); ok && o.OutOfFlow() {
+		return true
+	}
+	return false
+}
+
 // visibleChildren returns the children that should participate in layout —
-// hidden ones (SetVisible(false)) are collapsed: they contribute no size and
-// receive no slot. Returns the input slice unchanged when none are hidden so
-// the common case allocates nothing.
+// hidden ones (SetVisible(false)) and out-of-flow ones (OutOfFlow) are
+// collapsed: they contribute no size and receive no slot. Returns the input
+// slice unchanged when none are hidden or out of flow so the common case
+// allocates nothing.
 func visibleChildren(children []Widget) []Widget {
-	hidden := false
+	skip := false
 	for _, c := range children {
-		if c != nil && !c.Base().IsVisible() {
-			hidden = true
+		if c != nil && (!c.Base().IsVisible() || isOutOfFlow(c)) {
+			skip = true
 			break
 		}
 	}
-	if !hidden {
+	if !skip {
 		return children
 	}
 	out := make([]Widget, 0, len(children))
 	for _, c := range children {
-		if c != nil && c.Base().IsVisible() {
+		if c != nil && c.Base().IsVisible() && !isOutOfFlow(c) {
 			out = append(out, c)
 		}
 	}
@@ -506,20 +529,21 @@ func visibleChildren(children []Widget) []Widget {
 }
 
 // VisibleChildren returns the children that participate in layout — hidden ones
-// (SetVisible(false)) are dropped. Containers that OVERRIDE Measure/Arrange (so
+// (SetVisible(false)) and out-of-flow ones (OutOfFlow) are dropped. Containers that OVERRIDE Measure/Arrange (so
 // they don't inherit BaseWidget's filtering) must pass their children through
 // this to honor the collapse contract (see layout.TestHiddenChildCollapses).
 // The common all-visible case returns the input slice unchanged and allocates
-// nothing, so it's a no-op wherever nothing is hidden.
+// nothing, so it's a no-op wherever nothing is hidden or out of flow.
 func VisibleChildren(children []Widget) []Widget { return visibleChildren(children) }
 
 // CollapseHiddenBounds parks every hidden child at a zero-size rect at origin so
 // its stale bounds neither linger on screen nor violate a layout's bounds-
-// containment invariant. Containers that override Layout call this after
+// containment invariant. Out-of-flow children are visible and own their bounds,
+// so they are left untouched. Containers that override Layout call this after
 // arranging their visible children (BaseWidget.Layout does the same inline).
 func CollapseHiddenBounds(children []Widget, origin render.Rect) {
 	for _, ch := range children {
-		if ch != nil && !ch.Base().IsVisible() {
+		if ch != nil && !ch.Base().IsVisible() && !isOutOfFlow(ch) {
 			ch.Layout(render.Rect{X: origin.X, Y: origin.Y, W: 0, H: 0})
 		}
 	}
@@ -781,7 +805,7 @@ func (b *BaseWidget) Layout(r render.Rect) {
 		// Default: position children stacked at top-left
 		y := r.Y
 		for _, ch := range b.children {
-			if !ch.Base().IsVisible() {
+			if !ch.Base().IsVisible() || isOutOfFlow(ch) {
 				continue
 			}
 			sz := ch.Measure(render.Constraints{MinW: 0, MinH: 0, MaxW: r.W, MaxH: r.H})

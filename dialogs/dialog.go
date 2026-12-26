@@ -364,11 +364,18 @@ type Dialog struct {
 	bodyHost *core.BaseWidget
 
 	// host remembers a tree anchor (the dialog's structural parent, captured
-	// while it is laid out as a child before Show detaches it) so the nullary
-	// Open() can size the modal to the screen. Without it, a wired Open() after
-	// the first Show would have no parent chain to measure against.
+	// in Show before the parent is cleared, and in Layout for the design-mode
+	// case) so the nullary Open() can size the modal to the screen. A runtime
+	// dialog is out of flow, so Layout is not called by its parent to capture
+	// it; without Show's capture a wired Open() after the first Show would
+	// have no parent chain to measure against.
 	host core.Widget
 }
+
+// OutOfFlow reports whether the dialog takes no part in its parent's layout.
+// At runtime the dialog owns its screen-space bounds, so it takes no slot or
+// gap from its parent. In design mode it keeps its slot and paints inline.
+func (d *Dialog) OutOfFlow() bool { return !d.DesignMode }
 
 // IsOpen reports whether the dialog is currently shown.
 func (d *Dialog) IsOpen() bool { return d.open }
@@ -653,6 +660,9 @@ func (d *Dialog) Show(screenW, screenH int) {
 	// finds (a ScrollArea, a Graph node), corrupting ev.Pos for every
 	// handler inside Content. None of the dialog's responsibilities
 	// actually need a structural parent.
+	if p := d.Parent(); p != nil {
+		d.host = p
+	}
 	d.SetParent(nil)
 
 	d.screenW, d.screenH = screenW, screenH
@@ -1061,7 +1071,7 @@ func (d *Dialog) AllChildren() []core.Widget {
 // Update re-measures the content and re-lays the dialog out when the content's
 // natural height has changed since the last pass.
 //
-// A shown dialog is detached from the widget tree, so nothing lays it out again
+// A shown dialog is out of flow (and detached from the widget tree), so nothing lays it out again
 // after Show — but its content keeps changing height: a wizard swaps to a
 // taller step, a tree expands a group, an async fetch fills a list, a
 // validation message appears. contentH is what decides whether the wheel
