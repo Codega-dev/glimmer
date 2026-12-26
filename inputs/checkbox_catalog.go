@@ -21,6 +21,9 @@ func init() {
 			Accessor: "Checked", Subscribe: "SubscribeChanged", EventArg: "[]int",
 		}},
 		New: func(id string) core.Widget { return NewCheckbox(id, nil) },
+		Starter: catalog.Starter{Fields: []catalog.FieldOverride{
+			{Field: "Options", Value: []string{"Option one", "Option two", "Option three"}},
+		}},
 		// A bool record field drives the first option's checked state.
 		Inputs: []catalog.BindInput{{
 			Field: "checked", Type: "bool", Setter: "SetChecked", Property: "Checked",

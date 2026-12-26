@@ -43,6 +43,13 @@ func init() {
 			Field: "value", Type: "string", Setter: "SetValue", Property: "Value",
 		}},
 		New: func(id string) core.Widget { return NewComboBox(id, nil) },
+		Example: func(w core.Widget) {
+			cb := w.(*ComboBox)
+			if len(cb.Options()) > 0 {
+				return
+			}
+			cb.SetOptions([]string{"Option one", "Option two", "Option three"})
+		},
 		Fields: []catalog.FieldSpec{
 			{
 				Name: "Value", Label: "Value", Type: catalog.FieldString, Default: "",

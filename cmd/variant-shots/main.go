@@ -46,13 +46,9 @@ import (
 	"github.com/ricochet2200/glimmer/cmd/variant-shots/shots"
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/datetime"
-	"github.com/ricochet2200/glimmer/editors"
-	"github.com/ricochet2200/glimmer/graphs"
-	"github.com/ricochet2200/glimmer/inputs"
 	"github.com/ricochet2200/glimmer/overlay"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
-	"github.com/ricochet2200/glimmer/uml"
 )
 
 const (
@@ -257,94 +253,6 @@ func settleAnimations(w core.Widget) {
 	}
 }
 
-// seedFigure gives an empty read-only Graph (the Figure variant) a three-node
-// diagram, since a figure measures to its content and would otherwise render
-// blank. The editable variants keep their empty canvas. The seed is part of
-// every combo's config, like seedText.
-func seedFigure(w core.Widget) {
-	if d, ok := w.(*uml.Diagram); ok {
-		seedClassFigure(d)
-		return
-	}
-	g, ok := w.(*graphs.Graph)
-	if !ok || !g.ReadOnly || len(g.Nodes()) > 0 {
-		return
-	}
-	for i, label := range []string{"Start", "Check", "Done"} {
-		c := inputs.NewCard("seed-" + label)
-		c.CardVariant = inputs.CardFilled
-		c.SetHeadline(label)
-		_ = g.AddNode(&graphs.GraphNode{NodeID: label, X: i * 120, Y: (i % 2) * 70, Widget: c})
-	}
-	_ = g.AddEdge(&graphs.GraphEdge{FromID: "Start", ToID: "Check", Style: graphs.EdgeOrthogonal, TargetMarker: graphs.MarkerArrow})
-	_ = g.AddEdge(&graphs.GraphEdge{FromID: "Check", ToID: "Done", Style: graphs.EdgeOrthogonal, TargetMarker: graphs.MarkerArrow})
-}
-
-// seedClassFigure gives an empty read-only uml.Diagram (the Figure variant) two
-// classes and a relation between them, for the same reason as seedFigure.
-func seedClassFigure(d *uml.Diagram) {
-	if !d.ReadOnly || len(d.Graph().Nodes()) > 0 {
-		return
-	}
-	_ = d.AddClass(uml.ClassNode{
-		NodeID: "Animal", Name: "Animal",
-		Fields:  []uml.Field{{Visibility: uml.VisProtected, Name: "name", Type: "string"}},
-		Methods: []uml.Method{{Visibility: uml.VisPublic, Name: "speak", Classifier: uml.ClassifierAbstract}},
-	})
-	_ = d.AddClass(uml.ClassNode{
-		NodeID: "Dog", Name: "Dog",
-		Methods: []uml.Method{{Visibility: uml.VisPublic, Name: "speak"}},
-	})
-	d.Graph().Node("Dog").X, d.Graph().Node("Dog").Y = 190, 0
-	_ = d.AddRelation(uml.Relation{From: "Dog", To: "Animal", ToEnd: uml.EndInheritance})
-}
-
-// seedKanban gives a Kanban with no columns a small board — three lanes and
-// five cards, one with an icon and an icon label, one with label chips, an
-// assignee and two card-field values (a Changed text and a Steps bar), one
-// with a Changed text — since a fresh board has no lanes and would render blank. The
-// seed is part of every combo's config, like seedText.
-func seedKanban(w core.Widget) {
-	kb, ok := w.(*inputs.Kanban)
-	if !ok || len(kb.Columns()) > 0 {
-		return
-	}
-	kb.SetColumns([]inputs.KanbanColumn{
-		{Key: "todo", Title: "To Do"},
-		{Key: "doing", Title: "Doing", WipLimit: 3},
-		{Key: "done", Title: "Done"},
-	})
-	kb.SetCardFields([]inputs.KanbanCardField{
-		{Key: "changed", Label: "Changed", Shown: true},
-		{Key: "steps", Label: "Steps", Shown: true},
-	})
-	kb.SetCards([]inputs.KanbanCard{
-		{Key: "1", Column: "todo", Title: "Fix login redirect", Icon: theme.IconFilter, IconLabel: "Bug"},
-		{Key: "2", Column: "todo", Title: "Write release notes"},
-		{Key: "3", Column: "doing", Title: "Board keyboard support", Badge: "P1", Labels: []string{"ui"}, Assignees: []string{"Ada Lovelace"}, Values: []inputs.KanbanCardValue{
-			{Key: "changed", Text: "12m"},
-			{Key: "steps", Text: "2 of 5", Progress: 0.4, HasProgress: true, Tone: inputs.ToneInfo},
-		}},
-		{Key: "4", Column: "doing", Title: "Lane limit", Values: []inputs.KanbanCardValue{{Key: "changed", Text: "3h"}}},
-		{Key: "5", Column: "done", Title: "Split kanban.go"},
-	})
-}
-
-// seedDiagnosticsPill gives a DiagnosticsPill two errors and a warning, since a
-// pill with no problems is hidden and would render blank. It is part of every
-// combo's config, like seedText.
-func seedDiagnosticsPill(w core.Widget) {
-	p, ok := w.(*editors.DiagnosticsPill)
-	if !ok || len(p.Entries()) > 0 {
-		return
-	}
-	p.SetDiagnostics([]editors.Diagnostic{
-		{Severity: editors.SeverityError, Message: "Title is required.", MetaKey: "title"},
-		{Severity: editors.SeverityError, Message: "Link is broken."},
-		{Severity: editors.SeverityWarning, Message: "Image has no description."},
-	})
-}
-
 // seedText fills empty Text/Label/Title string fields with the widget's name
 // so text-bearing widgets render legibly instead of as an empty frame. The
 // seed is part of every combo's config and is stated on the page.
@@ -382,18 +290,6 @@ func seedText(spec catalog.Widget, w core.Widget) {
 		}
 	}
 
-	// Collection widgets (Checkbox, RadioButton) expose their items as an
-	// "Options" []string field. Seed a few when empty so the control renders
-	// real rows — otherwise its shots (base and every interaction state) are a
-	// blank canvas, and the state sweep skips them as identical-to-base.
-	for _, f := range spec.Fields {
-		if f.Name != "Options" || f.Set == nil || f.Get == nil {
-			continue
-		}
-		if cur, ok := f.Get(w).([]string); ok && len(cur) == 0 {
-			f.Set(w, []string{"Option one", "Option two", "Option three"})
-		}
-	}
 }
 
 // setField writes v (a bool for a boolean field, or a Go-typed enum value for

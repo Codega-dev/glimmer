@@ -3,6 +3,7 @@ package inputs
 import (
 	"github.com/ricochet2200/glimmer/catalog"
 	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/theme"
 )
 
 func init() {
@@ -25,7 +26,32 @@ func init() {
 			{Name: "MoveFailed", ParamType: "KanbanMoveFailure"},
 			emptySignal,
 		},
-		New:    func(id string) core.Widget { return NewKanban(id) },
+		New: func(id string) core.Widget { return NewKanban(id) },
+		Example: func(w core.Widget) {
+			kb := w.(*Kanban)
+			if len(kb.Columns()) > 0 {
+				return
+			}
+			kb.SetColumns([]KanbanColumn{
+				{Key: "todo", Title: "To Do"},
+				{Key: "doing", Title: "Doing", WipLimit: 3},
+				{Key: "done", Title: "Done"},
+			})
+			kb.SetCardFields([]KanbanCardField{
+				{Key: "changed", Label: "Changed", Shown: true},
+				{Key: "steps", Label: "Steps", Shown: true},
+			})
+			kb.SetCards([]KanbanCard{
+				{Key: "1", Column: "todo", Title: "Fix login redirect", Icon: theme.IconFilter, IconLabel: "Bug"},
+				{Key: "2", Column: "todo", Title: "Write release notes"},
+				{Key: "3", Column: "doing", Title: "Board keyboard support", Badge: "P1", Labels: []string{"ui"}, Assignees: []string{"Ada Lovelace"}, Values: []KanbanCardValue{
+					{Key: "changed", Text: "12m"},
+					{Key: "steps", Text: "2 of 5", Progress: 0.4, HasProgress: true, Tone: ToneInfo},
+				}},
+				{Key: "4", Column: "doing", Title: "Lane limit", Values: []KanbanCardValue{{Key: "changed", Text: "3h"}}},
+				{Key: "5", Column: "done", Title: "Split kanban.go"},
+			})
+		},
 		Fields: emptyFields,
 		Features: []catalog.FieldSpec{
 			{Name: "LaneLimit", Label: "Cards shown per lane", Type: catalog.FieldInt, Default: kanbanDefaultLaneLimit,
