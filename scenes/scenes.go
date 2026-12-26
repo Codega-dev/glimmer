@@ -298,7 +298,12 @@ func All() []Scene {
 			nav := inputs.NewContainer("d.nav")
 			nav.SetVariant(theme.ContainerPlain)
 			nav.SetLayout(layout.NewVerticalLayout(theme.Active().Tokens.Space(1)))
-			nav.AddChild(inputs.NewLabel("d.heading", "Mail"))
+			heading := inputs.NewLabel("d.heading", "Mail")
+			// Align the heading's text with the row labels: text buttons
+			// inset their text by Space(3) (InsetUnitMd), so the heading
+			// takes the same left inset.
+			heading.SetPaddingLeft(float64(theme.Active().Tokens.Space(theme.InsetUnitMd)))
+			nav.AddChild(heading)
 			for _, item := range []struct{ id, text string }{
 				{"d.inbox", "Inbox"},
 				{"d.sent", "Sent"},

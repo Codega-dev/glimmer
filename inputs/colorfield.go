@@ -52,8 +52,9 @@ type ColorField struct {
 	Swatches  []color.RGBA // quick-reference swatches; nil → registered theme palettes
 	ShowAlpha bool
 
-	hash   *Label // the fixed "#" prefix, hidden while bound to a token
-	picker *ColorPickerDialog
+	hash       *Label // the fixed "#" prefix, hidden while bound to a token
+	hashSpacer *core.BaseWidget
+	picker     *ColorPickerDialog
 
 	// ref is the bound theme token ("token:<palette>/<name>") when the field
 	// tracks a token instead of a literal; "" when literal. refCancel removes the
@@ -118,14 +119,25 @@ func (f *ColorField) wire() {
 	f.hash = NewLabel(id+"_hash", "#")
 	f.hash.Inert = true // a click on the prefix falls through to focus the text
 
+	// hashSpacer stands in for the "#" while it is hidden (token bound):
+	// same width, invisible, so the adornment keeps the swatch + tight gap +
+	// prefix width and the first glyph stays a tight gap past the swatch.
+	f.hashSpacer = core.NewBaseWidget(id + "_hash_sp")
+	f.hashSpacer.SetMinSize(render.MeasureUITextWidth("#"), 1)
+
 	adorn := core.NewBaseWidget(id + "_adorn")
-	adorn.SetLayout(layout.NewHorizontalLayout(theme.Active().Tokens.Space(1)))
+	adorn.SetLayout(layout.NewHorizontalLayout(theme.Active().Tokens.Space(theme.GapUnitTight)))
 	adorn.SetLayoutCrossAlign(core.AlignCenter)
 	adorn.AddChild(f.swatch)
 	adorn.AddChild(f.hash)
+	adorn.AddChild(f.hashSpacer)
+	f.hashSpacer.SetVisible(false)
 	f.input.StartAdornment = adorn
 	// The adornment ends in the "#" prefix, which should butt against the hex
-	// digits ("#000000ff") rather than sit an icon-gap away from them.
+	// digits ("#000000ff") rather than sit an icon-gap away from them. The
+	// swatch-to-value distance is carried by the adornment's own spacing:
+	// the swatch, the "#" and a tight gap, so the first glyph never touches
+	// the swatch.
 	f.input.StartAdornmentFlush = true
 
 	// Release the token-binding hook when the field is permanently removed.
@@ -426,6 +438,9 @@ func (f *ColorField) SetColorRef(ref string) {
 	if f.hash != nil {
 		f.hash.SetVisible(false)
 	}
+	if f.hashSpacer != nil {
+		f.hashSpacer.SetVisible(true)
+	}
 	resolve := func() bool {
 		c, ok := theme.ResolveColorRef(ref)
 		if ok {
@@ -480,6 +495,9 @@ func (f *ColorField) clearRef() {
 	f.input.typingOff = false
 	if f.hash != nil {
 		f.hash.SetVisible(true)
+	}
+	if f.hashSpacer != nil {
+		f.hashSpacer.SetVisible(false)
 	}
 }
 

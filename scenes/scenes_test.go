@@ -139,6 +139,50 @@ func TestDrawerPermanentHasContent(t *testing.T) {
 	}
 }
 
+// TestDrawerPermanentHeadingAlignsWithRows requires the drawer scene's
+// heading text to start at the same x as the first row's label text.
+func TestDrawerPermanentHeadingAlignsWithRows(t *testing.T) {
+	prev := theme.Active()
+	defer theme.SetTheme(prev)
+	theme.SetTheme(themes.Light())
+
+	s, ok := scenes.Lookup("drawer-permanent")
+	if !ok {
+		t.Fatal("Lookup(drawer-permanent) failed")
+	}
+	root := scenes.Place(s)
+
+	var heading *inputs.Label
+	var firstRow *inputs.Button
+	var walk func(w core.Widget)
+	walk = func(w core.Widget) {
+		switch v := w.(type) {
+		case *inputs.Label:
+			if v.ID() == "d.heading" {
+				heading = v
+			}
+		case *inputs.Button:
+			if firstRow == nil && v.ID() == "d.inbox" {
+				firstRow = v
+			}
+		}
+		for _, c := range w.Children() {
+			walk(c)
+		}
+	}
+	walk(root)
+	if heading == nil {
+		t.Fatal("drawer-permanent has no heading label")
+	}
+	if firstRow == nil {
+		t.Fatal("drawer-permanent has no first row button")
+	}
+	if heading.TextRect().X != firstRow.TextRect().X {
+		t.Errorf("heading text starts at x=%d, first row text at x=%d; want equal",
+			heading.TextRect().X, firstRow.TextRect().X)
+	}
+}
+
 // TestBackdropShowsAnUnderlay requires the backdrop render to show content
 // through the scrim: at least three distinct colours inside the middle
 // third, where a flat scrim would give one.

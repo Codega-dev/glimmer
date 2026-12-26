@@ -25,7 +25,7 @@ const menuSubmenuGapUnits = 3
 // includes the chevron and gap so the paper grows wide enough.
 func newMenuSubmenuCell(id string, it menus.MenuItem, alignSlot bool) core.Widget {
 	tk := theme.Active().Tokens
-	cell := core.NewBaseWidget(id)
+	cell := &menuTwoLineCell{BaseWidget: core.NewBaseWidget(id)}
 	hl := layout.NewHorizontalLayout(tk.Space(menuSubmenuGapUnits))
 	hl.SetCrossAlign(core.AlignCenter)
 	cell.SetLayout(hl)
@@ -44,6 +44,7 @@ func newMenuSubmenuCell(id string, it menus.MenuItem, alignSlot bool) core.Widge
 	}
 	text.AddChild(head)
 	if it.Detail != "" {
+		cell.twoLine = true
 		sub := NewLabel(id+"-detail", it.Detail)
 		sub.Typography = theme.UITextStyleCaption
 		sub.SetTextColor(tk.OnSurfaceVariant)

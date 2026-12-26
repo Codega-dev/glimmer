@@ -1028,6 +1028,13 @@ func (n *NumberInput) layoutAdornment(r render.Rect) {
 //
 // While the field is read-only or disabled the buttons are hidden and the
 // frame takes the whole width.
+// spinnerDividers reports whether the frame's drawChrome must thin the
+// shared seam to one border-width divider: a Spinner NumberInput with
+// visible step buttons in the Outlined variant.
+func (n *NumberInput) spinnerDividers() bool {
+	return n.SpinnerStyle == NumberInputSpinner && !n.steppersHidden && n.input != nil && n.input.Variant() == theme.TextInputOutlined
+}
+
 func (n *NumberInput) layoutSpinner(r render.Rect) {
 	side := n.spinnerSide()
 	if n.steppersHidden {
@@ -1063,8 +1070,54 @@ func (n *NumberInput) layoutSpinner(r render.Rect) {
 // circleBtnStyles, the same table every other icon button in the package
 // resolves through — instead of a hand-rolled widget with its own
 // hot/pressed bools and FillRect-painted borders. syncStepButton applies
-// what follows the field: the Button Size, the Sharp shape, the border and
-// the state-tinted glyph.
+// what follows the field: the Button Size, the shape (the value field's
+// role for an Outlined field, Sharp otherwise), the border and the
+// state-tinted glyph.
+// applySpinnerStepCorners pins a Spinner step button's outer corners to
+// the value field's shape role and its inner corners to square, so the
+// group reads as one rounded control; the disabled frame carries the same
+// corners. The DisabledStyle's own TextColor stays the disabled tone.
+func applySpinnerStepCorners(b *Button, right bool, field *TextInput) {
+	r := theme.ShapeRadius(field.Shape(), b.Bounds().W, b.Bounds().H)
+	if b.Bounds().W <= 0 || b.Bounds().H <= 0 {
+		r = theme.ShapeRadius(field.Shape(), fieldBoxFloor(field.Size()), fieldBoxFloor(field.Size()))
+	}
+	tl, tr, bl, br := 0, 0, 0, 0
+	if right {
+		tr, br = r, r
+	} else {
+		tl, bl = r, r
+	}
+	// Already pinned to these corners with this border: re-pinning would
+	// rebuild the resolved styles and dirty the frame on every pass.
+	if b.pinnedCorners && b.NormalStyle != nil && b.DisabledStyle != nil &&
+		b.NormalStyle.BorderRadiusTL == tl && b.NormalStyle.BorderRadiusTR == tr &&
+		b.NormalStyle.BorderRadiusBL == bl && b.NormalStyle.BorderRadiusBR == br &&
+		b.NormalStyle.BorderColor != nil && *b.NormalStyle.BorderColor == b.BorderColor.Resolve(theme.Active().Tokens) &&
+		b.NormalStyle.BorderWidth == b.BorderWidth.Resolve(theme.Active().Tokens) {
+		return
+	}
+	b.pinnedCorners = true
+	pin := func(s *render.Style) *render.Style {
+		if s == nil {
+			return nil
+		}
+		c := s.CloneForWrite()
+		c.BorderRadius = 0
+		c.BorderRadiusTL, c.BorderRadiusTR, c.BorderRadiusBL, c.BorderRadiusBR = tl, tr, bl, br
+		bc := b.BorderColor.Resolve(theme.Active().Tokens)
+		c.BorderColor = &bc
+		c.BorderWidth = b.BorderWidth.Resolve(theme.Active().Tokens)
+		return c
+	}
+	b.NormalStyle = pin(b.rNormal)
+	b.HoverStyle = pin(b.rHover)
+	b.PressStyle = pin(b.rPressed)
+	b.DisabledStyle = pin(b.rDisabled)
+	b.rebuildResolvedStyles()
+	b.applyVisualState()
+}
+
 func newSpinnerStepButton(id, icon string, onTap func()) *Button {
 	b := NewButton(id, "")
 	b.SetVariant(theme.ButtonIcon)
@@ -1087,8 +1140,8 @@ func newSpinnerStepButton(id, icon string, onTap func()) *Button {
 // see syncStepButton. Called from refreshButtonState and layoutSpinner, so a
 // Size, Variant, state or theme change reaches the buttons.
 func (n *NumberInput) syncStepButtons() {
-	n.upGlyph = syncStepButton(n.upButton, theme.IconAdd, n.input.Variant(), n.input.Size(), n.upGlyph)
-	n.downGlyph = syncStepButton(n.downButton, theme.IconRemove, n.input.Variant(), n.input.Size(), n.downGlyph)
+	n.upGlyph = syncStepButton(n.upButton, theme.IconAdd, true, n.input, n.upGlyph)
+	n.downGlyph = syncStepButton(n.downButton, theme.IconRemove, false, n.input, n.downGlyph)
 }
 
 // stepButtonSize maps a field Size to the Icon Button Size of its Spinner
@@ -1115,8 +1168,7 @@ type stepGlyphKey struct {
 	glyph image.Image
 }
 
-// syncStepButton applies the field's Size (re-applying the Sharp shape,
-// which Button.SetSize resets to the theme shape), its variant's border (an
+// syncStepButton applies the field's Size, its variant's border (an
 // Outlined field boxes each button with the Outline token; Filled and Bare
 // leave them borderless) and the glyph tint, and returns the glyph key.
 //
@@ -1127,15 +1179,26 @@ type stepGlyphKey struct {
 // painted a disabled step glyph in full-strength OnSurface: darker than the
 // enabled one. A baked translucent glyph composites over the ground, so a
 // disabled step button reads lighter in both themes.
-func syncStepButton(b *Button, icon string, v theme.TextInputVariant, size theme.TextInputSize, key stepGlyphKey) stepGlyphKey {
+//
+// For an Outlined field the button pins only its outer corners to the
+// value field's shape role (ShapeRadius on the field's shape), keeping the
+// inner corners square and its DisabledStyle carrying the same frame, so
+// the group reads as one rounded control and a disabled step keeps its
+// frame while only its glyph dims.
+func syncStepButton(b *Button, icon string, right bool, field *TextInput, key stepGlyphKey) stepGlyphKey {
 	if b == nil {
 		return stepGlyphKey{}
 	}
+	v, size := field.Variant(), field.Size()
 	if bs := stepButtonSize(size); b.Size != bs {
 		b.SetSize(bs)
-		b.SetShape(render.Sharp)
 		key = stepGlyphKey{} // SetSize re-rasterised the glyph
 	}
+	shape := render.Sharp
+	if v == theme.TextInputOutlined {
+		shape = field.Shape()
+	}
+	b.SetShape(shape)
 	border, width := theme.ColorValue{}, theme.DimValue{}
 	if v == theme.TextInputOutlined {
 		border, width = theme.TokenColor(theme.ColorOutline), theme.DimValue{Literal: 1}
@@ -1144,6 +1207,9 @@ func syncStepButton(b *Button, icon string, v theme.TextInputVariant, size theme
 		b.BorderColor, b.BorderWidth = border, width
 		b.invalidateStyleCache()
 		b.applyVisualState()
+	}
+	if v == theme.TextInputOutlined {
+		applySpinnerStepCorners(b, right, field)
 	}
 	tint := theme.Active().Tokens.OnSurfaceVariant
 	if st := b.resolveVisualStyle(); st != nil && st.TextColor != nil {

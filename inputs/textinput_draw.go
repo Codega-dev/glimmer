@@ -73,6 +73,19 @@ func (t *TextInput) drawChrome(layer canvas.Surface, st *render.Style, th *theme
 		cp.BorderRadius = rad
 		cp.BorderRadiusTL, cp.BorderRadiusTR, cp.BorderRadiusBL, cp.BorderRadiusBR = 0, 0, 0, 0
 		render.DrawBackgroundBorder(layer, &cp, body)
+		if n, ok := t.Parent().(*NumberInput); ok && n.spinnerDividers() {
+			// The Spinner step buttons abut this box: each box draws its own
+			// border, so the shared edge paints twice. Clear the seam
+			// column and repaint one border-width divider (the button's
+			// border is drawn over it by the children pass, flush).
+			layer.SubSurface(image.Rect(0, fieldTop, st.BorderWidth, fieldTop+body.H)).Clear()
+			layer.FillRect(image.Rect(0, fieldTop, st.BorderWidth, fieldTop+body.H), *st.BorderColor)
+			// The plus button's rounded right corner leaves the top row of
+			// its box clear over the field's right border: the field paints
+			// the right border column once, whole.
+			layer.SubSurface(image.Rect(body.W-st.BorderWidth, fieldTop, body.W, fieldTop+body.H)).Clear()
+			layer.FillRect(image.Rect(body.W-st.BorderWidth, fieldTop, body.W, fieldTop+body.H), *st.BorderColor)
+		}
 	}
 }
 
@@ -202,6 +215,21 @@ func (t *TextInput) labelPaint(st *render.Style, th *theme.Theme) (fieldLabelPai
 
 	switch t.variant {
 	case theme.TextInputOutlined:
+		// A labelled Small Outlined field cannot hold a notched label and a
+		// value in its 24px box: the label is a fixed Caption row above the
+		// box, drawn in the resting-label colour, never animated, and the
+		// top border is drawn whole (progress 0, so no notch).
+		if t.size == theme.TextInputSizeSmall {
+			fixed := th.Tokens.OnSurfaceVariant
+			if t.hasError {
+				fixed = th.Tokens.Error
+			}
+			if !t.Enabled {
+				fixed = render.WithOpacity(th.Tokens.OnSurface, render.DisabledContentOpacity)
+			}
+			lp.x, lp.y, lp.col, lp.attr, lp.progress = st.Padding.Left, vo+floatLabelBaseline, fixed, fieldCaption(), 0
+			return lp, true
+		}
 		// Idle: inside the field at text baseline, full size.
 		idleX := t.restingLabelX(st)
 		idleY := t.labelRow() + vo + st.Padding.Top + render.UITextBaseline

@@ -457,6 +457,11 @@ type Tree struct {
 	// it and the host surfaces it in the Style section as a whole-number
 	// multiple.
 	RowPadV int
+	// SeparatorPadV is the vertical padding, as a whole SpacingBase
+	// multiple, above and below a separator row's 1px rule: a separator
+	// row is 2*Space(SeparatorPadV)+1 tall regardless of RowPadV or
+	// RowHeightFn. Defaults to theme.GapUnitDefault.
+	SeparatorPadV int
 	// CellPad overrides the per-side horizontal cell content inset (pixels). Zero
 	// falls back to the row's vertical pad (Space(RowPadV), 12dp by default) via
 	// cellPad(). A code-only knob (not host-exposed): a dense, spreadsheet-
@@ -1531,6 +1536,7 @@ func NewTree(id string) *Tree {
 		columns:       []TreeColumn{{Title: "Column 1", Sortable: true, Resizable: true}},
 		Selection:     SelectionSingle,
 		RowPadV:       rowPadDefault,
+		SeparatorPadV: theme.GapUnitDefault,
 		CellTruncate:  TruncateWrap,
 		RowVisible:    true,
 		selected:      map[*TreeNode]bool{},

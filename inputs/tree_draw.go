@@ -536,7 +536,7 @@ func (tt *Tree) drawRowRange(rowsTarget canvas.Surface, ds treeDrawState, firstR
 		// label paint for the divider line.
 		if node.IsSeparator {
 			if ds.tok.OutlineVariant.A > 0 {
-				dy := rowY + rowH/2
+				dy := rowY + tt.separatorPadPx()/2
 				rowsTarget.FillRect(image.Rect(ds.b.X+tt.cellPad(), dy, ds.b.X+ds.b.W-tt.cellPad(), dy+1), ds.tok.OutlineVariant)
 			}
 			zebra = 0

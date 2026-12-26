@@ -428,6 +428,13 @@ func treeStyleFor(tree func(core.Widget) *Tree) []catalog.FieldSpec {
 			Set: func(w core.Widget, v any) { tree(w).RowPadV = v.(int) },
 		},
 		{
+			Name: "SeparatorPadV", Label: "Separator padding",
+			Type: catalog.FieldInt, Default: theme.GapUnitDefault,
+			Doc: "Vertical padding above and below a separator row's 1px rule, as a spacing-grid multiple: a separator row is 2*Space(SeparatorPadV)+1 tall, independent of RowPadV and RowHeightFn.",
+			Get: func(w core.Widget) any { return tree(w).SeparatorPadV },
+			Set: func(w core.Widget, v any) { tree(w).SeparatorPadV = v.(int) },
+		},
+		{
 			Name: "Indent", Label: "Indent",
 			Type: catalog.FieldInt, Default: 0,
 			Doc: "Per-depth column-0 step as a spacing-grid multiple (0 = the 16dp default).",
@@ -555,7 +562,7 @@ func registerTreeVariants() {
 		Name:            "Tree",
 		Summary:         "Hierarchical tree: rows nest with expand/collapse carets.",
 		FieldOverrides:  []catalog.FieldOverride{{Field: "Variant", Value: TreeGrid}},
-		InspectorFields: []string{"RowPadV", "Indent", "RowSeparator", "StickyHeader", "FlatHeader", "ColumnDividers", "SuppressHeader", "SelectionStyle", "Selection", "Deletable", "Insertable", "Editable", "ShowSort", "ShowFilter", "ResizableColumns", "RowReorder", "OverflowY", "OverflowX"},
+		InspectorFields: []string{"RowPadV", "SeparatorPadV", "Indent", "RowSeparator", "StickyHeader", "FlatHeader", "ColumnDividers", "SuppressHeader", "SelectionStyle", "Selection", "Deletable", "Insertable", "Editable", "ShowSort", "ShowFilter", "ResizableColumns", "RowReorder", "OverflowY", "OverflowX"},
 	})
 	catalog.RegisterBuiltinVariant(catalog.Variant{
 		Base:            "Tree",
@@ -568,7 +575,7 @@ func registerTreeVariants() {
 		Base: "Tree", Name: "List",
 		Summary:         "Flat single-column list: one stretch column, no header.",
 		FieldOverrides:  []catalog.FieldOverride{{Field: "Variant", Value: TreeList}},
-		InspectorFields: []string{"RowPadV", "RowSeparator", "StickyHeader", "SelectionStyle"},
+		InspectorFields: []string{"RowPadV", "SeparatorPadV", "RowSeparator", "StickyHeader", "SelectionStyle"},
 	})
 	catalog.RegisterBuiltinVariant(catalog.Variant{
 		Base:            "Tree",

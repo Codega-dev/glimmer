@@ -468,9 +468,10 @@ func tabLabelPadRight(btn *Button) int {
 // tab i, or 0 when the tab has no badge / a close-button (which absorbs
 // the slot). Mirrors closeWidthAt so layoutStrip can sum the per-tab
 // chrome budget in one expression. Only what the label's own padding
-// does not already provide is reserved: the badge sits Space(0.5) after
-// the label text (dot and count alike) with at least Space(GapUnitTight)
-// past it to the next tab's button edge / the container edge.
+// does not already provide is reserved: the badge sits
+// Space(theme.GapUnitTight) after the label text (dot and count alike)
+// with at least Space(GapUnitTight) past it to the next tab's button
+// edge / the container edge.
 func (tv *TabView) badgeWidthAt(i int) int {
 	if i < 0 || i >= len(tv.badges) || tv.badges[i] == nil {
 		return 0
@@ -483,7 +484,7 @@ func (tv *TabView) badgeWidthAt(i int) int {
 		return 0
 	}
 	tok := theme.Active().Tokens
-	w := tok.Space(0.5) + sz.W + tok.Space(theme.GapUnitTight) - tabLabelPadRight(tv.group.Button(i))
+	w := tok.Space(theme.GapUnitTight) + sz.W + tok.Space(theme.GapUnitTight) - tabLabelPadRight(tv.group.Button(i))
 	return max(0, w)
 }
 
