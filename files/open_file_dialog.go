@@ -28,7 +28,8 @@ const (
 )
 
 // FileFilter is one entry in the filter dropdown. Patterns use filepath.Match
-// syntax; an empty Patterns slice means "match all".
+// syntax and ignore case ("*.jpg" takes "PHOTO.JPG"); an empty Patterns slice
+// means "match all".
 type FileFilter struct {
 	Label    string
 	Patterns []string
@@ -749,7 +750,7 @@ func (d *OpenFileDialog) matchesFilter(e FileEntry) bool {
 		return true
 	}
 	for _, p := range patterns {
-		if ok, err := filepath.Match(p, e.Name); err == nil && ok {
+		if ok, err := filepath.Match(strings.ToLower(p), strings.ToLower(e.Name)); err == nil && ok {
 			return true
 		}
 	}
