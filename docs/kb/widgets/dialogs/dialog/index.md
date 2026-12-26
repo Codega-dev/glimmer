@@ -58,7 +58,11 @@ variants are unchanged.
 
 Show it with `Open()` (or `Show(screenW, screenH)`, the sized primitive `Open` calls) and dismiss it with `Close()`. A dialog can be
 attached anywhere in the tree (it still must be *in* the tree for focus/keyboard
-routing) because rendering escapes to the overlay layer when visible. Dialogs are
+routing) because rendering escapes to the overlay layer when visible. A dialog in a
+child list takes no room and no gap — it implements `core.OutOfFlow`, so its
+parent's layout never measures it, never moves it, and never gives it a slot,
+open or closed; the dialog owns its screen-space bounds. In design mode
+(`DesignMode`) it keeps its slot and paints inline instead. Dialogs are
 not auto-dismissed by other dialogs, so they **stack** — pushing one closes any
 open dropdown/menu/tooltip but leaves other dialogs in place.
 

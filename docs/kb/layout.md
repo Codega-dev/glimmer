@@ -242,6 +242,14 @@ keeps its gutter and its gap. In auto-fit mode a hidden cell takes no track at
 all — the flow re-packs around it — so an auto-fit grid's `Measure` and
 `Arrange` see the same item list.
 
+An out-of-flow child (one implementing `core.OutOfFlow` with `OutOfFlow()`
+returning true, such as a runtime dialog) is dropped by `core.VisibleChildren`
+/ `LayoutInputs` like a hidden child, but unlike a hidden child it is visible
+and owns its bounds: the parent's layout does not measure it, does not give it
+a slot or a gap, does not call `Layout` on it, and does not park it at a zero
+rect. An in-tree dialog therefore takes no room and is not moved by its
+parent's layout; the dialog itself positions its frame in screen space.
+
 ## The containment invariant
 
 This is the load-bearing rule of the whole package:
