@@ -174,6 +174,9 @@ func TestFieldBoxHeights(t *testing.T) {
 				return 0
 			}
 			if variant == theme.TextInputOutlined {
+				if size == theme.TextInputSizeSmall {
+					return cap + tok.Space(0.5) // fixed Caption row, like Small Filled
+				}
 				return (cap + 1) / 2
 			}
 			if variant == theme.TextInputFilled && size == theme.TextInputSizeSmall {
@@ -295,7 +298,7 @@ func TestFieldBoxHeights(t *testing.T) {
 		simg, _ := paintField(sm, tok, 0)
 		inkCol := padL + 2
 		var labelRows, valueRows []int
-		split := (cap+1)/2 + tok.Space(1) + 2 // below the ring, into the gap
+		split := cap + tok.Space(0.5) // fixed Caption row above the box
 		for y := 0; y < simg.Bounds().Dy(); y++ {
 			if withinPx(simg.RGBAAt(inkCol, y), tok.SurfaceDim, 3) {
 				continue

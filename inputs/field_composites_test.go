@@ -362,7 +362,9 @@ func TestNumberSpinnerHelperPaintedOnce(t *testing.T) {
 		check := func(n *inputs.NumberInput, text string, col color.RGBA) {
 			t.Helper()
 			img := compositePaint(n, 280)
-			_, boxBottom := compositeBoxRows(img, 279)
+			// The up button's rounded right corner clears the last row of
+			// its box, so scan the field's right border, not the edge.
+			_, boxBottom := compositeBoxRows(img, 280-2*40-2)
 			got := compositeInkCount(img, image.Rect(0, boxBottom+1, 280, img.Bounds().Dy()))
 			want := compositeSinglePaintInk(text, col)
 			if diff := got - want; diff*50 > want || -diff*50 > want {

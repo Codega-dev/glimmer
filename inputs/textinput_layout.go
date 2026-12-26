@@ -256,6 +256,9 @@ func (t *TextInput) naturalLabelRow() int {
 		}
 		return 0
 	}
+	if t.variant == theme.TextInputOutlined && t.size == theme.TextInputSizeSmall {
+		return t.smallFilledLabelRow()
+	}
 	return outlinedLabelReserve()
 }
 
@@ -280,11 +283,11 @@ func (t *TextInput) labelRow() int {
 	if !t.labelOnly() {
 		return 0
 	}
-	if t.variant == theme.TextInputFilled {
+	if t.variant == theme.TextInputFilled || (t.variant == theme.TextInputOutlined && t.size == theme.TextInputSizeSmall) {
 		if t.size != theme.TextInputSizeSmall {
 			return 0
 		}
-		// The fixed Caption row above a Small Filled box erodes toward cap,
+		// The fixed Caption row above a Small Filled / Small Outlined box erodes toward cap,
 		// never below it, so the row keeps a full line for its glyphs.
 		natural := t.smallFilledLabelRow()
 		boundsH := t.Bounds().H
