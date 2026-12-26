@@ -166,3 +166,21 @@ func TestApplyIncoming_LeavesABlockThatReadsTheSame(t *testing.T) {
 		t.Fatalf("%q", e.Source())
 	}
 }
+
+// With nothing edited here the document is the incoming file, to the letter: the runs
+// that are left of the old one change nothing of how it is written.
+func TestApplyIncoming_IsWrittenAsTheFile(t *testing.T) {
+	for _, c := range [][2]string{
+		{"a**ab** `a\\-`&amp;", "a**ab** `a\\-\\-`&amp;"},
+		{"ab&`a\\-` b`a\\-`**ab**-b", "ab&`a\\-x b`a\\-`**ab**-b"},
+		{"b)ab`a\\-`&b", "b)ab-a\\-`&b"},
+	} {
+		e := NewEditorFromSource("e", c[0], MarkdownFlavor{})
+		if _, err := e.ApplyIncoming(c[0], c[1], "bo"); err != nil {
+			t.Fatal(err)
+		}
+		if got, want := e.Source(), (MarkdownFlavor{}).Serialize(MarkdownFlavor{}.Parse(c[1])); got != want {
+			t.Errorf("%q to %q is written %q, want %q", c[0], c[1], got, want)
+		}
+	}
+}
