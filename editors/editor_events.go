@@ -446,6 +446,11 @@ func (e *Editor) wireKeys() {
 			ev.Handled = true
 			return
 		}
+		// A key a field of the bar has no use for is not one for the document:
+		// Backspace in an empty field would delete the selected match.
+		if e.findFieldFocused() {
+			return
+		}
 		if e.handleCompletionKey(ev) {
 			ev.Handled = true
 			return

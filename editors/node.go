@@ -261,7 +261,7 @@ type RenderCtx struct {
 	// can toggle the item — the indicator is a painted marker, not a widget.
 	OnPaintTaskMarker func(itemID string, box render.Rect)
 
-	// OnPaintLinkRun, when non-nil, is invoked for each inline link run
+	// OnPaintLinkRun, when non-nil, is invoked for each inline link run or picture
 	// painted, with its href and the rect it occupies (same coordinate space
 	// as OnPaintEmbed). The Editor records these so a click can follow the
 	// link and a hover can show the pointer cursor — inline links are styled
@@ -1137,6 +1137,9 @@ func (n *ParagraphNode) Paint(layer canvas.Surface, origin render.Point, ctx *Re
 				}
 				if eb, ok := sp.node.(*EmbedNode); ok {
 					eb.Paint(layer, render.Point{X: x, Y: embedY}, ctx)
+					if url, _ := eb.Attr("linkURL").(string); url != "" && ctx != nil && ctx.OnPaintLinkRun != nil {
+						ctx.OnPaintLinkRun(url, render.Rect{X: x, Y: embedY, W: sp.embedW, H: sp.embedH})
+					}
 					if ctx != nil && ctx.OnPaintEmbed != nil {
 						ctx.OnPaintEmbed(eb, render.Rect{
 							X: x, Y: embedY, W: sp.embedW, H: sp.embedH,

@@ -1903,9 +1903,12 @@ func countBacktickRuns(children []Node) map[int]int {
 // link target, so that they are written as one. Code spans stay separate
 // (adjacent spans keep their own delimiters).
 func mergeableTextRuns(a, b *TextRunNode) bool {
-	if a.Text() == "" || b.Text() == "" {
-		return false
-	}
+	return a.Text() != "" && b.Text() != "" && sameTextLook(a, b)
+}
+
+// sameTextLook reports whether neither run is code and both carry the same
+// marks and link target.
+func sameTextLook(a, b *TextRunNode) bool {
 	if code, _ := a.Attr("code").(bool); code {
 		return false
 	}

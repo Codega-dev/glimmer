@@ -132,13 +132,13 @@ var defaultEditorKeymap = Keymap{
 		// Use the flavor-aware serializer so embeds copy as their text
 		// form (e.g. ![alt](url)) instead of the U+FFFC placeholder.
 		if text := e.SelectedSerialized(); text != "" {
-			_ = clipboard.SetClipboard(text)
+			e.setClipboard(text)
 		}
 		return true
 	}},
 	{Key: core.KeyX, Mods: core.ModPrimary, Run: func(e *Editor) bool {
 		if text := e.SelectedSerialized(); text != "" && e.effectiveEditable() {
-			_ = clipboard.SetClipboard(text)
+			e.setClipboard(text)
 			e.DeleteRange(e.Selection)
 		}
 		return true
@@ -375,19 +375,36 @@ func (e *Editor) blockBoundary(p Position, toEnd bool) Position {
 	return Position{NodeID: leaves[0].NodeID(), Offset: 0}
 }
 
+// setClipboard puts copied text on the clipboard, remembering it when it is
+// markdown source rather than text as it shows.
+func (e *Editor) setClipboard(text string) {
+	lastCopied = ""
+	if _, plain := plainFragment(extractFragment(e.Doc, e.Selection)); !plain && isMarkdownFamilyFlavor(e.Flavor) {
+		lastCopied = text
+	}
+	_ = clipboard.SetClipboard(text)
+}
+
 // insertWithNewlines pastes text that may contain '\n', splitting blocks at
 // each newline. Mirrors how a user would type the text manually. In the
 // markdown family a markdown hard-break line end ("\" or two or more trailing
 // spaces before a non-empty line) pastes as a HardBreakNode instead of a block
 // split, so copied line breaks round-trip as the break the user sees.
+//
+// Source that an editor copied has its escapes read, or a paste of "a\-b"
+// would show the backslash the copied text did not.
 func insertWithNewlines(e *Editor, text string) {
 	lines := splitOnNewline(text)
 	markdown := isMarkdownFamilyFlavor(e.Flavor)
+	copied := markdown && text == lastCopied
 	for i, line := range lines {
 		if i > 0 {
 			if !markdown || !pasteHardBreakAtNewline(e, lines[i-1], line) {
 				e.SplitNode(e.Selection.Focus)
 			}
+		}
+		if copied {
+			line = readCopied(line)
 		}
 		if line != "" {
 			e.InsertText(e.Selection.Focus, line)

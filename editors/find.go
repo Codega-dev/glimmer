@@ -34,12 +34,21 @@ type findState struct {
 	replaceInput *inputs.TextInput
 }
 
-// findMatch is one occurrence of the query inside a leaf, expressed in
-// rune offsets so it lines up with Position.Offset.
+// findMatch is one occurrence of the query: from Start in the run NodeID to
+// End in the run EndID, another run where the text is divided (see
+// joinedRuns). Start and End are rune offsets, like Position.Offset.
 type findMatch struct {
 	NodeID string
 	Start  int
+	EndID  string
 	End    int
+}
+
+func (m findMatch) span() Range {
+	return Range{
+		Anchor: Position{NodeID: m.NodeID, Offset: m.Start},
+		Focus:  Position{NodeID: m.EndID, Offset: m.End},
+	}
 }
 
 const (
@@ -121,6 +130,10 @@ func (e *Editor) OpenFind() {
 	})
 	st.replaceInput.SubscribeSubmitted(func() { e.replaceCurrent() })
 
+	// The dispatcher takes focus from a widget outside the tree.
+	st.queryInput.SetParent(e)
+	st.replaceInput.SetParent(e)
+
 	e.find = st
 	e.findRecompute()
 	e.findResetCurrentFromCaret()
@@ -174,23 +187,25 @@ func (e *Editor) findRecompute() {
 		return
 	}
 	needle := lowerRunes(q)
-	for _, leaf := range LeavesInOrder(e.Doc) {
+	for _, t := range joinedTexts(e.Doc) {
 		// A hard break's text is '\n'; skipping it keeps the query from ever
 		// matching a line break.
-		if _, ok := leaf.(*HardBreakNode); ok {
+		if _, ok := t.runs[0].(*HardBreakNode); ok {
 			continue
 		}
-		hay := lowerRunes(leaf.Text())
+		hay := lowerRunes(string(t.text))
 		from := 0
 		for {
 			i := indexRunes(hay, needle, from)
 			if i < 0 {
 				break
 			}
+			at := t.span(i, i+len(needle))
 			e.find.Matches = append(e.find.Matches, findMatch{
-				NodeID: leaf.NodeID(),
-				Start:  i,
-				End:    i + len(needle),
+				NodeID: at.Anchor.NodeID,
+				Start:  at.Anchor.Offset,
+				EndID:  at.Focus.NodeID,
+				End:    at.Focus.Offset,
 			})
 			if len(e.find.Matches) >= findMatchMaxScan {
 				return
@@ -259,22 +274,13 @@ func (e *Editor) findSelectCurrent() {
 		return
 	}
 	m := e.find.Matches[e.find.Current]
-	leaf := FindNode(e.Doc, m.NodeID)
-	if leaf == nil {
+	start, end := FindNode(e.Doc, m.NodeID), FindNode(e.Doc, m.EndID)
+	if start == nil || end == nil {
 		return
 	}
-	n := leaf.RuneCount()
-	a, b := m.Start, m.End
-	if a > n {
-		a = n
-	}
-	if b > n {
-		b = n
-	}
-	e.Selection = Range{
-		Anchor: Position{NodeID: m.NodeID, Offset: a},
-		Focus:  Position{NodeID: m.NodeID, Offset: b},
-	}
+	e.Selection = m.span()
+	e.Selection.Anchor.Offset = min(m.Start, start.RuneCount())
+	e.Selection.Focus.Offset = min(m.End, end.RuneCount())
 	e.blinkCounter = 0
 	e.broadcastAwareness()
 	e.revealCaret()
@@ -291,10 +297,7 @@ func (e *Editor) replaceCurrent() {
 		return
 	}
 	m := e.find.Matches[e.find.Current]
-	e.DeleteRange(Range{
-		Anchor: Position{NodeID: m.NodeID, Offset: m.Start},
-		Focus:  Position{NodeID: m.NodeID, Offset: m.End},
-	})
+	e.DeleteRange(m.span())
 	if e.find.Replace != "" {
 		e.InsertText(Position{NodeID: m.NodeID, Offset: m.Start}, e.find.Replace)
 	}
@@ -318,10 +321,7 @@ func (e *Editor) replaceAll() {
 	matches := append([]findMatch(nil), e.find.Matches...)
 	for i := len(matches) - 1; i >= 0; i-- {
 		m := matches[i]
-		e.DeleteRange(Range{
-			Anchor: Position{NodeID: m.NodeID, Offset: m.Start},
-			Focus:  Position{NodeID: m.NodeID, Offset: m.End},
-		})
+		e.DeleteRange(m.span())
 		if e.find.Replace != "" {
 			e.InsertText(Position{NodeID: m.NodeID, Offset: m.Start}, e.find.Replace)
 		}
@@ -549,7 +549,13 @@ func (e *Editor) paintFindMatches(layer canvas.Surface) {
 		col = render.WithOpacity(theme.Active().Tokens.Warning, render.FindMatchOpacity)
 	}
 	for _, match := range e.find.Matches {
-		e.paintRunBand(layer, match.NodeID, match.Start, match.End, col)
+		if match.NodeID == match.EndID {
+			e.paintRunBand(layer, match.NodeID, match.Start, match.End, col)
+			continue
+		}
+		for _, sp := range leavesInRange(e.Doc, match.span()) {
+			e.paintRunBand(layer, sp.leaf.NodeID(), sp.a, sp.b, col)
+		}
 	}
 }
 

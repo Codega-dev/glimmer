@@ -175,7 +175,11 @@ func NextPosition(doc Node, p Position) Position {
 	leaves := navigableLeaves(doc)
 	for i, l := range leaves {
 		if l.NodeID() == p.NodeID && i+1 < len(leaves) {
-			return Position{NodeID: leaves[i+1].NodeID(), Offset: 0}
+			next := Position{NodeID: leaves[i+1].NodeID(), Offset: 0}
+			if joinedNeighbor(doc, l, leaves[i+1]) {
+				return NextPosition(doc, next) // the same place: go on
+			}
+			return next
 		}
 	}
 	return p
@@ -201,8 +205,11 @@ func PrevPosition(doc Node, p Position) Position {
 	leaves := navigableLeaves(doc)
 	for i, l := range leaves {
 		if l.NodeID() == p.NodeID && i > 0 {
-			prev := leaves[i-1]
-			return Position{NodeID: prev.NodeID(), Offset: prev.RuneCount()}
+			prev := Position{NodeID: leaves[i-1].NodeID(), Offset: leaves[i-1].RuneCount()}
+			if joinedNeighbor(doc, l, leaves[i-1]) {
+				return PrevPosition(doc, prev) // the same place: go on
+			}
+			return prev
 		}
 	}
 	return p

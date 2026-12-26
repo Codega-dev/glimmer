@@ -8,11 +8,11 @@ import "unicode"
 // contribute nothing; code-block and code-span text counts like prose.
 func CountWords(root Node) int {
 	n := 0
-	for _, leaf := range LeavesInOrder(root) {
-		if _, isEmbed := leaf.(*EmbedNode); isEmbed {
+	for _, t := range joinedTexts(root) {
+		if _, isEmbed := t.runs[0].(*EmbedNode); isEmbed {
 			continue
 		}
-		n += countWordsIn(leaf.Text())
+		n += countWordsIn(string(t.text))
 	}
 	return n
 }

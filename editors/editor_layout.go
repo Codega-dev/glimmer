@@ -39,7 +39,7 @@ type nodeLayout struct {
 // content.
 func (e *Editor) Children() []core.Widget {
 	base := e.BaseWidget.Children()
-	if e.Doc == nil || len(e.embedBounds) == 0 {
+	if e.Doc == nil || len(e.embedBounds) == 0 && e.find == nil {
 		return base
 	}
 	// In edit mode, hide most interactive embeds so clicks select the embed
