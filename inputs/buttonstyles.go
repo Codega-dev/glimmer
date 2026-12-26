@@ -189,8 +189,13 @@ func transparentTextStyles(t theme.Tokens, primary, inactive, onSurface color.RG
 }
 
 // elevatedBtnStyles is Filled plus an Material 3 elevation halo (resting 2, hover 3).
+// Its pressed fill uses DeepPressedColor: SurfaceLow sits near a luminance
+// extreme, where PressedColor has no room to move.
 func elevatedBtnStyles(t theme.Tokens, bg, fg color.RGBA) buttonStyles {
 	bs := filledBtnStyles(t, bg, fg)
+	if bs.Pressed != nil {
+		bs.Pressed.BackgroundColor = rgba(render.DeepPressedColor(bg))
+	}
 	for _, s := range []*render.Style{bs.Normal, bs.Hover, bs.Pressed, bs.Checked, bs.CheckedHover, bs.CheckedPressed} {
 		if s != nil {
 			s.Elevation = 2
