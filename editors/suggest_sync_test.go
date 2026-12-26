@@ -408,6 +408,26 @@ func TestRebaseReview(t *testing.T) {
 	}
 }
 
+// A suggestion that is rejected and brought back by undo before the store has
+// answered the rejection stays, under an id the store will take: a removed one is
+// gone for good. One that somebody else removed does not come back.
+func TestRebaseReviewKeepsWhatUndoBroughtBack(t *testing.T) {
+	with := Review{Suggestions: []ReviewSuggestion{{ID: "s", Kind: ReviewInsert, Text: "s", By: "x", At: 1, Updated: 1}}}
+	answer := Review{Removed: map[string]int64{"s": 5}}
+	for name, sent := range map[string]Review{"not noted": {}, "noted": answer} {
+		got, _ := RebaseReview(sent, with, answer)
+		if _, gone := got.Removed["s"]; !gone || len(got.Suggestions) != 1 || got.Suggestions[0].ID != "s.2" {
+			t.Errorf("removal %s in what was sent: %s", name, reviewJSON(got))
+		}
+		if change, any := DiffReview(answer, got, false); !any || len(change.Suggestions) != 1 {
+			t.Errorf("nothing to store again: %s", reviewJSON(change))
+		}
+	}
+	if got, _ := RebaseReview(with, with, answer); len(got.Suggestions) != 0 {
+		t.Errorf("somebody else's removal is undone: %s", reviewJSON(got))
+	}
+}
+
 // Someone who opens a document others have been writing in takes their tree:
 // from then on ops land where they were meant, in both directions.
 func TestAdoptSnapshot(t *testing.T) {
