@@ -143,3 +143,27 @@ func TestTabViewBadgeGapIsGapUnitTight(t *testing.T) {
 		})
 	}
 }
+
+// TestTabViewBadgeGapFollowsSpacingBase pins the badge lead gap at
+// SpacingBase 4 (4px) and 5 (5px): one GapUnitTight unit, not a half
+// unit. This lives here, in the TabView test surface, so the pin does
+// not depend on the off-grid spacing test's expectations.
+func TestTabViewBadgeGapFollowsSpacingBase(t *testing.T) {
+	for _, base := range []int{4, 5} {
+		t.Run(fmt.Sprintf("base%d", base), func(t *testing.T) {
+			spacingRolesTheme(t, base)
+			tv := NewTabView("tv")
+			tv.AddTab("Inbox", core.NewBaseWidget("a"))
+			tv.AddTab("Sent", core.NewBaseWidget("b"))
+			tv.SetTabBadgeCount(0, 5)
+			tv.Layout(render.Rect{X: 0, Y: 0, W: 1000, H: 200})
+			tv.Draw(canvas.NewCPUSurface(1000, 200))
+			btn := tv.HeaderButton(0)
+			textEnd := btn.Bounds().Right() - tabLabelPadRight(btn)
+			bb := tv.TabBadge(0).Bounds()
+			if got, want := bb.X-textEnd, base; got != want {
+				t.Errorf("badge lead gap at SpacingBase %d = %d, want %d", base, got, want)
+			}
+		})
+	}
+}
