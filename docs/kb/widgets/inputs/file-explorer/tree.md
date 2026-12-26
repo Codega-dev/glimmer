@@ -228,7 +228,7 @@ Widget overview: [index.md](../../files/file-explorer/index.md).
 
 **Config:** Tree variant with ActionsOverflow = 1.
 
-**Expect:** Whether action columns (cell type "action", or a Button cell template) stay one button per action or fold into one trailing overflow (more) column whose menu lists them by label: Never keeps them, Narrow folds when the grid cannot fit them beside its data columns and unfolds when it can, Always is the dense preset.
+**Expect:** Whether action columns (cell type "action", or a Button cell template) stay one button per action or fold into one trailing overflow (more) column whose menu lists them by label: Never keeps them, Narrow folds when the grid cannot fit them beside its data columns and unfolds when it can, Always is the dense setting.
 
 ## actions-overflow-always
 
@@ -236,7 +236,7 @@ Widget overview: [index.md](../../files/file-explorer/index.md).
 
 **Config:** Tree variant with ActionsOverflow = 2.
 
-**Expect:** Whether action columns (cell type "action", or a Button cell template) stay one button per action or fold into one trailing overflow (more) column whose menu lists them by label: Never keeps them, Narrow folds when the grid cannot fit them beside its data columns and unfolds when it can, Always is the dense preset.
+**Expect:** Whether action columns (cell type "action", or a Button cell template) stay one button per action or fold into one trailing overflow (more) column whose menu lists them by label: Never keeps them, Narrow folds when the grid cannot fit them beside its data columns and unfolds when it can, Always is the dense setting.
 
 ## actions-reveal-on-hover
 

@@ -1,6 +1,6 @@
 # Chart — WorkflowFlow
 
-Alias of Flow with a minimum-size floor for the ticket-flow preset, kept so a document saved under the old name still resolves.
+Alias of Flow with a minimum-size floor for the ticket-flow configuration, kept so a document saved under the old name still resolves.
 
 Widget overview: [index.md](index.md).
 
@@ -12,7 +12,7 @@ Widget overview: [index.md](index.md).
 
 **Config:** WorkflowFlow variant defaults (Variant=Flow).
 
-**Expect:** Alias of Flow with a minimum-size floor for the ticket-flow preset, kept so a document saved under the old name still resolves.
+**Expect:** Alias of Flow with a minimum-size floor for the ticket-flow configuration, kept so a document saved under the old name still resolves.
 
 ## zoom-x-false
 
