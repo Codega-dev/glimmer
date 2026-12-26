@@ -26,6 +26,15 @@ import (
 // fill would provide).
 
 func crispBorderOver(t *testing.T, w, h int, border color.RGBA, draw func(s canvas.Surface)) {
+	crispBorderOverSides(t, w, h, true, border, draw)
+}
+
+// crispBorderOverSides is crispBorderOver with the left/right edge probes
+// optional: a pill (radius = height/2) has no straight run on its sides —
+// the mid-height side pixel sits on the arc, where AA blends the border
+// toward the backdrop — so a pill-shaped widget is probed top and bottom
+// only, where its straight runs are.
+func crispBorderOverSides(t *testing.T, w, h int, sides bool, border color.RGBA, draw func(s canvas.Surface)) {
 	t.Helper()
 	s := canvas.NewCPUSurface(w, h)
 	s.FillRect(image.Rect(0, 0, w, h), themeActiveSurface())
@@ -40,8 +49,18 @@ func crispBorderOver(t *testing.T, w, h int, border color.RGBA, draw func(s canv
 	}{
 		{"top", xmid, 0},
 		{"bottom", xmid, h - 1},
-		{"left", 0, ymid},
-		{"right", w - 1, ymid},
+	}
+	if sides {
+		cases = append(cases,
+			struct {
+				name string
+				x, y int
+			}{"left", 0, ymid},
+			struct {
+				name string
+				x, y int
+			}{"right", w - 1, ymid},
+		)
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -89,7 +108,9 @@ func TestOutlinedChipBorderCrisp(t *testing.T) {
 			if got := chip.Button.EffectiveStyle(); got == nil || got.BorderColor == nil || *got.BorderColor != border {
 				t.Fatalf("outlined chip border = %v, want %v", gotBorder(got), border)
 			}
-			crispBorderOver(t, 120, 32, border, chip.Draw)
+			// A pill's sides are arcs, not straight runs, so probe only
+			// the top and bottom straight runs.
+			crispBorderOverSides(t, 120, 32, false, border, chip.Draw)
 		})
 	}
 }

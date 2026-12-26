@@ -49,15 +49,16 @@ func chipSameImage(a, b image.Image) bool {
 	return true
 }
 
-// textRightEdge is the chip's rightmost column (relative to its left edge)
-// holding label ink: scanning leftwards from inside the trailing end, the
-// first column whose centre-band pixels differ from the chip's body pixel.
-func textRightEdge(p paintedChip) int {
-	body := p.body()
+// textRightEdgeNear is the chip's rightmost column (relative to its left
+// edge) holding label ink: scanning leftwards from inside the trailing end,
+// the first column whose centre-band pixels are near the text colour. It
+// scans against the text colour, not "different from the body", so the body
+// colour (which changes when the chip is selected) cannot move the answer.
+func textRightEdgeNear(p paintedChip, text color.RGBA) int {
 	y0, y1 := p.bounds.Y+p.bounds.H/4, p.bounds.Y+3*p.bounds.H/4
 	for x := p.bounds.X + p.bounds.W - 3; x > p.bounds.X+3; x-- {
 		for y := y0; y < y1; y++ {
-			if !rgbNear(p.img.RGBAAt(x, y), body, 24) {
+			if rgbNear(p.img.RGBAAt(x, y), text, 24) {
 				return x - p.bounds.X
 			}
 		}
@@ -125,7 +126,12 @@ func TestFilterChipCheckReplacesIcon(t *testing.T) {
 			if after.bounds.W != before.bounds.W {
 				t.Errorf("selecting a chip with an Icon changed its width: %d → %d", before.bounds.W, after.bounds.W)
 			}
-			if b, a := textRightEdge(before), textRightEdge(after); b != a || b < 0 {
+			// The text itself is compared by its own colour, not by
+			// "different from the body": selecting changes the body
+			// colour, so a body-relative scan would move even though
+			// the glyphs did not.
+			b, a := textRightEdgeNear(before, before.textColor(t)), textRightEdgeNear(after, after.textColor(t))
+			if b != a || b < 0 {
 				t.Errorf("label text moved on select: trailing ink at %d unselected, %d selected", b, a)
 			}
 
@@ -134,7 +140,7 @@ func TestFilterChipCheckReplacesIcon(t *testing.T) {
 			if got := c.Button.Label.Icon; !chipSameImage(got, labelGlyph) {
 				t.Error("deselecting did not restore the chip's own label glyph")
 			}
-			if b, a := textRightEdge(before), textRightEdge(again); b != a {
+			if b, a := textRightEdgeNear(before, before.textColor(t)), textRightEdgeNear(again, again.textColor(t)); b != a {
 				t.Errorf("label text moved on deselect: trailing ink at %d, then %d", b, a)
 			}
 		})
