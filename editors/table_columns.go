@@ -92,13 +92,14 @@ func (r *tableEmbedRenderer) fitColumns(total int, least, titles []int) []int {
 	return widths
 }
 
-// measureCell is the size of a cell with source src.
+// measureCell is the size of a cell with source src. It has a line, also when
+// there is nothing in it.
 func (r *tableEmbedRenderer) measureCell(src string) cellSize {
 	if lines := r.cellLines(src); lines != nil {
 		return measureLines(lines, r.flavor)
 	}
 	var sz cellSize
-	for _, line := range strings.Split(cellDisplayText(src), "\n") {
+	for _, line := range strings.Split(r.labelText(src), "\n") {
 		sz.lines = append(sz.lines, render.MeasureUITextWidth(line))
 		for _, w := range strings.Fields(line) {
 			sz.word = max(sz.word, render.MeasureUITextWidth(w))

@@ -86,8 +86,17 @@ func (r *tableEmbedRenderer) newCell(node *inputs.TreeNode, col int, id string) 
 func (c *tableCell) fill(src string) {
 	c.src, c.pick = src, cellSelection{}
 	c.SetEditValue(cellEditValue(src))
-	c.SetText(cellDisplayText(src))
+	c.SetText(c.r.labelText(src))
 	c.Repaint()
+}
+
+// labelText is what a Label shows for the cell source src: nothing when there
+// is nothing to see, so that a cell of only line breaks is one line high.
+func (r *tableEmbedRenderer) labelText(src string) string {
+	if r.cellLines(src); r.parsed[src].blank {
+		return ""
+	}
+	return cellDisplayText(src)
 }
 
 // lines is the content to draw, nil when the Label shows it.
@@ -364,18 +373,26 @@ func (c *tableCell) resizing(fn func()) {
 	}
 }
 
+// parsedCell is what cellLines found in a cell source.
+type parsedCell struct {
+	lines []Node
+	blank bool // there is nothing to see
+}
+
 // cellLines is the cell content of src as paragraphs, one for each of its
-// lines, or nil when it is text a Label shows as well.
+// lines, or nil when a Label shows it as well: plain text, or nothing at all.
+//
+// **Ensures:** a result that is not nil has a line.
 func (r *tableEmbedRenderer) cellLines(src string) []Node {
 	fl, ok := r.flavor.(cellFlavor)
 	if !ok || !strings.ContainsAny(src, "*_~`[<&:@") && !strings.Contains(src, "www.") {
 		return nil
 	}
-	if lines, ok := r.parsed[src]; ok {
-		return lines
+	if c, ok := r.parsed[src]; ok {
+		return c.lines
 	}
 	lines := fl.parseCell(src)
-	marked := false
+	blank, marked := len(lines) == 0, false
 	var text []string
 	for _, l := range lines {
 		l.SetAttr(cellTextAttr, true)
@@ -397,19 +414,20 @@ func (r *tableEmbedRenderer) cellLines(src string) []Node {
 		text = append(text, b.String())
 		collapseSpaces(l)
 	}
-	if !marked && strings.Join(text, "\n") == cellDisplayText(src) {
+	if blank || !marked && strings.Join(text, "\n") == cellDisplayText(src) {
 		lines = nil
 	}
 	if r.parsed == nil {
-		r.parsed = map[string][]Node{}
+		r.parsed = map[string]parsedCell{}
 	}
-	r.parsed[src] = lines
+	r.parsed[src] = parsedCell{lines: lines, blank: blank}
 	return lines
 }
 
+// linkOf is the address a leaf links to, "" for none.
 func linkOf(leaf Node) string {
-	href, _ := leaf.Attr("linkURL").(string)
-	return href
+	source, _ := leaf.Attr("linkURL").(string)
+	return linkAddress(source)
 }
 
 // measureLines is the size of a cell drawn as paragraphs. A picture counts

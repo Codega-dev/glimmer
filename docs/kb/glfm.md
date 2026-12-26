@@ -51,7 +51,7 @@ What normalization does:
   links to the same destination and title merge into one.
 - A link whose text equals its absolute destination (or `mailto:` plus an
   email text) is written `<…>`. A bare email or URL autolink is written
-  `<…>`, `www.` autolinks keep their text (`[www.x.test](http://www.x.test)`),
+  `<…>` with the spelling it had (`<https://a.test/?b=1&amp;c=2>`), `www.` autolinks keep their text (`[www.x.test](http://www.x.test)`),
   and relative links keep the bracket form (`[page](page)`).
 - Single-quoted and parenthesised titles become double-quoted, and titles
   are otherwise kept as written. A title that is exactly `width=N`,

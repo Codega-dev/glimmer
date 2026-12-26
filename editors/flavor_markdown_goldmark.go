@@ -336,8 +336,8 @@ func (f MarkdownFlavor) mapInline(para *ParagraphNode, n gast.Node, src []byte, 
 			url = "mailto:" + url
 		}
 		m := marks
-		m.linkURL = url
-		para.AppendChild(runWithMarks(string(v.Label(src)), m))
+		m.linkURL = autolinkSource(url)
+		appendAutolinkText(para, string(v.Label(src)), m)
 
 	case *gast.Image:
 		// The title rides the embed as an attr so it survives the round

@@ -1517,8 +1517,8 @@ func linkStretch(children []Node, i int) (start, end int) {
 
 // angleLinkText reports whether a link span can be written in angle-bracket
 // autolink form, and the text to put between the brackets. Only a plain,
-// unmarked, untitled link whose text is a CommonMark absolute URI equal to
-// its destination, or an email address whose destination is mailto: plus
+// unmarked, untitled link whose text is a CommonMark absolute URI spelled as
+// its destination is, or an email address whose destination is mailto: plus
 // the text, qualifies: anything else re-parses as raw HTML or loses marks.
 func angleLinkText(span []Node, url, title string) (string, bool) {
 	if title != "" {
@@ -1545,8 +1545,12 @@ func angleLinkText(span []Node, url, title string) (string, bool) {
 	if runs != 1 {
 		return "", false
 	}
-	if text == url && absoluteURIRe.MatchString(text) {
-		return text, true
+	if text == url {
+		// Between the brackets a backslash is itself, not half an escape.
+		label := unescapeCellText(text)
+		if absoluteURIRe.MatchString(label) && linkAddress(autolinkSource(label)) == linkAddress(url) {
+			return label, true
+		}
 	}
 	if url == "mailto:"+text && emailAutolinkRe.MatchString(text) {
 		return text, true

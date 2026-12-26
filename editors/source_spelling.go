@@ -25,7 +25,10 @@ type spelling struct{ shown, source string }
 
 // readSpellings splits the source of an inline text segment into its literal
 // text, its escapes and its character references.
-func readSpellings(src string) []spelling {
+func readSpellings(src string) []spelling { return splitSpellings(src, true) }
+
+// splitSpellings is readSpellings, or without escapes only its references.
+func splitSpellings(src string, escapes bool) []spelling {
 	var out []spelling
 	from := 0
 	put := func(at, n int, shown string) {
@@ -37,7 +40,7 @@ func readSpellings(src string) []spelling {
 	}
 	for i := 0; i < len(src); i++ {
 		switch {
-		case src[i] == '\\' && i+1 < len(src) && isASCIIPunctuation(src[i+1]):
+		case escapes && src[i] == '\\' && i+1 < len(src) && isASCIIPunctuation(src[i+1]):
 			put(i, 2, src[i+1:i+2])
 			i++
 		case src[i] == '&':
@@ -77,7 +80,16 @@ func characterReference(s string) (shown string, n int) {
 
 // appendText appends the runs of an inline text segment to para.
 func appendText(para *ParagraphNode, src string, marks markSet) {
-	pieces := readSpellings(src)
+	appendPieces(para, readSpellings(src), marks)
+}
+
+// appendAutolinkText is appendText for the label of an autolink, where a
+// backslash is no escape.
+func appendAutolinkText(para *ParagraphNode, label string, marks markSet) {
+	appendPieces(para, splitSpellings(label, false), marks)
+}
+
+func appendPieces(para *ParagraphNode, pieces []spelling, marks markSet) {
 	if len(pieces) == 0 {
 		pieces = []spelling{{}}
 	}

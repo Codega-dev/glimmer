@@ -101,7 +101,7 @@ type tableEmbedRenderer struct {
 	linkMenu *inputs.Menu
 
 	// parsed holds cellLines by source.
-	parsed map[string][]Node
+	parsed map[string]parsedCell
 }
 
 // newTableEmbedRenderer builds a renderer wrapping an empty grid-edit table.

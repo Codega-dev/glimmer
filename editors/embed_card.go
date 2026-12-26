@@ -36,13 +36,19 @@ type embedCard struct {
 
 // cardFor is the card for the thing at address, called title by its author.
 func cardFor(title, address, icon string) embedCard {
-	c := embedCard{title: strings.Join(strings.Fields(title), " "), icon: icon}
-	if u, err := url.Parse(strings.TrimSpace(address)); err == nil && u.Scheme != "data" {
-		c.place = strings.TrimSuffix(u.Host+u.Path, "/")
-		if u.Scheme == "http" || u.Scheme == "https" {
+	c := embedCard{icon: icon}
+	if !isDataAddress(address) {
+		c.place = addressText(address)
+		if u, err := url.Parse(strings.TrimSpace(address)); err == nil && (u.Scheme == "http" || u.Scheme == "https") {
 			c.href = u.String()
 		}
 	}
+	return c.called(title)
+}
+
+// called gives the card its title: where it leads when the author gave none.
+func (c embedCard) called(title string) embedCard {
+	c.title = plainText(title)
 	if c.title == "" {
 		c.title, c.place = c.place, ""
 	}
@@ -76,6 +82,8 @@ type cardBox struct {
 	title, place render.Point
 	textW        int
 	twoLines     bool
+	// titleText and placeText are what of them fits.
+	titleText, placeText string
 }
 
 // layout is the card in at most maxW (0 is no limit). An inline one stands
@@ -113,6 +121,10 @@ func (c embedCard) layout(maxW int, inline bool) cardBox {
 	top := (h - textH) / 2
 	b.title = render.Point{X: pad + edge + gap, Y: top + titleBase}
 	b.place = render.Point{X: b.title.X, Y: top + titleH + placeBase}
+	b.titleText = render.FitRichTextWithEllipsis(c.title, b.textW, titleFace)
+	if b.twoLines {
+		b.placeText = render.FitRichTextWithEllipsis(c.place, b.textW, placeFace)
+	}
 	return b
 }
 
@@ -132,58 +144,78 @@ func (c embedCard) paint(layer canvas.Surface, at render.Point, b cardBox) {
 	drawIcon(c.icon, b.icon)
 	drawIcon("open_in_new", b.open)
 	titleFace, placeFace := cardFaces()
-	render.DrawRichStyledText(layer, render.FitRichTextWithEllipsis(c.title, b.textW, titleFace),
-		at.X+b.title.X, at.Y+b.title.Y, ink, titleFace)
+	render.DrawRichStyledText(layer, b.titleText, at.X+b.title.X, at.Y+b.title.Y, ink, titleFace)
 	if b.twoLines {
-		render.DrawRichStyledText(layer, render.FitRichTextWithEllipsis(c.place, b.textW, placeFace),
-			at.X+b.place.X, at.Y+b.place.Y, tok.OnSurfaceVariant, placeFace)
+		render.DrawRichStyledText(layer, b.placeText, at.X+b.place.X, at.Y+b.place.Y, tok.OnSurfaceVariant, placeFace)
 	}
 }
 
 // cardStack is the cards of one embed, one under the other, and the widgets a
 // reader's pointer and keyboard reach them by.
+//
+// **invariant:** laid is the layout of cards for the look it names. Every frame
+// asks for it several times, so whoever changes cards clears it (show), and
+// nothing else about a card is worked out while drawing.
 type cardStack struct {
 	cards  []embedCard
 	maxW   int
 	inline bool
+	laid   *laidCards
 
 	// follow opens a card's href; the editor sets it (wireEmbedCallbacks).
 	follow func(href string)
 	hit    *cardStackWidget
 }
 
-func (s *cardStack) gap() int { return scaledSpace(2) }
+// laidCards is where the cards of a stack go, from its top left corner.
+type laidCards struct {
+	look  cardLook
+	rects []render.Rect
+	boxes []cardBox
+	size  render.Size
+}
 
-// rects is where each card is, from the top left corner of the stack.
-func (s *cardStack) rects() []render.Rect {
-	out := make([]render.Rect, len(s.cards))
+// cardLook is all that a layout depends on besides the cards.
+type cardLook struct {
+	maxW      int
+	inline    bool
+	scale, em float64
+	theme     *theme.Theme
+}
+
+// show puts cards in the stack.
+func (s *cardStack) show(cards []embedCard) { s.cards, s.laid = cards, nil }
+
+func (s *cardStack) layout() *laidCards {
+	look := cardLook{maxW: s.maxW, inline: s.inline, scale: render.UIScale(), em: render.UIEm(), theme: theme.Active()}
+	if s.laid != nil && s.laid.look == look {
+		return s.laid
+	}
+	s.laid = &laidCards{look: look}
 	y := 0
-	for i, c := range s.cards {
-		sz := c.layout(s.maxW, s.inline).size
-		out[i] = render.Rect{Y: y, W: sz.W, H: sz.H}
-		y += sz.H + s.gap()
+	for _, c := range s.cards {
+		b := c.layout(s.maxW, s.inline)
+		r := render.Rect{Y: y, W: b.size.W, H: b.size.H}
+		s.laid.boxes, s.laid.rects = append(s.laid.boxes, b), append(s.laid.rects, r)
+		s.laid.size.W, s.laid.size.H = max(s.laid.size.W, r.W), r.Bottom()
+		y += r.H + scaledSpace(2)
 	}
-	return out
+	return s.laid
 }
 
-func (s *cardStack) measure() render.Size {
-	var sz render.Size
-	for _, r := range s.rects() {
-		sz.W, sz.H = max(sz.W, r.W), r.Bottom()
-	}
-	return sz
-}
+func (s *cardStack) measure() render.Size { return s.layout().size }
 
 func (s *cardStack) paint(layer canvas.Surface, at render.Point) {
-	for i, r := range s.rects() {
-		s.cards[i].paint(layer, render.Point{X: at.X + r.X, Y: at.Y + r.Y}, s.cards[i].layout(s.maxW, s.inline))
+	l := s.layout()
+	for i, r := range l.rects {
+		s.cards[i].paint(layer, render.Point{X: at.X + r.X, Y: at.Y + r.Y}, l.boxes[i])
 	}
 }
 
 // links is the areas that open something, for a stack painted at at.
 func (s *cardStack) links(at render.Point) []linkRegion {
 	var out []linkRegion
-	for i, r := range s.rects() {
+	for i, r := range s.layout().rects {
 		if href := s.cards[i].href; href != "" {
 			r.X, r.Y = r.X+at.X, r.Y+at.Y
 			out = append(out, linkRegion{rect: r, href: href})
@@ -305,7 +337,9 @@ func frameCards(src string) []embedCard {
 	for _, m := range frameRe.FindAllStringSubmatch(src, -1) {
 		attrs := map[string]string{}
 		for _, a := range frameAttrRe.FindAllStringSubmatch(m[1], -1) {
-			attrs[strings.ToLower(a[1])] = html.UnescapeString(a[2] + a[3])
+			if name := strings.ToLower(a[1]); attrs[name] == "" { // the first counts
+				attrs[name] = html.UnescapeString(a[2] + a[3])
+			}
 		}
 		title := attrs["title"]
 		if title == "" {
@@ -330,12 +364,22 @@ const pageIcon = "web_asset"
 // other address on the web is taken for a page.
 var pictureSuffixes = []string{".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".bmp", ".tif", ".tiff", ".avif", ".ico"}
 
-// pictureCard is the card for a picture address nothing can be drawn for.
-func pictureCard(alt, address string) embedCard {
-	icon := pageIcon
-	u, err := url.Parse(strings.TrimSpace(address))
-	if err != nil || u.Host == "" || slices.Contains(pictureSuffixes, strings.ToLower(path.Ext(u.Path))) {
-		icon = theme.IconImage
+// pictureCard is the card for a picture nothing can be drawn for. address and
+// link, where a linked picture leads ("" for none), are as the source spells
+// them. The card of a linked picture opens the link, so that is the place it
+// tells.
+func pictureCard(alt, address, link string) embedCard {
+	address = linkAddress(address)
+	icon := theme.IconImage
+	if !isDataAddress(address) {
+		u, err := url.Parse(strings.TrimSpace(address))
+		if err == nil && u.Host != "" && !slices.Contains(pictureSuffixes, strings.ToLower(path.Ext(u.Path))) {
+			icon = pageIcon
+		}
 	}
-	return cardFor(alt, address, icon)
+	if link == "" {
+		return cardFor(alt, address, icon)
+	}
+	to := linkAddress(link)
+	return embedCard{icon: icon, place: addressText(to), href: to}.called(alt)
 }

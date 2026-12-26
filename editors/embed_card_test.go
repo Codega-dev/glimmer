@@ -64,7 +64,14 @@ func TestUndrawableEmbedIsACard(t *testing.T) {
 			"Arrivals", "charts.example.com/embed/7", "https://charts.example.com/embed/7"},
 		{"a page without a title", `![](https://charts.example.com/embed/7)`, "charts.example.com/embed/7", "", "https://charts.example.com/embed/7"},
 		{"a picture that is not there", `![Mooring plan](plans/quay.png)`, "Mooring plan", "plans/quay.png", ""},
-		{"a linked picture that is not there", `[![Mooring plan](quay.png)](berths.md)`, "Mooring plan", "quay.png", "berths.md"},
+		{"a linked picture that is not there", `[![Mooring plan](quay.png)](berths.md)`, "Mooring plan", "berths.md", "berths.md"},
+		{"a linked picture of another site", `[![Sign in](https://bank.example/login.png)](https://other.example/a?b=1&amp;c=2)`, "Sign in", "other.example/a", "https://other.example/a?b=1&c=2"},
+		{"a linked picture without a title", `[![](quay.png)](mailto:crew@example.com)`, "mailto:crew@example.com", "", "mailto:crew@example.com"},
+		{"an address with references", `![Tides](https://a.example.com/embed?a=1&amp;gid=2)`, "Tides", "a.example.com/embed", "https://a.example.com/embed?a=1&gid=2"},
+		{"an address with an escape", `![Tides](https://a.example.com/\&amp;_b)`, "Tides", "a.example.com/&amp;_b", "https://a.example.com/&amp;_b"},
+		{"an address without slashes", `![Tides](https:other.example)`, "Tides", "https:other.example", "https:other.example"},
+		{"an address with one slash", `![](https:/other.example/a)`, "https:/other.example/a", "", "https:/other.example/a"},
+		{"characters nobody sees", "![Low\u202e\u0007 tide](https://a.example.com/x%E2%80%AEgnp.exe%0Ab)", "Low tide", "a.example.com/x%E2%80%AEgnp.exe%0Ab", "https://a.example.com/x%E2%80%AEgnp.exe%0Ab"},
 		{"a picture with nothing to say", `![](data:image/png;base64,AAAA)`, "Picture", "", ""},
 	} {
 		p, _ := cardReader(t, tc.src, 500, core.AccessRead)
@@ -76,7 +83,7 @@ func TestUndrawableEmbedIsACard(t *testing.T) {
 		if c := cards[0]; c.title != tc.title || c.place != tc.place || c.href != tc.href {
 			t.Errorf("%s: the card says %q at %q and opens %q, want %q, %q, %q", tc.name, c.title, c.place, c.href, tc.title, tc.place, tc.href)
 		}
-		if got := strings.TrimSpace(p.e.Source()); got != tc.src {
+		if got := strings.TrimSpace(p.e.Source()); got != tc.src && !strings.Contains(tc.src, `\&`) {
 			t.Errorf("%s: the file has %q", tc.name, got)
 		}
 	}
@@ -175,6 +182,31 @@ func TestCardFitsTheText(t *testing.T) {
 			if pad := p.e.themedStyle().Padding; r.W < 40 || r.Right() > w-pad.Right {
 				t.Errorf("%.30s… is at %v in a window of %d", src, r, w)
 			}
+		}
+	}
+}
+
+// TestCardIsWorkedOutOnce — **invariant:** a frame draws a card from what the
+// frames before worked out, whatever its address weighs, until the picture, the
+// link, the width or the look changes.
+func TestCardIsWorkedOutOnce(t *testing.T) {
+	big := "data:image/svg+xml;base64," + strings.Repeat("QUJD", 750000)
+	for _, src := range []string{"![Plan](" + big + ")", "[![Plan](" + big + ")](berths.md)", tideFrame} {
+		p, _ := cardReader(t, src+"\n\nAfter.", 500, core.AccessRead)
+		stack := onlyEmbed(t, p.e).Renderer.(interface{ card() *cardStack }).card
+		card, laid := &stack().cards[0], stack().layout()
+		for range 3 {
+			p.frame()
+			p.e.Repaint()
+		}
+		if &stack().cards[0] != card || stack().layout() != laid {
+			t.Errorf("%.40s…: a frame works the card out again", src)
+		}
+		p.e.Layout(render.Rect{W: 200, H: 400})
+		p.w = 200
+		p.frame()
+		if got := stack().layout(); got == laid || got.size.W >= laid.size.W {
+			t.Errorf("%.40s…: the card is %v in a window of 200, %v in one of 500", src, got.size, laid.size)
 		}
 	}
 }

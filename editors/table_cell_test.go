@@ -280,3 +280,49 @@ func TestCaretAtAFullLine(t *testing.T) {
 		}
 	}
 }
+
+// TestBlankCellIsACell — **invariant:** a cell with nothing to see in it is
+// one line high and is clicked, edited and left as any other.
+func TestBlankCellIsACell(t *testing.T) {
+	const page = "| A | B |\n| --- | --- |\n| %s | b |\n| a | b |\n\nAfter"
+	for _, cell := range []string{"<br>", "<br/>", "<br><br>", "&nbsp;", "&#32;", "` `", "<br>&nbsp;<br>", "**&nbsp;**"} {
+		src := strings.Replace(page, "%s", cell, 1)
+		for _, w := range []int{500, 60, 1} {
+			p := readMarkdown(t, src, w, 300)
+			if r := p.tableAt(0).table; r.CellRect(0, 0).H != r.CellRect(1, 0).H {
+				t.Errorf("window %d: the row with %q is %d high, the one below %d", w, cell, r.CellRect(0, 0).H, r.CellRect(1, 0).H)
+			}
+		}
+		p := readMarkdown(t, src, 500, 300)
+		at := p.middle(p.tableAt(0).table.CellRect(0, 0))
+		p.click(at, 2)
+		if c := p.cellAt(0, 0); !c.IsEditing() {
+			t.Fatalf("a double click does not edit the cell %q", cell)
+		}
+		p.press(1, core.KeyEnter)
+		p.source(src)
+		p.click(at, 2)
+		p.write("moored")
+		p.press(1, core.KeyEnter)
+		p.source(strings.Replace(page, "%s", "moored", 1))
+		p.click(at, 2)
+		p.write(strings.ReplaceAll(cell, "<br>", "\n"))
+		p.press(1, core.KeyEnter)
+		p.frame()
+	}
+}
+
+// TestCaretAfterATab — **invariant:** the caret after a tab at the end of a
+// full line is not before the tab.
+func TestCaretAfterATab(t *testing.T) {
+	for w := 60; w < 260; w++ {
+		p := readMarkdown(t, "Moor the ship", w, 200)
+		p.press(1, primary, core.KeyEnd)
+		before := p.e.pointForPosition(p.e.Selection.Focus)
+		p.e.InsertText(p.e.Selection.Focus, "\t")
+		p.press(1, primary, core.KeyEnd)
+		if after := p.e.pointForPosition(p.e.Selection.Focus); after.Y < before.Y || after.Y == before.Y && after.X < before.X {
+			t.Fatalf("window %d: the caret is at %v before the tab and at %v after it", w, before, after)
+		}
+	}
+}

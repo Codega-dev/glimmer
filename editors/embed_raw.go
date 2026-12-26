@@ -56,7 +56,8 @@ func (r *rawEmbedRenderer) Kind() string { return "raw" }
 // card is the cards shown for the payload, or nil when it shows as source.
 func (r *rawEmbedRenderer) card() *cardStack {
 	if r.framesFor != r.data {
-		r.framesFor, r.frames.cards = r.data, frameCards(r.data)
+		r.framesFor = r.data
+		r.frames.show(frameCards(r.data))
 	}
 	if len(r.frames.cards) == 0 {
 		return nil

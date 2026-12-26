@@ -17,7 +17,8 @@ A cell draws its inline content as the document's text does: bold, italic,
 struck text, code, links, icons at the size of the cell's text, and pictures
 no wider than their column (a column makes room for eight ems of a picture
 before it scales it down). A picture that cannot be shown is a
-[card](images.md) one line high. Titles are plain text.
+[card](images.md) one line high. Titles are plain text. A cell with nothing to
+see in it (`<br>`, `&nbsp;`) is one line high and is edited as any other.
 
 - A link opens as one in the text does: a reader clicks it, a writer
   Ctrl/Cmd+clicks it. By keyboard, Enter opens the link of the cell under the

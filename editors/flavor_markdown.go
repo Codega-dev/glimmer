@@ -516,9 +516,10 @@ type imageEmbedRenderer struct {
 	onPaper                  bool
 	wantW, wantH, maxW, maxH int
 
-	// cards stands in for the picture while there is none; link is where a
-	// linked picture leads, and inline is set beside other text.
+	// cards stands in for the picture while there is none, made for cardOf; link
+	// is where a linked picture leads, and inline is set beside other text.
 	cards  cardStack
+	cardOf struct{ alt, url, link string }
 	link   string
 	inline bool
 
@@ -535,11 +536,12 @@ func (r *imageEmbedRenderer) card() *cardStack {
 	if r.resolve(); r.img != nil {
 		return nil
 	}
-	c := pictureCard(r.alt, r.url)
-	if r.link != "" {
-		c.href = r.link
+	of := r.cardOf
+	of.alt, of.url, of.link = r.alt, r.url, r.link
+	if len(r.cards.cards) == 0 || of != r.cardOf {
+		r.cardOf = of
+		r.cards.show([]embedCard{pictureCard(r.alt, r.url, r.link)})
 	}
-	r.cards.cards = append(r.cards.cards[:0], c)
 	r.cards.maxW, r.cards.inline = r.maxW, r.inline
 	return &r.cards
 }
@@ -662,7 +664,7 @@ func (r *imageEmbedRenderer) resolve() {
 	}
 	r.resolved = true
 	if r.loader != nil {
-		r.img = r.loader(r.url)
+		r.img = r.loader(linkAddress(r.url))
 	}
 }
 

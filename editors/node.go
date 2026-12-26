@@ -262,7 +262,7 @@ type RenderCtx struct {
 	OnPaintTaskMarker func(itemID string, box render.Rect)
 
 	// OnPaintLinkRun, when non-nil, is invoked for each inline link run or picture
-	// painted, with its href and the rect it occupies (same coordinate space
+	// painted, with the address it opens and the rect it occupies (same space
 	// as OnPaintEmbed). The Editor records these so a click can follow the
 	// link and a hover can show the pointer cursor — inline links are styled
 	// text runs, not child widgets. One link may emit several rects (wrapped
@@ -1159,7 +1159,7 @@ func (n *ParagraphNode) Paint(layer canvas.Surface, origin render.Point, ctx *Re
 					eb.Paint(layer, render.Point{X: x, Y: embedY}, ctx)
 					if ctx != nil && ctx.OnPaintLinkRun != nil {
 						if url, _ := eb.Attr("linkURL").(string); url != "" {
-							ctx.OnPaintLinkRun(url, render.Rect{X: x, Y: embedY, W: sp.embedW, H: sp.embedH})
+							ctx.OnPaintLinkRun(linkAddress(url), render.Rect{X: x, Y: embedY, W: sp.embedW, H: sp.embedH})
 						} else if c, ok := eb.Renderer.(interface{ card() *cardStack }); ok {
 							if cards := c.card(); cards != nil {
 								for _, l := range cards.links(render.Point{X: x, Y: embedY}) {
@@ -1258,7 +1258,7 @@ func (n *ParagraphNode) Paint(layer canvas.Surface, origin render.Point, ctx *Re
 			// layout the glyphs use, so the region tracks the text exactly.
 			if linkURL != "" && ctx != nil && ctx.OnPaintLinkRun != nil {
 				endX := runeX(i, sliceEnd, line.RuneStart)
-				ctx.OnPaintLinkRun(linkURL, render.Rect{X: x, Y: y, W: endX - x, H: lineH})
+				ctx.OnPaintLinkRun(linkAddress(linkURL), render.Rect{X: x, Y: y, W: endX - x, H: lineH})
 			}
 
 			// Regex-highlighter path: leaves with a "spans" attr render

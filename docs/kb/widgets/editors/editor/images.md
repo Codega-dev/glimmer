@@ -8,9 +8,9 @@ One pixel of the file is one pixel of the page, at UI scale 1. An image size tit
 
 ## What cannot be drawn is a card
 
-An image with no picture to show (`OnLoadImage` is unset or answered nil, also while the host still fetches it) is a card in its place: the alt text, the host and path of its address, and an icon that tells a picture from a page. An HTML block that is nothing but frames (`<iframe>`, with or without `<div>`s and comments around them) is a card for each, titled by its `title` or `name`. Beside other text a card is one line high. Any other HTML shows as its source, wrapped to the text.
+An image with no picture to show (`OnLoadImage` is unset or answered nil, also while the host still fetches it) is a card in its place: the alt text, the host and path of its address, and an icon that tells a picture from a page. The address on a card is always the one the card opens: that of a linked picture is the link's, and one without a host is shown whole (`https:name.example`). A control or direction character shows percent-encoded in an address and not at all in a title. An HTML block that is nothing but frames (`<iframe>`, with or without `<div>`s and comments around them) is a card for each, titled by its `title` or `name`. Beside other text a card is one line high. Any other HTML shows as its source, wrapped to the text.
 
-A card whose address is `http` or `https`, or that stands in for a linked picture, opens it like a link: a reader clicks it, or reaches it with Tab and presses Enter or Space; a writer's click selects it and Ctrl/Cmd+click opens it. The document text is not changed by any of this.
+A card whose address is `http` or `https`, or that stands in for a linked picture, opens it like a link: a reader clicks it, or reaches it with Tab and presses Enter or Space; a writer's click selects it and Ctrl/Cmd+click opens it. What is opened, and what `OnLoadImage` is asked for, is the address with its escapes and character references read (`&amp;` is `&`). The document text is not changed by any of this.
 
 ## Image bytes go to the host
 
