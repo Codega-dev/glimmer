@@ -47,6 +47,17 @@ func (tt *Tree) rowPadPx() int {
 	return 2 * theme.Active().Tokens.Space(float64(tt.rowPad()))
 }
 
+// separatorPadPx is the total vertical padding a separator row adds around
+// its 1px rule: 2*Space(SeparatorPadV). A raw struct literal reads 0; a
+// separator row's height is separatorPadPx()+1, whatever the row height.
+func (tt *Tree) separatorPadPx() int {
+	return 2 * theme.Active().Tokens.Space(float64(tt.SeparatorPadV))
+}
+
+// separatorRowH is a separator row's height: its own padding around the 1px
+// rule, independent of RowPadV, SetRowHeight and RowHeightFn.
+func (tt *Tree) separatorRowH() int { return tt.separatorPadPx() + 1 }
+
 // RowHeightPx returns the resolved per-row height in pixels — the exported
 // resolver for embedders in other packages (FileExplorer, OpenFileDialog) that
 // do row-Y math and cannot reach the unexported rowH().
@@ -229,6 +240,9 @@ func (tt *Tree) rowHOf(row int) int {
 		return tt.textLineH() + tt.rowPadPx()
 	}
 	node := tt.visible[row]
+	if node.IsSeparator {
+		return tt.separatorRowH()
+	}
 	h := tt.rowBoxH(node)
 	if tt.RowHeightFn != nil {
 		if hh := tt.RowHeightFn(node); hh > h {
@@ -265,6 +279,16 @@ func (tt *Tree) rowBoxH(node *TreeNode) int {
 	if ctrlH > 0 && tt.rowSeparator() != RowNone {
 		h += 2 * theme.Active().Tokens.Space(cellBoxGapUnits)
 	}
+	// A two-line row (a second line below its first) carries the same top
+	// and bottom padding as a one-line row of the same Size: the one-line
+	// baseline is textLineH()+rowPadPx, so a two-line control cell (the
+	// menu's avatar / submenu cells) takes that same per-side pad around
+	// its two lines. A one-line control row keeps hugging its control.
+	if ctrlH > 0 && node != nil && tt.rowHasSecondLine(node) {
+		if padded := ctrlH + tt.rowPadPx(); padded > h {
+			h = padded
+		}
+	}
 	if textH > 0 {
 		if padded := textH + tt.rowPadPx(); padded > h {
 			h = padded
@@ -274,6 +298,22 @@ func (tt *Tree) rowBoxH(node *TreeNode) int {
 		h = lh
 	}
 	return h
+}
+
+// rowHasSecondLine reports whether node's row carries a second line: a
+// Detail line, or a control cell that stacks two lines (the menu's avatar
+// and submenu cells). A two-line row pads around both lines like a
+// one-line row pads around its single line.
+func (tt *Tree) rowHasSecondLine(node *TreeNode) bool {
+	if node.Detail != "" {
+		return true
+	}
+	for _, cell := range node.Cells {
+		if two, ok := cell.(*menuTwoLineCell); ok && two.twoLine {
+			return true
+		}
+	}
+	return false
 }
 
 // rowCellHeights returns the row's tallest text-cell height and tallest

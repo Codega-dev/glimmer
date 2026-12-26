@@ -251,6 +251,31 @@ func (p *Popover) Layout(render.Rect) {
 	}
 }
 
+// paperRadiusFor resolves the paper's corner radius: the anchor's shape
+// role and size, so a control's popup carries the same corner radius as
+// the control (a ComboBox dropdown matches its trigger). An anchor whose
+// shape resolves to a zero radius (Sharp) falls back to the theme's
+// default shape role resolved from the paper, exactly like an
+// unanchored popover; a theme whose Shape is Sharp still gives a square
+// paper. Anchors with a non-zero radius (Menu, ComboBox, pickers) keep
+// their radius.
+func (p *Popover) paperRadiusFor(paper render.Rect) int {
+	role := theme.Active().Tokens.Shape
+	sizeR := paper
+	if p.anchor != nil {
+		role = p.anchor.Base().Shape()
+		sizeR = p.anchor.Bounds()
+		if theme.ShapeRadius(role, sizeR.W, sizeR.H) == 0 {
+			role = theme.Active().Tokens.Shape
+			sizeR = paper
+		}
+	}
+	return theme.ShapeRadius(role, sizeR.W, sizeR.H)
+}
+
+// paperRadius is paperRadiusFor over the popover's current Bounds.
+func (p *Popover) paperRadius() int { return p.paperRadiusFor(p.Bounds()) }
+
 // Draw paints the menu paper chrome (shadow + surface + border) and the content
 // on top. Recomputes the rect each frame so the paper follows the trigger.
 func (p *Popover) Draw(s canvas.Surface) {
@@ -271,13 +296,7 @@ func (p *Popover) Draw(s canvas.Surface) {
 	// the paper is taller. Unanchored, it falls back to the theme's default shape
 	// resolved from the paper. Neither role is a hardcoded literal, so both stay
 	// theme-overridable.
-	role := theme.Active().Tokens.Shape
-	sizeR := paper
-	if p.anchor != nil {
-		role = p.anchor.Base().Shape()
-		sizeR = p.anchor.Bounds()
-	}
-	DrawDropdownChrome(s, paper, theme.ShapeRadius(role, sizeR.W, sizeR.H))
+	DrawDropdownChrome(s, paper, p.paperRadiusFor(paper))
 	if p.content != nil {
 		p.content.Layout(p.bodyRect(paper))
 		p.content.Draw(s)

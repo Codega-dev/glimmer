@@ -17,7 +17,7 @@ const menuAvatarSpace = 7
 // theming; the Tree sizes the row from this cell.
 func newMenuAvatarCell(id string, it menus.MenuItem) core.Widget {
 	tk := theme.Active().Tokens
-	cell := core.NewBaseWidget(id)
+	cell := &menuTwoLineCell{BaseWidget: core.NewBaseWidget(id)}
 	cell.SetLayout(layout.NewHorizontalLayout(tk.Space(2)))
 
 	av := NewAvatar(id+"-avatar", it.Initials)
@@ -32,6 +32,7 @@ func newMenuAvatarCell(id string, it menus.MenuItem) core.Widget {
 	head.Truncate = TruncateEllipsis
 	text.AddChild(head)
 	if it.Detail != "" {
+		cell.twoLine = true
 		sub := NewLabel(id+"-detail", it.Detail)
 		sub.Typography = theme.UITextStyleCaption
 		sub.SetTextColor(tk.OnSurfaceVariant)
