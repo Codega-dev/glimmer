@@ -12,6 +12,9 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
+
+	"github.com/ricochet2200/glimmer/clock"
 )
 
 // coPeer is one person at one editor. clock is their Lamport counter: a real
@@ -409,14 +412,21 @@ func coSeeds(t *testing.T) iter.Seq[uint64] {
 		}
 		found = nil
 	}
+	// A suggestion has the second it was made in. In half of the sessions no two have
+	// the same, in the others all have.
+	play := func(seed uint64, yield func(uint64) bool) bool {
+		var now atomic.Int64
+		defer clock.Set(func() time.Time { return time.Unix(1_800_000_000+now.Add(int64(seed/2%2)), 0) })()
+		return yield(seed)
+	}
 	return func(yield func(uint64) bool) {
 		for seed := first; seed < last; seed++ {
-			if !yield(seed) {
+			if !play(seed, yield) {
 				return
 			}
 		}
 		for _, seed := range found {
-			if !yield(seed) {
+			if !play(seed, yield) {
 				return
 			}
 		}
