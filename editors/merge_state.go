@@ -1764,6 +1764,13 @@ func (m *mergeState) stepIn(gone, n Node, by opStamp, v opView) Node {
 		return true
 	})
 	m.land([]Node{gone}, x, by, v)
+	if parent, _ := FindParent(m.doc, gone.NodeID()); parent != nil {
+		s := m.kidStrip(parent)
+		if i := s.liveKid(parent.NodeID(), gone.NodeID()); i >= 0 {
+			s.own()
+			s.pieces[i].saved = true
+		}
+	}
 	for _, leaf := range LeavesInOrder(gone) {
 		m.show(leaf.NodeID())
 	}
@@ -2042,7 +2049,7 @@ func (m *mergeState) reunite(n, carried Node, by opStamp, v opView, back *[]stri
 			continue
 		}
 		m.answer(id, by, v)
-		if !m.placed(id, v) {
+		if !m.placed(id, v) && !m.saved(id) {
 			continue
 		}
 		b := m.bring(c, by, v, back)
@@ -2070,6 +2077,21 @@ func (m *mergeState) putFor(id string) opStamp {
 		}
 	}
 	return opStamp{}
+}
+
+// saved reports whether node id is where it is only because what held it was gone when
+// something was put in it. It goes back with that.
+func (m *mergeState) saved(id string) bool {
+	parent, _ := FindParent(m.doc, id)
+	if parent == nil {
+		return false
+	}
+	s := m.kids[parent.NodeID()]
+	if s == nil {
+		return false
+	}
+	i := s.liveKid(parent.NodeID(), id)
+	return i >= 0 && s.pieces[i].saved
 }
 
 // placed reports whether v's owner knows that node id is where it is.

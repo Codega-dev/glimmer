@@ -70,6 +70,7 @@ type piece struct {
 	made  opStamp
 	with  opStamp // an op unknown to made's writer that p is here for: without it they do not see p
 	ghost bool    // p is not here and never was, but its writer thinks so
+	saved bool    // nobody put the child here: what it was in is gone, and it had to stand somewhere (stepIn)
 	cuts  []pieceCut
 	first string // the leaf it was in at first
 	moves []pieceMove

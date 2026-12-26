@@ -4,7 +4,10 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
+
+	"github.com/ricochet2200/glimmer/core"
 )
 
 // twoReplicas are two editors on one text, each the other's peer. What one does
@@ -392,5 +395,67 @@ func TestMergeCutBesideTextThatIsJoinedBack(t *testing.T) {
 	r.deliver()
 	if a, b := marked(r.a.Doc), marked(r.b.Doc); a != b || !strings.Contains(a, "kiloB") {
 		t.Errorf("a has %q and b %q, want the letter behind the word", a, b)
+	}
+}
+
+// Somebody quotes a list, or takes an item out of it, while somebody else joins the
+// paragraph behind it to its last item: every item keeps its text, and undo takes back
+// only what its author did.
+func TestMergeListMovesWhileALineJoinsIt(t *testing.T) {
+	const src = "- one\n- two\n\nthree"
+	press := func(e *Editor, line string) {
+		e.Selection = Range{Anchor: at(t, e, line, 0), Focus: at(t, e, line, 0)}
+		e.OnKeyDown(&core.KeyEvent{Key: core.KeyBackspace})
+	}
+	for _, c := range []struct {
+		name string
+		move func(e *Editor)
+	}{
+		{"quote", func(e *Editor) {
+			e.Selection = Range{Anchor: at(t, e, "two", 0), Focus: at(t, e, "two", 0)}
+			e.ToggleBlockquote()
+		}},
+		{"outdent the first", func(e *Editor) { press(e, "one") }},
+		{"outdent the second", func(e *Editor) { press(e, "two") }},
+	} {
+		// The clock of the second is as much ahead: its ops come between or
+		// behind those of the first.
+		for i := range 2 * 6 {
+			first, ahead := []string{"a", "b"}[i%2], uint64(i/2)
+			t.Run(fmt.Sprintf("%s, %d ahead, undone by %s first", c.name, ahead, first), func(t *testing.T) {
+				r := newTwoReplicas(t, src)
+				r.hold = true
+				now := atomic.AddUint64(&lamportCounter, 10)
+				c.move(r.a)
+				atomic.StoreUint64(&lamportCounter, now+ahead)
+				press(r.b, "three")
+				atomic.StoreUint64(&lamportCounter, now+100) // each has heard of the other
+				r.deliver()
+				whole := func(what string) {
+					t.Helper()
+					a, b := marked(r.a.Doc), marked(r.b.Doc)
+					if a != b {
+						t.Fatalf("%s: a has %q and b %q", what, a, b)
+					}
+					for _, word := range []string{"one", "two", "three"} {
+						if strings.Count(a, word) != 1 {
+							t.Fatalf("%s: %q is there %d times in %q", what, word, strings.Count(a, word), a)
+						}
+					}
+				}
+				whole("both")
+				undo := []*Editor{r.a, r.b}
+				if first == "b" {
+					slices.Reverse(undo)
+				}
+				for i, e := range undo {
+					e.Undo()
+					whole(fmt.Sprint("undo ", i+1))
+				}
+				if got := r.a.Source(); got != src {
+					t.Errorf("both undone: %q, want %q", got, src)
+				}
+			})
+		}
 	}
 }
