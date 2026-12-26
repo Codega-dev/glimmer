@@ -1,5 +1,7 @@
 package editors
 
+import "slices"
+
 // SplitNode splits the block containing p at p. For plain text this is
 // "insert a paragraph break at the caret".
 func (e *Editor) SplitNode(p Position) {
@@ -74,6 +76,28 @@ func (e *Editor) insertParagraphBeside(block Node, before bool) {
 	}
 }
 
+// joinInto moves the runs of block to the end of holder, the paragraph at the end
+// of the list or quote ahead of it. OpJoinNodes cannot say that: it joins two
+// blocks side by side, and its inverse leaves the paragraph where it was joined.
+func (e *Editor) joinInto(holder, block Node) {
+	runs := block.Children()
+	if leadingCheckboxEmbed(block) != nil {
+		runs = runs[1:]
+	}
+	runs = slices.Clone(runs)
+	e.beginUndoGroup()
+	defer e.endUndoGroup()
+	if err := e.applyOp(&OpRemoveNode{NodeID: block.NodeID(), AuthorID: e.Author, Stamp: nextLamportTS()}); err != nil {
+		return
+	}
+	for _, run := range runs {
+		if isTextRun(run) && run.Text() == "" {
+			continue
+		}
+		_ = e.applyOp(&OpInsertNode{ParentID: holder.NodeID(), Index: len(holder.Children()), Inserted: run.Clone(), AuthorID: e.Author, Stamp: nextLamportTS()})
+	}
+}
+
 // JoinNodes joins the block containing nodeID with its previous sibling.
 // Used by Backspace at offset 0 of a paragraph's first leaf.
 func (e *Editor) JoinNodes(nodeID string) {
@@ -105,6 +129,11 @@ func (e *Editor) JoinNodes(nodeID string) {
 	caretTarget := Position{
 		NodeID: leftLeaves[len(leftLeaves)-1].NodeID(),
 		Offset: len([]rune(leftLeaves[len(leftLeaves)-1].Text())),
+	}
+	if holder, _ := FindParent(left, caretTarget.NodeID); holder != nil && holder != left {
+		e.joinInto(holder, block)
+		e.Selection = Range{Anchor: caretTarget, Focus: caretTarget}
+		return
 	}
 	// OpJoinNodes adds the right block's first run to the left block's last
 	// one. When only one of them is a suggestion (or they are different ones)
