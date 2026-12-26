@@ -100,17 +100,27 @@ func (d *comboDropdown) setFooterContent(w core.Widget) {
 	d.RepaintSelf()
 }
 
-// footerContentHeight is the pinned footer content's natural height plus a
-// 1px divider above it, or 0 when none is set.
+// footerContentHeight is the pinned footer content's natural height plus the
+// rows' inset around it and a 1px divider above, or 0 when none is set.
 func (d *comboDropdown) footerContentHeight() int {
 	if d.footerContent == nil {
 		return 0
 	}
-	h := d.footerContent.Measure(render.Constraints{MaxW: d.Bounds().W, MaxH: 1 << 30}).H
+	pad := d.list.cellPad()
+	h := d.footerContent.Measure(render.Constraints{MaxW: max(d.Bounds().W-2*pad, 0), MaxH: 1 << 30}).H
 	if h <= 0 {
 		h = d.rowHeight()
 	}
-	return h + 1
+	return h + 2*pad + 1
+}
+
+// footerContentWidth is the paper width at which the pinned footer content
+// shows whole inside the option rows' inset, or 0 when none is set.
+func (d *comboDropdown) footerContentWidth() int {
+	if d.footerContent == nil {
+		return 0
+	}
+	return d.footerContent.Measure(render.Constraints{MaxW: 1 << 30, MaxH: 1 << 30}).W + 2*d.list.cellPad()
 }
 
 // footerHeight is the pinned footer's height including the 1px divider above
@@ -186,18 +196,13 @@ func (d *comboDropdown) SetRowHeight(h int) {
 	}
 }
 
-// naturalWidth is the paper width at which every visible row — option rows,
-// the pinned footer action and the pinned footer content — renders without
-// clipping.
+// naturalWidth is the paper width at which every visible row — option rows
+// and the pinned footer action — renders without clipping. The pinned footer
+// content has its own (footerContentWidth).
 func (d *comboDropdown) naturalWidth() int {
 	w := d.dropdownList.naturalWidth()
 	if d.footer != nil {
 		if fw := 2*d.footer.cellPad() + d.footer.measureColumnCellWidth(0); fw > w {
-			w = fw
-		}
-	}
-	if d.footerContent != nil {
-		if fw := d.footerContent.Measure(render.Constraints{MaxW: 1 << 30, MaxH: 1 << 30}).W; fw > w {
 			w = fw
 		}
 	}
@@ -302,8 +307,8 @@ func (d *comboDropdown) Layout(r render.Rect) {
 	d.list.Layout(body)
 	y := r.Y + listH
 	if d.footerContent != nil {
-		ch := d.footerContentHeight() - 1
-		d.footerContent.Layout(render.Rect{X: r.X, Y: y + 1, W: r.W, H: ch})
+		pad, ch := d.list.cellPad(), d.footerContentHeight()-1
+		d.footerContent.Layout(render.Rect{X: r.X + pad, Y: y + 1 + pad, W: max(r.W-2*pad, 0), H: ch - 2*pad})
 		y += d.footerContentHeight()
 	}
 	if d.footer != nil {

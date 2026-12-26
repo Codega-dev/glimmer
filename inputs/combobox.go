@@ -741,7 +741,7 @@ func (c *ComboBox) open() {
 	// need (within Menu's floor and cap): a bare trigger in a chip sentence is
 	// only as wide as its value, and pinning the menu to it ellipsised every
 	// option. Past the cap a row ellipsises and its tooltip carries the text.
-	pop.MinWidth = min(max(c.content.naturalWidth(), popupMenuMinWidth()), popupMenuMaxWidth())
+	pop.MinWidth = c.popupMinWidth()
 	c.content.rowTooltips = true
 	pop.PreferAbove = c.OpenAbove
 	pop.SetOnDismiss(c.onUserDismiss) // user dismissal settles, then clears
