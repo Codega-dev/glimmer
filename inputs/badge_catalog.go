@@ -15,6 +15,12 @@ func init() {
 		Qualifier:   "inputs",
 		DataShape:   catalog.DataShapeValue,
 		New:         func(id string) core.Widget { return NewBadge(id) },
+		Example: func(w core.Widget) {
+			b := w.(*Badge)
+			if b.Count == 0 {
+				b.SetCount(3)
+			}
+		},
 		Inputs: []catalog.BindInput{{
 			Field: "count", Type: "int", Setter: "SetCount",
 		}},

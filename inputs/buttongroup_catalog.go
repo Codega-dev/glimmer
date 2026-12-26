@@ -45,6 +45,14 @@ func init() {
 			{Name: "SetSwitchOn", ParamTypes: []string{"bool"}, Doc: "Selects the On segment (index 1) or Off (index 0) of a switch pair."},
 		},
 		New: func(id string) core.Widget { return NewButtonGroup(id, theme.ButtonFilled) },
+		Example: func(w core.Widget) {
+			bg := w.(*ButtonGroup)
+			if len(bg.Children()) > 0 {
+				return
+			}
+			bg.AddButton(bg.ID()+"-one", "One")
+			bg.AddButton(bg.ID()+"-two", "Two")
+		},
 		Fields: []catalog.FieldSpec{
 			{
 				Name: "Checked", Label: "Checked", Type: catalog.FieldBool, Default: false,
