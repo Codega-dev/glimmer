@@ -87,7 +87,10 @@ type Toolbar struct {
 	// hiddenBtns marks member buttons the collapse engine folded away
 	// (caller-hidden inside their group, so the group lays out the rest).
 	hiddenBtns map[*Button]bool
-	spilling   bool
+	// before holds, while a row is being fitted, the visibility each member the
+	// fold touched had when it began (see fold and settleFold).
+	before   map[*core.BaseWidget]bool
+	spilling bool
 	// actions is the registry forwarded to the overflow menu, so spilled
 	// rows can name actions. Stored because the menu only exists after
 	// the first spill.
@@ -479,19 +482,50 @@ func (t *Toolbar) SyncCompact() {
 	}
 }
 
+// fold sets a member's visibility while the row is being fitted.
+func (t *Toolbar) fold(w core.Widget, visible bool) {
+	b := w.Base()
+	if _, seen := t.before[b]; !seen {
+		t.before[b] = b.IsVisible()
+	}
+	b.ProbeVisible(visible)
+}
+
+// settleFold ends a fit. With keep it makes known what the fit changed, and only
+// that; without, the row stands as it stood.
+//
+// **invariant:** fitting a row that folds as it did marks no widget: the row is
+// fitted on every Measure and Layout, and a mark each time would repaint the window
+// at the frame rate.
+func (t *Toolbar) settleFold(keep bool) {
+	changed := false
+	for b, was := range t.before {
+		now := b.IsVisible()
+		b.ProbeVisible(was)
+		if keep && now != was {
+			b.SetVisible(now)
+			changed = true
+		}
+	}
+	t.before = nil
+	if changed {
+		t.Repaint() // its dividers follow the sections
+	}
+}
+
 // clearCollapse restores every folded member button and parks the ⋮
 // button and the compact dropdowns.
 func (t *Toolbar) clearCollapse() {
 	for b := range t.hiddenBtns {
-		b.Base().SetVisible(true)
+		t.fold(b, true)
 	}
 	t.hiddenBtns = nil
 	t.spilling = false
 	if t.overflowBtn != nil {
-		t.overflowBtn.Base().SetVisible(false)
+		t.fold(t.overflowBtn, false)
 	}
 	for _, d := range t.compacts {
-		d.Base().SetVisible(false)
+		t.fold(d, false)
 	}
 }
 
@@ -581,9 +615,9 @@ func (t *Toolbar) collapseToFit(sections []core.Widget, widths map[core.Widget]i
 			d := t.compactFor(g)
 			for _, b := range groupButtons(g) {
 				t.hiddenBtns[b] = true
-				b.Base().SetVisible(false)
+				t.fold(b, false)
 			}
-			d.Base().SetVisible(true)
+			t.fold(d, true)
 			d.SyncSelected(g.Active())
 			continue
 		}
@@ -593,7 +627,7 @@ func (t *Toolbar) collapseToFit(sections []core.Widget, widths map[core.Widget]i
 		for k := len(btns) - 1; k >= 0; k-- {
 			if btns[k].Base().IsVisible() {
 				t.hiddenBtns[btns[k]] = true
-				btns[k].Base().SetVisible(false)
+				t.fold(btns[k], false)
 				t.spilling = true
 				hid = true
 				break
@@ -666,9 +700,10 @@ func (t *Toolbar) rowWidth(sections []core.Widget, widths map[core.Widget]int, h
 // natural row exceeds avail. It first restores the fully expanded row, so
 // section widths and the fold decision depend only on avail and the authored
 // content: repeated Measure and Layout calls at the same width give the same
-// result. It returns per-section rects (compact dropdown rects stand in for
+// result. The caller ends the fit with settleFold. It returns per-section rects (compact dropdown rects stand in for
 // compacted groups) and the row height.
 func (t *Toolbar) layoutRow(avail int) (map[core.Widget]render.Rect, int) {
+	t.before = map[*core.BaseWidget]bool{}
 	t.clearCollapse()
 	sections := t.AuthoredChildren()
 	h := t.rowHeight()
@@ -711,7 +746,9 @@ func (t *Toolbar) layoutRow(avail int) (map[core.Widget]render.Rect, int) {
 		x += w + t.gap()
 	}
 	if t.spilling {
-		rects[t.ensureOverflowBtn()] = render.Rect{X: x, Y: 0, W: t.overflowSize().W, H: h}
+		more := t.ensureOverflowBtn()
+		t.fold(more, true)
+		rects[more] = render.Rect{X: x, Y: 0, W: t.overflowSize().W, H: h}
 	}
 	return rects, h
 }
@@ -722,7 +759,11 @@ func (t *Toolbar) Measure(c render.Constraints) render.Size {
 	if c.MaxW <= 0 {
 		avail = 0 // unbounded: no folding, natural row
 	}
+	// Measuring tries a width; only Layout gives the row one.
+	hidden, spilling := t.hiddenBtns, t.spilling
 	rects, h := t.layoutRow(avail)
+	t.settleFold(false)
+	t.hiddenBtns, t.spilling = hidden, spilling
 	w := pad * 2
 	n := 0
 	for _, r := range rects {
@@ -741,11 +782,12 @@ func (t *Toolbar) Measure(c render.Constraints) render.Size {
 
 func (t *Toolbar) Layout(r render.Rect) {
 	t.SetBounds(r)
-	// No blanket repaint: SetBounds dirties on geometry change and the
-	// overflow toggle below repaints when it actually flips. Children
+	// No blanket repaint: SetBounds dirties on geometry change and settleFold
+	// repaints when the fold does change. Children
 	// dirty themselves on move. An unconditional repaint here
 	// re-rasterised every toolbar at the frame rate.
 	rects, h := t.layoutRow(r.W - t.pad()*2)
+	t.settleFold(true)
 	y := r.Y + (r.H-h)/2
 	if y < r.Y {
 		y = r.Y
@@ -769,13 +811,6 @@ func (t *Toolbar) Layout(r render.Rect) {
 			// drop its stale bounds instead of leaving a phantom rect.
 			g.SetBounds(render.Rect{})
 		}
-	}
-	// The overflow button only exists while spilling: flip visibility (and
-	// repaint for it) solely on transitions, since SetVisible itself does
-	// not dirty.
-	if t.overflowBtn != nil && t.overflowBtn.Base().IsVisible() != t.spilling {
-		t.overflowBtn.Base().SetVisible(t.spilling)
-		t.Repaint()
 	}
 }
 

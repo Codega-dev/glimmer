@@ -12,6 +12,7 @@ import (
 	"github.com/ricochet2200/glimmer/dispatch"
 	"github.com/ricochet2200/glimmer/editors"
 	"github.com/ricochet2200/glimmer/inputs"
+	"github.com/ricochet2200/glimmer/layout"
 	"github.com/ricochet2200/glimmer/overlay"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
@@ -103,6 +104,7 @@ func All() []Shot {
 		shotTableCellEditing(),
 		shotToolbar(),
 		shotToolbarActive(),
+		shotSuggestions(),
 		shotMultilineSelection(),
 		shotBlockSpacing(),
 		shotViewOnlyVsEdit(),
@@ -508,6 +510,48 @@ func shotToolbarActive() Shot {
 			t.Layout(render.Rect{X: 0, Y: 0, W: 780, H: 28})
 			t.Update() // poll IsActive → Bold flips to the checked pill
 			return t
+		},
+	}
+}
+
+// shotSuggestions renders a document two people have suggested changes to, under
+// a toolbar with the mode button.
+func shotSuggestions() Shot {
+	return Shot{
+		Name: "editor-suggestions", W: 760, H: 560,
+		Desc:   "Pending suggested edits in the text, with the Editing / Suggesting button in the toolbar",
+		Expect: "The toolbar starts with a menu button that says Suggesting. In the text \"upright and \" is struck through on a red wash, \"in the dark \" is underlined on a green wash, a bold word \"cold\" stands as a struck copy and an underlined bold one, and a new paragraph under the last item is underlined whole. In a grey copy of the picture the struck and the underlined runs still differ.",
+		Make: func() core.Widget {
+			box := core.NewBaseWidget("suggestions")
+			box.SetLayout(layout.NewVerticalLayout(0))
+			e := editors.NewEditorFromSource("e", "## Storage\n\nStore the sample upright and sealed until testing. Keep it cold at all times.\n\n- Label the tube\n- Close the box", editors.MarkdownFlavor{})
+			e.SetVariant(theme.EditorPage)
+			at := func(text string, off int) editors.Position {
+				for _, l := range editors.LeavesInOrder(e.Doc) {
+					if i := strings.Index(l.Text(), text); i >= 0 {
+						return editors.Position{NodeID: l.NodeID(), Offset: len([]rune(l.Text()[:i])) + off}
+					}
+				}
+				return editors.FirstPosition(e.Doc)
+			}
+			over := func(text string) editors.Range { return editors.Range{Anchor: at(text, 0), Focus: at(text, len(text))} }
+			e.Author, e.Suggesting = "ana", true
+			e.DeleteRange(over("upright and "))
+			e.InsertText(at("until", 0), "in the dark ")
+			e.Selection = over("cold")
+			e.ToggleMark("bold")
+			e.SplitNode(at(" box", len(" box")))
+			e.InsertText(e.Selection.Focus, "Write the time on it")
+			e.GoToSuggestion(e.Suggestions()[0].ID())
+			e.Selection.Anchor = e.Selection.Focus
+			t := editors.NewUnboundEditorToolbar("e_toolbar")
+			t.PrefixCommands = []editors.Command{editors.SuggestModeCommand()}
+			t.SetEditor(e)
+			box.AddChild(t)
+			box.AddChild(e)
+			box.Layout(render.Rect{W: 960, H: 380})
+			t.Update()
+			return box
 		},
 	}
 }

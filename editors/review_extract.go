@@ -53,6 +53,7 @@ type extractor struct {
 	t       *reviewText
 	items   []ReviewSuggestion
 	from    []Node
+	in      [][]Node        // the leaves each item was read from
 	used    map[string]bool // ids written so far
 	removed map[string]int64
 	// reserved holds every id some mark or held suggestion has, which a
@@ -81,9 +82,10 @@ func newExtractor(doc Node, held Review) *extractor {
 	return x
 }
 
-func (x *extractor) add(block Node, s ReviewSuggestion) {
+func (x *extractor) add(block Node, s ReviewSuggestion, leaves []Node) {
 	x.items = append(x.items, s)
 	x.from = append(x.from, block)
+	x.in = append(x.in, leaves)
 }
 
 // claim turns a mark's id into one no other item has.
@@ -152,11 +154,17 @@ func (x *extractor) deletions(bi int, b *textBlock) {
 	}
 	for _, p := range pieces {
 		a := x.t.anchorAt(bi, p.from, p.to)
+		var in []Node
+		for i := p.from; i < p.to; i++ {
+			if l := b.leaves[b.cells[i].leaf]; len(in) == 0 || in[len(in)-1] != l {
+				in = append(in, l)
+			}
+		}
 		x.add(b.node, ReviewSuggestion{
 			ID:   x.claim(p.m, a.Block, a.Quote),
 			Kind: suggestDel, Anchor: a,
 			By: p.m.By, At: p.m.At, Updated: p.m.Updated,
-		})
+		}, in)
 	}
 }
 
@@ -200,8 +208,10 @@ func (x *extractor) insertions(block Node, leaves []Node, points []textPoint, an
 		if fresh != nil {
 			s.New = fresh(s.ID)
 		}
+		var in []Node
 		for k := i; k < j; k++ {
 			p, l := points[k], leaves[points[k].leaf]
+			in = append(in, l)
 			var text []rune
 			for _, c := range p.before {
 				text = append(text, c.r)
@@ -212,7 +222,7 @@ func (x *extractor) insertions(block Node, leaves []Node, points []textPoint, an
 			}
 			x.leaves[l.NodeID()] = pendingLeaf{id: s.ID, text: text, lead: len(p.before)}
 		}
-		x.add(block, s)
+		x.add(block, s, in)
 		order++
 		i = j
 	}

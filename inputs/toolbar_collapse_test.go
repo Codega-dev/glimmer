@@ -1,9 +1,11 @@
 package inputs
 
 import (
+	"maps"
 	"sort"
 	"testing"
 
+	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/render"
 )
 
@@ -108,4 +110,35 @@ func sortedIDs(ids map[string]bool) []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+// The row is fitted on every frame. One that folds as it did marks nothing, or the
+// window would repaint forever, and measuring, at whatever width, changes nothing.
+func TestToolbar_FoldedRowGoesQuiet(t *testing.T) {
+	tb, _, _ := sectionBar()
+	nat := tb.Measure(render.Constraints{})
+	frame := func(w int) {
+		tb.Measure(render.Constraints{})
+		tb.Measure(render.Constraints{MaxW: w, MaxH: nat.H})
+		tb.Layout(render.Rect{W: w, H: nat.H})
+	}
+	for _, w := range []int{nat.W / 3, nat.W / 2, nat.W * 2} {
+		frame(w)
+		shown := visibleWidgetIDs(tb)
+		at := core.FrameGeneration()
+		for range 5 {
+			frame(w)
+		}
+		if n := core.FrameGeneration() - at; n != 0 {
+			t.Errorf("width %d: %d marks in five frames that change nothing", w, n)
+		}
+		if got := visibleWidgetIDs(tb); !maps.Equal(got, shown) {
+			t.Errorf("width %d: the row changed from %v to %v", w, shown, got)
+		}
+	}
+	at := core.FrameGeneration()
+	frame(nat.W / 3)
+	if core.FrameGeneration() == at {
+		t.Error("a new fold marks nothing, so it would not be painted")
+	}
 }

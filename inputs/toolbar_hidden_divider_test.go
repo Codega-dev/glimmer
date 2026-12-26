@@ -70,11 +70,13 @@ func TestToolbar_LayoutAtTheMeasuredWidthKeepsTheFold(t *testing.T) {
 		for w := nat.W; w > nat.W/3; w -= 7 {
 			tb := build()
 			got := tb.Measure(render.Constraints{MaxW: w})
-			want := foldState(tb)
+			offered := build()
+			offered.Layout(render.Rect{W: w, H: got.H})
+			want := foldState(offered)
 			tb.Layout(render.Rect{W: got.W, H: got.H})
 			have := foldState(tb)
 			if want != have {
-				t.Fatalf("%s: offered %d, measured %d; layout there folds %s, measuring folded %s",
+				t.Fatalf("%s: offered %d, measured %d; layout there folds %s, at the offered width %s",
 					name, w, got.W, have, want)
 			}
 		}

@@ -19,6 +19,15 @@ ed.Reload(source)
 held := ed.LoadReview(review)        // what found no place, to show the user
 ```
 
+A host where several people work on one document also needs these:
+
+```go
+// Store what changed here, and take the answer into the open editor.
+change, any := editors.DiffReview(held, ed.SavePoint().Review, false)
+want, lost := editors.RebaseReview(sent, ed.SavePoint().Review, answer)
+ed.SyncReview(want)
+```
+
 Under those, on plain document trees:
 
 - `ExtractReview(doc, comments, held)` reads the state off a live tree.
@@ -132,6 +141,49 @@ formatted copy, so declining it gives back exactly what was there.
 - The mark that ties a suggestion to a merge clash is not saved; settle clashes
   before saving (`UnresolvedClashes`).
 
+## Working with suggestions
+
+`SetSuggesting` switches between editing and suggesting, and
+`SuggestModeCommand` is the toolbar button for it. A pending insertion is painted
+underlined and a deletion struck through, each on a wash of its colour, so they
+tell apart without colour too.
+
+![Pending suggestions under the toolbar](../../../shots/editor-suggestions.png)
+
+`Suggestions()` lists them in document order as a person sees them: a deletion
+with the insertion beside it by the same person is one entry, a replacement.
+`AcceptSuggestion` and `RejectSuggestion` settle entries by their ids in one undo
+step, `SuggestionAt` finds the one at the caret, and `NextSuggestion` and
+`GoToSuggestion` move to them. An entry with `Lost` set has no place in the text
+any more; it can only be rejected. A paragraph or item that only a rejected
+suggestion filled goes with it.
+
+`SuggestingNote` says in one sentence what cannot be suggested, for a host to show
+while the mode is on.
+
+## Changes by others while the document is open
+
+`SyncReview` brings an open editor in line with a whole review: marks the review
+does not have go, as if declined, marks it has come in, and the threads become the
+review's. It is not an edit: `Source()`, the saved baseline, the caret and the undo
+steps stay, and no op is made. Undoing a step made before leaves the marks alone.
+A place is looked for in the text as it stands and, when typing has changed the
+words around it, by way of the saved text.
+
+- `DiffReview(base, mine, anchors)` is what changed between two copies, for
+  sending. Leave `anchors` off unless the text goes with it: places are measured in
+  the text, so typing changes them.
+- `RebaseReview(base, mine, theirs)` does the change from `base` to `mine` again
+  on `theirs`. It also returns replies typed to a thread that `theirs` removed.
+- `ReviewApart` on an editor says the host stores the review by itself. `IsDirty`
+  is then about the text alone.
+- `ReattachComments` finds threads again after an edit beside their text. A margin
+  calls it before it shows a thread as having lost its place.
+
+**invariant:** two editors that hold the same tree hold the same tree after the
+same `SyncReview`, node ids included. The nodes a suggestion cuts get ids worked out
+from the ids that were there.
+
 ## Ids
 
 Every mark carries an id from the moment the edit is made, as an attribute of the
@@ -156,3 +208,8 @@ same everywhere. Replies merge by their own ids, and `removed` is the union.
 
 `LoadReview` is not an edit and sends peers nothing. Every peer loads the same text
 and the same review before going live, and gets the same tree, ids included.
+
+A peer who opens the document while others are writing cannot follow their ops:
+runs a suggestion has cut have ids no file gives. It takes the tree of one of them
+instead (`DocSnapshot`, `AdoptSnapshot`), provided both started from the same saved
+text (`SavedSource`).

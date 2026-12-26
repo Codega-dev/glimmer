@@ -1208,6 +1208,20 @@ func (n *ParagraphNode) Paint(layer canvas.Surface, origin render.Point, ctx *Re
 			} else if baseAttr.Strikethrough {
 				runCol = themedStrikethroughText(runCol)
 			}
+			// A pending suggestion shows by shape as well as colour: an insertion
+			// is underlined, a deletion struck through, each on a wash of its
+			// colour. A struck and an underlined link stay apart too, since only
+			// the suggestion has the wash.
+			if kind := suggestKind(sp.node); kind != "" {
+				tok := theme.Active().Tokens
+				wash, mark := tok.Success, &baseAttr.Underline
+				if kind == suggestDel {
+					wash, mark = tok.Error, &baseAttr.Strikethrough
+				}
+				*mark = true
+				fillRect(layer, float64(x), float64(textY), float64(runeX(i, sliceEnd, line.RuneStart)-x), float64(unspacedH),
+					render.WithOpacity(wash, render.SelectionWashOpacity))
+			}
 			// Record the link's painted rect so the editor can hit-test a
 			// click / hover on it. endX is the slice's right edge in the same
 			// layout the glyphs use, so the region tracks the text exactly.

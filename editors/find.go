@@ -2,6 +2,7 @@ package editors
 
 import (
 	"image"
+	"image/color"
 	"strconv"
 	"strings"
 	"unicode"
@@ -547,77 +548,70 @@ func (e *Editor) paintFindMatches(layer canvas.Surface) {
 	if col.A == 0 {
 		col = render.WithOpacity(theme.Active().Tokens.Warning, render.FindMatchOpacity)
 	}
-	m := metricsFor(e.Flavor)
 	for _, match := range e.find.Matches {
-		leaf := FindNode(e.Doc, match.NodeID)
-		if leaf == nil {
-			continue
+		e.paintRunBand(layer, match.NodeID, match.Start, match.End, col)
+	}
+}
+
+// paintRunBand tints the runes [a,b) of one run, on every visual line they
+// cover. A run that is gone or has no layout paints nothing.
+func (e *Editor) paintRunBand(layer canvas.Surface, id string, a, b int, col color.RGBA) {
+	leaf := FindNode(e.Doc, id)
+	block := BlockOf(e.Doc, id)
+	if leaf == nil || block == nil {
+		return
+	}
+	if _, ok := e.layoutCache[id]; !ok {
+		return
+	}
+	blo, ok := e.layoutCache[block.NodeID()]
+	if !ok {
+		return
+	}
+	b = min(b, leaf.RuneCount())
+	a = min(max(a, 0), b)
+	startIdx, endIdx := blockRuneIndex(block, id, a), blockRuneIndex(block, id, b)
+	if startIdx < 0 || endIdx < startIdx {
+		return
+	}
+	m := metricsFor(e.Flavor)
+	scale := e.blockRenderScale(block)
+	bulletW := e.blockBulletPrefixWidth(block, scale)
+	lineH := m.lineHeight(scale)
+	rc := blockRuneCount(block)
+	wraps := blo.Wraps
+	if len(wraps) == 0 {
+		wraps = []render.WrapLine{{RuneStart: 0, RuneEnd: rc}}
+	}
+	heights := make([]int, len(wraps))
+	for i := range heights {
+		heights[i] = lineH
+	}
+	if para, ok := block.(*ParagraphNode); ok {
+		heights = paragraphLineHeights(wraps, para.paragraphSpans(), scale, m, para.lineSpacingFactor())
+	}
+	lineTop := blo.Origin.Y
+	for i, line := range wraps {
+		la := startIdx
+		if la < line.RuneStart {
+			la = line.RuneStart
 		}
-		if _, ok := e.layoutCache[match.NodeID]; !ok {
-			continue
+		lb := endIdx
+		if lb > line.RuneEnd {
+			lb = line.RuneEnd
 		}
-		block := BlockOf(e.Doc, match.NodeID)
-		if block == nil {
-			continue
-		}
-		blo, ok := e.layoutCache[block.NodeID()]
-		if !ok {
-			continue
-		}
-		runes := []rune(leaf.Text())
-		a, b := match.Start, match.End
-		if a < 0 {
-			a = 0
-		}
-		if b > len(runes) {
-			b = len(runes)
-		}
-		if a > b {
-			a = b
-		}
-		startIdx := blockRuneIndex(block, match.NodeID, a)
-		endIdx := blockRuneIndex(block, match.NodeID, b)
-		if startIdx < 0 || endIdx < startIdx {
-			continue
-		}
-		scale := e.blockRenderScale(block)
-		bulletW := e.blockBulletPrefixWidth(block, scale)
-		lineH := m.lineHeight(scale)
-		rc := blockRuneCount(block)
-		wraps := blo.Wraps
-		if len(wraps) == 0 {
-			wraps = []render.WrapLine{{RuneStart: 0, RuneEnd: rc}}
-		}
-		heights := make([]int, len(wraps))
-		for i := range heights {
-			heights[i] = lineH
-		}
-		if para, ok := block.(*ParagraphNode); ok {
-			heights = paragraphLineHeights(wraps, para.paragraphSpans(), scale, m, para.lineSpacingFactor())
-		}
-		lineTop := blo.Origin.Y
-		for i, line := range wraps {
-			la := startIdx
-			if la < line.RuneStart {
-				la = line.RuneStart
-			}
-			lb := endIdx
-			if lb > line.RuneEnd {
-				lb = line.RuneEnd
-			}
-			if lb <= la {
-				lineTop += heights[i]
-				continue
-			}
-			x0 := runeXOnLine(blo, bulletW, i, line, la)
-			x1 := runeXOnLine(blo, bulletW, i, line, lb)
-			if x1-x0 < 2 {
-				x1 = x0 + 2
-			}
-			y := lineTop - e.offsetY
-			fillRect(layer, float64(x0), float64(y), float64(x1-x0), float64(heights[i]), col)
+		if lb <= la {
 			lineTop += heights[i]
+			continue
 		}
+		x0 := runeXOnLine(blo, bulletW, i, line, la)
+		x1 := runeXOnLine(blo, bulletW, i, line, lb)
+		if x1-x0 < 2 {
+			x1 = x0 + 2
+		}
+		y := lineTop - e.offsetY
+		fillRect(layer, float64(x0), float64(y), float64(x1-x0), float64(heights[i]), col)
+		lineTop += heights[i]
 	}
 }
 

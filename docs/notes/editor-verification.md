@@ -175,7 +175,7 @@ the rendered image. Pay particular attention to:
 
 **Config:** The current editor toolbar — markdown flavor commands as rendered today (analysis baseline)
 
-**Expect:** A row of buttons covering Save / Undo / Redo / Bold / Italic / Underline / Code / Strike / Normal text / Bullet list / Numbered list / Checkbox / Quote / Code block / Horizontal rule / Image / Link / Table.
+**Expect:** A row of buttons covering Save / Undo / Redo / Bold / Italic / Underline / Code / Strike / Normal text / Bullet list / Numbered list / Checkbox / Quote / Code block / Horizontal rule / Image / Link / Table, on one bar, a vertical divider between groups.
 
 ## editor-toolbar-active
 
@@ -184,6 +184,14 @@ the rendered image. Pay particular attention to:
 **Config:** The redesigned editor toolbar with a live selected toggle — the caret sits in a bold run so Bold shows the filled Primary-container pill; the rest stay flat/transparent.
 
 **Expect:** Flat, boxless icon buttons on a raised bar. The Bold button is filled with a rounded neutral selected-surface pill with its glyph in OnSurface — the selected state. The block-type control is an inset outlined box on the lighter Surface tone (label reflects the caret's block, e.g. Normal text). Save/Undo/Redo read disabled.
+
+## editor-suggestions
+
+![editor-suggestions](../shots/editor-suggestions.png)
+
+**Config:** Pending suggested edits in the text, with the Editing / Suggesting button in the toolbar
+
+**Expect:** The toolbar starts with a menu button that says Suggesting. In the text "upright and " is struck through on a red wash, "in the dark " is underlined on a green wash, a bold word "cold" stands as a struck copy and an underlined bold one, and a new paragraph under the last item is underlined whole. In a grey copy of the picture the struck and the underlined runs still differ.
 
 ## editor-multiline-selection
 

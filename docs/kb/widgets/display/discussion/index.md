@@ -107,6 +107,13 @@ opening a thread does not jump the page to its end.
   (Resolved / Unresolved = Reopen / Accepted / Rejected), `RetryRequested`,
   `JumpRequested`, `AttachmentOpened`, `OriginalRequested`,
   `AttachRequested`. Each publishes once per action.
+- **Rows change under a reader.** A reload that shows the same rebuilds nothing.
+  When rows do change, an open reply box moves to its new row as it is, with its
+  text, caret and focus; when its post is gone, the text moves to the composer.
+- `SetFollowNewest(false)` keeps an absorbing timeline where it is when posts
+  arrive, for a list in the order of a document rather than of a conversation.
+- `GiveBack(submission)` returns text the host could not take to where it was
+  typed. `Unsent` reports text nobody has submitted.
 - Body rendering: `inputs.RegisterDiscussionBodyView`; importing `editors`
   registers the read-only `GlimmerDocFlavor` editor. Without it bodies are a
   plain wrapped label with mentions flattened to `@Name`.
@@ -127,6 +134,11 @@ host answers `RetryRequested`.
 the host resolves; `AnchorOrphaned` when it no longer does); filters Open /
 Resolved; a suggestion is a `Proposal` with no body line, decided with `ResolveRequested`
 (Accepted / Rejected). Adapt `editors.CommentStore` threads to `Comment` rows.
+
+**A post may offer less, or more.** `NoReply` and `NoResolve` take those links
+away for this viewer, and `CanDelete` offers Delete on a post that is not theirs. A
+`Proposal` with `Undecidable` shows no buttons, and one with `Unplaced` says that
+its text is gone and offers only Reject.
 
 **Design review.** One mode "Comment"; anchors of kind `AnchorBoard` /
 `AnchorWidget`; `JumpRequested` focuses the annotated element.

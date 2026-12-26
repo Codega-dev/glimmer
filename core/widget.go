@@ -325,6 +325,15 @@ func (b *BaseWidget) SetVisible(v bool) {
 	b.visible = v
 }
 
+// ProbeVisible sets the visibility flag without marking the widget, for a container
+// that tries arrangements of its children while it measures them. Such a container
+// runs every frame, and marking a child it hides and shows again would keep the
+// window from ever going idle.
+//
+// **invariant:** the caller leaves the flag as it found it, or makes the change
+// known with SetVisible.
+func (b *BaseWidget) ProbeVisible(v bool) { b.visible = v }
+
 // SetEnabled toggles the widget's enabled flag. Read with IsEnabled.
 func (b *BaseWidget) SetEnabled(e bool) {
 	if b.enabled != e {

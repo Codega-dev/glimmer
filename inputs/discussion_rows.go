@@ -63,11 +63,18 @@ func (d *Discussion) threadEntries() []discussionEntry {
 
 // rebuildRows restamps the timeline from the fetched comments.
 func (d *Discussion) rebuildRows() {
+	d.rowsStale = false
+	if box := d.inline.box; box != nil {
+		if _, ok := d.findComment(d.inline.commentID); !ok {
+			d.rescueInline()
+		} else if p := box.Parent(); p != nil {
+			p.Base().DetachChild(box)
+		}
+	}
 	for _, ch := range append([]core.Widget(nil), d.timeline.Children()...) {
 		d.timeline.RemoveChild(ch)
 	}
 	d.rowsByID = map[string]*Container{}
-	d.inline.text = nil
 	for _, e := range d.threadEntries() {
 		if e.hidden > 0 {
 			d.timeline.AddChild(d.buildMoreRow(e))
@@ -286,14 +293,17 @@ func channelLabel(c Comment) string {
 }
 
 // menuItems lists the overflow entries a row offers: Edit / Delete on the
-// user's own posts, View original on an inbound channel post.
+// user's own posts, Delete on one they may delete, View original on an inbound channel post.
 func (d *Discussion) menuItems(c Comment) []menus.MenuItem {
 	var items []menus.MenuItem
 	id := c.ID
-	if c.Mine && c.Delivery.State != DeliverySending && c.Delivery.State != DeliveryFailed {
-		items = append(items,
-			menus.MenuItem{Label: "Edit", OnClick: func() { d.openInline(id, true) }},
-			menus.MenuItem{Label: "Delete", OnClick: func() { d.deleteRequested.Publish(id) }})
+	if c.Delivery.State != DeliverySending && c.Delivery.State != DeliveryFailed {
+		if c.Mine {
+			items = append(items, menus.MenuItem{Label: "Edit", OnClick: func() { d.openInline(id, true) }})
+		}
+		if c.Mine || c.CanDelete {
+			items = append(items, menus.MenuItem{Label: "Delete", OnClick: func() { d.deleteRequested.Publish(id) }})
+		}
 	}
 	if c.Channel.Inbound {
 		items = append(items, menus.MenuItem{Label: "View original", OnClick: func() { d.originalRequested.Publish(id) }})
@@ -327,26 +337,10 @@ func (d *Discussion) buildRowBody(body *core.BaseWidget, c Comment) {
 		body.AddChild(newDiscussionBody(d.rowPart(id, "row-body"), c.Body))
 	}
 
-	if c.Anchor.Kind != AnchorNone {
-		line := core.NewBaseWidget(d.rowPart(id, "row-quoteline"))
-		line.SetLayout(layout.NewHorizontalLayout(tok.Space(theme.GapUnitDefault)))
-		q := quietLabel(d.rowPart(id, "row-quote"), "…"+c.Anchor.Before+c.Anchor.Target+c.Anchor.After+"…")
-		q.Wrap = true
-		q.SetStretch(1, 0)
-		line.AddChild(q)
-		if c.Anchor.Status == AnchorAttached {
-			jump := quietLink(d.rowPart(id, "row-jump"), "Jump to")
-			jump.SubscribeClicked(func() { d.jumpRequested.Publish(id) })
-			line.AddChild(jump)
-		}
-		body.AddChild(line)
-		if c.Anchor.Status == AnchorOrphaned {
-			body.AddChild(quietLabel(d.rowPart(id, "row-orphaned"), "The text this comment was attached to has changed."))
-		}
-	}
-
 	if c.Proposal != nil {
 		d.buildProposal(body, c)
+	} else {
+		d.buildQuote(body, c)
 	}
 	if len(c.Attachments) > 0 {
 		att := core.NewBaseWidget(d.rowPart(id, "row-attachments"))
@@ -368,13 +362,17 @@ func (d *Discussion) buildRowBody(body *core.BaseWidget, c Comment) {
 
 	actions := core.NewBaseWidget(d.rowPart(id, "row-actions"))
 	actions.SetLayout(layout.NewHorizontalLayout(tok.Space(theme.GapUnitLoose)))
-	reply := NewLink(d.rowPart(id, "row-reply"), "Reply")
-	reply.SubscribeClicked(func() {
-		d.replyRequested.Publish(id)
-		d.openInline(id, false)
-	})
-	actions.AddChild(reply)
-	if c.Anchor.Kind != AnchorNone && c.Proposal == nil {
+	if !c.NoReply {
+		reply := NewLink(d.rowPart(id, "row-reply"), "Reply")
+		reply.SubscribeClicked(func() {
+			d.replyRequested.Publish(id)
+			d.openInline(id, false)
+		})
+		actions.AddChild(reply)
+	}
+	if c.NoResolve {
+		// Neither link: this viewer may not decide it.
+	} else if c.Anchor.Kind != AnchorNone && c.Proposal == nil {
 		text, state := "Resolve", Resolved
 		if c.Resolution.State == Resolved {
 			text, state = "Reopen", Unresolved
@@ -387,7 +385,36 @@ func (d *Discussion) buildRowBody(body *core.BaseWidget, c Comment) {
 		re.SubscribeClicked(func() { d.resolveRequested.Publish(DiscussionResolve{ID: id, State: Unresolved}) })
 		actions.AddChild(re)
 	}
-	body.AddChild(actions)
+	if len(actions.Children()) > 0 {
+		body.AddChild(actions)
+	}
+}
+
+// buildQuote adds the line that says what text a post is about, with its Jump. A
+// post on the whole document has none.
+func (d *Discussion) buildQuote(body *core.BaseWidget, c Comment) {
+	if c.Anchor.Kind == AnchorNone || c.Anchor.Kind == AnchorDocument {
+		return
+	}
+	tok := theme.Active().Tokens
+	id := c.ID
+	line := core.NewBaseWidget(d.rowPart(id, "row-quoteline"))
+	line.SetLayout(layout.NewHorizontalLayout(tok.Space(theme.GapUnitDefault)))
+	q := quietLabel(d.rowPart(id, "row-quote"), "…"+c.Anchor.Before+c.Anchor.Target+c.Anchor.After+"…")
+	q.Wrap = true
+	q.SetStretch(1, 0)
+	line.AddChild(q)
+	if c.Anchor.Status == AnchorAttached {
+		jump := quietLink(d.rowPart(id, "row-jump"), "Jump to")
+		jump.SubscribeClicked(func() { d.jumpRequested.Publish(id) })
+		line.AddChild(jump)
+	}
+	body.AddChild(line)
+	if c.Anchor.Status == AnchorOrphaned && c.Proposal == nil {
+		gone := quietLabel(d.rowPart(id, "row-orphaned"), "The text this comment was attached to has changed.")
+		gone.Wrap = true
+		body.AddChild(gone)
+	}
 }
 
 func (d *Discussion) buildProposal(body *core.BaseWidget, c Comment) {
@@ -396,6 +423,7 @@ func (d *Discussion) buildProposal(body *core.BaseWidget, c Comment) {
 	summary := NewLabel(d.rowPart(id, "row-proposal"), c.Proposal.Summary)
 	summary.Wrap = true
 	body.AddChild(summary)
+	d.buildQuote(body, c)
 	if c.Proposal.Detail != "" {
 		label := "Show changes"
 		if d.openProposals[id] {
@@ -421,18 +449,28 @@ func (d *Discussion) buildProposal(body *core.BaseWidget, c Comment) {
 			body.AddChild(det)
 		}
 	}
+	if c.Proposal.Unplaced {
+		gone := quietLabel(d.rowPart(id, "row-proposal-unplaced"), "The text this change was for is gone, so it cannot be accepted.")
+		gone.Wrap = true
+		body.AddChild(gone)
+	}
+	if c.Resolution.State == Unresolved && c.Proposal.Undecidable {
+		return
+	}
 	if c.Resolution.State == Unresolved {
 		acts := core.NewBaseWidget(d.rowPart(id, "row-proposal-actions"))
 		acts.SetLayout(layout.NewHorizontalLayout(tok.Space(theme.GapUnitDefault)))
-		acc := NewButton(d.rowPart(id, "row-proposal-accept"), "Accept")
-		acc.SetVariant(theme.ButtonFilled)
-		acc.SetSize(theme.ButtonSizeSmall)
-		acc.SubscribeClicked(func() { d.resolveRequested.Publish(DiscussionResolve{ID: id, State: Accepted}) })
+		if !c.Proposal.Unplaced {
+			acc := NewButton(d.rowPart(id, "row-proposal-accept"), "Accept")
+			acc.SetVariant(theme.ButtonFilled)
+			acc.SetSize(theme.ButtonSizeSmall)
+			acc.SubscribeClicked(func() { d.resolveRequested.Publish(DiscussionResolve{ID: id, State: Accepted}) })
+			acts.AddChild(acc)
+		}
 		rej := NewButton(d.rowPart(id, "row-proposal-reject"), "Reject")
 		rej.SetVariant(theme.ButtonOutlined)
 		rej.SetSize(theme.ButtonSizeSmall)
 		rej.SubscribeClicked(func() { d.resolveRequested.Publish(DiscussionResolve{ID: id, State: Rejected}) })
-		acts.AddChild(acc)
 		acts.AddChild(rej)
 		body.AddChild(acts)
 		return
@@ -490,6 +528,10 @@ func (d *Discussion) buildDelivery(c Comment) core.Widget {
 // openInline opens the inline composer under id: a reply (inheriting the
 // parent's mode) or an edit of the post's own text.
 func (d *Discussion) openInline(id string, edit bool) {
+	if d.inline.commentID == id && d.inline.edit == edit {
+		return
+	}
+	d.rescueInline()
 	d.inline = discussionInline{commentID: id, edit: edit}
 	d.rebuildRows()
 }
@@ -527,6 +569,9 @@ func (d *Discussion) findComment(id string) (Comment, bool) {
 }
 
 func (d *Discussion) buildInline(c Comment) core.Widget {
+	if d.inline.box != nil {
+		return d.inline.box
+	}
 	tok := theme.Active().Tokens
 	id := c.ID
 	box := core.NewBaseWidget(d.rowPart(id, "inline"))
@@ -571,5 +616,6 @@ func (d *Discussion) buildInline(c Comment) core.Widget {
 	acts.AddChild(ok)
 	acts.AddChild(cancel)
 	box.AddChild(acts)
+	d.inline.box = box
 	return box
 }

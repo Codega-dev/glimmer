@@ -3,6 +3,7 @@ package inputs
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -200,6 +201,7 @@ type Discussion struct {
 	target       string
 	scrollTarget bool
 	followNewest bool
+	stay         bool // SetFollowNewest(false)
 	// followHost is followNewest for a Visible timeline: reveal the composer
 	// in the host's scroll. delivered records that the source has delivered
 	// once since SetSource, so opening a thread never jumps the page.
@@ -209,6 +211,7 @@ type Discussion struct {
 	openResolved  map[string]bool
 	openProposals map[string]bool
 	inline        discussionInline
+	rowsStale     bool // the rows are not those of comments
 	rowsByID      map[string]*Container
 
 	bar       *Container
@@ -241,11 +244,14 @@ type Discussion struct {
 	attachRequested   core.Publisher[struct{}]
 }
 
-// discussionInline is the one open inline composer (reply or edit).
+// discussionInline is the one open inline composer (reply or edit). box is the
+// widget, which moves to the new row when the rows are rebuilt, so what is typed
+// in it, its caret and the focus stay.
 type discussionInline struct {
 	commentID string
 	edit      bool
 	text      *TextInput
+	box       core.Widget
 }
 
 // NewDiscussion builds an empty discussion with one "Comment" mode. Show /
@@ -332,6 +338,7 @@ func (d *Discussion) SetSource(src DiscussionSource) {
 	}
 	d.source = src
 	d.comments = nil
+	d.rowsStale = true
 	d.delivered = false
 	d.errMsg = ""
 	if src == nil {
@@ -365,6 +372,7 @@ func (d *Discussion) reload() {
 				d.loading = false
 				d.errMsg = err.Error()
 				d.rebuildRows()
+				d.rowsStale = true
 				d.refresh()
 				return
 			}
@@ -387,18 +395,29 @@ func (d *Discussion) reload() {
 func (d *Discussion) setComments(cs []Comment) {
 	atEnd := d.atEnd()
 	inView := d.delivered && d.composerInHostView()
+	again := d.delivered
 	d.delivered = true
 	grew := len(cs) > len(d.comments)
+	same := again && slices.EqualFunc(cs, d.comments, sameComment)
 	d.comments = cs
-	d.rebuildRows()
+	if !same || d.rowsStale {
+		// Rows that show the same stay as they are: a host that republishes on
+		// every keystroke elsewhere must not cost the reader a click.
+		d.rebuildRows()
+	}
 	d.refresh()
-	if grew && atEnd {
+	if grew && atEnd && !d.stay {
 		d.followNewest = true
 	}
 	if grew && inView {
 		d.followHost = true
 	}
 }
+
+// SetFollowNewest says whether an absorbing timeline that is scrolled to its end
+// moves on to a new post. It starts on, for a conversation; a list in the order of
+// a document turns it off.
+func (d *Discussion) SetFollowNewest(on bool) { d.stay = !on }
 
 // atEnd reports whether the timeline is scrolled to its end (or fits).
 func (d *Discussion) atEnd() bool {
@@ -415,8 +434,12 @@ func (d *Discussion) SetFilters(opts []ComboOption) {
 	}
 	d.filterBtn.SetSource(data.NewStrings(labels...))
 	d.filterBtn.SetActive(0)
+	d.filter = ""
 	d.refresh()
 }
+
+// HasFilters reports whether SetFilters gave the thread bar options.
+func (d *Discussion) HasFilters() bool { return len(d.filters) > 0 }
 
 func (d *Discussion) applyFilter(key string) {
 	if len(d.filters) > 0 && key == d.filters[0].Value {
@@ -517,6 +540,52 @@ func (d *Discussion) SubscribeAttachRequested(fn func()) func() {
 	return d.attachRequested.Subscribe(func(struct{}) { fn() })
 }
 
+// GiveBack puts the text of a submission the host could not take back where it
+// was typed: in the reply box under its parent, or in the composer. Text typed
+// there since stays, after it. A host calls it from its Submitted subscriber or
+// later.
+func (d *Discussion) GiveBack(sub DiscussionSubmission) {
+	if _, ok := d.findComment(sub.ParentID); ok {
+		if d.inline.commentID != sub.ParentID || d.inline.edit {
+			d.rescueInline()
+			d.openInline(sub.ParentID, false)
+		}
+		d.inline.text.SetText(joinText(sub.Text, d.inline.text.Text()))
+		return
+	}
+	d.text.SetText(joinText(sub.Text, d.text.Text()))
+	d.refreshSubmit()
+	d.Repaint()
+}
+
+// Unsent reports whether text stands in the composer or in the reply box that
+// nobody has submitted.
+func (d *Discussion) Unsent() bool {
+	return strings.TrimSpace(d.text.Text()) != "" || d.inline.text != nil && !d.inline.edit && strings.TrimSpace(d.inline.text.Text()) != ""
+}
+
+func joinText(a, b string) string {
+	switch {
+	case strings.TrimSpace(a) == "":
+		return b
+	case strings.TrimSpace(b) == "":
+		return a
+	}
+	return a + "\n" + b
+}
+
+// rescueInline closes the reply box and keeps what was typed in it, in the
+// composer.
+func (d *Discussion) rescueInline() {
+	in := d.inline
+	d.inline = discussionInline{}
+	if in.text == nil || in.edit || strings.TrimSpace(in.text.Text()) == "" {
+		return
+	}
+	d.text.SetText(joinText(d.text.Text(), in.text.Text()))
+	d.refreshSubmit()
+}
+
 // AcceptsChildren reports false: the discussion owns its parts.
 func (d *Discussion) AcceptsChildren() bool { return false }
 
@@ -524,7 +593,7 @@ func (d *Discussion) AcceptsChildren() bool { return false }
 // the composer's mode-dependent fields and the submit label.
 func (d *Discussion) refresh() {
 	d.bar.SetVisible(len(d.filters) > 0 && (d.filter != "" || len(d.comments) >= 2))
-	d.count.SetText(fmt.Sprintf("%d comments", len(d.comments)))
+	d.count.SetText(d.countText())
 	d.loadBox.SetVisible(d.loading)
 	d.syncEmptyState()
 	d.notice.SetVisible(d.errMsg != "")
@@ -547,6 +616,30 @@ func (d *Discussion) refresh() {
 	d.refreshComposerTint(m)
 	d.refreshSubmit()
 	d.Repaint()
+}
+
+// countText counts what is listed, suggested changes apart.
+func (d *Discussion) countText() string {
+	proposals := 0
+	for _, c := range d.comments {
+		if c.Proposal != nil {
+			proposals++
+		}
+	}
+	posts := len(d.comments) - proposals
+	suggested := fmt.Sprintf("%d suggestions", proposals)
+	if proposals == 1 {
+		suggested = "1 suggestion"
+	}
+	switch {
+	case proposals == 0:
+		return fmt.Sprintf("%d comments", posts)
+	case posts == 0:
+		return suggested
+	case posts == 1:
+		return "1 comment, " + suggested
+	}
+	return fmt.Sprintf("%d comments, %s", posts, suggested)
 }
 
 func (d *Discussion) refreshComposerTint(m DiscussionMode) {
