@@ -248,11 +248,8 @@ func trailingBackslashDiagnostic(p *ParagraphNode, leaves []Node) (Diagnostic, b
 		return Diagnostic{}, false
 	}
 	runes := []rune(run.Text())
-	n := 0
-	for i := len(runes) - 1; i >= 0 && runes[i] == '\\'; i-- {
-		n++
-	}
-	if n%2 == 0 {
+	pieces := spelledPieces(run)
+	if runes[len(runes)-1] != '\\' || pieces[len(pieces)-1].source != "" {
 		return Diagnostic{}, false
 	}
 	at := len(runes) - 1

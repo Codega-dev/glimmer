@@ -125,7 +125,7 @@ func appendMarkdownModel(b *strings.Builder, n Node) {
 			b.WriteString("{")
 			b.WriteString(attr)
 			b.WriteByte('}')
-			b.WriteString(modelRunText(run, text.String()))
+			b.WriteString(modelText(text.String()))
 			b.WriteByte(';')
 			continue
 		}
@@ -134,17 +134,6 @@ func appendMarkdownModel(b *strings.Builder, n Node) {
 		i++
 	}
 	b.WriteByte(']')
-}
-
-// modelRunText renders a run's text content. CommonMark backslash escapes
-// are source spelling for the punctuation they stand for, so an escape added
-// by the canonical writer compares equal to the literal it represents; a code
-// span is literal and keeps every byte.
-func modelRunText(run Node, s string) string {
-	if v, _ := run.Attr("code").(bool); v {
-		return modelText(s)
-	}
-	return modelText(unescapeCellText(s))
 }
 
 // modelAttrs lists a node's durable attrs, skipping the derived highlight
@@ -159,7 +148,9 @@ func modelAttrs(n Node) string {
 		// Emphasis marks may be written as plain text when two marks cross
 		// (their spans cannot nest); the block structure and text content
 		// are what a round trip must preserve.
-		if k == "spans" || k == "bold" || k == "italic" || k == "strike" {
+		// How a character is spelled in the source is the writer's business:
+		// an escape it adds stands for the same text.
+		if k == spelledAttr || k == "spans" || k == "bold" || k == "italic" || k == "strike" {
 			continue
 		}
 		keys = append(keys, k)

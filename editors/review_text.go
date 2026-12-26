@@ -147,9 +147,9 @@ func layTextBlock(n Node) *textBlock {
 		solid := code || isCode || (!isTextRun(l) && !isHardBreak(l))
 		if eb, ok := l.(*EmbedNode); ok {
 			var src strings.Builder
-			if eb.Kind() == "raw" {
+			if isMarkableEmbed(eb) {
 				// Without the marks around it, which are formatting.
-				src.WriteString(rawEmbedText(eb))
+				src.WriteString(markableEmbedText(eb))
 			} else {
 				serializeInlineLeaves([]Node{eb}, &src, &inlineState{tickCounts: map[int]int{}})
 			}

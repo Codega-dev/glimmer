@@ -654,21 +654,27 @@ func crossingEmphasis(runs []emphRun) bool {
 	return false
 }
 
-// strikeTildeText reports a run group holding both strikethrough and a
-// literal tilde. Goldmark will not read a tilde delimiter right after a
-// backslash escape, so an escaped literal tilde cannot sit beside the strike
-// delimiter; plain text keeps the content.
+// strikeTildeText reports a literal tilde that would touch a strike delimiter
+// in front of it or behind it. Goldmark will not read a tilde delimiter right
+// after a backslash escape, so an escaped literal tilde cannot stand there;
+// plain text keeps the content.
 func strikeTildeText(runs []emphRun) bool {
-	hasStrike, hasTilde := false, false
-	for _, r := range runs {
-		if r.marks&markStrike != 0 {
-			hasStrike = true
+	tilde := func(i int) bool { return i >= 0 && i < len(runs) && !runs[i].raw && !runs[i].brk }
+	struck := func(i int) bool { return i >= 0 && i < len(runs) && runs[i].marks&markStrike != 0 }
+	for i := 0; i <= len(runs); i++ {
+		if struck(i-1) == struck(i) {
+			continue
 		}
-		if !r.raw && !r.code && strings.Contains(r.src, "~") {
-			hasTilde = true
+		before := tilde(i-1) && strings.HasSuffix(runs[i-1].src, "~")
+		if struck(i - 1) { // white space at a span's end goes outside it
+			before = tilde(i-1) && strings.HasSuffix(strings.TrimRight(runs[i-1].src, " \t"), "~")
+		}
+		after := !struck(i) && tilde(i) && strings.HasPrefix(strings.TrimPrefix(runs[i].src, `\`), "~")
+		if before || after {
+			return true
 		}
 	}
-	return hasStrike && hasTilde
+	return false
 }
 
 // tightEmphasis reports adjacent runs with different emphasis marks and no
@@ -735,14 +741,16 @@ func crossRunBracketRisk(runs []emphRun) bool {
 		if r.brk {
 			b.WriteByte('\n')
 		} else if r.raw {
-			b.WriteString(r.text)
+			// Code, inline HTML and pictures are read before links are: no
+			// bracket in them is part of one around them.
+			b.WriteByte('x')
 		} else {
 			b.WriteString(r.src)
 		}
 	}
 	rs := []rune(b.String())
 	for i := range rs {
-		if rs[i] == '[' && bracketStartsLink(rs, i) {
+		if rs[i] == '[' && !isEscapedPunctAt(rs, i) && bracketStartsLink(rs, i) {
 			return true
 		}
 	}
@@ -911,7 +919,7 @@ func nearestInlineMarks(children []Node, i, step int) (inlineMarks, bool) {
 			}
 			return leafMarks(ch), true
 		}
-		if eb, ok := ch.(*EmbedNode); ok && eb.Kind() == "raw" {
+		if eb, ok := ch.(*EmbedNode); ok && isMarkableEmbed(eb) {
 			return leafMarks(eb), true
 		}
 	}
@@ -930,7 +938,7 @@ func emphasisRun(children []Node, i int) (inlineMarks, bool) {
 		return breakCommonMarks(children, i), true
 	}
 	if eb, isEmbed := n.(*EmbedNode); isEmbed {
-		if eb.Kind() != "raw" {
+		if !isMarkableEmbed(eb) {
 			return 0, false
 		}
 		if url, _ := n.Attr("linkURL").(string); url != "" {
@@ -963,24 +971,28 @@ func emphasisRun(children []Node, i int) (inlineMarks, bool) {
 func emitEmphasis(runs []emphRun, active inlineMarks, b *strings.Builder, st *inlineState) {
 	for i := 0; i < len(runs); {
 		open := runs[i].marks &^ active
-		if open == 0 {
-			writeEmphRun(runs[i], b, st)
+		if open == 0 || !runs[i].raw && !runs[i].brk && strings.TrimSpace(runs[i].text) == "" {
+			writeEmphRun(runs[i], b, st) // white space opens nothing
 			i++
 			continue
 		}
 		var mark inlineMarks
 		var delim string
-		best := 0
+		longest, best := 0, 0
 		for _, d := range markDelims {
 			if open&d.mark == 0 {
 				continue
 			}
-			j := i
-			for j < len(runs) && runs[j].marks&d.mark != 0 {
-				j++
+			j, text := i, i
+			for ; j < len(runs) && runs[j].marks&d.mark != 0; j++ {
+				if runs[j].raw || strings.TrimSpace(runs[j].text) != "" {
+					text = j
+				}
 			}
-			if j-i > best {
-				best, mark, delim = j-i, d.mark, d.delim
+			// White space at a span's end goes outside its delimiters, so the
+			// next read does not count it, and neither may this choice.
+			if text+1-i > longest {
+				longest, best, mark, delim = text+1-i, j-i, d.mark, d.delim
 			}
 		}
 		if mark == markStrike && (runs[i].tildeOpen || runs[i+best-1].tildeClose) {
@@ -1100,14 +1112,15 @@ func serializeInline(block Node, b *strings.Builder, mode inlineMode) {
 // the string is edited.
 func serializeInlineAt(block Node, b *strings.Builder, mode inlineMode, escapeFirst bool) {
 	hasLink := false
-	for _, ch := range block.Children() {
+	children := sourceLeaves(block.Children())
+	for _, ch := range children {
 		if url, _ := ch.Attr("linkURL").(string); url != "" {
 			hasLink = true
 			break
 		}
 	}
-	st := &inlineState{mode: mode, hasLink: hasLink, tickCounts: countBacktickRuns(block)}
-	serializeInlineLeaves(block.Children(), b, st)
+	st := &inlineState{mode: mode, hasLink: hasLink, tickCounts: countBacktickRuns(children)}
+	serializeInlineLeaves(children, b, st)
 	if len(st.breaks) == 0 && !escapeFirst {
 		return
 	}
@@ -1203,11 +1216,10 @@ func escapeHeadingClose(s string) string {
 	return s[:start] + "\\" + s[start:]
 }
 
-// serializeInlineLeaves writes a sequence of leaf nodes into b: embeds
-// from their attrs, links as whole spans (see writeLinkSpan), code spans
-// and emphasis groups.
+// serializeInlineLeaves writes a sequence of leaf nodes, as sourceLeaves gives
+// them, into b: embeds from their attrs, links as whole spans (see
+// writeLinkSpan), code spans and emphasis groups.
 func serializeInlineLeaves(children []Node, b *strings.Builder, st *inlineState) {
-	children = mergeAdjacentTextRuns(children)
 	for i := 0; i < len(children); i++ {
 		leaf := children[i]
 		if !leaf.IsLeaf() {
@@ -1218,7 +1230,7 @@ func serializeInlineLeaves(children []Node, b *strings.Builder, st *inlineState)
 		// not what we want to emit.
 		if eb, isEmbed := leaf.(*EmbedNode); isEmbed {
 			kind, _ := eb.Attr("kind").(string)
-			if kind != "raw" {
+			if !isMarkableEmbed(eb) {
 				switch kind {
 				case "checkbox":
 					checked, _ := leaf.Attr("checked").(bool)
@@ -1227,19 +1239,6 @@ func serializeInlineLeaves(children []Node, b *strings.Builder, st *inlineState)
 					} else {
 						b.WriteString("- [ ] ")
 					}
-				case "image":
-					url, _ := leaf.Attr("url").(string)
-					alt, _ := leaf.Attr("alt").(string)
-					title, _ := leaf.Attr("title").(string)
-					b.WriteString("![")
-					b.WriteString(alt)
-					b.WriteString("](")
-					b.WriteString(linkDestinationFor(url))
-					if title != "" {
-						b.WriteByte(' ')
-						b.WriteString(quoteTitle(title))
-					}
-					b.WriteString(")")
 				case "table":
 					grid, _ := leaf.Attr(tableGridAttr).(map[string]any)
 					serializeGFMTable(decodeGrid(grid), b)
@@ -1267,9 +1266,9 @@ func serializeInlineLeaves(children []Node, b *strings.Builder, st *inlineState)
 				}
 				continue
 			}
-			// A raw leaf falls through to the shared path below: one
-			// with a linkURL opens a link span there, and an unlinked
-			// one joins the emphasis group as raw text.
+			// Inline HTML and pictures fall through to the shared path below:
+			// one with a linkURL opens a link span there, and an unlinked one
+			// joins the emphasis group as raw text.
 		}
 		text := leaf.Text()
 		if text == "" {
@@ -1313,9 +1312,9 @@ func serializeInlineLeaves(children []Node, b *strings.Builder, st *inlineState)
 				raw = true
 				code = true
 				txt = codeSpanFor(txt)
-			} else if eb, ok := children[i].(*EmbedNode); ok && eb.Kind() == "raw" {
+			} else if eb, ok := children[i].(*EmbedNode); ok && isMarkableEmbed(eb) {
 				raw = true
-				txt = rawEmbedText(eb)
+				txt = markableEmbedText(eb)
 			}
 			if !raw {
 				curLink, _ := children[i].Attr("linkURL").(string)
@@ -1333,6 +1332,28 @@ func serializeInlineLeaves(children []Node, b *strings.Builder, st *inlineState)
 		emitEmphasis(runs, 0, b, st)
 		i-- // the outer loop's i++ must re-examine the child that stopped us
 	}
+}
+
+// isMarkableEmbed reports whether marks and links can be around the embed:
+// inline HTML and pictures, which are written as part of the text's line.
+func isMarkableEmbed(eb *EmbedNode) bool {
+	return eb.Kind() == "raw" || eb.Kind() == "image"
+}
+
+// markableEmbedText is the source of an embed that isMarkableEmbed accepts,
+// without the marks and the link around it.
+func markableEmbedText(eb *EmbedNode) string {
+	if eb.Kind() == "raw" {
+		return rawEmbedText(eb)
+	}
+	url, _ := eb.Attr("url").(string)
+	alt, _ := eb.Attr("alt").(string)
+	title, _ := eb.Attr("title").(string)
+	s := "![" + alt + "](" + linkDestinationFor(url)
+	if title != "" {
+		s += " " + quoteTitle(title)
+	}
+	return s + ")"
 }
 
 func rawEmbedText(eb *EmbedNode) string {
@@ -1534,13 +1555,13 @@ func angleLinkText(span []Node, url, title string) (string, bool) {
 }
 
 // isLinkableLeaf reports whether n can sit inside a link span: the
-// parser produces text runs and raw leaves as a link's content.
+// parser produces text runs, inline HTML and pictures as a link's content.
 func isLinkableLeaf(n Node) bool {
 	if _, ok := n.(*TextRunNode); ok {
 		return true
 	}
 	eb, ok := n.(*EmbedNode)
-	return ok && eb.Kind() == "raw"
+	return ok && isMarkableEmbed(eb)
 }
 
 // linkSpanSideMatches reports whether the nearest non-empty content leaf
@@ -1568,16 +1589,15 @@ func linkSpanSideMatches(children []Node, start, step, lo int, url, title string
 
 // escapeInlineText backslash-escapes literal punctuation in a text run at
 // the positions where leaving it bare would change how the line parses.
-// Existing backslash escapes already carried by a parsed leaf (the parser
-// keeps their backslash in the text) are passed through unchanged, so an
-// accepted escape is never doubled. Boundary characters are taken as
+// text is source text already (see sourceLeaves): the escapes in it are passed
+// through unchanged, so one is never doubled. Boundary characters are taken as
 // punctuation when the run will sit inside generated emphasis or link
 // delimiters, because those delimiters can otherwise merge with a literal
 // run at the edge.
 func escapeInlineText(text string, marks inlineMarks, inLink bool, tickCounts map[int]int, prevCtx, nextCtx rune, brackets bool) string {
-	// The parser keeps an escape's backslash in the text, so the escaped
-	// text is also what the next save reads back. Escape until a pass adds
-	// nothing: escaping one bracket can expose an earlier one as the start
+	// The next read keeps each escape's spelling, so the escaped text is also
+	// what the next save starts from. Escape until a pass adds nothing:
+	// escaping one bracket can expose an earlier one as the start
 	// of a reference link, and the first save must already be the fixed
 	// point the next save keeps.
 	for i := 0; i < 16; i++ {
@@ -1703,13 +1723,6 @@ func escapeInlineTextOnce(text string, marks inlineMarks, inLink bool, tickCount
 		case '<':
 			if i+1 < len(rs) && (isASCIILetter(rs[i+1]) || rs[i+1] == '/' || rs[i+1] == '!' || rs[i+1] == '?') {
 				b.WriteString(`\<`)
-			} else {
-				b.WriteRune(r)
-			}
-			i++
-		case '&':
-			if looksLikeEntity(rs, i) {
-				b.WriteString(`\&`)
 			} else {
 				b.WriteRune(r)
 			}
@@ -1849,9 +1862,9 @@ closed:
 // content will emit: literal runs in text leaves plus two delimiters for each
 // code-span leaf. A literal run is escaped only when another run of the same
 // length exists to pair with it (or with a generated code span).
-func countBacktickRuns(block Node) map[int]int {
+func countBacktickRuns(children []Node) map[int]int {
 	counts := map[int]int{}
-	for _, ch := range mergeAdjacentTextRuns(block.Children()) {
+	for _, ch := range children {
 		tr, ok := ch.(*TextRunNode)
 		if !ok {
 			continue
@@ -1886,35 +1899,9 @@ func countBacktickRuns(block Node) map[int]int {
 	return counts
 }
 
-// mergeAdjacentTextRuns combines neighboring plain text leaves that carry
-// the same inline marks and link target. Goldmark splits a text line at
-// escapes and delimiter runs; escaping the punctuation in the joined text
-// must see a delimiter run that spans those pieces as one run. Code spans
-// stay separate (adjacent spans keep their own delimiters).
-func mergeAdjacentTextRuns(children []Node) []Node {
-	if len(children) < 2 {
-		return children
-	}
-	out := make([]Node, 0, len(children))
-	for _, ch := range children {
-		tr, ok := ch.(*TextRunNode)
-		if !ok || tr.Text() == "" {
-			out = append(out, ch)
-			continue
-		}
-		if len(out) > 0 {
-			if prev, ok := out[len(out)-1].(*TextRunNode); ok && mergeableTextRuns(prev, tr) {
-				merged := prev.CloneFresh()
-				merged.SetText(prev.Text() + tr.Text())
-				out[len(out)-1] = merged
-				continue
-			}
-		}
-		out = append(out, ch)
-	}
-	return out
-}
-
+// mergeableTextRuns reports whether two plain text runs carry the same marks and
+// link target, so that they are written as one. Code spans stay separate
+// (adjacent spans keep their own delimiters).
 func mergeableTextRuns(a, b *TextRunNode) bool {
 	if a.Text() == "" || b.Text() == "" {
 		return false
@@ -1992,38 +1979,6 @@ func neighborTextRune(children []Node, idx, step int, curMarks inlineMarks, curL
 		}
 	}
 	return 0
-}
-
-// looksLikeEntity reports whether rs[i:] begins a CommonMark character
-// reference (&name; or &#digits;/&#xhex;).
-func looksLikeEntity(rs []rune, i int) bool {
-	if i+1 >= len(rs) {
-		return false
-	}
-	j := i + 1
-	if rs[j] == '#' {
-		j++
-		if j < len(rs) && (rs[j] == 'x' || rs[j] == 'X') {
-			j++
-			start := j
-			for j < len(rs) && ((rs[j] >= '0' && rs[j] <= '9') || (rs[j] >= 'a' && rs[j] <= 'f') || (rs[j] >= 'A' && rs[j] <= 'F')) {
-				j++
-			}
-			return j > start && j < len(rs) && rs[j] == ';'
-		}
-		start := j
-		for j < len(rs) && rs[j] >= '0' && rs[j] <= '9' {
-			j++
-		}
-		return j > start && j < len(rs) && rs[j] == ';'
-	}
-	if !isASCIILetter(rs[j]) {
-		return false
-	}
-	for j < len(rs) && (isASCIILetter(rs[j]) || (rs[j] >= '0' && rs[j] <= '9')) {
-		j++
-	}
-	return j < len(rs) && rs[j] == ';'
 }
 
 // lineStartEscapeIndex reports where a backslash must be inserted in line so

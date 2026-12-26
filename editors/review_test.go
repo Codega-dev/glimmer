@@ -779,7 +779,7 @@ func TestReviewFilesAreHeadless(t *testing.T) {
 		NewParagraphNode NewTextRunNode NewHardBreakNode EnsureHardBreakRuns RenumberDeterministic
 		genericNodeShell restoreChrome isHardBreak isTextRun isEmbedNode blockIsAtomic embedReplacementChar
 		walkNodes LeavesInOrder FindNode FindParent BlockOf Position Range MetaOf processAuthorID
-		serializeGLFM serializeInlineLeaves inlineState rawEmbedText`) {
+		serializeGLFM serializeInlineLeaves inlineState isMarkableEmbed markableEmbedText`) {
 		outside[name] = true
 	}
 	files, _ := filepath.Glob("*.go")
