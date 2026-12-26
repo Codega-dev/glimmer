@@ -3,6 +3,7 @@ package editors
 import (
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -314,5 +315,82 @@ func TestMergeUndoIsNotRefusedAlone(t *testing.T) {
 			}
 		}
 		s.report(t, seed)
+	}
+}
+
+// A breaks a paragraph and takes that back. C, who has seen the break only, cuts what is
+// behind it and takes that back as well, and D types there: the words stay, though the
+// piece they are in was three different ones for the three.
+func TestMergeTypingInAPieceThatTwoTookBack(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		cut  func(leaf string) Op
+		back Op
+	}{
+		{"mark", func(leaf string) Op { return &OpSplitRun{LeafID: leaf, NewLeafID: "R", Offset: 3} }, &OpJoinRuns{LeftID: "L", RightID: "R"}},
+		{"break", func(leaf string) Op { return &OpSplitNode{LeafID: leaf, Offset: 3, NewBlockID: "C", NewLeafID: "R"} }, &OpJoinNodes{LeftBlockID: "B", RightBlockID: "C"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			doc := MarkdownFlavor{}.Parse("epsilon")
+			leaf, block := LeavesInOrder(doc)[0].NodeID(), doc.Children()[0].NodeID()
+			l := NewMergeOpLog(doc)
+			for _, o := range []struct {
+				op   Op
+				who  string
+				at   uint64
+				base map[string]uint64
+			}{
+				{&OpSplitNode{LeafID: leaf, Offset: 1, NewBlockID: "B", NewLeafID: "L"}, "a", 10, nil},
+				{&OpJoinNodes{LeftBlockID: block, RightBlockID: "B"}, "a", 11, map[string]uint64{"a": 10}},
+				{c.cut(leaf), "c", 20, nil},
+				{c.back, "c", 21, map[string]uint64{"a": 10, "c": 20}},
+				{&OpInsertText{NodeID: "L", Offset: 0, Text: "X"}, "d", 30, map[string]uint64{"a": 10, "c": 20}},
+			} {
+				setAuthor(o.op, o.who)
+				setStamp(o.op, o.at)
+				o.op.SetBase(o.base)
+				l.Receive(o.op)
+			}
+			if got := coText(doc); got != "eXpsilon" || l.Pending() != 0 {
+				t.Errorf("%q, %d ops wait", got, l.Pending())
+			}
+		})
+	}
+}
+
+// A suggestion that is taken back, brought again and taken back once more, in a
+// paragraph that somebody else has broken unknown to its writer, takes no other letter
+// with it, and what the other types there stays.
+func TestMergeSuggestionTakenBackTwiceBesideABreak(t *testing.T) {
+	r := newTwoReplicas(t, "one\n\n**x** gamma")
+	r.hold = true
+	run := func(e *Editor) Node { l := LeavesInOrder(e.Doc); return l[len(l)-1] }
+	id := run(r.a).NodeID()
+	r.a.SplitNode(Position{NodeID: id, Offset: 0})
+	r.b.Suggesting = true
+	r.b.InsertText(Position{NodeID: id, Offset: 1}, "B")
+	r.b.Suggesting = false
+	r.b.Undo()
+	r.b.Redo()
+	r.b.Undo()
+	r.a.InsertText(Position{NodeID: run(r.a).NodeID(), Offset: 4}, "A")
+	r.deliver()
+	r.same("both", "one\n\n**x**\n\n gamAma")
+}
+
+// Who breaks an empty line while somebody else takes back the break that made it empty
+// has cut nothing of the text below, and types on behind it.
+func TestMergeCutBesideTextThatIsJoinedBack(t *testing.T) {
+	r := newTwoReplicas(t, "one\n\nkilo")
+	line := LeavesInOrder(r.a.Doc)[1].NodeID()
+	r.a.SplitNode(Position{NodeID: line, Offset: 0})
+	r.hold = true
+	below := LeavesInOrder(r.a.Doc)[2].NodeID()
+	r.a.JoinNodes(below)
+	r.b.SplitNode(Position{NodeID: line, Offset: 0})
+	r.b.InsertText(Position{NodeID: below, Offset: 4}, "B")
+	r.deliver()
+	if a, b := marked(r.a.Doc), marked(r.b.Doc); a != b || !strings.Contains(a, "kiloB") {
+		t.Errorf("a has %q and b %q, want the letter behind the word", a, b)
 	}
 }

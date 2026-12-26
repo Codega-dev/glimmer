@@ -79,7 +79,7 @@ func (m *mergeState) cutLeaf(s *strip, g gap, seen, id string, by opStamp, v opV
 	if m.text[id] != s {
 		forget(m.text, id, by)
 	}
-	s.carry(s.mark(g, id, by)+1, by, home, seen, id)
+	s.carry(s.mark(g, id, by)+1, by, home, seen, id, v)
 	m.text[id] = s
 	tail := leaf.Clone()
 	baseOf(tail).id = id

@@ -1,6 +1,7 @@
 package editors
 
 import (
+	"maps"
 	"math"
 	"slices"
 )
@@ -285,15 +286,37 @@ func (s *strip) recall(i int, by opStamp, from, to string, but []opStamp) {
 }
 
 // carry gives leaf or paragraph to what stands in home from index at on, and lets by,
-// who saw all that in from, see it there.
-func (s *strip) carry(at int, by opStamp, home, from, to string) {
+// who saw all that in from, see it there. What lies ahead of at may have been in other
+// leaves on its way to home: who does not know that it left one of those saw by cut that
+// one, and so what they see in it from at on is in to for them as well. What by saw in
+// that leaf (v is what by knew) lay outside of its cut, and stays.
+func (s *strip) carry(at int, by opStamp, home, from, to string, v opView) {
+	left := map[string][]opStamp{} // the ops that took what is ahead of at out of a leaf
+	for i := at - 1; i >= 0; i-- {
+		if p := &s.pieces[i]; p.home == home && p.opens != to {
+			for _, m := range p.moves {
+				if m.from != from && m.from != home && m.from != to {
+					left[m.from] = append(left[m.from], m.by)
+				}
+			}
+			break
+		}
+	}
+	leaves := slices.Sorted(maps.Keys(left))
 	for i := at; i < len(s.pieces); i++ {
 		mine := s.pieces[i].home == home
 		if mine {
 			s.move(i, by, to)
 		}
-		if s.pieces[i].opens != to && !(mine && home == from) {
+		// The place where to started before goes along too.
+		if !mine || home != from {
 			s.recall(i, by, from, to, nil)
+		}
+		for _, leaf := range leaves {
+			if p := &s.pieces[i]; p.known(v) && p.where(v) == leaf {
+				continue
+			}
+			s.recall(i, by, leaf, to, left[leaf])
 		}
 	}
 }

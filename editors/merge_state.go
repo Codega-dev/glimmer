@@ -457,7 +457,7 @@ func (m *mergeState) split(o *OpSplitNode, by opStamp, v opView) error {
 		}
 	}
 	start := inline.mark(last, o.NewBlockID, by)
-	inline.carry(start+1, by, block.NodeID(), was, o.NewBlockID)
+	inline.carry(start+1, by, block.NodeID(), was, o.NewBlockID, v)
 	m.kids[o.NewBlockID] = inline
 	at := start
 	here := func(s opStamp) bool { return s == by || v(s) } // what has just moved there counts
@@ -480,7 +480,7 @@ func (m *mergeState) split(o *OpSplitNode, by opStamp, v opView) error {
 		at = inline.liveKid(o.NewBlockID, k.NodeID())
 	}
 	arrange(tail, inline)
-	s.carry(s.mark(g, o.NewLeafID, by)+1, by, home, o.LeafID, o.NewLeafID)
+	s.carry(s.mark(g, o.NewLeafID, by)+1, by, home, o.LeafID, o.NewLeafID, v)
 	m.text[o.NewLeafID] = s
 	m.show(home)
 	m.show(o.NewLeafID)
