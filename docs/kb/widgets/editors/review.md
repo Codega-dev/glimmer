@@ -175,6 +175,8 @@ words around it, by way of the saved text.
   the text, so typing changes them.
 - `RebaseReview(base, mine, theirs)` does the change from `base` to `mine` again
   on `theirs`. It also returns replies typed to a thread that `theirs` removed.
+  A suggestion that undo brought back while its removal was being sent stays, under
+  a new id, because a store keeps a removed id removed.
 - `ReviewApart` on an editor says the host stores the review by itself. `IsDirty`
   is then about the text alone.
 - `ReattachComments` finds threads again after an edit beside their text. A margin

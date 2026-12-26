@@ -1,6 +1,9 @@
 package editors
 
-import "slices"
+import (
+	"fmt"
+	"slices"
+)
 
 // What one person changed in a review: DiffReview reads it off two copies, and
 // RebaseReview does the same change again on a copy somebody else has changed.
@@ -67,7 +70,9 @@ func DiffReview(base, mine Review, anchors bool) (change Review, any bool) {
 // RebaseReview does what changed from base to mine again on theirs, the copy a
 // store answered with. What mine left as it was in base is as theirs has it, so
 // nobody's change is undone; what both changed is as mine has it. An id theirs
-// lists as removed stays removed. Authors and times are theirs, whose store
+// lists as removed stays removed. A suggestion of mine under such an id that base
+// does not have was brought back by undo after its removal was sent: it is kept
+// under a derived id, as ExtractReview writes one whose removal it knew. Authors and times are theirs, whose store
 // decides them.
 //
 // lost is what mine wrote in a thread that theirs removed, for a host to give
@@ -82,11 +87,26 @@ func RebaseReview(base, mine, theirs Review) (out Review, lost []ReviewReply) {
 			out.Removed[id] = max(out.Removed[id], at)
 		}
 	}
-	gone := func(id string) bool { _, ok := out.Removed[id]; return ok }
-
 	wasT, wasS := reviewIndex(base)
 	myT, myS := reviewIndex(mine)
+	gone := func(id string) bool { _, ok := out.Removed[id]; return ok }
+
 	theirT, theirS := reviewIndex(theirs)
+	renamed := map[string]string{}
+	for _, m := range mine.Suggestions {
+		if _, known := wasS[m.ID]; known || !gone(m.ID) {
+			continue
+		}
+		for n := 2; ; n++ {
+			id := fmt.Sprintf("%s.%d", m.ID, n)
+			_, a := myS[id]
+			_, b := theirS[id]
+			if !a && !b && !gone(id) {
+				renamed[m.ID] = id
+				break
+			}
+		}
+	}
 
 	for _, t := range theirs.Comments {
 		if gone(t.ID) {
@@ -155,6 +175,9 @@ func RebaseReview(base, mine, theirs Review) (out Review, lost []ReviewReply) {
 		out.Suggestions = append(out.Suggestions, s)
 	}
 	for _, m := range mine.Suggestions {
+		if id, ok := renamed[m.ID]; ok {
+			m.ID = id
+		}
 		if _, ok := theirS[m.ID]; !ok && !gone(m.ID) {
 			out.Suggestions = append(out.Suggestions, m)
 		}
