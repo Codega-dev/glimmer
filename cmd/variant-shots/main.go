@@ -194,24 +194,21 @@ func renderCombo(p *shots.Page, c shots.Combo, outPath string) (err error) {
 	}()
 
 	w := p.Widget.New("shot")
+	if aerr := catalog.ApplyStarter(w, p.Widget.Name); aerr != nil {
+		return aerr
+	}
 	if p.Variant != "" {
 		if aerr := catalog.ApplyVariant(w, p.Widget.Name, p.Variant); aerr != nil {
 			return aerr
 		}
 	}
+	catalog.ApplyExample(w, p.Widget.Name)
 	seedText(p.Widget, w)
-	seedKanban(w)
-	seedFigure(w)
-	seedDiagnosticsPill(w)
 	if c.Field != "" {
 		if !setField(p.Widget, w, c.Field, c.Value) {
 			return fmt.Errorf("set %s=%v failed", c.Field, c.Value)
 		}
-		// A field combo that turns ReadOnly on makes an empty class diagram a
-		// figure only now, after the seed above skipped it.
-		if d, ok := w.(*uml.Diagram); ok {
-			seedClassFigure(d)
-		}
+		catalog.ApplyExample(w, p.Widget.Name)
 	}
 	if c.State != catalog.ShotNormal {
 		sw, ok := w.(catalog.ShotStater)

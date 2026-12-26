@@ -154,9 +154,11 @@ func BuildCombos(w catalog.Widget, variant string) []Combo {
 func newInstance(w catalog.Widget, variant string) (inst core.Widget) {
 	defer func() { recover() }()
 	inst = w.New("probe")
+	_ = catalog.ApplyStarter(inst, w.Name)
 	if variant != "" {
 		_ = catalog.ApplyVariant(inst, w.Name, variant)
 	}
+	catalog.ApplyExample(inst, w.Name)
 	return inst
 }
 
