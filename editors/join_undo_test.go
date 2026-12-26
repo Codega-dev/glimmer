@@ -1,6 +1,7 @@
 package editors
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/ricochet2200/glimmer/core"
@@ -60,6 +61,33 @@ func TestJoiningKeepsMarksAndUndoes(t *testing.T) {
 				if got := e.Source(); got != joined {
 					t.Errorf("%q, key %v, shared %v: redone %q, want %q", c.src, key, shared, got, joined)
 				}
+			}
+		}
+	}
+}
+
+// Somebody makes code of a paragraph that two were joined to, which puts all of its
+// text into one run. Undoing the join takes none of it, whoever wrote it.
+func TestUndoingAJoinSparesTheTextThatFlowedThere(t *testing.T) {
+	for _, typed := range []string{"", "NEW"} {
+		r := newTwoReplicas(t, "one\n\n**two** three")
+		r.a.InsertText(at(t, r.a, "three", 5), " mine")
+		r.a.JoinNodes(at(t, r.a, "two", 0).NodeID)
+		p := at(t, r.b, "one", 1)
+		r.b.Selection = Range{Anchor: p, Focus: p}
+		r.b.ToggleCodeBlock()
+		if typed != "" {
+			r.b.InsertText(at(t, r.b, "three", 5), typed)
+		}
+		was := r.a.Source()
+		r.a.Undo()
+		if a, b := r.a.Source(), r.b.Source(); a != b {
+			t.Errorf("a has %q, b has %q", a, b)
+		}
+		for _, w := range []string{"one", "two", "three" + typed + " mine"} {
+			if strings.Count(r.a.Source(), w) != 1 {
+				t.Errorf("undoing the join made %q of %q", r.a.Source(), was)
+				break
 			}
 		}
 	}

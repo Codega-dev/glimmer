@@ -127,6 +127,11 @@ func (l *MergeOpLog) current(op Op, back map[string]bool) []Op {
 			}
 			return append(ops, op)
 		}
+		if o.blank && FindNode(m.doc, o.NodeID).Text() != "" || m.changedUnseen(o.NodeID, v, o.AuthorID) {
+			// losesWork found nothing in it, so a step of this group has put it back,
+			// with the text that somebody has moved to the run it had flowed into.
+			return nil
+		}
 	case *OpInsertNode:
 		parent, at := m.holder(o, v, undone)
 		if parent == nil {

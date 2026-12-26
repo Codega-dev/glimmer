@@ -655,6 +655,7 @@ func (o *OpInsertNode) Apply(doc Node) error {
 func (o *OpInsertNode) Inverse(doc Node) Op {
 	return &OpRemoveNode{
 		NodeID:   o.Inserted.NodeID(),
+		blank:    isTextRun(o.Inserted) && o.Inserted.Text() == "",
 		AuthorID: o.AuthorID,
 		Stamp:    nextLamportTS(),
 	}
@@ -674,6 +675,9 @@ type OpRemoveNode struct {
 	removed    Node
 	parentID   string
 	removedIdx int
+	// blank is set on the inverse that takes out a run put in without text. Any text
+	// that is in it by then has come from elsewhere, and is not to go with it.
+	blank bool
 	// Base is the version vector (see Op). Nil until MergeOpLog fills it
 	// on the local send path; replayed ops keep the sender's.
 	BaseVec map[string]uint64
