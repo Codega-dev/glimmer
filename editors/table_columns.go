@@ -94,6 +94,9 @@ func (r *tableEmbedRenderer) fitColumns(total int, least, titles []int) []int {
 
 // measureCell is the size of a cell with source src.
 func (r *tableEmbedRenderer) measureCell(src string) cellSize {
+	if lines := r.cellLines(src); lines != nil {
+		return measureLines(lines, r.flavor)
+	}
 	var sz cellSize
 	for _, line := range strings.Split(cellDisplayText(src), "\n") {
 		sz.lines = append(sz.lines, render.MeasureUITextWidth(line))

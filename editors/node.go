@@ -846,6 +846,9 @@ const textScaleAttr = "textScale"
 
 // textScale is the paragraph's own size factor, 1 unless textScaleAttr is set.
 func (n *ParagraphNode) textScale() float64 {
+	if n.isCellText() {
+		return 1 / documentBodyRatio
+	}
 	if v, ok := n.Attr(textScaleAttr).(float64); ok && v > 0 {
 		return v
 	}
@@ -886,6 +889,11 @@ func (n *ParagraphNode) runTextStyle(boldMark bool) (render.Family, string, int)
 		return ts.Family, ts.FontFamily, wt
 	}
 	ts := tok.EditorTextStyles[theme.EditorTextStyleParagraph]
+	if n.isCellText() {
+		if a := inputs.UITextAttr(theme.UITextStyleBody); a != nil {
+			ts.Family, ts.FontFamily, ts.Weight = a.Family, a.FontFamily, a.Weight
+		}
+	}
 	wt := ts.Weight
 	if wt <= 0 {
 		wt = render.WeightRegular
@@ -902,6 +910,9 @@ func (n *ParagraphNode) runTextStyle(boldMark bool) (render.Family, string, int)
 // page edits; mirrors inputs.Label.resolvedTextColor. The theme builder
 // defaults it to OnSurface, so an unauthored role still returns a valid colour.
 func (n *ParagraphNode) editorStyleColor() (color.RGBA, bool) {
+	if n.isCellText() {
+		return color.RGBA{}, false // the table's
+	}
 	v := theme.EditorTextStyleParagraph
 	if hv, ok := n.headingVariant(); ok {
 		v = hv
@@ -915,6 +926,9 @@ func (n *ParagraphNode) editorStyleColor() (color.RGBA, bool) {
 // defaulting to 1.0 when the role leaves it unset. The Theme page's font card
 // edits the same value.
 func (n *ParagraphNode) lineSpacingFactor() float64 {
+	if n.isCellText() {
+		return 1
+	}
 	v := theme.EditorTextStyleParagraph
 	if hv, ok := n.headingVariant(); ok {
 		v = hv

@@ -11,6 +11,25 @@ A cell shows what is written. A date or a time stays as the author wrote it:
 the forms a data table gives them ([times.md](../../inputs/tree/times.md)) are
 not used, because a document has no column types.
 
+## Content
+
+A cell draws its inline content as the document's text does: bold, italic,
+struck text, code, links, icons at the size of the cell's text, and pictures
+no wider than their column (a column makes room for eight ems of a picture
+before it scales it down). A picture that cannot be shown is a
+[card](images.md) one line high. Titles are plain text.
+
+- A link opens as one in the text does: a reader clicks it, a writer
+  Ctrl/Cmd+clicks it. By keyboard, Enter opens the link of the cell under the
+  cursor for a reader and Ctrl/Cmd+Enter for a writer; a cell with several
+  links shows a menu of them.
+- An edit is on the cell's source, marks and all, and the row grows with it.
+  What was typed is drawn when the edit ends.
+- A drag selects a part of a cell and Ctrl/Cmd+C copies it as it is shown.
+  With nothing selected Ctrl/Cmd+C copies the source of the cell.
+- A reader's Tab goes on to what follows the table. A writer's Tab moves
+  through the cells.
+
 ## Widths
 
 The table is as wide as the text and its columns share that width by what they

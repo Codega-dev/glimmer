@@ -219,13 +219,22 @@ func (tt *Tree) syncTextPartsDisabled(c *textPartsCellWidget, disabled bool, tok
 	}
 }
 
+// TreeTextCell is implemented by a host's cell (Tree.CellFor) that shows text
+// in its own way.
+//
+// **invariant:** the Tree pads the row of a cell that answers true like a row of
+// Labels, and gives any other cell its own height.
+type TreeTextCell interface{ IsTreeText() bool }
+
 // treeTextCell reports whether a cell reads as text when the Tree sizes its
 // row (text pads around its line, a control hugs its own height): a Label,
-// or the Tree's own text-parts cell, which is a line of Labels.
+// the Tree's own text-parts cell, which is a line of Labels, or a TreeTextCell.
 func treeTextCell(cell core.Widget) bool {
-	switch cell.(type) {
+	switch cell := cell.(type) {
 	case *Label, *textPartsCellWidget:
 		return true
+	case TreeTextCell:
+		return cell.IsTreeText()
 	}
 	return false
 }

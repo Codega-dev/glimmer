@@ -901,6 +901,15 @@ func (e *Editor) wireEmbedCallbacks(eb *EmbedNode) {
 			_ = e.SetEmbedAttr(embedID, tableGridAttr, grid)
 		}
 		r.canEdit = e.Editable
+		if r.flavor == nil {
+			r.flavor = e.Flavor
+			r.table.CellsResized()
+		}
+		r.follow = e.activateLink
+		r.onResize = func() {
+			e.invalidateLayout()
+			e.Repaint()
+		}
 		r.onRemove = func() { e.removeTableEmbed(embedID) }
 		// Install the exit handler unconditionally so the caret can leave
 		// the table however it was entered — a click into a cell focuses

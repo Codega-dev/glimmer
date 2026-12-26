@@ -391,7 +391,7 @@ func TestHostPictureWinsOverAThemeIcon(t *testing.T) {
 		t.Errorf("size = %v, want the host's picture", got)
 	}
 	r = &imageEmbedRenderer{url: "icon:edit", loader: func(string) image.Image { return nil }}
-	if got := r.Measure(); got != (render.Size{W: iconEdge(), H: iconEdge()}) {
+	if got := r.Measure(); got != (render.Size{W: r.iconEdge(), H: r.iconEdge()}) {
 		t.Errorf("size = %v, want the theme's glyph", got)
 	}
 }

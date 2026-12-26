@@ -232,7 +232,9 @@ func (f MarkdownFlavor) mapTable(t *east.Table, src []byte) Node {
 		rows = append(rows, cells)
 	}
 	para := NewParagraphNode()
-	para.AppendChild(newTableEmbedCells(headers, rows, aligns))
+	table := newTableEmbedCells(headers, rows, aligns)
+	table.Renderer.(*tableEmbedRenderer).flavor = f
+	para.AppendChild(table)
 	return para
 }
 

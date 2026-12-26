@@ -91,6 +91,17 @@ type tableEmbedRenderer struct {
 	// structureMenu is the renderer-owned popup opened by right-click or
 	// Shift+F10, created on first open and reused with fresh Items.
 	structureMenu *inputs.Menu
+
+	// flavor reads and draws the cells' inline content, follow opens a link in
+	// one, and onResize lays the document out again when a cell changes its
+	// height without a commit. wireEmbedCallbacks installs them.
+	flavor   Flavor
+	follow   func(href string)
+	onResize func()
+	linkMenu *inputs.Menu
+
+	// parsed holds cellLines by source.
+	parsed map[string][]Node
 }
 
 // newTableEmbedRenderer builds a renderer wrapping an empty grid-edit table.
@@ -112,34 +123,19 @@ func newTableEmbedRenderer() *tableEmbedRenderer {
 	r.table.SetVariant(inputs.TreeEmbedded)
 	r.table.GridEdit = true
 	r.table.FitColumns = r.fitColumns
-	// CellFor gives every cell the editable Label Tree's default cell would
-	// build for it, without the machinery embed rows never use: no Record
-	// behind CellRawValue, no templates, glyphs, Editors or totals row. The
-	// cell takes its text from the renderer's sources, never from the row:
-	// it paints the source's display text and edits the source's edit text,
-	// so an unchanged commit writes the cell back unchanged instead of
-	// stripping its marks. The edit routes straight to the mutator — the one
-	// commit path — and the label refreshes from the stored source.
+	// Every cell is a tableCell. It takes its text from the renderer's
+	// sources, never from the row: it paints the source and edits the source's
+	// edit text, so an unchanged commit writes the cell back unchanged instead
+	// of stripping its marks. The edit routes straight to the mutator, the one
+	// commit path.
 	r.table.CellFor = func(node *inputs.TreeNode, col int) core.Widget {
-		key := r.table.RowKeyOf(node)
-		src := r.cellSourceAt(key, col)
-		lbl := inputs.NewLabel(fmt.Sprintf("%s.%s.c%d", r.table.ID(), key, col),
-			cellDisplayText(src))
-		lbl.SetEditValue(cellEditValue(src))
-		lbl.Wrap = true
+		c := r.newCell(node, col, fmt.Sprintf("%s.%s.c%d", r.table.ID(), r.table.RowKeyOf(node), col))
 		on := theme.Active().Tokens.OnSurface
 		if st := r.table.ResolveStyle(&render.Style{TextColor: &on}); st != nil && st.TextColor != nil {
-			c := *st.TextColor
-			lbl.SetStyle(&render.Style{TextColor: &c})
+			tc := *st.TextColor
+			c.SetStyle(&render.Style{TextColor: &tc})
 		}
-		lbl.Editable = true
-		lbl.SubscribeEdited(func(v string) {
-			r.table.Mutator.UpdateCell(node, col, v)
-			src := r.cellSourceAt(key, col)
-			lbl.SetEditValue(cellEditValue(src))
-			lbl.SetText(cellDisplayText(src))
-		})
-		return lbl
+		return c
 	}
 	// Grid paste and clear write edit text straight into the row and
 	// publish DesignerCellEditedEvent; route it through the one commit
@@ -295,6 +291,7 @@ func (r *tableEmbedRenderer) rebuildFromAttrs(m map[string]any) {
 
 	items := make([]inputs.Row, 0, len(g.rows))
 	r.sources = map[inputs.RowKey][]string{}
+	r.parsed = nil
 	for i, row := range g.rows {
 		texts := make([]string, len(row))
 		src := make([]string, len(row))

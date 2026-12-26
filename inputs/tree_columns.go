@@ -366,6 +366,14 @@ func (tt *Tree) invalidateCellMetrics() {
 	tt.dropColumnFloors()
 }
 
+// CellsResized has the Tree measure its cells again before the next layout: a
+// host calls it when a cell it built (CellFor) changes size by itself. Rows,
+// cells and the cell cursor stay as they are.
+func (tt *Tree) CellsResized() {
+	tt.invalidateCellMetrics()
+	tt.Repaint()
+}
+
 // bodyTop returns the absolute Y coordinate of the first row's top edge,
 // accounting for header strip + RowOffset reservation + ScrollY.
 // StickyHeader pins the header at Bounds().Y regardless of ScrollY; the

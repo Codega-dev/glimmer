@@ -52,11 +52,14 @@ func (c labelGridCell) CancelEdit()     { c.Label.CancelEdit() }
 // Label mid-edit (caret movement and deletion within the cell); every
 // other key — the grid's own Enter, Tab, Escape, cursor arrows, Ctrl+C
 // and Ctrl+V — is declined and stays with the grid.
-func (c labelGridCell) GridKey(ev *core.KeyEvent) bool {
+func (c labelGridCell) GridKey(ev *core.KeyEvent) bool { return LabelGridKey(c.Label, ev) }
+
+// LabelGridKey is GridCellEditor.GridKey for a cell that edits in l.
+func LabelGridKey(l *Label, ev *core.KeyEvent) bool {
 	switch ev.Key {
 	case core.KeyArrowLeft, core.KeyArrowRight, core.KeyBackspace, core.KeyDelete, core.KeyHome, core.KeyEnd:
-		if c.Label.OnKeyDown != nil {
-			c.Label.OnKeyDown(ev)
+		if l.OnKeyDown != nil {
+			l.OnKeyDown(ev)
 		}
 		return true
 	}

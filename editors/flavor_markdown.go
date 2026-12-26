@@ -119,12 +119,12 @@ func (f MarkdownFlavor) EmbedFactory(kind string, attrs map[string]any) EmbedRen
 	case "image":
 		return &imageEmbedRenderer{url: str("url"), alt: str("alt"), loader: f.OnLoadImage}
 	case "table":
+		r := newTableEmbedRenderer()
+		r.flavor = f
 		if grid, ok := attrs[tableGridAttr].(map[string]any); ok {
-			r := newTableEmbedRenderer()
 			r.rebuildFromAttrs(grid)
-			return r
 		}
-		return newTableEmbedRenderer()
+		return r
 	case "fence":
 		info := str(fenceInfoAttr)
 		if build := fenceEmbedBuilderFor(info); build != nil {
@@ -521,6 +521,9 @@ type imageEmbedRenderer struct {
 	cards  cardStack
 	link   string
 	inline bool
+
+	// inCell has an icon drawn at the size of a table cell's text.
+	inCell bool
 }
 
 // card is the card shown in the picture's place, or nil when there is a
@@ -565,7 +568,7 @@ func fitPictures(leaves []Node, width int) {
 			continue
 		}
 		r.link, _ = eb.Attr("linkURL").(string)
-		r.inline = len(leaves) > 1
+		r.inline = len(leaves) > 1 || r.inCell
 		if r.onPaper {
 			continue
 		}
@@ -642,9 +645,13 @@ func iconColor(th *theme.Theme, colour string) color.RGBA {
 
 // iconEdge is an icon's box beside document text: the paragraph's em with a
 // little air, so a line holding one keeps its height.
-func iconEdge() int {
+func (r *imageEmbedRenderer) iconEdge() int {
 	const overEm = 1.2
-	return int(math.Round(render.BaseEm() * editorDocScale() * overEm))
+	em := render.BaseEm() * editorDocScale()
+	if r.inCell {
+		em = render.UIEm()
+	}
+	return int(math.Round(em * overEm))
 }
 
 func (r *imageEmbedRenderer) Kind() string { return "image" }
@@ -661,7 +668,7 @@ func (r *imageEmbedRenderer) resolve() {
 
 func (r *imageEmbedRenderer) Measure() render.Size {
 	if r.iconName() != "" {
-		return render.Size{W: iconEdge(), H: iconEdge()}
+		return render.Size{W: r.iconEdge(), H: r.iconEdge()}
 	}
 	if c := r.card(); c != nil {
 		return c.measure()
@@ -690,7 +697,7 @@ func (r *imageEmbedRenderer) Measure() render.Size {
 func (r *imageEmbedRenderer) Paint(layer canvas.Surface, origin render.Point) {
 	if name := r.iconName(); name != "" {
 		// The glyph is a mask at twice its box, so paper shows a clean edge.
-		edge := iconEdge()
+		edge := r.iconEdge()
 		_, colour, _ := r.iconAddress()
 		if img := theme.Active().ResolveIcon(name, 2*edge); img != nil {
 			layer.DrawImageRectTinted(img, image.Rect(origin.X, origin.Y, origin.X+edge, origin.Y+edge), iconColor(theme.Active(), colour))

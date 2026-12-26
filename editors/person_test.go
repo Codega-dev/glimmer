@@ -79,12 +79,14 @@ func (p *person) write(s string) {
 func (p *person) click(at render.Point, times int) {
 	p.in.MoveTo(at.X, at.Y)
 	p.frame()
-	for range times {
-		p.in.SetButton(core.MouseButtonLeft, true)
-		p.frame()
-		p.in.SetButton(core.MouseButtonLeft, false)
-		p.frame()
+	// Nothing is drawn between the clicks: they have to follow each other in
+	// real time to count as a double click, also on a busy machine.
+	for i := range 2 * times {
+		p.in.SetButton(core.MouseButtonLeft, i%2 == 0)
+		p.d.DispatchFrame(p.e)
+		p.in.NextFrame()
 	}
+	p.frame()
 }
 
 func (p *person) drag(from, to render.Point) {

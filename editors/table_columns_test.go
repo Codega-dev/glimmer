@@ -40,7 +40,7 @@ func shown(r *tableEmbedRenderer) (titles []core.TextRun, cells []string) {
 	titles = r.table.PaintedText()
 	for _, node := range r.table.VisibleNodes() {
 		for c := range r.table.Columns() {
-			if lbl, ok := r.table.CellFor(node, c).(*inputs.Label); ok {
+			if lbl, ok := r.table.CellFor(node, c).(*tableCell); ok {
 				cells = append(cells, lbl.Text)
 			}
 		}
