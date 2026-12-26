@@ -29,12 +29,16 @@ kb                        the board
     │ ├ kb.col.<key>.colage   age caption: "last N days" ("last day" for 1),
     │ │                       only while the lane has a cap and the source is
     │ │                       age-scoped
-    │ └ kb.col.<key>.colcount count chip: "3", or "3 / 5" under a WIP limit
+    │ └ kb.col.<key>.colcount count chip: "3", or "3 / 5" under a WIP limit;
+    │                         hidden while the lane is a loading lane
     ├ kb.col.<key>.colbody    the tiles
     │ ├ kb.card.<key>.<card>  a tile; kb.stripe.<card> at its leading edge
     │ │                       while it is coloured by a field
+    │ ├ kb.col.<key>.colload.<i>  a Skeleton placeholder, only while the lane
+    │ │                       is a loading lane (two of them, .0 and .1)
     │ └ kb.col.<key>.colmore  "Show N more", only while cards are held back
-    └ kb.col.<key>.colempty   "No cards", only while the column is empty
+    └ kb.col.<key>.colempty   "No cards", only while the column is empty and
+                              the lane is not a loading lane
 ```
 
 - **Band.** The leading slot holds the board's filter bar (see
@@ -524,6 +528,24 @@ are declared by the host as **filter fields** (`KanbanFilterField`: `Ref`,
 ![A filtered board with an edited saved filter](../../../../shots/kanban-filter.png)
 
 ![The saved-filter menu open over that board](../../../../shots/kanban-filter-menu.png)
+
+## Loading
+
+From `SetSource` binding a non-nil source until the first `Page` answer of
+that binding arrives — whether it carries cards or an error — the board is
+awaiting its first answer. Binding another source starts the wait again;
+`SetSource(nil)` and a static write (`SetCards`) end it. A refetch after
+the first answer does not re-enter it.
+
+While the board awaits its first answer, every lane holding no card is a
+loading lane: it shows two Skeleton placeholders (`kb.col.<key>.colload.0`
+and `.1`, Rounded, `HeightUnits` 20) in its body, no "No cards" label, and
+its count chip hidden. A lane holding cards set before the source was bound
+shows its tiles and count as usual. When the first answer arrives — cards
+or error — the placeholders leave, the count chips show again, and lanes
+follow their usual rules.
+
+![A board whose source has not answered](../../../../shots/kanban-loading.png)
 
 ## Empty state
 
