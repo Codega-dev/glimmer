@@ -157,6 +157,82 @@ func TestSyncReview_UndoAnOwnSuggestionAfter(t *testing.T) {
 	}
 }
 
+// Marks made before another person's suggestion cuts their runs up are undone and
+// done again beside it.
+func TestSyncReview_UndoMarksAfter(t *testing.T) {
+	const src = "one two three four five six\n\nseven eight nine"
+	words := strings.Fields(src)
+	n := 600
+	if testing.Short() {
+		n = 150
+	}
+	for seed := range n {
+		r := rand.New(rand.NewSource(int64(seed)))
+		theirs := suggestedBy(t, src, "ben", func(e *Editor, at func(string, int) Position) {
+			for _, i := range r.Perm(len(words))[:1+r.Intn(2)] {
+				w := words[i]
+				if off := r.Intn(2); r.Intn(2) == 0 {
+					e.InsertText(at(w, off), "B")
+				} else {
+					e.DeleteRange(Range{Anchor: at(w, off), Focus: at(w, off+1)})
+				}
+			}
+		})
+		e := syncCase(t, src, Review{})
+		edits := 0
+		edit := func() {
+			var runs []Node
+			for _, l := range LeavesInOrder(e.Doc) {
+				if l.RuneCount() > 1 && suggestKind(l) == "" {
+					runs = append(runs, l)
+				}
+			}
+			l := runs[r.Intn(len(runs))]
+			a := r.Intn(l.RuneCount() - 1)
+			span := Range{Anchor: Position{l.NodeID(), a}, Focus: Position{l.NodeID(), a + 1 + r.Intn(l.RuneCount()-a)}}
+			had := len(e.History.undos["ana"])
+			switch r.Intn(5) {
+			case 0:
+				e.InsertText(span.Anchor, "zz")
+			case 1:
+				e.ApplyMark(span, "italic", true)
+			case 2:
+				e.ApplyMark(span, "bold", false)
+			default:
+				e.ApplyMark(span, "bold", true)
+			}
+			e.History.breakNext["ana"] = true
+			edits += len(e.History.undos["ana"]) - had
+		}
+		for range 1 + r.Intn(4) {
+			edit()
+		}
+		e.SyncReview(theirs)
+		for range r.Intn(3) {
+			edit()
+		}
+		source := e.Source()
+		for round := range 2 {
+			for range edits {
+				e.Undo()
+			}
+			if e.Source() != src {
+				t.Fatalf("seed %d: undone %d times it is %q", seed, round+1, e.Source())
+			}
+			if got := len(e.SavePoint().Review.Suggestions); got != len(theirs.Suggestions) {
+				t.Fatalf("seed %d: %d suggestions after undo, want %d: %q", seed, got, len(theirs.Suggestions), marked(e.Doc))
+			}
+			for range edits {
+				e.Redo()
+			}
+			// Text typed at the edge of a mark may come back on its other side.
+			if plain := strings.NewReplacer("*", ""); plain.Replace(e.Source()) != plain.Replace(source) {
+				t.Fatalf("seed %d: done again %d times it is\n%q, want\n%q", seed, round+1, e.Source(), source)
+			}
+		}
+	}
+}
+
 // A paragraph only a suggestion filled goes with it, the caret beside it.
 func TestSyncReview_NewBlocks(t *testing.T) {
 	const src = "- one\n- two"

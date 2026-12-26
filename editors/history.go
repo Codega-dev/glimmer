@@ -80,7 +80,7 @@ func (h *EditorHistory) refreshTop(author string, l *MergeOpLog) {
 	if !ok || run.Base() == nil || l.upToDate(run) {
 		return
 	}
-	if now := l.current(run); len(now) == 1 {
+	if now := l.current(run, nil); len(now) == 1 {
 		now[0].SetBase(l.snapshotVV())
 		stack[len(stack)-1] = undoGroup{now[0]}
 	}

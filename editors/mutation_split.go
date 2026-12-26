@@ -95,6 +95,9 @@ func (e *Editor) joinInto(holder, block Node) {
 			continue
 		}
 		_ = e.applyOp(&OpInsertNode{ParentID: holder.NodeID(), Index: len(holder.Children()), Inserted: run.Clone(), AuthorID: e.Author, Stamp: nextLamportTS()})
+		if _, code := holder.(*CodeBlockNode); code {
+			_ = e.applyOp(&OpJoinRuns{LeftID: holder.Children()[0].NodeID(), RightID: run.NodeID(), AuthorID: e.Author, Stamp: nextLamportTS()})
+		}
 	}
 }
 
@@ -129,6 +132,17 @@ func (e *Editor) JoinNodes(nodeID string) {
 	caretTarget := Position{
 		NodeID: leftLeaves[len(leftLeaves)-1].NodeID(),
 		Offset: len([]rune(leftLeaves[len(leftLeaves)-1].Text())),
+	}
+	if holder, _ := FindParent(left, caretTarget.NodeID); holder != nil {
+		if _, code := holder.(*CodeBlockNode); code {
+			// A code block has one plain run: what is behind the first would be lost.
+			if slices.ContainsFunc(block.Children(), func(k Node) bool { return !isTextRun(k) }) {
+				return
+			}
+			e.beginUndoGroup()
+			defer e.endUndoGroup()
+			e.oneRun(block)
+		}
 	}
 	if holder, _ := FindParent(left, caretTarget.NodeID); holder != nil && holder != left {
 		e.joinInto(holder, block)

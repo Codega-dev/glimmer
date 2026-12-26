@@ -3,6 +3,7 @@ package editors
 import (
 	"fmt"
 	"slices"
+	"strings"
 )
 
 // Bringing an open editor in line with a review somebody else has changed.
@@ -650,6 +651,98 @@ func (e *Editor) routed(op Op) []Op {
 	return []Op{op}
 }
 
+// rerun does an undo step's op that joins or splits runs when SyncReview has cut
+// them up, marked one, or put something between them, and returns its inverse; nil when the op
+// can go its own way. The runs are made whole for it, and lose the suggestions of
+// others that are in them: keepSynced puts those back.
+func (e *Editor) rerun(op Op) (inverse Op) {
+	if e.synced.gen == 0 {
+		return nil
+	}
+	switch o := op.(type) {
+	case *OpJoinRuns:
+		left, right := e.piecesOf(o.LeftID), e.piecesOf(o.RightID)
+		if len(left) == 0 || len(right) == 0 {
+			return nil
+		}
+		parent, at := FindParent(e.Doc, right[0].NodeID())
+		if at > 0 && parent.Children()[at-1] == left[0] && left[0].NodeID() == o.LeftID && right[0].NodeID() == o.RightID && slices.Equal(suggestMarks(left[0]), suggestMarks(right[0])) {
+			return nil
+		}
+		n := e.settled(o.LeftID, left)
+		size := n.RuneCount()
+		n.SetText(n.Text() + e.settled(o.RightID, right).Text())
+		e.rewrite(append(left, right...), o.AuthorID, n)
+		return &OpSplitRun{LeafID: o.LeftID, Offset: size, NewLeafID: o.RightID, AuthorID: o.AuthorID, Stamp: nextLamportTS()}
+	case *OpSplitRun:
+		pieces := e.piecesOf(o.LeafID)
+		if len(pieces) == 0 || FindNode(e.Doc, o.LeafID) != nil {
+			return nil
+		}
+		left := e.settled(o.LeafID, pieces)
+		text := []rune(left.Text())
+		at := min(max(o.Offset, 0), len(text))
+		right := cloneTextRunWithText(left, string(text[at:]))
+		baseOf(right).id = o.NewLeafID
+		left.SetText(string(text[:at]))
+		e.rewrite(pieces, o.AuthorID, left, right)
+		return &OpJoinRuns{LeftID: o.LeafID, RightID: o.NewLeafID, AuthorID: o.AuthorID, Stamp: nextLamportTS()}
+	}
+	return nil
+}
+
+// cutInverse is the inverse of an undo step's op on a run that SyncReview has cut
+// up, in terms of that run: its pieces may be others by the time it is used. Nil
+// for any other op.
+func (e *Editor) cutInverse(op Op) Op {
+	var id string
+	switch o := op.(type) {
+	case *OpInsertText:
+		id = o.NodeID
+	case *OpDeleteRange:
+		id = o.Range.Anchor.NodeID
+	case *OpReplaceRange:
+		id = o.Range.Anchor.NodeID
+	case *OpSetAttr:
+		id = o.NodeID
+	}
+	if _, ok := e.synced.cuts[id]; !ok || FindNode(e.Doc, id) != nil {
+		return nil
+	}
+	pieces := e.piecesOf(id)
+	if len(pieces) == 0 {
+		return nil
+	}
+	return op.Inverse(e.settled(id, pieces))
+}
+
+// settled is the run id as it would be had SyncReview not cut it: the text of its
+// pieces, without the suggestions of others on them.
+func (e *Editor) settled(id string, pieces []Node) Node {
+	n := pieces[0].Clone()
+	baseOf(n).id = id
+	var text strings.Builder
+	for _, l := range pieces {
+		text.WriteString(l.Text())
+	}
+	n.SetText(text.String())
+	setAttrs(n, markAttrs(slices.DeleteFunc(suggestMarks(n), func(m suggestMark) bool { return m.By != e.Author })))
+	return n
+}
+
+// rewrite puts runs in the place of pieces, siblings in order, and of the suggested
+// text between them.
+func (e *Editor) rewrite(pieces []Node, author string, runs ...Node) {
+	parent, from := FindParent(e.Doc, pieces[0].NodeID())
+	to := slices.Index(parent.Children(), pieces[len(pieces)-1])
+	for i := to; i >= from; i-- {
+		_ = e.OpLog.Apply(&OpRemoveNode{NodeID: parent.Children()[i].NodeID(), AuthorID: author, Stamp: nextLamportTS()})
+	}
+	for i, n := range runs {
+		_ = e.OpLog.Apply(&OpInsertNode{ParentID: parent.NodeID(), Index: from + i, Inserted: n, AuthorID: author, Stamp: nextLamportTS()})
+	}
+}
+
 // indexNow is where child at of parent is, for an at counted before the calls of
 // SyncReview after gen put nodes in and cut runs up.
 func (e *Editor) indexNow(parent Node, at, gen int) int {
@@ -692,8 +785,9 @@ func (e *Editor) indexNow(parent Node, at, gen int) int {
 }
 
 // keepSynced puts back the suggestions of had that undoing a step made before
-// they arrived has taken out of the tree with the text around them.
-func (e *Editor) keepSynced(had []ReviewSuggestion) {
+// they arrived has taken out of the tree with the text around them. As in
+// SyncReview that is no edit: redo, whose steps are in produced, leaves them alone.
+func (e *Editor) keepSynced(had []ReviewSuggestion, produced undoGroup) {
 	now := map[string]bool{}
 	for _, s := range newExtractor(e.Doc, Review{}).items {
 		now[s.ID] = true
@@ -704,6 +798,11 @@ func (e *Editor) keepSynced(had []ReviewSuggestion) {
 			gone = append(gone, s)
 		}
 	}
-	unplaced, _ := e.restoreSuggestions(gone)
+	for _, op := range produced {
+		if in, ok := op.(*OpInsertNode); ok {
+			e.synced.steps[in] = e.synced.gen
+		}
+	}
+	unplaced := e.placeSuggestions(gone)
 	e.heldReview.Suggestions = append(slices.Clip(e.heldReview.Suggestions), unplaced...)
 }

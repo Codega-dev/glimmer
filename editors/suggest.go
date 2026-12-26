@@ -317,41 +317,15 @@ func (e *Editor) suggestMark(r Range, mark string, value bool) Range {
 	return out
 }
 
-// splitLeafForAttrs replaces leaf with up-to-three runs split at [a,b]
-// (clamped), stamping the middle with override (nil values clear). The
-// outer runs preserve the leaf's attrs. All steps route through applyOp.
-// Returns the middle run's NodeID, or "" when nothing changed.
+// splitLeafForAttrs makes [a,b) of leaf (clamped) a run of its own and gives it the
+// attributes in override (nil values clear). It returns that run's NodeID, or ""
+// when there is nothing in the range.
 func (e *Editor) splitLeafForAttrs(leaf Node, a, b int, override map[string]any) string {
-	parent, idx := FindParent(e.Doc, leaf.NodeID())
-	if parent == nil {
-		return ""
-	}
-	left, mid, right := splitTextRun(leaf, a, b, override)
+	mid := e.cutRun(leaf, a, b)
 	if mid == nil {
 		return ""
 	}
-	if err := e.applyOp(&OpRemoveNode{
-		NodeID:   leaf.NodeID(),
-		AuthorID: e.Author,
-		Stamp:    nextLamportTS(),
-	}); err != nil {
-		return ""
-	}
-	insertAt := idx
-	for _, n := range []Node{left, mid, right} {
-		if n == nil {
-			continue
-		}
-		if err := e.applyOp(&OpInsertNode{
-			ParentID: parent.NodeID(),
-			Index:    insertAt,
-			Inserted: n,
-			AuthorID: e.Author,
-			Stamp:    nextLamportTS(),
-		}); err == nil {
-			insertAt++
-		}
-	}
+	e.setLook(mid.NodeID(), override)
 	return mid.NodeID()
 }
 

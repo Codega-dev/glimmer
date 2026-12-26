@@ -1,6 +1,9 @@
 package editors
 
-import "slices"
+import (
+	"math"
+	"slices"
+)
 
 // opStamp names an op: its Lamport time and its author. The zero stamp stands
 // for what the document held before any op.
@@ -40,8 +43,11 @@ func viewAt(base map[string]uint64) opView {
 // the indexes in ops.
 //
 // **invariant:** two pieces that one leaf held at the same time never change
-// their order.
-type strip struct{ pieces []piece }
+// their order. The array of a shared strip is never written to: own comes first.
+type strip struct {
+	pieces []piece
+	shared bool // a copy has the same array
+}
 
 // pieceID names one character, or one child, for good: the op that put it there
 // and its number in that op.
@@ -58,10 +64,13 @@ type piece struct {
 	text  []rune
 	node  string // the child, in the strip of a node's children
 	opens string // set on a marker of no length: the start of this leaf
+	tail  bool   // it was cut off what it is behind
 	shut  bool   // the leaf was joined to the one before it, and the marker marks nothing
 	made  opStamp
+	with  opStamp // an op unknown to made's writer that p is here for: without it they do not see p
+	ghost bool    // p is not here and never was, but its writer thinks so
 	cuts  []pieceCut
-	first string // the leaf it was put in
+	first string // the leaf it was in at first
 	moves []pieceMove
 	home  string // the leaf it is in now
 }
@@ -77,9 +86,20 @@ type pieceCut struct {
 // pieceMove takes a piece from one leaf to another. Somebody who knows of the op but
 // saw the piece elsewhere, because it had come to from by an op they did not know,
 // still sees it there.
+//
+// but is set for a move that came to nothing, by the ops that stood in its way: who
+// knows of by and of none of those has it all the same (joinRuns). with is set for one
+// that came about only because of that op, unknown to by's writer.
 type pieceMove struct {
 	by       opStamp
 	from, to string
+	but      []opStamp
+	with     opStamp
+}
+
+// takes reports whether the move takes a piece out of leaf at for v's owner.
+func (m *pieceMove) takes(at string, v opView) bool {
+	return at == m.from && v(m.by) && v(m.with) && !slices.ContainsFunc(m.but, v)
 }
 
 func (p *piece) size() int {
@@ -92,6 +112,12 @@ func (p *piece) size() int {
 func (p *piece) live() bool {
 	return !slices.ContainsFunc(p.cuts, func(c pieceCut) bool { return len(c.back) == 0 })
 }
+
+// known reports whether v's owner knows of p.
+func (p *piece) known(v opView) bool { return v(p.made) && v(p.with) }
+
+// placed reports whether v's owner knows that p is where it is.
+func (p *piece) placed(v opView) bool { return v(p.since()) && v(p.with) && p.where(v) == p.home }
 
 // belongs reports whether p is text of leaf id: there now, or gone with that leaf
 // and nothing else.
@@ -125,7 +151,7 @@ func (p *piece) since() opStamp {
 
 // seenIn reports whether v's owner saw p in home.
 func (p *piece) seenIn(home string, v opView) bool {
-	if p.size() == 0 || !v(p.made) {
+	if p.size() == 0 || !p.known(v) {
 		return false
 	}
 	for _, c := range p.cuts {
@@ -139,8 +165,8 @@ func (p *piece) seenIn(home string, v opView) bool {
 // where is the leaf that v's owner, who knew p, saw it in.
 func (p *piece) where(v opView) string {
 	at := p.first
-	for _, m := range p.moves {
-		if v(m.by) && at == m.from {
+	for i := range p.moves {
+		if m := &p.moves[i]; m.takes(at, v) {
 			at = m.to
 		}
 	}
@@ -161,7 +187,7 @@ func (p *piece) last() pieceID {
 
 // newStrip is the strip of home as it stands, put there by by.
 func newStrip(home string, by opStamp) *strip {
-	return &strip{[]piece{{id: pieceID{by: by, src: "^" + home}, opens: home, made: by, first: home, home: home}}}
+	return &strip{pieces: []piece{{id: pieceID{by: by, src: "^" + home}, opens: home, made: by, first: home, home: home}}}
 }
 
 func newTextStrip(home, text string, by opStamp) *strip {
@@ -172,15 +198,31 @@ func newTextStrip(home, text string, by opStamp) *strip {
 	return s
 }
 
-func newKidStrip(home string, kids []Node) *strip {
-	s := newStrip(home, opStamp{})
+func newKidStrip(home string, kids []Node, by opStamp) *strip {
+	s := newStrip(home, by)
 	for _, k := range kids {
-		s.pieces = append(s.pieces, piece{id: pieceID{src: k.NodeID()}, after: s.pieces[len(s.pieces)-1].id, node: k.NodeID(), first: home, home: home})
+		s.pieces = append(s.pieces, piece{id: pieceID{by: by, src: k.NodeID()}, after: s.pieces[len(s.pieces)-1].id, node: k.NodeID(), made: by, first: home, home: home})
 	}
 	return s
 }
 
-func (s *strip) clone() *strip { return &strip{slices.Clone(s.pieces)} }
+// clone is a copy that costs nothing until one of the two is written to.
+func (s *strip) clone() *strip {
+	s.shared = true
+	return &strip{pieces: s.pieces, shared: true}
+}
+
+// own makes the array of s its own, before a write.
+func (s *strip) own() {
+	if s.shared {
+		s.pieces, s.shared = slices.Clone(s.pieces), false
+	}
+}
+
+func (s *strip) insert(at int, p ...piece) {
+	s.own()
+	s.pieces = slices.Insert(s.pieces, at, p...)
+}
 
 // divide cuts piece i in two before its element k.
 func (s *strip) divide(i, k int) {
@@ -188,6 +230,7 @@ func (s *strip) divide(i, k int) {
 	if k <= 0 || k >= len(p.text) {
 		return
 	}
+	s.own()
 	right := p
 	right.id.n += k
 	right.after = p.id
@@ -195,10 +238,11 @@ func (s *strip) divide(i, k int) {
 	right.text = p.text[k:]
 	p.text = p.text[:k:k]
 	s.pieces[i] = p
-	s.pieces = slices.Insert(s.pieces, i+1, right)
+	s.insert(i+1, right)
 }
 
 func (s *strip) cut(i int, c pieceCut) {
+	s.own()
 	s.pieces[i].cuts = append(slices.Clip(s.pieces[i].cuts), c)
 }
 
@@ -212,41 +256,113 @@ func (s *strip) lift(i int, by opStamp, which func(pieceCut) bool) bool {
 			any = true
 		}
 	}
-	s.pieces[i].cuts = cuts
+	if any {
+		s.own()
+		s.pieces[i].cuts = cuts
+	}
 	return any
 }
 
 func (s *strip) move(i int, by opStamp, to string) {
-	s.pieces[i].shut = s.pieces[i].opens != ""
-	s.pieces[i].moves = append(slices.Clip(s.pieces[i].moves), pieceMove{by, s.pieces[i].home, to})
-	s.pieces[i].home = to
+	s.own()
+	p := &s.pieces[i]
+	p.shut = p.opens != ""
+	p.moves = append(slices.Clip(p.moves), pieceMove{by: by, from: p.home, to: to})
+	p.home = to
+}
+
+// recall makes everybody who knows of by and sees piece i in leaf or paragraph from see
+// it in to. by moved what it saw in from, and others, unknown to it, had put the piece
+// elsewhere, where it stays.
+func (s *strip) recall(i int, by opStamp, from, to string, but []opStamp) {
+	p := &s.pieces[i]
+	if p.first != from && !slices.ContainsFunc(p.moves, func(m pieceMove) bool { return m.to == from }) {
+		return
+	}
+	s.own()
+	p = &s.pieces[i]
+	p.moves = append(slices.Clip(p.moves), pieceMove{by: by, from: from, to: to, but: but})
+}
+
+// carry gives leaf or paragraph to what stands in home from index at on, and lets by,
+// who saw all that in from, see it there.
+func (s *strip) carry(at int, by opStamp, home, from, to string) {
+	for i := at; i < len(s.pieces); i++ {
+		mine := s.pieces[i].home == home
+		if mine {
+			s.move(i, by, to)
+		}
+		if s.pieces[i].opens != to && !(mine && home == from) {
+			s.recall(i, by, from, to, nil)
+		}
+	}
+}
+
+// follow makes those who know of by, which has just moved pieces to home, see them in
+// into, which is where its writer saw what stood there, until they know of what took
+// that to home.
+func (s *strip) follow(by opStamp, home, into string, v opView) {
+	last := -1
+	for i := range s.pieces {
+		if p := &s.pieces[i]; p.home == home && len(p.moves) > 0 && p.moves[len(p.moves)-1].by == by {
+			break
+		}
+		if p := &s.pieces[i]; p.home == home {
+			last = i
+		}
+	}
+	if last < 0 || home == into {
+		return
+	}
+	s.own()
+	for i := last + 1; i < len(s.pieces); i++ {
+		p := &s.pieces[i]
+		n := len(p.moves) - 1
+		if p.home != home || n < 0 || p.moves[n].by != by {
+			continue
+		}
+		p.moves = slices.Clone(p.moves)
+		p.moves[n].to = into
+		on := into
+		for _, u := range s.pieces[last].moves {
+			if !v(u.by) && u.from == on && len(u.but) == 0 {
+				p.moves, on = append(p.moves, u), u.to
+			}
+		}
+		if on != home {
+			p.moves[n].to = home
+			p.moves = p.moves[:n+1]
+		}
+	}
 }
 
 // opening is the index of the marker home starts at for v, or -1 when v's owner
 // knew no such leaf.
 func (s *strip) opening(home string, v opView) int {
-	return slices.IndexFunc(s.pieces, func(p piece) bool { return p.opens == home && v(p.made) && p.where(v) == home })
+	for i := range s.pieces {
+		if p := &s.pieces[i]; p.opens == home && p.known(v) && p.where(v) == home {
+			return i
+		}
+	}
+	return -1
 }
 
 // start is the index of the marker home starts at now, or -1.
 func (s *strip) start(home string) int {
-	return slices.IndexFunc(s.pieces, func(p piece) bool { return p.starts() && p.opens == home })
+	for i := range s.pieces {
+		if p := &s.pieces[i]; p.opens == home && p.starts() {
+			return i
+		}
+	}
+	return -1
 }
 
-// fresh is a piece to put at g that its writer, v's owner, saw going into home.
-// Since then it has gone where its neighbour went.
-func (s *strip) fresh(id pieceID, g gap, home string, v opView) piece {
+// fresh is a piece to put at g. It has the history of its neighbour, as if it had
+// always been part of that: so all who know of it, and they know what its writer knew,
+// see it where they see the neighbour.
+func (s *strip) fresh(id pieceID, g gap) piece {
 	next := &s.pieces[g.behind]
-	p := piece{id: id, made: id.by, first: home, home: next.home}
-	at := next.first
-	for _, m := range next.moves {
-		if v(m.by) && at == m.from {
-			at = m.to
-			continue
-		}
-		p.moves = append(p.moves, m)
-	}
-	return p
+	return piece{id: id, made: id.by, first: next.first, moves: slices.Clip(next.moves), home: next.home}
 }
 
 // gap is a place between two elements: at is the index in the strip that
@@ -271,16 +387,20 @@ func (s *strip) place(home string, off int, v opView, self opStamp) (gap, bool) 
 		off -= s.pieces[i].size()
 		behind = i
 	}
-	at := behind + 1
-	behindID := s.pieces[behind].last()
+	// A block that has taken the place of another has what follows that one behind it.
+	from, own := behind, func(c pieceCut) bool { return c.by.author == self.author && v(c.by) && len(c.back) == 0 }
+	for s.pieces[behind].node != "" && from > 0 && slices.ContainsFunc(s.pieces[from-1].cuts, own) {
+		from--
+	}
+	at := s.past(behind, v)
 	for ; at < len(s.pieces); at++ {
 		p := &s.pieces[at]
-		if p.starts() || p.opens == "" && v(p.made) || !p.made.before(self) {
+		if p.starts() || p.opens == "" && p.known(v) || !p.made.before(self) {
 			break
 		}
-		ours := p.after == behindID
-		for j := behind + 1; j < at && !ours; j++ {
-			ours = s.pieces[j].holds(p.after)
+		ours := p.after == s.pieces[behind].last()
+		for j := from; j < at && !ours; j++ {
+			ours = (j > behind || j < behind && p.tail) && s.pieces[j].holds(p.after)
 		}
 		if !ours {
 			break
@@ -292,14 +412,99 @@ func (s *strip) place(home string, off int, v opView, self opStamp) (gap, bool) 
 // put adds p at g. When p's writer took that very thing out of the same gap, as
 // when they undo an edit, it is put back rather than written
 // anew: so it is still what earlier ops, and other undos, are about. Anything else
-// goes behind what its writer took out there last, which it most likely replaces.
+// takes the very place of what its writer took out there last, which it most likely
+// replaces, ahead of what others have put behind that.
 func (s *strip) put(g gap, p piece, v opView) {
+	if own := s.restore(g, p, v); own >= g.at {
+		g = gap{own, own + 1}
+	} else if own == restored {
+		return
+	}
+	s.seat(g, p)
+}
+
+// seat adds p at g.
+func (s *strip) seat(g gap, p piece) {
+	p.after = s.pieces[g.behind].last()
+	s.insert(g.at, p)
+}
+
+// seatTail is seat for p, just cut off what g is behind. What was cut off that before is
+// behind p now.
+func (s *strip) seatTail(g gap, p piece) {
+	p.tail = true
+	s.seat(g, p)
+	id := s.pieces[g.behind].last()
+	for i := g.at + 1; i < len(s.pieces); i++ {
+		if q := &s.pieces[i]; q.tail && q.after == id {
+			q.after = p.id
+		}
+	}
+}
+
+// past is where the pieces behind child piece i begin, not counting those, unknown to
+// v's owner, that others have put in the place of that child.
+func (s *strip) past(i int, v opView) int {
+	q, at := &s.pieces[i], i+1
+	if q.node == "" {
+		return at
+	}
+	var took []int
+	for j := at; j < len(s.pieces); j++ {
+		p := &s.pieces[j]
+		if p.node == "" {
+			break
+		}
+		since := slices.ContainsFunc(q.cuts, func(c pieceCut) bool { return c.by.author == p.made.author && c.by.before(p.made) })
+		if !p.known(v) && (since && s.instead(p, q.node) || slices.ContainsFunc(took, func(k int) bool { return s.pieces[k].holds(p.after) })) {
+			took, at = append(took, j), j+1
+		} else if p.live() {
+			break
+		}
+	}
+	return at
+}
+
+// instead reports whether p was put where child id had been.
+func (s *strip) instead(p *piece, id string) bool {
+	return id != "" && slices.ContainsFunc(s.pieces, func(q piece) bool { return q.node == id && q.last() == p.after })
+}
+
+// haunt makes by's writer, who wrote child id at g, see it there: it has gone
+// elsewhere, because of an op they do not know.
+func (s *strip) haunt(g gap, id string, by, because opStamp) {
+	if because == (opStamp{}) {
+		return
+	}
+	p := s.fresh(pieceID{by: by, src: id}, g)
+	p.node, p.ghost, p.cuts = id, true, []pieceCut{{by: because}}
+	s.seat(g, p)
+}
+
+// lay ends the haunting of child id by op by, which is to put it in after all.
+func (s *strip) lay(id string, by opStamp) {
+	for i := range s.pieces {
+		if p := &s.pieces[i]; p.ghost && p.node == id && p.made == by {
+			s.own()
+			s.pieces[i].with = opStamp{math.MaxUint64, ""} // nobody sees it
+		}
+	}
+}
+
+const (
+	nothingOwn = -1
+	restored   = -2
+)
+
+// restore puts p back where put says so, and returns restored. Else it returns the
+// index of the last piece that p's writer took out of the gap last, or nothingOwn.
+func (s *strip) restore(g gap, p piece, v opView) int {
 	var was []int
 	var by, own opStamp
-	ownAt, bare := 0, true
+	ownAt, seen := nothingOwn, p.where(v)
 	for i := g.behind + 1; i < len(s.pieces) && p.live(); i++ {
 		q := &s.pieces[i]
-		if q.seenIn(p.first, v) && !q.cutBy(p.made) {
+		if q.seenIn(seen, v) && !q.cutBy(p.made) {
 			break
 		}
 		if q.home != p.home {
@@ -314,21 +519,18 @@ func (s *strip) put(g gap, p piece, v opView) {
 					was, by = run, c.by
 				}
 			}
-			if bare && !c.by.before(own) {
-				own, ownAt = c.by, i+1
+			if !c.by.before(own) {
+				own, ownAt = c.by, i
 			}
 		}
-		bare = bare && (q.size() == 0 || !q.live())
 	}
 	if was != nil {
 		for _, i := range was {
 			s.lift(i, p.made, func(c pieceCut) bool { return c.leaf == "" && v(c.by) })
 		}
-		return
+		return restored
 	}
-	g.at = max(g.at, ownAt)
-	p.after = s.pieces[g.behind].last()
-	s.pieces = slices.Insert(s.pieces, g.at, p)
+	return ownAt
 }
 
 // mark makes leaf home start at g, where it started before when the split undoes a
@@ -347,7 +549,7 @@ func (s *strip) mark(g gap, home string, by opStamp) int {
 			break
 		}
 	}
-	s.pieces = slices.Insert(s.pieces, at, piece{id: pieceID{by: by, src: "^" + home}, after: s.pieces[g.behind].last(), opens: home, made: by, first: home, home: home})
+	s.insert(at, piece{id: pieceID{by: by, src: "^" + home}, after: s.pieces[g.behind].last(), opens: home, made: by, first: home, home: home})
 	return at
 }
 
@@ -355,11 +557,11 @@ func (s *strip) mark(g gap, home string, by opStamp) int {
 // holds.
 func (s *strip) same(i int, by opStamp, p piece, v opView) []int {
 	var run []int
-	rest := p.text
+	rest, seen := p.text, p.where(v)
 	for ; i < len(s.pieces); i++ {
 		q := &s.pieces[i]
 		if !q.cutBy(by) {
-			if q.seenIn(p.first, v) && !q.cutBy(p.made) {
+			if q.seenIn(seen, v) && !q.cutBy(p.made) {
 				return nil
 			}
 			continue // it was gone before, has come since, or is another leaf's
@@ -470,20 +672,28 @@ func (s *strip) kids(home string) []string {
 
 // taken is the index of the first piece that by took out, or -1.
 func (s *strip) taken(by opStamp) int {
-	return slices.IndexFunc(s.pieces, func(p piece) bool { return p.cutBy(by) })
+	for i := range s.pieces {
+		if s.pieces[i].cutBy(by) {
+			return i
+		}
+	}
+	return -1
 }
 
 // liveKid is the index of the piece for the child id that home has now, or -1.
 func (s *strip) liveKid(home, id string) int {
-	return slices.IndexFunc(s.pieces, func(p piece) bool { return p.node == id && p.home == home && p.live() })
+	for i := range s.pieces {
+		if p := &s.pieces[i]; p.node == id && p.home == home && p.live() {
+			return i
+		}
+	}
+	return -1
 }
 
-// sinceKid is the op that put the child id of home where it is.
-func (s *strip) sinceKid(home, id string) opStamp {
-	if i := s.liveKid(home, id); i >= 0 {
-		return s.pieces[i].since()
-	}
-	return opStamp{}
+// placed reports whether v's owner knows that the child id of home is where it is.
+func (s *strip) placed(home, id string, v opView) bool {
+	i := s.liveKid(home, id)
+	return i < 0 || s.pieces[i].placed(v)
 }
 
 // behind is the gap right behind the child id of home.

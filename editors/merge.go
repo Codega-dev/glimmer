@@ -225,6 +225,8 @@ func checkPlace(doc Node, op Op) error {
 		id, from, to = o.Range.Anchor.NodeID, o.Range.Anchor.Offset, o.Range.Focus.Offset
 	case *OpSplitNode:
 		id, from, to = o.LeafID, o.Offset, o.Offset
+	case *OpSplitRun:
+		id, from, to = o.LeafID, o.Offset, o.Offset
 	case *OpRemoveNode:
 		return checkStands(doc, op, o.NodeID)
 	case *OpSetAttr:
@@ -262,6 +264,10 @@ func setStamp(op Op, at uint64) {
 		o.Stamp = at
 	case *OpSplitNode:
 		o.Stamp = at
+	case *OpSplitRun:
+		o.Stamp = at
+	case *OpJoinRuns:
+		o.Stamp = at
 	case *OpJoinNodes:
 		o.Stamp = at
 	case *OpInsertNode:
@@ -295,6 +301,12 @@ func cloneOp(op Op) Op {
 		cp := *o
 		return &cp
 	case *OpSplitNode:
+		cp := *o
+		return &cp
+	case *OpSplitRun:
+		cp := *o
+		return &cp
+	case *OpJoinRuns:
 		cp := *o
 		return &cp
 	case *OpJoinNodes:

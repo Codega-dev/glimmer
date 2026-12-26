@@ -28,12 +28,13 @@ func (l *MergeOpLog) upToDate(op Op) bool {
 
 // current is op, an inverse that was noted, for the document as it stands: the
 // same characters wherever they are now, and none that others have put among them.
-// It may take several ops, and none when what it was about is gone.
-func (l *MergeOpLog) current(op Op) []Op {
+// It may take several ops, and none when what it was about is gone. back are the nodes
+// that the group op is in puts back.
+func (l *MergeOpLog) current(op Op, back map[string]bool) []Op {
 	if op.Base() == nil || l.state == nil {
 		return []Op{op}
 	}
-	m, v := l.state, viewOf(op)
+	m, v := l.state, l.state.viewOf(op)
 	undone := opStamp{op.Base()[op.Author()], op.Author()}
 	op = cloneOp(op)
 	op.SetBase(nil)
@@ -73,11 +74,52 @@ func (l *MergeOpLog) current(op Op) []Op {
 			return nil
 		}
 		o.LeafID, o.Offset = p.NodeID, p.Offset
+	case *OpSplitRun:
+		p, ok := spot(o.LeafID, o.Offset)
+		if !ok {
+			return nil
+		}
+		o.LeafID, o.Offset = p.NodeID, p.Offset
+	case *OpJoinRuns:
+		// They stay apart when others have changed what is there: it reads the same.
+		parent, at := FindParent(m.doc, o.RightID)
+		if at <= 0 {
+			return nil
+		}
+		left, right := parent.Children()[at-1], parent.Children()[at]
+		if !isTextRun(left) || !isTextRun(right) || !sameLook(left, right) {
+			return nil
+		}
+		o.LeftID = left.NodeID()
+	case *OpSetAttr:
+		s := m.text[o.NodeID]
+		if s == nil {
+			break
+		}
+		var ops []Op
+		for _, home := range s.looksOf(o.NodeID, v) {
+			if FindNode(m.doc, home) != nil {
+				cp := *o
+				cp.NodeID = home
+				ops = append(ops, &cp)
+			}
+		}
+		return ops
 	case *OpJoinNodes:
 		return m.rejoin(o)
 	case *OpRemoveNode:
 		if FindNode(m.doc, o.NodeID) == nil {
 			return nil
+		}
+		if back[o.NodeID] {
+			// What others have cut off it comes along.
+			var ops []Op
+			for _, t := range m.fragments(o.NodeID, v) {
+				if FindNode(m.doc, t) != nil && m.putBy(t) == m.born[t] {
+					ops = append(ops, &OpRemoveNode{NodeID: t, AuthorID: o.AuthorID})
+				}
+			}
+			return append(ops, op)
 		}
 	case *OpInsertNode:
 		parent, at := m.holder(o, v, undone)
@@ -86,6 +128,11 @@ func (l *MergeOpLog) current(op Op) []Op {
 		}
 		o.ParentID, o.Index = parent.NodeID(), at
 		o.Inserted = m.asItIs(o.Inserted, v, o.AuthorID)
+		ops := []Op{op}
+		for i, n := range m.cutOff(o.Inserted, v, o.AuthorID) {
+			ops = append(ops, &OpInsertNode{ParentID: o.ParentID, Index: at + 1 + i, Inserted: n, AuthorID: o.AuthorID})
+		}
+		return ops
 	}
 	return []Op{op}
 }
@@ -200,14 +247,21 @@ func (m *mergeState) rejoin(o *OpJoinNodes) []Op {
 	return ops
 }
 
-// splitFrom is the leaf with the text that stands ahead of leaf id's in their
-// strip, or "" when there is none.
+// splitFrom is the leaf with the text that leaf id was cut off behind, or that stands
+// ahead of that in their strip; "" when there is none.
 func (m *mergeState) splitFrom(id string) string {
 	s := m.text[id]
 	if s == nil {
 		return ""
 	}
-	for i := s.start(id) - 1; i >= 0; i-- {
+	at := s.start(id)
+	if at < 0 {
+		return ""
+	}
+	i := at - 1
+	for ; i > 0 && !s.pieces[i].holds(s.pieces[at].after); i-- {
+	}
+	for ; i >= 0; i-- {
 		if p := &s.pieces[i]; (p.starts() || p.size() > 0 && p.live()) && p.home != id && FindNode(m.doc, p.home) != nil {
 			return p.home
 		}
@@ -228,26 +282,68 @@ func (m *mergeState) asItIs(old Node, v opView, author string) Node {
 		}
 		return old
 	}
+	return m.whole(n)
+}
+
+// whole is a copy of n with the text that went only because its leaf did.
+func (m *mergeState) whole(n Node) Node {
 	n = n.Clone()
 	for _, leaf := range LeavesInOrder(n) {
-		s, id := m.text[leaf.NodeID()], leaf.NodeID()
-		if s == nil {
-			continue
+		if m.text[leaf.NodeID()] != nil {
+			leaf.SetText(m.textWith(leaf.NodeID()))
 		}
-		var text []rune
-		for i := range s.pieces {
-			if p := &s.pieces[i]; p.belongs(id) {
-				text = append(text, p.text...)
-			}
-		}
-		leaf.SetText(string(text))
 	}
 	return n
 }
 
+// cutOff puts into n, which author is about to put back, what others have cut off the
+// runs and paragraphs in it since v and that went with them. It returns what belongs
+// right behind n itself.
+func (m *mergeState) cutOff(n Node, v opView, author string) (behind []Node) {
+	for _, t := range m.fragments(n.NodeID(), v) {
+		x, stands := m.find(t)
+		kept := slices.ContainsFunc(m.gone[t], func(s opStamp) bool {
+			return s.author != author && !slices.Contains(m.gone[n.NodeID()], s)
+		})
+		if x != nil && !stands && !kept {
+			behind = append(behind, m.whole(x))
+		}
+	}
+	var kids []Node
+	has := nodeIDs(n.Children())
+	for _, k := range n.Children() {
+		kids = append(kids, k)
+		for _, x := range m.cutOff(k, v, author) {
+			if !slices.Contains(has, x.NodeID()) {
+				kids = append(kids, x)
+			}
+		}
+	}
+	if len(kids) > len(has) {
+		n.SetChildren(kids)
+	}
+	return behind
+}
+
+// textWith is the text of leaf id with what went only because the leaf did.
+func (m *mergeState) textWith(id string) string {
+	s := m.text[id]
+	if s == nil {
+		n, _ := m.find(id)
+		return n.Text()
+	}
+	var text []rune
+	for i := range s.pieces {
+		if p := &s.pieces[i]; p.belongs(id) {
+			text = append(text, p.text...)
+		}
+	}
+	return string(text)
+}
+
 // rewritten reports whether somebody has, unknown to v's owner, taken out a leaf
-// with text that del, whose offsets count what seen's owner saw, is to delete:
-// marking a word, for one, puts the text of the leaf into new ones.
+// with text that del, whose offsets count what seen's owner saw, is to delete: they
+// may have put the text into another one.
 func (m *mergeState) rewritten(del *OpDeleteRange, seen, v opView) bool {
 	r := del.Range
 	s := m.textStrip(r.Anchor.NodeID)
@@ -264,6 +360,29 @@ func (m *mergeState) rewritten(del *OpDeleteRange, seen, v opView) bool {
 	return false
 }
 
+// putBack are the nodes that group puts back, with what others have cut off them.
+func (l *MergeOpLog) putBack(group undoGroup) map[string]bool {
+	back := map[string]bool{}
+	for _, op := range group {
+		in, ok := op.(*OpInsertNode)
+		if !ok {
+			continue
+		}
+		walkNodes(in.Inserted, func(n Node) bool {
+			back[n.NodeID()] = true
+			if l.state != nil && op.Base() != nil {
+				for _, t := range l.state.fragments(n.NodeID(), l.state.viewOf(op)) {
+					if x, _ := l.state.find(t); x != nil {
+						walkNodes(x, func(y Node) bool { back[y.NodeID()] = true; return true })
+					}
+				}
+			}
+			return true
+		})
+	}
+	return back
+}
+
 // losesWork reports whether undoing group would lose something, or bring it twice:
 //   - it removes a node that somebody else has written in since, and does not put
 //     that node back;
@@ -271,27 +390,35 @@ func (m *mergeState) rewritten(del *OpDeleteRange, seen, v opView) bool {
 //     undone. What it held may be in another place by now, and group would put
 //     back what stood there before;
 //   - it takes something out and cannot put back what was there, because the node
-//     that was in is gone.
+//     that was in is gone;
+//   - it gives a node back an attribute that somebody else has changed since.
 func (l *MergeOpLog) losesWork(group undoGroup) bool {
 	if l.state == nil {
 		return false
 	}
-	back := map[string]bool{}
+	back := l.putBack(group)
 	var own uint64 // the last edit that group undoes
 	for _, op := range group {
 		own = max(own, op.Base()[op.Author()])
-		if in, ok := op.(*OpInsertNode); ok {
-			walkNodes(in.Inserted, func(n Node) bool { back[n.NodeID()] = true; return true })
-		}
 	}
 	homeless, takes := false, false
 	for _, op := range group {
 		if op.Base() == nil {
 			continue
 		}
-		seen := viewOf(op)
+		seen := l.state.viewOf(op)
 		v := func(s opStamp) bool { return seen(s) || s.author == op.Author() && s.hlc <= own }
 		switch o := op.(type) {
+		case *OpSetAttr:
+			homes := []string{o.NodeID}
+			if s := l.state.text[o.NodeID]; s != nil {
+				homes = s.looksOf(o.NodeID, seen)
+			}
+			for _, id := range homes {
+				if slices.ContainsFunc(l.state.styled[id], func(s style) bool { return s.key == o.Key && s.by.author != op.Author() && !v(s.by) }) {
+					return true
+				}
+			}
 		case *OpDeleteRange:
 			if len(back) > 0 && l.state.rewritten(o, seen, v) {
 				return true

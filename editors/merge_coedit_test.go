@@ -172,6 +172,35 @@ func coTree(doc Node) string {
 	return string(b)
 }
 
+// coShape is a document without its ids: what two editors that did the same hold
+// alike. An attribute that is nothing is none.
+func coShape(doc Node) string {
+	var bare func(n Node) map[string]any
+	bare = func(n Node) map[string]any {
+		attrs := map[string]any{}
+		for k, v := range n.Attrs() {
+			if v != nil && k != highlightAttr {
+				attrs[k] = encodeAttrValue(v)
+			}
+		}
+		for _, m := range suggestMarks(n) {
+			attrs[suggestAttr] = m.Kind // the rest is made up anew each time
+		}
+		for _, k := range suggestAttrs {
+			if k != suggestAttr {
+				delete(attrs, k)
+			}
+		}
+		kids := []any{}
+		for _, k := range n.Children() {
+			kids = append(kids, bare(k))
+		}
+		return map[string]any{"type": n.Type(), "text": n.Text(), "attrs": attrs, "kids": kids}
+	}
+	b, _ := json.Marshal(bare(doc))
+	return string(b)
+}
+
 // coText is a document's characters in order, without the breaks between
 // paragraphs and the slots of embeds.
 func coText(doc Node) string {
@@ -523,6 +552,84 @@ func TestCoEditConcurrentTypingSurvives(t *testing.T) {
 	}
 }
 
+// coOrder are the gestures that neither take text out nor move it past other text.
+var coOrder = []string{"type", "type", "type", "bold", "mark", "link", "unlink", "enter", "enter", "join", "heading", "list", "quote", "code", "table"}
+
+// coOrderText are those that leave blocks what they are and where they are.
+var coOrderText = []string{"type", "type", "type", "bold", "mark", "link", "unlink", "enter", "enter", "join", "heading", "table"}
+
+var coOrderWords = strings.Fields("alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima")
+
+const coOrderSource = "alpha bravo charlie delta.\n\necho foxtrot golf hotel\n\n* india juliet\n* kilo lima"
+
+// original is the text of doc without spaces and without what coSim.act types, which
+// shares no letter with coOrderSource.
+func original(text string) string {
+	return strings.Map(func(r rune) rune {
+		if r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("z .", r) {
+			return -1
+		}
+		return r
+	}, text)
+}
+
+// Whatever people do at the same time, everything stays where it was put: the words
+// that were there at first are there once and in their order, and what somebody typed
+// stands between the words they saw around it. When two people make a list, a quote or
+// code of the same blocks again and again, not knowing of each other, the blocks may
+// end up in another order; so with those the sessions are short.
+func TestCoEditKeepsOrder(t *testing.T) {
+	want := strings.Join(coOrderWords, "")
+	for n := 2; n <= 3; n++ {
+		for seed := range coSeeds(t) {
+			s := newCoSim(seed, n, coOrderSource, seed%2 == 1)
+			lag := 1 + s.rng.IntN(20)
+			type spot struct{ word, before string }
+			var typed []spot
+			letters := 0
+			gestures, long := coOrder, 4
+			if seed%4 < 3 {
+				gestures, long = coOrderText, 6+s.rng.IntN(20)
+			}
+			for range long {
+				i := s.rng.IntN(n)
+				for original(coText(s.peers[i].ed.Doc)) != want && s.step(i) {
+					// In the middle of a move: the text is out of one place and not
+					// in the other yet.
+				}
+				if original(coText(s.peers[i].ed.Doc)) != want {
+					continue
+				}
+				if w := s.act(i, gestures[s.rng.IntN(len(gestures))], nil); w != "" {
+					before, _, _ := strings.Cut(coText(s.peers[i].ed.Doc), w)
+					typed = append(typed, spot{w, original(before)})
+					letters += len(w)
+				}
+				for range s.rng.IntN(lag) {
+					s.step(s.rng.IntN(n))
+				}
+			}
+			s.settle()
+			s.agree()
+			text := coText(s.peers[0].ed.Doc)
+			if original(text) != want {
+				s.failf("the words are not what and where they were: %q", text)
+			}
+			if n := len(strings.NewReplacer(" ", "", ".", "").Replace(text)) - len(original(text)); n != letters {
+				s.failf("%d letters were typed and %d are there: %q", letters, n, text)
+			}
+			for _, w := range typed {
+				// One word may be in the middle of another, which somebody saw
+				// half of; that one is not looked for.
+				if before, _, ok := strings.Cut(text, w.word); ok && original(before) != w.before {
+					s.failf("%q was typed behind %q and is behind %q: %q", w.word, w.before, original(before), text)
+				}
+			}
+			s.report(t, seed)
+		}
+	}
+}
+
 // One person writing alone, with others only looking on, gets what an editor
 // nobody shares gives, at every step.
 func TestCoEditAloneIsAsUnshared(t *testing.T) {
@@ -536,6 +643,10 @@ func TestCoEditAloneIsAsUnshared(t *testing.T) {
 			alone.act(0, coGestures[g], nil)
 			if a, b := s.peers[0].ed.Source(), alone.peers[0].ed.Source(); a != b {
 				s.failf("shared and alone differ:\n  %q\n  %q", a, b)
+				break
+			}
+			if a, b := coShape(s.peers[0].ed.Doc), coShape(alone.peers[0].ed.Doc); a != b {
+				s.failf("shared and alone hold different trees:\n  %s\n  %s", a, b)
 				break
 			}
 		}

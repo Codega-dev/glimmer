@@ -268,6 +268,10 @@ func (e *Editor) insertTextWithMarks(p Position, text string, marks map[string]b
 	if leaf == nil {
 		return
 	}
+	if e.inCodeBlock(p.NodeID) { // one plain run
+		e.InsertText(p, text)
+		return
+	}
 	// Suggesting mode folds provenance into every constructed run, so
 	// formatted typing stays a suggestion too. One timestamp per gesture.
 	// Inside a pending insertion the new run is part of it.
@@ -328,77 +332,23 @@ func (e *Editor) insertTextWithMarks(p Position, text string, marks map[string]b
 	if parent == nil {
 		return
 	}
-	runes := []rune(leaf.Text())
-	a := p.Offset
-	if a < 0 {
-		a = 0
+	mid := cloneTextRunWithText(leaf, text)
+	for k, v := range marks {
+		mid.SetAttr(k, v)
 	}
-	if a > len(runes) {
-		a = len(runes)
-	}
-	leftText := string(runes[:a])
-	rightText := string(runes[a:])
-
-	makeRun := func(t string, override map[string]any) Node {
-		n := &TextRunNode{BaseNode: BaseNode{id: nextNodeID(), leaf: true, text: t}}
-		if leaf.Attrs() != nil {
-			for k, v := range leaf.Attrs() {
-				n.SetAttr(k, v)
-			}
-		}
-		setAttrs(n, override)
-		return n
-	}
+	setAttrs(mid, suggest)
 
 	// One step to undo, as in ApplyMark.
 	e.beginUndoGroup()
 	defer e.endUndoGroup()
-	if err := e.applyOp(&OpRemoveNode{
-		NodeID:   leaf.NodeID(),
-		AuthorID: e.Author,
-		Stamp:    nextLamportTS(),
-	}); err != nil {
-		return
-	}
-	insertAt := idx
-	if leftText != "" {
-		l := makeRun(leftText, nil)
-		if err := e.applyOp(&OpInsertNode{
-			ParentID: parent.NodeID(),
-			Index:    insertAt,
-			Inserted: l,
-			AuthorID: e.Author,
-			Stamp:    nextLamportTS(),
-		}); err == nil {
-			insertAt++
+	at := idx
+	if a := min(p.Offset, leaf.RuneCount()); a > 0 {
+		if a < leaf.RuneCount() && !e.splitRun(leaf, a, nextNodeID()) {
+			return
 		}
+		at++
 	}
-	midMarks := map[string]any{}
-	for k, v := range marks {
-		midMarks[k] = v
-	}
-	for k, v := range suggest {
-		midMarks[k] = v
-	}
-	mid := makeRun(text, midMarks)
-	_ = e.applyOp(&OpInsertNode{
-		ParentID: parent.NodeID(),
-		Index:    insertAt,
-		Inserted: mid,
-		AuthorID: e.Author,
-		Stamp:    nextLamportTS(),
-	})
-	insertAt++
-	if rightText != "" {
-		r := makeRun(rightText, nil)
-		_ = e.applyOp(&OpInsertNode{
-			ParentID: parent.NodeID(),
-			Index:    insertAt,
-			Inserted: r,
-			AuthorID: e.Author,
-			Stamp:    nextLamportTS(),
-		})
-	}
+	_ = e.applyOp(&OpInsertNode{ParentID: parent.NodeID(), Index: at, Inserted: mid, AuthorID: e.Author, Stamp: nextLamportTS()})
 	end := len([]rune(text))
 	e.Selection = Range{
 		Anchor: Position{NodeID: mid.NodeID(), Offset: end},
@@ -972,88 +922,16 @@ func (e *Editor) ApplyMark(r Range, mark string, value bool) {
 		if leaf == nil {
 			return
 		}
-		parent, idx := FindParent(e.Doc, leaf.NodeID())
-		if parent == nil {
-			return
-		}
-		a, b := r.Anchor.Offset, r.Focus.Offset
-		if a > b {
-			a, b = b, a
-		}
-		runes := []rune(leaf.Text())
-		if a < 0 {
-			a = 0
-		}
-		if b > len(runes) {
-			b = len(runes)
-		}
-		leftText := string(runes[:a])
-		midText := string(runes[a:b])
-		rightText := string(runes[b:])
-
-		makeRun := func(text string, override map[string]bool) Node {
-			n := &TextRunNode{BaseNode: BaseNode{id: nextNodeID(), leaf: true, text: text}}
-			if leaf.Attrs() != nil {
-				for k, v := range leaf.Attrs() {
-					n.SetAttr(k, v)
-				}
-			}
-			for k, v := range override {
-				n.SetAttr(k, v)
-			}
-			return n
-		}
-
-		// One step to undo: half of it would leave a part of the text out.
+		// One step to undo, however many ops it takes.
 		e.beginUndoGroup()
 		defer e.endUndoGroup()
-		removeOp := &OpRemoveNode{
-			NodeID:   leaf.NodeID(),
-			AuthorID: e.Author,
-			Stamp:    nextLamportTS(),
-		}
-		if err := e.applyOp(removeOp); err != nil {
+		a, b := r.Anchor.Offset, r.Focus.Offset
+		mid := e.cutRun(leaf, min(a, b), max(a, b))
+		if mid == nil {
 			return
 		}
-		insertAt := idx
-		if leftText != "" {
-			left := makeRun(leftText, nil)
-			insOp := &OpInsertNode{
-				ParentID: parent.NodeID(),
-				Index:    insertAt,
-				Inserted: left,
-				AuthorID: e.Author,
-				Stamp:    nextLamportTS(),
-			}
-			if err := e.applyOp(insOp); err == nil {
-				insertAt++
-			}
-		}
-		mid := makeRun(midText, map[string]bool{mark: value})
-		insMid := &OpInsertNode{
-			ParentID: parent.NodeID(),
-			Index:    insertAt,
-			Inserted: mid,
-			AuthorID: e.Author,
-			Stamp:    nextLamportTS(),
-		}
-		_ = e.applyOp(insMid)
-		insertAt++
-		if rightText != "" {
-			right := makeRun(rightText, nil)
-			insR := &OpInsertNode{
-				ParentID: parent.NodeID(),
-				Index:    insertAt,
-				Inserted: right,
-				AuthorID: e.Author,
-				Stamp:    nextLamportTS(),
-			}
-			_ = e.applyOp(insR)
-		}
-		e.Selection = Range{
-			Anchor: Position{NodeID: mid.NodeID(), Offset: 0},
-			Focus:  Position{NodeID: mid.NodeID(), Offset: len([]rune(midText))},
-		}
+		e.setLook(mid.NodeID(), map[string]any{mark: value})
+		e.Selection = Range{Anchor: Position{NodeID: mid.NodeID()}, Focus: Position{NodeID: mid.NodeID(), Offset: mid.RuneCount()}}
 		return
 	}
 
@@ -1171,73 +1049,11 @@ func (e *Editor) ApplyMark(r Range, mark string, value bool) {
 				b = n
 			}
 			if b > a {
-				if tr, ok := leaf.(*TextRunNode); ok {
-					if isStart || isEnd {
-						runes := []rune(tr.Text())
-						leftText := string(runes[:a])
-						midText := string(runes[a:b])
-						rightText := string(runes[b:])
-						if midText != "" {
-							parent, idx := FindParent(e.Doc, tr.NodeID())
-							if parent != nil {
-								ensureGroup()
-								removeOp := &OpRemoveNode{
-									NodeID:   tr.NodeID(),
-									AuthorID: e.Author,
-									Stamp:    nextLamportTS(),
-								}
-								if err := e.applyOp(removeOp); err == nil {
-									insertAt := idx
-									if leftText != "" {
-										left := makeTextRun(leftText, tr)
-										ins := &OpInsertNode{
-											ParentID: parent.NodeID(),
-											Index:    insertAt,
-											Inserted: left,
-											AuthorID: e.Author,
-											Stamp:    nextLamportTS(),
-										}
-										if err := e.applyOp(ins); err == nil {
-											insertAt++
-										}
-									}
-									mid := makeTextRun(midText, tr)
-									mid.SetAttr(mark, value)
-									insMid := &OpInsertNode{
-										ParentID: parent.NodeID(),
-										Index:    insertAt,
-										Inserted: mid,
-										AuthorID: e.Author,
-										Stamp:    nextLamportTS(),
-									}
-									if err := e.applyOp(insMid); err == nil {
-										insertAt++
-									}
-									recordMarked(mid.NodeID(), len([]rune(midText)))
-									if rightText != "" {
-										right := makeTextRun(rightText, tr)
-										insR := &OpInsertNode{
-											ParentID: parent.NodeID(),
-											Index:    insertAt,
-											Inserted: right,
-											AuthorID: e.Author,
-											Stamp:    nextLamportTS(),
-										}
-										_ = e.applyOp(insR)
-									}
-								}
-							}
-						}
-					} else {
-						ensureGroup()
-						_ = e.applyOp(&OpSetAttr{
-							NodeID:   tr.NodeID(),
-							Key:      mark,
-							Value:    value,
-							AuthorID: e.Author,
-							Stamp:    nextLamportTS(),
-						})
-						recordMarked(tr.NodeID(), tr.RuneCount())
+				if tr, ok := leaf.(*TextRunNode); ok && !e.inCodeBlock(id) {
+					ensureGroup()
+					if mid := e.cutRun(tr, a, b); mid != nil {
+						e.setLook(mid.NodeID(), map[string]any{mark: value})
+						recordMarked(mid.NodeID(), mid.RuneCount())
 					}
 				} else if emb, ok := leaf.(*EmbedNode); ok && emb.Kind() == "raw" && isRawMark {
 					ensureGroup()
@@ -1265,16 +1081,6 @@ func (e *Editor) ApplyMark(r Range, mark string, value bool) {
 	} else {
 		e.Selection = Range{Anchor: startPos, Focus: startPos}
 	}
-}
-
-func makeTextRun(text string, src *TextRunNode) Node {
-	n := &TextRunNode{BaseNode: BaseNode{id: nextNodeID(), leaf: true, text: text}}
-	if src.Attrs() != nil {
-		for k, v := range src.Attrs() {
-			n.SetAttr(k, v)
-		}
-	}
-	return n
 }
 
 func markRangeAlreadyHas(doc Node, r Range, mark string, value bool) bool {
@@ -1483,6 +1289,10 @@ func (e *Editor) applyOpGroup(group undoGroup) (produced undoGroup, lastApplied 
 	if shared && l.losesWork(group) {
 		return nil, nil
 	}
+	var back map[string]bool
+	if shared {
+		back = l.putBack(group)
+	}
 	apply := func(op Op) {
 		inv := op.Inverse(e.Doc)
 		if err := e.OpLog.Apply(op); err != nil {
@@ -1500,6 +1310,12 @@ func (e *Editor) applyOpGroup(group undoGroup) (produced undoGroup, lastApplied 
 	}
 	rerouted := false
 	for i := len(group) - 1; i >= 0; i-- {
+		if inv := e.rerun(group[i]); inv != nil {
+			produced, lastApplied, rerouted = append(produced, inv), group[i], true
+			continue
+		}
+		done := len(produced)
+		whole := e.cutInverse(group[i])
 		ops := e.routed(group[i])
 		rerouted = rerouted || len(ops) != 1 || ops[0] != group[i]
 		for _, op := range ops {
@@ -1507,17 +1323,16 @@ func (e *Editor) applyOpGroup(group undoGroup) (produced undoGroup, lastApplied 
 				apply(op)
 				continue
 			}
-			for _, now := range l.current(op) {
+			for _, now := range l.current(op, back) {
 				apply(now)
 			}
 		}
+		if whole != nil && !shared {
+			produced = append(produced[:done], whole)
+		}
 	}
 	if rerouted && len(had) > 0 {
-		e.beginUndoGroup()
-		e.keepSynced(had)
-		produced = append(produced, e.pendingUndoGroup...)
-		e.pendingUndoGroup = nil
-		e.endUndoGroup()
+		e.keepSynced(had, produced)
 	}
 	return produced, lastApplied
 }
@@ -1616,8 +1431,8 @@ func (e *Editor) snapCaretToOpEffect(op Op) {
 // the prior caret position may reference a stale node ID or an offset
 // past the leaf's new rune count.
 func (e *Editor) clampSelectionToDoc() {
-	e.Selection.Anchor = clampPos(e.Doc, e.Selection.Anchor)
-	e.Selection.Focus = clampPos(e.Doc, e.Selection.Focus)
+	e.Selection.Anchor = clampPos(e.Doc, e.landed(e.Selection.Anchor))
+	e.Selection.Focus = clampPos(e.Doc, e.landed(e.Selection.Focus))
 }
 
 func clampPos(doc Node, p Position) Position {

@@ -87,6 +87,10 @@ func MarshalOp(op Op) ([]byte, error) {
 			"newBlock": o.NewBlockID, "newLeaf": o.NewLeafID,
 			"contCheckbox": o.ContinueCheckbox, "newEmbed": o.NewEmbedID,
 		}
+	case *OpSplitRun:
+		payload = map[string]any{"leaf": o.LeafID, "offset": o.Offset, "newLeaf": o.NewLeafID}
+	case *OpJoinRuns:
+		payload = map[string]any{"left": o.LeftID, "right": o.RightID}
 	case *OpJoinNodes:
 		payload = map[string]any{"left": o.LeftBlockID, "right": o.RightBlockID}
 	case *OpInsertNode:
@@ -292,6 +296,22 @@ func UnmarshalOp(data []byte, flavor Flavor, resolveEmbed func(kind string, attr
 			LeafID: strOf(payload["leaf"]), Offset: off,
 			NewBlockID: strOf(payload["newBlock"]), NewLeafID: strOf(payload["newLeaf"]),
 			ContinueCheckbox: boolOf(payload["contCheckbox"]), NewEmbedID: strOf(payload["newEmbed"]),
+			AuthorID: env.Author, Stamp: env.HLC,
+			BaseVec: env.Base, EpochVal: env.Epoch,
+		}, nil
+	case "split-run":
+		off, err := intOf(payload["offset"])
+		if err != nil {
+			return nil, err
+		}
+		return &OpSplitRun{
+			LeafID: strOf(payload["leaf"]), Offset: off, NewLeafID: strOf(payload["newLeaf"]),
+			AuthorID: env.Author, Stamp: env.HLC,
+			BaseVec: env.Base, EpochVal: env.Epoch,
+		}, nil
+	case "join-runs":
+		return &OpJoinRuns{
+			LeftID: strOf(payload["left"]), RightID: strOf(payload["right"]),
 			AuthorID: env.Author, Stamp: env.HLC,
 			BaseVec: env.Base, EpochVal: env.Epoch,
 		}, nil

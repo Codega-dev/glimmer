@@ -63,6 +63,14 @@ func TestOpCodec_StructuralOps(t *testing.T) {
 	if got, ok := codecRoundTrip(t, split).(*OpSplitNode); !ok || !got.ContinueCheckbox || got.NewEmbedID != "ne" {
 		t.Fatalf("split-node: %+v", got)
 	}
+	cut := &OpSplitRun{LeafID: "l", Offset: 3, NewLeafID: "nl", AuthorID: "a", Stamp: 25}
+	if got, ok := codecRoundTrip(t, cut).(*OpSplitRun); !ok || got.LeafID != "l" || got.Offset != 3 || got.NewLeafID != "nl" {
+		t.Fatalf("split-run: %+v", got)
+	}
+	fuse := &OpJoinRuns{LeftID: "l", RightID: "r", AuthorID: "a", Stamp: 26}
+	if got, ok := codecRoundTrip(t, fuse).(*OpJoinRuns); !ok || got.LeftID != "l" || got.RightID != "r" {
+		t.Fatalf("join-runs: %+v", got)
+	}
 	join := &OpJoinNodes{LeftBlockID: "l", RightBlockID: "r", AuthorID: "a", Stamp: 22}
 	if _, ok := codecRoundTrip(t, join).(*OpJoinNodes); !ok {
 		t.Fatal("join-nodes failed")
