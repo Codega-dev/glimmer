@@ -232,7 +232,12 @@ func (e *Editor) ApplyIncoming(base, theirs, by string) (IncomingResult, error) 
 	var added map[string]bool
 	res.Unplaced, added = e.restoreSuggestions(displaced)
 	e.heldReview.Suggestions = append(slices.Clip(e.heldReview.Suggestions), res.Unplaced...)
+	did := len(e.pendingUndoGroup) > 0
 	e.endUndoGroup()
+	if !did { // the clash was over a line with nothing in it on either side
+		e.holdMetaClashes(p.metaClashes)
+		return res, nil
+	}
 	if st := e.History.undos[e.Author]; len(st) > 0 && len(st[len(st)-1]) > 0 {
 		e.incomingAnchor = st[len(st)-1][0]
 	}
