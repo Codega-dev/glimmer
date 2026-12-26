@@ -4,6 +4,7 @@ import (
 	"unicode"
 
 	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/layout"
 	"github.com/ricochet2200/glimmer/theme"
 )
 
@@ -262,6 +263,7 @@ func (c *Chat) refreshModelEffortFooter() {
 	}
 	holder := NewContainer(box.ID() + ".efforts")
 	holder.SetVariant(theme.ContainerPlain)
+	holder.SetLayout(layout.NewHorizontalLayout(0))
 	holder.SetLayoutCrossAlign(core.AlignCenter)
 	grp := NewSegmentedGroup(box.ID()+".effort-group", m.Efforts...)
 	grp.SetSize(theme.ButtonSizeSmall)

@@ -93,6 +93,10 @@ not an option: it never changes the value or the typed text, never fires
 `Changed` or `Select`, and a click inside it does not close the list.
 The model picker's effort row is built on it.
 
+The open list widens to show pinned content whole, past the width cap its rows
+keep, so measure matters: content held in a `Container` needs a layout, or it
+measures 0 and is squeezed to the trigger's width.
+
 ## Option list changes
 
 `SetOptions` / `SetOptionPairs` keep the selection by value: when the list is
