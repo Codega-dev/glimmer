@@ -114,8 +114,10 @@ func (kb *Kanban) SetSource(src KanbanSource) {
 	kb.source = src
 	if src == nil {
 		kb.fetchDone = true
+		kb.awaitingFirst = false
 		return
 	}
+	kb.awaitingFirst = true
 	kb.sourceUnsub = src.Changes().Subscribe(kb.onSourceChange)
 	kb.syncLaneValues(true)
 	kb.syncLaneAge(true)
@@ -156,7 +158,16 @@ func (kb *Kanban) refetchFromSource() {
 	kb.fetchDone = false
 	data.FetchAll(src, "", func(items []KanbanCard, err error) {
 		kb.fetchDone = true
+		if src == kb.source {
+			kb.awaitingFirst = false
+		}
 		if err != nil {
+			// An error answer still ends the wait for the first answer:
+			// reconcile so loading placeholders leave and lanes follow
+			// their usual empty rules.
+			if src == kb.source {
+				kb.reconcile()
+			}
 			return
 		}
 		if src != kb.source {

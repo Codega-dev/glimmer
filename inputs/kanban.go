@@ -155,7 +155,10 @@ type KanbanCardMapping struct {
 // row holds one lane per entry of columns, in order; inside a lane the body
 // holds the tiles of the lane's shown cards (all of them, or the first
 // LaneLimit until the lane is expanded) in cards order — plus the drop
-// target rows only while a card drag is active.
+// target rows only while a card drag is active. A lane holding no card
+// while the board awaits its first answer from a bound source is a loading
+// lane: its body holds two Skeleton placeholders instead, its count chip
+// is hidden and it shows no "No cards" label.
 // **invariant:** SetColumns, SetCards, a source fetch and every source
 // change reconcile by key: a lane whose column key is still shown and a
 // tile whose card key is still shown are the same widgets before and after
@@ -281,7 +284,17 @@ type Kanban struct {
 	// false while a fetch is in flight. The empty state shows only while
 	// this is true, so a board still loading shows no empty state yet.
 	fetchDone bool
-	inflight  map[data.Key]bool
+	// awaitingFirst reports whether the board is awaiting its first answer
+	// from the current source binding: true from SetSource(non-nil) until
+	// the first Page answer of that binding arrives, whether it carries
+	// cards or an error. SetSource(nil) and a static write (SetCards) end
+	// it. It is not !fetchDone: refetchFromSource clears fetchDone on
+	// every refetch, but only the first answer of a binding ends the
+	// wait, so a refetch after the first answer never flashes loading
+	// placeholders. While awaitingFirst, a lane holding no card is a
+	// loading lane (see kanbanLane).
+	awaitingFirst bool
+	inflight      map[data.Key]bool
 	// tileKeys and laneKeys index composed children back to the model, and
 	// tileByKey and laneByKey index the model to them. reconcile keeps all
 	// four current as tiles and lanes are kept, built and removed; tileCards
@@ -461,10 +474,12 @@ func (kb *Kanban) SetColumns(cols []KanbanColumn) {
 }
 
 // SetCards replaces the card model and reconciles: tiles of kept keys stay. Order within a column
-// is slice order. A static write is complete data, so it marks the board loaded.
+// is slice order. A static write is complete data, so it marks the board loaded
+// and ends any wait for a source's first answer.
 func (kb *Kanban) SetCards(cards []KanbanCard) {
 	kb.cards = append([]KanbanCard(nil), cards...)
 	kb.fetchDone = true
+	kb.awaitingFirst = false
 	clear(kb.expanded)
 	kb.reconcile()
 }
