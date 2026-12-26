@@ -266,6 +266,10 @@ func All() []Scene {
 		// The same board capped at 480 wide, where the lanes row scrolls
 		// sideways. The canvas matches kanban-board's (one canvas per widget).
 		{Name: "kanban-board-narrow", W: 1000, H: 560, Make: func() core.Widget { return kanbanBoardScene(1000, 560, 480, false) }},
+		// The same four lanes, bound to a source that has not answered:
+		// every lane shows two loading placeholders, no count chip, no
+		// "No cards".
+		{Name: "kanban-loading", W: 1000, H: 560, Make: func() core.Widget { return kanbanLoadingScene(1000, 560) }},
 		// A card mid-drag with a guide: two targets in Working, one in
 		// Queued, the second row hovered. Rows show the faint ring, the
 		// hovered one the solid ring.
@@ -385,6 +389,36 @@ func kanbanBoardScene(w, h, maxW int, compact bool) core.Widget {
 	if body, ok := core.FindByID(kb, "kb.col.backlog.colbody").(*inputs.Container); ok {
 		body.ScrollTo(0, h*10) // clamped to the end of the lane
 	}
+	return kb
+}
+
+// kanbanHeldSource is a KanbanSource whose pages are never answered, so a
+// board bound to it stays awaiting its first answer.
+type kanbanHeldSource struct {
+	changes core.Publisher[data.Change[inputs.KanbanCard]]
+}
+
+func (s *kanbanHeldSource) Changes() *core.Publisher[data.Change[inputs.KanbanCard]] {
+	return &s.changes
+}
+
+func (s *kanbanHeldSource) Page(_ data.Key, _, _ int, _ func(data.Page[inputs.KanbanCard], error)) {}
+
+// kanbanLoadingScene builds the board the kanban-loading shot shows: the
+// kanban-board lanes, bound to a source that has not answered, so every
+// lane is a loading lane.
+func kanbanLoadingScene(w, h int) core.Widget {
+	kb := inputs.NewKanban("kb")
+	kb.SetColumns([]inputs.KanbanColumn{
+		{Key: "backlog", Title: "Backlog"},
+		{Key: "doing", Title: "In progress", WipLimit: 2, Tone: inputs.ToneInfo},
+		{Key: "review", Title: "Review", Tone: inputs.ToneWarning},
+		{Key: "done", Title: "Done", Tone: inputs.ToneSuccess},
+	})
+	kb.SetSource(&kanbanHeldSource{})
+	const inset = 8
+	_ = kb.Measure(render.Constraints{MaxW: w - 2*inset, MaxH: h - 2*inset})
+	kb.Layout(render.Rect{X: inset, Y: inset, W: w - 2*inset, H: h - 2*inset})
 	return kb
 }
 
