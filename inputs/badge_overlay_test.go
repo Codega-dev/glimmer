@@ -124,6 +124,9 @@ func TestBadgeOverlayMeasureFloorsAtHost(t *testing.T) {
 		t.Fatal("BadgeOverlay not registered")
 	}
 	ov := w.New("ov").(*inputs.BadgeOverlay)
+	if err := catalog.ApplyStarter(ov, "BadgeOverlay"); err != nil {
+		t.Fatal(err)
+	}
 	natural := ov.Host().Measure(render.Constraints{})
 	got := ov.Measure(render.Constraints{MaxW: 1, MaxH: 1})
 	if got != natural {
@@ -144,6 +147,9 @@ func TestBadgeOverlayCatalogEntry(t *testing.T) {
 		t.Error("BadgeOverlay AcceptsChildren = false, want true (the host is a declared child)")
 	}
 	got := w.New("x")
+	if err := catalog.ApplyStarter(got, "BadgeOverlay"); err != nil {
+		t.Fatal(err)
+	}
 	ov, ok := got.(*inputs.BadgeOverlay)
 	if !ok {
 		t.Fatalf("New(\"x\") returned %T, want *inputs.BadgeOverlay", got)

@@ -17,17 +17,6 @@ var badgeAnchorOptions = []catalog.FieldOption{
 	{Value: BadgeBottomLeft, Label: "BottomLeft"},
 }
 
-// badgeOverlayNewHost builds the palette-drop host: an icon Button with
-// the notifications glyph and its tooltip, so a fresh BadgeOverlay
-// reads as the MUI bell-with-count from the first render.
-func badgeOverlayNewHost(id string) *Button {
-	b := NewButton(id+"-host", "")
-	b.SetVariant(theme.ButtonIcon)
-	b.SetStartIcon(theme.IconNotifications)
-	b.SetTooltip("Notifications")
-	return b
-}
-
 func init() {
 	catalog.Register(catalog.Widget{
 		Name:        "BadgeOverlay",
@@ -39,8 +28,18 @@ func init() {
 		// zero and draws nothing), so dropping one from the palette
 		// must install the bell host up front.
 		AcceptsChildren: true,
-		New:             func(id string) core.Widget { return NewBadgeOverlay(id, badgeOverlayNewHost(id), nil) },
-		DataShape:       catalog.DataShapeValue,
+		New:             func(id string) core.Widget { return NewBadgeOverlay(id, nil, nil) },
+		Starter: catalog.Starter{Children: []catalog.StarterChild{
+			{
+				Widget: "Button",
+				Fields: []catalog.FieldOverride{
+					{Field: "Variant", Value: theme.ButtonIcon},
+					{Field: "IconName", Value: theme.IconNotifications},
+					{Field: "Tooltip", Value: "Notifications"},
+				},
+			},
+		}},
+		DataShape: catalog.DataShapeValue,
 		Inputs: []catalog.BindInput{{
 			Field: "count", Type: "int", Setter: "SetCount",
 		}},

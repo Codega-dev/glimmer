@@ -14,6 +14,9 @@ func init() {
 		Constructor: "NewAvatarGroup",
 		Qualifier:   "inputs",
 		New:         func(id string) core.Widget { return NewAvatarGroup(id) },
+		Starter: catalog.Starter{Fields: []catalog.FieldOverride{
+			{Field: "Names", Value: "Ada Lovelace, Grace Hopper, Alan Turing"},
+		}},
 		// A record field holding the people (a list of names, or one
 		// comma-separated string) drives the stack.
 		Inputs: []catalog.BindInput{{
