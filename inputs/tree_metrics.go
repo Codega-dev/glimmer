@@ -284,7 +284,10 @@ func (tt *Tree) rowBoxH(node *TreeNode) int {
 	// baseline is textLineH()+rowPadPx, so a two-line control cell (the
 	// menu's avatar / submenu cells) takes that same per-side pad around
 	// its two lines. A one-line control row keeps hugging its control.
-	if ctrlH > 0 && node != nil && tt.rowHasSecondLine(node) {
+	// A cell that already pads itself (notification row bodies carry
+	// their own InnerPadding) reports its padded height, so a second
+	// line there must not add the pad a second time.
+	if ctrlH > 0 && node != nil && tt.rowHasSecondLine(node) && !tt.rowCellSelfPadded(node) {
 		if padded := ctrlH + tt.rowPadPx(); padded > h {
 			h = padded
 		}
@@ -311,6 +314,31 @@ func (tt *Tree) rowHasSecondLine(node *TreeNode) bool {
 	for _, cell := range node.Cells {
 		if two, ok := cell.(*menuTwoLineCell); ok && two.twoLine {
 			return true
+		}
+	}
+	return false
+}
+
+// rowCellSelfPadded reports whether node's row has a cell whose measured
+// height already includes the row's vertical pad (a layout with
+// InnerPadding Top/Bottom, e.g. the notification row body). Such a cell
+// must not take rowPadPx again in rowBoxH.
+func (tt *Tree) rowCellSelfPadded(node *TreeNode) bool {
+	for col := range tt.columns {
+		if tt.ActionsReveal == ActionsRevealOnHover && tt.isActionColumn(col) {
+			continue
+		}
+		if tt.cellFolded(col) {
+			continue
+		}
+		cell := tt.cellFor(node, col)
+		if cell == nil {
+			continue
+		}
+		if lay := cell.Base().LayoutEngine(); lay != nil {
+			if p := lay.Padding(); p.Top > 0 || p.Bottom > 0 {
+				return true
+			}
 		}
 	}
 	return false
