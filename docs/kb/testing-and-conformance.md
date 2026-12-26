@@ -215,7 +215,11 @@ runs the check `go run ./cmd/variant-shots -check` runs.
 `cmd/variant-shots` writes the widget reference pages and their screenshots
 under `docs/kb/widgets`, plus `docs/kb/widgets/shots.manifest`, mapping each
 screenshot path to a hash of its catalog inputs (widget name, variant, combo
-identity and value, theme, and the tool's render-settings version). The check
+identity and value, theme, and the tool's render-settings version). The
+picture content comes from the catalog entry: the tool applies the entry's
+`Starter`, then the variant, then the entry's `Example` (see
+[Files & catalog](glimmer-files-and-catalog.md) — "What an entry carries"),
+and the tool holds no per-widget content of its own. The check
 recomputes those hashes from the catalog without rendering and fails listing
 screenshots that are:
 
