@@ -28,6 +28,7 @@ func (discussion *Discussion) Build() {
 	_thread_bar := NewContainer(discussion.ID() + ".thread-bar")
 	catalog.ApplyVariant(_thread_bar, "Container", "Plain")
 	_thread_bar.SetLayout(layout.NewHorizontalLayout(theme.Active().Tokens.Space(theme.GapUnitLoose)))
+	_thread_bar.SetLayoutCrossAlign(core.AlignCenter)
 	_thread_bar.SetVisible(false)
 	_thread_filter := NewButtonGroup(discussion.ID()+".thread-filter", theme.ButtonOutlined)
 	catalog.ApplyVariant(_thread_filter, "ButtonGroup", "Segmented")
@@ -35,6 +36,8 @@ func (discussion *Discussion) Build() {
 	_thread_count := NewLabel(discussion.ID()+".thread-count", "")
 	_thread_count.TextColor = theme.ColorValue{Token: "OnSurfaceVariant"}
 	_thread_count.Typography = theme.UITextStyleCaption
+	_thread_count.Wrap = true
+	_thread_count.SetStretch(1, 0)
 	_thread_bar.AddChild(_thread_count)
 	discussion.AddChild(_thread_bar)
 	_timeline := NewContainer(discussion.ID() + ".timeline")

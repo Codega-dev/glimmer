@@ -388,3 +388,22 @@ func TestDiscussionVisibleFollowsNewestThroughTheHost(t *testing.T) {
 		t.Errorf("composer %v left the host viewport %v", d.composer.Bounds(), host.scroll.viewport)
 	}
 }
+
+// The count beside the filters is read in full: it wraps where the bar has no room
+// for it, and its middle is the filters' middle.
+func TestDiscussionCountFitsBesideTheFilters(t *testing.T) {
+	d, _ := newLongDiscussion(t)
+	for _, w := range []int{260, 300, 380, 800} {
+		layoutDiscussion(d, w, 900)
+		bar, count, filter := d.count.Parent().Bounds(), d.count.Bounds(), d.filterBtn.Bounds()
+		if count.X+count.W > bar.X+bar.W {
+			t.Errorf("at %d the count %+v leaves its bar %+v", w, count, bar)
+		}
+		if need := d.count.Measure(render.Constraints{MaxW: count.W}); need.H > count.H || need.W > count.W {
+			t.Errorf("at %d the count needs %+v and has %+v", w, need, count)
+		}
+		if off := (2*count.Y + count.H) - (2*filter.Y + filter.H); off < -2 || off > 2 {
+			t.Errorf("at %d the count %+v is not level with the filters %+v", w, count, filter)
+		}
+	}
+}
