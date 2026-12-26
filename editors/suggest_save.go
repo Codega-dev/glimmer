@@ -47,6 +47,9 @@ func (e *Editor) MarkSavedAt(p SavePoint) {
 // peers nothing. Every peer loads the same text and review instead.
 func (e *Editor) LoadReview(r Review) Review {
 	e.Comments, e.heldReview = ApplyReview(e.Doc, r)
+	if l, ok := e.OpLog.(*MergeOpLog); ok {
+		l.treeChanged()
+	}
 	first := FirstPosition(e.Doc)
 	e.Selection = Range{Anchor: first, Focus: first}
 	e.invalidateLayout()

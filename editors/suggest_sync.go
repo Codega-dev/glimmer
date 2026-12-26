@@ -88,6 +88,9 @@ func (e *Editor) SyncReview(r Review) Review {
 	e.heldReview = Review{Suggestions: unplaced, Removed: r.Removed}
 	e.heldReview.Comments = e.syncThreads(r, places, here, changed)
 	if changed {
+		if l, ok := e.OpLog.(*MergeOpLog); ok {
+			l.treeChanged()
+		}
 		e.Selection = Range{Anchor: e.landed(e.Selection.Anchor), Focus: e.landed(e.Selection.Focus)}
 		e.storedMarksAt = e.landed(e.storedMarksAt)
 		for i, d := range e.Diagnostics {

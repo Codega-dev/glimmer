@@ -38,6 +38,12 @@ func (e *Editor) applyOp(op Op) error {
 	if err := e.OpLog.Apply(op); err != nil {
 		return err
 	}
+	if l, ok := e.OpLog.(*MergeOpLog); ok {
+		l.noted(inverse)
+		if e.undoGroupDepth == 0 && opAllowsTypingRunCoalesce(op) {
+			e.History.refreshTop(e.Author, l)
+		}
+	}
 	if e.undoGroupDepth > 0 {
 		// Inside a transaction: accumulate the inverse in forward-apply
 		// order. The whole batch becomes one undo entry at endUndoGroup,
@@ -1468,11 +1474,22 @@ func (e *Editor) endUndoGroup() {
 // application order, which is exactly the forward-apply order of the
 // opposite group (so it can be stored and replayed symmetrically). The
 // op last applied is returned for caret snapping.
+//
+// Beside other people the inverses are first put in terms of the document as it
+// stands now. A group that would take out what somebody else has written since is
+// not applied at all: half of it would leave the text twice, or not at all.
 func (e *Editor) applyOpGroup(group undoGroup) (produced undoGroup, lastApplied Op) {
+	l, shared := e.OpLog.(*MergeOpLog)
+	if shared && l.losesWork(group) {
+		return nil, nil
+	}
 	apply := func(op Op) {
 		inv := op.Inverse(e.Doc)
 		if err := e.OpLog.Apply(op); err != nil {
 			return
+		}
+		if shared {
+			l.noted(inv)
 		}
 		produced = append(produced, inv)
 		lastApplied = op
@@ -1486,7 +1503,13 @@ func (e *Editor) applyOpGroup(group undoGroup) (produced undoGroup, lastApplied 
 		ops := e.routed(group[i])
 		rerouted = rerouted || len(ops) != 1 || ops[0] != group[i]
 		for _, op := range ops {
-			apply(op)
+			if !shared {
+				apply(op)
+				continue
+			}
+			for _, now := range l.current(op) {
+				apply(now)
+			}
 		}
 	}
 	if rerouted && len(had) > 0 {

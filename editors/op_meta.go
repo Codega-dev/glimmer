@@ -77,10 +77,6 @@ type OpSetMeta struct {
 	// EpochVal is the document epoch (see Op).
 	EpochVal uint64
 
-	// appended marks a copy transform placed at an explicit Index although the
-	// sender asked for "append"; it is never encoded.
-	appended bool
-
 	// run marks an inverse that restores a plain value (not a removal), so
 	// EditorHistory may fold a typing run of one key into one undo step.
 	run bool
@@ -269,37 +265,23 @@ func coalesceMetaRun(prev, next Op) Op {
 	return &merged
 }
 
-// metaReplay re-applies the key edits a block op must not have erased: ops
-// ordered after it that its sender had not seen. It is what makes a late
-// arriving block op converge with Converge's total-order replay.
-func (l *MergeOpLog) metaReplay(b *OpSetMetaBlock) {
-	l.metaTail = map[string]mergeTomb{}
-	for _, p := range l.sortedHistory() {
-		k, ok := p.(*OpSetMeta)
-		if !ok || seen(b, p) || opOrder(p.LTS(), p.Author(), b.LTS(), b.Author()) <= 0 {
-			continue
-		}
-		cp := *k
-		if cp.appended || cp.Index < 0 {
-			cp.Index = -1 // the block reset the layout; re-place in stamp order
-		}
-		_ = l.metaApply(&cp)
-	}
-}
-
 // metaLoses reports whether self, a metadata op, is overridden by an op in
 // hist that outranks it by (LTS, Author) and that its sender had not seen:
 // a block op beats everything, and a key op beats the same key only.
-func metaLoses(self Op, hist []Op) bool {
+func metaLoses(self Op, hist []*mergeEntry) bool {
+	if !isMetaOp(self) {
+		return false
+	}
+	saw := viewOf(self)
 	key, isKey := "", false
 	if k, ok := self.(*OpSetMeta); ok {
 		key, isKey = k.Key, true
 	}
-	for _, p := range hist {
-		if seen(self, p) || opOrder(p.LTS(), p.Author(), self.LTS(), self.Author()) <= 0 {
+	for _, e := range hist {
+		if by := stampOf(e.op); saw(by) || by.before(stampOf(self)) {
 			continue
 		}
-		switch t := p.(type) {
+		switch t := e.op.(type) {
 		case *OpSetMetaBlock:
 			return true
 		case *OpSetMeta:
@@ -309,47 +291,4 @@ func metaLoses(self Op, hist []Op) bool {
 		}
 	}
 	return false
-}
-
-// metaPlace turns a "append a new key" op (negative Index) into one at the
-// position every replica agrees on. Keys appended concurrently sort by their
-// ops' (LTS, Author), so arrival order never decides the layout: the op slides
-// left past trailing appended keys whose ops outrank it and that its sender
-// had not seen. Any other op is returned unchanged.
-func (l *MergeOpLog) metaPlace(o *OpSetMeta) *OpSetMeta {
-	m := MetaOf(l.doc)
-	if o.Remove || o.Index >= 0 || !m.Valid() || m.find(o.Key) >= 0 {
-		return o
-	}
-	at := len(m.segs)
-	for at > 0 && m.segs[at-1].key == "" && isBlankRun(m.segs[at-1].raw) {
-		at--
-	}
-	for at > 0 {
-		k := m.segs[at-1].key
-		st, ok := l.metaTail[k]
-		if k == "" || !ok || opOrder(st.hlc, st.author, o.LTS(), o.Author()) <= 0 || seenEntry(o.Base(), st.hlc, st.author) {
-			break
-		}
-		at--
-	}
-	cp := *o
-	cp.Index, cp.appended = at, true
-	return &cp
-}
-
-// metaApply applies a key op and books which keys were appended, for metaPlace.
-func (l *MergeOpLog) metaApply(o *OpSetMeta) error {
-	m := MetaOf(l.doc)
-	wasNew := !o.Remove && (m == nil || m.find(o.Key) < 0)
-	if err := o.Apply(l.doc); err != nil {
-		return err
-	}
-	switch {
-	case o.Remove:
-		delete(l.metaTail, o.Key)
-	case wasNew && (o.Index < 0 || o.appended):
-		l.metaTail[o.Key] = mergeTomb{hlc: o.LTS(), author: o.Author()}
-	}
-	return nil
 }

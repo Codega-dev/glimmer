@@ -62,6 +62,29 @@ paste via `PushGroup`). Typing-run coalescing stops at boundaries
 inverse through the `OpLog` so peers replay it. Depth is per author so a
 high-volume typist can't evict a quiet collaborator's history.
 
+### Undo beside other people
+
+With a `MergeOpLog` as the document's log, others keep writing between an edit
+and its undo. Each inverse remembers what had been seen when it was captured,
+and is put in terms of the document as it stands when it is used:
+
+- **Undo takes back your own characters, wherever they are now.** What others
+  typed ahead of them, among them or behind them stays.
+- **A node that comes back is the same node.** Linking or marking a word replaces
+  its run, and undoing that brings the first run back under its own id, with what
+  others typed in it meanwhile. It can be edited and removed again.
+- **A removal by somebody else holds.** Undoing yours does not bring a node back
+  that a peer has removed as well without knowing.
+- **An undo that would lose or double text does nothing.** That is so when a peer
+  has written in what the undo would take out, or has moved it. The step is
+  dropped, and the next Ctrl+Z goes on to the one before.
+- **The caret stays with its text** while peers write ahead of it.
+
+Replicas agree because each works out the document from the same ops in the same
+order, `(LTS, Author)`, whatever order they came in; `MergeOpLog` describes how.
+All of them must run the same version of glimmer: the wire format says what was
+done, not what comes of it.
+
 ### Metadata ops
 
 A document's front matter (the YAML block at the top of a markdown file) is

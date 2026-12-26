@@ -21,6 +21,9 @@ import (
 //	A x N                    remove front-matter key
 //	A b VAL                  replace the whole front-matter block
 //	A z                      remove the front-matter block
+//	A l LEAF AOFF BOFF       make a link of a range
+//	A u N                    undo N steps of the author
+//	A w N                    redo N steps of the author
 //
 // Leaf indexes resolve against the live tree (modulo count), offsets clamp
 // into their leaves — deterministic for a given script, so all
@@ -39,6 +42,11 @@ func FuzzMergeConverge(f *testing.F) {
 		"A k 0 x\nB k 0 y\nA k 1 z\n",
 		"A b hi\nB k 1 v\nA x 0\n",
 		"A z\nB k 2 w\nA b q\nB x 1\n",
+		"A l 0 6 11\nB i 0 0 !\nA u 1\nB i 0 8 ?\nA w 1\n",
+		"A m 0 0 5 bold 1\nA u 1\nA w 1\nB d 0 0 2 4\nA u 1\nB u 1\n",
+		"A s 0 5\nB i 1 1 x\nA u 1\nB s 0 3\nA w 1\nB u 2\n",
+		"A j 1\nB i 0 2 y\nA u 1\nA w 1\nA u 1\nB u 1\n",
+		"A k 0 x\nB k 0 y\nA u 1\nB u 1\nA w 1\n",
 	} {
 		f.Add(s)
 	}
@@ -203,6 +211,26 @@ func runMergeLine(ed *Editor, line string) {
 		ed.SetMetaText("title: " + f[2] + "\n")
 	case "z":
 		ed.RemoveMeta()
+	case "l":
+		if len(f) < 5 {
+			return
+		}
+		l := at(num(f[2]))
+		ed.SetLink(Range{
+			Anchor: Position{NodeID: l.NodeID(), Offset: clamp(l, num(f[3]))},
+			Focus:  Position{NodeID: l.NodeID(), Offset: clamp(l, num(f[4]))},
+		}, "", "x.md")
+	case "u", "w":
+		if len(f) < 3 {
+			return
+		}
+		for range num(f[2]) % 8 {
+			if f[1] == "u" {
+				ed.Undo()
+			} else {
+				ed.Redo()
+			}
+		}
 	case "r":
 		if len(f) < 6 {
 			return

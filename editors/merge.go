@@ -1,63 +1,65 @@
 package editors
 
-import "sort"
+import (
+	"errors"
+	"fmt"
+	"slices"
+	"sort"
+)
 
-// MergeOpLog: operation-based convergence over the shared op model.
-// Replicas open the same snapshot (stable NodeIDs), exchange codec-serialized
-// ops, and converge: the same op SET yields the same tree regardless of
-// arrival order.
+// MergeOpLog lets several people edit one document at once. Replicas open the
+// same snapshot (stable NodeIDs), exchange codec-serialized ops, and converge:
+// the same op SET yields the same tree regardless of arrival order.
 //
-// How: every transform reads history in (LTS, Author) TOTAL order, never
-// arrival order, so all replicas compute identical shifts, remaps, and
-// absorptions for identical sets. Same-leaf text offsets shift by prior
-// same-leaf edits; structural ops address stable NodeIDs and commute;
-// split/join retire IDs through remap tables; removals tombstone.
+// How: the document is what its ops, taken in (LTS, Author) TOTAL order, make of
+// the snapshot (mergeState). An op that arrives in order is applied to the live
+// tree. One that belongs earlier takes the log back to a checkpoint before it
+// and on from there, and the live tree is brought in line with the result. So
+// every replica runs the same ops in the same order, whatever order they came
+// in: convergence does not hang on how ops transform against each other.
 //
-// Two entry paths share the machinery:
-//   - Receive (live): transform against total-ordered applied history,
-//     apply or causally buffer, retry on progress. Converges whenever ops
-//     arrive without late smaller-stamp overlap on the same leaf runs —
-//     i.e. everything a dumb FIFO relay delivers in practice. Adversarial
-//     same-spot concurrency under reordering is best-effort (documented);
-//     rollback-replay is the follow-up, not v1.
-//   - Converge (closed set: catch-up sync, fuzz): sorts by total order and
-//     replays to fixpoint, returning leftovers. Exact by construction.
+// What an op means is a second question. Its offsets and indexes count what its
+// sender saw, which its Base says; strips find those places again in the document
+// as it is when the op's turn comes.
 //
-// Deletion wins over concurrent edits beneath it (absorb): deterministic
-// on all replicas, at the cost of dropping overlapped concurrent inserts.
-// The ops stay in history for audit; only their effect is dropped.
+// Deletion wins over concurrent edits beneath it: a removed node takes along what
+// others typed in it, at the cost of dropping overlapped concurrent inserts. The
+// ops stay in history for audit. A removed node comes back, under its own id and
+// with what was typed in it meanwhile, when an insertion that had seen the removal
+// brings it: that is how undoing a removal, and moving a block, work.
 //
-// Tombstones are never GC'd in v1 (decided retention: epoch-on-save
-// compaction with Phase 5; each tomb carries its removing op's stamp for
-// it). The set grows with deletions: one small entry per removed node.
-// Op logs are small (keystroke-scale ops on document-scale trees); history
-// itself is likewise unbounded, matching LocalOpLog.
+// An op that names a node nobody here has heard of waits until the op that brings
+// the node is there. One that can have no effect any more, because its target is
+// gone, is recorded and does nothing.
 //
-// Editor-generated delete/replace ranges are always intra-leaf (cross-leaf
-// gestures decompose into intra-leaf trims plus structural ops before
-// reaching the log), so cross-block ranges absorb deterministically rather
-// than replaying merges.
+// Nothing is dropped before the next epoch (epoch-on-save compaction): a save
+// clears history, strips and trash. Op logs are small, keystroke-scale ops on
+// document-scale trees; history itself is likewise unbounded, matching
+// LocalOpLog.
 //
-// **invariant:** history holds applied ops in arrival order; tombs and the
-// remap tables grow monotonically; Close is idempotent.
+// Peers must run the same version of this engine: the wire format says what was
+// done, and this file what comes of it.
+//
+// **invariant:** ops are in total order, but for those that came late for a tree
+// that was changed without ops (treeChanged); the live document is always what
+// folding ops onto the snapshot gives; Close is idempotent.
 type MergeOpLog struct {
-	doc     Node
-	history []Op
-	tombs   map[string]mergeTomb
-	splits  map[string]mergeSplit
-	joins   map[string]mergeJoin
-	// joinBlocks maps a retired right block to its surviving left sibling
-	// for parent remapping (OpInsertNode under a joined-away block).
-	joinBlocks map[string]mergeJoinBlock
+	doc Node
+	// state is what ops have made of the document so far. It holds doc itself. Nil
+	// until the first op, so a document nobody edits costs nothing.
+	state *mergeState
+	ops   []*mergeEntry
+	known map[opStamp]bool // the ops in ops
+	// frozen is how many ops the oldest checkpoint already holds.
+	frozen int
+	// checkpoints are earlier states, oldest first. The first holds frozen ops.
+	checkpoints []mergeCheckpoint
+	arrived     int // counts entries as they come
 	// vv is the local version vector: highest applied LTS per author.
-	// Local sends snapshot it into the op's Base; receivers gate
-	// transforms on it (seen ops need no shifting).
-	vv map[string]uint64
-	// metaTail stamps the front-matter keys currently at the block's tail
-	// that an op appended, so concurrent appends land in stamp order.
-	metaTail map[string]mergeTomb
-	pending  []Op
-	remotes  []func(op Op)
+	// Local sends snapshot it into the op's Base, which tells receivers what
+	// the sender saw.
+	vv      map[string]uint64
+	remotes []func(op Op)
 	// epoch is the document epoch: bumped by BeginNewEpoch on save
 	// (epoch-on-save compaction clears the tables below). Local sends
 	// stamp it; Receive/Converge refuse foreign-epoch ops, whose
@@ -65,53 +67,34 @@ type MergeOpLog struct {
 	epoch uint64
 }
 
-// mergeSplit remembers a split leaf's children for ID remapping: ops
-// addressing the retired parent at offset p land on left (p < at) or
-// right (p - at). hlc/author stamp when the entry was recorded so
-// remapping applies only to senders that had not seen the split.
-type mergeSplit struct {
-	left, right string
-	at          int
-	hlc         uint64
-	author      string
+// mergeEntry is one op as it was sent, and where it came in the order of arrival.
+type mergeEntry struct {
+	op Op
+	at int
+	// lost marks a metadata op that came after one that outranks it had been
+	// built into a tree that cannot be taken back.
+	lost bool
 }
 
-// mergeJoin remembers a join's survivor: retired right-side leaves map
-// onto the left leaf shifted by the left length at join time.
-type mergeJoin struct {
-	into   string
-	at     int
-	hlc    uint64
-	author string
+// mergeCheckpoint is the state after the first n ops.
+type mergeCheckpoint struct {
+	n     int
+	state *mergeState
 }
 
-// mergeJoinBlock remembers a retired right block's survivor for parent
-// remapping, stamped like the leaf entries.
-type mergeJoinBlock struct {
-	to     string
-	hlc    uint64
-	author string
-}
-
-// mergeTomb stamps when an ID retired. Tombstones are never GC'd in v1;
-// the stamp is the data the retention policy reasons over (epoch
-// compaction, then vv-min pruning only if measured growth hurts).
-type mergeTomb struct {
-	hlc    uint64
-	author string
-}
+const (
+	// checkpointEvery is how many ops apart checkpoints are: how much work a
+	// late op can cause at most, against a copy of the document each time.
+	checkpointEvery = 64
+	// checkpointsKept bounds the copies, the first not counted.
+	checkpointsKept = 3
+)
 
 // NewMergeOpLog binds a merge log to doc.
 func NewMergeOpLog(doc Node) *MergeOpLog {
-	return &MergeOpLog{
-		doc:        doc,
-		tombs:      map[string]mergeTomb{},
-		splits:     map[string]mergeSplit{},
-		joins:      map[string]mergeJoin{},
-		joinBlocks: map[string]mergeJoinBlock{},
-		vv:         map[string]uint64{},
-		metaTail:   map[string]mergeTomb{},
-	}
+	l := &MergeOpLog{doc: doc}
+	l.clearEpochState()
+	return l
 }
 
 // Epoch reports the log's current document epoch. Peers exchange it in
@@ -147,18 +130,13 @@ func (l *MergeOpLog) AdoptEpoch(e uint64) bool {
 }
 
 // clearEpochState drops everything bound to the old causality domain.
-// History, tables, tombstones, pending, and vv all reference node IDs
-// and stamps from the pre-compaction tree; carrying any of them across
-// an epoch would misroute or wrongly absorb new ops.
+// History, strips, trash and vv all reference node IDs and stamps from the
+// pre-compaction tree; carrying any of them across an epoch would misroute or
+// wrongly absorb new ops.
 func (l *MergeOpLog) clearEpochState() {
-	l.history = nil
-	l.tombs = map[string]mergeTomb{}
-	l.splits = map[string]mergeSplit{}
-	l.joins = map[string]mergeJoin{}
-	l.joinBlocks = map[string]mergeJoinBlock{}
+	l.state, l.ops, l.checkpoints, l.frozen, l.arrived = nil, nil, nil, 0, 0
+	l.known = map[opStamp]bool{}
 	l.vv = map[string]uint64{}
-	l.metaTail = map[string]mergeTomb{}
-	l.pending = nil
 }
 
 // SetDoc rebinds the log to a freshly loaded tree (host reload path).
@@ -185,28 +163,118 @@ func (l *MergeOpLog) observe(op Op) {
 	}
 }
 
-// Apply records a LOCAL op: authored against the live tree, so coordinates
-// are current and no transform applies. Fans the ORIGINAL out to remote
-// handlers (in-process broadcast; Phase 5 replaces fan-out with the dumb
-// relay, which must not echo back to the sender).
+// Apply records a LOCAL op: authored against the live tree, so its coordinates
+// are current. It gets a stamp above every op here if it has none, as the
+// inverse of an old edit does: peers take an op by its stamp for one they have,
+// and for one that what they write now has seen. Fans the ORIGINAL out to remote
+// handlers (the relay must not echo it back to the sender).
+//
+// **On an error:** nothing changed, and nothing is sent. Text for a leaf
+// that is gone is no error: the op is recorded, and does nothing.
 func (l *MergeOpLog) Apply(op Op) error {
 	ObserveLTS(op.LTS())
+	l.begin()
+	if n := len(l.ops); op.LTS() == 0 || n > 0 && !stampOf(l.ops[n-1].op).before(stampOf(op)) {
+		setStamp(op, nextLamportTS())
+	}
 	// Local sends carry the sender's causality: fill a missing Base from
-	// the version vector (replayed ops keep the sender's). The epoch is
-	// always current: local ops are authored against the live tree.
+	// the version vector. The epoch is always current: local ops are
+	// authored against the live tree.
 	if op.Base() == nil {
 		op.SetBase(l.snapshotVV())
 	}
 	op.SetEpoch(l.epoch)
-	if err := l.applyInner(op); err != nil {
+	if jn, ok := op.(*OpJoinNodes); ok && jn.LeftBlockID == "" {
+		if parent, at := FindParent(l.doc, jn.RightBlockID); at > 0 {
+			jn.LeftBlockID = parent.Children()[at-1].NodeID()
+		}
+	}
+	if err := checkPlace(l.doc, op); err != nil {
 		return err
 	}
+	e := &mergeEntry{op: cloneOp(op), at: l.arrived}
+	if err := l.state.fold(op, true); err != nil && !errors.Is(err, errRetired) {
+		return err
+	}
+	l.arrived++
+	l.ops = append(l.ops, e)
+	l.known[stampOf(op)] = true
+	l.observe(op)
+	l.retry()
+	l.checkpoint()
 	for _, fn := range l.remotes {
 		if fn != nil {
-			fn(cloneOp(op))
+			fn(cloneOp(e.op))
 		}
 	}
 	return nil
+}
+
+// checkPlace refuses a local op that names a place its leaf does not have, or a
+// node to change that the document does not: the mutation primitives go by that,
+// with a log of any kind, to skip what an earlier step of theirs took along.
+func checkPlace(doc Node, op Op) error {
+	var id string
+	var from, to int
+	switch o := op.(type) {
+	case *OpInsertText:
+		id, from, to = o.NodeID, o.Offset, o.Offset
+	case *OpDeleteRange:
+		id, from, to = o.Range.Anchor.NodeID, o.Range.Anchor.Offset, o.Range.Focus.Offset
+	case *OpReplaceRange:
+		id, from, to = o.Range.Anchor.NodeID, o.Range.Anchor.Offset, o.Range.Focus.Offset
+	case *OpSplitNode:
+		id, from, to = o.LeafID, o.Offset, o.Offset
+	case *OpRemoveNode:
+		return checkStands(doc, op, o.NodeID)
+	case *OpSetAttr:
+		return checkStands(doc, op, o.NodeID)
+	case *OpInsertNode:
+		return checkStands(doc, op, o.ParentID)
+	default:
+		return nil
+	}
+	leaf := FindNode(doc, id)
+	if leaf == nil {
+		return nil // the fold knows whether it was ever there
+	}
+	if n := leaf.RuneCount(); min(from, to) < 0 || max(from, to) > n {
+		return fmt.Errorf("%s: [%d,%d] out of [0,%d]", op.Type(), from, to, n)
+	}
+	return nil
+}
+
+func checkStands(doc Node, op Op, id string) error {
+	if FindNode(doc, id) == nil {
+		return fmt.Errorf("%s: %q not found", op.Type(), id)
+	}
+	return nil
+}
+
+// setStamp gives op another Lamport time.
+func setStamp(op Op, at uint64) {
+	switch o := op.(type) {
+	case *OpInsertText:
+		o.Stamp = at
+	case *OpDeleteRange:
+		o.Stamp = at
+	case *OpReplaceRange:
+		o.Stamp = at
+	case *OpSplitNode:
+		o.Stamp = at
+	case *OpJoinNodes:
+		o.Stamp = at
+	case *OpInsertNode:
+		o.Stamp = at
+	case *OpRemoveNode:
+		o.Stamp = at
+	case *OpSetAttr:
+		o.Stamp = at
+	case *OpSetMeta:
+		o.Stamp = at
+	case *OpSetMetaBlock:
+		o.Stamp = at
+	}
 }
 
 // cloneOp deep-copies an op for fan-out. Node subtrees must clone:
@@ -265,130 +333,174 @@ func cloneOp(op Op) Op {
 	return op
 }
 
-// Receive applies an inbound op (no rebroadcast): transform, apply, or
-// causally buffer with retry on progress. Receipt takes ownership of the
-// op object: node subtrees append into the tree and later ops mutate them
-// in place, so callers must not retain or reuse received ops (codec
-// transport gives fresh objects per receipt, satisfying this by
-// construction).
+// Receive applies an inbound op (no rebroadcast), in its place in the total
+// order. An op that is here already is ignored. Receipt takes ownership of the
+// op object: callers must not retain or reuse received ops (codec transport gives
+// fresh objects per receipt, satisfying this by construction).
 func (l *MergeOpLog) Receive(op Op) {
-	// Foreign-epoch ops belong to a compacted past (epoch-on-save):
-	// their coordinates are meaningless here. Drop, never buffer — no
-	// future local state makes them appliable.
-	if op.Epoch() != l.epoch {
-		return
+	folded := len(l.ops)
+	if at, ok := l.take(op); ok {
+		l.foldFrom(at, folded)
 	}
-	ObserveLTS(op.LTS())
-	t, absorbed := l.transform(op, l.sortedHistory())
-	if absorbed {
-		l.history = append(l.history, op)
-		l.drainPending()
-		return
-	}
-	if l.applyInner(t) != nil {
-		l.pending = append(l.pending, op)
-		return
-	}
-	l.drainPending()
 }
 
-// Converge replays a closed op set to fixpoint in total order and returns
-// leftover (dangling-reference) ops. Same input set always yields the same
-// tree: the permutation fuzzer asserts exactly this.
+// Converge takes a set of ops at once and returns those that still wait for
+// others (dangling references). Same input set always yields the same tree: the
+// permutation fuzzer asserts exactly this.
 func (l *MergeOpLog) Converge(ops []Op) []Op {
-	ordered := append([]Op(nil), ops...)
-	sortOps(ordered)
-	pending := append([]Op(nil), ordered...)
-	for round := 0; round < 1000 && len(pending) > 0; round++ {
-		progress := false
-		var rest []Op
-		for _, op := range pending {
-			// Foreign-epoch ops are dropped, not buffered: same rule as
-			// Receive, and they must not count as progress or leftovers.
-			if op.Epoch() != l.epoch {
-				continue
-			}
-			ObserveLTS(op.LTS())
-			t, absorbed := l.transform(op, l.sortedHistory())
-			if absorbed {
-				l.history = append(l.history, op)
-				progress = true
-				continue
-			}
-			if l.applyInner(t) != nil {
-				rest = append(rest, op)
-				continue
-			}
-			progress = true
-		}
-		pending = rest
-		if !progress {
-			break
+	folded := len(l.ops)
+	from := folded
+	taken := map[opStamp]bool{}
+	for _, op := range ops {
+		if at, ok := l.take(op); ok {
+			from = min(from, at)
+			taken[stampOf(op)] = true
 		}
 	}
-	l.pending = append(l.pending, pending...)
-	return pending
-}
-
-// drainPending retries buffered ops until no progress (bounded). The
-// retry list is a fresh slice: aliasing the backing array while ranging
-// over it loops forever.
-func (l *MergeOpLog) drainPending() {
-	for round := 0; round < 100 && len(l.pending) > 0; round++ {
-		progress := false
-		var rest []Op
-		for _, op := range l.pending {
-			t, absorbed := l.transform(op, l.sortedHistory())
-			if absorbed {
-				l.history = append(l.history, op)
-				progress = true
-				continue
-			}
-			if l.applyInner(t) != nil {
-				rest = append(rest, op)
-				continue
-			}
-			progress = true
-		}
-		l.pending = rest
-		if !progress {
-			return
-		}
-	}
-}
-
-// applyInner is the single choke for application: absorb check, join
-// capture and tomb capture (both need pre-apply tree state), apply,
-// record, append. Never broadcasts; never transforms (callers transform
-// first).
-func (l *MergeOpLog) applyInner(op Op) error {
-	if l.absorbed(op) {
-		l.history = append(l.history, op)
+	if len(taken) == 0 {
 		return nil
 	}
-	if jn, ok := op.(*OpJoinNodes); ok {
-		l.recordJoin(jn)
+	l.foldFrom(from, folded)
+	var left []Op
+	for _, e := range l.state.waiting {
+		if taken[stampOf(e.op)] {
+			left = append(left, e.op)
+		}
 	}
-	if rm, ok := op.(*OpRemoveNode); ok {
-		// Tombstones need the live subtree: capture before removal.
-		l.tombSubtree(rm.NodeID, rm.LTS(), rm.Author())
+	return left
+}
+
+// take puts a received op in its place in ops and returns the place.
+func (l *MergeOpLog) take(op Op) (at int, ok bool) {
+	// Foreign-epoch ops belong to a compacted past (epoch-on-save):
+	// their coordinates are meaningless here. Drop, never buffer: no
+	// future local state makes them appliable.
+	if op.Epoch() != l.epoch {
+		return 0, false
 	}
-	var err error
-	if k, ok := op.(*OpSetMeta); ok {
-		err = l.metaApply(k)
-	} else {
-		err = op.Apply(l.doc)
+	ObserveLTS(op.LTS())
+	by := stampOf(op)
+	if l.known[by] {
+		return 0, false
 	}
-	if err != nil {
-		return err
+	l.begin()
+	l.known[by] = true
+	e := &mergeEntry{op: op, at: l.arrived}
+	l.arrived++
+	at = sort.Search(len(l.ops)-l.frozen, func(i int) bool { return by.before(stampOf(l.ops[l.frozen+i].op)) }) + l.frozen
+	if at == l.frozen {
+		e.lost = metaLoses(op, l.ops[:l.frozen])
 	}
-	if b, ok := op.(*OpSetMetaBlock); ok {
-		l.metaReplay(b)
+	l.ops = slices.Insert(l.ops, at, e)
+	return at, true
+}
+
+// begin makes the state, and the checkpoint before the first op.
+func (l *MergeOpLog) begin() {
+	if l.state != nil {
+		return
 	}
-	l.record(op)
-	l.observe(op)
-	l.history = append(l.history, op)
-	return nil
+	l.state = newMergeState(l.doc)
+	l.checkpoints = []mergeCheckpoint{{0, l.state.clone()}}
+}
+
+// foldFrom brings the document in line with ops, of which those from at on are
+// new or have moved. folded is how many ops there were when it last was.
+func (l *MergeOpLog) foldFrom(at, folded int) {
+	st := l.state
+	if at < folded {
+		i := len(l.checkpoints) - 1
+		for l.checkpoints[i].n > at {
+			i--
+		}
+		l.checkpoints = l.checkpoints[:i+1]
+		at, st = l.checkpoints[i].n, l.checkpoints[i].state.clone()
+	}
+	l.state = st
+	for i, e := range l.ops[at:] {
+		l.step(e)
+		if n := at + i + 1; n < len(l.ops) {
+			l.checkpointAt(n)
+		}
+	}
+	if st.doc != l.doc {
+		graft(l.doc, st.doc)
+		st.doc = l.doc
+	}
+	l.checkpoint()
+}
+
+// step folds one op, and then those that waited for what it brought.
+func (l *MergeOpLog) step(e *mergeEntry) {
+	st := l.state
+	if !l.try(e) {
+		st.waiting = append(st.waiting, e)
+		return
+	}
+	l.retry()
+}
+
+// retry folds the ops that waited for what is there now.
+func (l *MergeOpLog) retry() {
+	st := l.state
+	for again := len(st.waiting) > 0; again; {
+		again = false
+		for i, w := range st.waiting {
+			if l.try(w) {
+				st.waiting = slices.Delete(st.waiting, i, i+1)
+				again = true
+				break
+			}
+		}
+	}
+}
+
+// try folds one op and reports false when it must wait.
+func (l *MergeOpLog) try(e *mergeEntry) bool {
+	if !e.lost && errors.Is(l.state.fold(e.op, false), errUnknownNode) {
+		return false
+	}
+	l.observe(e.op)
+	return true
+}
+
+func (l *MergeOpLog) checkpoint() { l.checkpointAt(len(l.ops)) }
+
+// checkpointAt keeps a copy of the state, which holds the first n ops, when the
+// last copy is far enough back.
+func (l *MergeOpLog) checkpointAt(n int) {
+	if n-l.checkpoints[len(l.checkpoints)-1].n < checkpointEvery {
+		return
+	}
+	l.checkpoints = append(l.checkpoints, mergeCheckpoint{n, l.state.clone()})
+	if len(l.checkpoints) > checkpointsKept+1 {
+		l.checkpoints = slices.Delete(l.checkpoints, 1, 2)
+	}
+}
+
+// treeChanged tells the log that the document was changed without ops, as
+// SyncReview does on every replica. The ops so far are built into the tree as it
+// stands, and one that arrives late comes after them.
+func (l *MergeOpLog) treeChanged() {
+	if l.state == nil {
+		return
+	}
+	for id, s := range l.state.text {
+		n, stands := l.state.find(id)
+		if n == nil {
+			l.state.gone[id] = slices.Clip(l.state.gone[id])
+		}
+		if n == nil || stands && n.Text() != s.textOf(id) {
+			delete(l.state.text, id)
+		}
+	}
+	for id, s := range l.state.kids {
+		if n, _ := l.state.find(id); n == nil || !slices.Equal(s.kids(id), nodeIDs(n.Children())) {
+			delete(l.state.kids, id)
+		}
+	}
+	l.frozen = len(l.ops)
+	l.checkpoints = []mergeCheckpoint{{l.frozen, l.state.clone()}}
 }
 
 // OnRemote registers a broadcast handler (in-process fan-out; see Apply).
@@ -396,33 +508,52 @@ func (l *MergeOpLog) OnRemote(handler func(op Op)) {
 	l.remotes = append(l.remotes, handler)
 }
 
-// History returns applied ops in arrival order.
-func (l *MergeOpLog) History() []Op { return l.history }
-
-// Close is idempotent; it drops pending and remotes.
-func (l *MergeOpLog) Close() {
-	l.pending = nil
-	l.remotes = nil
-}
-
-// Pending returns the count of buffered (causally unready) ops.
-func (l *MergeOpLog) Pending() int { return len(l.pending) }
-
-// Tombstones returns the retired NodeIDs.
-func (l *MergeOpLog) Tombstones() map[string]bool {
-	out := make(map[string]bool, len(l.tombs))
-	for k := range l.tombs {
-		out[k] = true
+// History returns the ops in the document, as they were sent, in arrival order.
+func (l *MergeOpLog) History() []Op {
+	waiting := map[*mergeEntry]bool{}
+	if l.state != nil {
+		for _, e := range l.state.waiting {
+			waiting[e] = true
+		}
+	}
+	entries := slices.DeleteFunc(slices.Clone(l.ops), func(e *mergeEntry) bool { return waiting[e] })
+	slices.SortFunc(entries, func(a, b *mergeEntry) int { return a.at - b.at })
+	out := make([]Op, len(entries))
+	for i, e := range entries {
+		out[i] = e.op
 	}
 	return out
 }
 
-// tombStamps reports when each retired ID was captured, for the retention
-// policy (epoch compaction) and retention-policy tests.
-func (l *MergeOpLog) tombStamps() map[string]mergeTomb {
-	out := make(map[string]mergeTomb, len(l.tombs))
-	for k, v := range l.tombs {
-		out[k] = v
+// Close is idempotent; it drops remotes.
+func (l *MergeOpLog) Close() { l.remotes = nil }
+
+// Pending returns the count of ops that wait for others.
+func (l *MergeOpLog) Pending() int {
+	if l.state == nil {
+		return 0
+	}
+	return len(l.state.waiting)
+}
+
+// Tombstones returns the retired NodeIDs: those whose removal is in force.
+func (l *MergeOpLog) Tombstones() map[string]bool {
+	out := map[string]bool{}
+	for id := range l.tombStamps() {
+		out[id] = true
+	}
+	return out
+}
+
+// tombStamps reports the op that retired each ID.
+func (l *MergeOpLog) tombStamps() map[string]opStamp {
+	out := map[string]opStamp{}
+	if l.state != nil {
+		for id, by := range l.state.gone {
+			if len(by) > 0 {
+				out[id] = by[0]
+			}
+		}
 	}
 	return out
 }
@@ -443,21 +574,4 @@ func opOrder(aHLC uint64, aAuthor string, bHLC uint64, bAuthor string) int {
 		return 1
 	}
 	return 0
-}
-
-// sortOps orders ops by (LTS, Author). Ties are impossible for well-formed
-// replicas (unique authors); Go's sort is deterministic for a given input
-// order otherwise.
-func sortOps(ops []Op) {
-	sort.Slice(ops, func(i, j int) bool {
-		return opOrder(ops[i].LTS(), ops[i].Author(), ops[j].LTS(), ops[j].Author()) < 0
-	})
-}
-
-// sortedHistory returns applied history in total order. Transforms must
-// use this, never arrival order: same set, same shifts, every replica.
-func (l *MergeOpLog) sortedHistory() []Op {
-	out := append([]Op(nil), l.history...)
-	sortOps(out)
-	return out
 }

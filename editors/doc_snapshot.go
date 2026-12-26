@@ -94,7 +94,7 @@ func (e *Editor) AdoptSnapshot(data []byte, resolveEmbed func(kind string, attrs
 	threads := newExtractor(e.Doc, e.heldReview).threads(e.Comments)
 	anchor, focus := e.caretSpot(e.Selection.Anchor), e.caretSpot(e.Selection.Focus)
 	meta := e.metaState()
-	received := l.history
+	received := l.ops
 	e.Doc = doc
 	l.SetDoc(doc)
 	l.epoch, l.vv = s.Epoch, maps.Clone(s.VV)
@@ -104,9 +104,9 @@ func (e *Editor) AdoptSnapshot(data []byte, resolveEmbed func(kind string, attrs
 	for _, at := range l.vv {
 		ObserveLTS(at)
 	}
-	for _, op := range received {
-		if op.LTS() > l.vv[op.Author()] {
-			l.Receive(op)
+	for _, e := range received {
+		if e.op.LTS() > l.vv[e.op.Author()] {
+			l.Receive(e.op)
 		}
 	}
 	e.synced = syncedNodes{}

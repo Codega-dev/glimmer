@@ -673,7 +673,8 @@ func (e *Editor) PostRemote(fn func()) {
 
 // drainRemote runs queued remote work in post order, reporting whether
 // any ran. Called at the top of Update so doc mutation stays on the UI
-// thread.
+// thread. The selection stays with the text it is at, whatever peers write
+// ahead of it.
 func (e *Editor) drainRemote() bool {
 	e.remoteMu.Lock()
 	queue := e.remoteInbox
@@ -683,8 +684,17 @@ func (e *Editor) drainRemote() bool {
 		return false
 	}
 	before := metaWatch{on: true, before: e.metaState()}
+	shared, _ := e.OpLog.(*MergeOpLog)
+	var seen map[string]uint64
+	if shared != nil {
+		seen = shared.snapshotVV()
+	}
+	doc, caret := e.Doc, e.Selection
 	for _, fn := range queue {
 		fn()
+	}
+	if shared != nil && e.OpLog == OpLog(shared) && e.Doc == doc && e.Selection == caret {
+		e.Selection = Range{Anchor: shared.follow(caret.Anchor, seen), Focus: shared.follow(caret.Focus, seen)}
 	}
 	e.publishMetaIfChanged(before)
 	return true
