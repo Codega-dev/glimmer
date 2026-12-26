@@ -11,8 +11,8 @@ import (
 
 // TestOffGridSpacingSnapped pins the off-grid spacing values this plan snapped
 // down to the 4px grid, at SpacingBase 4 (the owner-approved values) and shows
-// each follows SpacingBase 5. The badge lead gap is Space(GapUnitTight), one
-// grid unit (4 at base 4, 5 at base 5).
+// each follows SpacingBase 5. The lead badge gap is a half unit, so it rounds
+// the way Space rounds (2 at base 4, 3 at base 5).
 func TestOffGridSpacingSnapped(t *testing.T) {
 	for _, tc := range []struct {
 		base            int
@@ -22,8 +22,8 @@ func TestOffGridSpacingSnapped(t *testing.T) {
 		badgeTrail      int
 		sliderBubbleGap int
 	}{
-		{base: 4, numberEndGap: 4, chipGap: 4, badgeLead: 4, badgeTrail: 4, sliderBubbleGap: 4},
-		{base: 5, numberEndGap: 5, chipGap: 5, badgeLead: 5, badgeTrail: 5, sliderBubbleGap: 5},
+		{base: 4, numberEndGap: 4, chipGap: 4, badgeLead: 2, badgeTrail: 4, sliderBubbleGap: 4},
+		{base: 5, numberEndGap: 5, chipGap: 5, badgeLead: 3, badgeTrail: 5, sliderBubbleGap: 5},
 	} {
 		t.Run(fmt.Sprintf("base%d", tc.base), func(t *testing.T) {
 			spacingRolesTheme(t, tc.base)
