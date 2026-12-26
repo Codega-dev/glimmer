@@ -54,6 +54,10 @@ func (c *ComboBox) SetFooterContent(w core.Widget) {
 	if c.content != nil {
 		c.content.setFooterContent(w)
 		if c.pop != nil {
+			// The list opened at its rows' width; content that needs more
+			// widens it, and it never narrows while open, so moving the
+			// cursor does not make it jump.
+			c.pop.MinWidth = max(c.pop.MinWidth, c.popupMinWidth())
 			c.pop.Layout(render.Rect{})
 		}
 	}
@@ -77,4 +81,13 @@ func (c *ComboBox) fireFooterAction() {
 	}
 	c.footerAction.Publish(struct{}{})
 	c.collapse()
+}
+
+// popupMinWidth is the narrowest the open list may be: what its rows need,
+// within Menu's floor and cap, and always what the pinned footer content
+// needs. A row past the cap ellipsises and has a tooltip; a control that is
+// cut has neither.
+func (c *ComboBox) popupMinWidth() int {
+	rows := min(max(c.content.naturalWidth(), popupMenuMinWidth()), popupMenuMaxWidth())
+	return max(rows, c.content.footerContentWidth())
 }

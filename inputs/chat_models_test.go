@@ -194,3 +194,33 @@ func TestChatModelPickerEffortLabelFormatting(t *testing.T) {
 		t.Fatal("effort label visible for a model with no levels")
 	}
 }
+
+// The effort buttons are added after the list opens, so the list has to widen
+// for them: at its rows' width every label was cut ("low" read "lov").
+func TestModelPickerListIsWideEnoughForTheEffortButtons(t *testing.T) {
+	for _, efforts := range [][]string{{"low", "medium", "high"}, {"low", "medium", "high", "xhigh"}} {
+		c := NewChat("chat")
+		c.SetModels([]ChatModel{{ID: "a", Label: "A", Efforts: efforts}})
+		c.Layout(render.Rect{W: 640, H: 620})
+		c.ModelPicker().SetExpanded(true)
+		content := c.ModelPicker().FooterContent()
+		if content == nil {
+			t.Fatal("the open list shows no effort buttons")
+		}
+		buttons := content.Children()[0].Children()
+		if len(buttons) != len(efforts) {
+			t.Fatalf("%d effort buttons, want %d", len(buttons), len(efforts))
+		}
+		paper := c.ModelPicker().pop.Bounds()
+		for i, b := range buttons {
+			need := b.Measure(render.Constraints{MaxW: 1 << 30, MaxH: 1 << 30}).W
+			got := b.Bounds()
+			if got.W < need {
+				t.Errorf("%q gets %d px, needs %d", efforts[i], got.W, need)
+			}
+			if got.X < paper.X || got.X+got.W > paper.X+paper.W {
+				t.Errorf("%q at %v leaves the list %v", efforts[i], got, paper)
+			}
+		}
+	}
+}

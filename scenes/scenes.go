@@ -157,12 +157,8 @@ func All() []Scene {
 			c.SetModelChoice("local-think", "high")
 			c.SetPlaceholder("Message…")
 			c.Layout(render.Rect{X: 0, Y: 0, W: 480, H: 620})
-			if cb := c.ModelPicker(); cb != nil {
-				cb.SetBounds(render.Rect{X: 8, Y: 8, W: 220, H: 28})
-				cb.Layout(cb.Bounds())
-				cb.SetExpanded(true)
-			}
-			return c
+			c.ModelPicker().SetExpanded(true)
+			return chatModelPickerOverlay{c}
 		}},
 
 		{Name: "chat-tabs", W: 480, H: 620, Make: func() core.Widget {
@@ -643,6 +639,13 @@ func kanbanFilterMenuScene(w, h int) core.Widget {
 	kb.OpenSavedFilterMenu()
 	return kanbanFilterMenuOverlay{kb}
 }
+
+// chatModelPickerOverlay paints a chat's open model picker on top of it: the
+// harness draws only the scene widget's own overlay, and the picker is a child.
+type chatModelPickerOverlay struct{ *inputs.Chat }
+
+// DrawOverlay paints the open model list.
+func (o chatModelPickerOverlay) DrawOverlay(s canvas.Surface) { o.ModelPicker().DrawOverlay(s) }
 
 // kanbanFilterMenuOverlay paints a board's open saved-filter menu on top of it.
 type kanbanFilterMenuOverlay struct{ *inputs.Kanban }
