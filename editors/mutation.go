@@ -151,6 +151,15 @@ func (e *Editor) InsertText(p Position, text string) {
 	if leaf := FindNode(e.Doc, p.NodeID); !grouped && e.suggesting(p) && leaf != nil && suggestKind(leaf) != suggestIns {
 		e.beginUndoGroup()
 		grouped = true
+		// At the start of a run the suggestion gets a run of its own ahead of it, instead
+		// of being cut off its front: what somebody else types there at the same moment is
+		// not part of it then.
+		if parent, at := FindParent(e.Doc, p.NodeID); p.Offset <= 0 && isTextRun(leaf) && parent != nil {
+			run := cloneTextRunWithText(leaf, "")
+			if e.applyOp(&OpInsertNode{ParentID: parent.NodeID(), Index: at, Inserted: run, AuthorID: e.Author, Stamp: nextLamportTS()}) == nil {
+				p = Position{NodeID: run.NodeID()}
+			}
+		}
 	}
 	op := &OpInsertText{
 		NodeID:   p.NodeID,

@@ -737,3 +737,44 @@ func TestAdoptSnapshotKeepsBothRewordings(t *testing.T) {
 		t.Fatalf("%q", got)
 	}
 }
+
+// Two write at one place at the same moment, one of them suggesting. What the other
+// writes is not part of the suggestion, or declining that would take it away.
+func TestSuggestingBesideTypingAtOnePlace(t *testing.T) {
+	for name, place := range map[string]struct {
+		leaf func(e *Editor) Node
+		end  bool
+	}{
+		"paragraph start": {func(e *Editor) Node { return LeavesInOrder(e.Doc)[0] }, false},
+		"middle":          {func(e *Editor) Node { return LeavesInOrder(e.Doc)[0] }, true},
+		"paragraph end":   {func(e *Editor) Node { return LeavesInOrder(e.Doc)[1] }, true},
+		"empty paragraph": {func(e *Editor) Node { return LeavesInOrder(e.Doc)[2] }, false},
+	} {
+		for _, first := range []bool{true, false} {
+			r := newTwoReplicas(t, "hello world")
+			last := LeavesInOrder(r.a.Doc)[1]
+			r.a.SplitNode(Position{NodeID: last.NodeID(), Offset: last.RuneCount()})
+			r.b.Suggesting = true
+			write := func(e *Editor, text string) {
+				l := place.leaf(e)
+				p := Position{NodeID: l.NodeID()}
+				if place.end {
+					p.Offset = l.RuneCount()
+				}
+				e.InsertText(p, text)
+			}
+			r.hold = true
+			if first {
+				write(r.b, "maybe")
+			}
+			write(r.a, "mine")
+			if !first {
+				write(r.b, "maybe")
+			}
+			r.deliver()
+			if a, b := marked(r.a.Doc), marked(r.b.Doc); a != b || !strings.Contains(a, "{+maybe+}") || !strings.Contains(a, "mine") {
+				t.Errorf("%s: %q and %q", name, a, b)
+			}
+		}
+	}
+}
