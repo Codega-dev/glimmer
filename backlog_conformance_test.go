@@ -49,7 +49,7 @@ var backlogs = []backlogEntry{
 	{Name: "typeBacklog", Size: func() int { return len(typeBacklog) }, Ceiling: 0},
 	{Name: "glyphBacklog", Size: func() int { return len(glyphBacklog) }, Ceiling: 1},
 	{Name: "iconBacklog", Size: func() int { return len(iconBacklog) }, Ceiling: 0},
-	{Name: "namedSpacingBacklog", Size: func() int { return len(namedSpacingBacklog) }, Ceiling: 14},
+	{Name: "namedSpacingBacklog", Size: func() int { return len(namedSpacingBacklog) }, Ceiling: 13},
 	{Name: "packageInvariantBacklog", Size: func() int { return len(packageInvariantBacklog) }, Ceiling: 11},
 	{Name: "catalogSaveAccessBacklog", Size: func() int { return len(catalogSaveAccessBacklog) }, Ceiling: 22},
 }
