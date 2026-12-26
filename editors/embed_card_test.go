@@ -5,8 +5,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/ricochet2200/glimmer/canvas"
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/render"
+	"github.com/ricochet2200/glimmer/theme"
 )
 
 const tideFrame = `<iframe title="Tide &amp; wind table" width="600" height="371" src="https://sheets.example.com/tides/pubhtml?gid=1"></iframe>`
@@ -207,6 +209,42 @@ func TestCardIsWorkedOutOnce(t *testing.T) {
 		p.frame()
 		if got := stack().layout(); got == laid || got.size.W >= laid.size.W {
 			t.Errorf("%.40s…: the card is %v in a window of 200, %v in one of 500", src, got.size, laid.size)
+		}
+	}
+}
+
+// TestCardShapeComesFromTheTheme — **invariant:** a card and its focus ring are
+// Soft whatever the global shape, unless EditorStyles.CardShape says otherwise.
+func TestCardShapeComesFromTheTheme(t *testing.T) {
+	shapeTheme(t, render.Sharp)
+	for _, tc := range []struct {
+		name  string
+		role  render.ShapeRole
+		round bool
+	}{
+		{"unset", render.ShapeInherit, true},
+		{"sharp", render.Sharp, false},
+		{"pill", render.Pill, true},
+	} {
+		theme.Active().Editor.CardShape = tc.role
+		theme.Active().Tokens.OutlineVariant = theme.Active().Tokens.Primary // the card's edge
+		c := cardFor("Tides", "https://a.example.com/", pageIcon)
+		card := newShapeSurface()
+		b := c.layout(300, false)
+		c.paint(card, render.Point{}, b)
+
+		ring := newShapeSurface()
+		w := &cardWidget{BaseWidget: core.NewBaseWidget("card"), focused: true}
+		w.SetBounds(render.Rect{W: b.size.W, H: b.size.H})
+		w.Draw(ring)
+
+		for what, s := range map[string]*canvas.CPUSurface{"card": card, "ring": ring} {
+			// A square corner paints the two pixels beside it; a rounded one neither.
+			img := s.Image()
+			bare := img.RGBAAt(1, 0) == shapeBackdrop && img.RGBAAt(0, 1) == shapeBackdrop
+			if bare != tc.round {
+				t.Errorf("%s: the %s has a rounded corner = %v, want %v", tc.name, what, bare, tc.round)
+			}
 		}
 	}
 }

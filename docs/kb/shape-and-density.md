@@ -31,6 +31,10 @@ Scrollbar thumbs follow the theme's global role too, through
 `theme.ScrollbarThumbRadius(w, h)` (`ShapeRadius(render.ShapeInherit, w, h)`):
 a 4–8 px thumb is fully round under Soft and Pill, and square under Sharp.
 
+The editor's embed card (what stands in for a page or a picture the editor
+cannot draw) and its focus ring take their role from the theme,
+`EditorStyles.CardShape`. Unset, it is Soft, whatever the global role says.
+
 When a widget uses a shape role, the resolved radius **overrides** the
 `BorderRadius` it would otherwise take from its style-table entry — the role is the
 source of truth for migrated widgets. Widgets that haven't moved to the role system

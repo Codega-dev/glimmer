@@ -896,6 +896,11 @@ type EditorStyles struct {
 	// redesign look).
 	BlockquoteBar color.RGBA
 
+	// CardShape is the shape role of the card that stands in for an embed the
+	// editor cannot draw, and of that card's keyboard focus ring. The zero
+	// value (render.ShapeInherit) is render.Soft, not Tokens.Shape.
+	CardShape render.ShapeRole
+
 	DiagError   color.RGBA
 	DiagWarning color.RGBA
 	DiagInfo    color.RGBA

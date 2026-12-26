@@ -58,6 +58,15 @@ func (c embedCard) called(title string) embedCard {
 	return c
 }
 
+// cardShape is the shape role of a card and its focus ring:
+// EditorStyles.CardShape, Soft when the theme names none.
+func cardShape() render.ShapeRole {
+	if r := theme.Active().Editor.CardShape; r != render.ShapeInherit {
+		return r
+	}
+	return render.Soft
+}
+
 // scaledSpace is Tokens.Space at the scale the document's text is drawn at.
 func scaledSpace(mult float64) int {
 	return int(math.Round(float64(theme.Active().Tokens.Space(mult)) * render.UIScale()))
@@ -131,7 +140,7 @@ func (c embedCard) layout(maxW int, inline bool) cardBox {
 func (c embedCard) paint(layer canvas.Surface, at render.Point, b cardBox) {
 	tok := theme.Active().Tokens
 	box := render.Rect{X: at.X, Y: at.Y, W: b.size.W, H: b.size.H}
-	render.DrawRoundedOutline(layer, box, theme.ShapeRadius(render.Soft, box.W, box.H), max(1, int(math.Round(render.UIScale()))), tok.OutlineVariant)
+	render.DrawRoundedOutline(layer, box, theme.ShapeRadius(cardShape(), box.W, box.H), max(1, int(math.Round(render.UIScale()))), tok.OutlineVariant)
 	ink := tok.OnSurface
 	if c.href != "" {
 		ink = themedLinkText()
@@ -315,7 +324,7 @@ func (w *cardWidget) Draw(s canvas.Surface) {
 		return
 	}
 	b := w.Bounds()
-	render.DrawRoundedOutline(s, b, theme.ShapeRadius(render.Soft, b.W, b.H), scaledSpace(0.5), theme.Active().Tokens.Primary)
+	render.DrawRoundedOutline(s, b, theme.ShapeRadius(cardShape(), b.W, b.H), scaledSpace(0.5), theme.Active().Tokens.Primary)
 }
 
 var (
