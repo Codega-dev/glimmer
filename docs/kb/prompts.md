@@ -29,7 +29,7 @@ user accepts. It sizes itself to the running app from `anchor`'s root bounds
   `"prompt-confirm-actions"` (from `inputs.NewDialogActionsGroup`), so a test or
   a page can find the prompt by id with `core.FindByID`.
 
-The footer is a DialogActions ButtonGroup: Cancel in the Outlined variant and
+The footer is a DialogActions ButtonGroup: Cancel in the Text variant and
 the confirm action Filled, so the emphasis convention lives in the dialog
 action group, not in per-button calls at each call site. The dialog is modal and self-dismissing
 (it tears down on either choice), so callers do not manage its lifecycle.

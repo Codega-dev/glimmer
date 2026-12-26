@@ -35,8 +35,8 @@ func TestDialogActionsGroup_Shape(t *testing.T) {
 	if bg.Vertical {
 		t.Fatalf("DialogActions should be horizontal")
 	}
-	if got := bg.Button(0).Variant; got != theme.ButtonOutlined {
-		t.Errorf("cancel Variant: got %v, want ButtonOutlined", got)
+	if got := bg.Button(0).Variant; got != theme.ButtonText {
+		t.Errorf("cancel Variant: got %v, want ButtonText", got)
 	}
 	if got := bg.Button(2).Variant; got != theme.ButtonFilled {
 		t.Errorf("confirm Variant: got %v, want ButtonFilled", got)
@@ -180,6 +180,9 @@ func TestStackedActionsGroup_Vertical(t *testing.T) {
 	if bg.Len() != 3 || !bg.IsSpacer(1) {
 		t.Fatalf("Len=%d IsSpacer(1)=%v, want 3/true", bg.Len(), bg.IsSpacer(1))
 	}
+	if got := bg.Button(0).Variant; got != theme.ButtonText {
+		t.Errorf("cancel Variant: got %v, want ButtonText", got)
+	}
 	if got := bg.Button(2).Variant; got != theme.ButtonFilled {
 		t.Errorf("confirm Variant: got %v, want ButtonFilled", got)
 	}
@@ -240,7 +243,7 @@ func TestButtonGroup_ActionBarCatalogVariants(t *testing.T) {
 	}
 }
 
-// TestSaveCancelGroup_FixedLabels pins the save footer: Cancel (Outlined),
+// TestSaveCancelGroup_FixedLabels pins the save footer: Cancel (Text),
 // a spacer, then Save (Filled) — labels fixed, the same order and weights
 // as DialogActions, and both entries are actions that fire their callbacks.
 func TestSaveCancelGroup_FixedLabels(t *testing.T) {
@@ -258,8 +261,8 @@ func TestSaveCancelGroup_FixedLabels(t *testing.T) {
 	if cancel.Label.Text != "Cancel" || save.Label.Text != "Save" {
 		t.Errorf("labels = %q / %q, want Cancel / Save", cancel.Label.Text, save.Label.Text)
 	}
-	if cancel.Variant != theme.ButtonOutlined || save.Variant != theme.ButtonFilled {
-		t.Errorf("variants = %v / %v, want Outlined / Filled", cancel.Variant, save.Variant)
+	if cancel.Variant != theme.ButtonText || save.Variant != theme.ButtonFilled {
+		t.Errorf("variants = %v / %v, want Text / Filled", cancel.Variant, save.Variant)
 	}
 	cancel.TriggerClick()
 	save.TriggerClick()

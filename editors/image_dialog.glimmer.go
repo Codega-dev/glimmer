@@ -38,7 +38,7 @@ func (imageDialog *ImageDialog) Build() {
 	_spacer := inputs.NewSpacer(imageDialog.ID() + ".spacer")
 	_actions.AddChild(_spacer)
 	_cancel := inputs.NewButton(imageDialog.ID()+".cancel", "Cancel")
-	catalog.ApplyVariant(_cancel, "Button", "Outlined")
+	catalog.ApplyVariant(_cancel, "Button", "Text")
 	_actions.AddChild(_cancel)
 	_apply := inputs.NewButton(imageDialog.ID()+".apply", "Apply")
 	catalog.ApplyVariant(_apply, "Button", "Filled")

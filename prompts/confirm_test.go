@@ -50,8 +50,8 @@ func TestConfirmDialog_FooterIsDialogActionsGroup(t *testing.T) {
 	}
 	// Preset emphasis, matching the old hand-rolled footer: Text dismissive
 	// action, Filled confirming action.
-	if got := cancel.Variant; got != theme.ButtonOutlined {
-		t.Errorf("cancel Variant: got %v, want ButtonOutlined", got)
+	if got := cancel.Variant; got != theme.ButtonText {
+		t.Errorf("cancel Variant: got %v, want ButtonText", got)
 	}
 	if got := confirm.Variant; got != theme.ButtonFilled {
 		t.Errorf("confirm Variant: got %v, want ButtonFilled", got)

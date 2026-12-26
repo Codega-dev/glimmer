@@ -1,6 +1,6 @@
 # ButtonGroup — DialogActions
 
-Save/cancel footer: gapped actions (MUI DialogActions). Add Cancel (Outlined) + spacer + confirm (Filled) as action buttons, or build it in code with NewDialogActionsGroup.
+Save/cancel footer: gapped actions (MUI DialogActions). Add Cancel (Text) + spacer + confirm (Filled) as action buttons, or build it in code with NewDialogActionsGroup.
 
 Widget overview: [index.md](index.md).
 
@@ -12,7 +12,7 @@ Widget overview: [index.md](index.md).
 
 **Config:** DialogActions variant defaults (Variant=3, Gap=8, Vertical=false, Look=Actions).
 
-**Expect:** Save/cancel footer: gapped actions (MUI DialogActions). Add Cancel (Outlined) + spacer + confirm (Filled) as action buttons, or build it in code with NewDialogActionsGroup.
+**Expect:** Save/cancel footer: gapped actions (MUI DialogActions). Add Cancel (Text) + spacer + confirm (Filled) as action buttons, or build it in code with NewDialogActionsGroup.
 
 ## enabled-false
 

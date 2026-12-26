@@ -208,14 +208,14 @@ func registerButtonGroupVariants() {
 	catalog.RegisterBuiltinVariant(catalog.Variant{
 		Base:            "ButtonGroup",
 		Name:            "DialogActions",
-		Summary:         "Save/cancel footer: gapped actions (MUI DialogActions). Add Cancel (Outlined) + spacer + confirm (Filled) as action buttons, or build it in code with NewDialogActionsGroup.",
+		Summary:         "Save/cancel footer: gapped actions (MUI DialogActions). Add Cancel (Text) + spacer + confirm (Filled) as action buttons, or build it in code with NewDialogActionsGroup.",
 		FieldOverrides:  []catalog.FieldOverride{{Field: "Variant", Value: theme.ButtonText}, {Field: "Gap", Value: dialogActionsGap()}, {Field: "Vertical", Value: false}, {Field: "Look", Value: ButtonGroupActions}},
 		InspectorFields: []string{"Gap", "Size", "Enabled"},
 	})
 	catalog.RegisterBuiltinVariant(catalog.Variant{
 		Base:    "ButtonGroup",
 		Name:    "StackedActions",
-		Summary: "Vertical save/cancel footer for narrow dialogs (M3 stacked actions). Add Cancel (Outlined) + spacer + confirm (Filled) as action buttons, or build it in code with NewStackedActionsGroup.",
+		Summary: "Vertical save/cancel footer for narrow dialogs (M3 stacked actions). Add Cancel (Text) + spacer + confirm (Filled) as action buttons, or build it in code with NewStackedActionsGroup.",
 		FieldOverrides: []catalog.FieldOverride{
 			{Field: "Variant", Value: theme.ButtonText},
 			{Field: "Gap", Value: dialogActionsGap()},
