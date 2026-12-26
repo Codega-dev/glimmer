@@ -24,9 +24,8 @@ their meaning; Soft and Label were appended):
 | `ChipOutlined` | a transparent body under a 1dp ring; ring and label in the role's `On*Container` | **filters** and selected values: a quiet, clickable choice. |
 | `ChipFilled` (default) | the role's saturated fill under its on-colour (`OnError`, `OnPrimary`, …) | **emphasis**: the one chip in a region that must stand out. |
 
-Size `ChipSizeMedium` (32dp) / `ChipSizeSmall` (24dp). Filled, Soft and
-Label are pills (radius = height/2); Outlined uses the button corner shape
-(the theme's Shape token, Soft = 8px).
+Size `ChipSizeMedium` (32dp) / `ChipSizeSmall` (24dp). Every variant is a
+pill (radius = height/2), including Outlined.
 
 **Color** (`WidgetColor`, default `WidgetColorDefault`): Primary, Success,
 Warning, Error, Info, or the neutral Default.
