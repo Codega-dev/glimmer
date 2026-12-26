@@ -163,11 +163,11 @@ func stage(id string, items []menus.MenuItem, complete bool, text, query string,
 func All() []Shot {
 	return []Shot{
 		{
-			Name: "menu-complete-mention", W: 300, H: 200,
+			Name: "menu-complete-mention", W: 300, H: 240,
 			Desc:   "Complete-mode Menu with Initials+Detail rows, trigger @: three matches for \"a\" over a text field reading \"@a\". The top match carries the Complete highlight.",
 			Expect: "The Completion board's Mention / open-matches cell: a popup above the field with three two-line rows, each a leading purple initials Avatar (AC, AM, AR), the name on the first line and a quiet muted email beneath. The first row is highlighted.",
 			Make: func() core.Widget {
-				return stage("menu_mention", mentionItems(), true, "@a", "a", 0, 300, 200)
+				return stage("menu_mention", mentionItems(), true, "@a", "a", 0, 300, 240)
 			},
 		},
 		{
@@ -179,11 +179,11 @@ func All() []Shot {
 			},
 		},
 		{
-			Name: "menu-complete-mention-highlight", W: 300, H: 200,
+			Name: "menu-complete-mention-highlight", W: 300, H: 240,
 			Desc:   "Complete-mode Menu with Initials+Detail rows after one Down key: the highlight has moved to the second row.",
 			Expect: "The Mention / keyboard-highlighted cell: the same three rows with the second (Amy Marsh, AM) carrying the tinted highlight band; the first and third are plain.",
 			Make: func() core.Widget {
-				return stage("menu_mention_hl", mentionItems(), true, "@a", "a", 1, 300, 200)
+				return stage("menu_mention_hl", mentionItems(), true, "@a", "a", 1, 300, 240)
 			},
 		},
 		{
