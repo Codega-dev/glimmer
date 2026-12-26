@@ -178,8 +178,7 @@ func (e *Editor) scrollByWheelDelta(dy float64) {
 	if step <= 0 {
 		step = 32
 	}
-	e.offsetY -= int(dy * float64(step))
-	e.clampScrollOffset()
+	e.offsetY, _ = e.wheel.Scroll(e.offsetY, e.maxScrollOffset(), -dy*float64(step))
 	e.dismissHover()
 	e.Repaint()
 }

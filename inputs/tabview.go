@@ -263,6 +263,7 @@ type TabView struct {
 	// the strip shift it when the headers overflow; clamped to
 	// [0, max(0, naturalW - stripW)].
 	scrollX int
+	wheel   core.WheelSteps // the part of a pixel the wheel has asked for so far
 	// scrollY is the vertical pixel offset of the rail (including the
 	// Stepper rail). Wheel events over the rail shift it when the headers
 	// overflow; clamped to [0, max(0, naturalH - availH)].
@@ -393,7 +394,7 @@ func NewTabView(id string) *TabView {
 			if delta == 0 {
 				delta = -ev.DY
 			}
-			tv.scrollY += int(delta * float64(tv.scrollStep()))
+			tv.scrollY += tv.wheel.Take(delta * float64(tv.scrollStep()))
 			tv.Layout(tv.Bounds())
 			tv.Repaint()
 			ev.Handled = true
@@ -413,7 +414,7 @@ func NewTabView(id string) *TabView {
 		if delta == 0 {
 			delta = -ev.DY
 		}
-		tv.scrollX += int(delta * float64(tv.scrollStep()))
+		tv.scrollX += tv.wheel.Take(delta * float64(tv.scrollStep()))
 		tv.Layout(tv.Bounds())
 		tv.Repaint()
 		ev.Handled = true

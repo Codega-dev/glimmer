@@ -35,7 +35,7 @@ func newComboDropdown(id string) *comboDropdown {
 	// against the list viewport (body minus the pinned footer), not the
 	// whole body as the base dropdownList assumes.
 	d.list.OnWheel = func(ev *core.WheelEvent) {
-		d.scrollBy(-int(ev.DY) * d.rowHeight())
+		d.scrollBy(d.wheel.Take(-ev.DY * float64(d.rowHeight())))
 		ev.Handled = true
 	}
 	return d

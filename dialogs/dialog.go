@@ -345,8 +345,9 @@ type Dialog struct {
 	prevFocusTop core.Widget
 	bgClicker    *DialogBackdrop
 	dismissed    core.Publisher[struct{}]
-	scrollY      int // current scroll offset in px
-	contentH     int // last measured natural content height
+	scrollY      int             // current scroll offset in px
+	wheel        core.WheelSteps // the part of a pixel the wheel has asked for so far
+	contentH     int             // last measured natural content height
 	bodyRect     render.Rect
 
 	// screenW/screenH are the screen size Show was given. Kept so the frame can
@@ -511,7 +512,7 @@ func NewDialog(id string) *Dialog {
 		if !d.open || !d.Scrollable || d.contentH <= d.bodyRect.H {
 			return
 		}
-		d.scrollBodyBy(int(ev.DY * float64(dlgWheelStep())))
+		d.scrollBodyBy(d.wheel.Take(ev.DY * float64(dlgWheelStep())))
 		ev.Handled = true
 	}
 	return d

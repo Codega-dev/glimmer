@@ -199,6 +199,7 @@ type Editor struct {
 	// values reveal lines further down. Mouse wheel and scrollbar drag
 	// adjust it; caret-driven mutations may auto-scroll via revealCaret.
 	offsetY int
+	wheel   core.WheelSteps // the part of a pixel the wheel has asked for so far
 
 	// pendingAnchor is a fragment ScrollToAnchor matched while the layout
 	// cache was empty — a call between Reload/SetSource and the next Layout.

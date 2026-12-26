@@ -17,7 +17,12 @@ Input arrives as typed event structs in `core`. The main ones:
   pixel. Reach for `Pos` almost always.
 - **`MouseMoveEvent`** — a cursor movement, with a `Delta` and a bitmask of which
   buttons were down.
-- **`WheelEvent`** — a scroll-wheel tick, with `DX`/`DY`.
+- **`WheelEvent`** — scroll-wheel movement, with `DX`/`DY` in wheel notches. A
+  scrolling widget moves `ScrollStepUnits` for one notch. A browser reports the
+  distance to scroll instead, so `mainwindow` hands on the notches that scroll as
+  far: 12 CSS pixels asked for are 12 moved. A trackpad's events are small parts
+  of a notch; a widget that moves in whole pixels, lines or rows adds them up
+  with `core.WheelSteps`.
 - **`KeyEvent`** — a key press or release, with the `Key`, optional `Rune`,
   `Modifiers`, and a `Repeat` flag.
 - **`FocusEvent`** — fires when a widget gains or loses keyboard focus.

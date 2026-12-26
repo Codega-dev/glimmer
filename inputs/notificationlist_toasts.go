@@ -59,6 +59,7 @@ type toastState struct {
 	footer   *toastFooter
 	pushed   bool
 	scrollY  int
+	wheel    core.WheelSteps // the part of a pixel the wheel has asked for so far
 	moveTop  bool
 	// lastScreen is the last overlay surface bounds, used by HitTestOverlay
 	// when the floating list has no laid-out root parent (standalone draws).
@@ -704,9 +705,8 @@ func (n *NotificationList) scrollToasts(ev *core.WheelEvent) {
 		return
 	}
 	step := theme.Active().Tokens.Space(theme.ScrollStepUnits)
-	delta := int(-ev.DY * float64(step))
-	next := render.ClampInt(n.toasts.scrollY+delta, 0, geo.maxScroll)
-	if next != n.toasts.scrollY {
+	next, used := n.toasts.wheel.Scroll(n.toasts.scrollY, geo.maxScroll, -ev.DY*float64(step))
+	if used {
 		n.toasts.scrollY = next
 		n.Repaint()
 		ev.Handled = true

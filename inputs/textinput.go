@@ -210,6 +210,7 @@ type TextInput struct {
 	// scrollAcc is the sub-line pixel accumulator behind ScrollBy: dy
 	// pixels that have not yet formed a whole multiline row.
 	scrollAcc int
+	wheel     core.WheelSteps // the part of a line the wheel has asked for so far
 
 	// Local undo machinery — see textinput_ops.go for opSetText.
 	// localHistory tracks per-keystroke edits scoped to this widget.
@@ -828,7 +829,7 @@ func NewTextInput(id string) *TextInput {
 		}
 		// One notch = one line. Negative dy scrolls up (reveals earlier
 		// lines); positive scrolls down. Clamps to [0, lineCount-MaxRows].
-		w.scrollLine -= int(ev.DY)
+		w.scrollLine += w.wheel.Take(-ev.DY)
 		w.clampScrollLine()
 		w.Repaint()
 	}
