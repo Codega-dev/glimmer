@@ -554,10 +554,19 @@ func (s *strip) mark(g gap, home string, by opStamp) int {
 }
 
 // same returns the pieces from i on that by has taken out, if they are just what p
-// holds.
+// holds, and all there is of that: who types the first letter of a word they have
+// deleted does not undo that.
 func (s *strip) same(i int, by opStamp, p piece, v opView) []int {
 	var run []int
 	rest, seen := p.text, p.where(v)
+	part := func(q *piece) bool {
+		return p.node == "" && q.size() > 0 && q.home == p.home && q.cutBy(by) && v(q.made)
+	}
+	for j := range i {
+		if part(&s.pieces[j]) {
+			return nil
+		}
+	}
 	for ; i < len(s.pieces); i++ {
 		q := &s.pieces[i]
 		if !q.cutBy(by) {
@@ -587,6 +596,11 @@ func (s *strip) same(i int, by opStamp, p piece, v opView) []int {
 			return nil
 		}
 		if rest = rest[len(q.text):]; len(rest) == 0 {
+			for j := i + 1; j < len(s.pieces); j++ {
+				if part(&s.pieces[j]) {
+					return nil
+				}
+			}
 			return run
 		}
 	}

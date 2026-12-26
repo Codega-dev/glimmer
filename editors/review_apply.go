@@ -67,6 +67,9 @@ func applySuggestions(doc Node, sugs []ReviewSuggestion) (held []ReviewSuggestio
 	ap := &applier{t: readReviewText(doc)}
 	pending := map[string]bool{}
 	for _, l := range LeavesInOrder(doc) {
+		if isTextRun(l) && l.Text() == "" {
+			continue // what is left where one was typed and has gone
+		}
 		for _, m := range suggestMarks(l) {
 			pending[m.ID] = true
 		}

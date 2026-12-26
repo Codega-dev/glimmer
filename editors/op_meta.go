@@ -74,8 +74,8 @@ type OpSetMeta struct {
 	Stamp     uint64
 	// BaseVec is the version vector (see Op).
 	BaseVec map[string]uint64
-	// EpochVal is the document epoch (see Op).
-	EpochVal uint64
+	// OriginVal names the document the op is for (see Op).
+	OriginVal uint64
 
 	// run marks an inverse that restores a plain value (not a removal), so
 	// EditorHistory may fold a typing run of one key into one undo step.
@@ -87,8 +87,8 @@ func (o *OpSetMeta) Author() string              { return o.AuthorID }
 func (o *OpSetMeta) LTS() uint64                 { return o.Stamp }
 func (o *OpSetMeta) Base() map[string]uint64     { return o.BaseVec }
 func (o *OpSetMeta) SetBase(b map[string]uint64) { o.BaseVec = b }
-func (o *OpSetMeta) Epoch() uint64               { return o.EpochVal }
-func (o *OpSetMeta) SetEpoch(e uint64)           { o.EpochVal = e }
+func (o *OpSetMeta) Origin() uint64              { return o.OriginVal }
+func (o *OpSetMeta) SetOrigin(id uint64)         { o.OriginVal = id }
 
 func (o *OpSetMeta) Apply(doc Node) error {
 	d, err := metaDocNode(doc, o.NodeID)
@@ -167,8 +167,8 @@ type OpSetMetaBlock struct {
 	Stamp    uint64
 	// BaseVec is the version vector (see Op).
 	BaseVec map[string]uint64
-	// EpochVal is the document epoch (see Op).
-	EpochVal uint64
+	// OriginVal names the document the op is for (see Op).
+	OriginVal uint64
 
 	// typing marks an edit typed into a YAML view and run marks the inverse
 	// of one, so EditorHistory may fold a typing run into one undo step.
@@ -181,8 +181,8 @@ func (o *OpSetMetaBlock) Author() string              { return o.AuthorID }
 func (o *OpSetMetaBlock) LTS() uint64                 { return o.Stamp }
 func (o *OpSetMetaBlock) Base() map[string]uint64     { return o.BaseVec }
 func (o *OpSetMetaBlock) SetBase(b map[string]uint64) { o.BaseVec = b }
-func (o *OpSetMetaBlock) Epoch() uint64               { return o.EpochVal }
-func (o *OpSetMetaBlock) SetEpoch(e uint64)           { o.EpochVal = e }
+func (o *OpSetMetaBlock) Origin() uint64              { return o.OriginVal }
+func (o *OpSetMetaBlock) SetOrigin(id uint64)         { o.OriginVal = id }
 
 func (o *OpSetMetaBlock) Apply(doc Node) error {
 	d, err := metaDocNode(doc, o.NodeID)
@@ -263,32 +263,4 @@ func coalesceMetaRun(prev, next Op) Op {
 	merged := *a
 	merged.Stamp = b.Stamp
 	return &merged
-}
-
-// metaLoses reports whether self, a metadata op, is overridden by an op in
-// hist that outranks it by (LTS, Author) and that its sender had not seen:
-// a block op beats everything, and a key op beats the same key only.
-func metaLoses(self Op, hist []*mergeEntry) bool {
-	if !isMetaOp(self) {
-		return false
-	}
-	saw := viewOf(self)
-	key, isKey := "", false
-	if k, ok := self.(*OpSetMeta); ok {
-		key, isKey = k.Key, true
-	}
-	for _, e := range hist {
-		if by := stampOf(e.op); saw(by) || by.before(stampOf(self)) {
-			continue
-		}
-		switch t := e.op.(type) {
-		case *OpSetMetaBlock:
-			return true
-		case *OpSetMeta:
-			if isKey && t.Key == key {
-				return true
-			}
-		}
-	}
-	return false
 }

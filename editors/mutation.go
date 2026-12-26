@@ -1,5 +1,10 @@
 package editors
 
+import (
+	"maps"
+	"slices"
+)
+
 // applyOp is the central plumbing every mutation primitive funnels through.
 // It captures the inverse, applies, records on history, and triggers the
 // editor's invalidation paths (layout cache + validation debounce).
@@ -288,25 +293,24 @@ func (e *Editor) insertTextWithMarks(p Position, text string, marks map[string]b
 		suggest = markAttrs([]suggestMark{{Kind: suggestIns, ID: id, By: e.Author, At: now, Updated: now}})
 	}
 	// Empty leaf — no splitting needed; stamp attrs in place and reuse
-	// the normal insert path so coalescing and undo stay simple.
+	// the normal insert path. One step to undo: a step per attribute would
+	// leave half a suggestion behind.
 	if leaf.Text() == "" {
+		e.beginUndoGroup()
+		defer e.endUndoGroup()
+		attrs := map[string]any{}
 		for k, v := range marks {
-			_ = e.applyOp(&OpSetAttr{
-				NodeID:   leaf.NodeID(),
-				Key:      k,
-				Value:    v,
-				AuthorID: e.Author,
-				Stamp:    nextLamportTS(),
-			})
+			attrs[k] = v
 		}
-		for k, v := range suggest {
-			if v == nil && leaf.Attr(k) == nil {
+		maps.Copy(attrs, suggest)
+		for _, k := range slices.Sorted(maps.Keys(attrs)) {
+			if attrs[k] == nil && leaf.Attr(k) == nil {
 				continue
 			}
 			_ = e.applyOp(&OpSetAttr{
 				NodeID:   leaf.NodeID(),
 				Key:      k,
-				Value:    v,
+				Value:    attrs[k],
 				AuthorID: e.Author,
 				Stamp:    nextLamportTS(),
 			})
@@ -1286,11 +1290,13 @@ func (e *Editor) endUndoGroup() {
 // not applied at all: half of it would leave the text twice, or not at all.
 func (e *Editor) applyOpGroup(group undoGroup) (produced undoGroup, lastApplied Op) {
 	l, shared := e.OpLog.(*MergeOpLog)
-	if shared && l.losesWork(group) {
+	// With no change by others since, the document is what the inverses were written for.
+	beside := shared && !l.allUpToDate(group)
+	if beside && l.losesWork(group) {
 		return nil, nil
 	}
 	var back map[string]bool
-	if shared {
+	if beside {
 		back = l.putBack(group)
 	}
 	apply := func(op Op) {
@@ -1319,7 +1325,11 @@ func (e *Editor) applyOpGroup(group undoGroup) (produced undoGroup, lastApplied 
 		ops := e.routed(group[i])
 		rerouted = rerouted || len(ops) != 1 || ops[0] != group[i]
 		for _, op := range ops {
-			if !shared {
+			if !beside {
+				if shared {
+					op = cloneOp(op)
+					op.SetBase(nil) // it is written now
+				}
 				apply(op)
 				continue
 			}
@@ -1337,13 +1347,21 @@ func (e *Editor) applyOpGroup(group undoGroup) (produced undoGroup, lastApplied 
 	return produced, lastApplied
 }
 
+// reportRefused tells the host when nothing came of a step in a shared document.
+func (e *Editor) reportRefused(group, produced undoGroup) {
+	if _, shared := e.OpLog.(*MergeOpLog); shared && len(group) > 0 && len(produced) == 0 {
+		e.undoRefused.Publish(struct{}{})
+	}
+}
+
 // Undo pops the local author's most recent undo group and applies it.
 // The inverses go through OpLog like any other mutation, so collab
 // peers see the undo as regular Ops.
 //
-// Reports whether anything was undone, so the Ctrl+Z binding can decline the
+// Reports whether there was a step, so the Ctrl+Z binding can decline the
 // key on an empty history and let it bubble to the host's own undo (matching
-// requestSave's contract — see the Ctrl+S binding).
+// requestSave's contract — see the Ctrl+S binding). A step that would cost somebody
+// else their work is dropped, and SubscribeUndoRefused says so.
 func (e *Editor) Undo() bool {
 	// AccessRead gates Undo, but SetEditable(false) does not: this is the
 	// only gate Undo has, and it must stay access-only so the setter keeps
@@ -1361,6 +1379,7 @@ func (e *Editor) Undo() bool {
 		e.metaClashes, e.incomingAnchor = nil, nil
 	}
 	redoGroup, last := e.applyOpGroup(group)
+	e.reportRefused(group, redoGroup)
 	e.History.PushRedo(e.Author, redoGroup)
 	e.refreshAfterMutation()
 	e.publishMetaIfChanged(before)
@@ -1370,8 +1389,8 @@ func (e *Editor) Undo() bool {
 	return true
 }
 
-// Redo replays the most recently undone group. Reports whether anything was
-// redone; see Undo.
+// Redo replays the most recently undone group. Reports whether there was one; see
+// Undo.
 func (e *Editor) Redo() bool {
 	// Access-only, like Undo: SetEditable(false) does not gate Redo.
 	if e.accessLocked() {
@@ -1383,6 +1402,7 @@ func (e *Editor) Redo() bool {
 	}
 	before := e.watchMetaFor(group)
 	undoGroup, last := e.applyOpGroup(group)
+	e.reportRefused(group, undoGroup)
 	e.History.PushUndoPreserveRedo(e.Author, undoGroup)
 	e.refreshAfterMutation()
 	e.publishMetaIfChanged(before)

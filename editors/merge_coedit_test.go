@@ -25,6 +25,7 @@ type coPeer struct {
 	at    int        // how much of the relay's order has arrived
 	from  [][][]byte // without a relay: what each other peer has sent, unread
 	words int
+	word  string // what the words typed here begin with
 }
 
 // coSim is a document several people edit at once, with a transport that takes
@@ -55,6 +56,7 @@ func newCoSim(seed uint64, n int, src string, mesh bool) *coSim {
 		p.ed = NewEditor("co", MarkdownFlavor{})
 		p.ed.Doc = base.Clone()
 		p.ed.Author = string(rune('a' + i))
+		p.word = strings.ToUpper(p.ed.Author)
 		p.log = NewMergeOpLog(p.ed.Doc)
 		p.ed.OpLog = p.log
 		p.log.OnRemote(func(op Op) {
@@ -218,8 +220,15 @@ func coText(doc Node) string {
 func (s *coSim) agree() {
 	for i, p := range s.peers {
 		s.sound(p)
+		if p.log.refused > 0 {
+			s.failf("%s refused %d ops, or could not fold them", p.ed.Author, p.log.refused)
+		}
 		if n := p.log.Pending(); n > 0 {
-			s.failf("%s still waits with %d ops", p.ed.Author, n)
+			s.failf("%s still waits with %d ops, %d of them for others", p.ed.Author, n, len(p.log.held))
+			for _, op := range p.log.held {
+				d, _ := MarshalOp(op)
+				s.trace = append(s.trace, fmt.Sprintf("held: %s, has %v", d, p.log.vv))
+			}
 		}
 		if i == 0 {
 			continue
@@ -311,7 +320,7 @@ func (s *coSim) act(i int, what string, between func()) (word string) {
 				return // others may take an empty paragraph out, and what is new in it
 			}
 			p.words++
-			word = fmt.Sprintf("%s%dz", strings.ToUpper(e.Author), p.words)
+			word = fmt.Sprintf("%s%dz", p.word, p.words)
 			for _, c := range word {
 				e.InsertText(e.Selection.Focus, string(c))
 				if between != nil {
@@ -383,7 +392,7 @@ func (s *coSim) act(i int, what string, between func()) (word string) {
 // GLIMMER_COEDIT_SEEDS says for a long run ("3000", or "912-913" for a part).
 func coSeeds(t *testing.T) iter.Seq[uint64] {
 	first, last := uint64(0), uint64(150)
-	found := []uint64{10679, 11865, 16533, 18257, 21270, 30269, 37073} // by long runs, and mended
+	found := []uint64{10679, 11865, 16533, 18257, 21270, 30269, 37073, 6485, 8677} // by long runs, and mended
 	if testing.Short() {
 		last = 25
 	}
@@ -636,11 +645,28 @@ func TestCoEditAloneIsAsUnshared(t *testing.T) {
 	for seed := range coSeeds(t) {
 		s, alone := newCoSim(seed, 2, coSource, false), newCoSim(seed, 1, coSource, false)
 		alone.peers[0].ed.OpLog = NewLocalOpLog(alone.peers[0].ed.Doc)
-		for range 40 {
-			g := s.rng.IntN(len(coGestures))
-			alone.rng.IntN(len(coGestures))
-			s.act(0, coGestures[g], nil)
-			alone.act(0, coGestures[g], nil)
+		gestures := coGestures
+		if seed%2 == 1 {
+			gestures = []string{"type", "delete", "undo", "undo", "redo"}
+		}
+		for k := range 120 {
+			what := "undo" // everything in the end, and then back
+			if k < 40 {
+				g := s.rng.IntN(len(gestures))
+				alone.rng.IntN(len(gestures))
+				what = gestures[g]
+			} else if k >= 80 {
+				what = "redo"
+			}
+			s.act(0, what, nil)
+			alone.act(0, what, nil)
+			if k%6 == 5 { // a save is nothing to the steps
+				s.peers[0].log.BeginNewEpoch()
+			}
+			if a, b := s.peers[0].ed.History, alone.peers[0].ed.History; len(a.undos["a"]) != len(b.undos["a"]) || len(a.redos["a"]) != len(b.redos["a"]) {
+				s.failf("shared and alone have %d and %d steps to undo, %d and %d to redo", len(a.undos["a"]), len(b.undos["a"]), len(a.redos["a"]), len(b.redos["a"]))
+				break
+			}
 			if a, b := s.peers[0].ed.Source(), alone.peers[0].ed.Source(); a != b {
 				s.failf("shared and alone differ:\n  %q\n  %q", a, b)
 				break

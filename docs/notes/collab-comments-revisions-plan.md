@@ -83,7 +83,10 @@ What locking CRDT sharpens:
   `(hlc, author)` stamp (landed) for the policy to reason over. vv-min
   pruning within an epoch is an explicit non-goal until profiling shows
   session-long growth hurting. Tombstones serve convergence *and* R1
-  orphaning/identity-attach.
+  orphaning/identity-attach. **Superseded (engine version 3):** clearing at a
+  save broke undo and lost what was on its way, so a save clears nothing. The log
+  keeps every op until the document is closed (about 1 KB each); see
+  [Undo beside other people](../kb/undo.md).
 - Same-leaf concurrent inserts order deterministically by
   `(hlc, authorID)` — the single ordering rule, applied identically on all
   replicas, which is what the Phase 4 permutation fuzzer asserts.

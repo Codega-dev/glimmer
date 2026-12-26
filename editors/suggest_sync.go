@@ -8,14 +8,14 @@ import (
 
 // Bringing an open editor in line with a review somebody else has changed.
 //
-// It changes the tree without ops: everyone who has the document open hears of
-// the change from the host, so an op would do it twice. Nodes a change touches
-// get ids worked out from the ids that were there, so two editors holding the
-// same tree still hold the same tree afterwards. What it leaves alone keeps its
-// ids, and with them the caret, the undo steps and the ops of others.
+// In a document of its own (LocalOpLog) it changes the tree without ops. Nodes a
+// change touches get ids worked out from the ids that were there. What it leaves
+// alone keeps its ids, and with them the caret and the undo steps, and what the undo
+// steps say of the rest is put right when they are used (syncedNodes). In a shared one
+// it writes ops (viaOps), and the merge log looks after the undo steps.
 
 // syncedNodes remembers what SyncReview did to nodes that undo steps, made
-// before it, still name.
+// before it, still name. It stays empty in a shared document.
 //
 // **invariant:** the pieces of a cut run, in order, hold the text the run would
 // have now, and nothing a suggestion added.
@@ -39,8 +39,11 @@ type cutRun struct {
 //
 // It is not an edit. Source() is the same before and after, so text that is not
 // saved stays, and stays unsaved. The caret stays in the text it was in. Undo
-// keeps its steps, and undoing one leaves r's marks alone. Peers are sent
-// nothing: a host calls it on each of them.
+// keeps its steps, and undoing one leaves r's marks alone.
+//
+// In a shared document peers get the marks as ops. A host still calls it on each of
+// them, for the threads: whoever comes first writes the ops, those who come later
+// find the marks there, and when several do it at once it counts once.
 //
 // r must hold what this editor should keep. A host that has changes of its own
 // to send takes r from RebaseReview.
@@ -49,9 +52,8 @@ func (e *Editor) SyncReview(r Review) Review {
 		return Review{}
 	}
 	wasPending := e.savedPending == e.pendingState()
-	x := newExtractor(e.Doc, e.heldReview)
 	places := map[string]ReviewAnchor{}
-	for _, t := range x.threads(e.Comments) {
+	for _, t := range newExtractor(e.Doc, e.heldReview).threads(e.Comments) {
 		places[t.ID] = t.Anchor
 	}
 
@@ -60,43 +62,56 @@ func (e *Editor) SyncReview(r Review) Review {
 		delete(want, id)
 	}
 	changed := false
-	for i, it := range x.items {
-		w, ok := want[it.ID]
-		if ok && sameSuggested(it, w) {
-			delete(want, it.ID)
-			e.restamp(x.in[i], w)
-			continue
+	l, shared := e.OpLog.(*MergeOpLog)
+	var here func(ReviewAnchor) ReviewAnchor
+	var unplaced []ReviewSuggestion
+	change := func() {
+		x := newExtractor(e.Doc, e.heldReview)
+		for i, it := range x.items {
+			w, ok := want[it.ID]
+			if ok && sameSuggested(it, w) {
+				delete(want, it.ID)
+				e.restamp(x.in[i], w)
+				continue
+			}
+			changed = true
+			if ok && shared && e.reword(it, w, x.in[i]) {
+				delete(want, it.ID)
+				continue
+			}
+			e.dropSuggestion(it.ID, x.from[i], x.in[i])
 		}
-		changed = true
-		e.dropSuggestion(it.ID, x.from[i], x.in[i])
-	}
-	here := e.anchorsHere()
-	var add []ReviewSuggestion
-	as := map[string]ReviewSuggestion{}
-	for _, s := range r.Suggestions {
-		if _, ok := want[s.ID]; ok {
-			as[s.ID] = s
-			s.Anchor = here(s.Anchor)
-			add = append(add, s)
+		here = e.anchorsHere()
+		var add []ReviewSuggestion
+		as := map[string]ReviewSuggestion{}
+		for _, s := range r.Suggestions {
+			if _, ok := want[s.ID]; ok {
+				as[s.ID] = s
+				s.Anchor = here(s.Anchor)
+				add = append(add, s)
+			}
 		}
+		unplaced = e.placeSuggestions(add)
+		for i, s := range unplaced {
+			unplaced[i] = as[s.ID] // as it was stored
+		}
+		changed = changed || len(unplaced) < len(add)
 	}
-	unplaced := e.placeSuggestions(add)
-	for i, s := range unplaced {
-		unplaced[i] = as[s.ID] // as it was stored
+	landed := e.landed
+	if shared {
+		landed, e.Selection = e.viaOps(l, change)
+	} else {
+		change()
+		e.Selection = Range{Anchor: landed(e.Selection.Anchor), Focus: landed(e.Selection.Focus)}
 	}
-	changed = changed || len(unplaced) < len(add)
 
 	e.heldReview = Review{Suggestions: unplaced, Removed: r.Removed}
 	e.heldReview.Comments = e.syncThreads(r, places, here, changed)
 	if changed {
-		if l, ok := e.OpLog.(*MergeOpLog); ok {
-			l.treeChanged()
-		}
-		e.Selection = Range{Anchor: e.landed(e.Selection.Anchor), Focus: e.landed(e.Selection.Focus)}
-		e.storedMarksAt = e.landed(e.storedMarksAt)
+		e.storedMarksAt = landed(e.storedMarksAt)
 		for i, d := range e.Diagnostics {
 			if d.InBody() {
-				e.Diagnostics[i].Range = Range{Anchor: e.landed(d.Range.Anchor), Focus: e.landed(d.Range.Focus)}
+				e.Diagnostics[i].Range = Range{Anchor: landed(d.Range.Anchor), Focus: landed(d.Range.Focus)}
 			}
 		}
 		// A check that is out names nodes that may be gone.

@@ -155,8 +155,8 @@ func (e *Editor) ApplyIncoming(base, theirs, by string) (IncomingResult, error) 
 		return res, nil
 	}
 
-	anchor := e.caretSpot(e.Selection.Anchor)
-	focus := e.caretSpot(e.Selection.Focus)
+	anchor := caretSpot(e.Doc.Children(), e.Selection.Anchor)
+	focus := caretSpot(e.Doc.Children(), e.Selection.Focus)
 
 	replaced := map[string]bool{}
 	for _, ed := range edits {
@@ -380,8 +380,8 @@ type spot struct {
 	ok    bool
 }
 
-func (e *Editor) caretSpot(p Position) spot {
-	for i, blk := range e.Doc.Children() {
+func caretSpot(blocks []Node, p Position) spot {
+	for i, blk := range blocks {
 		if FindNode(blk, p.NodeID) == nil {
 			continue
 		}

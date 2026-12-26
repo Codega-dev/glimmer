@@ -1,6 +1,9 @@
 package editors
 
 import (
+	"maps"
+	"slices"
+
 	"github.com/ricochet2200/glimmer/clock"
 
 	"github.com/ricochet2200/glimmer/render"
@@ -351,9 +354,9 @@ func suggestedBreaks(doc Node, r Range, kind string) []string {
 // ones in remove go, and the ones in clear lose their mark.
 func (e *Editor) settleBreaks(remove, clear []string) {
 	for _, id := range clear {
-		for k, v := range markAttrs(nil) {
+		for _, k := range slices.Sorted(maps.Keys(markAttrs(nil))) {
 			if n := FindNode(e.Doc, id); n != nil && n.Attr(k) != nil {
-				_ = e.applyOp(&OpSetAttr{NodeID: id, Key: k, Value: v, AuthorID: e.Author, Stamp: nextLamportTS()})
+				_ = e.applyOp(&OpSetAttr{NodeID: id, Key: k, AuthorID: e.Author, Stamp: nextLamportTS()})
 			}
 		}
 	}

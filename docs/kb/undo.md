@@ -77,13 +77,49 @@ and is put in terms of the document as it stands when it is used:
   that a peer has removed as well without knowing.
 - **An undo that would lose or double text does nothing.** That is so when a peer
   has written in what the undo would take out, or has moved it. The step is
-  dropped, and the next Ctrl+Z goes on to the one before.
+  dropped, `Editor.SubscribeUndoRefused` tells the host, which should tell the
+  person, and the next Ctrl+Z goes on to the one before.
+- **A save is nothing to undo.** Steps made before it work as they did.
+- **Alone, a shared document undoes like any other**, step for step.
 - **The caret stays with its text** while peers write ahead of it.
 
 Replicas agree because each works out the document from the same ops in the same
 order, `(LTS, Author)`, whatever order they came in; `MergeOpLog` describes how.
 All of them must run the same version of glimmer: the wire format says what was
-done, not what comes of it.
+done, not what comes of it. `editors.EngineVersion` is the number to put in the name
+of the channel, so that others never meet.
+
+### Carrying the ops
+
+What a host's transport has to do, and what the log does for it:
+
+- **Order and gaps.** Ops may come in any order and twice. One whose sender had seen
+  something that is missing here waits (`Pending`), so ask for what is missing:
+  send `VersionVector()`, and answer another's with `Missing(vv)`.
+- **Many at once** go in with one `Converge(ops)`, which works the document out once.
+- **Joining.** Someone who opens a document others have edited has another
+  `Origin()`, and ops do not pass between the two. They take `DocSnapshot()` of
+  one who is there with `AdoptSnapshot`: the document as it was opened and all ops
+  since. What they had written themselves the host brings in with `ApplyIncoming`;
+  `SourceAt(vv)` is the text both had, to merge from.
+- **One writer, one author.** Two windows of one person are two writers: give each an
+  id of its own with `MergeOpLog.SetReplica`, and the editor's `Author` stays the
+  person. A window that takes over another document needs a new id for it.
+- **Saves** change nothing here. `BeginNewEpoch` only counts them. The log
+  keeps every op until the document is closed.
+- **Ops that make no sense** do nothing, on every replica alike.
+
+### What beats what
+
+Two people at the same place: their texts stand side by side, the earlier stamp first. A
+deletion takes what others type into the deleted text at the same time, not what they
+type beside it. A paragraph that somebody joins to one that somebody else removes
+stays. Marks do not touch the text: a run is split and gets an attribute, so typing
+in it goes on.
+
+One case can still put words in another order than they were made in, the same on
+all replicas, or in rare cases lose or double some: several people convert the same
+paragraphs to a list, a quote or code at the same moment that others split or join them.
 
 ### Metadata ops
 
@@ -102,9 +138,8 @@ including a removed key (back at its old position) and a removed block.
   edits to different keys both survive; a block op outranks key ops with a lower
   stamp and is outranked by those with a higher one. Undo is an ordinary op, so
   peers replay it.
-- **Older peers.** The codec version is unchanged. A peer built before the
-  metadata ops fails to decode them with `ErrUnknownOpType`, so a transport sees
-  the loss instead of silently dropping the edit.
+- **Unknown ops** fail to decode with `ErrUnknownOpType`, so a transport sees the
+  loss instead of silently dropping the edit.
 - **Events.** `Editor.SubscribeMetaChanged` fires once per change (local,
   remote, undo, redo) and on `Reload` and `SetSource`.
 

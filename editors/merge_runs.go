@@ -32,7 +32,15 @@ func (m *mergeState) splitRun(o *OpSplitRun, by opStamp, v opView) error {
 		return err
 	}
 	if n, _ := m.find(id); n != nil {
-		m.twin(by, id, v)
+		if s := m.textStrip(o.LeafID); !m.twin(by, id, v) && s != nil && s == m.text[id] {
+			// The sender has joined it to the run ahead, where others wanted it apart, and
+			// now takes that back: they see it on its own again, too.
+			if g, ok := s.place(o.LeafID, o.Offset, v, by); ok {
+				for i := g.behind + 1; i < len(s.pieces); i++ {
+					s.recall(i, by, o.LeafID, id, nil)
+				}
+			}
+		}
 		return errRetired
 	}
 	s := m.textStrip(o.LeafID)
@@ -358,9 +366,9 @@ func (m *mergeState) between(left, right string, v opView, looks bool) (apart bo
 		return true, but
 	}
 	if looks && !sameLook(l, r) {
-		apart = true
+		// Of no matter when the sender saw it and joined them all the same.
 		for _, st := range slices.Concat(m.styled[left], m.styled[right]) {
-			if !sameWireValue(encodeAttrValue(l.Attr(st.key)), encodeAttrValue(r.Attr(st.key))) {
+			if !v(st.by) && !sameWireValue(encodeAttrValue(l.Attr(st.key)), encodeAttrValue(r.Attr(st.key))) {
 				block(st.by)
 			}
 		}
@@ -483,26 +491,37 @@ func (s *strip) homesOf(id string, v opView) []string {
 // A run that v's owner has joined to run id, and that has stayed apart, is one too.
 func (m *mergeState) fragments(id string, v opView) []string {
 	var out []string
-	for _, t := range slices.Backward(m.cutoffs[id]) {
-		if !v(m.born[t]) {
-			out = append(append(out, t), m.fragments(t, v)...)
+	seen := map[string]bool{id: true} // undone and done again, two may be off each other
+	var walk func(id string)
+	add := func(t string) {
+		if !seen[t] {
+			seen[t] = true
+			out = append(out, t)
+			walk(t)
 		}
 	}
-	if s := m.text[id]; s != nil {
-		only, mixed := s.shares(id, v)
-		for _, t := range mixed { // where it stands it is as well off
-			if n, stands := m.find(t); n != nil && !stands {
-				only = append(only, t)
+	walk = func(id string) {
+		for _, t := range slices.Backward(m.cutoffs[id]) {
+			if !v(m.born[t]) {
+				add(t)
 			}
 		}
-		for _, t := range only {
-			// One in a new paragraph goes where that goes, if that is anywhere.
-			_, stands := m.find(t)
-			if (v(m.born[t]) || !stands) && !slices.Contains(out, t) {
-				out = append(append(out, t), m.fragments(t, v)...)
+		if s := m.text[id]; s != nil {
+			only, mixed := s.shares(id, v)
+			for _, t := range mixed { // where it stands it is as well off
+				if n, stands := m.find(t); n != nil && !stands {
+					only = append(only, t)
+				}
+			}
+			for _, t := range only {
+				// One in a new paragraph goes where that goes, if that is anywhere.
+				if _, stands := m.find(t); v(m.born[t]) || !stands {
+					add(t)
+				}
 			}
 		}
 	}
+	walk(id)
 	return out
 }
 

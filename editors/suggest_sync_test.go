@@ -506,6 +506,38 @@ func TestRebaseReviewKeepsWhatUndoBroughtBack(t *testing.T) {
 	}
 }
 
+// A review that words a suggestion anew leaves what somebody types in it at that
+// moment, and counts once when all are told of it at the same time.
+func TestSyncReview_RewordedWhileTyping(t *testing.T) {
+	r := newTwoReplicas(t, "one two")
+	s := ReviewSuggestion{ID: "s1", Kind: ReviewInsert, Text: "new big ", By: "z", At: 1, Updated: 1,
+		Anchor: ReviewAnchor{Block: "0", Before: "one ", After: "two"}}
+	r.a.SyncReview(Review{Suggestions: []ReviewSuggestion{s}})
+	r.b.SyncReview(Review{Suggestions: []ReviewSuggestion{s}})
+	if got := marked(r.b.Doc); got != "one {+new big +}two" || got != marked(r.a.Doc) {
+		t.Fatalf("a has %q, b has %q", marked(r.a.Doc), got)
+	}
+	r.hold = true
+	p := at(t, r.b, "new", 1)
+	r.b.InsertText(p, "XX")
+	s.Text, s.Updated = "new very big ", 2
+	r.a.SyncReview(Review{Suggestions: []ReviewSuggestion{s}})
+	r.deliver()
+	if a, b := coText(r.a.Doc), coText(r.b.Doc); a != b || a != "one nXXew very big two" {
+		t.Errorf("a has %q, b has %q", a, b)
+	}
+	r.hold = true
+	s.Text = "new very big red "
+	for _, e := range []*Editor{r.a, r.b} {
+		s.Text = strings.Replace(newExtractor(e.Doc, Review{}).items[0].Text, "big ", "", 1) + "red "
+		e.SyncReview(Review{Suggestions: []ReviewSuggestion{s}})
+	}
+	r.deliver()
+	if a, b := coText(r.a.Doc), coText(r.b.Doc); a != b || a != "one nXXew very red two" {
+		t.Errorf("both at once: a has %q, b has %q", a, b)
+	}
+}
+
 // Someone who opens a document others have been writing in takes their tree:
 // from then on ops land where they were meant, in both directions.
 func TestAdoptSnapshot(t *testing.T) {
@@ -565,5 +597,143 @@ func TestAdoptSnapshot(t *testing.T) {
 	}
 	if err := b.AdoptSnapshot([]byte(`{"v":1,"doc":{"type":"paragraph"}}`), nil); err == nil {
 		t.Error("something that is no document was taken")
+	}
+}
+
+// Ben opens the page after the others have saved it, with the review state that is
+// stored: a suggestion they have never heard of, and one they have accepted since. He
+// takes their document, and brings them the first and not the second.
+func TestAdoptSnapshotBringsNewSuggestions(t *testing.T) {
+	fl := MarkdownFlavor{}
+	open := func(author, src string, r *Review) (*Editor, *MergeOpLog) {
+		e := NewEditorFromSource(author, src, fl)
+		t.Cleanup(e.Close)
+		if r != nil {
+			e.LoadReview(*r)
+		}
+		l := NewMergeOpLog(e.Doc)
+		e.OpLog, e.Author = l, author
+		return e, l
+	}
+	suggest := func(src, who, word, text string) Review {
+		e, _ := open(who, src, nil)
+		e.Suggesting = true
+		e.InsertText(at(t, e, word, 0), text)
+		return e.SavePoint().Review
+	}
+	old := suggest("one two\n\nthree", "cy", "two", "new ")
+	a, la := open("ana", "one two\n\nthree", &old)
+	a.InsertText(at(t, a, "three", 0), "saved ")
+	a.AcceptSuggestions(Range{Anchor: at(t, a, "new", 0), Focus: at(t, a, "new", 4)})
+
+	const stored = "one two\n\nsaved three"
+	both := suggest(stored, "dee", "three", "very ")
+	both.Suggestions = append(both.Suggestions, old.Suggestions...)
+	b, lb := open("ben", stored, &both)
+	if la.Origin() == lb.Origin() {
+		t.Fatal("they opened the same document")
+	}
+	lb.OnRemote(func(op Op) {
+		data, err := MarshalOp(op)
+		if err != nil {
+			t.Fatal(err)
+		}
+		in, err := UnmarshalOp(data, fl, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		la.Receive(in)
+	})
+	snap, err := a.DocSnapshot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := b.AdoptSnapshot(snap, nil); err != nil {
+		t.Fatal(err)
+	}
+	if want := "one new two\nsaved {+very +}three"; marked(b.Doc) != want || marked(a.Doc) != want {
+		t.Errorf("a has %q\nb has %q, want %q", marked(a.Doc), marked(b.Doc), want)
+	}
+}
+
+// A suggested list item is reworded again and again while the item it stands behind is
+// written in and broken in two: each time the last words are what is there.
+func TestSyncReview_RewordsANewBlock(t *testing.T) {
+	e := NewEditorFromSource("ana", "one\n\n- a\n- two\n\nend", MarkdownFlavor{})
+	t.Cleanup(e.Close)
+	e.OpLog, e.Author, e.Suggesting = NewMergeOpLog(e.Doc), "ana", true
+	e.SplitNode(at(t, e, "two", 3))
+	e.InsertText(e.Selection.Focus, "Q")
+	e.Suggesting = false
+	reword := func(text, want string) {
+		t.Helper()
+		r := e.SavePoint().Review
+		r.Suggestions = slices.Clone(r.Suggestions)
+		if len(r.Suggestions) != 1 {
+			t.Fatalf("%d suggestions", len(r.Suggestions))
+		}
+		r.Suggestions[0].Text = text
+		if held := e.SyncReview(r); len(held.Suggestions) > 0 || marked(e.Doc) != want {
+			t.Fatalf("%q, want %q; held %+v", marked(e.Doc), want, held.Suggestions)
+		}
+	}
+	reword("QR", "one\na\ntwo\n{+QR+}\nend")
+	e.InsertText(at(t, e, "two", 0), "x")
+	e.SplitNode(at(t, e, "wo", 0))
+	reword("QRS", "one\na\nxt\nwo\n{+QRS+}\nend")
+}
+
+// SourceAt is what somebody has who has seen that much and no more.
+func TestSourceAt(t *testing.T) {
+	const src = "one two\n\nthree"
+	a, b := NewEditorFromSource("a", src, MarkdownFlavor{}), NewEditorFromSource("b", src, MarkdownFlavor{})
+	a.Author, b.Author = "ana", "ben"
+	la, lb := NewMergeOpLog(a.Doc), NewMergeOpLog(b.Doc)
+	a.OpLog, b.OpLog = la, lb
+	if got := a.SourceAt(nil); got != src {
+		t.Fatalf("with nothing written: %q", got)
+	}
+	a.InsertText(at(t, a, "one", 3), " and")
+	a.SplitNode(at(t, a, "two", 0))
+	b.InsertText(at(t, b, "three", 0), "of ")
+	mine, theirs, vv := a.Source(), b.Source(), la.VersionVector()
+	la.Converge(lb.Missing(nil))
+	a.InsertText(at(t, a, "of", 0), "more ")
+	for _, c := range []struct {
+		vv   map[string]uint64
+		want string
+	}{{nil, src}, {vv, mine}, {lb.VersionVector(), theirs}, {la.VersionVector(), a.Source()}} {
+		if got := a.SourceAt(c.vv); got != c.want {
+			t.Errorf("at %v: %q, want %q", c.vv, got, c.want)
+		}
+	}
+}
+
+// One suggestion was reworded both here and in the document taken over: both stay, for
+// somebody to choose.
+func TestAdoptSnapshotKeepsBothRewordings(t *testing.T) {
+	open := func(author, src string, r Review) *Editor {
+		e := NewEditorFromSource(author, src, MarkdownFlavor{})
+		t.Cleanup(e.Close)
+		e.LoadReview(r)
+		e.OpLog, e.Author = NewMergeOpLog(e.Doc), author
+		return e
+	}
+	by := NewEditorFromSource("cy", "one two", MarkdownFlavor{})
+	by.Author, by.Suggesting = "cy", true
+	by.InsertText(at(t, by, "two", 0), "new ")
+	r := by.SavePoint().Review
+	a, b := open("ana", "one two", r), open("ben", "one two\n\nthree", r)
+	a.InsertText(at(t, a, "new", 3), "est")
+	b.InsertText(at(t, b, "new", 0), "very ")
+	snap, err := a.DocSnapshot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := b.AdoptSnapshot(snap, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := marked(b.Doc); !strings.Contains(got, "newest ") || !strings.Contains(got, "very new ") {
+		t.Fatalf("%q", got)
 	}
 }

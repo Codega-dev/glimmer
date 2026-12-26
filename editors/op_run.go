@@ -23,7 +23,7 @@ type OpSplitRun struct {
 	// Base is the version vector (see Op).
 	BaseVec map[string]uint64
 	// Origin names the document the op is for (see Op).
-	EpochVal uint64
+	OriginVal uint64
 }
 
 func (o *OpSplitRun) Type() string                { return "split-run" }
@@ -31,8 +31,8 @@ func (o *OpSplitRun) Author() string              { return o.AuthorID }
 func (o *OpSplitRun) LTS() uint64                 { return o.Stamp }
 func (o *OpSplitRun) Base() map[string]uint64     { return o.BaseVec }
 func (o *OpSplitRun) SetBase(b map[string]uint64) { o.BaseVec = b }
-func (o *OpSplitRun) Epoch() uint64               { return o.EpochVal }
-func (o *OpSplitRun) SetEpoch(e uint64)           { o.EpochVal = e }
+func (o *OpSplitRun) Origin() uint64              { return o.OriginVal }
+func (o *OpSplitRun) SetOrigin(id uint64)         { o.OriginVal = id }
 
 func (o *OpSplitRun) Apply(doc Node) error {
 	leaf := FindNode(doc, o.LeafID)
@@ -70,7 +70,7 @@ type OpJoinRuns struct {
 	// Base is the version vector (see Op).
 	BaseVec map[string]uint64
 	// Origin names the document the op is for (see Op).
-	EpochVal uint64
+	OriginVal uint64
 }
 
 func (o *OpJoinRuns) Type() string                { return "join-runs" }
@@ -78,8 +78,8 @@ func (o *OpJoinRuns) Author() string              { return o.AuthorID }
 func (o *OpJoinRuns) LTS() uint64                 { return o.Stamp }
 func (o *OpJoinRuns) Base() map[string]uint64     { return o.BaseVec }
 func (o *OpJoinRuns) SetBase(b map[string]uint64) { o.BaseVec = b }
-func (o *OpJoinRuns) Epoch() uint64               { return o.EpochVal }
-func (o *OpJoinRuns) SetEpoch(e uint64)           { o.EpochVal = e }
+func (o *OpJoinRuns) Origin() uint64              { return o.OriginVal }
+func (o *OpJoinRuns) SetOrigin(id uint64)         { o.OriginVal = id }
 
 func (o *OpJoinRuns) Apply(doc Node) error {
 	parent, at := FindParent(doc, o.RightID)

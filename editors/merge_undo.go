@@ -26,6 +26,12 @@ func (l *MergeOpLog) upToDate(op Op) bool {
 	return true
 }
 
+// allUpToDate is upToDate for every op of a group. Steps are undone last first, so the
+// document is then as it was when the group was noted.
+func (l *MergeOpLog) allUpToDate(group undoGroup) bool {
+	return !slices.ContainsFunc(group, func(op Op) bool { return op.Base() == nil || !l.upToDate(op) })
+}
+
 // current is op, an inverse that was noted, for the document as it stands: the
 // same characters wherever they are now, and none that others have put among them.
 // It may take several ops, and none when what it was about is gone. back are the nodes
@@ -129,7 +135,9 @@ func (l *MergeOpLog) current(op Op, back map[string]bool) []Op {
 		o.ParentID, o.Index = parent.NodeID(), at
 		o.Inserted = m.asItIs(o.Inserted, v, o.AuthorID)
 		ops := []Op{op}
-		for i, n := range m.cutOff(o.Inserted, v, o.AuthorID) {
+		behind := m.cutOff(o.Inserted, v, o.AuthorID)
+		m.once(append([]Node{o.Inserted}, behind...))
+		for i, n := range behind {
 			ops = append(ops, &OpInsertNode{ParentID: o.ParentID, Index: at + 1 + i, Inserted: n, AuthorID: o.AuthorID})
 		}
 		return ops
@@ -323,6 +331,37 @@ func (m *mergeState) cutOff(n Node, v opView, author string) (behind []Node) {
 		n.SetChildren(kids)
 	}
 	return behind
+}
+
+// once leaves of each node that is in trees twice the one that is where the node was
+// last: cutOff finds what was broken off a paragraph as part of the new paragraph and
+// as part of the run it was in.
+func (m *mergeState) once(trees []Node) {
+	count := map[string]int{}
+	for _, t := range trees {
+		walkNodes(t, func(n Node) bool { count[n.NodeID()]++; return true })
+	}
+	for _, home := range []bool{true, false} { // those elsewhere first, then any
+		for _, t := range trees {
+			walkNodes(t, func(n Node) bool {
+				kids := slices.DeleteFunc(slices.Clone(n.Children()), func(k Node) bool {
+					id := k.NodeID()
+					if count[id] < 2 {
+						return false
+					}
+					if p, _ := FindParent(m.rootOf(id), id); home && p != nil && p.NodeID() == n.NodeID() {
+						return false
+					}
+					count[id]--
+					return true
+				})
+				if len(kids) < len(n.Children()) {
+					n.SetChildren(kids)
+				}
+				return true
+			})
+		}
+	}
 }
 
 // textWith is the text of leaf id with what went only because the leaf did.

@@ -60,6 +60,9 @@ type mergeState struct {
 	heirs map[string]string
 	// heirOps holds the op that put in the one in heirs.
 	heirOps map[string]*OpInsertNode
+	// opened is what kind of node each id had that the document was opened with, never
+	// written to, and kinds that of the others.
+	opened, kinds map[string]nodeKind
 	// twins holds, for an op, others that say the very same (twin).
 	twins map[opStamp][]opStamp
 	// inHand are the nodes an insertion has taken out and not put back yet.
@@ -69,17 +72,50 @@ type mergeState struct {
 }
 
 func newMergeState(doc Node) *mergeState {
-	return &mergeState{doc: doc, was: map[string]Node{}, wants: map[string]*OpInsertNode{}, joins: map[string]*OpJoinNodes{}, tails: map[string][]string{}, hidden: map[string]string{}, gone: map[string][]opStamp{}, born: map[string]opStamp{}, text: map[string]*strip{}, kids: map[string]*strip{}, touched: map[string][]opStamp{}, styled: map[string][]style{}, cutoffs: map[string][]string{}, heirs: map[string]string{}, heirOps: map[string]*OpInsertNode{}, twins: map[opStamp][]opStamp{}}
+	opened := map[string]nodeKind{}
+	walkNodes(doc, func(n Node) bool { opened[n.NodeID()] = kindOf(n); return true })
+	return &mergeState{doc: doc, opened: opened, kinds: map[string]nodeKind{}, was: map[string]Node{}, wants: map[string]*OpInsertNode{}, joins: map[string]*OpJoinNodes{}, tails: map[string][]string{}, hidden: map[string]string{}, gone: map[string][]opStamp{}, born: map[string]opStamp{}, text: map[string]*strip{}, kids: map[string]*strip{}, touched: map[string][]opStamp{}, styled: map[string][]style{}, cutoffs: map[string][]string{}, heirs: map[string]string{}, heirOps: map[string]*OpInsertNode{}, twins: map[opStamp][]opStamp{}}
 }
 
+// clone is a copy that has everything of its own, but for strips, which a write to
+// either copies.
 func (m *mergeState) clone() *mergeState {
+	return m.copy(m.doc.Clone(), Node.Clone)
+}
+
+// keep is a copy to go back to, never to be changed. It shares with prev, an earlier
+// one, the blocks that are the same: most of a document is, from one checkpoint to
+// the next.
+func (m *mergeState) keep(prev *mergeState) *mergeState {
+	d, ok := m.doc.(*DocNode)
+	if !ok || prev == nil {
+		return m.clone()
+	}
+	had := map[string]Node{}
+	for _, n := range append(slices.Clone(prev.trash), prev.doc.Children()...) {
+		had[n.NodeID()] = n
+	}
+	share := func(n Node) Node {
+		if o := had[n.NodeID()]; o != nil && sameNode(o, n) {
+			return o
+		}
+		return n.Clone()
+	}
+	doc := &DocNode{BaseNode: d.cloneBase(), meta: d.meta.Clone()}
+	for _, k := range d.kids {
+		doc.kids = append(doc.kids, share(k))
+	}
+	return m.copy(doc, share)
+}
+
+func (m *mergeState) copy(doc Node, node func(Node) Node) *mergeState {
 	c := &mergeState{
-		doc: m.doc.Clone(), was: maps.Clone(m.was), wants: maps.Clone(m.wants), joins: maps.Clone(m.joins), tails: maps.Clone(m.tails), hidden: maps.Clone(m.hidden), gone: maps.Clone(m.gone), born: maps.Clone(m.born), touched: maps.Clone(m.touched),
+		doc: doc, opened: m.opened, kinds: maps.Clone(m.kinds), was: maps.Clone(m.was), wants: maps.Clone(m.wants), joins: maps.Clone(m.joins), tails: maps.Clone(m.tails), hidden: maps.Clone(m.hidden), gone: maps.Clone(m.gone), born: maps.Clone(m.born), touched: maps.Clone(m.touched),
 		styled: maps.Clone(m.styled), cutoffs: maps.Clone(m.cutoffs), heirs: maps.Clone(m.heirs), heirOps: maps.Clone(m.heirOps), twins: maps.Clone(m.twins),
 		text: make(map[string]*strip, len(m.text)), kids: make(map[string]*strip, len(m.kids)), waiting: slices.Clone(m.waiting),
 	}
 	for _, n := range m.trash {
-		c.trash = append(c.trash, n.Clone())
+		c.trash = append(c.trash, node(n))
 	}
 	copies := map[*strip]*strip{}
 	for _, t := range []struct{ from, to map[string]*strip }{{m.text, c.text}, {m.kids, c.kids}} {
@@ -229,6 +265,9 @@ func (m *mergeState) show(id string) {
 // against this very state, by the editor that holds the document, which may keep
 // pointers to the nodes it inserts.
 func (m *mergeState) fold(op Op, own bool) error {
+	if err := m.learn(op); err != nil {
+		return err
+	}
 	by, v := stampOf(op), m.viewOf(op)
 	switch o := op.(type) {
 	case *OpInsertText:
@@ -404,7 +443,20 @@ func (m *mergeState) split(o *OpSplitNode, by opStamp, v opView) error {
 			was = p.where(v)
 		}
 	}
-	start := inline.mark(inline.behind(block.NodeID(), home), o.NewBlockID, by)
+	last := inline.behind(block.NodeID(), home)
+	for i := last.at; i < len(inline.pieces); i++ {
+		// A run that others have joined to the one before it was split where it stood,
+		// and stays in the paragraph for its sender.
+		p := &inline.pieces[i]
+		if p.home != block.NodeID() || p.size() > 0 && p.live() {
+			break
+		}
+		if p.node == o.LeafID && p.seenIn(was, v) {
+			last = gap{i, i + 1}
+			break
+		}
+	}
+	start := inline.mark(last, o.NewBlockID, by)
 	inline.carry(start+1, by, block.NodeID(), was, o.NewBlockID)
 	m.kids[o.NewBlockID] = inline
 	at := start
@@ -652,7 +704,8 @@ func (m *mergeState) joinedToo(o *OpJoinNodes, by opStamp, v opView) {
 }
 
 // lastPart is what holds the end of paragraph left now: itself, or where others have
-// broken it in two, unknown to v's owner, the last part. right may be next.
+// broken it in two, unknown to v's owner, the last part, also when they have put
+// something between the two. right may be next.
 func (m *mergeState) lastPart(left, right Node, v opView) Node {
 	parent, at := FindParent(m.doc, left.NodeID())
 	if parent == nil {
@@ -660,10 +713,14 @@ func (m *mergeState) lastPart(left, right Node, v opView) Node {
 	}
 	kids := parent.Children()
 	for _, t := range m.fragments(left.NodeID(), v) {
-		if at+1 >= len(kids) || kids[at+1].NodeID() != t || kids[at+1] == right || isContainerBlock(kids[at+1]) {
+		next := at + 1
+		for next < len(kids) && kids[next].NodeID() != t && kids[next] != right && m.born[kids[next].NodeID()] != (opStamp{}) && !v(m.born[kids[next].NodeID()]) {
+			next++
+		}
+		if next >= len(kids) || kids[next].NodeID() != t || kids[next] == right || isContainerBlock(kids[next]) {
 			break
 		}
-		at++
+		at = next
 	}
 	return kids[at]
 }
@@ -793,6 +850,9 @@ func (m *mergeState) remove(o *OpRemoveNode, by opStamp, v opView) error {
 		return errors.New("remove-node: the document itself")
 	}
 	if stands {
+		m.unjoin(n, by, v)
+	}
+	if stands {
 		walkNodes(n.Clone(), func(x Node) bool {
 			m.was[x.NodeID()] = x
 			return true
@@ -888,6 +948,59 @@ func (m *mergeState) follow(n Node, by opStamp, v opView) (moved []string) {
 		return true
 	})
 	return moved
+}
+
+// unjoin breaks off the paragraphs of n, which is about to be removed, what others have
+// joined to them unknown to v's owner, who saw it in a paragraph of its own outside of n
+// and did not mean it. It gets that paragraph back.
+func (m *mergeState) unjoin(n Node, by opStamp, v opView) {
+	type seam struct {
+		leaf, block, was string
+		off              int
+		blank            bool // was is a run of nothing, that nobody is to see
+	}
+	var seams []seam
+	outside := func(block, last string) bool {
+		return block != "" && block != last && FindNode(m.doc, block) == nil && !m.sawIn(block, n, v)
+	}
+	walkNodes(n, func(x Node) bool {
+		if !holdsLeaves(x) {
+			return true
+		}
+		last, rows := x.NodeID(), m.kids[x.NodeID()]
+		for at, k := range x.Children() {
+			if rows != nil && at > 0 && !rows.placed(x.NodeID(), k.NodeID(), v) {
+				// It was joined on as a run of its own.
+				if block := m.seenParent(k.NodeID(), v); v(m.born[k.NodeID()]) && outside(block, last) {
+					last = block
+					ahead := x.Children()[at-1]
+					seams = append(seams, seam{ahead.NodeID(), block, "r-" + reviewHash("unjoin", block, by.author, fmt.Sprint(by.hlc)), ahead.RuneCount(), true})
+				}
+			}
+			s := m.text[k.NodeID()]
+			for i := 0; s != nil && i < len(s.pieces); i++ {
+				p := &s.pieces[i]
+				if p.home != k.NodeID() || p.size() == 0 || !p.live() || !p.known(v) {
+					continue
+				}
+				leaf := p.where(v)
+				if leaf == p.home {
+					continue
+				}
+				if block := m.seenParent(leaf, v); outside(block, last) {
+					last = block
+					seams = append(seams, seam{k.NodeID(), block, leaf, s.liveBefore(k.NodeID(), i), false})
+				}
+			}
+		}
+		return true
+	})
+	for _, j := range slices.Backward(seams) {
+		_ = m.split(&OpSplitNode{LeafID: j.leaf, Offset: j.off, NewBlockID: j.block, NewLeafID: j.was}, by, everything)
+		if _, there := m.find(j.was); there && j.blank {
+			_ = m.remove(&OpRemoveNode{NodeID: j.was}, by, everything)
+		}
+	}
 }
 
 // rescue takes out of n, which is about to be removed, the blocks that others
@@ -1076,9 +1189,11 @@ func (m *mergeState) landBeside(n Node, o *OpInsertNode, by opStamp, v opView) b
 // land puts blocks into the document next to where n stands or last stood.
 func (m *mergeState) land(blocks []Node, n Node, by opStamp, v opView) {
 	parent, behind := m.doc, 0
+	tried := map[string]bool{} // of two quotes each may have been in the other last
 	for id := n.NodeID(); ; {
 		home, at := m.lastPlace(id)
-		if home == nil {
+		tried[id] = true
+		if home == nil || tried[home.NodeID()] {
 			behind = len(m.kidStrip(parent).pieces) - 1
 			break
 		}
@@ -1220,6 +1335,9 @@ func (m *mergeState) unbin(id string) {
 
 // insert puts a node in: a new one, or one that was here before.
 func (m *mergeState) insert(o *OpInsertNode, by opStamp, v opView, own bool) error {
+	if m.standsIn(o.ParentID, o.Inserted) {
+		return errMisplaced
+	}
 	if n, _ := m.find(o.Inserted.NodeID()); n != nil && m.twin(by, o.Inserted.NodeID(), v) {
 		return nil
 	}
@@ -1788,27 +1906,32 @@ func (m *mergeState) stranger(home Node, at int, v opView) opStamp {
 // who has not heard of that, was moving it: the block they put in its place. Nil
 // when there is none, or when that one has been moved itself.
 func (m *mergeState) heir(carried Node, id string, by opStamp, v opView, back *[]string) Node {
-	h, ok := m.heirs[id]
-	n, stands := m.find(h)
-	if !ok || !m.held(id, v) || v(m.born[h]) || stands && m.putBy(h) != m.born[h] && !v(m.putBy(h)) {
-		return nil
+	for tried := map[string]bool{}; !tried[id]; { // two may have replaced each other
+		tried[id] = true
+		h, ok := m.heirs[id]
+		n, stands := m.find(h)
+		if !ok || !m.held(id, v) || v(m.born[h]) || stands && m.putBy(h) != m.born[h] && !v(m.putBy(h)) {
+			return nil
+		}
+		if n == nil || slices.ContainsFunc(m.inHand, func(x Node) bool { return FindNode(x, h) != nil }) {
+			return nil
+		}
+		for _, x := range []Node{carried, n} {
+			walkNodes(x, func(x Node) bool {
+				m.answer(x.NodeID(), by, v)
+				*back = append(*back, x.NodeID())
+				return true
+			})
+		}
+		if len(m.gone[h]) > 0 {
+			id = h
+			continue
+		}
+		m.detach(n, by)
+		m.inHand = append(m.inHand, n)
+		return n
 	}
-	if n == nil || slices.ContainsFunc(m.inHand, func(x Node) bool { return FindNode(x, h) != nil }) {
-		return nil
-	}
-	for _, x := range []Node{carried, n} {
-		walkNodes(x, func(x Node) bool {
-			m.answer(x.NodeID(), by, v)
-			*back = append(*back, x.NodeID())
-			return true
-		})
-	}
-	if len(m.gone[h]) > 0 {
-		return m.heir(carried, h, by, v, back)
-	}
-	m.detach(n, by)
-	m.inHand = append(m.inHand, n)
-	return n
+	return nil
 }
 
 // bring makes the node an insertion carries: where that one is here already, in

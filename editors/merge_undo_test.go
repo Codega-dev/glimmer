@@ -1,6 +1,7 @@
 package editors
 
 import (
+	"fmt"
 	"slices"
 	"testing"
 )
@@ -234,5 +235,84 @@ func TestMergeJoinIntoAParagraphThatNeverWas(t *testing.T) {
 		if n := e.OpLog.(*MergeOpLog).Pending(); n > 0 {
 			t.Errorf("%s waits with %d ops", e.Author, n)
 		}
+	}
+}
+
+// A save between an edit and its undo is nothing to the undo.
+func TestMergeUndoAfterASave(t *testing.T) {
+	const src = "The quick brown fox."
+	r := newTwoReplicas(t, src)
+	e := r.a
+	id := LeavesInOrder(e.Doc)[0].NodeID()
+	e.InsertText(Position{NodeID: id}, "hello")
+	e.DeleteRange(Range{Anchor: Position{NodeID: id}, Focus: Position{NodeID: id, Offset: 2}})
+	r.same("typed", "lloThe quick brown fox.")
+	r.b.OpLog.(*MergeOpLog).AdoptEpoch(e.OpLog.(*MergeOpLog).BeginNewEpoch())
+	e.Undo()
+	r.same("one undone", "helloThe quick brown fox.")
+	e.Undo()
+	r.same("both undone", src)
+	e.Redo()
+	r.same("one redone", "helloThe quick brown fox.")
+	e.OpLog.(*MergeOpLog).BeginNewEpoch()
+	e.Redo()
+	r.same("both redone", "lloThe quick brown fox.")
+}
+
+// Typing a letter of a word one has deleted is not undoing that: the word comes back
+// whole, and goes whole.
+func TestMergeTypingWhatWasDeleted(t *testing.T) {
+	for _, letter := range []string{"a", "c", "abc"} {
+		r := newTwoReplicas(t, "one")
+		id := LeavesInOrder(r.a.Doc)[0].NodeID()
+		r.a.InsertText(Position{NodeID: id, Offset: 3}, "abc")
+		r.a.DeleteRange(Range{Anchor: Position{NodeID: id, Offset: 3}, Focus: Position{NodeID: id, Offset: 6}})
+		r.a.InsertText(Position{NodeID: id, Offset: 3}, letter)
+		r.same("typed", "one"+letter)
+		for i, want := range []string{"one", "oneabc", "one"} {
+			r.a.Undo()
+			r.same(fmt.Sprintf("%q, undone %d times", letter, i+1), want)
+		}
+		for i, want := range []string{"oneabc", "one", "one" + letter} {
+			r.a.Redo()
+			r.same(fmt.Sprintf("%q, redone %d times", letter, i+1), want)
+		}
+	}
+}
+
+// An undo that would take somebody else's writing away does nothing, and says so once
+// for each key press. The next goes on to the step before.
+func TestMergeUndoRefusedIsReported(t *testing.T) {
+	r := newTwoReplicas(t, "one")
+	refused := 0
+	defer r.a.SubscribeUndoRefused(func() { refused++ })()
+	leaf := LeavesInOrder(r.a.Doc)[0]
+	r.a.InsertText(Position{NodeID: leaf.NodeID(), Offset: 3}, " two")
+	r.a.SplitNode(Position{NodeID: leaf.NodeID(), Offset: 3})
+	second := LeavesInOrder(r.b.Doc)[1]
+	r.b.SplitNode(Position{NodeID: second.NodeID(), Offset: 1})
+	r.b.Undo()
+	r.b.OpLog.Apply(&OpRemoveNode{NodeID: r.b.Doc.Children()[1].NodeID(), AuthorID: "b"})
+	r.same("b removed the paragraph", "one")
+	if !r.a.Undo() || refused != 1 {
+		t.Errorf("undoing a split whose second half is gone: refused %d times", refused)
+	}
+	r.same("nothing undone", "one")
+}
+
+// Alone there is nobody whose work an undo could take.
+func TestMergeUndoIsNotRefusedAlone(t *testing.T) {
+	for seed := range coSeeds(t) {
+		s := newCoSim(seed, 1, coSource, false)
+		refused := false
+		s.peers[0].ed.SubscribeUndoRefused(func() { refused = true })
+		for range 40 {
+			s.act(0, coGestures[s.rng.IntN(len(coGestures))], nil)
+			if refused {
+				s.failf("an undo was refused")
+				break
+			}
+		}
+		s.report(t, seed)
 	}
 }

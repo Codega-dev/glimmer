@@ -17,7 +17,7 @@ func codecRoundTrip(t *testing.T, op Op) Op {
 	if err != nil {
 		t.Fatalf("UnmarshalOp(%T): %v", op, err)
 	}
-	if back.Type() != op.Type() || back.Author() != op.Author() || back.LTS() != op.LTS() || back.Epoch() != op.Epoch() {
+	if back.Type() != op.Type() || back.Author() != op.Author() || back.LTS() != op.LTS() || back.Origin() != op.Origin() {
 		t.Fatalf("envelope mismatch: %+v vs %+v", back, op)
 	}
 	return back
@@ -271,8 +271,8 @@ func (o *stubOpForCodec) Author() string            { return "" }
 func (o *stubOpForCodec) LTS() uint64               { return 0 }
 func (o *stubOpForCodec) Base() map[string]uint64   { return nil }
 func (o *stubOpForCodec) SetBase(map[string]uint64) {}
-func (o *stubOpForCodec) Epoch() uint64             { return 0 }
-func (o *stubOpForCodec) SetEpoch(uint64)           {}
+func (o *stubOpForCodec) Origin() uint64            { return 0 }
+func (o *stubOpForCodec) SetOrigin(uint64)          {}
 func (o *stubOpForCodec) Apply(Node) error          { return nil }
 func (o *stubOpForCodec) Inverse(Node) Op           { return o }
 
@@ -350,8 +350,8 @@ func TestOtherVersionIsRefused(t *testing.T) {
 	const src = `Low\-tide is at four.`
 	fl := MarkdownFlavor{}
 	for v, op := range map[int]string{
-		opCodecVersion - 1: `{"v":2,"type":"insert-text","author":"ann","hlc":9,"payload":{"node":"p-00002","offset":0,"text":"At "}}`,
-		opCodecVersion + 1: `{"v":4,"type":"insert-text","author":"ann","hlc":9,"payload":{"node":"p-00002","offset":0,"text":"At "}}`,
+		opCodecVersion - 1: `{"v":3,"type":"insert-text","author":"ann","hlc":9,"payload":{"node":"p-00002","offset":0,"text":"At "}}`,
+		opCodecVersion + 1: `{"v":5,"type":"insert-text","author":"ann","hlc":9,"payload":{"node":"p-00002","offset":0,"text":"At "}}`,
 	} {
 		if op, err := UnmarshalOp([]byte(op), fl, nil); op != nil || !errors.Is(err, ErrOtherVersion) {
 			t.Errorf("an op of version %d gives %v and %v, want ErrOtherVersion", v, op, err)

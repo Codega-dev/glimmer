@@ -44,11 +44,16 @@ func (e *Editor) MarkSavedAt(p SavePoint) {
 //
 // Call it right after Reload or SetSource, before any edit and before a shared
 // document goes live: it is not an edit, so it is not undoable and sends
-// peers nothing. Every peer loads the same text and review instead.
+// peers nothing. Every peer loads the same text and review instead. In a document
+// that ops have changed already it does what SyncReview does.
 func (e *Editor) LoadReview(r Review) Review {
+	if l, ok := e.OpLog.(*MergeOpLog); ok && l.state != nil {
+		// Others are in the document already: what they wrote is not saved.
+		return e.SyncReview(r)
+	}
 	e.Comments, e.heldReview = ApplyReview(e.Doc, r)
 	if l, ok := e.OpLog.(*MergeOpLog); ok {
-		l.treeChanged()
+		l.SetDoc(e.Doc)
 	}
 	first := FirstPosition(e.Doc)
 	e.Selection = Range{Anchor: first, Focus: first}
