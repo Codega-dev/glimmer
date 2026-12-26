@@ -136,6 +136,10 @@ const (
 	// fill reads distinctly from both its resting tone and the transient hover
 	// preview (and opposite the pressed shift).
 	SelectedShift = 0.20
+	// DeepPressedShift is the blend strength for the deep pressed cue — the
+	// same contrasting direction as hover but stronger, for fills near a
+	// luminance extreme where PressedColor has no room to move.
+	DeepPressedShift = 0.20
 	// DisabledDesaturate is how far a disabled fill collapses toward its
 	// luminance-gray (0 = unchanged, 1 = fully gray).
 	DisabledDesaturate = 0.80
@@ -222,6 +226,19 @@ func SelectedColor(base color.RGBA) color.RGBA {
 		return Lighten(base, SelectedShift)
 	}
 	return Darken(base, SelectedShift)
+}
+
+// DeepPressedColor shifts a fill in the same direction as HoverColor but
+// further, by DeepPressedShift. It is the pressed cue for fills near a
+// luminance extreme, where PressedColor has no room to move: a light fill
+// near white cannot lighten enough to read, and a dark fill near black cannot
+// darken enough, so pressed follows hover's direction instead and goes
+// stronger.
+func DeepPressedColor(base color.RGBA) color.RGBA {
+	if Luma(base) >= 0.5 {
+		return Darken(base, DeepPressedShift)
+	}
+	return Lighten(base, DeepPressedShift)
 }
 
 // DisabledFill desaturates a fill toward gray and fades it slightly, so a

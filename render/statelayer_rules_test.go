@@ -39,6 +39,36 @@ func TestHoverPressedStraddleByLuminance(t *testing.T) {
 	}
 }
 
+func TestDeepPressedMovesLikeHoverButFurther(t *testing.T) {
+	dark := color.RGBA{R: 0x1c, G: 0x1a, B: 0x20, A: 0xff}  // near-black, luma < 0.5
+	light := color.RGBA{R: 0xe6, G: 0xe0, B: 0xe8, A: 0xff} // near-white, luma > 0.5
+
+	for _, tc := range []struct {
+		name string
+		base color.RGBA
+	}{
+		{"dark", dark},
+		{"light", light},
+	} {
+		hoverDelta := Luma(HoverColor(tc.base)) - Luma(tc.base)
+		deepDelta := Luma(DeepPressedColor(tc.base)) - Luma(tc.base)
+		if hoverDelta == 0 {
+			t.Errorf("%s: hover did not move luma from base", tc.name)
+			continue
+		}
+		// Same direction as hover.
+		if (deepDelta > 0) != (hoverDelta > 0) {
+			t.Errorf("%s: DeepPressedColor moves luma opposite to HoverColor: base=%.3f hover=%.3f deep=%.3f",
+				tc.name, Luma(tc.base), Luma(HoverColor(tc.base)), Luma(DeepPressedColor(tc.base)))
+		}
+		// Further than hover.
+		if deepDelta*hoverDelta <= hoverDelta*hoverDelta {
+			t.Errorf("%s: DeepPressedColor should move luma further than HoverColor: base=%.3f hover=%.3f deep=%.3f",
+				tc.name, Luma(tc.base), Luma(HoverColor(tc.base)), Luma(DeepPressedColor(tc.base)))
+		}
+	}
+}
+
 func TestDisabledFillDesaturates(t *testing.T) {
 	base := color.RGBA{R: 0x67, G: 0x50, B: 0xa4, A: 0xff}
 	got := DisabledFill(base)
