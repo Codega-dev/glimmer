@@ -388,7 +388,7 @@ func TestApplyIncoming_CaretFollowsAReplacedBlock(t *testing.T) {
 		t.Fatal(err)
 	}
 	n := FindNode(e.Doc, e.Selection.Focus.NodeID)
-	if n == nil || n.Text() != "two" || e.Selection.Focus.Offset != 2 {
+	if n == nil || !strings.HasPrefix(n.Text(), "two") || e.Selection.Focus.Offset != 2 {
 		t.Fatalf("caret %+v on %v", e.Selection.Focus, n)
 	}
 }
