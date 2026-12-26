@@ -590,12 +590,7 @@ func (tt *Tree) drawRowRange(rowsTarget canvas.Surface, ds treeDrawState, firstR
 			if tt.ActionsReveal == ActionsRevealOnHover {
 				c = tt.rowWash(node, base)
 			}
-			render.DrawRoundedFilled(rowsTarget, render.Rect{X: ds.b.X, Y: rowY, W: ds.b.W, H: rowH}, theme.ShapeRadius(tt.Shape(), ds.b.W, rowH), c)
-			// Leading Primary accent bar so the selection reads with more
-			// contrast than the flat neutral wash alone.
-			if selected && ds.tok.Primary.A > 0 {
-				rowsTarget.FillRect(image.Rect(ds.b.X, rowY, ds.b.X+ds.tok.Space(0.75), rowY+rowH), ds.tok.Primary)
-			}
+			tt.drawRowWash(rowsTarget, ds, row, rowY, rowH, c, selected)
 		}
 		// Per-cell chrome (conditional fills + the uniform border ring) paints
 		// behind the cell widgets, over the row washes above. See
@@ -722,6 +717,80 @@ func (tt *Tree) rowStateLayer(node *TreeNode) (on color.RGBA, opacity float64, s
 		return th.PrimaryStates.Hover, render.StateHoverOpacity, false, true
 	}
 	return color.RGBA{}, 0, false, false
+}
+
+// drawRowWash paints a row's state-layer wash as a square-cornered rectangle
+// spanning the full row, with the leading Primary accent bar for a selected
+// row. Adjacent rows therefore join with no gap or notch. Only a row that
+// touches a rounded corner of the surface the rows sit on — the Tree's own
+// frame, or a Popover paper when this Tree is popup content — is clipped to
+// that surface's rounded outline, so neither the wash nor the bar paints over
+// a corner arc.
+func (tt *Tree) drawRowWash(target canvas.Surface, ds treeDrawState, row, rowY, rowH int, c color.RGBA, selected bool) {
+	rowRect := render.Rect{X: ds.b.X, Y: rowY, W: ds.b.W, H: rowH}
+	clipRect, corners := tt.rowWashClip(ds, row, rowY, rowH, rowRect)
+	paint := func(layer canvas.Surface, local image.Rectangle) {
+		layer.FillRect(local, c)
+		if selected && ds.tok.Primary.A > 0 {
+			layer.FillRect(image.Rect(local.Min.X, local.Min.Y, local.Min.X+ds.tok.Space(0.75), local.Max.Y), ds.tok.Primary)
+		}
+	}
+	if corners.IsZero() {
+		paint(target.SubSurface(clipRect), clipRect)
+		return
+	}
+	render.PaintRoundedClipped(target, clipRect, corners, paint)
+}
+
+// rowWashClip returns the rect the wash and bar are painted in and the
+// rounded corners they clip to. A row that does not reach a surface corner
+// keeps the full row rect and all-square corners. A framed Tree's rows
+// clip to the frame's inner rounded rect, inset by the border width so the
+// arc centres line up with the frame's; a popup List's first and last rows
+// clip to the Popover paper's arc, with the radius shrunk by the paper's
+// pads so the clip stays inside the paper's outline.
+func (tt *Tree) rowWashClip(ds treeDrawState, row, rowY, rowH int, rowRect render.Rect) (image.Rectangle, render.Corners) {
+	clip := image.Rect(rowRect.X, rowRect.Y, rowRect.Right(), rowRect.Bottom())
+	var corners render.Corners
+	if !tt.frameless() {
+		r := max(ds.st.BorderRadius-ds.st.BorderWidth, 0)
+		if r <= 0 {
+			return clip, corners
+		}
+		bw := ds.st.BorderWidth
+		if 2*bw >= rowRect.W {
+			return clip, corners
+		}
+		// Clip to the frame's inner rect (bounds inset by the border width):
+		// the arc centres then line up with the frame's inner rounded rect.
+		clip = image.Rect(rowRect.X, rowRect.Y, rowRect.Right(), rowRect.Bottom()).Intersect(
+			image.Rect(ds.b.X+bw, ds.b.Y+bw, ds.b.Right()-bw, ds.b.Bottom()-bw))
+		if clip.Empty() {
+			return clip, corners
+		}
+		if clip.Min.Y < ds.b.Y+bw+r && clip.Max.Y > ds.b.Y+bw {
+			corners.TL, corners.TR = r, r
+		}
+		if clip.Max.Y > ds.b.Bottom()-bw-r && clip.Min.Y < ds.b.Bottom()-bw {
+			corners.BL, corners.BR = r, r
+		}
+		return clip, corners
+	}
+	if tt.popupPaperRadius <= 0 {
+		return clip, corners
+	}
+	r := max(tt.popupPaperRadius-tt.popupPaperPad, 0)
+	if r <= 0 {
+		return clip, corners
+	}
+	top, bottom := tt.popupPaperY+tt.popupPaperPad, tt.popupPaperY+tt.popupPaperH-tt.popupPaperPad
+	if rowY < top+r && rowY+rowH > top {
+		corners.TL, corners.TR = r, r
+	}
+	if rowY+rowH > bottom-r && rowY < bottom {
+		corners.BL, corners.BR = r, r
+	}
+	return clip, corners
 }
 
 // rowBaseFill is the opaque colour under node's state layer: the body fill

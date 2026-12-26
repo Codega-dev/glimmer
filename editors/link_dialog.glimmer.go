@@ -38,7 +38,7 @@ func (linkDialog *LinkDialog) Build() {
 	catalog.ApplyVariant(_open, "Button", "Text")
 	_actions.AddChild(_open)
 	_cancel := inputs.NewButton(linkDialog.ID()+".cancel", "Cancel")
-	catalog.ApplyVariant(_cancel, "Button", "Outlined")
+	catalog.ApplyVariant(_cancel, "Button", "Text")
 	_actions.AddChild(_cancel)
 	_apply := inputs.NewButton(linkDialog.ID()+".apply", "Apply")
 	catalog.ApplyVariant(_apply, "Button", "Filled")

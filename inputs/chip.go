@@ -11,10 +11,9 @@ import (
 
 // ChipVariant selects the chip's surface style. Filled (default) is the
 // Material 3 filled pill; Outlined draws a 1dp border with a transparent fill
-// and takes the button corner shape (the theme's Shape role, Soft = 8px in
-// the default theme) rather than the pill (MUI's `variant="outlined"`); Soft
-// and Label are pale pills with dark ink. New values are appended, so a saved
-// ordinal keeps its meaning.
+// (MUI's `variant="outlined"`); Soft and Label are pale pills with dark ink.
+// Every variant is a pill. New values are appended, so a saved ordinal keeps
+// its meaning.
 type ChipVariant int
 
 const (
@@ -24,8 +23,8 @@ const (
 	ChipFilled ChipVariant = iota
 	// ChipOutlined is the filter chip: a transparent body under a 1dp ring,
 	// the ring and label in the role's On*Container shade (the neutral
-	// Default role: an Outline ring and OnSurfaceVariant label). Takes the
-	// button corner shape.
+	// Default role: an Outline ring and OnSurfaceVariant label). A pill, like
+	// every variant.
 	ChipOutlined
 	// ChipSoft is the status chip: the Color role's pale *Container fill
 	// under its On*Container ink, no ring — a status that reads at a glance
@@ -59,9 +58,8 @@ const (
 // stretch layout keeps its size-token height instead of filling the row.
 //
 // Variants supported (mirrors https://mui.com/material-ui/react-chip/):
-//   - ChipVariant: Filled (default), Outlined, Soft or Label. Filled, Soft
-//     and Label are pills (radius = height/2); Outlined uses the button
-//     corner shape (the theme's Shape token, Soft = 8px).
+//   - ChipVariant: Filled (default), Outlined, Soft or Label. Every variant
+//     is a pill (radius = height/2).
 //   - ChipSize: Medium (32dp) or Small (24dp).
 //   - Color: the WidgetColor role. Defaults to WidgetColorDefault — the
 //     neutral tone (MUI's color="default"): an OnSurface wash at
@@ -300,14 +298,11 @@ func (c *Chip) deleteRect() render.Rect {
 	}
 }
 
-// syncShape computes the variant's shape role (Pill for ChipFilled, ChipSoft and
-// ChipLabel; ShapeInherit for ChipOutlined), then applies it if autoShape is
-// unset or matches.
+// syncShape applies the pill shape role for every ChipVariant, then applies
+// it if autoShape is unset or matches — a shape the caller set via SetShape
+// is kept.
 func (c *Chip) syncShape() {
 	role := render.Pill
-	if c.ChipVariant == ChipOutlined {
-		role = render.ShapeInherit
-	}
 	if !c.autoShapeSet || c.Shape() == c.autoShape {
 		c.SetShape(role)
 		c.autoShape = role
@@ -581,8 +576,8 @@ func (c *Chip) applyChipStyles() {
 	neutral := c.Color == WidgetColorDefault && c.Fill.IsZero() &&
 		(c.ChipVariant == ChipFilled || c.ChipVariant == ChipSoft)
 
-	// Chip body: the corner radius is the variant's shape role (Pill for
-	// Filled, ShapeInherit for Outlined). Button's sizedStyle memo derives
+	// Chip body: the corner radius is the pill shape role for every
+	// variant. Button's sizedStyle memo derives
 	// the pixel radius from the drawn size, so the chip leaves BorderRadius
 	// unset below rather than baking bounds into the styles (which would
 	// restyle and repaint on the first pass after every layout). A flat

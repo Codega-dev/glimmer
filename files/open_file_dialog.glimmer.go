@@ -90,7 +90,7 @@ func (openFileDialog *OpenFileDialog) Build() {
 	_btnRow := core.NewBaseWidget(openFileDialog.ID() + ".btnRow")
 	_btnRow.SetLayout(layout.NewHorizontalLayout(theme.Active().Tokens.Space(theme.GapUnitDefault)))
 	_cancel := inputs.NewButton(openFileDialog.ID()+".cancel", "Cancel")
-	catalog.ApplyVariant(_cancel, "Button", "Outlined")
+	catalog.ApplyVariant(_cancel, "Button", "Text")
 	_btnRow.AddChild(_cancel)
 	_btnSpacer := inputs.NewSpacer(openFileDialog.ID() + ".btnSpacer")
 	_btnRow.AddChild(_btnSpacer)

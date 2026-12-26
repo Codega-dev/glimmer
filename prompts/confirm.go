@@ -22,7 +22,7 @@ var confirmSeq atomic.Uint64
 // host's auto-plumbed row-delete composes this rather than hand-rolling a
 // dialog per page.
 //
-// The footer is a DialogActions ButtonGroup (Cancel/Outlined + confirm/Filled via
+// The footer is a DialogActions ButtonGroup (Cancel/Text + confirm/Filled via
 // NewDialogActionsGroup), so the emphasis convention lives in the preset, not
 // in per-button calls here. The Dialog footer already right-aligns its actions
 // at an 8px inter-action gap, so the preset's spacer is dropped — inside this

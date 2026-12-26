@@ -521,7 +521,7 @@ func (p *filterPanel) buildAddEditor() {
 }
 
 // buttonRow builds the Cancel / Apply filter footer: the DialogActions
-// save/cancel shape (Outlined Cancel, spacer, Filled confirm), so this
+// save/cancel shape (Text Cancel, spacer, Filled confirm), so this
 // popover orders and weighs its pair like every other editor. Both entries
 // are actions — they fire and dismiss, never select. Stretched so the spacer
 // separates the pair across the panel.

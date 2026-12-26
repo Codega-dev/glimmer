@@ -21,7 +21,7 @@ import (
 // shrink-wrapped group the spacer collapses and the pair just sits together.
 //
 // Shipped shapes:
-//   - DialogActions (NewDialogActionsGroup): Cancel(Outlined) + spacer +
+//   - DialogActions (NewDialogActionsGroup): Cancel(Text) + spacer +
 //     Confirm(Filled) — the one save/cancel shape, so every dialog footer and
 //     inline editor orders and weights the pair the same way.
 //   - SaveCancel (NewSaveCancelGroup): DialogActions with the labels fixed to
@@ -52,13 +52,12 @@ func dialogActionsGap() int {
 // newFooterGroup returns the shared action-bar base: horizontal unless
 // vertical, gapped, Text-variant members, no selection state.
 //
-// addCancelAction adds the footer family's Cancel entry: an Outlined action,
-// so the secondary choice still reads as a button beside the Filled confirm
-// (a bare Text Cancel reads as a link). One helper, so every footer shape
-// weighs Cancel identically.
+// addCancelAction adds the footer family's Cancel entry: a Text action
+// beside the Filled confirm. One helper, so every footer shape weighs
+// Cancel identically.
 func addCancelAction(bg *ButtonGroup, id, label string, onCancel func()) *Button {
 	cancel := bg.AddActionButton(id, label, onCancel)
-	bg.SetButtonVariant(cancel, theme.ButtonOutlined)
+	bg.SetButtonVariant(cancel, theme.ButtonText)
 	return cancel
 }
 
@@ -71,7 +70,7 @@ func newFooterGroup(id string, vertical bool) *ButtonGroup {
 
 // NewDialogActionsGroup builds the save/cancel footer: a Cancel action, a
 // spacer, and a confirm action pinned to the trailing edge (Material 3 dialog
-// actions, MUI DialogActions). Cancel is Outlined, confirm carries Filled
+// actions, MUI DialogActions). Cancel is Text, confirm carries Filled
 // emphasis — the same order and weights in every dialog and inline editor
 // (prompts.Confirm, guard and routing editors, filter popovers). Both entries
 // are actions — they fire their callback and never become the group's
@@ -87,7 +86,7 @@ func NewDialogActionsGroup(id, cancelLabel, confirmLabel string, onCancel, onCon
 }
 
 // NewSaveCancelGroup builds the save footer for an editor: the DialogActions
-// shape with its labels fixed — "Cancel" (Outlined) on the leading edge,
+// shape with its labels fixed — "Cancel" (Text) on the leading edge,
 // "Save" (Filled) pinned to the trailing edge — so every editor that saves
 // reads the same. Use NewDialogActionsGroup only where the confirm action is
 // not a save and its verb carries meaning (a confirm prompt's "Delete").
@@ -106,7 +105,7 @@ const (
 
 // NewStackedActionsGroup builds a vertical dialog footer for narrow dialogs
 // (Material 3 stacked actions): a Cancel action, a spacer, and a confirm action pinned
-// to the bottom edge. Same emphases as NewDialogActionsGroup (Outlined +
+// to the bottom edge. Same emphases as NewDialogActionsGroup (Text +
 // Filled).
 // Both entries are actions; nil callbacks are no-ops.
 func NewStackedActionsGroup(id, cancelLabel, confirmLabel string, onCancel, onConfirm func()) *ButtonGroup {
@@ -183,7 +182,7 @@ func (bg *ButtonGroup) SetSwitchOn(on bool) {
 }
 
 // SetButtonVariant pins an explicit Material 3 variant on one member button, so a
-// heterogeneous rail (Outlined Cancel beside Filled confirm) survives the group's
+// heterogeneous rail (Text Cancel beside Filled confirm) survives the group's
 // connected-style rebuild — without this the next rebuild would reset every
 // member to the group's Variant. The override is recorded, not just applied:
 // later adds, SetSize / SetEnabled / SetColor, and Layout-triggered rebuilds

@@ -1,6 +1,6 @@
 # ButtonGroup — StackedActions
 
-Vertical save/cancel footer for narrow dialogs (M3 stacked actions). Add Cancel (Outlined) + spacer + confirm (Filled) as action buttons, or build it in code with NewStackedActionsGroup.
+Vertical save/cancel footer for narrow dialogs (M3 stacked actions). Add Cancel (Text) + spacer + confirm (Filled) as action buttons, or build it in code with NewStackedActionsGroup.
 
 Widget overview: [index.md](index.md).
 
@@ -12,7 +12,7 @@ Widget overview: [index.md](index.md).
 
 **Config:** StackedActions variant defaults (Variant=3, Gap=8, Vertical=true, Look=Actions).
 
-**Expect:** Vertical save/cancel footer for narrow dialogs (M3 stacked actions). Add Cancel (Outlined) + spacer + confirm (Filled) as action buttons, or build it in code with NewStackedActionsGroup.
+**Expect:** Vertical save/cancel footer for narrow dialogs (M3 stacked actions). Add Cancel (Text) + spacer + confirm (Filled) as action buttons, or build it in code with NewStackedActionsGroup.
 
 ## enabled-false
 
