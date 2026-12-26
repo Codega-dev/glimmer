@@ -122,7 +122,14 @@ func notificationListSpec() catalog.Widget {
 			{Name: "Remove", ParamTypes: []string{"string"}, Doc: "Detaches the posted item with the given key (Post's return value)."},
 			{Name: "Clear", Doc: "Detaches every posted item; authored children and the bound source are untouched."},
 		},
-		New:      func(id string) core.Widget { return NewNotificationList(id) },
+		New: func(id string) core.Widget { return NewNotificationList(id) },
+		Example: func(w core.Widget) {
+			n := w.(*NotificationList)
+			n.Put("example-info", NoticeData{Title: "Welcome", Body: "Your workspace is ready.", Severity: NoticeInfo, Dismissible: true})
+			n.Put("example-success", NoticeData{Title: "Saved", Body: "Changes were saved.", Severity: NoticeSuccess, Dismissible: true})
+			n.Put("example-warning", NoticeData{Title: "Heads up", Body: "Maintenance is scheduled tonight.", Severity: NoticeWarning, Dismissible: true})
+			n.Show()
+		},
 		Fields:   append(notificationListFields(), notificationListEmptyFields()...),
 		Features: notificationListFeatures(),
 		Style:    notificationListStyle(),

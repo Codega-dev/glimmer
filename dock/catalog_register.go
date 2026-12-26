@@ -3,6 +3,7 @@ package dock
 import (
 	"github.com/ricochet2200/glimmer/catalog"
 	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/inputs"
 )
 
 func init() {
@@ -14,6 +15,14 @@ func init() {
 		Qualifier:       "dock",
 		AcceptsChildren: true,
 		New:             func(id string) core.Widget { return NewDockArea(id) },
+		Example: func(w core.Widget) {
+			a := w.(*DockArea)
+			if a.Root() != nil {
+				return
+			}
+			a.AddPanel(NewDockPanel(a.ID()+"-one", "One", inputs.NewLabel(a.ID()+"-one-label", "Panel one")))
+			a.AddPanel(NewDockPanel(a.ID()+"-two", "Two", inputs.NewLabel(a.ID()+"-two-label", "Panel two")))
+		},
 	})
 	registerDockVariants()
 }

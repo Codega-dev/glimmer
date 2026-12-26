@@ -3,6 +3,7 @@ package inputs
 import (
 	"github.com/ricochet2200/glimmer/catalog"
 	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/menus"
 )
 
 func init() {
@@ -70,6 +71,18 @@ func init() {
 		Constructor: "NewMenuBar",
 		Qualifier:   "inputs",
 		New:         func(id string) core.Widget { return NewMenuBar(id) },
+		Example: func(w core.Widget) {
+			mb := w.(*MenuBar)
+			if len(mb.Children()) > 0 {
+				return
+			}
+			for _, title := range []string{"File", "Edit", "View"} {
+				mb.Add(title, NewMenu(mb.ID()+"-"+title, []menus.MenuItem{
+					{Label: "Open"},
+					{Label: "Save"},
+				}))
+			}
+		},
 	})
 	catalog.RegisterBuiltinVariant(catalog.Variant{
 		Base:            "MenuBar",

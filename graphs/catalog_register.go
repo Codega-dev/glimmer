@@ -25,7 +25,7 @@ func init() {
 		New: func(id string) core.Widget { return NewGraph(id) },
 		Example: func(w core.Widget) {
 			g := w.(*Graph)
-			if !g.ReadOnly || len(g.Nodes()) > 0 {
+			if len(g.Nodes()) > 0 {
 				return
 			}
 			for i, label := range []string{"Start", "Check", "Done"} {

@@ -51,6 +51,12 @@ func init() {
 			Field: "source", Type: "string", Setter: "SetSource", Property: "Source",
 		}},
 		New: func(id string) core.Widget { return NewEditor(id, nil) },
+		Example: func(w core.Widget) {
+			e := w.(*Editor)
+			if e.Source() == "" {
+				e.SetSource("# Getting started\n\nSample text for the editor.")
+			}
+		},
 		Fields: []catalog.FieldSpec{
 			{
 				Name: "Source", Label: "Source", Type: catalog.FieldString, Default: "",
