@@ -344,6 +344,9 @@ func (e *Editor) insertTextWithMarks(p Position, text string, marks map[string]b
 		return n
 	}
 
+	// One step to undo, as in ApplyMark.
+	e.beginUndoGroup()
+	defer e.endUndoGroup()
 	if err := e.applyOp(&OpRemoveNode{
 		NodeID:   leaf.NodeID(),
 		AuthorID: e.Author,
@@ -995,6 +998,9 @@ func (e *Editor) ApplyMark(r Range, mark string, value bool) {
 			return n
 		}
 
+		// One step to undo: half of it would leave a part of the text out.
+		e.beginUndoGroup()
+		defer e.endUndoGroup()
 		removeOp := &OpRemoveNode{
 			NodeID:   leaf.NodeID(),
 			AuthorID: e.Author,
@@ -1219,18 +1225,22 @@ func (e *Editor) ApplyMark(r Range, mark string, value bool) {
 					} else {
 						ensureGroup()
 						_ = e.applyOp(&OpSetAttr{
-							NodeID: tr.NodeID(),
-							Key:    mark,
-							Value:  value,
+							NodeID:   tr.NodeID(),
+							Key:      mark,
+							Value:    value,
+							AuthorID: e.Author,
+							Stamp:    nextLamportTS(),
 						})
 						recordMarked(tr.NodeID(), tr.RuneCount())
 					}
 				} else if emb, ok := leaf.(*EmbedNode); ok && emb.Kind() == "raw" && isRawMark {
 					ensureGroup()
 					_ = e.applyOp(&OpSetAttr{
-						NodeID: emb.NodeID(),
-						Key:    mark,
-						Value:  value,
+						NodeID:   emb.NodeID(),
+						Key:      mark,
+						Value:    value,
+						AuthorID: e.Author,
+						Stamp:    nextLamportTS(),
 					})
 				}
 			}
