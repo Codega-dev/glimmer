@@ -17,9 +17,10 @@ import (
 // done, and this package what comes of it. A host puts it in the name of the channel
 // people meet on, so that an old client and a new one never do.
 //
-// It goes up with every change to what an op does to a document, to the op codec
-// or to DocSnapshot.
-const EngineVersion = 3
+// It goes up with every change to what an op does to a document, to the op codec, to
+// DocSnapshot, or to the runs that a parsed document has. It is opCodecVersion, so
+// there is one number to think of.
+const EngineVersion = opCodecVersion
 
 // MergeOpLog lets several people edit one document at once. Replicas open the
 // same document (stable NodeIDs), exchange codec-serialized ops, and converge:
