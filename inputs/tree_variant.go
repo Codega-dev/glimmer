@@ -21,7 +21,7 @@ import (
 //   - TreeEmbedded: TreeTable dressed for embedding in flowing content (the
 //     editor's block-level table): a flat header (no heavy band), a Soft shape
 //     so the container corners round, and the default hairline row dividers +
-//     hover. The rounded outer frame comes from the Soft shape via
+//     hover. A long column title wraps (WrapHeader). The rounded outer frame comes from the Soft shape via
 //     theme.ShapeRadius at draw time (see Tree.Draw), not a literal radius.
 type TreeVariant int
 
@@ -46,6 +46,7 @@ func (tt *Tree) SetVariant(v TreeVariant) {
 		tt.SuppressHierarchy = true
 		tt.HideRoot = true
 		tt.FlatHeader = true
+		tt.WrapHeader = true
 		tt.SetShape(render.Soft)
 	case TreeTable:
 		tt.SuppressHierarchy = true

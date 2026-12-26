@@ -28,7 +28,27 @@ func (tt *Tree) SetCellCursor(row, col int) {
 	}
 	tt.cursorRow = render.ClampInt(row, 0, rows-1)
 	tt.cursorCol = render.ClampInt(col, 0, cols-1)
+	tt.scrollCursorColumnIntoView()
 	tt.Repaint()
+}
+
+// scrollCursorColumnIntoView moves a grid that scrolls sideways just far
+// enough to show the cell cursor's column, its left edge first.
+func (tt *Tree) scrollCursorColumnIntoView() {
+	if !tt.showHBar || tt.cursorCol < tt.frozenCount() {
+		return
+	}
+	widths := tt.columnWidths()
+	view := tt.bodyViewport()
+	left, right := max(view.X, tt.frozenEdge(widths)), view.Right()-tt.trailingReserveW()
+	x := tt.columnLeftW(widths, tt.cursorCol)
+	dx := min(max(x+widths[tt.cursorCol]-right, 0), x-left)
+	if x < left {
+		dx = x - left
+	}
+	if dx != 0 {
+		tt.ScrollBy(dx, 0)
+	}
 }
 
 // GridEnter places the cell cursor as if the document caret entered the

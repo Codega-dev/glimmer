@@ -71,6 +71,9 @@ func (tt *Tree) HeaderHeightPx() int { return tt.headerH() }
 // resolver, see RowHeightPx.
 func (tt *Tree) IndentStepPx() int { return tt.indentStep() }
 
+// CellPadPx is the space a cell keeps on its left and on its right, in pixels.
+func (tt *Tree) CellPadPx() int { return tt.cellPad() }
+
 // Col0LeadPx returns the resolved column-0 content offset for a row at the
 // given visual depth: the handle gutter, the per-depth indent and the caret
 // slot as configured, plus the cell inset — the X a column-0 cell starts at,
@@ -755,16 +758,20 @@ func (tt *Tree) headerVisible() bool {
 
 // headerH returns the effective header strip height: one Title line plus
 // 2×Space(RowPadV), the same height as a section heading row, or 0 when the
-// header is hidden. List sets SuppressHeader so a single-column list reads as
+// header is hidden. A title that WrapHeader wraps adds its other lines. List sets SuppressHeader so a single-column list reads as
 // a flat list, not a table with a column header.
 func (tt *Tree) headerH() int {
 	if !tt.headerVisible() {
 		return 0
 	}
-	// Header titles are single-line and paint in the Title role, so the
-	// header is one Title line (never shorter than a body line) plus RowPadV
-	// padding on both sides — the same height as a section heading row.
-	return max(tt.textLineH(), tt.headingLineH()) + tt.rowPadPx()
+	// Header titles paint in the Title role, so the header is one Title line
+	// (never shorter than a body line) plus RowPadV padding on both sides — the
+	// same height as a section heading row.
+	h := max(tt.textLineH(), tt.headingLineH()) + tt.rowPadPx()
+	if tt.WrapHeader {
+		h += (tt.wrappedTitles().most - 1) * tt.headingLineH()
+	}
+	return h
 }
 
 // ensureFilterBar lazily builds the Tree's own chip FilterBar, bound to the

@@ -21,9 +21,10 @@ func (tt *Tree) trailingSlotW() int {
 }
 
 // addColumnReserved reports whether the designer's "+ Add column" has a
-// header to sit in: an add-column subscriber and a header strip.
+// header to sit in: an add-column subscriber and a header strip. A reader
+// cannot add one and gets no slot.
 func (tt *Tree) addColumnReserved() bool {
-	return tt.designerAddColumnPub.HasSubscribers() && !tt.SuppressHeader && tt.headerH() > 0
+	return tt.designerAddColumnPub.HasSubscribers() && tt.headerVisible() && !tt.accessRead()
 }
 
 // trailingReserveW is the width the trailing slot takes out of the grid: the

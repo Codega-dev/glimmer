@@ -312,15 +312,22 @@ func (tt *Tree) drawHeaderStrip(ds treeDrawState) {
 				// Elide a too-wide title with an ellipsis rather than hard-
 				// clipping mid-glyph ("Status" → "St"). Skipped while renaming:
 				// the live buffer must stay whole so the caret math lines up.
+				lines := []string{title}
 				if !editing {
 					fitW := contentRight - titleStart
 					if fitW <= 0 {
 						title = ""
+					} else if wrapped := tt.wrappedTitles().lines[i]; len(wrapped) > 1 {
+						lines = wrapped
 					} else {
 						title = fitSubheaderText(title, fitW)
+						lines[0] = title
 					}
 				}
-				tw := measureSubheaderText(title)
+				tw := 0
+				for _, ln := range lines {
+					tw = max(tw, measureSubheaderText(ln))
+				}
 				tx := titleStart
 				align := c.EffectiveAlign()
 				if !editing {
@@ -354,8 +361,19 @@ func (tt *Tree) drawHeaderStrip(ds treeDrawState) {
 					titleTarget.FillRect(image.Rect(tx, cy, tx+tw, cy+ch), hi)
 				}
 				if title != "" {
-					drawSubheaderText(titleTarget, title, tx,
-						render.Rect{X: ds.core.X, Y: ds.core.Y, W: ds.core.W, H: ds.headerH}, titleCol)
+					lineH := tt.headingLineH()
+					y := ds.core.Y + (ds.headerH-len(lines)*lineH)/2
+					for k, ln := range lines {
+						lx := tx
+						switch align {
+						case ColumnAlignCenter:
+							lx += (tw - measureSubheaderText(ln)) / 2
+						case ColumnAlignRight:
+							lx += tw - measureSubheaderText(ln)
+						}
+						drawSubheaderText(titleTarget, ln, lx,
+							render.Rect{X: ds.core.X, Y: y + k*lineH, W: ds.core.W, H: lineH}, titleCol)
+					}
 				}
 				if editing && !tt.selectAll {
 					// Caret: 1dp vertical bar at the cursor position
@@ -1323,6 +1341,9 @@ func (tt *Tree) headerTitleBox(widths []int, i int) (render.Rect, bool) {
 	// title outside the Tree.
 	clip := image.Rect(x, core.Y, right, core.Y+headerH).
 		Intersect(image.Rect(core.X, core.Y, core.X+core.W, core.Y+headerH))
+	if slot := tt.addColumnRect(); !slot.IsEmpty() {
+		clip.Max.X = min(clip.Max.X, slot.X)
+	}
 	// Scrollable titles also stop at the frozen block's right edge — the
 	// pinned columns paint their own titles over that span.
 	if i >= tt.frozenCount() {

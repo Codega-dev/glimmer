@@ -385,6 +385,13 @@ func balanceColumns(w int, sizes [][]cellSize, full, word []int, pad, floor int)
 			word[c] = max(1, word[c]*w/words)
 		}
 	}
+	return settleColumns(w, sizes, full, word, pad)
+}
+
+// settleColumns is balanceColumns for widths that hold the padding, once the
+// longest words fit w.
+func settleColumns(w int, sizes [][]cellSize, full, word []int, pad int) (widths []int, cost float64) {
+	n := len(full)
 	ask := append([]int(nil), full...)
 	best := shareWidth(w, ask, word)
 	cost = tableCost(sizes, best, pad)

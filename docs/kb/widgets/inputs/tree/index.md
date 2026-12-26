@@ -163,6 +163,15 @@ always wins. `TreeColumn.EffectiveAlign` is the resolved value the body,
 header title, totals and column menu all read, and a right-aligned header
 draws its sort caret on the title's leading side.
 
+## Column titles and widths
+
+A column is never narrower than its title on one line in the body's face. The
+title is drawn in a larger one, so a long title can end in "…". With
+`WrapHeader` (set by the Embedded variant) a title wraps at its spaces and the
+header grows, and the column is wide enough for the title's longest word as it
+is drawn. `FitColumns` hands the widths to the host: it gets the shared width,
+the least width of each column and the width that shows its title on one line.
+
 ## Totals row
 
 `ShowTotals` (a Feature) adds a one-row band directly under the body, above

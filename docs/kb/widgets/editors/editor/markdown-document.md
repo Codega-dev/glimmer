@@ -4,7 +4,7 @@ CommonMark + GFM on a chrome-free surface. Lossless round-trip. Pins FlavorKind 
 
 Widget overview: [index.md](index.md). Link model: [links.md](links.md).
 
-Images: see [images.md](images.md) for image bytes going to the host (`OnInsertImage`), supported formats, and image pasting.
+Tables: see [tables.md](tables.md). Images: see [images.md](images.md) for image bytes going to the host (`OnInsertImage`), supported formats, and image pasting.
 
 **Escapes:** `\-` and `&nbsp;` show as the character they stand for and stay in
 the file as they are spelled (see [glfm.md](../../../glfm.md)). To the caret, a
