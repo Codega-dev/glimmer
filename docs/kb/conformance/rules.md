@@ -199,7 +199,7 @@ new backlog cannot escape its ceiling. The current sizes:
 | `typeBacklog` | 0 |
 | `glyphBacklog` | 1 |
 | `iconBacklog` | 0 |
-| `namedSpacingBacklog` | 13 |
+| `namedSpacingBacklog` | 14 |
 | `packageInvariantBacklog` | 11 |
 | `catalogSaveAccessBacklog` | 22 |
 
