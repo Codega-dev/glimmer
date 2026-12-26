@@ -310,12 +310,12 @@ func TestOpCodec_MetaOps(t *testing.T) {
 
 func TestOpCodec_UnknownOpTypeIsAnIdentifiableError(t *testing.T) {
 	// What a build without the metadata ops sees: a type it has no case for.
-	data := []byte(`{"v":2,"type":"set-future-thing","author":"a","hlc":1,"payload":{}}`)
+	data := []byte(`{"v":3,"type":"set-future-thing","author":"a","hlc":1,"payload":{}}`)
 	_, err := UnmarshalOp(data, fmFlavor(), nil)
 	if !errors.Is(err, ErrUnknownOpType) {
 		t.Fatalf("want ErrUnknownOpType, got %v", err)
 	}
-	if _, err := UnmarshalOp([]byte(`{"v":2,"type":"set-meta","author":"a","hlc":1,"payload":{"key":"k","raw":"k: 1\n","index":-1}}`), fmFlavor(), nil); err != nil {
+	if _, err := UnmarshalOp([]byte(`{"v":3,"type":"set-meta","author":"a","hlc":1,"payload":{"key":"k","raw":"k: 1\n","index":-1}}`), fmFlavor(), nil); err != nil {
 		t.Fatalf("set-meta should decode here: %v", err)
 	}
 }

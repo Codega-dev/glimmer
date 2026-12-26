@@ -2,6 +2,7 @@ package editors
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"sync/atomic"
 )
@@ -33,7 +34,18 @@ func ObserveLTS(remote uint64) {
 // between them stop being deterministic. Qualify Author per replica
 // (user/device/session); Phase 5 maps the server-vouched actor ID.
 
-const opCodecVersion = 2
+// opCodecVersion goes up with every change to what an op's bytes mean, and that
+// includes the runs a parsed document has: an op names them by number. Since 3
+// an escape or a character reference is a run of its own (source_spelling.go).
+// The branches riki/read and riki/undo both took 3 here and 2 for
+// docSnapshotVersion; whichever lands second takes the next ones.
+const opCodecVersion = 3
+
+// ErrOtherVersion is wrapped by what UnmarshalOp and AdoptSnapshot return for
+// bytes from a peer whose editor is of another version. The two cannot edit one
+// document: a host stops taking part, says that one side has to be reloaded, and
+// does not take a save of the other's for a base of its own.
+var ErrOtherVersion = errors.New("editors: the other side runs another version of the editor; the older one has to be reloaded")
 
 type opEnvelope struct {
 	V       int               `json:"v"`
@@ -216,14 +228,15 @@ func strOf(v any) string {
 // UnmarshalOp decodes op bytes produced by MarshalOp. Node subtrees
 // rebuild through flavor: plain shells come from NodeFactory, embed
 // renderers from resolveEmbed (nil keeps a placeholder shell — attrs
-// survive, paint degrades). Unknown types and versions fail: see MarshalOp.
+// survive, paint degrades). Unknown types and versions fail: see MarshalOp and
+// ErrOtherVersion.
 func UnmarshalOp(data []byte, flavor Flavor, resolveEmbed func(kind string, attrs map[string]any) EmbedRenderer) (Op, error) {
 	var env opEnvelope
 	if err := json.Unmarshal(data, &env); err != nil {
 		return nil, fmt.Errorf("opcodec: envelope: %w", err)
 	}
 	if env.V != opCodecVersion {
-		return nil, fmt.Errorf("opcodec: version %d, want %d", env.V, opCodecVersion)
+		return nil, fmt.Errorf("%w (its ops are version %d, these %d)", ErrOtherVersion, env.V, opCodecVersion)
 	}
 	var payload map[string]any
 	if err := json.Unmarshal(env.Payload, &payload); err != nil {

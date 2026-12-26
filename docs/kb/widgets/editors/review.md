@@ -105,6 +105,11 @@ Rules 2 to 4 also need the text they match to have been unique when it was saved
 A phrase that stood twice in the document proves nothing by standing there once:
 the copy left may be the wrong one.
 
+An anchor that finds no place this way is tried again on the text as its source
+spells it, `low\-tide` for `low-tide`: that is what the text was before the editor
+showed escapes and character references as what they stand for, so it is what older
+anchors quote and count in.
+
 Anything else is an **orphan**. It is never placed by guess and never dropped:
 `ApplyReview` returns it, a thread is in the store unattached with its quotes, and
 the next save writes it back unchanged.
@@ -205,6 +210,15 @@ is kept. An id in either `removed` beats any live copy, replies included. An ite
 both sides comes from the side with the later `updated`, a thread's `open` flag
 with it; a tie goes to the one whose JSON sorts last, which is arbitrary but the
 same everywhere. Replies merge by their own ids, and `removed` is the union.
+
+## Peers of another version
+
+Editors of different versions may give the same text other node ids, and then what
+one sends means something else to the other. `UnmarshalOp` and `AdoptSnapshot`
+refuse bytes of another version with `ErrOtherVersion` and change nothing. The host
+stops sharing that document and asks for the older side to be reloaded. It must not
+go on as if it had the other's text: taking a save of theirs for the saved baseline
+(`MarkSavedAs`) without having their ops would let the next save here undo it.
 
 ## Shared editing
 
