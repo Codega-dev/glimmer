@@ -22,7 +22,7 @@ Input arrives as typed event structs in `core`. The main ones:
   distance to scroll instead, so `mainwindow` hands on the notches that scroll as
   far: 12 CSS pixels asked for are 12 moved. A trackpad's events are small parts
   of a notch; a widget that moves in whole pixels, lines or rows adds them up
-  with `core.WheelSteps`.
+  with `core.WheelSteps`. A movement that is no number, or infinite, is none.
 - **`KeyEvent`** — a key press or release, with the `Key`, optional `Rune`,
   `Modifiers`, and a `Repeat` flag.
 - **`FocusEvent`** — fires when a widget gains or loses keyboard focus.

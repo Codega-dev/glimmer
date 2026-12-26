@@ -19,6 +19,7 @@ func TestWrapTextWidthsDropsTheSpaceAfterAWordThatJustFits(t *testing.T) {
 		{"north quay", 55, []string{"north", "quay"}},
 		{"northquay", 50, []string{"north", "quay"}},
 		{"north ", 50, []string{"north "}},
+		{"north\t", 50, []string{"north\t"}},
 	} {
 		runes := []rune(tc.text)
 		var got []string

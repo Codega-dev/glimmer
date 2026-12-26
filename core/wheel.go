@@ -11,10 +11,18 @@ import "math"
 // was given by less than one step, for as long as the direction stays the same.
 type WheelSteps struct{ rest float64 }
 
+// maxWheelSteps is more than any view scrolls by and fits any int with room.
+const maxWheelSteps = 1 << 30
+
 // Take adds delta and returns the whole steps there are now, cut toward zero.
 // A change of direction drops the fraction left from the other way, so turning
-// round answers at once.
+// round answers at once. A delta that is no number, or infinite, is no movement,
+// and none is larger than maxWheelSteps.
 func (w *WheelSteps) Take(delta float64) int {
+	if math.IsNaN(delta) || math.IsInf(delta, 0) {
+		return 0
+	}
+	delta = min(max(delta, -maxWheelSteps), maxWheelSteps)
 	if delta*w.rest < 0 {
 		w.rest = 0
 	}

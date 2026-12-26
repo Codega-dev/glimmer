@@ -59,3 +59,23 @@ func TestWheelStepsScrollGivesUpAtTheEnds(t *testing.T) {
 		t.Error("a view that fits its content used the wheel")
 	}
 }
+
+// A broken event moves nothing and leaves nothing behind for the next one; a
+// huge one goes to the end it points at.
+func TestWheelStepsTakesOddEvents(t *testing.T) {
+	for _, tc := range []struct {
+		delta float64
+		want  int
+	}{
+		{math.NaN(), 50}, {math.Inf(1), 50}, {math.Inf(-1), 50},
+		{1e300, 100}, {-1e300, 0}, {1e19, 100}, {-1e19, 0},
+	} {
+		var w WheelSteps
+		if got, _ := w.Scroll(50, 100, tc.delta); got != tc.want {
+			t.Errorf("a wheel of %v scrolled from 50 to %d, want %d", tc.delta, got, tc.want)
+		}
+		if got, _ := w.Scroll(50, 100, 10); got != 60 {
+			t.Errorf("10 more after a wheel of %v went to %d, want 60", tc.delta, got)
+		}
+	}
+}

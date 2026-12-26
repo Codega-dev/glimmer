@@ -610,9 +610,9 @@ func WrapTextWidths(runes []rune, runeWidths []int, maxW int) []WrapLine {
 			w = nw
 			end++
 		}
-		// A space at the very end hangs over the edge: it needs no line, and a
-		// caret after it still has one.
-		if end >= len(runes) || end == len(runes)-1 && runes[end] == ' ' {
+		// A space or tab at the very end hangs over the edge: it needs no line,
+		// and a caret after it still has one.
+		if end >= len(runes) || end == len(runes)-1 && (runes[end] == ' ' || runes[end] == '\t') {
 			out = append(out, WrapLine{RuneStart: start, RuneEnd: len(runes), Width: w})
 			break
 		}
