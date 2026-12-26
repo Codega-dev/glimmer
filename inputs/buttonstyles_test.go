@@ -4,6 +4,7 @@ import (
 	"image/color"
 	"testing"
 
+	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
 )
 
@@ -104,6 +105,99 @@ func TestButtonCheckedStateDefined(t *testing.T) {
 		if eqColor(bs.Checked.BackgroundColor, bs.Normal.BackgroundColor) &&
 			eqColor(bs.Checked.TextColor, bs.Normal.TextColor) {
 			t.Errorf("%s: Checked style is indistinguishable from Normal", vi.name)
+		}
+	}
+}
+
+// lightTokensForButtonStyles mirrors themes.LightTokens() for the fields
+// buttonStylesForVariant reads (the themes package can't be imported here —
+// it blank-imports inputs, which would close an import cycle through the
+// internal test package). Only the SurfaceLow / Primary values matter.
+func lightTokensForButtonStyles() theme.Tokens {
+	return theme.Tokens{
+		Primary:          color.RGBA{R: 0x67, G: 0x50, B: 0xa4, A: 0xff},
+		OnPrimary:        color.RGBA{R: 0xff, G: 0xff, B: 0xff, A: 0xff},
+		SurfaceLow:       color.RGBA{R: 0xe6, G: 0xe0, B: 0xe8, A: 0xff},
+		OnSurface:        color.RGBA{R: 0x1d, G: 0x1b, B: 0x20, A: 0xff},
+		OnSurfaceVariant: color.RGBA{R: 0x49, G: 0x45, B: 0x4f, A: 0xff},
+		Outline:          color.RGBA{R: 0x79, G: 0x74, B: 0x7e, A: 0xff},
+		SpacingBase:      4,
+	}
+}
+
+// darkTokensForButtonStyles mirrors themes.DarkTokens() for the fields
+// buttonStylesForVariant reads. See lightTokensForButtonStyles.
+func darkTokensForButtonStyles() theme.Tokens {
+	return theme.Tokens{
+		Primary:          color.RGBA{R: 0xd0, G: 0xbc, B: 0xff, A: 0xff},
+		OnPrimary:        color.RGBA{R: 0x38, G: 0x1e, B: 0x72, A: 0xff},
+		SurfaceLow:       color.RGBA{R: 0x1c, G: 0x1a, B: 0x20, A: 0xff},
+		OnSurface:        color.RGBA{R: 0xe6, G: 0xe0, B: 0xe9, A: 0xff},
+		OnSurfaceVariant: color.RGBA{R: 0xca, G: 0xc4, B: 0xd0, A: 0xff},
+		Outline:          color.RGBA{R: 0x93, G: 0x8f, B: 0x99, A: 0xff},
+		SpacingBase:      4,
+	}
+}
+
+func maxChannelDiff(a, b *color.RGBA) int {
+	if a == nil || b == nil {
+		return -1
+	}
+	d := 0
+	for _, p := range [][2]uint8{{a.R, b.R}, {a.G, b.G}, {a.B, b.B}} {
+		v := int(p[0]) - int(p[1])
+		if v < 0 {
+			v = -v
+		}
+		if v > d {
+			d = v
+		}
+	}
+	return d
+}
+
+// TestElevatedPressedVisible pins the deep-pressed cue: SurfaceLow sits near
+// a luminance extreme, so the Elevated pressed fill must differ clearly from
+// both rest and hover in either theme, where PressedColor would barely move.
+func TestElevatedPressedVisible(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		tok  theme.Tokens
+	}{
+		{"light", lightTokensForButtonStyles()},
+		{"dark", darkTokensForButtonStyles()},
+	} {
+		bs := buttonStylesForVariant(tc.tok, theme.ButtonElevated)
+		if bs.Normal == nil || bs.Hover == nil || bs.Pressed == nil {
+			t.Fatalf("%s: Elevated Normal/Hover/Pressed not all defined", tc.name)
+		}
+		if d := maxChannelDiff(bs.Pressed.BackgroundColor, bs.Normal.BackgroundColor); d < 12 {
+			t.Errorf("%s: Elevated pressed vs normal differs by %d levels, want >= 12 (pressed=%+v normal=%+v)",
+				tc.name, d, bs.Pressed.BackgroundColor, bs.Normal.BackgroundColor)
+		}
+		if d := maxChannelDiff(bs.Pressed.BackgroundColor, bs.Hover.BackgroundColor); d < 12 {
+			t.Errorf("%s: Elevated pressed vs hover differs by %d levels, want >= 12 (pressed=%+v hover=%+v)",
+				tc.name, d, bs.Pressed.BackgroundColor, bs.Hover.BackgroundColor)
+		}
+	}
+}
+
+// TestFilledPressedUnchanged pins that the Filled variant still derives its
+// pressed fill from PressedColor: the deep-pressed cue is Elevated-only.
+func TestFilledPressedUnchanged(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		tok  theme.Tokens
+	}{
+		{"light", lightTokensForButtonStyles()},
+		{"dark", darkTokensForButtonStyles()},
+	} {
+		bs := buttonStylesForVariant(tc.tok, theme.ButtonFilled)
+		if bs.Pressed == nil || bs.Pressed.BackgroundColor == nil {
+			t.Fatalf("%s: Filled Pressed background not defined", tc.name)
+		}
+		if want := render.PressedColor(tc.tok.Primary); *bs.Pressed.BackgroundColor != want {
+			t.Errorf("%s: Filled pressed = %+v, want PressedColor(Primary) %+v", tc.name, *bs.Pressed.BackgroundColor, want)
 		}
 	}
 }
