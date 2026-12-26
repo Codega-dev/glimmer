@@ -31,6 +31,7 @@ type dropdownList struct {
 	*core.BaseWidget
 	list    *Tree // a TreeList-variant Tree (single-column flat list)
 	scrollY int
+	wheel   core.WheelSteps // the part of a pixel the wheel has asked for so far
 
 	// rowTooltips shows the full label in a hover tooltip when the hovered
 	// row's column-0 content is ellipsised (wider than the row gives it). Menu
@@ -60,7 +61,7 @@ func newDropdownList(id string) *dropdownList {
 	// Wheel scrolls the body. The List is the hit target (a child), so the
 	// handler lives on it; the Tree has no native wheel handling of its own.
 	d.list.OnWheel = func(ev *core.WheelEvent) {
-		d.scrollBy(-int(ev.DY) * d.rowHeight())
+		d.scrollBy(d.wheel.Take(-ev.DY * float64(d.rowHeight())))
 		ev.Handled = true
 	}
 	return d

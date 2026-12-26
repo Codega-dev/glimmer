@@ -86,6 +86,11 @@ func (r *tableEmbedRenderer) installStructureMenuHandlers() {
 				return
 			}
 		}
+		// Enter opens the cell's link for a reader, Primary+Enter for a writer.
+		if ev.Key == core.KeyEnter && (r.reading() || ev.Modifiers.Primary()) && r.openCursorLink() {
+			ev.Handled = true
+			return
+		}
 		if baseKey != nil {
 			baseKey(ev)
 		}

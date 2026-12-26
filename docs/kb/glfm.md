@@ -44,13 +44,14 @@ What normalization does:
   wrap; it is rejoined under a single pair of markers.
 - Several blank lines between blocks become exactly one.
 - Inline HTML is kept byte for byte as opaque source and shown as source in
-  the editor, never rendered as HTML.
+  the editor, never rendered as HTML. A block that is nothing but `<iframe>`s
+  shows as [cards](widgets/editors/editor/images.md) that open them.
 - A link is written as one span with its marks, code and inline HTML inside
   the brackets: emphasis around a whole link moves inside it, and adjacent
   links to the same destination and title merge into one.
 - A link whose text equals its absolute destination (or `mailto:` plus an
   email text) is written `<…>`. A bare email or URL autolink is written
-  `<…>`, `www.` autolinks keep their text (`[www.x.test](http://www.x.test)`),
+  `<…>` with the spelling it had (`<https://a.test/?b=1&amp;c=2>`), `www.` autolinks keep their text (`[www.x.test](http://www.x.test)`),
   and relative links keep the bracket form (`[page](page)`).
 - Single-quoted and parenthesised titles become double-quoted, and titles
   are otherwise kept as written. A title that is exactly `width=N`,
@@ -68,8 +69,14 @@ What normalization does:
   it text: before the `.` or `)` of a `1.` / `1)` ordered marker, otherwise
   before the line's first character. A line starting with raw inline HTML that
   would start an HTML block becomes a space instead, because raw bytes are
-  never escaped. The inserted backslash shows as a visible backslash in the
-  editor after the next reload.
+  never escaped.
+- A backslash escape (`\-`) and a character reference (`&nbsp;`, `&#8217;`) are
+  written back as they were spelled. The editor shows the character itself,
+  except that a reference to something invisible (`&shy;`, `&#10;`) shows as its
+  spelling. Text that only looks like one is escaped: a typed `\-` becomes
+  `\\-`, and a typed `&nbsp;` becomes `\&nbsp;`.
+- A picture or inline HTML inside a link or inside bold, italic or struck text
+  stays inside it.
 - A heading H1 or H2 whose body holds a hard break is written in setext form
   (the body, a newline, then `===` or `---`); H3-H6 cannot hold a break, so a
   break there becomes a space. In a flat list paragraph, continuation lines
@@ -81,7 +88,8 @@ Some normalizations lose information rather than reshaping it, so producers must
 rely on them:
 
 - **Link reference definitions are inlined.** `[text][ref]` plus a `[ref]: url`
-  definition becomes `[text](url)`; the definition block disappears.
+  definition becomes `[text](url)`; the definition block disappears. Links and
+  pictures in table cells too.
 - **Pending suggestions are left out.** A document with suggested edits is
   written as if each were declined: suggested insertions absent, suggested
   deletions present as plain text. The marks have no markdown form; a host saves
@@ -101,7 +109,8 @@ are right.
 
 A cell's durable value is its source — the exact bytes between the pipes:
 
-- An untouched cell is written back byte for byte.
+- An untouched cell is written back byte for byte, except that a reference
+  link or picture gets its address.
 - An edited cell keeps its markup: an edit replaces the cell's source with
   the edited text, marks and all.
 - A `|` in a cell is written `\|`.

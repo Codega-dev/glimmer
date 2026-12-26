@@ -605,9 +605,10 @@ func (e *Editor) lineBoundary(p Position, toEnd bool) Position {
 			break
 		}
 	}
-	// Map the boundary back through the run structure: Home/End must move the
-	// caret inside the run it is already on, not onto a neighbour's offset.
-	return clampToLeaf(leaf, positionAtBlockRune(block, toEndBoundary(line, toEnd)))
+	// Map the boundary back through the run structure: it is in the run that
+	// holds the line's edge, which need not be the one the caret is in.
+	at := positionAtBlockRune(block, toEndBoundary(line, toEnd))
+	return clampToLeaf(FindNode(e.Doc, at.NodeID), at)
 }
 
 // toEndBoundary returns the paragraph-stream index of the boundary End or

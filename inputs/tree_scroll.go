@@ -97,7 +97,7 @@ func (tt *Tree) updateScrollMetrics() {
 	if tt.OverflowX.scrolls() {
 		vp := tt.bodyViewport()
 		tt.showHBar = tt.OverflowX == OverflowScroll ||
-			(tt.OverflowX == OverflowAuto && tt.TotalColumnsWidth() > vp.W)
+			(tt.OverflowX == OverflowAuto && tt.TotalColumnsWidth()+tt.trailingReserveW() > vp.W)
 	}
 	if tt.showHBar {
 		tt.invalidateCellMetrics()
@@ -106,7 +106,9 @@ func (tt *Tree) updateScrollMetrics() {
 
 	tt.scroll.SetMetrics(
 		tt.bodyViewport(),
-		render.Size{W: tt.TotalColumnsWidth(), H: tt.TotalRowsHeight()},
+		// The trailing slot stays put at the right edge, so the columns scroll
+		// past it: nothing in the last one ends under it.
+		render.Size{W: tt.TotalColumnsWidth() + tt.trailingReserveW(), H: tt.TotalRowsHeight()},
 		tt.scrollBarW(), tt.showHBar, tt.showVBar)
 	tt.ScrollY, tt.ScrollX = tt.scroll.OffsetY, tt.scroll.OffsetX
 }

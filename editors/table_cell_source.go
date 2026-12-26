@@ -1,6 +1,7 @@
 package editors
 
 import (
+	"bytes"
 	"regexp"
 	"strings"
 	"sync"
@@ -280,5 +281,77 @@ func normalizeCellSource(md string) string {
 	if pending > 0 {
 		b.WriteString(strings.Repeat(`\`, pending))
 	}
+	return b.String()
+}
+
+// inlineCellReferences is a cell's source with the address of every reference
+// link and picture (`![][pier]`) written in it (`![](pier.png)`). A document
+// does not keep the definitions the references point to, so a cell that kept
+// the reference would lose the link or the picture on the next save.
+func inlineCellReferences(cell gast.Node, src []byte, seg text.Segment) string {
+	type edit struct {
+		from, to int
+		with     string
+	}
+	var edits []edit
+	_ = gast.Walk(cell, func(n gast.Node, entering bool) (gast.WalkStatus, error) {
+		if entering { // leaving: an inner reference comes before the outer one's end
+			return gast.WalkContinue, nil
+		}
+		var ref *gast.ReferenceLink
+		var dest, title []byte
+		open := 1
+		switch v := n.(type) {
+		case *gast.Link:
+			ref, dest, title = v.Reference, v.Destination, v.Title
+		case *gast.Image:
+			ref, dest, title = v.Reference, v.Destination, v.Title
+			open = 2
+		}
+		if ref == nil || n.Pos() < seg.Start {
+			return gast.WalkContinue, nil
+		}
+		// Where the text of the link ends, and where the reference does.
+		from, to := n.Pos()+open+len(ref.Value), 0
+		switch ref.Type {
+		case gast.ReferenceLinkShortcut:
+			to = from + 1
+		case gast.ReferenceLinkCollapsed:
+			to = from + 1 + bytes.IndexByte(src[min(from+1, seg.Stop):seg.Stop], ']') + 1
+		default:
+			from = n.Pos() + open
+			if len(edits) > 0 {
+				from = max(from, edits[len(edits)-1].to)
+			}
+			i := bytes.Index(src[from:seg.Stop], []byte("]["+string(ref.Value)+"]"))
+			if i < 0 {
+				return gast.WalkContinue, nil
+			}
+			from += i
+			to = from + len(ref.Value) + 3
+		}
+		if to > seg.Stop || src[from] != ']' {
+			return gast.WalkContinue, nil
+		}
+		with := "](" + linkDestinationFor(string(dest))
+		if len(title) > 0 {
+			with += " " + quoteTitle(string(title))
+		}
+		// A pipe of the definition ends the cell; one of the row is escaped.
+		with = strings.ReplaceAll(strings.ReplaceAll(with, `\|`, "|"), "|", `\|`)
+		edits = append(edits, edit{from, to, with + ")"})
+		return gast.WalkContinue, nil
+	})
+	var b strings.Builder
+	at := seg.Start
+	for _, e := range edits {
+		if e.from < at {
+			continue
+		}
+		b.Write(src[at:e.from])
+		b.WriteString(e.with)
+		at = e.to
+	}
+	b.Write(src[at:seg.Stop])
 	return b.String()
 }

@@ -17,7 +17,8 @@ import (
 // cannot follow them, and names the wrong places in return. So a newcomer takes
 // the tree of somebody who is there.
 
-const docSnapshotVersion = 1
+// docSnapshotVersion goes up as opCodecVersion does; see there.
+const docSnapshotVersion = 2
 
 type docSnapshot struct {
 	V     int               `json:"v"`
@@ -56,6 +57,7 @@ func (e *Editor) DocSnapshot() ([]byte, error) {
 //
 // **Requires:** nothing has been edited here since the document was loaded, and
 // the peer's document came from the same saved text.
+// **On a snapshot of another version:** ErrOtherVersion.
 // **On error:** nothing changed.
 func (e *Editor) AdoptSnapshot(data []byte, resolveEmbed func(kind string, attrs map[string]any) EmbedRenderer) error {
 	l, ok := e.OpLog.(*MergeOpLog)
@@ -67,7 +69,7 @@ func (e *Editor) AdoptSnapshot(data []byte, resolveEmbed func(kind string, attrs
 		return fmt.Errorf("editors: snapshot: %w", err)
 	}
 	if s.V != docSnapshotVersion {
-		return fmt.Errorf("editors: snapshot of version %d", s.V)
+		return fmt.Errorf("%w (its snapshot is version %d, these are %d)", ErrOtherVersion, s.V, docSnapshotVersion)
 	}
 	var raw any
 	if err := json.Unmarshal(s.Doc, &raw); err != nil {

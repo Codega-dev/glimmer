@@ -5,12 +5,10 @@ import (
 	"slices"
 
 	"github.com/ricochet2200/glimmer/canvas"
-	"github.com/ricochet2200/glimmer/clock"
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/inputs"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
-	"github.com/ricochet2200/glimmer/timefmt"
 )
 
 // tableGridAttr is the EmbedNode attr key holding a table's durable state —
@@ -18,10 +16,9 @@ import (
 // snapshot to this attr so OpSetAttr undo is a one-step whole-grid swap.
 const tableGridAttr = "grid"
 
-// Table columns are built as stretch columns (Width 0): inputs.Tree then
-// divides the available width evenly between them, so the grid always fits
-// inside the editor's content width and never overflows. Resizing a column
-// (Resizable is on) pins it to a fixed width; the rest restretch.
+// The widths of a table's columns follow what their cells hold (see
+// fitColumns). Resizing a column (Resizable is on) pins it to a fixed width;
+// the others share the rest.
 
 // tableEmbedRenderer is the EmbedRenderer for a block-level table embed. It
 // owns a *inputs.Tree in grid-edit mode: the table draws and handles input
@@ -52,6 +49,10 @@ type tableEmbedRenderer struct {
 	// spans the editor and its stretch columns divide the full content width;
 	// 0 (pre-layout) reports the natural width.
 	maxW int
+
+	// tooWide is set by fitColumns while the columns need more than the
+	// table's width.
+	tooWide bool
 
 	// OnCommit, when set, is invoked with a fresh "grid" attr snapshot
 	// whenever the table's data really changes (cell commit, row append,
@@ -90,6 +91,17 @@ type tableEmbedRenderer struct {
 	// structureMenu is the renderer-owned popup opened by right-click or
 	// Shift+F10, created on first open and reused with fresh Items.
 	structureMenu *inputs.Menu
+
+	// flavor reads and draws the cells' inline content, follow opens a link in
+	// one, and onResize lays the document out again when a cell changes its
+	// height without a commit. wireEmbedCallbacks installs them.
+	flavor   Flavor
+	follow   func(href string)
+	onResize func()
+	linkMenu *inputs.Menu
+
+	// parsed holds cellLines by source.
+	parsed map[string]parsedCell
 }
 
 // newTableEmbedRenderer builds a renderer wrapping an empty grid-edit table.
@@ -110,34 +122,20 @@ func newTableEmbedRenderer() *tableEmbedRenderer {
 	// container (see inputs.TreeEmbedded) rather than the data-pane default.
 	r.table.SetVariant(inputs.TreeEmbedded)
 	r.table.GridEdit = true
-	// CellFor gives every cell the editable Label Tree's default cell would
-	// build for it, without the machinery embed rows never use: no Record
-	// behind CellRawValue, no templates, glyphs, Editors or totals row. The
-	// cell takes its text from the renderer's sources, never from the row:
-	// it paints the source's display text and edits the source's edit text,
-	// so an unchanged commit writes the cell back unchanged instead of
-	// stripping its marks. The edit routes straight to the mutator — the one
-	// commit path — and the label refreshes from the stored source.
+	r.table.FitColumns = r.fitColumns
+	// Every cell is a tableCell. It takes its text from the renderer's
+	// sources, never from the row: it paints the source and edits the source's
+	// edit text, so an unchanged commit writes the cell back unchanged instead
+	// of stripping its marks. The edit routes straight to the mutator, the one
+	// commit path.
 	r.table.CellFor = func(node *inputs.TreeNode, col int) core.Widget {
-		key := r.table.RowKeyOf(node)
-		src := r.cellSourceAt(key, col)
-		lbl := inputs.NewLabel(fmt.Sprintf("%s.%s.c%d", r.table.ID(), key, col),
-			formatCellDisplayText(cellDisplayText(src)))
-		lbl.SetEditValue(cellEditValue(src))
-		lbl.Wrap = true
+		c := r.newCell(node, col, fmt.Sprintf("%s.%s.c%d", r.table.ID(), r.table.RowKeyOf(node), col))
 		on := theme.Active().Tokens.OnSurface
 		if st := r.table.ResolveStyle(&render.Style{TextColor: &on}); st != nil && st.TextColor != nil {
-			c := *st.TextColor
-			lbl.SetStyle(&render.Style{TextColor: &c})
+			tc := *st.TextColor
+			c.SetStyle(&render.Style{TextColor: &tc})
 		}
-		lbl.Editable = true
-		lbl.SubscribeEdited(func(v string) {
-			r.table.Mutator.UpdateCell(node, col, v)
-			src := r.cellSourceAt(key, col)
-			lbl.SetEditValue(cellEditValue(src))
-			lbl.SetText(formatCellDisplayText(cellDisplayText(src)))
-		})
-		return lbl
+		return c
 	}
 	// Grid paste and clear write edit text straight into the row and
 	// publish DesignerCellEditedEvent; route it through the one commit
@@ -225,9 +223,15 @@ func (r *tableEmbedRenderer) Kind() string { return "table" }
 // (maxW) so the grid spans the editor and its stretch columns divide the full
 // width — the table never opens at a cramped natural width. Before the first
 // layout (maxW == 0) it falls back to the natural width. Height is the natural
-// header + rows extent.
+// header + rows extent. A table whose columns cannot be that narrow scrolls
+// sideways, and has room for the scrollbar.
 func (r *tableEmbedRenderer) Measure() render.Size {
+	r.table.OverflowX = inputs.OverflowVisible
 	sz := r.table.Measure(render.Constraints{MaxW: r.maxW})
+	if r.tooWide {
+		r.table.OverflowX = inputs.OverflowAuto
+		sz = r.table.Measure(render.Constraints{MaxW: r.maxW})
+	}
 	if r.maxW > 0 {
 		sz.W = r.maxW
 	}
@@ -287,6 +291,7 @@ func (r *tableEmbedRenderer) rebuildFromAttrs(m map[string]any) {
 
 	items := make([]inputs.Row, 0, len(g.rows))
 	r.sources = map[inputs.RowKey][]string{}
+	r.parsed = nil
 	for i, row := range g.rows {
 		texts := make([]string, len(row))
 		src := make([]string, len(row))
@@ -496,16 +501,6 @@ func cellTextAt(node *inputs.TreeNode, c int) string {
 		return node.Texts[c]
 	}
 	return ""
-}
-
-// formatCellDisplayText applies the embed table's cell formatting — the
-// time auto-detection Tree's default cells apply to a column with no
-// CellType — so a CellFor cell reads exactly like the grid's own cells.
-func formatCellDisplayText(text string) string {
-	if v, ok := timefmt.Detect(text); ok {
-		return timefmt.Auto(v, clock.Now())
-	}
-	return text
 }
 
 // embedEdgeToGrid maps the editor-side EmbedEdge onto the lists-side

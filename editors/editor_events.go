@@ -446,6 +446,11 @@ func (e *Editor) wireKeys() {
 			ev.Handled = true
 			return
 		}
+		// A key a field of the bar has no use for is not one for the document:
+		// Backspace in an empty field would delete the selected match.
+		if e.findFieldFocused() {
+			return
+		}
 		if e.handleCompletionKey(ev) {
 			ev.Handled = true
 			return
@@ -896,6 +901,15 @@ func (e *Editor) wireEmbedCallbacks(eb *EmbedNode) {
 			_ = e.SetEmbedAttr(embedID, tableGridAttr, grid)
 		}
 		r.canEdit = e.Editable
+		if r.flavor == nil {
+			r.flavor = e.Flavor
+			r.table.CellsResized()
+		}
+		r.follow = e.activateLink
+		r.onResize = func() {
+			e.invalidateLayout()
+			e.Repaint()
+		}
 		r.onRemove = func() { e.removeTableEmbed(embedID) }
 		// Install the exit handler unconditionally so the caret can leave
 		// the table however it was entered — a click into a cell focuses
@@ -903,6 +917,12 @@ func (e *Editor) wireEmbedCallbacks(eb *EmbedNode) {
 		r.SetExitHandler(func(edge EmbedEdge) {
 			e.placeCaretAdjacentToEmbed(embedID, edge)
 		})
+	case *imageEmbedRenderer:
+		eb.wiredBy, eb.wired, eb.wiredID = e, r, embedID
+		r.cards.follow = e.activateLink
+	case *rawEmbedRenderer:
+		eb.wiredBy, eb.wired, eb.wiredID = e, r, embedID
+		r.frames.follow = e.activateLink
 	case *fenceEmbedRenderer:
 		eb.wiredBy, eb.wired, eb.wiredID = e, r, embedID
 		r.host.commit = func(body string) {

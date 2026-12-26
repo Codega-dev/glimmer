@@ -952,8 +952,18 @@ func (d *Dispatcher) handleFocusOnClick(target core.Widget) {
 	d.SetFocus(nil)
 }
 
+// wheelDelta is v, or no movement when v is no number or infinite: no widget has
+// to expect that.
+func wheelDelta(v float64) float64 {
+	if math.IsNaN(v) || math.IsInf(v, 0) {
+		return 0
+	}
+	return v
+}
+
 func (d *Dispatcher) dispatchWheel(cursor render.ScreenPoint, when time.Time) {
 	wx, wy := input.Wheel()
+	wx, wy = wheelDelta(wx), wheelDelta(wy)
 	if wx == 0 && wy == 0 {
 		return
 	}

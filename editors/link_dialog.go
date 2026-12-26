@@ -156,7 +156,7 @@ func (d *LinkDialog) removeLink() {
 func (d *LinkDialog) openLink() {
 	d.Close()
 	if d.editor != nil {
-		d.editor.activateLink(d.oldTarget)
+		d.editor.activateLink(linkAddress(d.oldTarget))
 	}
 }
 

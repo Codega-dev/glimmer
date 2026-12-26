@@ -1,6 +1,8 @@
 package dispatch
 
 import (
+	"math"
+	"slices"
 	"testing"
 	"time"
 
@@ -112,5 +114,34 @@ func TestWheel_OutsideACapturingModalGoesToTheModal(t *testing.T) {
 	}
 	if pageWheels != 0 {
 		t.Errorf("page behind a modal must stay inert, got %d wheel events", pageWheels)
+	}
+}
+
+// A device that reports no number, or an infinite one, moves nothing; its other
+// axis still counts.
+func TestWheel_BrokenMovementIsNone(t *testing.T) {
+	prev := SetActiveDispatcher(NewDispatcher())
+	t.Cleanup(func() { SetActiveDispatcher(prev) })
+	d := globalDispatcher
+	w := core.NewBaseWidget("w")
+	w.SetBounds(render.Rect{W: 100, H: 100})
+	var got []float64
+	w.OnWheel = func(ev *core.WheelEvent) { got = append(got, ev.DX, ev.DY) }
+	in := &ScriptInput{}
+	prevIn := SetInputSource(in)
+	t.Cleanup(func() { SetInputSource(prevIn) })
+	d.hoverTarget = w
+	for _, bad := range []float64{math.NaN(), math.Inf(1), math.Inf(-1)} {
+		in.SetWheel(0, bad)
+		d.dispatchWheel(render.ScreenPoint{X: 5, Y: 5}, time.Now())
+		if len(got) != 0 {
+			t.Errorf("a wheel of %v reached the widget: %v", bad, got)
+		}
+		in.SetWheel(bad, 2)
+		d.dispatchWheel(render.ScreenPoint{X: 5, Y: 5}, time.Now())
+		if !slices.Equal(got, []float64{0, 2}) {
+			t.Errorf("a wheel of %v and 2 reached the widget as %v, want 0 and 2", bad, got)
+		}
+		got = nil
 	}
 }

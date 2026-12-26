@@ -9,8 +9,8 @@ import (
 	"github.com/ricochet2200/glimmer/theme"
 )
 
-// PaintedText reports the text the Tree paints itself: one run per header
-// column title while the header shows, then one run per group (subheader) row
+// PaintedText reports the text the Tree paints itself: one run per line
+// of a header column title while the header shows, then one run per group (subheader) row
 // heading in the viewport. Cells are Label children and report themselves;
 // the timeline header, pagination and the drag preview are not reported.
 // Satisfies [core.TextPainter].
@@ -51,14 +51,25 @@ func (tt *Tree) PaintedText() []core.TextRun {
 			if start, right := tt.headerTitleSpan(widths, i); right-start <= 0 {
 				continue // Draw elides the title to nothing
 			}
-			runs = append(runs, core.TextRun{
-				Text:     title,
-				Box:      box,
-				NaturalW: measureSubheaderText(title),
-				NaturalH: lineH,
-				Color:    textCol,
-				Fill:     band,
-			})
+			lines := []string{title}
+			if wrapped := tt.wrappedTitles().lines[i]; len(wrapped) > 1 && !tt.IsEditingColumn(i) {
+				lines = wrapped
+			}
+			for k, ln := range lines {
+				lineBox := box
+				if len(lines) > 1 {
+					lineBox.H = tt.headingLineH()
+					lineBox.Y += (box.H-len(lines)*lineBox.H)/2 + k*lineBox.H
+				}
+				runs = append(runs, core.TextRun{
+					Text:     ln,
+					Box:      lineBox,
+					NaturalW: measureSubheaderText(ln),
+					NaturalH: lineH,
+					Color:    textCol,
+					Fill:     band,
+				})
+			}
 		}
 	}
 	runs = append(runs, tt.subheaderRuns(textCol, band, lineH)...)

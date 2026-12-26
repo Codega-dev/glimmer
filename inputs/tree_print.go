@@ -170,6 +170,8 @@ func (tt *Tree) splitShell(id string, rows []*TreeNode) *Tree {
 	out.Editable = tt.Editable
 	out.GridEdit = tt.GridEdit
 	out.variant = tt.variant
+	out.WrapHeader = tt.WrapHeader
+	out.FitColumns = tt.FitColumns
 	var items []Row
 	kids := map[RowKey][]Row{}
 	var expanded []RowKey

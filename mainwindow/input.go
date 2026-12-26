@@ -51,7 +51,7 @@ func (ebitenInput) IsMouseButtonJustPressed(b core.MouseButton) bool {
 func (ebitenInput) IsMouseButtonJustReleased(b core.MouseButton) bool {
 	return inpututil.IsMouseButtonJustReleased(coreToEbitenButton(b))
 }
-func (ebitenInput) Wheel() (float64, float64) { return ebiten.Wheel() }
+func (ebitenInput) Wheel() (float64, float64) { return ebitenWheel() }
 func (ebitenInput) IsKeyPressed(k core.Key) bool {
 	// Letting a shortcut through can move focus off the canvas (the find bar,
 	// the address bar), so the keyup for the modifier may never arrive and

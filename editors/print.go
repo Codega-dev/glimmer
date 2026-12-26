@@ -471,7 +471,7 @@ func readyLeaf(leaf Node, w int) {
 	if eb, ok := leaf.(*EmbedNode); ok {
 		if img, ok := eb.Renderer.(*imageEmbedRenderer); ok {
 			r := *img
-			r.onPaper, r.maxW = true, w
+			r.onPaper, r.maxW, r.cards = true, w, cardStack{}
 			title, _ := eb.Attr("title").(string)
 			if m := widthTitle.FindStringSubmatch(title); m != nil {
 				px, _ := strconv.Atoi(m[1])
@@ -479,19 +479,27 @@ func readyLeaf(leaf Node, w int) {
 			}
 			eb.Renderer = &r
 		}
+		if raw, ok := eb.Renderer.(*rawEmbedRenderer); ok {
+			r := *raw
+			r.onPaper, r.maxW, r.frames, r.framesFor = true, w, cardStack{}, ""
+			eb.Renderer = &r
+		}
 		return
 	}
 	leaf.SetText(printedText(leaf))
 }
 
-// printedText is a text run as paper shows it: a parsed run keeps its
-// markdown escapes and character references, for writing back, and a code run
-// means what it says.
+// printedText is a text run as paper shows it. The screen shows a reference to
+// something invisible as its spelling; paper leaves it out.
 func printedText(leaf Node) string {
 	if isCodeRun(leaf) {
 		return leaf.Text()
 	}
-	return strings.Map(printableRune, html.UnescapeString(unescapeCellText(leaf.Text())))
+	text := leaf.Text()
+	if s, _ := leaf.Attr(spelledAttr).(string); s != "" && strings.Contains(text, s) {
+		text = strings.ReplaceAll(text, s, html.UnescapeString(s))
+	}
+	return strings.Map(printableRune, text)
 }
 
 // printableRune drops the invisible marks pasted text carries (zero-width

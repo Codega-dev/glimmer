@@ -14,6 +14,12 @@ empty text runs inside the stretch do not split it, and the stretch starts and
 ends on a leaf that actually carries the `linkURL`. Every reader treats
 `linkURL == ""` as no link.
 
+`linkURL` is the destination as the source spells it, and so is `Target` below.
+What a click, a card, a cell's menu or paper opens, and what
+`SubscribeLinkActivated` hears, is the address that spelling names: escapes and
+character references read, so `a\_b?c=1&amp;d=2` opens `a_b?c=1&d=2`. In an
+autolink (`<https://…/x\_y>`) a backslash is a backslash.
+
 `LinkSpanAt(p)` returns the `LinkSpan` around `p`'s leaf — its target, title,
 plain text (text runs plus each raw leaf's payload) and leaf range — or false
 when that leaf has no non-empty `linkURL`.
@@ -35,8 +41,8 @@ canonical writer writes the destination bare. Then exactly one case applies:
   `Unlink(r.Focus)`; otherwise it returns false.
 - **Collapsed caret inside a span (edit):** the working range is the span, the
   old text is the span's text and the title kept is the span's title. Autolink
-  rule: when `text` equals the old text and either `span.Text == span.Target`
-  or `span.Target == "mailto:"+span.Text`, the new text becomes the new target
+  rule: when `text` equals the old text and that is the address `span.Target`
+  names, with or without its `mailto:`, the new text becomes the new target
   with a leading `mailto:` removed, so `<https://a.test>` retargeted to
   `https://b.test` stays `<https://b.test>` and `<x@a.test>` retargeted to
   `mailto:y@b.test` becomes `<y@b.test>`.

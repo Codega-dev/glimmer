@@ -4,6 +4,7 @@ import (
 	"image"
 
 	"github.com/ricochet2200/glimmer/canvas"
+	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
 )
@@ -76,6 +77,8 @@ const minScrollThumb = 16
 // per axis after any mutation; an axis that does not overflow stays at offset 0.
 type ScrollState struct {
 	OffsetX, OffsetY int
+
+	wheelX, wheelY core.WheelSteps // the parts of a pixel the wheel has asked for so far
 
 	// Cached from the host's last Layout so event handlers can translate cursor
 	// deltas without the host threading geometry through every call.
@@ -159,19 +162,22 @@ func (s *ScrollState) Clamp() {
 // Wheel applies a wheel delta (DX→horizontal, DY→vertical) scaled by step and
 // reports whether either offset actually moved — the host uses that to decide
 // whether to consume the event (Handled) or let it bubble to an outer scroll.
+// A part of a pixel that is kept for the next event counts as moved, or the
+// outer scroll would move by it too.
 func (s *ScrollState) Wheel(dx, dy float64, step int) (scrolled bool) {
-	beforeX, beforeY := s.OffsetX, s.OffsetY
+	beforeY := s.OffsetY
 	if s.showY && dy != 0 {
-		s.OffsetY -= int(dy * float64(step))
+		s.OffsetY, scrolled = s.wheelY.Scroll(s.OffsetY, s.maxOffY(), -dy*float64(step))
 	}
 	if s.showX && dx != 0 {
-		s.OffsetX -= int(dx * float64(step))
+		var x bool
+		s.OffsetX, x = s.wheelX.Scroll(s.OffsetX, s.maxOffX(), -dx*float64(step))
+		scrolled = scrolled || x
 	}
-	s.Clamp()
 	if s.OffsetY != beforeY {
 		s.noteScrolled()
 	}
-	return s.OffsetX != beforeX || s.OffsetY != beforeY
+	return scrolled
 }
 
 // ScrollBy adds (dx, dy) whole pixels to the offsets on axes whose bar shows,

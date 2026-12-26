@@ -126,7 +126,7 @@ func (e *Editor) SetLink(r Range, text, target string) bool {
 			// An autolink's visible label is its destination; retargeting
 			// it must update the label too or the writer brackets a link
 			// whose text no longer names its target.
-			if newText == span.Text && (span.Text == span.Target || span.Target == "mailto:"+span.Text) {
+			if was := linkAddress(span.Target); newText == span.Text && (newText == was || was == "mailto:"+newText) {
 				newText = strings.TrimPrefix(target, "mailto:")
 			}
 			return e.linkEditSpan(span, newText, target)

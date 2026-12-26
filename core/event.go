@@ -149,7 +149,9 @@ type MouseMoveEvent struct {
 	Handled bool
 }
 
-// WheelEvent describes a scroll-wheel tick. DX/DY follow Ebiten's signs.
+// WheelEvent describes scroll-wheel movement. DX/DY follow Ebiten's signs and
+// count wheel notches; a trackpad sends small parts of one, which a widget that
+// moves in whole steps adds up with WheelSteps.
 type WheelEvent struct {
 	ID      EventID
 	Pos     render.Point

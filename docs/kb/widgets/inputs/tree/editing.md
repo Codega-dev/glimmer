@@ -105,6 +105,13 @@ offered only when that cell is writable in every selected row,
 the same way a transitions column offers only the moves common
 to all of them.
 
+## Cells that show text their own way
+
+A `CellFor` widget that is not a `*Label` but shows text implements
+`TreeTextCell`, so that its row is padded like a row of Labels. When such a
+cell changes size by itself, for example while it is edited, the host calls
+`Tree.CellsResized`.
+
 ## Grid copy and paste
 
 In `GridEdit` mode Ctrl+C copies the single cursor cell's value (the raw edit
@@ -196,3 +203,6 @@ still publish. This is the access cascade's read state, not
 switch and is independent, so a Tree that is read-only by `SetReadOnly`
 stays read-only at `AccessWrite`, and a Tree at `AccessRead` is read-only
 even when `SetReadOnly(false)`.
+
+In a `GridEdit` tree the arrows, Home, End and Ctrl+C keep working at read
+access. Tab leaves the grid.

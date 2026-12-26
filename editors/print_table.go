@@ -54,9 +54,8 @@ const printHeadMax = 0.5
 // printTable is a table as paper shows it: cells are paragraphs drawn by
 // ParagraphNode, so bold, links, code, icons and images appear, the header
 // wraps and repeats on every sheet, and column widths follow the content. The
-// screen's table is inputs.Tree in its editing form, which shows a cell's
-// plain text in equal columns; a read-only page view has the same need and
-// could show this node too.
+// screen's table is an inputs.Tree whose cells (tableCell) draw the same
+// paragraphs.
 //
 // The look is the embedded Tree's: a rounded outline, a raised header band and
 // hairlines between rows.
@@ -385,6 +384,13 @@ func balanceColumns(w int, sizes [][]cellSize, full, word []int, pad, floor int)
 			word[c] = max(1, word[c]*w/words)
 		}
 	}
+	return settleColumns(w, sizes, full, word, pad)
+}
+
+// settleColumns is balanceColumns for widths that hold the padding, once the
+// longest words fit w.
+func settleColumns(w int, sizes [][]cellSize, full, word []int, pad int) (widths []int, cost float64) {
+	n := len(full)
 	ask := append([]int(nil), full...)
 	best := shareWidth(w, ask, word)
 	cost = tableCost(sizes, best, pad)

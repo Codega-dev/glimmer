@@ -123,7 +123,13 @@ func (f MarkdownFlavor) mapBlock(n gast.Node, src []byte) Node {
 		// bytes survive a save instead of degrading to paragraph text
 		// (or vanishing when Text() comes back empty).
 		para := NewParagraphNode()
-		para.AppendChild(newRawEmbed("html", strings.TrimRight(codeBlockText(b, src), "\r\n")))
+		data := codeBlockText(b, src)
+		if b.HasClosure() {
+			// The line that ends a comment or a <pre> is not one of the
+			// block's lines. Without it the block runs on over the page.
+			data += "\n" + string(b.ClosureLine.Value(src))
+		}
+		para.AppendChild(newRawEmbed("html", strings.TrimRight(data, "\r\n")))
 		return para
 
 	case *gast.Blockquote:
@@ -226,21 +232,23 @@ func (f MarkdownFlavor) mapTable(t *east.Table, src []byte) Node {
 		rows = append(rows, cells)
 	}
 	para := NewParagraphNode()
-	para.AppendChild(newTableEmbedCells(headers, rows, aligns))
+	table := newTableEmbedCells(headers, rows, aligns)
+	table.Renderer.(*tableEmbedRenderer).flavor = f
+	para.AppendChild(table)
 	return para
 }
 
 // rowCells collects each cell's source bytes and display text of a table
 // row. The source is the cell's exact trimmed bytes between the pipes —
-// its durable value, written back byte for byte when untouched; the
-// display text is what the grid shows.
+// its durable value, written back byte for byte when untouched — with the
+// addresses of reference links and pictures in place; the display text is
+// what the grid shows.
 func (f MarkdownFlavor) rowCells(row gast.Node, src []byte) (plain, md []string) {
 	for c := row.FirstChild(); c != nil; c = c.NextSibling() {
 		if cell, ok := c.(*east.TableCell); ok {
 			var s string
 			if lines := cell.Lines(); lines.Len() > 0 {
-				seg := lines.At(0)
-				s = string(seg.Value(src))
+				s = inlineCellReferences(cell, src, lines.At(0))
 			}
 			md = append(md, s)
 			plain = append(plain, cellDisplayText(s))
@@ -280,7 +288,7 @@ func (f MarkdownFlavor) mapInline(para *ParagraphNode, n gast.Node, src []byte, 
 		// removes the backslash (or two trailing spaces) from the segment.
 		if v.HardLineBreak() {
 			if txt != "" {
-				para.AppendChild(runWithMarks(txt, marks))
+				appendText(para, txt, marks)
 			}
 			para.AppendChild(NewHardBreakNode())
 			break
@@ -289,7 +297,7 @@ func (f MarkdownFlavor) mapInline(para *ParagraphNode, n gast.Node, src []byte, 
 		if v.SoftLineBreak() {
 			txt += " "
 		}
-		para.AppendChild(runWithMarks(txt, marks))
+		appendText(para, txt, marks)
 
 	case *gast.String:
 		para.AppendChild(runWithMarks(string(v.Value), marks))
@@ -328,8 +336,8 @@ func (f MarkdownFlavor) mapInline(para *ParagraphNode, n gast.Node, src []byte, 
 			url = "mailto:" + url
 		}
 		m := marks
-		m.linkURL = url
-		para.AppendChild(runWithMarks(string(v.Label(src)), m))
+		m.linkURL = autolinkSource(url)
+		appendAutolinkText(para, string(v.Label(src)), m)
 
 	case *gast.Image:
 		// The title rides the embed as an attr so it survives the round
@@ -339,6 +347,7 @@ func (f MarkdownFlavor) mapInline(para *ParagraphNode, n gast.Node, src []byte, 
 		if title := string(v.Title); title != "" {
 			embed.SetAttr("title", title)
 		}
+		markEmbed(embed, marks)
 		para.AppendChild(embed)
 
 	case *east.TaskCheckBox:
@@ -354,21 +363,7 @@ func (f MarkdownFlavor) mapInline(para *ParagraphNode, n gast.Node, src []byte, 
 			sb.Write(seg.Value(src))
 		}
 		eb := newRawEmbed("html", sb.String())
-		if marks.bold {
-			eb.SetAttr("bold", true)
-		}
-		if marks.italic {
-			eb.SetAttr("italic", true)
-		}
-		if marks.strike {
-			eb.SetAttr("strike", true)
-		}
-		if marks.linkURL != "" {
-			eb.SetAttr("linkURL", marks.linkURL)
-		}
-		if marks.linkTitle != "" {
-			eb.SetAttr("linkTitle", marks.linkTitle)
-		}
+		markEmbed(eb, marks)
 		para.AppendChild(eb)
 
 	default:
@@ -376,6 +371,26 @@ func (f MarkdownFlavor) mapInline(para *ParagraphNode, n gast.Node, src []byte, 
 		if n.HasChildren() {
 			f.mapInlineChildren(para, n, src, marks)
 		}
+	}
+}
+
+// markEmbed stamps an embed inside marked or linked text with those marks, so
+// that a save writes them around it again.
+func markEmbed(eb *EmbedNode, marks markSet) {
+	if marks.bold {
+		eb.SetAttr("bold", true)
+	}
+	if marks.italic {
+		eb.SetAttr("italic", true)
+	}
+	if marks.strike {
+		eb.SetAttr("strike", true)
+	}
+	if marks.linkURL != "" {
+		eb.SetAttr("linkURL", marks.linkURL)
+	}
+	if marks.linkTitle != "" {
+		eb.SetAttr("linkTitle", marks.linkTitle)
 	}
 }
 

@@ -62,6 +62,8 @@ type reviewText struct {
 	blocks []*textBlock
 	fresh  []newBlock
 	byNode map[string]int // node id of a block or one of its leaves → block
+
+	spelled *reviewText // see asSpelled
 }
 
 func reviewHash(parts ...string) string {
@@ -74,7 +76,90 @@ func reviewHash(parts ...string) string {
 }
 
 // readReviewText lays out doc's text.
-func readReviewText(doc Node) *reviewText {
+func readReviewText(doc Node) *reviewText { return layReviewText(doc, runRunes) }
+
+// asSpelled is the text with each escape and character reference as the source
+// spells it, or nil when there is none. That is what the text was before a run
+// held what the reader sees (source_spelling.go), so it is what anchors written
+// then quote, count in and hash.
+func (t *reviewText) asSpelled() *reviewText {
+	if t.spelled == nil {
+		for _, l := range LeavesInOrder(t.doc) {
+			if source, _ := l.Attr(spelledAttr).(string); source != "" {
+				t.spelled = layReviewText(t.doc, spelledRunes)
+				break
+			}
+		}
+	}
+	return t.spelled
+}
+
+// placedRune is one rune of a leaf's text for a review, and the rune of the
+// leaf it stands for.
+type placedRune struct {
+	r   rune
+	off int
+}
+
+func runRunes(leaf Node) []placedRune {
+	var out []placedRune
+	for i, r := range []rune(leaf.Text()) {
+		out = append(out, placedRune{r, i})
+	}
+	return out
+}
+
+func spelledRunes(leaf Node) []placedRune {
+	if !isTextRun(leaf) {
+		return runRunes(leaf)
+	}
+	var out []placedRune
+	off := 0
+	for _, p := range spelledPieces(leaf) {
+		shown := []rune(p.shown)
+		if p.source == "" {
+			for i, r := range shown {
+				out = append(out, placedRune{r, off + i})
+			}
+		} else {
+			for _, r := range p.source {
+				out = append(out, placedRune{r, off})
+			}
+		}
+		off += len(shown)
+	}
+	return out
+}
+
+// here is a place in from, another layout of the same document, in t. A place
+// that starts or ends inside a spelling takes in what it stands for.
+func (t *reviewText) here(from *reviewText, s span) (span, bool) {
+	was := from.blocks[s.block]
+	bi, ok := t.byNode[was.node.NodeID()]
+	if !ok {
+		return span{}, false
+	}
+	cells := t.blocks[bi].cells
+	upTo := func(at textCell, with bool) int {
+		n := 0
+		for n < len(cells) && (cells[n].leaf < at.leaf || cells[n].leaf == at.leaf && (cells[n].off < at.off || with && cells[n].off == at.off)) {
+			n++
+		}
+		return n
+	}
+	out := span{bi, len(cells), len(cells)}
+	if s.from < len(was.cells) {
+		out.from = upTo(was.cells[s.from], false)
+	}
+	if s.to > s.from {
+		out.to = upTo(was.cells[s.to-1], true)
+	} else {
+		out.to = out.from
+	}
+	return out, true
+}
+
+func layReviewText(doc Node, runesOf func(leaf Node) []placedRune) *reviewText {
 	t := &reviewText{doc: doc, byNode: map[string]int{}}
 	walkNodes(doc, func(n Node) bool {
 		if n == doc || n.IsLeaf() {
@@ -87,7 +172,7 @@ func readReviewText(doc Node) *reviewText {
 			t.fresh = append(t.fresh, newBlock{node: n, leaves: n.Children()})
 			return false
 		}
-		b := layTextBlock(n)
+		b := layTextBlock(n, runesOf)
 		if b == nil {
 			return false
 		}
@@ -113,7 +198,7 @@ func readReviewText(doc Node) *reviewText {
 
 // layTextBlock lays out one block, or returns nil when a save would not keep
 // it.
-func layTextBlock(n Node) *textBlock {
+func layTextBlock(n Node, runesOf func(leaf Node) []placedRune) *textBlock {
 	b := &textBlock{node: n, leaves: n.Children()}
 	_, code := n.(*CodeBlockNode)
 	if len(b.leaves) == 0 && !code {
@@ -147,22 +232,23 @@ func layTextBlock(n Node) *textBlock {
 		solid := code || isCode || (!isTextRun(l) && !isHardBreak(l))
 		if eb, ok := l.(*EmbedNode); ok {
 			var src strings.Builder
-			if eb.Kind() == "raw" {
+			if isMarkableEmbed(eb) {
 				// Without the marks around it, which are formatting.
-				src.WriteString(rawEmbedText(eb))
+				src.WriteString(markableEmbedText(eb))
 			} else {
 				serializeInlineLeaves([]Node{eb}, &src, &inlineState{tickCounts: map[int]int{}})
 			}
 			content.WriteString(strings.TrimSpace(foldSpace(src.String())))
 			content.WriteByte(0)
 		}
-		for j, r := range []rune(l.Text()) {
+		for _, p := range runesOf(l) {
+			r := p.r
 			wrap := r == '\n' && !solid && !isHardBreak(l)
 			if wrap {
 				r = ' '
 			}
 			raw = append(raw, rawCell{
-				textCell: textCell{r: r, leaf: i, off: j},
+				textCell: textCell{r: r, leaf: i, off: p.off},
 				solid:    solid || !isQuoteSpace(r),
 				brk:      isHardBreak(l),
 				wrap:     wrap,
@@ -452,7 +538,21 @@ const (
 // Rules 3 and 4 do not apply when the text they rest on had been repeated in
 // the document when the anchor was written: being unique now only means the
 // other copy, perhaps the right one, is gone.
+//
+// An anchor that finds no place so is tried on the text as it is spelled.
 func (t *reviewText) locate(a ReviewAnchor) (span, bool) {
+	if s, ok := t.locateHere(a); ok {
+		return s, true
+	}
+	if old := t.asSpelled(); old != nil {
+		if s, ok := old.locateHere(a); ok {
+			return t.here(old, s)
+		}
+	}
+	return span{}, false
+}
+
+func (t *reviewText) locateHere(a ReviewAnchor) (span, bool) {
 	h, hinted := parseBlockHint(a.Block)
 	quoted := a.Before+a.Quote+a.After != ""
 	if hinted {
@@ -499,16 +599,29 @@ func (t *reviewText) locate(a ReviewAnchor) (span, bool) {
 
 // locateBlock is locate for an anchor that only names its block.
 func (t *reviewText) locateBlock(a ReviewAnchor) (int, bool) {
-	if h, ok := parseBlockHint(a.Block); ok {
-		if bi, ok := t.hintedBlock(h); ok {
-			return bi, true
-		}
-		if bi, ok := t.changedBlock(h); ok {
-			return bi, true
+	if bi, ok := t.namedBlock(a); ok {
+		return bi, true
+	}
+	if old := t.asSpelled(); old != nil {
+		if bi, ok := old.namedBlock(a); ok {
+			bi, ok = t.byNode[old.blocks[bi].node.NodeID()]
+			return bi, ok
 		}
 	}
 	s, ok := t.locate(a)
 	return s.block, ok
+}
+
+// namedBlock is the block an anchor's hint names or leaves over.
+func (t *reviewText) namedBlock(a ReviewAnchor) (int, bool) {
+	h, ok := parseBlockHint(a.Block)
+	if !ok {
+		return 0, false
+	}
+	if bi, ok := t.hintedBlock(h); ok {
+		return bi, true
+	}
+	return t.changedBlock(h)
 }
 
 // hintedBlock is the block whose text the hint names.

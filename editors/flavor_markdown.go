@@ -119,12 +119,12 @@ func (f MarkdownFlavor) EmbedFactory(kind string, attrs map[string]any) EmbedRen
 	case "image":
 		return &imageEmbedRenderer{url: str("url"), alt: str("alt"), loader: f.OnLoadImage}
 	case "table":
+		r := newTableEmbedRenderer()
+		r.flavor = f
 		if grid, ok := attrs[tableGridAttr].(map[string]any); ok {
-			r := newTableEmbedRenderer()
 			r.rebuildFromAttrs(grid)
-			return r
 		}
-		return newTableEmbedRenderer()
+		return r
 	case "fence":
 		info := str(fenceInfoAttr)
 		if build := fenceEmbedBuilderFor(info); build != nil {
@@ -510,11 +510,75 @@ type imageEmbedRenderer struct {
 	img      image.Image
 	resolved bool
 
-	// Set for paper (see readyLeaf and fitNode): the width the author asked for, the box
-	// the picture must stay inside, all in device pixels; zero is no limit.
-	// onPaper also sizes a picture at the UI scale, as text is.
-	onPaper           bool
-	wantW, maxW, maxH int
+	// The size the author asked for and the box the picture must stay inside,
+	// all in device pixels; zero is no wish and no limit. fitPictures sets them
+	// on screen; for paper, where onPaper is set, readyLeaf and fitNode do.
+	onPaper                  bool
+	wantW, wantH, maxW, maxH int
+
+	// cards stands in for the picture while there is none, made for cardOf; link
+	// is where a linked picture leads, and inline is set beside other text.
+	cards  cardStack
+	cardOf struct{ alt, url, link string }
+	link   string
+	inline bool
+
+	// inCell has an icon drawn at the size of a table cell's text.
+	inCell bool
+}
+
+// card is the card shown in the picture's place, or nil when there is a
+// picture or an icon to draw.
+func (r *imageEmbedRenderer) card() *cardStack {
+	if r.iconName() != "" {
+		return nil
+	}
+	if r.resolve(); r.img != nil {
+		return nil
+	}
+	of := r.cardOf
+	of.alt, of.url, of.link = r.alt, r.url, r.link
+	if len(r.cards.cards) == 0 || of != r.cardOf {
+		r.cardOf = of
+		r.cards.show([]embedCard{pictureCard(r.alt, r.url, r.link)})
+	}
+	r.cards.maxW, r.cards.inline = r.maxW, r.inline
+	return &r.cards
+}
+
+// Widget is the hit area of the card, nil while there is none.
+func (r *imageEmbedRenderer) Widget() core.Widget {
+	if c := r.card(); c != nil {
+		return c.widget()
+	}
+	return nil
+}
+
+// fitPictures gives the pictures among a paragraph's leaves the width they may
+// take, and the size their title asks for (see parseImageSizeTitle).
+func fitPictures(leaves []Node, width int) {
+	for _, leaf := range leaves {
+		eb, ok := leaf.(*EmbedNode)
+		if !ok {
+			continue
+		}
+		if r, ok := eb.Renderer.(*rawEmbedRenderer); ok && !r.onPaper {
+			r.maxW = max(0, width)
+		}
+		r, ok := eb.Renderer.(*imageEmbedRenderer)
+		if !ok {
+			continue
+		}
+		r.link, _ = eb.Attr("linkURL").(string)
+		r.inline = len(leaves) > 1 || r.inCell
+		if r.onPaper {
+			continue
+		}
+		title, _ := eb.Attr("title").(string)
+		w, h, _ := parseImageSizeTitle(title)
+		px := func(n int) int { return int(math.Round(float64(n) * render.UIScale())) }
+		r.wantW, r.wantH, r.maxW = px(w), px(h), max(0, width)
+	}
 }
 
 // iconScheme marks an image address that names a glyph of the theme's icon
@@ -583,9 +647,13 @@ func iconColor(th *theme.Theme, colour string) color.RGBA {
 
 // iconEdge is an icon's box beside document text: the paragraph's em with a
 // little air, so a line holding one keeps its height.
-func iconEdge() int {
+func (r *imageEmbedRenderer) iconEdge() int {
 	const overEm = 1.2
-	return int(math.Round(render.BaseEm() * editorDocScale() * overEm))
+	em := render.BaseEm() * editorDocScale()
+	if r.inCell {
+		em = render.UIEm()
+	}
+	return int(math.Round(em * overEm))
 }
 
 func (r *imageEmbedRenderer) Kind() string { return "image" }
@@ -596,55 +664,50 @@ func (r *imageEmbedRenderer) resolve() {
 	}
 	r.resolved = true
 	if r.loader != nil {
-		r.img = r.loader(r.url)
+		r.img = r.loader(linkAddress(r.url))
 	}
 }
 
 func (r *imageEmbedRenderer) Measure() render.Size {
 	if r.iconName() != "" {
-		return render.Size{W: iconEdge(), H: iconEdge()}
+		return render.Size{W: r.iconEdge(), H: r.iconEdge()}
 	}
-	r.resolve()
-	if r.img == nil {
-		// Placeholder slot — square, one row tall by default so layout
-		// doesn't collapse.
-		return render.Size{W: render.BasicTextHeight * 2, H: render.BasicTextHeight * 2}
+	if c := r.card(); c != nil {
+		return c.measure()
 	}
 	b := r.img.Bounds()
-	if !r.onPaper {
-		return render.Size{W: b.Dx(), H: b.Dy()}
-	}
+	tall := float64(b.Dy()) / float64(max(1, b.Dx()))
 	w := float64(r.wantW)
-	if w <= 0 {
+	switch {
+	case r.wantW > 0 && r.wantH > 0:
+		tall = float64(r.wantH) / w
+	case r.wantH > 0:
+		w = float64(r.wantH) / max(tall, 1e-6)
+	case r.wantW <= 0:
+		// A pixel of the file is one at scale 1, as in a browser.
 		w = float64(b.Dx()) * render.UIScale()
 	}
 	if r.maxW > 0 {
 		w = min(w, float64(r.maxW))
 	}
 	if r.maxH > 0 {
-		w = min(w, float64(r.maxH)*float64(b.Dx())/float64(max(1, b.Dy())))
+		w = min(w, float64(r.maxH)/max(tall, 1e-6))
 	}
-	return render.Size{W: max(1, int(w)), H: max(1, int(w*float64(b.Dy())/float64(max(1, b.Dx()))))}
+	return render.Size{W: max(1, int(w)), H: max(1, int(w*tall))}
 }
 
 func (r *imageEmbedRenderer) Paint(layer canvas.Surface, origin render.Point) {
 	if name := r.iconName(); name != "" {
 		// The glyph is a mask at twice its box, so paper shows a clean edge.
-		edge := iconEdge()
+		edge := r.iconEdge()
 		_, colour, _ := r.iconAddress()
 		if img := theme.Active().ResolveIcon(name, 2*edge); img != nil {
 			layer.DrawImageRectTinted(img, image.Rect(origin.X, origin.Y, origin.X+edge, origin.Y+edge), iconColor(theme.Active(), colour))
 		}
 		return
 	}
-	r.resolve()
-	if r.img == nil {
-		sz := r.Measure()
-		col := theme.Active().Tokens.OutlineVariant
-		fillRect(layer, float64(origin.X), float64(origin.Y), float64(sz.W), 1, col)
-		fillRect(layer, float64(origin.X), float64(origin.Y+sz.H-1), float64(sz.W), 1, col)
-		fillRect(layer, float64(origin.X), float64(origin.Y), 1, float64(sz.H), col)
-		fillRect(layer, float64(origin.X+sz.W-1), float64(origin.Y), 1, float64(sz.H), col)
+	if c := r.card(); c != nil {
+		c.paint(layer, origin)
 		return
 	}
 	sz := r.Measure()

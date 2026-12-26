@@ -275,7 +275,9 @@ func TestSyncReview_IsLoadingOnALiveDocument(t *testing.T) {
 			}
 		} else {
 			check("after the sync")
-			if got, w := len(e.Comments.Highlights(e.Doc)), len(want.Comments.Highlights(want.Doc)); got != w {
+			if got, w := len(e.Comments.Highlights(e.Doc)), len(want.Comments.Highlights(want.Doc)); got < w {
+				// More is no fault: the live document knows a place from
+				// before that the loaded one cannot find by its text.
 				problem = fmt.Sprintf("%d threads have a place, want %d", got, w)
 			}
 			tried++

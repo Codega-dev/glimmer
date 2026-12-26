@@ -47,19 +47,12 @@ func (e *Editor) CaretAtPoint(local render.Point) bool {
 // run is selected; if it is on a non-word character only that character is
 // selected. Does nothing if pos doesn't resolve to a leaf.
 func (e *Editor) selectWordAt(pos Position) {
-	leaf := FindNode(e.Doc, pos.NodeID)
-	if leaf == nil {
+	text, off, ok := joinedTextAt(e.Doc, pos)
+	if !ok {
 		return
 	}
-	runes := []rune(leaf.Text())
+	runes := text.text
 	n := len(runes)
-	off := pos.Offset
-	if off < 0 {
-		off = 0
-	}
-	if off > n {
-		off = n
-	}
 
 	// Resolve the rune the cursor is "on". Prefer the rune to the left
 	// (caret sits between characters) but fall back to the right.
@@ -101,10 +94,7 @@ func (e *Editor) selectWordAt(pos Position) {
 		end = start + 1
 	}
 
-	e.Selection = Range{
-		Anchor: Position{NodeID: pos.NodeID, Offset: start},
-		Focus:  Position{NodeID: pos.NodeID, Offset: end},
-	}
+	e.Selection = text.span(start, end)
 	e.blinkCounter = 0
 	e.caretVisible = true
 	e.broadcastAwareness()

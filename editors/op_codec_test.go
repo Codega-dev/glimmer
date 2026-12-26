@@ -1,6 +1,7 @@
 package editors
 
 import (
+	"errors"
 	"testing"
 )
 
@@ -301,5 +302,37 @@ func TestHardBreak_RoundTripsThroughOpCodec(t *testing.T) {
 	}
 	if back.Inserted.NodeID() != hb.NodeID() {
 		t.Errorf("hard break node ID = %q, want %q", back.Inserted.NodeID(), hb.NodeID())
+	}
+}
+
+// TestOtherVersionIsRefused — **invariant:** what a peer of another version
+// sends is refused by name and changes nothing. The same words have other node
+// ids there, so an op would land in another paragraph and a snapshot would save
+// every escape twice.
+func TestOtherVersionIsRefused(t *testing.T) {
+	const src = `Low\-tide is at four.`
+	fl := MarkdownFlavor{}
+	for v, op := range map[int]string{
+		opCodecVersion - 1: `{"v":2,"type":"insert-text","author":"ann","hlc":9,"payload":{"node":"p-00002","offset":0,"text":"At "}}`,
+		opCodecVersion + 1: `{"v":4,"type":"insert-text","author":"ann","hlc":9,"payload":{"node":"p-00002","offset":0,"text":"At "}}`,
+	} {
+		if op, err := UnmarshalOp([]byte(op), fl, nil); op != nil || !errors.Is(err, ErrOtherVersion) {
+			t.Errorf("an op of version %d gives %v and %v, want ErrOtherVersion", v, op, err)
+		}
+	}
+	for _, snap := range []string{
+		`{"v":1,"epoch":3,"vv":{"ann":9},"doc":{"type":"doc","id":"p-00001","children":[{"type":"paragraph","id":"p-00002","children":[{"type":"text-run","id":"p-00003","text":"Low\\-tide is at five."}]}]}}`,
+		`{"v":3,"epoch":3}`,
+	} {
+		e := NewEditorFromSource("e", src, fl)
+		log := NewMergeOpLog(e.Doc)
+		e.OpLog = log
+		doc := e.Doc
+		if err := e.AdoptSnapshot([]byte(snap), fl.EmbedFactory); !errors.Is(err, ErrOtherVersion) {
+			t.Errorf("a snapshot %.8s… gives %v, want ErrOtherVersion", snap, err)
+		}
+		if e.Doc != doc || log.epoch != 0 || e.Source() != src || e.IsDirty() {
+			t.Errorf("a refused snapshot left %q, epoch %d, unsaved %v", e.Source(), log.epoch, e.IsDirty())
+		}
 	}
 }

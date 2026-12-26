@@ -2,6 +2,7 @@ package inputs
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/render"
@@ -55,6 +56,10 @@ func (tt *Tree) columnWidths() []int {
 		ncols:    len(tt.columns),
 		present:  true,
 		measureW: tt.colWidthsKey.measureW,
+		sorted:   -1,
+	}
+	if tt.WrapHeader && tt.SortDir != SortNone {
+		key.sorted = tt.SortColumn
 	}
 	if key == tt.colWidthsKey {
 		return tt.colWidths
@@ -73,8 +78,28 @@ func (tt *Tree) columnWidths() []int {
 			specs[i] = columnSpec{sizing: ColumnFixed, width: w, min: w}
 		}
 	}
+	if tt.FitColumns != nil {
+		tt.colWidths, tt.colWidthsKey = tt.fittedColumnWidths(specs, total), key
+		return tt.colWidths
+	}
 	tt.colWidths, tt.colWidthsKey = resolveColumnWidths(specs, total), key
 	return tt.colWidths
+}
+
+// fittedColumnWidths asks FitColumns, and holds its answer to the columns'
+// least widths.
+func (tt *Tree) fittedColumnWidths(specs []columnSpec, total int) []int {
+	least, titles := make([]int, len(specs)), make([]int, len(specs))
+	for i, s := range specs {
+		least[i] = s.min
+		titles[i] = max(s.min, tt.headerWidth(i, false))
+	}
+	widths := make([]int, len(specs))
+	copy(widths, tt.FitColumns(total, slices.Clone(least), titles))
+	for i := range widths {
+		widths[i] = max(widths[i], least[i])
+	}
+	return widths
 }
 
 // columnWidthsKey is what a memoised columnWidths result was resolved
@@ -98,6 +123,8 @@ type columnWidthsKey struct {
 	// bounds). It rides in the key so it lives beside the memo, and is copied
 	// from the live key into each new one, so it never invalidates the memo.
 	measureW int
+	// sorted is the column a wrapped header keeps the caret's room for, or -1.
+	sorted int
 }
 
 // staleColumnWidths invalidates the memoised columnWidths result. Called by
@@ -168,27 +195,82 @@ func (tt *Tree) effMinWidth(col int) int {
 }
 
 // headerMinWidth is the width column col needs for its header to read in
-// full: the title text, the sort-caret slot the header always reserves, the
+// full: the title text, the sort-caret slot (reserved always, or under
+// WrapHeader, which changes the header's height anyway, once sorted by), the
 // persistent affordance icons, and cell padding on both sides. Zero when no
 // header is drawn (a List has no titles to protect).
 //
 // This is a FLOOR, not a preference — see effMinWidth. It reads the stored
 // title rather than a rename-in-progress buffer so the column doesn't grow
 // and shove its neighbours around on every keystroke.
-func (tt *Tree) headerMinWidth(col int) int {
+func (tt *Tree) headerMinWidth(col int) int { return tt.headerWidth(col, tt.WrapHeader) }
+
+// headerWidth is headerMinWidth for a title on one line, or for one that wraps
+// at its spaces. Only under WrapHeader is it measured in the face the title is
+// drawn in, and with the select-all box before it. Elsewhere the body face
+// stays: it is narrower, so a long title can end in "…", but pages are laid out
+// to the widths it gives.
+func (tt *Tree) headerWidth(col int, wrap bool) int {
 	if !tt.headerVisible() || col < 0 || col >= len(tt.columns) {
 		return 0
 	}
 	// A hidden title counts no title text and no sort-caret slot: the
 	// header paints neither, so an icon column can shrink to its icons.
 	// Padding and the affordance reserve stay, as for any other column.
-	titleW, caretW := 0, 0
-	if !tt.columns[col].HideTitle {
-		titleW = render.MeasureUITextWidth(tt.columns[col].Title)
-		caretW = chevronIconSize
+	titleW, caretW, lead := 0, 0, 0
+	measure := render.MeasureUITextWidth
+	if tt.WrapHeader {
+		measure, lead = measureSubheaderText, tt.headerTitleStart(col, 0)-tt.cellPad()
 	}
-	return titleW + caretW +
-		tt.headerAffordanceReserve(col) + 2*tt.cellPad()
+	if title := tt.columns[col].Title; !tt.columns[col].HideTitle {
+		if wrap {
+			for _, word := range strings.Fields(title) {
+				titleW = max(titleW, measure(word))
+			}
+		} else {
+			titleW = measure(title)
+		}
+		if !wrap || tt.sortedBy(col) {
+			caretW = chevronIconSize
+		}
+	}
+	return titleW + caretW + lead + tt.headerAffordanceReserve(col) + 2*tt.cellPad()
+}
+
+// sortedBy reports whether the rows are in the order of column col, whose
+// title then has the caret beside it.
+func (tt *Tree) sortedBy(col int) bool { return col == tt.SortColumn && tt.SortDir != SortNone }
+
+// headerWrapMemo keeps the header's lines for the column widths they were
+// wrapped at.
+type headerWrapMemo struct {
+	key   columnWidthsKey
+	lines [][]string
+	most  int // the most lines a title has, at least 1
+}
+
+// wrappedTitles is every column title as lines that fit its column, one line
+// each unless WrapHeader is set.
+func (tt *Tree) wrappedTitles() headerWrapMemo {
+	widths := tt.columnWidths()
+	m := &tt.headerWrap
+	if m.key == tt.colWidthsKey && len(m.lines) == len(tt.columns) {
+		return *m
+	}
+	*m = headerWrapMemo{key: tt.colWidthsKey, lines: make([][]string, len(tt.columns)), most: 1}
+	for i, c := range tt.columns {
+		start, right := tt.headerTitleSpan(widths, i)
+		m.lines[i] = []string{c.Title}
+		room := right - start
+		if tt.sortedBy(i) {
+			room -= chevronIconSize
+		}
+		if tt.WrapHeader && !c.HideTitle && room > 0 {
+			m.lines[i], _ = render.WrapRunes([]rune(c.Title), room, measureSubheaderText, nil)
+		}
+		m.most = max(m.most, len(m.lines[i]))
+	}
+	return *m
 }
 
 // columnNaturalWidth returns the intrinsic width column col wants given its
@@ -204,9 +286,10 @@ func (tt *Tree) columnNaturalWidth(col int) int {
 		return w
 	}
 	pad := tt.cellPad()
-	// headerMinWidth owns the header side so the natural width can never come
-	// out below the floor effMinWidth enforces from the same numbers.
-	n := tt.headerMinWidth(col)
+	// headerWidth owns the header side so the natural width can never come out
+	// below the floor effMinWidth enforces from the same numbers. A title wraps
+	// for want of room, so the width a column wants shows it on one line.
+	n := tt.headerWidth(col, false)
 	if cellMax := tt.columnCellWidth(col); cellMax+2*pad > n {
 		n = cellMax + 2*pad
 	}
@@ -281,6 +364,14 @@ func (tt *Tree) invalidateCellMetrics() {
 	// The heights were measured at widths that no longer hold, and the
 	// per-column floors with them.
 	tt.dropColumnFloors()
+}
+
+// CellsResized has the Tree measure its cells again before the next layout: a
+// host calls it when a cell it built (CellFor) changes size by itself. Rows,
+// cells and the cell cursor stay as they are.
+func (tt *Tree) CellsResized() {
+	tt.invalidateCellMetrics()
+	tt.Repaint()
 }
 
 // bodyTop returns the absolute Y coordinate of the first row's top edge,

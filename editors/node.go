@@ -261,8 +261,8 @@ type RenderCtx struct {
 	// can toggle the item — the indicator is a painted marker, not a widget.
 	OnPaintTaskMarker func(itemID string, box render.Rect)
 
-	// OnPaintLinkRun, when non-nil, is invoked for each inline link run
-	// painted, with its href and the rect it occupies (same coordinate space
+	// OnPaintLinkRun, when non-nil, is invoked for each inline link run or picture
+	// painted, with the address it opens and the rect it occupies (same space
 	// as OnPaintEmbed). The Editor records these so a click can follow the
 	// link and a hover can show the pointer cursor — inline links are styled
 	// text runs, not child widgets. One link may emit several rects (wrapped
@@ -623,7 +623,13 @@ func (n *ParagraphNode) paragraphRuneOffsets(ctx *RenderCtx) []int {
 // segment between breaks wraps on its own, and the break's stream index
 // belongs to neither neighbouring line (line i ends at k, line i+1 starts
 // at k+1).
+//
+// It also fits the paragraph's pictures to the width, before anything measures
+// them.
 func (n *ParagraphNode) wrappedLines(ctx *RenderCtx) []render.WrapLine {
+	if ctx != nil {
+		fitPictures(n.kids, ctx.MaxW)
+	}
 	runes, widths := n.paragraphRuneWidths(ctx)
 	spans := n.paragraphSpans()
 	wrap := false
@@ -840,6 +846,9 @@ const textScaleAttr = "textScale"
 
 // textScale is the paragraph's own size factor, 1 unless textScaleAttr is set.
 func (n *ParagraphNode) textScale() float64 {
+	if n.isCellText() {
+		return 1 / documentBodyRatio
+	}
 	if v, ok := n.Attr(textScaleAttr).(float64); ok && v > 0 {
 		return v
 	}
@@ -880,6 +889,11 @@ func (n *ParagraphNode) runTextStyle(boldMark bool) (render.Family, string, int)
 		return ts.Family, ts.FontFamily, wt
 	}
 	ts := tok.EditorTextStyles[theme.EditorTextStyleParagraph]
+	if n.isCellText() {
+		if a := inputs.UITextAttr(theme.UITextStyleBody); a != nil {
+			ts.Family, ts.FontFamily, ts.Weight = a.Family, a.FontFamily, a.Weight
+		}
+	}
 	wt := ts.Weight
 	if wt <= 0 {
 		wt = render.WeightRegular
@@ -896,6 +910,9 @@ func (n *ParagraphNode) runTextStyle(boldMark bool) (render.Family, string, int)
 // page edits; mirrors inputs.Label.resolvedTextColor. The theme builder
 // defaults it to OnSurface, so an unauthored role still returns a valid colour.
 func (n *ParagraphNode) editorStyleColor() (color.RGBA, bool) {
+	if n.isCellText() {
+		return color.RGBA{}, false // the table's
+	}
 	v := theme.EditorTextStyleParagraph
 	if hv, ok := n.headingVariant(); ok {
 		v = hv
@@ -909,6 +926,9 @@ func (n *ParagraphNode) editorStyleColor() (color.RGBA, bool) {
 // defaulting to 1.0 when the role leaves it unset. The Theme page's font card
 // edits the same value.
 func (n *ParagraphNode) lineSpacingFactor() float64 {
+	if n.isCellText() {
+		return 1
+	}
 	v := theme.EditorTextStyleParagraph
 	if hv, ok := n.headingVariant(); ok {
 		v = hv
@@ -1137,6 +1157,17 @@ func (n *ParagraphNode) Paint(layer canvas.Surface, origin render.Point, ctx *Re
 				}
 				if eb, ok := sp.node.(*EmbedNode); ok {
 					eb.Paint(layer, render.Point{X: x, Y: embedY}, ctx)
+					if ctx != nil && ctx.OnPaintLinkRun != nil {
+						if url, _ := eb.Attr("linkURL").(string); url != "" {
+							ctx.OnPaintLinkRun(linkAddress(url), render.Rect{X: x, Y: embedY, W: sp.embedW, H: sp.embedH})
+						} else if c, ok := eb.Renderer.(interface{ card() *cardStack }); ok {
+							if cards := c.card(); cards != nil {
+								for _, l := range cards.links(render.Point{X: x, Y: embedY}) {
+									ctx.OnPaintLinkRun(l.href, l.rect)
+								}
+							}
+						}
+					}
 					if ctx != nil && ctx.OnPaintEmbed != nil {
 						ctx.OnPaintEmbed(eb, render.Rect{
 							X: x, Y: embedY, W: sp.embedW, H: sp.embedH,
@@ -1227,7 +1258,7 @@ func (n *ParagraphNode) Paint(layer canvas.Surface, origin render.Point, ctx *Re
 			// layout the glyphs use, so the region tracks the text exactly.
 			if linkURL != "" && ctx != nil && ctx.OnPaintLinkRun != nil {
 				endX := runeX(i, sliceEnd, line.RuneStart)
-				ctx.OnPaintLinkRun(linkURL, render.Rect{X: x, Y: y, W: endX - x, H: lineH})
+				ctx.OnPaintLinkRun(linkAddress(linkURL), render.Rect{X: x, Y: y, W: endX - x, H: lineH})
 			}
 
 			// Regex-highlighter path: leaves with a "spans" attr render

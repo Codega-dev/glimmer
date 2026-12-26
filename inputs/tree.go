@@ -512,6 +512,22 @@ type Tree struct {
 	// overflow.
 	CellTruncate TruncationMode
 
+	// WrapHeader wraps a column title that is wider than its column at its
+	// spaces, and the header grows with it, so a column needs room only for its
+	// title's longest word. Off, a title is one line and its column is never
+	// narrower than that. The Embedded variant sets it.
+	WrapHeader bool
+	headerWrap headerWrapMemo
+
+	// FitColumns, when set, decides the column widths in place of each column's
+	// Sizing: given the width the columns share, the least width of each (its
+	// title and its cell widgets) and the width that shows its title on one
+	// line, it returns one width per column. A column never gets less than its
+	// least width. Widths that add up to more than total overflow the grid as
+	// any others do (see OverflowX). It is asked again when the width, the
+	// columns or the cells change.
+	FitColumns func(total int, least, titles []int) []int
+
 	// HideRoot hides the Root node itself from the flattened visible
 	// list — only its Children are rendered. List and Table
 	// set this so callers see N rows for N items rather than N+1
