@@ -256,6 +256,20 @@ func cloneMethodEntries(in []MethodEntry) []MethodEntry {
 	return out
 }
 
+// cloneStarter returns a deep copy of s, preserving nil slices.
+func cloneStarter(s Starter) Starter {
+	s.Fields = slices.Clone(s.Fields)
+	if s.Children != nil {
+		children := make([]StarterChild, len(s.Children))
+		for i, c := range s.Children {
+			c.Fields = slices.Clone(c.Fields)
+			children[i] = c
+		}
+		s.Children = children
+	}
+	return s
+}
+
 // cloneWidget returns a copy of w whose slices (and their nested slice
 // fields) share no storage with w. Function values and immutable scalar
 // values are shared as they are.
@@ -270,5 +284,6 @@ func cloneWidget(w Widget) Widget {
 	w.Inputs = slices.Clone(w.Inputs)
 	w.ChildRoles = slices.Clone(w.ChildRoles)
 	w.ChildKinds = cloneChildKinds(w.ChildKinds)
+	w.Starter = cloneStarter(w.Starter)
 	return w
 }

@@ -132,6 +132,37 @@ type Widget struct {
 	// New constructs a fresh widget instance. Matches the NewXxx(id) shape
 	// used throughout glimmer.
 	New func(id string) core.Widget
+
+	// Starter is the content every host gives a freshly created instance and
+	// records as part of its document (a Stepper's first steps, a Checkbox's
+	// first options). A document host applies it via ApplyStarter.
+	Starter Starter
+
+	// Example supplies content for a documentation picture only, for what a
+	// document host must not record (a Timeline's events, a Kanban's cards,
+	// a Menu's items). Only picture tools call it; it runs after Starter and
+	// after the variant; it is idempotent (it does nothing when the widget
+	// already holds content), because the tool calls it a second time after
+	// a field combo; it starts no goroutine and reads no file or network.
+	Example func(w core.Widget)
+}
+
+// Starter is the content a host gives a freshly created instance of a
+// widget: field values set through the widget's own FieldSpec.Set, in
+// order, and children built through the catalog and added with AddChild,
+// in order.
+type Starter struct {
+	Fields   []FieldOverride
+	Children []StarterChild
+}
+
+// StarterChild is one child a Starter builds: the catalog widget to
+// construct, an optional variant applied to it, and fields set on it
+// after its own Starter and variant.
+type StarterChild struct {
+	Widget  string
+	Variant string
+	Fields  []FieldOverride
 }
 
 // ChildKind is one virtual child of a widget: a named slot holding the
