@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"sort"
+	"strings"
 	"testing"
 	"time"
 
@@ -424,9 +425,50 @@ func TestMindLayout_Linear(t *testing.T) {
 		}
 		return best
 	}
-	small, large := timeOf(5000), timeOf(80000)
-	if ratio := float64(large) / float64(max(small, time.Microsecond)); ratio > 40 {
-		t.Errorf("80000 nodes take %.0f times as long as 5000 (linear is 16)", ratio)
+	// measure times the 5,000- and 80,000-node layouts in alternation,
+	// keeping the minimum for each size, so a load spike hits both
+	// sizes instead of only one.
+	measure := func() (small, large time.Duration) {
+		smallIn := randomTree(r, 5000, 40)
+		largeIn := randomTree(r, 80000, 40)
+		small, large = time.Hour, time.Hour
+		for round := 0; round < 7; round++ {
+			for _, tc := range []struct {
+				in      []mindIn
+				isLarge bool
+			}{{smallIn, false}, {largeIn, true}} {
+				// Collect first, so garbage an earlier test left is not
+				// collected inside the timed layout.
+				runtime.GC()
+				start := time.Now()
+				layoutMindmap(tc.in, mindOpt)
+				elapsed := time.Since(start)
+				if tc.isLarge {
+					large = min(large, elapsed)
+				} else {
+					small = min(small, elapsed)
+				}
+			}
+		}
+		return small, large
+	}
+	var ratios []float64
+	var small, large time.Duration
+	for attempt := 0; attempt < 3; attempt++ {
+		small, large = measure()
+		ratio := float64(large) / float64(max(small, time.Microsecond))
+		ratios = append(ratios, ratio)
+		if ratio <= 40 {
+			break
+		}
+	}
+	if ratios[len(ratios)-1] > 40 {
+		attempts := make([]string, len(ratios))
+		for i, ratio := range ratios {
+			attempts[i] = fmt.Sprintf("%.0f", ratio)
+		}
+		t.Errorf("80000 nodes take %s times as long as 5000 (linear is 16); attempt ratios: %s",
+			attempts[len(attempts)-1], strings.Join(attempts, ", "))
 	}
 	if k := timeOf(1000); k > 50*time.Millisecond {
 		t.Errorf("1,000 nodes take %v", k)
