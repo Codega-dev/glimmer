@@ -18,7 +18,7 @@ const (
 	// insets, seeding, animation settling) that affect every screenshot. Bump
 	// it deliberately when those settings change, then regenerate and commit
 	// the screenshots and manifest together.
-	RenderSettingsVersion = "1"
+	RenderSettingsVersion = "2"
 )
 
 // PinnedInstant is the fixed clock instant for screenshot rendering. February
