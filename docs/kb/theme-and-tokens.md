@@ -249,11 +249,11 @@ percent emphasis.
 
 **Selection** is persistent, which is what separates it from hover: it must
 survive the pointer leaving. A selected row keeps its text and icon colors —
-the fill changes, never the glyphs — and the fill is inset so its rounding
-shows (a band flush to the panel edge clips its own corners and reads as an
-unfinished bar). Selection must clear two comparisons, not one: legible
-against its own resting state *and* against the hover preview, so a user can
-tell "chosen" from "pointed at".
+the fill changes, never the glyphs — and the fill spans the row with square
+corners, a leading Primary bar marking the selected row, and both clipped to
+the rounded shape of the surface the rows sit on. Selection must clear two
+comparisons, not one: legible against its own resting state *and* against
+the hover preview, so a user can tell "chosen" from "pointed at".
 
 **Disabled** means inert: no focus ring, no hover or pressed response,
 content at 38 percent — deemphasized but still distinguishable from enabled,

@@ -842,6 +842,12 @@ type Tree struct {
 	// builder knows to ask for the slot; it carries no behaviour of its own.
 	alignLeadingIcons bool
 
+	// popupPaperRadius, popupPaperY, popupPaperH and popupPaperPad describe
+	// the Popover paper this Tree is popup content in: its corner radius, top
+	// edge, height and top/bottom pad. Set by Popover.Draw before the
+	// content draws; zero outside a popup, where row washes stay square.
+	popupPaperRadius, popupPaperY, popupPaperH, popupPaperPad int
+
 	// variant selects the Tree family's variant shape — the one widget that was
 	// formerly split into the Tree / Table / List types. It is exposed through
 	// the Variant() / SetVariant() pair (not a public field) so the property panel

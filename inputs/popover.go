@@ -273,6 +273,30 @@ func (p *Popover) paperRadiusFor(paper render.Rect) int {
 	return theme.ShapeRadius(role, sizeR.W, sizeR.H)
 }
 
+// setPopupPaper records the paper's rounded shape on the content's row
+// painters: the dropdownList's embedded List, a comboDropdown's option list
+// and footer list, or a Tree used directly as content. Other content
+// widgets ignore the shape.
+func setPopupPaper(content core.Widget, paper render.Rect, radius int) {
+	set := func(t *Tree) {
+		t.popupPaperRadius, t.popupPaperY, t.popupPaperH, t.popupPaperPad =
+			radius, paper.Y, paper.H, DropdownPaperPadY()
+	}
+	switch c := content.(type) {
+	case *dropdownList:
+		set(c.list)
+	case *menuBody:
+		set(c.list.list)
+	case *comboDropdown:
+		set(c.list)
+		if c.footer != nil {
+			set(c.footer)
+		}
+	case *Tree:
+		set(c)
+	}
+}
+
 // paperRadius is paperRadiusFor over the popover's current Bounds.
 func (p *Popover) paperRadius() int { return p.paperRadiusFor(p.Bounds()) }
 
@@ -296,9 +320,15 @@ func (p *Popover) Draw(s canvas.Surface) {
 	// the paper is taller. Unanchored, it falls back to the theme's default shape
 	// resolved from the paper. Neither role is a hardcoded literal, so both stay
 	// theme-overridable.
-	DrawDropdownChrome(s, paper, p.paperRadiusFor(paper))
+	radius := p.paperRadiusFor(paper)
+	DrawDropdownChrome(s, paper, radius)
 	if p.content != nil {
 		p.content.Layout(p.bodyRect(paper))
+		// Hand the paper's rounded shape to the content's row painters so
+		// first and last row washes clip to the paper's corners. A
+		// dropdownList hands it to its embedded List; other content
+		// ignores it.
+		setPopupPaper(p.content, paper, radius)
 		p.content.Draw(s)
 	}
 }
