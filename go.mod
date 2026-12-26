@@ -1,8 +1,6 @@
 module github.com/ricochet2200/glimmer
 
-go 1.26.0
-
-toolchain go1.26.2
+go 1.27.0
 
 require (
 	github.com/fsnotify/fsnotify v1.10.0
