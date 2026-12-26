@@ -511,7 +511,8 @@ func (tt *Tree) openActionsMenu(node *TreeNode, anchor core.Widget) bool {
 // rowTrashable reports whether node offers the Deletable trash: a deletable
 // Tree, and a listed content row that has not opted out (NoDelete).
 func (tt *Tree) rowTrashable(node *TreeNode) bool {
-	return tt.Deletable && node != nil && !node.NoDelete && !node.IsSubheader && !node.IsSeparator &&
+	return tt.Deletable && node != nil && !node.NoDelete && rowAccess(node) == core.AccessWrite &&
+		!node.IsSubheader && !node.IsSeparator &&
 		node != tt.draftNode && !tt.isSourceSentinel(node)
 }
 

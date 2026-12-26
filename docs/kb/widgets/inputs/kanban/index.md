@@ -209,6 +209,16 @@ A click on a tile focuses the board. With the board focused:
 
 A selection moved by key scrolls its tile into view.
 
+## Card access
+
+A card carries the row access of the row it was projected
+from on `KanbanCard.Access` (mirroring `data.Row.Access`).
+The zero value (`AccessWrite`) is draggable; a card whose
+row access is not write cannot be dragged — `StartDrag`
+refuses it and no move target is offered for it. Selection
+and activation stay. At `AccessRead` the whole board refuses
+card drags, as before.
+
 ## Changes keep what they can
 
 `SetColumns`, `SetCards`, a source fetch and every source change reconcile by

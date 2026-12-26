@@ -1033,6 +1033,57 @@ func checkTreeVariantState(t *testing.T, name string, tt *inputs.Tree) {
 			}
 		}
 
+	case "tree-row-access":
+		assertVisibleCount(t, tt, 3)
+		// Owner cells: editable, read-only, lock icon.
+		var labels []*inputs.Label
+		for _, w := range tt.Children() {
+			if l, ok := w.(*inputs.Label); ok {
+				labels = append(labels, l)
+			}
+		}
+		if len(labels) < 3 {
+			t.Fatalf("got %d labels, want at least 3", len(labels))
+		}
+		// The Owner column is the second column: cells in it are the
+		// labels whose bounds start past the first column.
+		widths := tt.Columns()
+		if len(widths) != 2 || widths[1].Editor.Kind != inputs.EditText {
+			t.Fatalf("columns = %+v, want Name + editable Owner", widths)
+		}
+		// Find the Owner cells by row centre: the right-most label in
+		// each row's centre band.
+		for i := 0; i < 3; i++ {
+			cy, ok := tt.RowCenterY(i)
+			if !ok {
+				t.Fatalf("RowCenterY(%d) not found", i)
+			}
+			var owner *inputs.Label
+			for _, l := range labels {
+				b := l.Bounds()
+				if b.Y <= cy && cy < b.Y+b.H && (owner == nil || b.X > owner.Bounds().X) {
+					owner = l
+				}
+			}
+			if owner == nil {
+				t.Fatalf("row %d: no Owner label", i)
+			}
+			switch i {
+			case 0:
+				if !owner.Editable {
+					t.Error("writable Owner cell not editable")
+				}
+			case 1:
+				if owner.Editable || owner.Text != "Grace" {
+					t.Errorf("read Owner cell = %+v, want non-editable Grace", owner)
+				}
+			case 2:
+				if owner.IconName != theme.IconLock || owner.Text != "" {
+					t.Errorf("hidden Owner cell icon=%q text=%q, want lock and no value", owner.IconName, owner.Text)
+				}
+			}
+		}
+
 	default:
 		t.Fatalf("no state check defined for shot %q — add one when introducing a new variant", name)
 	}

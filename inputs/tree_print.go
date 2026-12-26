@@ -288,15 +288,17 @@ func (tt *Tree) childNodes(n *TreeNode) []*TreeNode {
 // trees).
 func copyPrintRow(n *TreeNode) Row {
 	r := Row{
-		Label:     n.Label,
-		Detail:    n.Detail,
-		HasKids:   n.HasUnloadedChildren || n.hasKids || len(n.Children) > 0,
-		Subheader: n.IsSubheader,
-		Icon:      n.Icon,
-		Separator: n.IsSeparator,
-		Disabled:  n.Disabled,
-		Dimmed:    n.Dimmed,
-		NoDelete:  n.NoDelete,
+		Label:       n.Label,
+		Detail:      n.Detail,
+		HasKids:     n.HasUnloadedChildren || n.hasKids || len(n.Children) > 0,
+		Subheader:   n.IsSubheader,
+		Icon:        n.Icon,
+		Separator:   n.IsSeparator,
+		Disabled:    n.Disabled,
+		Dimmed:      n.Dimmed,
+		NoDelete:    n.NoDelete,
+		Access:      n.Access,
+		FieldAccess: n.FieldAccess,
 	}
 	r.Texts = append([]string(nil), n.Texts...)
 	if n.Record != nil {

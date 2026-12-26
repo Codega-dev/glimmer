@@ -193,7 +193,7 @@ func (kb *Kanban) wipBlocked(key, newLane data.Key) bool {
 // through the move source when registered (fire-and-reconcile — no local
 // permute, a done(false) publishes one MoveFailed), directly otherwise.
 func (kb *Kanban) requestMove(card data.Key, target KanbanMoveTarget, index int) {
-	if kb.accessRead() {
+	if kb.accessRead() || !kb.cardDraggable(card) {
 		return
 	}
 	lane, ok := kb.laneOf(target.Value)
@@ -225,7 +225,7 @@ func (kb *Kanban) requestMove(card data.Key, target KanbanMoveTarget, index int)
 // of these, a target whose value no lane collects — and a target in a lane
 // at its WIP limit that the card is not already in — is dropped.
 func (kb *Kanban) targetsFor(card data.Key) ([]KanbanMoveTarget, bool) {
-	if !kb.Movable || kb.accessRead() {
+	if !kb.Movable || kb.accessRead() || !kb.cardDraggable(card) {
 		return nil, false
 	}
 	if guide, ok := kb.moveSource.(KanbanMoveGuide); ok {
@@ -500,6 +500,23 @@ func (kb *Kanban) accessRead() bool {
 	return core.EffectiveAccess(kb) == core.AccessRead
 }
 
+// cardAccess returns the access of the card with key, or AccessWrite
+// for an unknown key.
+func (kb *Kanban) cardAccess(key data.Key) core.Access {
+	for _, c := range kb.cards {
+		if c.Key == key {
+			return c.Access
+		}
+	}
+	return core.AccessWrite
+}
+
+// cardDraggable reports whether the card with key may be dragged:
+// its access is write.
+func (kb *Kanban) cardDraggable(key data.Key) bool {
+	return kb.cardAccess(key) == core.AccessWrite
+}
+
 // StartDrag implements dnd.DragSource: a press on a tile arms a card
 // drag; anywhere else, or while the board is not movable, cancels. The
 // payload carries a picture of the pressed tile, drawn fresh — not a
@@ -509,7 +526,7 @@ func (kb *Kanban) StartDrag(at render.Point) *dnd.Payload {
 		return nil
 	}
 	key, ok := kb.cardAt(at)
-	if !ok {
+	if !ok || !kb.cardDraggable(key) {
 		return nil
 	}
 	return &dnd.Payload{Type: KanbanCardPayloadType, Data: KanbanCardDrag{Source: kb, Key: key}, Ghost: kb.CardDragGhost(key)}
@@ -555,7 +572,7 @@ func (kb *Kanban) OnDragOver(ev *core.DragEvent) {
 		return
 	}
 	kb.ensureDragTargets(drag.Key)
-	if !kb.Movable || kb.accessRead() {
+	if !kb.Movable || kb.accessRead() || !kb.cardDraggable(drag.Key) {
 		ev.Accept = false
 		kb.setHoveredZone(nil)
 		return
@@ -665,6 +682,9 @@ func (kb *Kanban) OnDrop(ev *core.DropEvent) bool {
 	if kb.accessRead() {
 		return false
 	}
+	if d, ok := ev.Payload.(KanbanCardDrag); ok && !kb.cardDraggable(d.Key) {
+		return false
+	}
 	if ev.PayloadType != KanbanCardPayloadType {
 		return false
 	}
@@ -673,7 +693,7 @@ func (kb *Kanban) OnDrop(ev *core.DropEvent) bool {
 		return false
 	}
 	kb.ensureDragTargets(drag.Key)
-	if !kb.Movable || kb.accessRead() {
+	if !kb.Movable || kb.accessRead() || !kb.cardDraggable(drag.Key) {
 		return false
 	}
 	if z := kb.zoneAt(ev.Pos); z != nil {

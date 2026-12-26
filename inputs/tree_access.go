@@ -1,6 +1,92 @@
 package inputs
 
-import "github.com/ricochet2200/glimmer/core"
+import (
+	"strconv"
+
+	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/theme"
+)
+
+// rowAccess returns node's whole-row access, with AccessHidden
+// downgraded to read: a source does not serve a row the person may
+// not see, so a hidden whole row behaves as read. Nil nodes are write.
+func rowAccess(node *TreeNode) core.Access {
+	if node == nil {
+		return core.AccessWrite
+	}
+	if node.Access == core.AccessHidden {
+		return core.AccessRead
+	}
+	return node.Access
+}
+
+// fieldAccess returns the effective access of one field of a row:
+// the most restrictive of the row's Access and the field's
+// FieldAccess entry; a missing entry is write. A field access of
+// AccessHidden stays hidden (only a whole-row hidden is downgraded
+// to read). Nil nodes and empty field names are write.
+func fieldAccess(node *TreeNode, field string) core.Access {
+	if node == nil || field == "" {
+		return core.AccessWrite
+	}
+	acc := rowAccess(node)
+	if fa, ok := node.FieldAccess[field]; ok && fa > acc {
+		acc = fa
+	}
+	return acc
+}
+
+// cellFieldAccess returns the effective access of the cell at
+// (node, col): the column's Field binding when it has one, else the
+// positional field name "colN" (so a FieldAccess entry keyed by
+// position still applies). Draft rows are always writable.
+func (tt *Tree) cellFieldAccess(node *TreeNode, col int) core.Access {
+	if node == nil || node == tt.draftNode {
+		return core.AccessWrite
+	}
+	if col >= 0 && col < len(tt.columns) && tt.columns[col].Field != "" {
+		return fieldAccess(node, tt.columns[col].Field)
+	}
+	return fieldAccess(node, "col"+strconv.Itoa(col))
+}
+
+// cellWritable reports whether the cell at (node, col) may be edited:
+// the Tree's effective access, the row's access and the field's
+// access are all write. A hidden field is not writable.
+func (tt *Tree) cellWritable(node *TreeNode, col int) bool {
+	if node == nil || node == tt.draftNode {
+		return true
+	}
+	if core.EffectiveAccess(tt) != core.AccessWrite {
+		return false
+	}
+	if rowAccess(node) != core.AccessWrite {
+		return false
+	}
+	return tt.cellFieldAccess(node, col) == core.AccessWrite
+}
+
+// cellHidden reports whether the cell at (node, col) is hidden by a
+// field-level AccessHidden (a whole-row hidden downgrades to read
+// and stays visible).
+func (tt *Tree) cellHidden(node *TreeNode, col int) bool {
+	if node == nil || node == tt.draftNode {
+		return false
+	}
+	return tt.cellFieldAccess(node, col) == core.AccessHidden
+}
+
+// lockCell builds the cell for a hidden field: the lock icon in the
+// muted text colour and nothing else — no value, no editor.
+func (tt *Tree) lockCell(node *TreeNode, col int) core.Widget {
+	lbl := NewLabel(tt.cellID(node, col), "")
+	lbl.IconName = theme.IconLock
+	lbl.IconTint = true
+	lbl.IconSize = theme.Active().Tokens.Space(theme.IconUnitSm)
+	lbl.SetTextColor(theme.Active().Tokens.OnSurfaceVariant)
+	lbl.SetSelectable(false)
+	return lbl
+}
 
 // accessRead reports whether the Tree's effective access (its own or any
 // ancestor's, most restrictive) is AccessRead. AccessHidden is handled by

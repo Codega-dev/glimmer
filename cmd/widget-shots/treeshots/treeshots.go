@@ -186,6 +186,7 @@ func All() []Shot {
 		shotSavedSave(),
 		shotSavedShared(),
 		shotSavedSaveShared(),
+		shotRowAccess(),
 	}
 }
 
@@ -2855,6 +2856,32 @@ func shotSavedSaveShared() Shot {
 			layoutLikeHarness(tt, w, h)
 			tt.OpenSavedFilterSave()
 			tt.OpenSavedFilterVisibleTo()
+			return tt
+		},
+	}
+}
+
+func shotRowAccess() Shot {
+	return Shot{
+		Name: "tree-row-access", W: 660, H: 420,
+		Desc:   "One editable column, three rows: the same column writable, read-only and hidden by field access.",
+		Expect: "First row shows the editable text cell, second row shows the same value as plain text, third row shows only a lock icon in muted colour with no value.",
+		Make: func() *inputs.Tree {
+			tt := inputs.NewTree("tree-row-access")
+			tt.SetColumns([]inputs.TreeColumn{
+				{Title: "Name"},
+				{Title: "Owner", Field: "owner", Editor: inputs.CellEditor{Kind: inputs.EditText}},
+			})
+			tt.HideRoot = true
+			tt.SuppressHierarchy = true
+			rows := []inputs.Row{
+				{Key: "a", Label: "Alpha", Texts: []string{"Alpha", "Ada"}, Record: map[string]any{"owner": "Ada"}},
+				{Key: "b", Label: "Beta", Texts: []string{"Beta", "Grace"}, Record: map[string]any{"owner": "Grace"},
+					FieldAccess: map[string]core.Access{"owner": core.AccessRead}},
+				{Key: "c", Label: "Gamma", Texts: []string{"Gamma", "Linus"}, Record: map[string]any{"owner": "Linus"},
+					FieldAccess: map[string]core.Access{"owner": core.AccessHidden}},
+			}
+			tt.SetSource(&inputs.SliceSource[inputs.Row]{Items: rows, Key: func(r inputs.Row) inputs.RowKey { return r.Key }, Row: func(r inputs.Row) inputs.Row { return r }})
 			return tt
 		},
 	}

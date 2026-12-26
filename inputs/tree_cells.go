@@ -77,7 +77,7 @@ func (tt *Tree) usesNodeCell(node *TreeNode, col int) bool {
 	if tt.valueIconOwnsCell(node, col) {
 		return false
 	}
-	return !(tt.cellEditable(col) && node != tt.draftNode)
+	return !(tt.cellEditableFor(node, col) && node != tt.draftNode)
 }
 
 func (tt *Tree) cellFor(node *TreeNode, col int) core.Widget {
@@ -94,6 +94,15 @@ func (tt *Tree) cellFor(node *TreeNode, col int) core.Widget {
 func (tt *Tree) realCellFor(node *TreeNode, col int) core.Widget {
 	key := cellKey{node: node, col: col}
 	if w, ok := tt.cells[key]; ok {
+		return w
+	}
+	// A hidden field shows only the lock icon, whatever the cell
+	// source would have built.
+	if tt.cellHidden(node, col) {
+		w := tt.lockCell(node, col)
+		w.SetParent(tt)
+		tt.cells[key] = w
+		tt.staleChildOrder()
 		return w
 	}
 	var w core.Widget
@@ -193,7 +202,7 @@ func (tt *Tree) syncDisabledCell(cell core.Widget, node *TreeNode, col int, tok 
 		return
 	}
 	if cb, ok := cell.(*Checkbox); ok && cb.ID() == id && tt.boolCellOwnsCell(node, col) {
-		editable := !tt.accessRead() && (tt.cellEditable(col) || tt.Designer.InDesigner || tt.GridEdit)
+		editable := !tt.accessRead() && (tt.cellEditableFor(node, col) || tt.Designer.InDesigner || tt.GridEdit)
 		if want := editable && !node.Disabled; cb.Enabled != want {
 			cb.Enabled = want
 			cb.RepaintSelf()
@@ -421,6 +430,10 @@ func (tt *Tree) detailCell(node *TreeNode, col int, text string) core.Widget {
 // updated and a cell-edited publish fires so the host can
 // sync its persistence model.
 func (tt *Tree) defaultCellFor(node *TreeNode, col int) core.Widget {
+	// A hidden field shows only the lock icon: no value, no editor.
+	if tt.cellHidden(node, col) {
+		return tt.lockCell(node, col)
+	}
 	// A column's CellTemplate is its declaration of the cell widget, so it is
 	// consulted before the CellType hook; an unresolvable template falls
 	// through to the plain text cell below.
@@ -588,7 +601,7 @@ func (tt *Tree) defaultCellFor(node *TreeNode, col int) core.Widget {
 		lbl.SetStyle(&render.Style{TextColor: &c})
 	}
 	switch {
-	case tt.Designer.InDesigner && !tt.accessRead(), tt.cellEditable(col):
+	case tt.Designer.InDesigner && !tt.accessRead(), tt.cellEditableFor(node, col):
 		// Double-click a cell to edit it in place; on commit SubscribeEdited
 		// routes through the shared commitCell gate (Editor check, then the
 		// active mutator: static write-back, or a source UpdateCell to the
@@ -654,7 +667,7 @@ func (tt *Tree) defaultCellFor(node *TreeNode, col int) core.Widget {
 func (tt *Tree) boolCell(node *TreeNode, col int, checked bool) core.Widget {
 	cb := NewCheckbox(tt.cellID(node, col), []string{""})
 	cb.SetChecked(checked)
-	editable := !tt.accessRead() && (tt.cellEditable(col) || tt.Designer.InDesigner || tt.GridEdit)
+	editable := !tt.accessRead() && (tt.cellEditableFor(node, col) || tt.Designer.InDesigner || tt.GridEdit)
 	cb.Enabled = editable
 	if editable {
 		cb.SubscribeChanged(func(sel []int) {

@@ -52,6 +52,10 @@ func (tt *Tree) bulkEditRows(nodes []*TreeNode) []bulkEditRow {
 	for col := range tt.columns {
 		dds := make([]*CellDropdown, 0, len(nodes))
 		for _, n := range nodes {
+			if !tt.cellWritable(n, col) {
+				dds = dds[:0]
+				break
+			}
 			dd := tt.cellDropdown(n, col)
 			if dd == nil {
 				break

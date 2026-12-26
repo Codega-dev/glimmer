@@ -105,3 +105,36 @@ check does not reach (covered by its own sibling-task test).
 | NotificationList | Selection and activation stay; read is not a data editor's gate, so notice selection and activation outputs still change. |
 | Chart | Series paints; range/point selection and zoom stay (looking, not editing data). |
 | FileExplorer | Embedded Tree shows rows; selection and opening files stay, while row edit/delete/drag are gated by the Tree's read state. |
+
+## Access in rows
+
+A row can carry access of its own, below the widget's. `data.Row`
+has `Access core.Access` for the whole row and
+`FieldAccess map[string]core.Access` for single fields, keyed by
+the field name a column or an item template binds
+(`TreeColumn.Field`, the key of `Record`). A field's access is
+the most restrictive of the row's `Access` and its `FieldAccess`
+entry; a missing entry is write. `AccessHidden` on a whole row
+behaves as read: a source does not serve a row the person may
+not see.
+
+`inputs.TreeNode` mirrors both fields, copied from the row by a
+source-mode Tree. A cell edits only when the Tree's effective
+access, the row's access and the field's access are all write;
+otherwise a text, choice or bool cell renders as it does for a
+column with no editor, and a dropdown cell as it does with
+`CellDropdown.Disabled`. A cell whose field access is hidden
+shows the lock icon (`theme.IconLock`) in the muted text colour
+and nothing else: no value, no editor, nothing copied for that
+cell. A row whose access is read has no delete affordance and
+cannot be dragged to reorder or reparent. Sorting, filtering
+and selecting are unaffected. A bulk change of a column is
+offered only when that cell is writable in every selected row.
+
+Kanban cards carry the same row access on `KanbanCard.Access`:
+a card whose row access is not write cannot be dragged
+(`StartDrag` refuses it). A stamped `Container` sets each
+stamped instance's root widget to the row's `Access` with
+`SetAccess` each time a row is applied, so every input inside
+follows through the cascade; field-level access inside an item
+is the host's apply function's business.

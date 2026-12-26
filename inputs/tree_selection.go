@@ -1040,6 +1040,9 @@ func (tt *Tree) copySelectionToClipboard() {
 			if col > 0 {
 				sb.WriteByte('\t')
 			}
+			if tt.cellHidden(n, col) {
+				continue // hidden field: nothing copied for that cell
+			}
 			sb.WriteString(tt.cellDisplayText(n, col))
 		}
 	}

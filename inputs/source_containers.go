@@ -208,11 +208,29 @@ func (rb *rowBinding) handlePage(p data.Page[data.Row], err error) {
 	rb.c.relayoutScrolled()
 }
 
+// applyAccess sets the stamped instance's root access from the row's
+// Access, so every input inside follows through the cascade. A
+// whole-row AccessHidden downgrades to read (a source does not serve
+// a row the person may not see).
+func applyAccess(w core.Widget, r data.Row) {
+	if w == nil {
+		return
+	}
+	a := r.Access
+	if a == core.AccessHidden {
+		a = core.AccessRead
+	}
+	if b := w.Base(); b != nil {
+		b.SetAccess(a)
+	}
+}
+
 // place stamps a template instance for r and splices it in as child idx.
 // A row whose key is already materialised is updated in place instead
 // (pointer identity of the instance survives, like Tree's applyRowTo).
 func (rb *rowBinding) place(idx int, r data.Row) {
 	if existing, ok := rb.items[r.Key]; ok {
+		applyAccess(existing.w, r)
 		if existing.update != nil {
 			existing.update(r)
 		}
@@ -222,6 +240,7 @@ func (rb *rowBinding) place(idx int, r data.Row) {
 	if w == nil {
 		return
 	}
+	applyAccess(w, r)
 	if update != nil {
 		update(r)
 	}
@@ -257,6 +276,7 @@ func (rb *rowBinding) onChange(ch data.Change[data.Row]) {
 		if !ok || ch.Item == nil {
 			return
 		}
+		applyAccess(item.w, *ch.Item)
 		if item.update != nil {
 			item.update(*ch.Item)
 		}
