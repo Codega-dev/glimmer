@@ -1,6 +1,7 @@
 package inputs
 
 import (
+	"errors"
 	"reflect"
 	"testing"
 
@@ -156,6 +157,72 @@ func (s *kanbanHeldSource) release() {
 	}
 }
 
+// releaseErr answers every held page with err.
+func (s *kanbanHeldSource) releaseErr(err error) {
+	held := s.pending
+	s.pending = nil
+	for _, done := range held {
+		done(data.Page[KanbanCard]{}, err)
+	}
+}
+
+// publishReload publishes a ChangeReload, which the board answers with a
+// fresh fetch (a second held page, held until the test releases it).
+func (s *kanbanHeldSource) publishReload() {
+	s.changes.Publish(data.Change[KanbanCard]{Kind: data.ChangeReload})
+}
+
+// assertLoadingLane checks lane is a loading lane: no empty label, hidden
+// count chip, and exactly two Skeleton children in its body.
+func assertLoadingLane(t *testing.T, lane *kanbanLane) {
+	t.Helper()
+	if lane.empty != nil {
+		t.Fatalf("lane %s: empty label mounted while loading", lane.ID())
+	}
+	if lane.count.Base().IsVisible() {
+		t.Fatalf("lane %s: count chip visible while loading", lane.ID())
+	}
+	kids := lane.body.Children()
+	if len(kids) != 2 {
+		t.Fatalf("lane %s: body has %d children, want 2 skeletons", lane.ID(), len(kids))
+	}
+	for i, ch := range kids {
+		s, ok := ch.(*Skeleton)
+		if !ok {
+			t.Fatalf("lane %s: body child %d is %T, want *Skeleton", lane.ID(), i, ch)
+		}
+		if want := lane.part("colload." + string(rune('0'+i))); s.ID() != want {
+			t.Fatalf("lane %s: skeleton %d id = %q, want %q", lane.ID(), i, s.ID(), want)
+		}
+		if s.Variant != SkeletonRounded {
+			t.Fatalf("lane %s: skeleton %d variant = %v, want SkeletonRounded", lane.ID(), i, s.Variant)
+		}
+		if s.HeightUnits != 20 {
+			t.Fatalf("lane %s: skeleton %d HeightUnits = %v, want 20", lane.ID(), i, s.HeightUnits)
+		}
+	}
+}
+
+// assertEmptyLane checks lane is a settled empty lane: no colload children,
+// a visible count chip reading "0", and a "No cards" label.
+func assertEmptyLane(t *testing.T, lane *kanbanLane) {
+	t.Helper()
+	for _, ch := range lane.body.Children() {
+		if _, ok := ch.(*Skeleton); ok {
+			t.Fatalf("lane %s: body still holds a Skeleton", lane.ID())
+		}
+	}
+	if !lane.count.Base().IsVisible() {
+		t.Fatalf("lane %s: count chip hidden after the first answer", lane.ID())
+	}
+	if lane.count.Text != "0" {
+		t.Fatalf("lane %s: count = %q, want %q", lane.ID(), lane.count.Text, "0")
+	}
+	if lane.empty == nil || lane.empty.Text != "No cards" {
+		t.Fatalf("lane %s: empty label not mounted with \"No cards\" after the first answer", lane.ID())
+	}
+}
+
 // TestKanbanEmptyNotWhileLoading pins the loading gate: a board whose bound
 // source has not answered yet shows no empty state, and shows it once the
 // empty fetch lands.
@@ -182,6 +249,92 @@ func TestKanbanEmptyNotWhileLoading(t *testing.T) {
 	if _, listed := kanbanEmptyState(kb); !listed {
 		t.Fatal("empty state not listed once the empty fetch landed")
 	}
+}
+
+// TestKanbanLanesLoadUntilFirstAnswer pins the loading lanes: while a
+// bound source has not answered, every empty lane shows two Skeleton
+// placeholders with a hidden count chip and no "No cards" label; once the
+// source answers with no cards, lanes follow their usual empty rules.
+func TestKanbanLanesLoadUntilFirstAnswer(t *testing.T) {
+	kb := boardWithLanes(2)
+	src := &kanbanHeldSource{}
+	kb.SetSource(src)
+	layoutBoard(kb, 600, 400)
+	if len(src.pending) == 0 {
+		t.Fatal("SetSource requested no first page")
+	}
+	for _, lane := range kb.lanes() {
+		assertLoadingLane(t, lane)
+	}
+	src.release()
+	layoutBoard(kb, 600, 400)
+	for _, lane := range kb.lanes() {
+		assertEmptyLane(t, lane)
+	}
+}
+
+// TestKanbanLaneLoadingEndsOnError pins the error path: an error answer
+// to the first page ends the loading lanes the same way an empty answer
+// does.
+func TestKanbanLaneLoadingEndsOnError(t *testing.T) {
+	kb := boardWithLanes(2)
+	src := &kanbanHeldSource{}
+	kb.SetSource(src)
+	layoutBoard(kb, 600, 400)
+	for _, lane := range kb.lanes() {
+		assertLoadingLane(t, lane)
+	}
+	src.releaseErr(errors.New("held source failed"))
+	layoutBoard(kb, 600, 400)
+	for _, lane := range kb.lanes() {
+		assertEmptyLane(t, lane)
+	}
+}
+
+// TestKanbanRefetchShowsNoLoadingLanes pins that a refetch after the
+// first answer is not a loading state: while the next page is held, an
+// empty lane keeps its "No cards" label and count "0" and a lane with
+// cards keeps its tiles.
+func TestKanbanRefetchShowsNoLoadingLanes(t *testing.T) {
+	kb := boardWithLanes(2)
+	kb.SetCards(laneCards("c0", 1))
+	src := &kanbanHeldSource{}
+	kb.SetSource(src)
+	src.release() // first answer: empty
+	layoutBoard(kb, 600, 400)
+	kb.SetCards(laneCards("c0", 1)) // card in lane c0, none in c1
+	src.publishReload()
+	layoutBoard(kb, 600, 400)
+	if len(src.pending) == 0 {
+		t.Fatal("ChangeReload requested no next page")
+	}
+	for _, lane := range kb.lanes() {
+		for _, ch := range lane.body.Children() {
+			if _, ok := ch.(*Skeleton); ok {
+				t.Fatalf("lane %s: loading Skeleton during a refetch after the first answer", lane.ID())
+			}
+		}
+	}
+	assertEmptyLane(t, kb.laneByKey["c1"])
+	if lane := kb.laneByKey["c0"]; len(lane.tiles()) != 1 || !lane.count.Base().IsVisible() {
+		t.Fatalf("lane c0: tiles = %d, count visible = %v, want 1 tile and a visible count", len(lane.tiles()), lane.count.Base().IsVisible())
+	}
+}
+
+// TestKanbanLaneWithCardsShowsTilesWhileAwaiting pins the card-holding
+// lane: while the board awaits its first answer, a lane set with cards
+// shows its tiles and a visible count chip, while a lane with no card on
+// the same board shows the two placeholders.
+func TestKanbanLaneWithCardsShowsTilesWhileAwaiting(t *testing.T) {
+	kb := boardWithLanes(2)
+	kb.SetCards(laneCards("c0", 2))
+	src := &kanbanHeldSource{}
+	kb.SetSource(src)
+	layoutBoard(kb, 600, 400)
+	if lane := kb.laneByKey["c0"]; len(lane.tiles()) != 2 || !lane.count.Base().IsVisible() || lane.count.Text != "2" {
+		t.Fatalf("lane c0: tiles = %d, count = %q visible = %v, want 2 tiles, count \"2\", visible", len(lane.tiles()), lane.count.Text, lane.count.Base().IsVisible())
+	}
+	assertLoadingLane(t, kb.laneByKey["c1"])
 }
 
 // TestKanbanEmptyNotWithContentOrFilter pins the data and filter gates: cards
