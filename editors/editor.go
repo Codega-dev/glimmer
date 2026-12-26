@@ -599,7 +599,8 @@ func NewSharedEditor(id string, flavor Flavor, doc Node, opLog OpLog, awareness 
 
 // Source returns the editor's current content as text, written by the flavor:
 // what a save stores. Markdown leaves pending suggestions out as if declined;
-// SavePoint has them beside it.
+// SavePoint has them beside it. Markdown has no final newline, whatever the loaded
+// text had, so a host that writes files adds it to the bytes it writes.
 func (e *Editor) Source() string { return e.Flavor.Serialize(e.Doc) }
 
 // SetSource replaces the editor's entire document with the parse of src
