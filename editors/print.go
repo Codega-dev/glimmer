@@ -471,12 +471,17 @@ func readyLeaf(leaf Node, w int) {
 	if eb, ok := leaf.(*EmbedNode); ok {
 		if img, ok := eb.Renderer.(*imageEmbedRenderer); ok {
 			r := *img
-			r.onPaper, r.maxW = true, w
+			r.onPaper, r.maxW, r.cards = true, w, cardStack{}
 			title, _ := eb.Attr("title").(string)
 			if m := widthTitle.FindStringSubmatch(title); m != nil {
 				px, _ := strconv.Atoi(m[1])
 				r.wantW = int(math.Round(float64(px) * render.UIScale()))
 			}
+			eb.Renderer = &r
+		}
+		if raw, ok := eb.Renderer.(*rawEmbedRenderer); ok {
+			r := *raw
+			r.onPaper, r.maxW, r.frames, r.framesFor = true, w, cardStack{}, ""
 			eb.Renderer = &r
 		}
 		return

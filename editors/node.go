@@ -1143,8 +1143,16 @@ func (n *ParagraphNode) Paint(layer canvas.Surface, origin render.Point, ctx *Re
 				}
 				if eb, ok := sp.node.(*EmbedNode); ok {
 					eb.Paint(layer, render.Point{X: x, Y: embedY}, ctx)
-					if url, _ := eb.Attr("linkURL").(string); url != "" && ctx != nil && ctx.OnPaintLinkRun != nil {
-						ctx.OnPaintLinkRun(url, render.Rect{X: x, Y: embedY, W: sp.embedW, H: sp.embedH})
+					if ctx != nil && ctx.OnPaintLinkRun != nil {
+						if url, _ := eb.Attr("linkURL").(string); url != "" {
+							ctx.OnPaintLinkRun(url, render.Rect{X: x, Y: embedY, W: sp.embedW, H: sp.embedH})
+						} else if c, ok := eb.Renderer.(interface{ card() *cardStack }); ok {
+							if cards := c.card(); cards != nil {
+								for _, l := range cards.links(render.Point{X: x, Y: embedY}) {
+									ctx.OnPaintLinkRun(l.href, l.rect)
+								}
+							}
+						}
 					}
 					if ctx != nil && ctx.OnPaintEmbed != nil {
 						ctx.OnPaintEmbed(eb, render.Rect{

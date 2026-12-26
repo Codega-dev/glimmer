@@ -6,6 +6,12 @@ Images are embed nodes with `kind="image"` whose `url`, `alt` and `title` live i
 
 One pixel of the file is one pixel of the page, at UI scale 1. An image size title (`"width=300"`, `"height=80"`, or both; see [glfm.md](../../../glfm.md)) gives the image a size of its own. No image is wider than the text it stands in, in a list or a quote too: a wider one is scaled down with its proportions kept, and grows again with the window.
 
+## What cannot be drawn is a card
+
+An image with no picture to show (`OnLoadImage` is unset or answered nil, also while the host still fetches it) is a card in its place: the alt text, the host and path of its address, and an icon that tells a picture from a page. An HTML block that is nothing but frames (`<iframe>`, with or without `<div>`s and comments around them) is a card for each, titled by its `title` or `name`. Beside other text a card is one line high. Any other HTML shows as its source, wrapped to the text.
+
+A card whose address is `http` or `https`, or that stands in for a linked picture, opens it like a link: a reader clicks it, or reaches it with Tab and presses Enter or Space; a writer's click selects it and Ctrl/Cmd+click opens it. The document text is not changed by any of this.
+
 ## Image bytes go to the host
 
 `OnInsertImage` receives the bytes of an image the user supplies and returns the address to embed. It is called for:

@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/ricochet2200/glimmer/canvas"
+	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
 )
@@ -31,7 +32,7 @@ func newRawEmbed(format, data string) *EmbedNode {
 }
 
 // rawEmbedRenderer paints an opaque leaf's verbatim payload as plain
-// mono lines. The content stays visible (no hidden state) while the
+// mono lines, or as a card each when it is nothing but frames. The content stays visible (no hidden state) while the
 // editor offers no editing inside it — the leaf is atomic, like every
 // EmbedNode.
 //
@@ -40,13 +41,53 @@ func newRawEmbed(format, data string) *EmbedNode {
 // attr swaps can never desync the paint from the durable state.
 type rawEmbedRenderer struct {
 	data string
+
+	// maxW is the width its lines wrap at, 0 for none; see fitPictures.
+	maxW    int
+	onPaper bool
+
+	// frames is the cards shown for data when it is nothing but frames.
+	frames    cardStack
+	framesFor string
 }
 
 func (r *rawEmbedRenderer) Kind() string { return "raw" }
 
+// card is the cards shown for the payload, or nil when it shows as source.
+func (r *rawEmbedRenderer) card() *cardStack {
+	if r.framesFor != r.data {
+		r.framesFor, r.frames.cards = r.data, frameCards(r.data)
+	}
+	if len(r.frames.cards) == 0 {
+		return nil
+	}
+	r.frames.maxW = r.maxW
+	return &r.frames
+}
+
+// Widget is the hit area of the cards, nil while there are none.
+func (r *rawEmbedRenderer) Widget() core.Widget {
+	if c := r.card(); c != nil {
+		return c.widget()
+	}
+	return nil
+}
+
+// lines is the payload as it is drawn, no line wider than maxW.
+func (r *rawEmbedRenderer) lines() []string {
+	if r.maxW <= 0 {
+		return strings.Split(r.data, "\n")
+	}
+	lines, _ := render.WrapRunes([]rune(r.data), r.maxW, render.MeasureTextWidth, nil)
+	return lines
+}
+
 func (r *rawEmbedRenderer) Measure() render.Size {
+	if c := r.card(); c != nil {
+		return c.measure()
+	}
 	w := 0
-	lines := strings.Split(r.data, "\n")
+	lines := r.lines()
 	for _, l := range lines {
 		if lw := render.MeasureTextWidth(l); lw > w {
 			w = lw
@@ -60,9 +101,13 @@ func (r *rawEmbedRenderer) Measure() render.Size {
 }
 
 func (r *rawEmbedRenderer) Paint(layer canvas.Surface, origin render.Point) {
+	if c := r.card(); c != nil {
+		c.paint(layer, origin)
+		return
+	}
 	col := theme.Active().Tokens.OnSurface
 	y := origin.Y
-	for _, l := range strings.Split(r.data, "\n") {
+	for _, l := range r.lines() {
 		render.DrawBasicText(layer, l, origin.X, y+render.BasicTextBaseline, col)
 		y += render.BasicTextHeight
 	}

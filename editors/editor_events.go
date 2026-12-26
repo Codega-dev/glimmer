@@ -908,6 +908,12 @@ func (e *Editor) wireEmbedCallbacks(eb *EmbedNode) {
 		r.SetExitHandler(func(edge EmbedEdge) {
 			e.placeCaretAdjacentToEmbed(embedID, edge)
 		})
+	case *imageEmbedRenderer:
+		eb.wiredBy, eb.wired, eb.wiredID = e, r, embedID
+		r.cards.follow = e.activateLink
+	case *rawEmbedRenderer:
+		eb.wiredBy, eb.wired, eb.wiredID = e, r, embedID
+		r.frames.follow = e.activateLink
 	case *fenceEmbedRenderer:
 		eb.wiredBy, eb.wired, eb.wiredID = e, r, embedID
 		r.host.commit = func(body string) {

@@ -515,6 +515,38 @@ type imageEmbedRenderer struct {
 	// on screen; for paper, where onPaper is set, readyLeaf and fitNode do.
 	onPaper                  bool
 	wantW, wantH, maxW, maxH int
+
+	// cards stands in for the picture while there is none; link is where a
+	// linked picture leads, and inline is set beside other text.
+	cards  cardStack
+	link   string
+	inline bool
+}
+
+// card is the card shown in the picture's place, or nil when there is a
+// picture or an icon to draw.
+func (r *imageEmbedRenderer) card() *cardStack {
+	if r.iconName() != "" {
+		return nil
+	}
+	if r.resolve(); r.img != nil {
+		return nil
+	}
+	c := pictureCard(r.alt, r.url)
+	if r.link != "" {
+		c.href = r.link
+	}
+	r.cards.cards = append(r.cards.cards[:0], c)
+	r.cards.maxW, r.cards.inline = r.maxW, r.inline
+	return &r.cards
+}
+
+// Widget is the hit area of the card, nil while there is none.
+func (r *imageEmbedRenderer) Widget() core.Widget {
+	if c := r.card(); c != nil {
+		return c.widget()
+	}
+	return nil
 }
 
 // fitPictures gives the pictures among a paragraph's leaves the width they may
@@ -525,8 +557,16 @@ func fitPictures(leaves []Node, width int) {
 		if !ok {
 			continue
 		}
+		if r, ok := eb.Renderer.(*rawEmbedRenderer); ok && !r.onPaper {
+			r.maxW = max(0, width)
+		}
 		r, ok := eb.Renderer.(*imageEmbedRenderer)
-		if !ok || r.onPaper {
+		if !ok {
+			continue
+		}
+		r.link, _ = eb.Attr("linkURL").(string)
+		r.inline = len(leaves) > 1
+		if r.onPaper {
 			continue
 		}
 		title, _ := eb.Attr("title").(string)
@@ -623,11 +663,8 @@ func (r *imageEmbedRenderer) Measure() render.Size {
 	if r.iconName() != "" {
 		return render.Size{W: iconEdge(), H: iconEdge()}
 	}
-	r.resolve()
-	if r.img == nil {
-		// Placeholder slot — square, one row tall by default so layout
-		// doesn't collapse.
-		return render.Size{W: render.BasicTextHeight * 2, H: render.BasicTextHeight * 2}
+	if c := r.card(); c != nil {
+		return c.measure()
 	}
 	b := r.img.Bounds()
 	tall := float64(b.Dy()) / float64(max(1, b.Dx()))
@@ -660,14 +697,8 @@ func (r *imageEmbedRenderer) Paint(layer canvas.Surface, origin render.Point) {
 		}
 		return
 	}
-	r.resolve()
-	if r.img == nil {
-		sz := r.Measure()
-		col := theme.Active().Tokens.OutlineVariant
-		fillRect(layer, float64(origin.X), float64(origin.Y), float64(sz.W), 1, col)
-		fillRect(layer, float64(origin.X), float64(origin.Y+sz.H-1), float64(sz.W), 1, col)
-		fillRect(layer, float64(origin.X), float64(origin.Y), 1, float64(sz.H), col)
-		fillRect(layer, float64(origin.X+sz.W-1), float64(origin.Y), 1, float64(sz.H), col)
+	if c := r.card(); c != nil {
+		c.paint(layer, origin)
 		return
 	}
 	sz := r.Measure()

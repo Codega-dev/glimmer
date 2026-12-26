@@ -44,7 +44,8 @@ What normalization does:
   wrap; it is rejoined under a single pair of markers.
 - Several blank lines between blocks become exactly one.
 - Inline HTML is kept byte for byte as opaque source and shown as source in
-  the editor, never rendered as HTML.
+  the editor, never rendered as HTML. A block that is nothing but `<iframe>`s
+  shows as [cards](widgets/editors/editor/images.md) that open them.
 - A link is written as one span with its marks, code and inline HTML inside
   the brackets: emphasis around a whole link moves inside it, and adjacent
   links to the same destination and title merge into one.
