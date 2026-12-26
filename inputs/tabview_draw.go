@@ -40,10 +40,18 @@ func (tv *TabView) Draw(s canvas.Surface) {
 		// the group's draw target so off-screen tabs don't bleed into
 		// sibling widgets to the left/right of the TabView. When the strip
 		// scrolls, reserve a chevron-arrow slot on each side and clip to
-		// the inner span so tabs slide UNDER the arrows.
-		stripTarget := s
+		// the inner span so tabs slide UNDER the arrows. The same visible
+		// span bounds the active-tab indicator below: it is the area the
+		// tab buttons scroll in, excluding scroll buttons and the add
+		// slot.
+		stripLeft, stripRight := tv.Bounds().X, tv.Bounds().Right()
+		if tv.stripEndReserve() > 0 {
+			stripRight -= tv.stripEndReserve()
+			if stripRight < stripLeft {
+				stripRight = stripLeft
+			}
+		}
 		if tv.stripMaxScroll > 0 {
-			stripLeft, stripRight := tv.Bounds().X, tv.Bounds().Right()
 			// Reserve a slot only behind a painted arrow; the resting edge
 			// belongs to the tabs edge-to-edge.
 			if tv.scrollArrowFirstActive() {
@@ -51,18 +59,18 @@ func (tv *TabView) Draw(s canvas.Surface) {
 			}
 			if tv.scrollArrowSecondActive() {
 				stripRight -= scrollArrowSlot
-				if tv.stripEndReserve() > 0 {
-					// Tabs lay out clear of the strip-end reservation and the
-					// right chevron sits left of it — clip to that edge
-					// so neither paints under the buttons.
-					stripRight -= tv.stripEndReserve()
+				if stripRight < stripLeft {
+					stripRight = stripLeft
 				}
 			}
-			stripRect := image.Rect(
-				stripLeft, tv.Bounds().Y,
-				stripRight, tv.Bounds().Y+tv.StripHeight,
-			)
-			stripTarget = s.SubSurface(stripRect)
+		}
+		visibleStrip := image.Rect(
+			stripLeft, tv.Bounds().Y,
+			stripRight, tv.Bounds().Y+tv.StripHeight,
+		)
+		stripTarget := s
+		if tv.stripMaxScroll > 0 {
+			stripTarget = s.SubSurface(visibleStrip)
 		}
 		tv.group.Draw(stripTarget)
 
@@ -101,24 +109,35 @@ func (tv *TabView) Draw(s canvas.Surface) {
 		if activeIdx := tv.group.Active(); activeIdx >= 0 {
 			if ab := tv.group.Button(activeIdx); ab != nil {
 				b := ab.Bounds()
+				// Clip the bar to the visible tab area: an active tab
+				// partly scrolled out shows only the matching part of
+				// its indicator, and one fully scrolled out shows none.
+				// The Secondary bar spans the whole tab slot (label
+				// button + close button), so its span is intersected
+				// with the visible strip in full; the Primary bar is
+				// inset and centred within the label button.
+				var ind render.Rect
 				if tv.Emphasis == TabPrimary {
-					// Label-width: inset by the tab's horizontal content padding so
-					// the bar tracks the text, not the whole slot.
 					inset := tok.Space(4)
 					indW := b.W - 2*inset
 					if indW < tok.Space(6) {
 						indW = b.W / 2
 					}
-					indX := b.X + (b.W-indW)/2
-					indH := 3
-					ind := render.Rect{X: indX, Y: b.Bottom() - indH, W: indW, H: indH}
-					rad := theme.ShapeRadius(render.ShapeInherit, indW, indH)
-					pc := indCol
-					st := &render.Style{BackgroundColor: &pc, BorderRadiusTL: rad, BorderRadiusTR: rad}
-					render.DrawBackgroundBorder(s, st, ind)
+					ind = render.Rect{X: b.X + (b.W-indW)/2, Y: b.Bottom() - 3, W: indW, H: 3}
 				} else {
-					totalW := b.W + tv.closeWidthAt(activeIdx)
-					s.FillRect(image.Rect(b.X, b.Bottom()-3, b.X+totalW, b.Bottom()), indCol)
+					ind = render.Rect{X: b.X, Y: b.Bottom() - 3, W: b.W + tv.closeWidthAt(activeIdx), H: 3}
+				}
+				clip := image.Rect(ind.X, ind.Y, ind.X+ind.W, ind.Y+ind.H).Intersect(visibleStrip)
+				if !clip.Empty() {
+					cr := render.Rect{X: clip.Min.X, Y: clip.Min.Y, W: clip.Dx(), H: clip.Dy()}
+					if tv.Emphasis == TabPrimary {
+						rad := theme.ShapeRadius(render.ShapeInherit, ind.W, ind.H)
+						pc := indCol
+						st := &render.Style{BackgroundColor: &pc, BorderRadiusTL: rad, BorderRadiusTR: rad}
+						render.DrawBackgroundBorder(s, st, cr)
+					} else {
+						s.FillRect(clip, indCol)
+					}
 				}
 			}
 		}
@@ -126,8 +145,9 @@ func (tv *TabView) Draw(s canvas.Surface) {
 		// Per-tab badges. When the tab has a close-button slot, the badge
 		// sits centered in that slot (replacing the close icon, since the
 		// close-button draw above skipped this tab). Otherwise the badge
-		// belongs to its label: it anchors a Space(1) gap past the label
-		// text end (the button's right edge minus its own right padding),
+		// belongs to its label: it anchors a Space(theme.GapUnitTight) gap
+		// past the label text end (the button's right edge minus its own
+		// right padding),
 		// vertically centred on the strip, so it reads as a subscript on
 		// the label (Gmail-style "Spam 5") rather than floating between
 		// the two tabs.
@@ -157,7 +177,7 @@ func (tv *TabView) Draw(s canvas.Surface) {
 				x = cbb.X + (cbb.W-sz.W)/2
 				y = cbb.Y + (cbb.H-sz.H)/2
 			} else {
-				x = bb.Right() - tabLabelPadRight(btn) + tok.Space(0.5)
+				x = bb.Right() - tabLabelPadRight(btn) + tok.Space(theme.GapUnitTight)
 				y = bb.Y + (bb.H-sz.H)/2
 			}
 			badge.Layout(render.Rect{X: x, Y: y, W: sz.W, H: sz.H})

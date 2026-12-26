@@ -1,0 +1,145 @@
+package inputs
+
+import (
+	"fmt"
+	"image/color"
+	"testing"
+
+	"github.com/ricochet2200/glimmer/canvas"
+	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/render"
+	"github.com/ricochet2200/glimmer/theme"
+)
+
+// indicatorMagenta is a literal colour no other TabView paint uses, so a
+// scan for exact matches finds only the active-tab indicator.
+var indicatorMagenta = color.RGBA{R: 255, G: 0, B: 255, A: 255}
+
+func scrollableTabView(t *testing.T) *TabView {
+	t.Helper()
+	tv := NewTabView("tv")
+	labels := []string{
+		"Overview", "Details", "Settings", "Permissions",
+		"History", "Audit Log", "Integrations", "Webhooks",
+	}
+	for _, lbl := range labels {
+		tv.AddTab(lbl, core.NewBaseWidget("c"+lbl))
+	}
+	tv.IndicatorColor = theme.LiteralColor(indicatorMagenta)
+	tv.Layout(render.Rect{X: 0, Y: 0, W: 320, H: 200})
+	if tv.stripMaxScroll <= 0 {
+		t.Fatalf("strip should overflow at 320px (maxScroll=%d)", tv.stripMaxScroll)
+	}
+	// Scroll the active (first) tab almost fully out: only a sliver of
+	// it remains, left of the first chevron's slot.
+	tv.scrollX = tv.HeaderButton(0).Bounds().W - 8
+	tv.Layout(tv.Bounds())
+	if got := tv.HeaderButton(0).Bounds().Right(); got > scrollArrowSlot {
+		t.Fatalf("first tab right edge = %d, want scrolled behind the chevron slot (%d)", got, scrollArrowSlot)
+	}
+	return tv
+}
+
+// TestTabViewIndicatorStaysInsideStripWhenActiveTabScrolledOut pins that
+// the active-tab indicator never paints outside the strip's visible tab
+// area — the span the tab buttons scroll in, excluding the scroll buttons
+// and the add slot. An active tab partly scrolled out shows only the
+// matching part of its indicator; one fully scrolled out shows none.
+func TestTabViewIndicatorStaysInsideStripWhenActiveTabScrolledOut(t *testing.T) {
+	for _, emphasis := range []TabEmphasis{TabSecondary, TabPrimary} {
+		t.Run(fmt.Sprintf("%v", emphasis), func(t *testing.T) {
+			tv := scrollableTabView(t)
+			tv.Emphasis = emphasis
+			s := canvas.NewCPUSurface(320, 200)
+			tv.Draw(s)
+			b := tv.Bounds()
+			left, right := b.X, b.Right()
+			if tv.scrollArrowFirstActive() {
+				left += scrollArrowSlot
+			}
+			if tv.scrollArrowSecondActive() {
+				right -= scrollArrowSlot
+			}
+			if tv.stripEndReserve() > 0 {
+				right -= tv.stripEndReserve()
+			}
+			img := s.Image()
+			for y := 0; y < 200; y++ {
+				for x := 0; x < 320; x++ {
+					if img.RGBAAt(x, y) != indicatorMagenta {
+						continue
+					}
+					if x < left || x >= right {
+						t.Fatalf("indicator pixel at (%d,%d) outside visible strip [%d,%d)", x, y, left, right)
+					}
+				}
+			}
+		})
+	}
+
+	t.Run("vertical", func(t *testing.T) {
+		tv := NewTabView("tv")
+		tv.Vertical = true
+		for i := 0; i < 12; i++ {
+			tv.AddTab("Step", core.NewBaseWidget("c"))
+		}
+		tv.IndicatorColor = theme.LiteralColor(indicatorMagenta)
+		tv.Layout(render.Rect{X: 0, Y: 0, W: 400, H: 250})
+		if tv.stripMaxScrollY <= 0 {
+			t.Fatalf("rail should overflow (maxScrollY=%d)", tv.stripMaxScrollY)
+		}
+		tv.scrollY = tv.HeaderButton(0).Bounds().H - 8
+		tv.Layout(tv.Bounds())
+		s := canvas.NewCPUSurface(400, 250)
+		tv.Draw(s)
+		// Mirror the clip drawVertical applies to the rail.
+		top, bottom, _ := tv.scrollArrowSlots()
+		clipTop, clipBottom := tv.railViewport()
+		if tv.scrollArrowFirstActive() {
+			clipTop = top.Y + top.H
+		}
+		if tv.scrollArrowSecondActive() {
+			clipBottom = bottom.Y
+		}
+		img := s.Image()
+		for y := 0; y < 250; y++ {
+			for x := 0; x < 400; x++ {
+				if img.RGBAAt(x, y) != indicatorMagenta {
+					continue
+				}
+				if y < clipTop || y >= clipBottom {
+					t.Fatalf("vertical indicator pixel at (%d,%d) outside visible rail [%d,%d)", x, y, clipTop, clipBottom)
+				}
+			}
+		}
+	})
+}
+
+// TestTabViewBadgeGapIsGapUnitTight pins the gap from the label text's
+// right edge to the badge's left edge at Space(theme.GapUnitTight) for
+// both count badges and dot badges.
+func TestTabViewBadgeGapIsGapUnitTight(t *testing.T) {
+	tok := theme.Active().Tokens
+	for _, tc := range []struct {
+		name string
+		set  func(tv *TabView)
+	}{
+		{"count", func(tv *TabView) { tv.SetTabBadgeCount(0, 5) }},
+		{"dot", func(tv *TabView) { tv.SetTabBadge(0, NewBadge("dot")) }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tv := NewTabView("tv")
+			tv.AddTab("Inbox", core.NewBaseWidget("a"))
+			tv.AddTab("Sent", core.NewBaseWidget("b"))
+			tc.set(tv)
+			tv.Layout(render.Rect{X: 0, Y: 0, W: 1000, H: 200})
+			tv.Draw(canvas.NewCPUSurface(1000, 200))
+			btn := tv.HeaderButton(0)
+			textEnd := btn.Bounds().Right() - tabLabelPadRight(btn)
+			bb := tv.TabBadge(0).Bounds()
+			if got, want := bb.X-textEnd, tok.Space(theme.GapUnitTight); got != want {
+				t.Errorf("%s badge left gap = %d, want Space(GapUnitTight) = %d", tc.name, got, want)
+			}
+		})
+	}
+}

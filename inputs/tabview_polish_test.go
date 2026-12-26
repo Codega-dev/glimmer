@@ -122,9 +122,9 @@ func TestTabView_CloseButtonVerticallyCentred(t *testing.T) {
 // TestTabView_BadgeSitsAfterItsLabel pins the badge anchor: for a tab with
 // a count badge and a tab after it, the gap from the label's text end
 // (button right edge minus its own right padding) to the badge left edge
-// is Space(0.5), the gap from the badge right edge to the next tab button's
-// left edge is Space(GapUnitTight), and the last tab's badge right edge
-// sits at least Space(GapUnitTight) inside the container.
+// is Space(theme.GapUnitTight), the gap from the badge right edge to the
+// next tab button's left edge is Space(GapUnitTight), and the last tab's
+// badge right edge sits at least Space(GapUnitTight) inside the container.
 func TestTabView_BadgeSitsAfterItsLabel(t *testing.T) {
 	tok := theme.Active().Tokens
 	tv := NewTabView("tv")
@@ -140,8 +140,8 @@ func TestTabView_BadgeSitsAfterItsLabel(t *testing.T) {
 	padR := tabLabelPadRight(btn)
 	textEnd := btn.Bounds().Right() - padR
 	bb := tv.TabBadge(0).Bounds()
-	if got, want := bb.X-textEnd, tok.Space(0.5); got != want {
-		t.Errorf("badge left gap = %d, want Space(0.5) = %d", got, want)
+	if got, want := bb.X-textEnd, tok.Space(theme.GapUnitTight); got != want {
+		t.Errorf("badge left gap = %d, want Space(GapUnitTight) = %d", got, want)
 	}
 	next := tv.HeaderButton(1)
 	if got, want := next.Bounds().X-bb.Right(), tok.Space(theme.GapUnitTight); got != want {
