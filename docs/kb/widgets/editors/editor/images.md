@@ -2,6 +2,10 @@
 
 Images are embed nodes with `kind="image"` whose `url`, `alt` and `title` live in attrs, so they survive serialization and replay.
 
+## Size
+
+One pixel of the file is one pixel of the page, at UI scale 1. An image size title (`"width=300"`, `"height=80"`, or both; see [glfm.md](../../../glfm.md)) gives the image a size of its own. No image is wider than the text it stands in, in a list or a quote too: a wider one is scaled down with its proportions kept, and grows again with the window.
+
 ## Image bytes go to the host
 
 `OnInsertImage` receives the bytes of an image the user supplies and returns the address to embed. It is called for:

@@ -623,7 +623,13 @@ func (n *ParagraphNode) paragraphRuneOffsets(ctx *RenderCtx) []int {
 // segment between breaks wraps on its own, and the break's stream index
 // belongs to neither neighbouring line (line i ends at k, line i+1 starts
 // at k+1).
+//
+// It also fits the paragraph's pictures to the width, before anything measures
+// them.
 func (n *ParagraphNode) wrappedLines(ctx *RenderCtx) []render.WrapLine {
+	if ctx != nil {
+		fitPictures(n.kids, ctx.MaxW)
+	}
 	runes, widths := n.paragraphRuneWidths(ctx)
 	spans := n.paragraphSpans()
 	wrap := false

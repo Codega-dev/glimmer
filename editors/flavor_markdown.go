@@ -510,11 +510,30 @@ type imageEmbedRenderer struct {
 	img      image.Image
 	resolved bool
 
-	// Set for paper (see readyLeaf and fitNode): the width the author asked for, the box
-	// the picture must stay inside, all in device pixels; zero is no limit.
-	// onPaper also sizes a picture at the UI scale, as text is.
-	onPaper           bool
-	wantW, maxW, maxH int
+	// The size the author asked for and the box the picture must stay inside,
+	// all in device pixels; zero is no wish and no limit. fitPictures sets them
+	// on screen; for paper, where onPaper is set, readyLeaf and fitNode do.
+	onPaper                  bool
+	wantW, wantH, maxW, maxH int
+}
+
+// fitPictures gives the pictures among a paragraph's leaves the width they may
+// take, and the size their title asks for (see parseImageSizeTitle).
+func fitPictures(leaves []Node, width int) {
+	for _, leaf := range leaves {
+		eb, ok := leaf.(*EmbedNode)
+		if !ok {
+			continue
+		}
+		r, ok := eb.Renderer.(*imageEmbedRenderer)
+		if !ok || r.onPaper {
+			continue
+		}
+		title, _ := eb.Attr("title").(string)
+		w, h, _ := parseImageSizeTitle(title)
+		px := func(n int) int { return int(math.Round(float64(n) * render.UIScale())) }
+		r.wantW, r.wantH, r.maxW = px(w), px(h), max(0, width)
+	}
 }
 
 // iconScheme marks an image address that names a glyph of the theme's icon
@@ -611,20 +630,24 @@ func (r *imageEmbedRenderer) Measure() render.Size {
 		return render.Size{W: render.BasicTextHeight * 2, H: render.BasicTextHeight * 2}
 	}
 	b := r.img.Bounds()
-	if !r.onPaper {
-		return render.Size{W: b.Dx(), H: b.Dy()}
-	}
+	tall := float64(b.Dy()) / float64(max(1, b.Dx()))
 	w := float64(r.wantW)
-	if w <= 0 {
+	switch {
+	case r.wantW > 0 && r.wantH > 0:
+		tall = float64(r.wantH) / w
+	case r.wantH > 0:
+		w = float64(r.wantH) / max(tall, 1e-6)
+	case r.wantW <= 0:
+		// A pixel of the file is one at scale 1, as in a browser.
 		w = float64(b.Dx()) * render.UIScale()
 	}
 	if r.maxW > 0 {
 		w = min(w, float64(r.maxW))
 	}
 	if r.maxH > 0 {
-		w = min(w, float64(r.maxH)*float64(b.Dx())/float64(max(1, b.Dy())))
+		w = min(w, float64(r.maxH)/max(tall, 1e-6))
 	}
-	return render.Size{W: max(1, int(w)), H: max(1, int(w*float64(b.Dy())/float64(max(1, b.Dx()))))}
+	return render.Size{W: max(1, int(w)), H: max(1, int(w*tall))}
 }
 
 func (r *imageEmbedRenderer) Paint(layer canvas.Surface, origin render.Point) {
