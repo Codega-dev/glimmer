@@ -413,6 +413,8 @@ func decodeNode(v any, flavor Flavor, resolveEmbed func(kind string, attrs map[s
 			n.SetAttr(k, decodeAttrValue(val))
 		}
 	}
+	// A shell may come with content of its own, as a new code block does.
+	n.SetChildren(nil)
 	kids, _ := m["kids"].([]any)
 	for _, k := range kids {
 		ch, err := decodeNode(k, flavor, resolveEmbed)

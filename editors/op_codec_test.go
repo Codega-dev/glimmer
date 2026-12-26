@@ -113,6 +113,35 @@ func TestOpCodec_InsertNodeSubtree(t *testing.T) {
 	}
 }
 
+// A new code block has an empty run of its own. The one a peer builds holds what
+// was sent and no more.
+func TestOpCodec_CodeBlockHasOnlyWhatWasSent(t *testing.T) {
+	code := MarkdownFlavor{}.Parse("```\nx := 1\n```").Children()[0]
+	data, err := MarshalOp(&OpInsertNode{ParentID: "p", Inserted: code, AuthorID: "a", Stamp: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	op, err := UnmarshalOp(data, MarkdownFlavor{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := op.(*OpInsertNode).Inserted; !sameTree(got, code) {
+		t.Errorf("got %d children, want %d", len(got.Children()), len(code.Children()))
+	}
+}
+
+func sameTree(a, b Node) bool {
+	if a.NodeID() != b.NodeID() || a.Text() != b.Text() || len(a.Children()) != len(b.Children()) {
+		return false
+	}
+	for i, k := range a.Children() {
+		if !sameTree(k, b.Children()[i]) {
+			return false
+		}
+	}
+	return true
+}
+
 func TestOpCodec_EmbedRoundTrip(t *testing.T) {
 	doc := MarkdownFlavor{}.Parse("see ![logo](x.png) here\n\n| A |\n| --- |\n| **b** |")
 	var img, tbl *EmbedNode
