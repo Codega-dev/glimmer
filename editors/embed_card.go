@@ -32,6 +32,7 @@ type embedCard struct {
 	place string // where it is: host and path, "" when the title says so
 	href  string // what it opens, "" for nothing
 	icon  string // the theme icon before the title
+	shape render.ShapeRole
 }
 
 // cardFor is the card for the thing at address, called title by its author.
@@ -58,8 +59,20 @@ func (c embedCard) called(title string) embedCard {
 	return c
 }
 
-// cardShape is the shape role of a card and its focus ring:
-// EditorStyles.CardShape, Soft when the theme names none.
+// Shape returns the card's shape role: the role it was given, or, when none
+// was, EditorStyles.CardShape, or Soft when the theme names none.
+func (c embedCard) Shape() render.ShapeRole {
+	if c.shape != render.ShapeInherit {
+		return c.shape
+	}
+	return cardShape()
+}
+
+// SetShape gives the card its shape role.
+func (c *embedCard) SetShape(r render.ShapeRole) { c.shape = r }
+
+// cardShape is the shape role a card and its focus ring take when neither
+// was given one: EditorStyles.CardShape, Soft when the theme names none.
 func cardShape() render.ShapeRole {
 	if r := theme.Active().Editor.CardShape; r != render.ShapeInherit {
 		return r
@@ -140,7 +153,7 @@ func (c embedCard) layout(maxW int, inline bool) cardBox {
 func (c embedCard) paint(layer canvas.Surface, at render.Point, b cardBox) {
 	tok := theme.Active().Tokens
 	box := render.Rect{X: at.X, Y: at.Y, W: b.size.W, H: b.size.H}
-	render.DrawRoundedOutline(layer, box, theme.ShapeRadius(cardShape(), box.W, box.H), max(1, int(math.Round(render.UIScale()))), tok.OutlineVariant)
+	render.DrawRoundedOutline(layer, box, theme.ShapeRadius(c.Shape(), box.W, box.H), max(1, int(math.Round(render.UIScale()))), tok.OutlineVariant)
 	ink := tok.OnSurface
 	if c.href != "" {
 		ink = themedLinkText()
@@ -259,9 +272,15 @@ func (w *cardStackWidget) Children() []core.Widget {
 		w.kids = append(w.kids, newCardWidget(w))
 	}
 	out := make([]core.Widget, len(links))
+	j := 0 // the card behind links[j], in stack order
 	for i, l := range links {
+		for w.stack.cards[j].href == "" {
+			j++
+		}
 		w.kids[i].href = l.href
+		w.kids[i].SetShape(w.stack.cards[j].Shape())
 		w.kids[i].SetBounds(l.rect)
+		j++
 		out[i] = w.kids[i]
 	}
 	return out
@@ -279,7 +298,21 @@ type cardWidget struct {
 	*core.BaseWidget
 	href    string
 	focused bool
+	shape   render.ShapeRole
 }
+
+// Shape returns the card's shape role, so its focus ring matches the card:
+// the role the card gave it, or, when none, EditorStyles.CardShape, or Soft
+// when the theme names none.
+func (w *cardWidget) Shape() render.ShapeRole {
+	if w.shape != render.ShapeInherit {
+		return w.shape
+	}
+	return cardShape()
+}
+
+// SetShape gives the card's focus ring its shape role.
+func (w *cardWidget) SetShape(r render.ShapeRole) { w.shape = r }
 
 func newCardWidget(parent *cardStackWidget) *cardWidget {
 	w := &cardWidget{BaseWidget: core.NewBaseWidget("card-" + nextNodeID())}
@@ -324,7 +357,7 @@ func (w *cardWidget) Draw(s canvas.Surface) {
 		return
 	}
 	b := w.Bounds()
-	render.DrawRoundedOutline(s, b, theme.ShapeRadius(cardShape(), b.W, b.H), scaledSpace(0.5), theme.Active().Tokens.Primary)
+	render.DrawRoundedOutline(s, b, theme.ShapeRadius(w.Shape(), b.W, b.H), scaledSpace(0.5), theme.Active().Tokens.Primary)
 }
 
 var (
