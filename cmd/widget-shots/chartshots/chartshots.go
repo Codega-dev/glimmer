@@ -389,6 +389,31 @@ func All() []Shot {
 				"and a Filled \"Connect source\" button with a leading plus.",
 		},
 		{
+			Name: "chart-not-connected", W: 460, H: 420,
+			Make: func() core.Widget {
+				c := charts.NewChart("chart-not-connected")
+				charts.ApplyChartVariant(c, "TimeSeries")
+				c.Title = "Throughput"
+				return c
+			},
+			Desc: "An unbound TimeSeries chart with a title: no source is bound.",
+			Expect: "Only the panel and the title — centred in the chart, \"Not connected to data\" in the muted " +
+				"face. No axes, grid, legend or series.",
+		},
+		{
+			Name: "chart-no-data", W: 460, H: 420,
+			Make: func() core.Widget {
+				c := charts.NewChart("chart-no-data")
+				charts.ApplyChartVariant(c, "TimeSeries")
+				c.Title = "Throughput"
+				c.SetFrames()
+				return c
+			},
+			Desc: "A TimeSeries chart bound with SetFrames() and EmptyTitle left empty: the query returned nothing.",
+			Expect: "Only the panel and the title — centred in the chart, \"No data\" in the muted " +
+				"face. No axes, grid, legend or series.",
+		},
+		{
 			Name: "chart-bar-time-axis", W: 460, H: 420,
 			Make: func() core.Widget {
 				const n = 10
