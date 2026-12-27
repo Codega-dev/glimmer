@@ -68,6 +68,24 @@ func TestUnboundChartSaysNotConnectedInEveryVariant(t *testing.T) {
 	}
 }
 
+func TestKeepEmptyPlotDrawsAxesAndNoMessage(t *testing.T) {
+	c := NewChart("c")
+	c.KeepEmptyPlot = true
+	if got := c.emptyMessage(); got != "" {
+		t.Errorf("unbound with KeepEmptyPlot: emptyMessage() = %q, want %q", got, "")
+	}
+	if c.plotReplaced() {
+		t.Error("unbound with KeepEmptyPlot: plotReplaced() = true, want false")
+	}
+	plain := NewChart("plain")
+	if got := plain.emptyMessage(); got != "Not connected to data" {
+		t.Errorf("unbound without KeepEmptyPlot: emptyMessage() = %q, want %q", got, "Not connected to data")
+	}
+	if !plain.plotReplaced() {
+		t.Error("unbound without KeepEmptyPlot: plotReplaced() = false, want true")
+	}
+}
+
 func TestBoundEmptyChartSaysNoData(t *testing.T) {
 	c := NewChart("c")
 	c.SetFrames()

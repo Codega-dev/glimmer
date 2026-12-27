@@ -216,7 +216,8 @@ data but no room for it shows no message at all. When `EmptyTitle` is set,
 the state fills the chart only while the chart is bound to a source, loading
 has finished and the plot holds no data — an unbound chart keeps "Not
 connected to data", and a chart still waiting on its source keeps whatever
-it painted before.
+it painted before. A chart with `KeepEmptyPlot` set skips the message and
+keeps drawing its grid and axes instead, even with nothing to draw.
 
 While shown the chart paints only its panel (and title) behind the state —
 no axes, grid, legend, series or "No data" text — and the plot's gestures

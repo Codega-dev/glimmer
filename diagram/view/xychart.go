@@ -76,6 +76,7 @@ func buildXYChart(d *diagram.Doc, host Host) core.Widget {
 // xyChart builds the chart for a resolved XY chart under the theme in force.
 func xyChart(x *diagram.XYChart, res diagram.XYResolved) *charts.Chart {
 	c := charts.NewChart("diagram.xychart.chart")
+	c.KeepEmptyPlot = true
 	c.Horizontal = x.Horizontal()
 	c.LinesOnTop, c.LineCasing, c.FullNumbers = true, true, true
 	c.ShowCrosshair, c.ShowTooltip, c.ZoomX = false, false, false

@@ -42,10 +42,16 @@ func (c *Chart) emptyStateShown() bool {
 
 // plotHasContent reports whether the plot has anything to draw. For an arc
 // chart it is the test paintArc makes: any sector, any legend item, or the
-// Outline option. For every other chart it is !plotEmpty(), except that a
-// resolved rule counts as content to paint: a threshold alone does not fill
-// the plot for the EmptyState, but its line still draws over the axes.
+// Outline option. The keep-empty-plot opt-out counts as content for every
+// chart: the caller wants the empty grid and axes drawn instead of an
+// empty message.
+// For every other chart it is !plotEmpty(), except that a resolved rule
+// counts as content to paint: a threshold alone does not fill the plot for
+// the EmptyState, but its line still draws over the axes.
 func (c *Chart) plotHasContent() bool {
+	if c.KeepEmptyPlot {
+		return true
+	}
 	if c.arcOnly() {
 		m := c.arcBuild()
 		return len(m.sectors) > 0 || len(m.items) > 0 || c.arcOpts().Outline

@@ -168,6 +168,13 @@ type Chart struct {
 	EmptyHint   string
 	EmptyAction string
 
+	// KeepEmptyPlot keeps an empty plot drawn: a chart with no data still
+	// draws its grid and axes, paints no empty message, and keeps its plot
+	// gestures. Set in code, for a chart whose empty axes are the point —
+	// an XY diagram with no series, following Mermaid. The configured
+	// EmptyState is unaffected.
+	KeepEmptyPlot bool
+
 	// Colors, when shared between charts, makes a series' NAME carry its
 	// colour instead of its position — so one plugin reads the same on every
 	// panel of a dashboard. Nil colours by position, which is right for a
