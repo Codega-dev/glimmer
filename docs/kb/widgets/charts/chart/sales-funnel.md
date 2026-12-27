@@ -1,6 +1,6 @@
 # Chart — SalesFunnel
 
-Cohort-funnel configuration: main path only, dwell on, indexed to entry.
+Cohort-funnel preset: main path only, dwell on, indexed to entry.
 
 Widget overview: [index.md](index.md).
 
@@ -12,7 +12,7 @@ Widget overview: [index.md](index.md).
 
 **Config:** SalesFunnel variant defaults (Variant=SalesFunnel).
 
-**Expect:** Cohort-funnel configuration: main path only, dwell on, indexed to entry.
+**Expect:** Cohort-funnel preset: main path only, dwell on, indexed to entry.
 
 ## zoom-x-false
 

@@ -16,6 +16,9 @@ func init() {
 		Constructor: "NewSelectableList",
 		Qualifier:   "inputs",
 		New:         func(id string) core.Widget { return NewSelectableList(id, nil) },
+		Starter: catalog.Starter{Fields: []catalog.FieldOverride{
+			{Field: "Options", Value: []string{"Option one", "Option two", "Option three"}},
+		}},
 		Fields: []catalog.FieldSpec{
 			{
 				Name: "Options", Label: "Options", Type: catalog.FieldString, Default: []string(nil),

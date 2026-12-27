@@ -76,6 +76,9 @@ func BuildPages(filter string) []Page {
 
 // BuildCombos returns the combination sweep for one widget variant.
 func BuildCombos(w catalog.Widget, variant string) []Combo {
+	// A ShotOpener's Open field is left out of the sweep below: the base
+	// picture already shows it open, and open-false is a blank picture.
+	_, isOpener := newInstance(w, variant).(catalog.ShotOpener)
 	combos := []Combo{{Name: "base"}}
 	allow := map[string]bool{}
 	if variant != "" {
@@ -94,6 +97,11 @@ func BuildCombos(w catalog.Widget, variant string) []Combo {
 			continue
 		}
 		if gated(f.Name) {
+			continue
+		}
+		if isOpener && f.Name == "Open" {
+			// The base picture already shows the widget open, and
+			// open-false is a blank picture.
 			continue
 		}
 		if f.Name == "Enabled" || f.Name == "Disabled" {
@@ -154,9 +162,11 @@ func BuildCombos(w catalog.Widget, variant string) []Combo {
 func newInstance(w catalog.Widget, variant string) (inst core.Widget) {
 	defer func() { recover() }()
 	inst = w.New("probe")
+	_ = catalog.ApplyStarter(inst, w.Name)
 	if variant != "" {
 		_ = catalog.ApplyVariant(inst, w.Name, variant)
 	}
+	catalog.ApplyExample(inst, w.Name)
 	return inst
 }
 

@@ -3,6 +3,7 @@ package graphs
 import (
 	"github.com/ricochet2200/glimmer/catalog"
 	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/inputs"
 	"github.com/ricochet2200/glimmer/theme"
 )
 
@@ -22,6 +23,20 @@ func init() {
 			{Name: "SelectionChanged", ParamType: "[]string"},
 		},
 		New: func(id string) core.Widget { return NewGraph(id) },
+		Example: func(w core.Widget) {
+			g := w.(*Graph)
+			if len(g.Nodes()) > 0 {
+				return
+			}
+			for i, label := range []string{"Start", "Check", "Done"} {
+				c := inputs.NewCard("seed-" + label)
+				c.CardVariant = inputs.CardFilled
+				c.SetHeadline(label)
+				_ = g.AddNode(&GraphNode{NodeID: label, X: i * 120, Y: (i % 2) * 70, Widget: c})
+			}
+			_ = g.AddEdge(&GraphEdge{FromID: "Start", ToID: "Check", Style: EdgeOrthogonal, TargetMarker: MarkerArrow})
+			_ = g.AddEdge(&GraphEdge{FromID: "Check", ToID: "Done", Style: EdgeOrthogonal, TargetMarker: MarkerArrow})
+		},
 		Features: []catalog.FieldSpec{
 			{
 				Name: "ShowGrid", Label: "Show grid", Type: catalog.FieldBool, Default: true,

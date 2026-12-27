@@ -683,7 +683,6 @@ func (c *Chart) paintArc(p painter, g geom, st chartPalette, tok theme.Tokens) {
 	l := c.arcLayoutFor(g)
 	opt := c.arcOpts()
 	if len(l.sectors) == 0 && !l.parts && !opt.Outline {
-		c.paintEmpty(p, g, tok)
 		return
 	}
 	gap := float64(tok.Space(0.5))

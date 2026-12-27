@@ -16,6 +16,13 @@ func init() {
 		Signals:         []catalog.SignalEntry{{Name: "PageChanged", ParamType: "int"}},
 		Methods:         []catalog.MethodEntry{{Name: "Select", ParamTypes: []string{"int"}, Doc: "Shows the page at the given index."}},
 		New:             func(id string) core.Widget { return NewStackedWidget(id) },
+		Example: func(w core.Widget) {
+			sw := w.(*StackedWidget)
+			if sw.Count() > 0 {
+				return
+			}
+			sw.AddPage(NewLabel(sw.ID()+"-page", "Page one"))
+		},
 		Features: []catalog.FieldSpec{
 			{
 				Name: "Active", Label: "Active page index", Type: catalog.FieldInt, Default: 0,

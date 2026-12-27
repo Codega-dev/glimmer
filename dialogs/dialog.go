@@ -6,6 +6,7 @@ import (
 	"math"
 
 	"github.com/ricochet2200/glimmer/canvas"
+	"github.com/ricochet2200/glimmer/catalog"
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/dispatch"
 	"github.com/ricochet2200/glimmer/overlay"
@@ -355,6 +356,9 @@ type Dialog struct {
 	// a shown dialog is detached, so nothing else will hand it a screen size
 	// again until it is re-Shown.
 	screenW, screenH int
+
+	// laidGen is the frame generation Update last laid the open dialog out at.
+	laidGen uint64
 
 	// bodyHost is the lazily-created container that holds children added via
 	// AddChild and is arranged by the layout passed to SetLayout — this is
@@ -794,6 +798,15 @@ func (d *Dialog) sizeToScreen() {
 // remembered tree anchor (or the dialog's current parent chain) and shows it.
 // A connector wires a Button's Clicked to Open() the way it wires Reload(); use
 // Show directly when the caller already has the screen size.
+// OpenForShot opens the dialog for a picture tool at the resting open
+// frame. It uses Show, the same call live code uses, so the shot shows
+// the real open chrome.
+func (d *Dialog) OpenForShot(screenW, screenH int) {
+	d.Show(screenW, screenH)
+}
+
+var _ catalog.ShotOpener = (*Dialog)(nil)
+
 func (d *Dialog) Open() {
 	anchor := d.host
 	if anchor == nil {
@@ -1069,8 +1082,8 @@ func (d *Dialog) AllChildren() []core.Widget {
 	return children
 }
 
-// Update re-measures the content and re-lays the dialog out when the content's
-// natural height has changed since the last pass.
+// Update lays the open dialog out again when anything changed since the last
+// pass, and re-sizes its frame when the content's natural height did.
 //
 // A shown dialog is out of flow (and detached from the widget tree), so nothing lays it out again
 // after Show — but its content keeps changing height: a wizard swaps to a
@@ -1078,28 +1091,36 @@ func (d *Dialog) AllChildren() []core.Widget {
 // validation message appears. contentH is what decides whether the wheel
 // scrolls at all, so a stale one leaves the dialog unscrollable with its
 // content running off the bottom of the screen, and the only cure was whatever
-// unrelated action happened to re-Show it.
+// unrelated action happened to re-Show it. A change that keeps the height needs
+// placing too: a table that swaps its rows for as many others builds new cells,
+// and a cell nobody lays out has no bounds and draws nothing.
 //
 // The cost is one Measure of the content per frame while the dialog is open.
 // That is the same measurement Layout already does, and a dialog is a bounded
 // surface; taking it every frame is cheaper than making every caller remember
-// to announce that its content grew.
+// to announce that its content grew. The layout runs only when the frame
+// generation moved, the rule MainWindow.LayoutIfChanged has for the root, so
+// an untouched dialog lets the window idle.
 func (d *Dialog) Update() {
 	d.BaseWidget.Update()
-	if !d.open || !d.Scrollable || d.bodyRect.IsEmpty() {
+	if !d.open || d.bodyRect.IsEmpty() {
 		return
 	}
 	body := d.effectiveContent()
 	if body == nil {
 		return
 	}
-	if h := body.Measure(render.Constraints{MaxW: d.bodyRect.W, MaxH: 0}).H; h != d.contentH {
+	gen := core.FrameGeneration()
+	if d.Scrollable && body.Measure(render.Constraints{MaxW: d.bodyRect.W, MaxH: 0}).H != d.contentH {
 		// Re-size the frame, not just the body: content that grew but still fits
 		// should make the dialog taller and re-centre it, and only content that
 		// overruns the screen should start scrolling.
 		d.sizeToScreen()
 		d.Repaint()
+	} else if gen != d.laidGen {
+		d.Layout(d.Bounds())
 	}
+	d.laidGen = gen
 }
 
 // Draw paints the dialog inline at its Bounds when DesignMode is set;

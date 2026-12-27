@@ -2,7 +2,7 @@
 
 Part of `charts` — package overview: [../index.md](../index.md).
 
-Plot with statistics — time series, scatter with regression, error bands, histograms. One family; chart types are variants.
+Plot with statistics — time series, scatter with regression, error bands, histograms. One family; chart types are variants. The variant pictures show the chart's own preview sample, the same one a host shows for an unbound chart.
 
 <!-- seeded from the catalog summary; not yet written up -->
 
@@ -203,12 +203,21 @@ The generated variant page is [flow-general.md](flow-general.md).
 
 `EmptyTitle`, with `EmptyIcon`, `EmptyHint` and `EmptyAction`, configures the
 `EmptyState` the chart shows in place of its plot — the same fields Tree
-carries, with the same meaning. Nothing shows while `EmptyTitle` is empty
-(the state is off by default): the chart keeps painting "No data", or
-"Not connected to data" when unbound. When set, the state fills the chart
-only while the chart is bound to a source, loading has finished and the plot
-holds no data — an unbound chart keeps "Not connected to data", and a chart
-still waiting on its source keeps whatever it painted before.
+carries, with the same meaning. When `EmptyTitle` is empty (the state is off
+by default), a chart with nothing to draw paints a short message instead:
+"Not connected to data" when no source is bound, "No data" when bound to a
+source whose result is empty — in every variant, arc charts included. With
+it, the chart paints only its panel and title: no grid, axes, series, value
+labels or legend. Gestures and the crosshair stand down too — no zoom drag,
+wheel or pinch zoom, and no crosshair over the widget. A chart still loading
+shows neither the message nor axes, grid or series; a chart too small for
+the text shows neither the message nor the plot chrome; and a chart with
+data but no room for it shows no message at all. When `EmptyTitle` is set,
+the state fills the chart only while the chart is bound to a source, loading
+has finished and the plot holds no data — an unbound chart keeps "Not
+connected to data", and a chart still waiting on its source keeps whatever
+it painted before. A chart with `KeepEmptyPlot` set skips the message and
+keeps drawing its grid and axes instead, even with nothing to draw.
 
 While shown the chart paints only its panel (and title) behind the state —
 no axes, grid, legend, series or "No data" text — and the plot's gestures
@@ -224,7 +233,9 @@ everything is not empty data.
 All four fields live in the catalog's data surface and `EmptyAction` in its
 signals. The `chart-empty-state` shot shows a bound, loaded time series
 over an empty result: inbox glyph, "No data yet", hint, and a Filled
-"Connect source" button.
+"Connect source" button. The `chart-not-connected` shot shows an unbound
+TimeSeries chart with a title, and `chart-no-data` the same chart bound
+with `SetFrames()` and `EmptyTitle` left empty.
 
 The generated variant pages (`donut.md`, `pie.md`) come from `cmd/variant-shots`.
 

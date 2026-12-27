@@ -33,6 +33,13 @@ func init() {
 		// permanent data affordance would be noise.
 		DataShape: catalog.DataShapeRows,
 		New:       func(id string) core.Widget { return NewContainer(id) },
+		Example: func(w core.Widget) {
+			c := asContainer(w)
+			if len(c.Children()) > 0 {
+				return
+			}
+			c.AddChild(NewLabel(c.ID()+"-label", "Hello"))
+		},
 		Features: []catalog.FieldSpec{
 			{
 				Name: "Variant", Label: "Variant", Type: catalog.FieldEnum,

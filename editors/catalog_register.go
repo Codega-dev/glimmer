@@ -51,6 +51,12 @@ func init() {
 			Field: "source", Type: "string", Setter: "SetSource", Property: "Source",
 		}},
 		New: func(id string) core.Widget { return NewEditor(id, nil) },
+		Example: func(w core.Widget) {
+			e := w.(*Editor)
+			if e.Source() == "" {
+				e.SetSource("# Getting started\n\nSample text for the editor.")
+			}
+		},
 		Fields: []catalog.FieldSpec{
 			{
 				Name: "Source", Label: "Source", Type: catalog.FieldString, Default: "",
@@ -174,6 +180,17 @@ func init() {
 		Constructor: "NewDiagnosticsPill",
 		Summary:     "Problem indicator for an editor: a pill with the error and warning count, a next-problem button and a list of every problem, whole-file and page-setting ones included. Hidden while there is none. Declared on its own; the host binds the editor with Bind.",
 		New:         func(id string) core.Widget { return NewDiagnosticsPill(id) },
+		Example: func(w core.Widget) {
+			p := w.(*DiagnosticsPill)
+			if len(p.Entries()) > 0 {
+				return
+			}
+			p.SetDiagnostics([]Diagnostic{
+				{Severity: SeverityError, Message: "Title is required.", MetaKey: "title"},
+				{Severity: SeverityError, Message: "Link is broken."},
+				{Severity: SeverityWarning, Message: "Image has no description."},
+			})
+		},
 	})
 
 	catalog.RegisterBuiltinVariant(catalog.Variant{

@@ -5,6 +5,7 @@ import (
 	"image/color"
 
 	"github.com/ricochet2200/glimmer/canvas"
+	"github.com/ricochet2200/glimmer/catalog"
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
@@ -65,6 +66,15 @@ func (b *Backdrop) Layout(r render.Rect) {
 	// re-run Layout every frame).
 	b.SetBounds(r)
 }
+
+// OpenForShot opens the backdrop for a picture tool at its resting open
+// frame, through the Open field, with no fade animation in progress.
+func (b *Backdrop) OpenForShot(screenW, screenH int) {
+	b.Open = true
+	b.fade = 1
+}
+
+var _ catalog.ShotOpener = (*Backdrop)(nil)
 
 // Update drives the fade tween toward (Open ? 1 : 0) over
 // MotionDurationShort frames, mirroring MUI's `transitionDuration` default.

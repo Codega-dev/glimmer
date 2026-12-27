@@ -480,7 +480,8 @@ func contains(s, sub string) bool {
 }
 
 // Clear drops the data frames but keeps the source: the skip-policy half
-// of a driven filter (blank chart), with the next Refresh re-querying
+// of a driven filter, so a cleared, bound chart reads "No data" (or shows
+// its EmptyState when EmptyTitle is set), with the next Refresh re-querying
 // normally.
 func TestChartClearBlanksButKeepsSource(t *testing.T) {
 	c := NewChart("c")

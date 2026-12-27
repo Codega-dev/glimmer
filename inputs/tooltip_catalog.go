@@ -15,6 +15,12 @@ func init() {
 		Constructor: "NewToolTip",
 		Qualifier:   "inputs",
 		New:         func(id string) core.Widget { return NewToolTip(id, "") },
+		Example: func(w core.Widget) {
+			tt := w.(*ToolTip)
+			if tt.Variant == ToolTipRich && tt.Subhead == "" {
+				tt.Subhead = "Rich tooltip"
+			}
+		},
 		Fields: []catalog.FieldSpec{
 			{
 				Name: "Text", Label: "Text", Type: catalog.FieldString, Default: "",

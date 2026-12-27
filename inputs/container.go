@@ -612,7 +612,18 @@ func (c *Container) effElevation() theme.DimValue {
 func (c *Container) Measure(con render.Constraints) render.Size {
 	ex, ey := c.EffectiveOverflowX(), c.EffectiveOverflowY()
 	natural := render.Size{}
-	if c.LayoutEngine() != nil {
+	if c.LayoutEngine() == nil {
+		// No layout engine: fall back to the stacked-top-left extent
+		// arrange lays children out with, plus padding, so a bare
+		// container holding children measures its content instead of zero.
+		// An empty container keeps zero natural size so its hints alone
+		// decide (an accent bar's MinSize, not padding).
+		if len(core.VisibleChildren(c.Children())) > 0 {
+			st := c.resolveStyle()
+			inner := core.DeductPadding(con, st.Padding)
+			natural = c.measureContent(render.Rect{W: inner.MaxW, H: inner.MaxH}).Add(st.Padding)
+		}
+	} else if true {
 		st := c.resolveStyle()
 		// Measure children within our own capped width (see BaseWidget.Measure):
 		// a fixed/max-width container laid out narrower than the incoming

@@ -18,6 +18,19 @@ func init() {
 		New: func(id string) core.Widget {
 			return NewGanttBar(id, NewGanttTimescale(clock.Now(), GanttZoomPixels(GanttZoomWeek)))
 		},
+		Example: func(w core.Widget) {
+			b := w.(*GanttBar)
+			if b.Scheduled {
+				return
+			}
+			now := clock.Now()
+			b.Start = now
+			b.End = now.AddDate(0, 0, 5)
+			b.Scheduled = true
+			b.Progress = 50
+			b.LabelText = "Sample task"
+			b.Repaint()
+		},
 		Fields: []catalog.FieldSpec{
 			{Name: "LabelText", Label: "Label", Type: catalog.FieldString, Default: "",
 				Get: func(w core.Widget) any { return w.(*GanttBar).LabelText },

@@ -3,6 +3,7 @@ package inputs
 import (
 	"github.com/ricochet2200/glimmer/catalog"
 	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/theme"
 )
 
 func init() {
@@ -29,6 +30,14 @@ func init() {
 			Field: "pageBadgeCount", Type: "int", Setter: "SetPageBadgeCountField", Property: "PageBadgeCount",
 		}},
 		New: func(id string) core.Widget { return NewAppShell(id) },
+		Example: func(w core.Widget) {
+			s := w.(*AppShell)
+			if s.PageCount() > 0 {
+				return
+			}
+			s.AddPage("Home", theme.IconHome, NewLabel(s.ID()+"-home", "Home"))
+			s.AddPage("Settings", theme.IconSettings, NewLabel(s.ID()+"-settings", "Settings"))
+		},
 		Features: []catalog.FieldSpec{
 			{
 				Name: "Nav", Label: "Navigation", Type: catalog.FieldEnum,

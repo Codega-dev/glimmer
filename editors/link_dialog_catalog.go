@@ -32,7 +32,16 @@ func init() {
 		Constructor: "NewLinkDialog",
 		Qualifier:   "editors",
 		// AcceptsChildren stays false: the dialog builds its own content.
-		New:    func(id string) core.Widget { return NewLinkDialog(id) },
+		New: func(id string) core.Widget { return NewLinkDialog(id) },
+		Example: func(w core.Widget) {
+			d := w.(*LinkDialog)
+			if d.text.Text() == "" {
+				d.text.SetText("Example link")
+			}
+			if d.target.Value() == "" {
+				d.target.SetValue("https://example.com")
+			}
+		},
 		Fields: fields,
 		// Methods and Signals stay empty: the editor wires the dialog in code.
 		Features: features,

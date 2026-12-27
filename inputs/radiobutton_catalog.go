@@ -25,6 +25,9 @@ func init() {
 			Accessor: "Value", Subscribe: "SubscribeChanged", EventArg: "RadioChangeEvent",
 		}},
 		New: func(id string) core.Widget { return NewRadioButton(id, nil) },
+		Starter: catalog.Starter{Fields: []catalog.FieldOverride{
+			{Field: "Options", Value: []string{"Option one", "Option two", "Option three"}},
+		}},
 		Fields: []catalog.FieldSpec{
 			{
 				Name: "Options", Label: "Options", Type: catalog.FieldString, Default: []string(nil),

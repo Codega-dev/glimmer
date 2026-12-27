@@ -17,6 +17,9 @@ func init() {
 		Signals:         []catalog.SignalEntry{{Name: "TabChanged", ParamType: "int"}, {Name: "TabClose", ParamType: "int"}},
 		Methods:         []catalog.MethodEntry{{Name: "Select", ParamTypes: []string{"int"}, Doc: "Switches to the tab at the given index."}},
 		New:             func(id string) core.Widget { return NewTabView(id) },
+		Starter: catalog.Starter{Children: []catalog.StarterChild{
+			{Widget: "Container"},
+		}},
 		Features: []catalog.FieldSpec{
 			{
 				Name: "Variant", Label: "Variant", Type: catalog.FieldEnum,

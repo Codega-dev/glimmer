@@ -46,13 +46,10 @@ import (
 	"github.com/ricochet2200/glimmer/cmd/variant-shots/shots"
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/datetime"
-	"github.com/ricochet2200/glimmer/editors"
-	"github.com/ricochet2200/glimmer/graphs"
 	"github.com/ricochet2200/glimmer/inputs"
 	"github.com/ricochet2200/glimmer/overlay"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
-	"github.com/ricochet2200/glimmer/uml"
 )
 
 const (
@@ -187,6 +184,10 @@ func sameFile(path string, want []byte) bool {
 // to a PNG. A fresh instance per combo is the cheap way to be correct:
 // ApplyVariant does not reset previously-applied fields.
 func renderCombo(p *shots.Page, c shots.Combo, outPath string) (err error) {
+	return renderComboWithExample(p, c, outPath, true)
+}
+
+func renderComboWithExample(p *shots.Page, c shots.Combo, outPath string, withExample bool) (err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			err = fmt.Errorf("panic: %v", r)
@@ -194,23 +195,24 @@ func renderCombo(p *shots.Page, c shots.Combo, outPath string) (err error) {
 	}()
 
 	w := p.Widget.New("shot")
+	if aerr := catalog.ApplyStarter(w, p.Widget.Name); aerr != nil {
+		return aerr
+	}
 	if p.Variant != "" {
 		if aerr := catalog.ApplyVariant(w, p.Widget.Name, p.Variant); aerr != nil {
 			return aerr
 		}
 	}
+	if withExample {
+		catalog.ApplyExample(w, p.Widget.Name)
+	}
 	seedText(p.Widget, w)
-	seedKanban(w)
-	seedFigure(w)
-	seedDiagnosticsPill(w)
 	if c.Field != "" {
 		if !setField(p.Widget, w, c.Field, c.Value) {
 			return fmt.Errorf("set %s=%v failed", c.Field, c.Value)
 		}
-		// A field combo that turns ReadOnly on makes an empty class diagram a
-		// figure only now, after the seed above skipped it.
-		if d, ok := w.(*uml.Diagram); ok {
-			seedClassFigure(d)
+		if withExample {
+			catalog.ApplyExample(w, p.Widget.Name)
 		}
 	}
 	if c.State != catalog.ShotNormal {
@@ -218,6 +220,10 @@ func renderCombo(p *shots.Page, c shots.Combo, outPath string) (err error) {
 		if !ok || !sw.SetShotState(c.State) {
 			return fmt.Errorf("state %s not applicable", c.State)
 		}
+	}
+	_, isOpener := w.(catalog.ShotOpener)
+	if isOpener {
+		w.(catalog.ShotOpener).OpenForShot(shotW, shotH)
 	}
 	settleAnimations(w)
 
@@ -228,9 +234,30 @@ func renderCombo(p *shots.Page, c shots.Combo, outPath string) (err error) {
 	}
 	surf.FillRect(image.Rect(0, 0, shotW, shotH), bg)
 
-	natural := w.Measure(render.Constraints{MaxW: shotW - inset*2, MaxH: shotH - inset*2})
-	rw, rh := min(natural.W, shotW-inset*2), min(natural.H, shotH-inset*2)
-	w.Layout(render.Rect{X: (shotW - rw) / 2, Y: (shotH - rh) / 2, W: rw, H: rh})
+	if isOpener {
+		// Open widgets are laid out in the whole shot box: they position
+		// themselves against the screen size OpenForShot was given. A
+		// Drawer takes its natural size within the box instead — its
+		// Measure is the panel size, not the screen. A Backdrop is laid
+		// out inset like any other widget: a scrim covering the whole
+		// box is one flat colour, so the picture shows the scrim as a
+		// rectangle over the page background instead.
+		switch w.(type) {
+		case *inputs.Drawer:
+			natural := w.Measure(render.Constraints{MaxW: shotW, MaxH: shotH})
+			w.Layout(render.Rect{X: 0, Y: 0, W: min(natural.W, shotW), H: min(natural.H, shotH)})
+		case *inputs.Backdrop:
+			natural := w.Measure(render.Constraints{MaxW: shotW - inset*2, MaxH: shotH - inset*2})
+			rw, rh := min(natural.W, shotW-inset*2), min(natural.H, shotH-inset*2)
+			w.Layout(render.Rect{X: (shotW - rw) / 2, Y: (shotH - rh) / 2, W: rw, H: rh})
+		default:
+			w.Layout(render.Rect{X: 0, Y: 0, W: shotW, H: shotH})
+		}
+	} else {
+		natural := w.Measure(render.Constraints{MaxW: shotW - inset*2, MaxH: shotH - inset*2})
+		rw, rh := min(natural.W, shotW-inset*2), min(natural.H, shotH-inset*2)
+		w.Layout(render.Rect{X: (shotW - rw) / 2, Y: (shotH - rh) / 2, W: rw, H: rh})
+	}
 	w.Draw(surf)
 	if ov, ok := w.(overlay.Overlay); ok {
 		ov.DrawOverlay(surf)
@@ -258,94 +285,6 @@ func settleAnimations(w core.Widget) {
 	for _, ch := range w.Children() {
 		settleAnimations(ch)
 	}
-}
-
-// seedFigure gives an empty read-only Graph (the Figure variant) a three-node
-// diagram, since a figure measures to its content and would otherwise render
-// blank. The editable variants keep their empty canvas. The seed is part of
-// every combo's config, like seedText.
-func seedFigure(w core.Widget) {
-	if d, ok := w.(*uml.Diagram); ok {
-		seedClassFigure(d)
-		return
-	}
-	g, ok := w.(*graphs.Graph)
-	if !ok || !g.ReadOnly || len(g.Nodes()) > 0 {
-		return
-	}
-	for i, label := range []string{"Start", "Check", "Done"} {
-		c := inputs.NewCard("seed-" + label)
-		c.CardVariant = inputs.CardFilled
-		c.SetHeadline(label)
-		_ = g.AddNode(&graphs.GraphNode{NodeID: label, X: i * 120, Y: (i % 2) * 70, Widget: c})
-	}
-	_ = g.AddEdge(&graphs.GraphEdge{FromID: "Start", ToID: "Check", Style: graphs.EdgeOrthogonal, TargetMarker: graphs.MarkerArrow})
-	_ = g.AddEdge(&graphs.GraphEdge{FromID: "Check", ToID: "Done", Style: graphs.EdgeOrthogonal, TargetMarker: graphs.MarkerArrow})
-}
-
-// seedClassFigure gives an empty read-only uml.Diagram (the Figure variant) two
-// classes and a relation between them, for the same reason as seedFigure.
-func seedClassFigure(d *uml.Diagram) {
-	if !d.ReadOnly || len(d.Graph().Nodes()) > 0 {
-		return
-	}
-	_ = d.AddClass(uml.ClassNode{
-		NodeID: "Animal", Name: "Animal",
-		Fields:  []uml.Field{{Visibility: uml.VisProtected, Name: "name", Type: "string"}},
-		Methods: []uml.Method{{Visibility: uml.VisPublic, Name: "speak", Classifier: uml.ClassifierAbstract}},
-	})
-	_ = d.AddClass(uml.ClassNode{
-		NodeID: "Dog", Name: "Dog",
-		Methods: []uml.Method{{Visibility: uml.VisPublic, Name: "speak"}},
-	})
-	d.Graph().Node("Dog").X, d.Graph().Node("Dog").Y = 190, 0
-	_ = d.AddRelation(uml.Relation{From: "Dog", To: "Animal", ToEnd: uml.EndInheritance})
-}
-
-// seedKanban gives a Kanban with no columns a small board — three lanes and
-// five cards, one with an icon and an icon label, one with label chips, an
-// assignee and two card-field values (a Changed text and a Steps bar), one
-// with a Changed text — since a fresh board has no lanes and would render blank. The
-// seed is part of every combo's config, like seedText.
-func seedKanban(w core.Widget) {
-	kb, ok := w.(*inputs.Kanban)
-	if !ok || len(kb.Columns()) > 0 {
-		return
-	}
-	kb.SetColumns([]inputs.KanbanColumn{
-		{Key: "todo", Title: "To Do"},
-		{Key: "doing", Title: "Doing", WipLimit: 3},
-		{Key: "done", Title: "Done"},
-	})
-	kb.SetCardFields([]inputs.KanbanCardField{
-		{Key: "changed", Label: "Changed", Shown: true},
-		{Key: "steps", Label: "Steps", Shown: true},
-	})
-	kb.SetCards([]inputs.KanbanCard{
-		{Key: "1", Column: "todo", Title: "Fix login redirect", Icon: theme.IconFilter, IconLabel: "Bug"},
-		{Key: "2", Column: "todo", Title: "Write release notes"},
-		{Key: "3", Column: "doing", Title: "Board keyboard support", Badge: "P1", Labels: []string{"ui"}, Assignees: []string{"Ada Lovelace"}, Values: []inputs.KanbanCardValue{
-			{Key: "changed", Text: "12m"},
-			{Key: "steps", Text: "2 of 5", Progress: 0.4, HasProgress: true, Tone: inputs.ToneInfo},
-		}},
-		{Key: "4", Column: "doing", Title: "Lane limit", Values: []inputs.KanbanCardValue{{Key: "changed", Text: "3h"}}},
-		{Key: "5", Column: "done", Title: "Split kanban.go"},
-	})
-}
-
-// seedDiagnosticsPill gives a DiagnosticsPill two errors and a warning, since a
-// pill with no problems is hidden and would render blank. It is part of every
-// combo's config, like seedText.
-func seedDiagnosticsPill(w core.Widget) {
-	p, ok := w.(*editors.DiagnosticsPill)
-	if !ok || len(p.Entries()) > 0 {
-		return
-	}
-	p.SetDiagnostics([]editors.Diagnostic{
-		{Severity: editors.SeverityError, Message: "Title is required.", MetaKey: "title"},
-		{Severity: editors.SeverityError, Message: "Link is broken."},
-		{Severity: editors.SeverityWarning, Message: "Image has no description."},
-	})
 }
 
 // seedText fills empty Text/Label/Title string fields with the widget's name
@@ -385,18 +324,6 @@ func seedText(spec catalog.Widget, w core.Widget) {
 		}
 	}
 
-	// Collection widgets (Checkbox, RadioButton) expose their items as an
-	// "Options" []string field. Seed a few when empty so the control renders
-	// real rows — otherwise its shots (base and every interaction state) are a
-	// blank canvas, and the state sweep skips them as identical-to-base.
-	for _, f := range spec.Fields {
-		if f.Name != "Options" || f.Set == nil || f.Get == nil {
-			continue
-		}
-		if cur, ok := f.Get(w).([]string); ok && len(cur) == 0 {
-			f.Set(w, []string{"Option one", "Option two", "Option three"})
-		}
-	}
 }
 
 // setField writes v (a bool for a boolean field, or a Go-typed enum value for

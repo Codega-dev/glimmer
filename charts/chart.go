@@ -168,6 +168,13 @@ type Chart struct {
 	EmptyHint   string
 	EmptyAction string
 
+	// KeepEmptyPlot keeps an empty plot drawn: a chart with no data still
+	// draws its grid and axes, paints no empty message, and keeps its plot
+	// gestures. Set in code, for a chart whose empty axes are the point —
+	// an XY diagram with no series, following Mermaid. The configured
+	// EmptyState is unaffected.
+	KeepEmptyPlot bool
+
 	// Colors, when shared between charts, makes a series' NAME carry its
 	// colour instead of its position — so one plugin reads the same on every
 	// panel of a dashboard. Nil colours by position, which is right for a
@@ -384,10 +391,11 @@ func (c *Chart) Source() data.FrameSource { return c.source }
 // escape hatch that makes a transform chain trustworthy.
 func (c *Chart) Frames() []data.Frame { return c.frames }
 
-// Clear drops the bound frames so the chart draws its axes with no data:
-// the skip-policy half of a driven filter (blank chart), without touching
-// the source - the next Refresh re-queries normally. Goal rules persist: a
-// threshold describes the plot, not the data.
+// Clear drops the bound frames so the chart reads as empty: "No data" when
+// bound, or its EmptyState when EmptyTitle is set. It is the skip-policy
+// half of a driven filter, without touching the source - the next Refresh
+// re-queries normally. Goal rules persist: a threshold describes the plot,
+// not the data.
 func (c *Chart) Clear() {
 	c.frames = nil
 	c.rebuild()
@@ -693,8 +701,14 @@ func (c *Chart) paintStatic(p painter, g geom, tok theme.Tokens, st chartPalette
 		return
 	}
 
+	if !c.plotHasContent() {
+		if msg := c.emptyMessage(); msg != "" {
+			c.paintEmpty(p, g, tok)
+		}
+		return
+	}
+
 	if !rectValid(g.plot) {
-		c.paintEmpty(p, g, tok)
 		return
 	}
 
@@ -735,16 +749,25 @@ func (c *Chart) paintStatic(p painter, g geom, tok theme.Tokens, st chartPalette
 	}
 }
 
-// paintEmpty explains an empty plot instead of leaving a blank panel — an
-// unbound chart in the host and a query that returned nothing are
-// different situations and the reader deserves to know which.
+// paintEmpty explains an empty plot instead of leaving a blank panel,
+// painting the text emptyMessage() decided, centred in the chart's bounds
+// in small UI text. It paints nothing when the text does not fit: when
+// the text is wider than the bounds less Space(2) on each side, or the
+// small UI text line is taller than the bounds — a Sparkline in a narrow
+// table cell therefore stays a bare panel.
 func (c *Chart) paintEmpty(p painter, g geom, tok theme.Tokens) {
-	msg := "No data"
-	if c.source == nil {
-		msg = "Not connected to data"
+	msg := c.emptyMessage()
+	if msg == "" {
+		return
 	}
 	b := c.Bounds()
 	w := render.MeasureUITextWidthSmall(msg)
+	if w > b.W-2*tok.Space(2) {
+		return
+	}
+	if render.UITextHeightSmall > b.H {
+		return
+	}
 	p.text(msg, (b.W-w)/2, b.H/2, tok.OnSurfaceVariant)
 }
 

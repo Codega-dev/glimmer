@@ -17,6 +17,23 @@ func init() {
 		DataShape: catalog.DataShapeDiagram,
 		GoType:    "*uml.Diagram",
 		New:       func(id string) core.Widget { return NewDiagram(id) },
+		Example: func(w core.Widget) {
+			d := w.(*Diagram)
+			if !d.ReadOnly || len(d.Graph().Nodes()) > 0 {
+				return
+			}
+			_ = d.AddClass(ClassNode{
+				NodeID: "Animal", Name: "Animal",
+				Fields:  []Field{{Visibility: VisProtected, Name: "name", Type: "string"}},
+				Methods: []Method{{Visibility: VisPublic, Name: "speak", Classifier: ClassifierAbstract}},
+			})
+			_ = d.AddClass(ClassNode{
+				NodeID: "Dog", Name: "Dog",
+				Methods: []Method{{Visibility: VisPublic, Name: "speak"}},
+			})
+			d.Graph().Node("Dog").X, d.Graph().Node("Dog").Y = 190, 0
+			_ = d.AddRelation(Relation{From: "Dog", To: "Animal", ToEnd: EndInheritance})
+		},
 		Features: []catalog.FieldSpec{
 			{
 				Name: "ShowGrid", Label: "Show grid", Type: catalog.FieldBool, Default: true,

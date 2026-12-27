@@ -3,6 +3,7 @@ package inputs
 import (
 	"github.com/ricochet2200/glimmer/catalog"
 	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/theme"
 )
 
 func init() {
@@ -13,6 +14,16 @@ func init() {
 		Constructor: "NewIconDropdown",
 		Qualifier:   "inputs",
 		New:         func(id string) core.Widget { return NewIconDropdown(id) },
+		Example: func(w core.Widget) {
+			d := w.(*IconDropdown)
+			if len(d.Options()) > 0 {
+				return
+			}
+			d.AddOption(IconDropdownOption{Icon: theme.IconHome, Label: "Home"})
+			d.AddOption(IconDropdownOption{Icon: theme.IconSearch, Label: "Search"})
+			d.AddOption(IconDropdownOption{Icon: theme.IconSettings, Label: "Settings"})
+			d.Select(0)
+		},
 		Signals: []catalog.SignalEntry{
 			{Name: "Changed", ParamType: "int"},
 		},

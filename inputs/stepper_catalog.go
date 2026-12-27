@@ -25,6 +25,11 @@ func init() {
 			{Field: "activeStep", Type: "int", Accessor: "ActiveStep", Subscribe: "SubscribeStepChanged", EventArg: "int"},
 		},
 		New: func(id string) core.Widget { return NewStepper(id) },
+		Starter: catalog.Starter{Children: []catalog.StarterChild{
+			{Widget: "Container"},
+			{Widget: "Container"},
+			{Widget: "Container"},
+		}},
 		Fields: []catalog.FieldSpec{
 			{
 				Name: "CompletedThrough", Label: "Completed through", Type: catalog.FieldInt, Default: 0,

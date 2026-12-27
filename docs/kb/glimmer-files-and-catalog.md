@@ -123,6 +123,18 @@ own surface, never any consumer's UI. The fields you'll reach for first:
   (`"notifications"`) is a paged table of notices addressed to the caller
   with a fixed row vocabulary mapped by field — the NotificationList's
   appetite, which the binding dialog keys its target on.
+- **`Starter`** — the content every host gives a freshly created instance
+  and records as part of its document: field values set through the
+  widget's own `FieldSpec.Set`, and children built through the catalog and
+  added with `AddChild` (a Stepper's first steps, a Checkbox's first
+  options). A document host applies it with `catalog.ApplyStarter` after
+  `New`; it is part of the document, so hosts record it.
+- **`Example`** — a function supplying content for a documentation
+  picture only, for what a document host must not record (a Timeline's
+  events, a Kanban's cards, a Menu's items). Only picture tools call it,
+  via `catalog.ApplyExample`, after `Starter` and after the variant; it is
+  idempotent, starts no goroutine and reads no file or network. A document
+  host applies `Starter` and never `Example`.
 
 The `Get`/`Set` closures are the key to a reflection-free design. Instead of a
 tool reading a field by string name through `reflect`, the registration code
