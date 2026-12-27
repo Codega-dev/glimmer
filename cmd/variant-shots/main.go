@@ -184,6 +184,10 @@ func sameFile(path string, want []byte) bool {
 // to a PNG. A fresh instance per combo is the cheap way to be correct:
 // ApplyVariant does not reset previously-applied fields.
 func renderCombo(p *shots.Page, c shots.Combo, outPath string) (err error) {
+	return renderComboWithExample(p, c, outPath, true)
+}
+
+func renderComboWithExample(p *shots.Page, c shots.Combo, outPath string, withExample bool) (err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			err = fmt.Errorf("panic: %v", r)
@@ -199,13 +203,17 @@ func renderCombo(p *shots.Page, c shots.Combo, outPath string) (err error) {
 			return aerr
 		}
 	}
-	catalog.ApplyExample(w, p.Widget.Name)
+	if withExample {
+		catalog.ApplyExample(w, p.Widget.Name)
+	}
 	seedText(p.Widget, w)
 	if c.Field != "" {
 		if !setField(p.Widget, w, c.Field, c.Value) {
 			return fmt.Errorf("set %s=%v failed", c.Field, c.Value)
 		}
-		catalog.ApplyExample(w, p.Widget.Name)
+		if withExample {
+			catalog.ApplyExample(w, p.Widget.Name)
+		}
 	}
 	if c.State != catalog.ShotNormal {
 		sw, ok := w.(catalog.ShotStater)
