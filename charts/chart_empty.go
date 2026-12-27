@@ -40,6 +40,50 @@ func (c *Chart) emptyStateShown() bool {
 	return c.plotEmpty()
 }
 
+// plotHasContent reports whether the plot has anything to draw. For an arc
+// chart it is the test paintArc makes: any sector, any legend item, or the
+// Outline option. For every other chart it is !plotEmpty(), except that a
+// resolved rule counts as content to paint: a threshold alone does not fill
+// the plot for the EmptyState, but its line still draws over the axes.
+func (c *Chart) plotHasContent() bool {
+	if c.arcOnly() {
+		m := c.arcBuild()
+		return len(m.sectors) > 0 || len(m.items) > 0 || c.arcOpts().Outline
+	}
+	if !c.plotEmpty() {
+		return true
+	}
+	for i := range c.resolved {
+		if c.resolved[i].layer.Mark == MarkRule && c.resolved[i].len() > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// emptyMessage is the only place that decides the text painted for an empty
+// plot. It is "" when the configured EmptyState owns the chart, while a
+// query is in flight, or when the plot has content; otherwise it says which
+// kind of empty the chart is: unbound, or bound with no data.
+func (c *Chart) emptyMessage() string {
+	if c.emptyStateShown() || c.loading || c.plotHasContent() {
+		return ""
+	}
+	if c.source == nil {
+		return "Not connected to data"
+	}
+	return "No data"
+}
+
+// plotReplaced reports whether the plot is not drawn: the configured
+// EmptyState owns the chart, or the plot has nothing to draw.
+//
+// **invariant:** paintStatic, paintOverlay and the gesture handlers read
+// this predicate and none of them tests frames or source itself.
+func (c *Chart) plotReplaced() bool {
+	return c.emptyStateShown() || !c.plotHasContent()
+}
+
 // plotEmpty reports whether the plot holds no data: no resolved series
 // carries a sample. Rules are chrome rather than data, so a threshold
 // alone does not fill the plot; hidden series still hold their samples,

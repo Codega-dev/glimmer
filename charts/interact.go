@@ -78,7 +78,7 @@ func (c *Chart) installInteraction() {
 		// While the empty state fills the chart its action button owns the
 		// click: starting a zoom drag here would capture the mouse away
 		// from it.
-		if c.emptyStateShown() {
+		if c.plotReplaced() {
 			return
 		}
 		p := c.local(ev.Pos)
@@ -167,7 +167,7 @@ func (c *Chart) installInteraction() {
 			return
 		}
 		// Nothing to magnify while the empty state fills the chart.
-		if c.emptyStateShown() {
+		if c.plotReplaced() {
 			return
 		}
 		p := c.local(ev.Pos)
@@ -184,7 +184,7 @@ func (c *Chart) installInteraction() {
 		if !c.ZoomX || c.arcOnly() || ev.Scale <= 0 || ev.Scale == 1 {
 			return
 		}
-		if c.emptyStateShown() {
+		if c.plotReplaced() {
 			return
 		}
 		p := c.local(ev.Center)
@@ -753,7 +753,7 @@ func (c *Chart) SetHoveredSample(seriesIndex, pointIndex int) {
 // surface, bypassing the cache so a mouse move never re-rasterises the data.
 func (c *Chart) paintOverlay(p painter, g geom, tok theme.Tokens, st chartPalette) {
 	// No cursor chrome over the empty state: it owns the chart while shown.
-	if c.emptyStateShown() {
+	if c.plotReplaced() {
 		return
 	}
 	if c.arcOnly() {
