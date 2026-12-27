@@ -14,14 +14,6 @@ Widget overview: [index.md](index.md).
 
 **Expect:** Pushes content; manual open/close.
 
-## open-true
-
-![open-true](persistent.assets/open-true.png)
-
-**Config:** Persistent variant with Open = true.
-
-**Expect:** As the base shot, with the Open setting enabled.
-
 ## show-handle-true
 
 ![show-handle-true](persistent.assets/show-handle-true.png)

@@ -235,6 +235,33 @@ change to the tool's render settings bumps `RenderSettingsVersion` in
 changed inputs until regenerated. The gate is source-only and runs under
 `-short`.
 
+### ShotOpener and the blank check
+
+Widgets that draw only while open — Dialog, Menu, ToolTip, Drawer,
+Backdrop, OpenFileDialog, ImageDialog and LinkDialog — implement
+`catalog.ShotOpener` (`OpenForShot(screenW, screenH int)`), beside
+`catalog.ShotStater`. `ShotStater` must never open anything (its invariant
+says so), so opening gets its own seam: the widget opens itself through the
+same call its live code uses (`Dialog.Show`, `Menu.Show`, `ToolTip.Open`,
+the `Open` field) and returns at its resting open frame, with no opening
+animation in progress. `cmd/variant-shots` calls `OpenForShot` after the
+field combo and the interaction state, before Measure, and lays a
+`ShotOpener` out in the whole shot box; the `Open` field is left out of
+the boolean sweep, since the base picture already shows the widget open
+and open-false is a blank picture.
+
+The blank check is the backstop: `shots.Check` reads every committed
+`base.png` and reports a Problem of kind `blank` when the picture is one
+flat colour and its path is not in `shots.BlankByDesign`. The only two
+exceptions are `display/spacer/default.assets/base.png` (a Spacer draws
+no chrome) and `display/backdrop/invisible.assets/base.png` (the
+Invisible Backdrop paints transparent by design). `TestBasePicturesAreNotBlank`
+applies the same rule to freshly rendered base pictures. A blank export
+means the widget was created wrong — fix the widget's Example or
+`OpenForShot`, never copy another screenshot over it. To regenerate after
+fixing one, bump `RenderSettingsVersion`, run `go run ./cmd/variant-shots`,
+and commit the pages, pictures and manifest together.
+
 Rendering pins glimmer's clock to 2026-02-15 12:00 UTC, sets `time.Local` to
 UTC, fixes the en-US locale and the Light theme, and settles Calendar
 view-switch animations. The date is mid-month so a February 2026 month view

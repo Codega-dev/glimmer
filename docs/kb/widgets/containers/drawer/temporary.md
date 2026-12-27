@@ -14,14 +14,6 @@ Widget overview: [index.md](index.md).
 
 **Expect:** Overlays content; closes on outside-click.
 
-## open-true
-
-![open-true](temporary.assets/open-true.png)
-
-**Config:** Temporary variant with Open = true.
-
-**Expect:** As the base shot, with the Open setting enabled.
-
 ## show-handle-true
 
 ![show-handle-true](temporary.assets/show-handle-true.png)
