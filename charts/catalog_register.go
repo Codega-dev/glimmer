@@ -73,6 +73,11 @@ func init() {
 			},
 		},
 		New: func(id string) core.Widget { return NewChart(id) },
+		Example: func(w core.Widget) {
+			if c, ok := w.(*Chart); ok {
+				c.Preview()
+			}
+		},
 	})
 
 	registerVariants()
