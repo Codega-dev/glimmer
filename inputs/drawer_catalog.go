@@ -3,6 +3,7 @@ package inputs
 import (
 	"github.com/ricochet2200/glimmer/catalog"
 	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/layout"
 	"github.com/ricochet2200/glimmer/theme"
 )
 
@@ -20,9 +21,12 @@ func init() {
 			if len(d.Children()) > 0 {
 				return
 			}
+			nav := NewContainer(d.ID() + "-nav")
+			nav.SetLayout(layout.NewVerticalLayout(theme.Active().Tokens.Space(2)))
 			for _, label := range []string{"Home", "Search", "Settings"} {
-				d.AddChild(NewButton(d.ID()+"-"+label, label))
+				nav.AddChild(NewButton(d.ID()+"-"+label, label))
 			}
+			d.AddChild(nav)
 		},
 		Features: []catalog.FieldSpec{
 			{Name: "Anchor", Label: "Anchor", Type: catalog.FieldEnum, Default: DrawerLeft,
