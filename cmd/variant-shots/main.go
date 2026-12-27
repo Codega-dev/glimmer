@@ -212,6 +212,10 @@ func renderCombo(p *shots.Page, c shots.Combo, outPath string) (err error) {
 			return fmt.Errorf("state %s not applicable", c.State)
 		}
 	}
+	_, isOpener := w.(catalog.ShotOpener)
+	if isOpener {
+		w.(catalog.ShotOpener).OpenForShot(shotW, shotH)
+	}
 	settleAnimations(w)
 
 	surf := canvas.NewCPUSurface(shotW, shotH)
@@ -221,9 +225,15 @@ func renderCombo(p *shots.Page, c shots.Combo, outPath string) (err error) {
 	}
 	surf.FillRect(image.Rect(0, 0, shotW, shotH), bg)
 
-	natural := w.Measure(render.Constraints{MaxW: shotW - inset*2, MaxH: shotH - inset*2})
-	rw, rh := min(natural.W, shotW-inset*2), min(natural.H, shotH-inset*2)
-	w.Layout(render.Rect{X: (shotW - rw) / 2, Y: (shotH - rh) / 2, W: rw, H: rh})
+	if isOpener {
+		// Open widgets are laid out in the whole shot box: they position
+		// themselves against the screen size OpenForShot was given.
+		w.Layout(render.Rect{X: 0, Y: 0, W: shotW, H: shotH})
+	} else {
+		natural := w.Measure(render.Constraints{MaxW: shotW - inset*2, MaxH: shotH - inset*2})
+		rw, rh := min(natural.W, shotW-inset*2), min(natural.H, shotH-inset*2)
+		w.Layout(render.Rect{X: (shotW - rw) / 2, Y: (shotH - rh) / 2, W: rw, H: rh})
+	}
 	w.Draw(surf)
 	if ov, ok := w.(overlay.Overlay); ok {
 		ov.DrawOverlay(surf)
