@@ -2,7 +2,7 @@
 
 Part of `charts` — package overview: [../index.md](../index.md).
 
-Plot with statistics — time series, scatter with regression, error bands, histograms. One family; chart types are variants.
+Plot with statistics — time series, scatter with regression, error bands, histograms. One family; chart types are variants. The variant pictures show the chart's own preview sample, the same one a host shows for an unbound chart.
 
 <!-- seeded from the catalog summary; not yet written up -->
 
