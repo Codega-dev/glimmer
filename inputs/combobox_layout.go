@@ -154,7 +154,12 @@ func (c *ComboBox) Draw(s canvas.Surface) {
 	// trigger text actually changes.
 	c.syncAdornments()
 	if !c.filtering { // editable variants keep the input's live filter text
-		c.input.text = c.triggerLabel()
+		// A value set since the last Layout: without this the kept picture of the
+		// old one would be drawn, and Layout would find nothing changed.
+		if label := c.triggerLabel(); c.input.text != label {
+			c.input.text = label
+			c.input.RepaintSelf()
+		}
 	}
 	c.input.Draw(s)
 }

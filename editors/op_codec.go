@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"sync/atomic"
 )
 
@@ -35,11 +36,10 @@ func ObserveLTS(remote uint64) {
 // (user/device/session); Phase 5 maps the server-vouched actor ID.
 
 // opCodecVersion goes up with every change to what an op's bytes mean, and that
-// includes the runs a parsed document has: an op names them by number. Since 3
-// an escape or a character reference is a run of its own (source_spelling.go).
-// The branches riki/read and riki/undo both took 3 here and 2 for
-// docSnapshotVersion; whichever lands second takes the next ones.
-const opCodecVersion = 3
+// includes the runs a parsed document has: an op names them by number. 3 made an
+// escape or a character reference a run of its own. 4 is an op that names its document
+// (Origin) instead of a save, and marks as OpSplitRun and OpSetAttr.
+const opCodecVersion = 4
 
 // ErrOtherVersion is wrapped by what UnmarshalOp and AdoptSnapshot return for
 // bytes from a peer whose editor is of another version. The two cannot edit one
@@ -53,7 +53,7 @@ type opEnvelope struct {
 	Author  string            `json:"author"`
 	HLC     uint64            `json:"hlc"`
 	Base    map[string]uint64 `json:"base,omitempty"`
-	Epoch   uint64            `json:"epoch,omitempty"`
+	Origin  uint64            `json:"origin,omitempty"`
 	Payload json.RawMessage   `json:"payload"`
 }
 
@@ -87,6 +87,10 @@ func MarshalOp(op Op) ([]byte, error) {
 			"newBlock": o.NewBlockID, "newLeaf": o.NewLeafID,
 			"contCheckbox": o.ContinueCheckbox, "newEmbed": o.NewEmbedID,
 		}
+	case *OpSplitRun:
+		payload = map[string]any{"leaf": o.LeafID, "offset": o.Offset, "newLeaf": o.NewLeafID}
+	case *OpJoinRuns:
+		payload = map[string]any{"left": o.LeftID, "right": o.RightID}
 	case *OpJoinNodes:
 		payload = map[string]any{"left": o.LeftBlockID, "right": o.RightBlockID}
 	case *OpInsertNode:
@@ -120,7 +124,7 @@ func MarshalOp(op Op) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("opcodec: payload: %w", err)
 	}
-	return json.Marshal(opEnvelope{V: opCodecVersion, Type: typ, Author: op.Author(), HLC: op.LTS(), Base: op.Base(), Epoch: op.Epoch(), Payload: raw})
+	return json.Marshal(opEnvelope{V: opCodecVersion, Type: typ, Author: op.Author(), HLC: op.LTS(), Base: op.Base(), Origin: op.Origin(), Payload: raw})
 }
 
 func posWire(p Position) map[string]any {
@@ -252,7 +256,7 @@ func UnmarshalOp(data []byte, flavor Flavor, resolveEmbed func(kind string, attr
 			NodeID: strOf(payload["node"]), Offset: off,
 			Text:     strOf(payload["text"]),
 			AuthorID: env.Author, Stamp: env.HLC,
-			BaseVec: env.Base, EpochVal: env.Epoch,
+			BaseVec: env.Base, OriginVal: env.Origin,
 		}, nil
 	case "delete-range":
 		a, err := posUnwire(payload["anchor"])
@@ -266,7 +270,7 @@ func UnmarshalOp(data []byte, flavor Flavor, resolveEmbed func(kind string, attr
 		return &OpDeleteRange{
 			Range:    Range{Anchor: a, Focus: f},
 			AuthorID: env.Author, Stamp: env.HLC,
-			BaseVec: env.Base, EpochVal: env.Epoch,
+			BaseVec: env.Base, OriginVal: env.Origin,
 		}, nil
 	case "replace-range":
 		a, err := posUnwire(payload["anchor"])
@@ -281,7 +285,7 @@ func UnmarshalOp(data []byte, flavor Flavor, resolveEmbed func(kind string, attr
 			Range:    Range{Anchor: a, Focus: f},
 			NewText:  strOf(payload["text"]),
 			AuthorID: env.Author, Stamp: env.HLC,
-			BaseVec: env.Base, EpochVal: env.Epoch,
+			BaseVec: env.Base, OriginVal: env.Origin,
 		}, nil
 	case "split-node":
 		off, err := intOf(payload["offset"])
@@ -293,13 +297,29 @@ func UnmarshalOp(data []byte, flavor Flavor, resolveEmbed func(kind string, attr
 			NewBlockID: strOf(payload["newBlock"]), NewLeafID: strOf(payload["newLeaf"]),
 			ContinueCheckbox: boolOf(payload["contCheckbox"]), NewEmbedID: strOf(payload["newEmbed"]),
 			AuthorID: env.Author, Stamp: env.HLC,
-			BaseVec: env.Base, EpochVal: env.Epoch,
+			BaseVec: env.Base, OriginVal: env.Origin,
+		}, nil
+	case "split-run":
+		off, err := intOf(payload["offset"])
+		if err != nil {
+			return nil, err
+		}
+		return &OpSplitRun{
+			LeafID: strOf(payload["leaf"]), Offset: off, NewLeafID: strOf(payload["newLeaf"]),
+			AuthorID: env.Author, Stamp: env.HLC,
+			BaseVec: env.Base, OriginVal: env.Origin,
+		}, nil
+	case "join-runs":
+		return &OpJoinRuns{
+			LeftID: strOf(payload["left"]), RightID: strOf(payload["right"]),
+			AuthorID: env.Author, Stamp: env.HLC,
+			BaseVec: env.Base, OriginVal: env.Origin,
 		}, nil
 	case "join-nodes":
 		return &OpJoinNodes{
 			LeftBlockID: strOf(payload["left"]), RightBlockID: strOf(payload["right"]),
 			AuthorID: env.Author, Stamp: env.HLC,
-			BaseVec: env.Base, EpochVal: env.Epoch,
+			BaseVec: env.Base, OriginVal: env.Origin,
 		}, nil
 	case "insert-node":
 		idx, err := intOf(payload["index"])
@@ -313,20 +333,20 @@ func UnmarshalOp(data []byte, flavor Flavor, resolveEmbed func(kind string, attr
 		return &OpInsertNode{
 			ParentID: strOf(payload["parent"]), Index: idx, Inserted: node,
 			AuthorID: env.Author, Stamp: env.HLC,
-			BaseVec: env.Base, EpochVal: env.Epoch,
+			BaseVec: env.Base, OriginVal: env.Origin,
 		}, nil
 	case "remove-node":
 		return &OpRemoveNode{
 			NodeID:   strOf(payload["node"]),
 			AuthorID: env.Author, Stamp: env.HLC,
-			BaseVec: env.Base, EpochVal: env.Epoch,
+			BaseVec: env.Base, OriginVal: env.Origin,
 		}, nil
 	case "set-attr":
 		return &OpSetAttr{
 			NodeID: strOf(payload["node"]), Key: strOf(payload["key"]),
 			Value:    decodeAttrValue(payload["value"]),
 			AuthorID: env.Author, Stamp: env.HLC,
-			BaseVec: env.Base, EpochVal: env.Epoch,
+			BaseVec: env.Base, OriginVal: env.Origin,
 		}, nil
 	case "set-meta":
 		idx, err := intOf(payload["index"])
@@ -338,13 +358,13 @@ func UnmarshalOp(data []byte, flavor Flavor, resolveEmbed func(kind string, attr
 			Raw: strOf(payload["raw"]), Index: idx,
 			Remove: boolOf(payload["remove"]), DropEmpty: boolOf(payload["dropEmpty"]),
 			AuthorID: env.Author, Stamp: env.HLC,
-			BaseVec: env.Base, EpochVal: env.Epoch,
+			BaseVec: env.Base, OriginVal: env.Origin,
 		}, nil
 	case "set-meta-block":
 		op := &OpSetMetaBlock{
 			NodeID:   strOf(payload["node"]),
 			AuthorID: env.Author, Stamp: env.HLC,
-			BaseVec: env.Base, EpochVal: env.Epoch,
+			BaseVec: env.Base, OriginVal: env.Origin,
 		}
 		if s, ok := payload["block"].(string); ok {
 			op.Block = &s
@@ -361,11 +381,16 @@ func encodeNode(n Node) map[string]any {
 	if n == nil {
 		return nil
 	}
+	attrs := n.Attrs()
+	if _, ok := attrs[highlightAttr]; ok { // each editor works them out for itself
+		attrs = maps.Clone(attrs)
+		delete(attrs, highlightAttr)
+	}
 	m := map[string]any{
 		"type":  n.Type(),
 		"id":    n.NodeID(),
 		"text":  n.Text(),
-		"attrs": encodeAttrValue(n.Attrs()),
+		"attrs": encodeAttrValue(attrs),
 	}
 	if eb, ok := n.(*EmbedNode); ok {
 		m["kind"] = eb.Kind()
@@ -401,11 +426,14 @@ func decodeNode(v any, flavor Flavor, resolveEmbed func(kind string, attrs map[s
 	if n == nil {
 		return nil, fmt.Errorf("opcodec: unknown node type %q", typ)
 	}
-	// Stable ID first: everything else addresses by it.
-	if id := strOf(m["id"]); id != "" {
-		if bn := baseOf(n); bn != nil {
-			bn.id = id
-		}
+	// Stable ID first: everything else addresses by it. One made up here would be
+	// another on every replica.
+	id := strOf(m["id"])
+	if id == "" {
+		return nil, fmt.Errorf("opcodec: a %s without an id", typ)
+	}
+	if bn := baseOf(n); bn != nil {
+		bn.id = id
 	}
 	n.SetText(strOf(m["text"]))
 	if attrs, ok := m["attrs"].(map[string]any); ok {
@@ -413,6 +441,8 @@ func decodeNode(v any, flavor Flavor, resolveEmbed func(kind string, attrs map[s
 			n.SetAttr(k, decodeAttrValue(val))
 		}
 	}
+	// A shell may come with content of its own, as a new code block does.
+	n.SetChildren(nil)
 	kids, _ := m["kids"].([]any)
 	for _, k := range kids {
 		ch, err := decodeNode(k, flavor, resolveEmbed)

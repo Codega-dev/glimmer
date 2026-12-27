@@ -272,6 +272,7 @@ func FuzzApplyIncoming(f *testing.F) {
 	f.Add("# T\n\ntext\n", "# Mine\n\ntext\n", "# Theirs\n\ntext\n")
 	f.Add("---\ntitle: A\n---\n\nx\n", "---\ntitle: B\n---\n\nx\n", "---\ntitle: C\n---\n\ny\n")
 	f.Add("```\ncode\n```\n", "```\nmine\n```\n", "```\ntheirs\n```\n")
+	f.Add("0", "#", " ") // an empty heading against nothing
 	f.Add("> q\n\n| a |\n| - |\n| 1 |\n", "> m\n\n| a |\n| - |\n| 2 |\n", "> t\n\n| a |\n| - |\n| 3 |\n")
 	f.Fuzz(func(t *testing.T, base, mine, theirs string) {
 		e := NewEditorFromSource("e", base, MarkdownFlavor{FrontMatter: true})

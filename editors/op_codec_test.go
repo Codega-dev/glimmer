@@ -17,7 +17,7 @@ func codecRoundTrip(t *testing.T, op Op) Op {
 	if err != nil {
 		t.Fatalf("UnmarshalOp(%T): %v", op, err)
 	}
-	if back.Type() != op.Type() || back.Author() != op.Author() || back.LTS() != op.LTS() || back.Epoch() != op.Epoch() {
+	if back.Type() != op.Type() || back.Author() != op.Author() || back.LTS() != op.LTS() || back.Origin() != op.Origin() {
 		t.Fatalf("envelope mismatch: %+v vs %+v", back, op)
 	}
 	return back
@@ -62,6 +62,14 @@ func TestOpCodec_StructuralOps(t *testing.T) {
 	split := &OpSplitNode{LeafID: "l", Offset: 2, NewBlockID: "nb", NewLeafID: "nl", ContinueCheckbox: true, NewEmbedID: "ne", AuthorID: "a", Stamp: 21}
 	if got, ok := codecRoundTrip(t, split).(*OpSplitNode); !ok || !got.ContinueCheckbox || got.NewEmbedID != "ne" {
 		t.Fatalf("split-node: %+v", got)
+	}
+	cut := &OpSplitRun{LeafID: "l", Offset: 3, NewLeafID: "nl", AuthorID: "a", Stamp: 25}
+	if got, ok := codecRoundTrip(t, cut).(*OpSplitRun); !ok || got.LeafID != "l" || got.Offset != 3 || got.NewLeafID != "nl" {
+		t.Fatalf("split-run: %+v", got)
+	}
+	fuse := &OpJoinRuns{LeftID: "l", RightID: "r", AuthorID: "a", Stamp: 26}
+	if got, ok := codecRoundTrip(t, fuse).(*OpJoinRuns); !ok || got.LeftID != "l" || got.RightID != "r" {
+		t.Fatalf("join-runs: %+v", got)
 	}
 	join := &OpJoinNodes{LeftBlockID: "l", RightBlockID: "r", AuthorID: "a", Stamp: 22}
 	if _, ok := codecRoundTrip(t, join).(*OpJoinNodes); !ok {
@@ -111,6 +119,35 @@ func TestOpCodec_InsertNodeSubtree(t *testing.T) {
 	if !found {
 		t.Error("bold mark lost in subtree")
 	}
+}
+
+// A new code block has an empty run of its own. The one a peer builds holds what
+// was sent and no more.
+func TestOpCodec_CodeBlockHasOnlyWhatWasSent(t *testing.T) {
+	code := MarkdownFlavor{}.Parse("```\nx := 1\n```").Children()[0]
+	data, err := MarshalOp(&OpInsertNode{ParentID: "p", Inserted: code, AuthorID: "a", Stamp: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	op, err := UnmarshalOp(data, MarkdownFlavor{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := op.(*OpInsertNode).Inserted; !sameTree(got, code) {
+		t.Errorf("got %d children, want %d", len(got.Children()), len(code.Children()))
+	}
+}
+
+func sameTree(a, b Node) bool {
+	if a.NodeID() != b.NodeID() || a.Text() != b.Text() || len(a.Children()) != len(b.Children()) {
+		return false
+	}
+	for i, k := range a.Children() {
+		if !sameTree(k, b.Children()[i]) {
+			return false
+		}
+	}
+	return true
 }
 
 func TestOpCodec_EmbedRoundTrip(t *testing.T) {
@@ -234,8 +271,8 @@ func (o *stubOpForCodec) Author() string            { return "" }
 func (o *stubOpForCodec) LTS() uint64               { return 0 }
 func (o *stubOpForCodec) Base() map[string]uint64   { return nil }
 func (o *stubOpForCodec) SetBase(map[string]uint64) {}
-func (o *stubOpForCodec) Epoch() uint64             { return 0 }
-func (o *stubOpForCodec) SetEpoch(uint64)           {}
+func (o *stubOpForCodec) Origin() uint64            { return 0 }
+func (o *stubOpForCodec) SetOrigin(uint64)          {}
 func (o *stubOpForCodec) Apply(Node) error          { return nil }
 func (o *stubOpForCodec) Inverse(Node) Op           { return o }
 
@@ -313,8 +350,8 @@ func TestOtherVersionIsRefused(t *testing.T) {
 	const src = `Low\-tide is at four.`
 	fl := MarkdownFlavor{}
 	for v, op := range map[int]string{
-		opCodecVersion - 1: `{"v":2,"type":"insert-text","author":"ann","hlc":9,"payload":{"node":"p-00002","offset":0,"text":"At "}}`,
-		opCodecVersion + 1: `{"v":4,"type":"insert-text","author":"ann","hlc":9,"payload":{"node":"p-00002","offset":0,"text":"At "}}`,
+		opCodecVersion - 1: `{"v":3,"type":"insert-text","author":"ann","hlc":9,"payload":{"node":"p-00002","offset":0,"text":"At "}}`,
+		opCodecVersion + 1: `{"v":5,"type":"insert-text","author":"ann","hlc":9,"payload":{"node":"p-00002","offset":0,"text":"At "}}`,
 	} {
 		if op, err := UnmarshalOp([]byte(op), fl, nil); op != nil || !errors.Is(err, ErrOtherVersion) {
 			t.Errorf("an op of version %d gives %v and %v, want ErrOtherVersion", v, op, err)

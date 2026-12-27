@@ -142,6 +142,17 @@ func TestOpenFileDialog_FilterApplies(t *testing.T) {
 	}
 }
 
+func TestOpenFileDialog_FilterIgnoresCase(t *testing.T) {
+	d, root := newDialogWithTempTree(t)
+	mustWriteFile(t, filepath.Join(root, "PHOTO.JPG"), "x")
+	d.refreshCurrentDir()
+	d.Filters = []FileFilter{{Label: "Images", Patterns: []string{"*.jpg"}}}
+	d.applyFilterAndHidden()
+	if !hasName(d, "PHOTO.JPG") {
+		t.Errorf("filter visible: got %v, want PHOTO.JPG in it", visibleNames(d))
+	}
+}
+
 func TestOpenFileDialog_HiddenToggle(t *testing.T) {
 	d, _ := newDialogWithTempTree(t)
 	if hasName(d, ".hidden") {

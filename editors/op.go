@@ -24,20 +24,17 @@ type Op interface {
 	Author() string
 	LTS() uint64
 	// Base is the sender's version vector (author → max seen LTS) at mint
-	// time. Nil means unknown: transforms consider all history (safe
-	// default for hand-built and legacy ops).
+	// time. Nil means that it had seen nothing.
 	Base() map[string]uint64
 	// SetBase installs the version vector. MergeOpLog fills it on the
 	// local send path; replayed ops keep the sender's.
 	SetBase(map[string]uint64)
-	// Epoch is the document epoch at mint time. MergeOpLog stamps it on
-	// the local send path; receivers refuse ops from foreign epochs
-	// (epoch-on-save compaction). Zero is the pre-epoch / single-user
-	// value and interoperates: a log at epoch 0 accepts epoch-0 ops.
-	Epoch() uint64
-	// SetEpoch installs the document epoch. MergeOpLog stamps it on the
-	// local send path; replayed ops keep the sender's.
-	SetEpoch(uint64)
+	// Origin names the document the op was written for (MergeOpLog.Origin):
+	// node ids mean something there only. Zero is not known, which every log
+	// takes for its own.
+	Origin() uint64
+	// SetOrigin installs the origin. MergeOpLog does on the local send path.
+	SetOrigin(uint64)
 
 	// Apply mutates the tree in place. Returns an error if the op references
 	// a node that no longer exists or if state has drifted.
@@ -108,9 +105,8 @@ type OpInsertText struct {
 	// Base is the version vector (see Op). Nil until MergeOpLog fills it
 	// on the local send path; replayed ops keep the sender's.
 	BaseVec map[string]uint64
-	// Epoch is the document epoch (see Op). MergeOpLog stamps it on the
-	// local send path; receivers refuse ops from foreign epochs.
-	EpochVal uint64
+	// OriginVal names the document the op is for (see Op).
+	OriginVal uint64
 }
 
 func (o *OpInsertText) Type() string                { return "insert-text" }
@@ -118,8 +114,8 @@ func (o *OpInsertText) Author() string              { return o.AuthorID }
 func (o *OpInsertText) LTS() uint64                 { return o.Stamp }
 func (o *OpInsertText) Base() map[string]uint64     { return o.BaseVec }
 func (o *OpInsertText) SetBase(b map[string]uint64) { o.BaseVec = b }
-func (o *OpInsertText) Epoch() uint64               { return o.EpochVal }
-func (o *OpInsertText) SetEpoch(e uint64)           { o.EpochVal = e }
+func (o *OpInsertText) Origin() uint64              { return o.OriginVal }
+func (o *OpInsertText) SetOrigin(id uint64)         { o.OriginVal = id }
 
 func (o *OpInsertText) Apply(doc Node) error {
 	leaf := FindNode(doc, o.NodeID)
@@ -168,9 +164,8 @@ type OpDeleteRange struct {
 	// Base is the version vector (see Op). Nil until MergeOpLog fills it
 	// on the local send path; replayed ops keep the sender's.
 	BaseVec map[string]uint64
-	// Epoch is the document epoch (see Op). MergeOpLog stamps it on the
-	// local send path; receivers refuse ops from foreign epochs.
-	EpochVal uint64
+	// OriginVal names the document the op is for (see Op).
+	OriginVal uint64
 }
 
 func (o *OpDeleteRange) Type() string                { return "delete-range" }
@@ -178,8 +173,8 @@ func (o *OpDeleteRange) Author() string              { return o.AuthorID }
 func (o *OpDeleteRange) LTS() uint64                 { return o.Stamp }
 func (o *OpDeleteRange) Base() map[string]uint64     { return o.BaseVec }
 func (o *OpDeleteRange) SetBase(b map[string]uint64) { o.BaseVec = b }
-func (o *OpDeleteRange) Epoch() uint64               { return o.EpochVal }
-func (o *OpDeleteRange) SetEpoch(e uint64)           { o.EpochVal = e }
+func (o *OpDeleteRange) Origin() uint64              { return o.OriginVal }
+func (o *OpDeleteRange) SetOrigin(id uint64)         { o.OriginVal = id }
 
 func (o *OpDeleteRange) Apply(doc Node) error {
 	if o.Range.Anchor.NodeID != o.Range.Focus.NodeID {
@@ -249,9 +244,8 @@ type OpReplaceRange struct {
 	// Base is the version vector (see Op). Nil until MergeOpLog fills it
 	// on the local send path; replayed ops keep the sender's.
 	BaseVec map[string]uint64
-	// Epoch is the document epoch (see Op). MergeOpLog stamps it on the
-	// local send path; receivers refuse ops from foreign epochs.
-	EpochVal uint64
+	// OriginVal names the document the op is for (see Op).
+	OriginVal uint64
 }
 
 func (o *OpReplaceRange) Type() string                { return "replace-range" }
@@ -259,8 +253,8 @@ func (o *OpReplaceRange) Author() string              { return o.AuthorID }
 func (o *OpReplaceRange) LTS() uint64                 { return o.Stamp }
 func (o *OpReplaceRange) Base() map[string]uint64     { return o.BaseVec }
 func (o *OpReplaceRange) SetBase(b map[string]uint64) { o.BaseVec = b }
-func (o *OpReplaceRange) Epoch() uint64               { return o.EpochVal }
-func (o *OpReplaceRange) SetEpoch(e uint64)           { o.EpochVal = e }
+func (o *OpReplaceRange) Origin() uint64              { return o.OriginVal }
+func (o *OpReplaceRange) SetOrigin(id uint64)         { o.OriginVal = id }
 
 func (o *OpReplaceRange) Apply(doc Node) error {
 	if o.Range.Anchor.NodeID != o.Range.Focus.NodeID {
@@ -342,9 +336,8 @@ type OpSplitNode struct {
 	// Base is the version vector (see Op). Nil until MergeOpLog fills it
 	// on the local send path; replayed ops keep the sender's.
 	BaseVec map[string]uint64
-	// Epoch is the document epoch (see Op). MergeOpLog stamps it on the
-	// local send path; receivers refuse ops from foreign epochs.
-	EpochVal uint64
+	// OriginVal names the document the op is for (see Op).
+	OriginVal uint64
 }
 
 func (o *OpSplitNode) Type() string                { return "split-node" }
@@ -352,8 +345,8 @@ func (o *OpSplitNode) Author() string              { return o.AuthorID }
 func (o *OpSplitNode) LTS() uint64                 { return o.Stamp }
 func (o *OpSplitNode) Base() map[string]uint64     { return o.BaseVec }
 func (o *OpSplitNode) SetBase(b map[string]uint64) { o.BaseVec = b }
-func (o *OpSplitNode) Epoch() uint64               { return o.EpochVal }
-func (o *OpSplitNode) SetEpoch(e uint64)           { o.EpochVal = e }
+func (o *OpSplitNode) Origin() uint64              { return o.OriginVal }
+func (o *OpSplitNode) SetOrigin(id uint64)         { o.OriginVal = id }
 
 func (o *OpSplitNode) Apply(doc Node) error {
 	leaf := FindNode(doc, o.LeafID)
@@ -474,9 +467,8 @@ type OpJoinNodes struct {
 	// Base is the version vector (see Op). Nil until MergeOpLog fills it
 	// on the local send path; replayed ops keep the sender's.
 	BaseVec map[string]uint64
-	// Epoch is the document epoch (see Op). MergeOpLog stamps it on the
-	// local send path; receivers refuse ops from foreign epochs.
-	EpochVal uint64
+	// OriginVal names the document the op is for (see Op).
+	OriginVal uint64
 }
 
 // blockIsAtomic reports whether block holds no editable text: it has at
@@ -522,8 +514,8 @@ func (o *OpJoinNodes) Author() string              { return o.AuthorID }
 func (o *OpJoinNodes) LTS() uint64                 { return o.Stamp }
 func (o *OpJoinNodes) Base() map[string]uint64     { return o.BaseVec }
 func (o *OpJoinNodes) SetBase(b map[string]uint64) { o.BaseVec = b }
-func (o *OpJoinNodes) Epoch() uint64               { return o.EpochVal }
-func (o *OpJoinNodes) SetEpoch(e uint64)           { o.EpochVal = e }
+func (o *OpJoinNodes) Origin() uint64              { return o.OriginVal }
+func (o *OpJoinNodes) SetOrigin(id uint64)         { o.OriginVal = id }
 
 func (o *OpJoinNodes) Apply(doc Node) error {
 	right := FindNode(doc, o.RightBlockID)
@@ -639,9 +631,8 @@ type OpInsertNode struct {
 	// Base is the version vector (see Op). Nil until MergeOpLog fills it
 	// on the local send path; replayed ops keep the sender's.
 	BaseVec map[string]uint64
-	// Epoch is the document epoch (see Op). MergeOpLog stamps it on the
-	// local send path; receivers refuse ops from foreign epochs.
-	EpochVal uint64
+	// OriginVal names the document the op is for (see Op).
+	OriginVal uint64
 }
 
 func (o *OpInsertNode) Type() string                { return "insert-node" }
@@ -649,8 +640,8 @@ func (o *OpInsertNode) Author() string              { return o.AuthorID }
 func (o *OpInsertNode) LTS() uint64                 { return o.Stamp }
 func (o *OpInsertNode) Base() map[string]uint64     { return o.BaseVec }
 func (o *OpInsertNode) SetBase(b map[string]uint64) { o.BaseVec = b }
-func (o *OpInsertNode) Epoch() uint64               { return o.EpochVal }
-func (o *OpInsertNode) SetEpoch(e uint64)           { o.EpochVal = e }
+func (o *OpInsertNode) Origin() uint64              { return o.OriginVal }
+func (o *OpInsertNode) SetOrigin(id uint64)         { o.OriginVal = id }
 
 func (o *OpInsertNode) Apply(doc Node) error {
 	parent := FindNode(doc, o.ParentID)
@@ -664,6 +655,7 @@ func (o *OpInsertNode) Apply(doc Node) error {
 func (o *OpInsertNode) Inverse(doc Node) Op {
 	return &OpRemoveNode{
 		NodeID:   o.Inserted.NodeID(),
+		blank:    isTextRun(o.Inserted) && o.Inserted.Text() == "",
 		AuthorID: o.AuthorID,
 		Stamp:    nextLamportTS(),
 	}
@@ -683,12 +675,14 @@ type OpRemoveNode struct {
 	removed    Node
 	parentID   string
 	removedIdx int
+	// blank is set on the inverse that takes out a run put in without text. Any text
+	// that is in it by then has come from elsewhere, and is not to go with it.
+	blank bool
 	// Base is the version vector (see Op). Nil until MergeOpLog fills it
 	// on the local send path; replayed ops keep the sender's.
 	BaseVec map[string]uint64
-	// Epoch is the document epoch (see Op). MergeOpLog stamps it on the
-	// local send path; receivers refuse ops from foreign epochs.
-	EpochVal uint64
+	// OriginVal names the document the op is for (see Op).
+	OriginVal uint64
 }
 
 func (o *OpRemoveNode) Type() string                { return "remove-node" }
@@ -696,8 +690,8 @@ func (o *OpRemoveNode) Author() string              { return o.AuthorID }
 func (o *OpRemoveNode) LTS() uint64                 { return o.Stamp }
 func (o *OpRemoveNode) Base() map[string]uint64     { return o.BaseVec }
 func (o *OpRemoveNode) SetBase(b map[string]uint64) { o.BaseVec = b }
-func (o *OpRemoveNode) Epoch() uint64               { return o.EpochVal }
-func (o *OpRemoveNode) SetEpoch(e uint64)           { o.EpochVal = e }
+func (o *OpRemoveNode) Origin() uint64              { return o.OriginVal }
+func (o *OpRemoveNode) SetOrigin(id uint64)         { o.OriginVal = id }
 
 func (o *OpRemoveNode) Apply(doc Node) error {
 	parent, idx := FindParent(doc, o.NodeID)
@@ -734,9 +728,8 @@ type OpSetAttr struct {
 	// Base is the version vector (see Op). Nil until MergeOpLog fills it
 	// on the local send path; replayed ops keep the sender's.
 	BaseVec map[string]uint64
-	// Epoch is the document epoch (see Op). MergeOpLog stamps it on the
-	// local send path; receivers refuse ops from foreign epochs.
-	EpochVal uint64
+	// OriginVal names the document the op is for (see Op).
+	OriginVal uint64
 }
 
 func (o *OpSetAttr) Type() string                { return "set-attr" }
@@ -744,8 +737,8 @@ func (o *OpSetAttr) Author() string              { return o.AuthorID }
 func (o *OpSetAttr) LTS() uint64                 { return o.Stamp }
 func (o *OpSetAttr) Base() map[string]uint64     { return o.BaseVec }
 func (o *OpSetAttr) SetBase(b map[string]uint64) { o.BaseVec = b }
-func (o *OpSetAttr) Epoch() uint64               { return o.EpochVal }
-func (o *OpSetAttr) SetEpoch(e uint64)           { o.EpochVal = e }
+func (o *OpSetAttr) Origin() uint64              { return o.OriginVal }
+func (o *OpSetAttr) SetOrigin(id uint64)         { o.OriginVal = id }
 
 func (o *OpSetAttr) Apply(doc Node) error {
 	n := FindNode(doc, o.NodeID)

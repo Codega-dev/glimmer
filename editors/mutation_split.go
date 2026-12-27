@@ -1,5 +1,7 @@
 package editors
 
+import "slices"
+
 // SplitNode splits the block containing p at p. For plain text this is
 // "insert a paragraph break at the caret".
 func (e *Editor) SplitNode(p Position) {
@@ -74,6 +76,31 @@ func (e *Editor) insertParagraphBeside(block Node, before bool) {
 	}
 }
 
+// joinInto moves the runs of block to the end of holder, the paragraph at the end
+// of the list or quote ahead of it. OpJoinNodes cannot say that: it joins two
+// blocks side by side, and its inverse leaves the paragraph where it was joined.
+func (e *Editor) joinInto(holder, block Node) {
+	runs := block.Children()
+	if leadingCheckboxEmbed(block) != nil {
+		runs = runs[1:]
+	}
+	runs = slices.Clone(runs)
+	e.beginUndoGroup()
+	defer e.endUndoGroup()
+	if err := e.applyOp(&OpRemoveNode{NodeID: block.NodeID(), AuthorID: e.Author, Stamp: nextLamportTS()}); err != nil {
+		return
+	}
+	for _, run := range runs {
+		if isTextRun(run) && run.Text() == "" {
+			continue
+		}
+		_ = e.applyOp(&OpInsertNode{ParentID: holder.NodeID(), Index: len(holder.Children()), Inserted: run.Clone(), AuthorID: e.Author, Stamp: nextLamportTS()})
+		if _, code := holder.(*CodeBlockNode); code {
+			_ = e.applyOp(&OpJoinRuns{LeftID: holder.Children()[0].NodeID(), RightID: run.NodeID(), AuthorID: e.Author, Stamp: nextLamportTS()})
+		}
+	}
+}
+
 // JoinNodes joins the block containing nodeID with its previous sibling.
 // Used by Backspace at offset 0 of a paragraph's first leaf.
 func (e *Editor) JoinNodes(nodeID string) {
@@ -106,31 +133,63 @@ func (e *Editor) JoinNodes(nodeID string) {
 		NodeID: leftLeaves[len(leftLeaves)-1].NodeID(),
 		Offset: len([]rune(leftLeaves[len(leftLeaves)-1].Text())),
 	}
-	// OpJoinNodes adds the right block's first run to the left block's last
-	// one. When only one of them is a suggestion (or they are different ones)
-	// the text needs a run of its own to land in, or document text would
-	// become part of a pending insertion.
-	if last := leftLeaves[len(leftLeaves)-1]; isTextRun(last) {
-		first := block.Children()[0]
-		if leadingCheckboxEmbed(block) != nil && len(block.Children()) > 1 {
-			first = block.Children()[1]
-		}
-		if isTextRun(first) && first.Text() != "" && !sameSuggestion(last, first) {
-			e.beginUndoGroup()
-			defer e.endUndoGroup()
-			host := NewTextRunNode("")
-			for k, v := range first.Attrs() {
-				host.SetAttr(k, v)
-			}
-			if err := e.applyOp(&OpInsertNode{
-				ParentID: left.NodeID(),
-				Index:    len(left.Children()),
-				Inserted: host,
-				AuthorID: e.Author,
-				Stamp:    nextLamportTS(),
-			}); err != nil {
+	if holder, _ := FindParent(left, caretTarget.NodeID); holder != nil {
+		if _, code := holder.(*CodeBlockNode); code {
+			// A code block has one plain run: what is behind the first would be lost.
+			if slices.ContainsFunc(block.Children(), func(k Node) bool { return !isTextRun(k) }) {
 				return
 			}
+			e.beginUndoGroup()
+			defer e.endUndoGroup()
+			e.oneRun(block)
+		}
+	}
+	if holder, _ := FindParent(left, caretTarget.NodeID); holder != nil && holder != left {
+		e.joinInto(holder, block)
+		e.Selection = Range{Anchor: caretTarget, Focus: caretTarget}
+		return
+	}
+	// Taking a join back makes a plain paragraph, in the list that the left one is in.
+	// So what the right block is beyond that goes first, in steps of its own.
+	para, plain := block.(*ParagraphNode)
+	if !plain {
+		e.joinInto(left, block)
+		e.Selection = Range{Anchor: caretTarget, Focus: caretTarget}
+		return
+	}
+	e.beginUndoGroup()
+	defer e.endUndoGroup()
+	for _, k := range []string{"headerLevel", "listType"} {
+		var to any
+		if l, ok := left.(*ParagraphNode); ok && k == "listType" {
+			to = l.Attr(k)
+		}
+		if para.Attr(k) != to {
+			if err := e.applyOp(&OpSetAttr{NodeID: para.NodeID(), Key: k, Value: to, AuthorID: e.Author, Stamp: nextLamportTS()}); err != nil {
+				return
+			}
+		}
+	}
+	// OpJoinNodes adds the text of the right block's first run to the left block's last
+	// one. Unless both are plain it is an empty run that flows, and the others move as
+	// they are: their marks and links stay, a suggestion does not take in text of the
+	// document, and the split that undoes the join, whose new run is plain, loses none.
+	last, first, at := leftLeaves[len(leftLeaves)-1], Node(nil), 0
+	if leadingCheckboxEmbed(block) != nil {
+		at = 1
+	}
+	if kids := block.Children(); at < len(kids) {
+		first = kids[at]
+	}
+	if !isTextRun(last) {
+		if last = e.emptyRun(left, len(left.Children()), nil); last == nil {
+			return
+		}
+		caretTarget = Position{NodeID: last.NodeID()}
+	}
+	if bare := NewTextRunNode(""); first == nil || !isTextRun(first) || !sameLook(last, bare) || !sameLook(first, bare) {
+		if e.emptyRun(block, at, last) == nil {
+			return
 		}
 	}
 	op := &OpJoinNodes{
@@ -143,4 +202,19 @@ func (e *Editor) JoinNodes(nodeID string) {
 		return
 	}
 	e.Selection = Range{Anchor: caretTarget, Focus: caretTarget}
+}
+
+// emptyRun puts a run without text at index at of block, looking like the run like if
+// that is not nil, and returns it; nil when it could not.
+func (e *Editor) emptyRun(block Node, at int, like Node) Node {
+	run := NewTextRunNode("")
+	if like != nil {
+		for k, v := range like.Attrs() {
+			run.SetAttr(k, v)
+		}
+	}
+	if e.applyOp(&OpInsertNode{ParentID: block.NodeID(), Index: at, Inserted: run, AuthorID: e.Author, Stamp: nextLamportTS()}) != nil {
+		return nil
+	}
+	return FindNode(e.Doc, run.NodeID())
 }

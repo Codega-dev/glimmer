@@ -1,5 +1,10 @@
 package editors
 
+import (
+	"maps"
+	"slices"
+)
+
 // applyOp is the central plumbing every mutation primitive funnels through.
 // It captures the inverse, applies, records on history, and triggers the
 // editor's invalidation paths (layout cache + validation debounce).
@@ -37,6 +42,12 @@ func (e *Editor) applyOp(op Op) error {
 	watch := e.watchMetaFor(undoGroup{op})
 	if err := e.OpLog.Apply(op); err != nil {
 		return err
+	}
+	if l, ok := e.OpLog.(*MergeOpLog); ok {
+		l.noted(inverse)
+		if e.undoGroupDepth == 0 && opAllowsTypingRunCoalesce(op) {
+			e.History.refreshTop(e.Author, l)
+		}
 	}
 	if e.undoGroupDepth > 0 {
 		// Inside a transaction: accumulate the inverse in forward-apply
@@ -140,6 +151,15 @@ func (e *Editor) InsertText(p Position, text string) {
 	if leaf := FindNode(e.Doc, p.NodeID); !grouped && e.suggesting(p) && leaf != nil && suggestKind(leaf) != suggestIns {
 		e.beginUndoGroup()
 		grouped = true
+		// At the start of a run the suggestion gets a run of its own ahead of it, instead
+		// of being cut off its front: what somebody else types there at the same moment is
+		// not part of it then.
+		if parent, at := FindParent(e.Doc, p.NodeID); p.Offset <= 0 && isTextRun(leaf) && parent != nil {
+			run := cloneTextRunWithText(leaf, "")
+			if e.applyOp(&OpInsertNode{ParentID: parent.NodeID(), Index: at, Inserted: run, AuthorID: e.Author, Stamp: nextLamportTS()}) == nil {
+				p = Position{NodeID: run.NodeID()}
+			}
+		}
 	}
 	op := &OpInsertText{
 		NodeID:   p.NodeID,
@@ -262,6 +282,10 @@ func (e *Editor) insertTextWithMarks(p Position, text string, marks map[string]b
 	if leaf == nil {
 		return
 	}
+	if e.inCodeBlock(p.NodeID) { // one plain run
+		e.InsertText(p, text)
+		return
+	}
 	// Suggesting mode folds provenance into every constructed run, so
 	// formatted typing stays a suggestion too. One timestamp per gesture.
 	// Inside a pending insertion the new run is part of it.
@@ -278,25 +302,24 @@ func (e *Editor) insertTextWithMarks(p Position, text string, marks map[string]b
 		suggest = markAttrs([]suggestMark{{Kind: suggestIns, ID: id, By: e.Author, At: now, Updated: now}})
 	}
 	// Empty leaf — no splitting needed; stamp attrs in place and reuse
-	// the normal insert path so coalescing and undo stay simple.
+	// the normal insert path. One step to undo: a step per attribute would
+	// leave half a suggestion behind.
 	if leaf.Text() == "" {
+		e.beginUndoGroup()
+		defer e.endUndoGroup()
+		attrs := map[string]any{}
 		for k, v := range marks {
-			_ = e.applyOp(&OpSetAttr{
-				NodeID:   leaf.NodeID(),
-				Key:      k,
-				Value:    v,
-				AuthorID: e.Author,
-				Stamp:    nextLamportTS(),
-			})
+			attrs[k] = v
 		}
-		for k, v := range suggest {
-			if v == nil && leaf.Attr(k) == nil {
+		maps.Copy(attrs, suggest)
+		for _, k := range slices.Sorted(maps.Keys(attrs)) {
+			if attrs[k] == nil && leaf.Attr(k) == nil {
 				continue
 			}
 			_ = e.applyOp(&OpSetAttr{
 				NodeID:   leaf.NodeID(),
 				Key:      k,
-				Value:    v,
+				Value:    attrs[k],
 				AuthorID: e.Author,
 				Stamp:    nextLamportTS(),
 			})
@@ -322,74 +345,23 @@ func (e *Editor) insertTextWithMarks(p Position, text string, marks map[string]b
 	if parent == nil {
 		return
 	}
-	runes := []rune(leaf.Text())
-	a := p.Offset
-	if a < 0 {
-		a = 0
-	}
-	if a > len(runes) {
-		a = len(runes)
-	}
-	leftText := string(runes[:a])
-	rightText := string(runes[a:])
-
-	makeRun := func(t string, override map[string]any) Node {
-		n := &TextRunNode{BaseNode: BaseNode{id: nextNodeID(), leaf: true, text: t}}
-		if leaf.Attrs() != nil {
-			for k, v := range leaf.Attrs() {
-				n.SetAttr(k, v)
-			}
-		}
-		setAttrs(n, override)
-		return n
-	}
-
-	if err := e.applyOp(&OpRemoveNode{
-		NodeID:   leaf.NodeID(),
-		AuthorID: e.Author,
-		Stamp:    nextLamportTS(),
-	}); err != nil {
-		return
-	}
-	insertAt := idx
-	if leftText != "" {
-		l := makeRun(leftText, nil)
-		if err := e.applyOp(&OpInsertNode{
-			ParentID: parent.NodeID(),
-			Index:    insertAt,
-			Inserted: l,
-			AuthorID: e.Author,
-			Stamp:    nextLamportTS(),
-		}); err == nil {
-			insertAt++
-		}
-	}
-	midMarks := map[string]any{}
+	mid := cloneTextRunWithText(leaf, text)
 	for k, v := range marks {
-		midMarks[k] = v
+		mid.SetAttr(k, v)
 	}
-	for k, v := range suggest {
-		midMarks[k] = v
+	setAttrs(mid, suggest)
+
+	// One step to undo, as in ApplyMark.
+	e.beginUndoGroup()
+	defer e.endUndoGroup()
+	at := idx
+	if a := min(p.Offset, leaf.RuneCount()); a > 0 {
+		if a < leaf.RuneCount() && !e.splitRun(leaf, a, nextNodeID()) {
+			return
+		}
+		at++
 	}
-	mid := makeRun(text, midMarks)
-	_ = e.applyOp(&OpInsertNode{
-		ParentID: parent.NodeID(),
-		Index:    insertAt,
-		Inserted: mid,
-		AuthorID: e.Author,
-		Stamp:    nextLamportTS(),
-	})
-	insertAt++
-	if rightText != "" {
-		r := makeRun(rightText, nil)
-		_ = e.applyOp(&OpInsertNode{
-			ParentID: parent.NodeID(),
-			Index:    insertAt,
-			Inserted: r,
-			AuthorID: e.Author,
-			Stamp:    nextLamportTS(),
-		})
-	}
+	_ = e.applyOp(&OpInsertNode{ParentID: parent.NodeID(), Index: at, Inserted: mid, AuthorID: e.Author, Stamp: nextLamportTS()})
 	end := len([]rune(text))
 	e.Selection = Range{
 		Anchor: Position{NodeID: mid.NodeID(), Offset: end},
@@ -963,85 +935,16 @@ func (e *Editor) ApplyMark(r Range, mark string, value bool) {
 		if leaf == nil {
 			return
 		}
-		parent, idx := FindParent(e.Doc, leaf.NodeID())
-		if parent == nil {
-			return
-		}
+		// One step to undo, however many ops it takes.
+		e.beginUndoGroup()
+		defer e.endUndoGroup()
 		a, b := r.Anchor.Offset, r.Focus.Offset
-		if a > b {
-			a, b = b, a
-		}
-		runes := []rune(leaf.Text())
-		if a < 0 {
-			a = 0
-		}
-		if b > len(runes) {
-			b = len(runes)
-		}
-		leftText := string(runes[:a])
-		midText := string(runes[a:b])
-		rightText := string(runes[b:])
-
-		makeRun := func(text string, override map[string]bool) Node {
-			n := &TextRunNode{BaseNode: BaseNode{id: nextNodeID(), leaf: true, text: text}}
-			if leaf.Attrs() != nil {
-				for k, v := range leaf.Attrs() {
-					n.SetAttr(k, v)
-				}
-			}
-			for k, v := range override {
-				n.SetAttr(k, v)
-			}
-			return n
-		}
-
-		removeOp := &OpRemoveNode{
-			NodeID:   leaf.NodeID(),
-			AuthorID: e.Author,
-			Stamp:    nextLamportTS(),
-		}
-		if err := e.applyOp(removeOp); err != nil {
+		mid := e.cutRun(leaf, min(a, b), max(a, b))
+		if mid == nil {
 			return
 		}
-		insertAt := idx
-		if leftText != "" {
-			left := makeRun(leftText, nil)
-			insOp := &OpInsertNode{
-				ParentID: parent.NodeID(),
-				Index:    insertAt,
-				Inserted: left,
-				AuthorID: e.Author,
-				Stamp:    nextLamportTS(),
-			}
-			if err := e.applyOp(insOp); err == nil {
-				insertAt++
-			}
-		}
-		mid := makeRun(midText, map[string]bool{mark: value})
-		insMid := &OpInsertNode{
-			ParentID: parent.NodeID(),
-			Index:    insertAt,
-			Inserted: mid,
-			AuthorID: e.Author,
-			Stamp:    nextLamportTS(),
-		}
-		_ = e.applyOp(insMid)
-		insertAt++
-		if rightText != "" {
-			right := makeRun(rightText, nil)
-			insR := &OpInsertNode{
-				ParentID: parent.NodeID(),
-				Index:    insertAt,
-				Inserted: right,
-				AuthorID: e.Author,
-				Stamp:    nextLamportTS(),
-			}
-			_ = e.applyOp(insR)
-		}
-		e.Selection = Range{
-			Anchor: Position{NodeID: mid.NodeID(), Offset: 0},
-			Focus:  Position{NodeID: mid.NodeID(), Offset: len([]rune(midText))},
-		}
+		e.setLook(mid.NodeID(), map[string]any{mark: value})
+		e.Selection = Range{Anchor: Position{NodeID: mid.NodeID()}, Focus: Position{NodeID: mid.NodeID(), Offset: mid.RuneCount()}}
 		return
 	}
 
@@ -1159,78 +1062,20 @@ func (e *Editor) ApplyMark(r Range, mark string, value bool) {
 				b = n
 			}
 			if b > a {
-				if tr, ok := leaf.(*TextRunNode); ok {
-					if isStart || isEnd {
-						runes := []rune(tr.Text())
-						leftText := string(runes[:a])
-						midText := string(runes[a:b])
-						rightText := string(runes[b:])
-						if midText != "" {
-							parent, idx := FindParent(e.Doc, tr.NodeID())
-							if parent != nil {
-								ensureGroup()
-								removeOp := &OpRemoveNode{
-									NodeID:   tr.NodeID(),
-									AuthorID: e.Author,
-									Stamp:    nextLamportTS(),
-								}
-								if err := e.applyOp(removeOp); err == nil {
-									insertAt := idx
-									if leftText != "" {
-										left := makeTextRun(leftText, tr)
-										ins := &OpInsertNode{
-											ParentID: parent.NodeID(),
-											Index:    insertAt,
-											Inserted: left,
-											AuthorID: e.Author,
-											Stamp:    nextLamportTS(),
-										}
-										if err := e.applyOp(ins); err == nil {
-											insertAt++
-										}
-									}
-									mid := makeTextRun(midText, tr)
-									mid.SetAttr(mark, value)
-									insMid := &OpInsertNode{
-										ParentID: parent.NodeID(),
-										Index:    insertAt,
-										Inserted: mid,
-										AuthorID: e.Author,
-										Stamp:    nextLamportTS(),
-									}
-									if err := e.applyOp(insMid); err == nil {
-										insertAt++
-									}
-									recordMarked(mid.NodeID(), len([]rune(midText)))
-									if rightText != "" {
-										right := makeTextRun(rightText, tr)
-										insR := &OpInsertNode{
-											ParentID: parent.NodeID(),
-											Index:    insertAt,
-											Inserted: right,
-											AuthorID: e.Author,
-											Stamp:    nextLamportTS(),
-										}
-										_ = e.applyOp(insR)
-									}
-								}
-							}
-						}
-					} else {
-						ensureGroup()
-						_ = e.applyOp(&OpSetAttr{
-							NodeID: tr.NodeID(),
-							Key:    mark,
-							Value:  value,
-						})
-						recordMarked(tr.NodeID(), tr.RuneCount())
+				if tr, ok := leaf.(*TextRunNode); ok && !e.inCodeBlock(id) {
+					ensureGroup()
+					if mid := e.cutRun(tr, a, b); mid != nil {
+						e.setLook(mid.NodeID(), map[string]any{mark: value})
+						recordMarked(mid.NodeID(), mid.RuneCount())
 					}
 				} else if emb, ok := leaf.(*EmbedNode); ok && emb.Kind() == "raw" && isRawMark {
 					ensureGroup()
 					_ = e.applyOp(&OpSetAttr{
-						NodeID: emb.NodeID(),
-						Key:    mark,
-						Value:  value,
+						NodeID:   emb.NodeID(),
+						Key:      mark,
+						Value:    value,
+						AuthorID: e.Author,
+						Stamp:    nextLamportTS(),
 					})
 				}
 			}
@@ -1249,16 +1094,6 @@ func (e *Editor) ApplyMark(r Range, mark string, value bool) {
 	} else {
 		e.Selection = Range{Anchor: startPos, Focus: startPos}
 	}
-}
-
-func makeTextRun(text string, src *TextRunNode) Node {
-	n := &TextRunNode{BaseNode: BaseNode{id: nextNodeID(), leaf: true, text: text}}
-	if src.Attrs() != nil {
-		for k, v := range src.Attrs() {
-			n.SetAttr(k, v)
-		}
-	}
-	return n
 }
 
 func markRangeAlreadyHas(doc Node, r Range, mark string, value bool) bool {
@@ -1458,11 +1293,28 @@ func (e *Editor) endUndoGroup() {
 // application order, which is exactly the forward-apply order of the
 // opposite group (so it can be stored and replayed symmetrically). The
 // op last applied is returned for caret snapping.
+//
+// Beside other people the inverses are first put in terms of the document as it
+// stands now. A group that would take out what somebody else has written since is
+// not applied at all: half of it would leave the text twice, or not at all.
 func (e *Editor) applyOpGroup(group undoGroup) (produced undoGroup, lastApplied Op) {
+	l, shared := e.OpLog.(*MergeOpLog)
+	// With no change by others since, the document is what the inverses were written for.
+	beside := shared && !l.allUpToDate(group)
+	if beside && l.losesWork(group) {
+		return nil, nil
+	}
+	var back map[string]bool
+	if beside {
+		back = l.putBack(group)
+	}
 	apply := func(op Op) {
 		inv := op.Inverse(e.Doc)
 		if err := e.OpLog.Apply(op); err != nil {
 			return
+		}
+		if shared {
+			l.noted(inv)
 		}
 		produced = append(produced, inv)
 		lastApplied = op
@@ -1473,29 +1325,52 @@ func (e *Editor) applyOpGroup(group undoGroup) (produced undoGroup, lastApplied 
 	}
 	rerouted := false
 	for i := len(group) - 1; i >= 0; i-- {
+		if inv := e.rerun(group[i]); inv != nil {
+			produced, lastApplied, rerouted = append(produced, inv), group[i], true
+			continue
+		}
+		done := len(produced)
+		whole := e.cutInverse(group[i])
 		ops := e.routed(group[i])
 		rerouted = rerouted || len(ops) != 1 || ops[0] != group[i]
 		for _, op := range ops {
-			apply(op)
+			if !beside {
+				if shared {
+					op = cloneOp(op)
+					op.SetBase(nil) // it is written now
+				}
+				apply(op)
+				continue
+			}
+			for _, now := range l.current(op, back) {
+				apply(now)
+			}
+		}
+		if whole != nil && !shared {
+			produced = append(produced[:done], whole)
 		}
 	}
 	if rerouted && len(had) > 0 {
-		e.beginUndoGroup()
-		e.keepSynced(had)
-		produced = append(produced, e.pendingUndoGroup...)
-		e.pendingUndoGroup = nil
-		e.endUndoGroup()
+		e.keepSynced(had, produced)
 	}
 	return produced, lastApplied
+}
+
+// reportRefused tells the host when nothing came of a step in a shared document.
+func (e *Editor) reportRefused(group, produced undoGroup) {
+	if _, shared := e.OpLog.(*MergeOpLog); shared && len(group) > 0 && len(produced) == 0 {
+		e.undoRefused.Publish(struct{}{})
+	}
 }
 
 // Undo pops the local author's most recent undo group and applies it.
 // The inverses go through OpLog like any other mutation, so collab
 // peers see the undo as regular Ops.
 //
-// Reports whether anything was undone, so the Ctrl+Z binding can decline the
+// Reports whether there was a step, so the Ctrl+Z binding can decline the
 // key on an empty history and let it bubble to the host's own undo (matching
-// requestSave's contract — see the Ctrl+S binding).
+// requestSave's contract — see the Ctrl+S binding). A step that would cost somebody
+// else their work is dropped, and SubscribeUndoRefused says so.
 func (e *Editor) Undo() bool {
 	// AccessRead gates Undo, but SetEditable(false) does not: this is the
 	// only gate Undo has, and it must stay access-only so the setter keeps
@@ -1513,6 +1388,7 @@ func (e *Editor) Undo() bool {
 		e.metaClashes, e.incomingAnchor = nil, nil
 	}
 	redoGroup, last := e.applyOpGroup(group)
+	e.reportRefused(group, redoGroup)
 	e.History.PushRedo(e.Author, redoGroup)
 	e.refreshAfterMutation()
 	e.publishMetaIfChanged(before)
@@ -1522,8 +1398,8 @@ func (e *Editor) Undo() bool {
 	return true
 }
 
-// Redo replays the most recently undone group. Reports whether anything was
-// redone; see Undo.
+// Redo replays the most recently undone group. Reports whether there was one; see
+// Undo.
 func (e *Editor) Redo() bool {
 	// Access-only, like Undo: SetEditable(false) does not gate Redo.
 	if e.accessLocked() {
@@ -1535,6 +1411,7 @@ func (e *Editor) Redo() bool {
 	}
 	before := e.watchMetaFor(group)
 	undoGroup, last := e.applyOpGroup(group)
+	e.reportRefused(group, undoGroup)
 	e.History.PushUndoPreserveRedo(e.Author, undoGroup)
 	e.refreshAfterMutation()
 	e.publishMetaIfChanged(before)
@@ -1583,8 +1460,8 @@ func (e *Editor) snapCaretToOpEffect(op Op) {
 // the prior caret position may reference a stale node ID or an offset
 // past the leaf's new rune count.
 func (e *Editor) clampSelectionToDoc() {
-	e.Selection.Anchor = clampPos(e.Doc, e.Selection.Anchor)
-	e.Selection.Focus = clampPos(e.Doc, e.Selection.Focus)
+	e.Selection.Anchor = clampPos(e.Doc, e.landed(e.Selection.Anchor))
+	e.Selection.Focus = clampPos(e.Doc, e.landed(e.Selection.Focus))
 }
 
 func clampPos(doc Node, p Position) Position {

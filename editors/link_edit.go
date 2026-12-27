@@ -58,14 +58,15 @@ func (e *Editor) LinkSpanAt(p Position) (LinkSpan, bool) {
 // editable, both ends must sit in the same parent, every leaf between them must
 // be a text run or a raw-HTML leaf, and none may carry the code mark. A
 // collapsed range checks its caret leaf; a table, image, checkbox or fence
-// embed, a range across blocks, or a range holding an image all refuse.
+// embed, a range across blocks, or a range holding an image all refuse, and so does
+// the text of a code block, which is one plain run.
 func (e *Editor) CanLink(r Range) bool {
 	if !e.effectiveEditable() {
 		return false
 	}
 	parentA, ia := FindParent(e.Doc, r.Anchor.NodeID)
 	parentF, ib := FindParent(e.Doc, r.Focus.NodeID)
-	if parentA == nil || parentF == nil || parentA.NodeID() != parentF.NodeID() {
+	if parentA == nil || parentF == nil || parentA.NodeID() != parentF.NodeID() || e.inCodeBlock(r.Anchor.NodeID) {
 		return false
 	}
 	children := parentA.Children()
@@ -258,40 +259,19 @@ func (e *Editor) insertLinkAt(p Position, text, target string) bool {
 	}
 	newRun.SetAttr("linkURL", target)
 
-	if tr, ok := leaf.(*TextRunNode); ok {
-		runes := []rune(tr.Text())
-		off := p.Offset
-		if off < 0 {
-			off = 0
-		}
-		if off > len(runes) {
-			off = len(runes)
-		}
-		var leftNode, rightNode *TextRunNode
-		if off > 0 {
-			leftNode = cloneTextRunWithText(leaf, string(runes[:off]))
-		}
-		if off < len(runes) {
-			rightNode = cloneTextRunWithText(leaf, string(runes[off:]))
-		}
+	at := idx
+	if p.Offset > 0 {
+		at++
+	}
+	// Raw leaves are atomic: land before or after the leaf, never inside.
+	if isTextRun(leaf) && p.Offset > 0 && p.Offset < leaf.RuneCount() && !e.splitRun(leaf, p.Offset, nextNodeID()) {
+		return false
+	}
+	if e.applyOp(&OpInsertNode{ParentID: parent.NodeID(), Index: at, Inserted: newRun, AuthorID: e.Author, Stamp: nextLamportTS()}) != nil {
+		return false
+	}
+	if isTextRun(leaf) && leaf.Text() == "" {
 		_ = e.applyOp(&OpRemoveNode{NodeID: leaf.NodeID(), AuthorID: e.Author, Stamp: nextLamportTS()})
-		cur := idx
-		if leftNode != nil {
-			_ = e.applyOp(&OpInsertNode{ParentID: parent.NodeID(), Index: cur, Inserted: leftNode, AuthorID: e.Author, Stamp: nextLamportTS()})
-			cur++
-		}
-		_ = e.applyOp(&OpInsertNode{ParentID: parent.NodeID(), Index: cur, Inserted: newRun, AuthorID: e.Author, Stamp: nextLamportTS()})
-		cur++
-		if rightNode != nil {
-			_ = e.applyOp(&OpInsertNode{ParentID: parent.NodeID(), Index: cur, Inserted: rightNode, AuthorID: e.Author, Stamp: nextLamportTS()})
-		}
-	} else {
-		// Raw leaves are atomic: land before or after the leaf, never inside.
-		insIdx := idx
-		if p.Offset > 0 {
-			insIdx = idx + 1
-		}
-		_ = e.applyOp(&OpInsertNode{ParentID: parent.NodeID(), Index: insIdx, Inserted: newRun, AuthorID: e.Author, Stamp: nextLamportTS()})
 	}
 	end := Position{NodeID: newRun.NodeID(), Offset: len([]rune(newText))}
 	e.Selection = Range{Anchor: end, Focus: end}
@@ -398,17 +378,6 @@ func cloneTextRunWithText(src Node, text string) *TextRunNode {
 	return out
 }
 
-// splitLeafAt replaces a text run with its two pieces at off, keeping every
-// attr on both. Caller guarantees 0 < off < rune count.
-func (e *Editor) splitLeafAt(parent Node, idx int, leaf *TextRunNode, off int) {
-	runes := []rune(leaf.Text())
-	left := cloneTextRunWithText(leaf, string(runes[:off]))
-	right := cloneTextRunWithText(leaf, string(runes[off:]))
-	_ = e.applyOp(&OpRemoveNode{NodeID: leaf.NodeID(), AuthorID: e.Author, Stamp: nextLamportTS()})
-	_ = e.applyOp(&OpInsertNode{ParentID: parent.NodeID(), Index: idx, Inserted: left, AuthorID: e.Author, Stamp: nextLamportTS()})
-	_ = e.applyOp(&OpInsertNode{ParentID: parent.NodeID(), Index: idx + 1, Inserted: right, AuthorID: e.Author, Stamp: nextLamportTS()})
-}
-
 // linkLeaves applies the link to the normalized leaf range [si..ei] whose
 // plain text is oldText. Splitting at the ends keeps every attr; equal text
 // just retags the leaves in place, changed text replaces them with one run
@@ -420,7 +389,7 @@ func (e *Editor) linkLeaves(parent Node, si, so, ei, eo int, oldText, newText, t
 	}
 	// Split the start boundary, tracking the end leaf across the insertion.
 	if tr, ok := children[si].(*TextRunNode); ok && so > 0 && so < len([]rune(tr.Text())) {
-		e.splitLeafAt(parent, si, tr, so)
+		e.splitRun(tr, so, nextNodeID())
 		if ei == si {
 			ei = si + 1
 			eo -= so
@@ -434,7 +403,7 @@ func (e *Editor) linkLeaves(parent Node, si, so, ei, eo int, oldText, newText, t
 	// Split the end boundary so the working range ends at the left piece.
 	if ei >= si && ei < len(children) {
 		if tr, ok := children[ei].(*TextRunNode); ok && eo > 0 && eo < len([]rune(tr.Text())) {
-			e.splitLeafAt(parent, ei, tr, eo)
+			e.splitRun(tr, eo, nextNodeID())
 			children = parent.Children()
 		}
 	}

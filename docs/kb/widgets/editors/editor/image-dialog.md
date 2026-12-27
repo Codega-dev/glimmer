@@ -58,6 +58,13 @@ here from what it already knows.
 No host means no location field and no renaming; the dialog still edits alt
 text and width.
 
+A host that stores only some formats adds `ImageFormats() []string` (the
+optional `ImageFormatHost`), such as `[]string{"png", "jpg"}`. The pickers behind
+Insert Image and Replace then offer those files and nothing else, and a pasted or
+dropped image of another format never reaches `OnInsertImage`. `jpg` and
+`jpeg` each stand for both. A host without the method, or one that names none, takes every format
+the editor knows, and its pickers keep the "All Files" choice.
+
 ## The address-changed event
 
 Applying a new address publishes `ImageAddressChangedEvent{NodeID, Old, New}`

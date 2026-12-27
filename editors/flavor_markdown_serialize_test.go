@@ -1,6 +1,7 @@
 package editors
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -463,4 +464,32 @@ func TestGM_LinkAcrossBreakInDeepHeadingIsOneLink(t *testing.T) {
 		t.Errorf("deep heading link across break: got %q, want %q", got, want)
 	}
 	assertStable(t, want)
+}
+
+// A run without text between two others changes nothing of what is written, and
+// neither does code that is in two runs. The other marks of the line are kept.
+func TestSerialize_RunsThatAMergeLeaves(t *testing.T) {
+	for _, src := range []string{"a\\-\\`**ab**-b", "a **b** c", "**a***b*", "a`bc`d", "a\\*b", "x[a](b.md)**c**", "a **b** `cd` e", "**a `bc`** d"} {
+		doc := MarkdownFlavor{}.Parse(src)
+		want := MarkdownFlavor{}.Serialize(doc)
+		para := doc.Children()[0]
+		for i := len(para.Children()); i >= 0; i-- {
+			for _, mark := range []string{"", "code", "bold"} {
+				run := NewTextRunNode("")
+				if mark != "" {
+					run.SetAttr(mark, true)
+				}
+				para.InsertChildAt(i, run)
+			}
+		}
+		for i, n := range slices.Clone(para.Children()) {
+			if text := n.Text(); isCodeRun(n) && len(text) == 2 {
+				para.InsertChildAt(i+1, cloneTextRunWithText(n, text[1:]))
+				n.SetText(text[:1])
+			}
+		}
+		if got := (MarkdownFlavor{}).Serialize(doc); got != want {
+			t.Errorf("%q in more runs is written %q, want %q", src, got, want)
+		}
+	}
 }

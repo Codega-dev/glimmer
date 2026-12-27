@@ -68,6 +68,24 @@ func (h *EditorHistory) Push(author string, inverse Op) {
 	h.breakNext[author] = false
 }
 
+// refreshTop puts the author's latest entry, when it is one typing run, in terms
+// of the document as it stands, so that what is typed next can still join it after
+// a peer has moved the text.
+func (h *EditorHistory) refreshTop(author string, l *MergeOpLog) {
+	stack := h.undos[author]
+	if len(stack) == 0 || len(stack[len(stack)-1]) != 1 {
+		return
+	}
+	run, ok := stack[len(stack)-1][0].(*OpDeleteRange)
+	if !ok || run.Base() == nil || l.upToDate(run) {
+		return
+	}
+	if now := l.current(run, nil); len(now) == 1 {
+		now[0].SetBase(l.snapshotVV())
+		stack[len(stack)-1] = undoGroup{now[0]}
+	}
+}
+
 // PushBreak records a single inverse Op as its own entry WITHOUT
 // coalescing, and arms the break flag so the NEXT Push also starts fresh
 // — keeping a typed whitespace / punctuation boundary a real boundary.
@@ -126,6 +144,7 @@ func coalesceTypingRun(prev, next Op) Op {
 	merged := *a
 	merged.Range.Focus.Offset = b.Range.Focus.Offset
 	merged.Stamp = b.Stamp
+	merged.BaseVec = b.BaseVec
 	return &merged
 }
 

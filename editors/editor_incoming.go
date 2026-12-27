@@ -3,6 +3,7 @@ package editors
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -63,7 +64,9 @@ type clashMark struct {
 // form Source() writes. The merge is Merge3's, applied as ops: front matter
 // through one OpSetMetaBlock, and each changed top-level block removed and
 // replaced, so untouched blocks keep their nodes, caret and suggestions, and
-// a replaced block's suggestions are put back on its new text. The
+// a replaced block's suggestions are put back on its new text. A block in which
+// only text changes is not replaced but edited, so what a co-editor writes in it
+// at the same time stays. The
 // whole call is one undo step. The caret stays where it was, or moves to the
 // block that replaced its own. The saved baseline does not move and the
 // editor stays dirty.
@@ -94,7 +97,8 @@ func (e *Editor) ApplyIncoming(base, theirs, by string) (IncomingResult, error) 
 	if nt == mine || nt == nb {
 		return IncomingResult{}, nil
 	}
-	p := merge3Parts(nb, mine, nt, fm)
+	// Empty paragraphs that are not saved yet would pair the lines up wrongly.
+	p := merge3Parts(nb, norm(mine), nt, fm)
 
 	text, plans, err := incomingText(p)
 	if err != nil {
@@ -122,7 +126,12 @@ func (e *Editor) ApplyIncoming(base, theirs, by string) (IncomingResult, error) 
 		return IncomingResult{}, err
 	}
 
-	cur := e.Doc.Children()
+	// An empty paragraph is not in the text, and somebody may be about to write in it: it
+	// stays, and what is left out of these pays no heed to it.
+	cur := slices.DeleteFunc(slices.Clone(e.Doc.Children()), isEmptyLine)
+	if len(cur) == 0 {
+		cur = e.Doc.Children()
+	}
 	next := parsed.Children()
 	marked := map[int]bool{}
 	for _, m := range marks {
@@ -130,7 +139,9 @@ func (e *Editor) ApplyIncoming(base, theirs, by string) (IncomingResult, error) 
 	}
 	oldSigs := make([]string, len(cur))
 	for i, b := range cur {
-		oldSigs[i] = e.blockSig(b)
+		// As it will read once saved: a tight list item of two paragraphs, say, is one
+		// in the text, which is no reason to replace the list.
+		oldSigs[i] = norm(e.blockSig(b))
 	}
 	newSigs := make([]string, len(next))
 	for i, b := range next {
@@ -155,9 +166,10 @@ func (e *Editor) ApplyIncoming(base, theirs, by string) (IncomingResult, error) 
 		return res, nil
 	}
 
-	anchor := e.caretSpot(e.Selection.Anchor)
-	focus := e.caretSpot(e.Selection.Focus)
+	anchor := caretSpot(cur, e.Selection.Anchor)
+	focus := caretSpot(cur, e.Selection.Focus)
 
+	edits, woven := weaveBlocks(cur, next, edits, marked)
 	replaced := map[string]bool{}
 	for _, ed := range edits {
 		for _, b := range cur[ed.start:ed.end] {
@@ -174,10 +186,23 @@ func (e *Editor) ApplyIncoming(base, theirs, by string) (IncomingResult, error) 
 			e.setMetaBlock(wantMeta, false)
 		}
 	}
-	rootID := e.Doc.NodeID()
 	placed := map[int]string{}
+	for _, i := range slices.Sorted(maps.Keys(woven)) {
+		placed[woven[i].to] = cur[i].NodeID()
+		for _, t := range woven[i].edits {
+			e.weaveIn(t)
+		}
+	}
+	rootID := e.Doc.NodeID()
 	for k := len(edits) - 1; k >= 0; k-- {
 		ed := edits[k]
+		at := 0
+		if ed.start < ed.end {
+			_, at = FindParent(e.Doc, cur[ed.start].NodeID())
+		} else if ed.start > 0 {
+			_, at = FindParent(e.Doc, cur[ed.start-1].NodeID())
+			at++
+		}
 		for i := ed.end - 1; i >= ed.start; i-- {
 			_ = e.applyOp(&OpRemoveNode{NodeID: cur[i].NodeID(), AuthorID: e.Author, Stamp: nextLamportTS()})
 		}
@@ -187,7 +212,7 @@ func (e *Editor) ApplyIncoming(base, theirs, by string) (IncomingResult, error) 
 			fresh := next[i].CloneFresh()
 			placed[i] = fresh.NodeID()
 			_ = e.applyOp(&OpInsertNode{
-				ParentID: rootID, Index: ed.start + i - ed.bStart, Inserted: fresh,
+				ParentID: rootID, Index: at + i - ed.bStart, Inserted: fresh,
 				AuthorID: e.Author, Stamp: nextLamportTS(),
 			})
 		}
@@ -207,7 +232,12 @@ func (e *Editor) ApplyIncoming(base, theirs, by string) (IncomingResult, error) 
 	var added map[string]bool
 	res.Unplaced, added = e.restoreSuggestions(displaced)
 	e.heldReview.Suggestions = append(slices.Clip(e.heldReview.Suggestions), res.Unplaced...)
+	did := len(e.pendingUndoGroup) > 0
 	e.endUndoGroup()
+	if !did { // the clash was over a line with nothing in it on either side
+		e.holdMetaClashes(p.metaClashes)
+		return res, nil
+	}
 	if st := e.History.undos[e.Author]; len(st) > 0 && len(st[len(st)-1]) > 0 {
 		e.incomingAnchor = st[len(st)-1][0]
 	}
@@ -217,14 +247,17 @@ func (e *Editor) ApplyIncoming(base, theirs, by string) (IncomingResult, error) 
 
 	var blocks []Node
 	for _, b := range e.Doc.Children() {
-		if !added[b.NodeID()] {
+		if !added[b.NodeID()] && !isEmptyLine(b) {
 			blocks = append(blocks, b)
 		}
 	}
-	e.Selection = Range{
-		Anchor: e.landCaret(e.Selection.Anchor, anchor, edits, blocks),
-		Focus:  e.landCaret(e.Selection.Focus, focus, edits, blocks),
+	land := func(p Position, s spot) Position {
+		if w := woven[s.block]; s.ok && w != nil {
+			return e.flatPos(cur[s.block], w.where(s.off), true)
+		}
+		return e.landCaret(p, s, edits, blocks)
 	}
+	e.Selection = Range{Anchor: land(e.Selection.Anchor, anchor), Focus: land(e.Selection.Focus, focus)}
 	return res, nil
 }
 
@@ -380,8 +413,8 @@ type spot struct {
 	ok    bool
 }
 
-func (e *Editor) caretSpot(p Position) spot {
-	for i, blk := range e.Doc.Children() {
+func caretSpot(blocks []Node, p Position) spot {
+	for i, blk := range blocks {
 		if FindNode(blk, p.NodeID) == nil {
 			continue
 		}
@@ -394,6 +427,12 @@ func (e *Editor) caretSpot(p Position) spot {
 		}
 	}
 	return spot{}
+}
+
+// isEmptyLine reports whether b is a paragraph with nothing in it.
+func isEmptyLine(b Node) bool {
+	_, ok := b.(*ParagraphNode)
+	return ok && !slices.ContainsFunc(b.Children(), func(k Node) bool { return !isTextRun(k) || k.Text() != "" })
 }
 
 // landCaret returns where the caret goes after the merge: unchanged when its

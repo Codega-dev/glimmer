@@ -1,6 +1,8 @@
 package editors
 
 import (
+	"slices"
+	"strings"
 	"testing"
 )
 
@@ -268,8 +270,7 @@ func TestMerge_ConcurrentInsertVsReplace(t *testing.T) {
 	}
 }
 
-func TestMerge_TombCarriesStamp(t *testing.T) { // Captured tombstones carry the removing op's (hlc, author): the data
-	// the retention policy (epoch compaction) reasons over.
+func TestMerge_TombCarriesStamp(t *testing.T) { // Captured tombstones carry the removing op's (hlc, author).
 	docA, _, logA, _ := mergePair("hello")
 	leaf := mergeLeafID(docA)
 	logA.Receive(&OpRemoveNode{NodeID: leaf, AuthorID: "uB", Stamp: 7})
@@ -286,92 +287,96 @@ func TestMerge_TombCarriesStamp(t *testing.T) { // Captured tombstones carry the
 	}
 }
 
-func TestMerge_EpochRefusal(t *testing.T) {
-	// Receive and Converge drop foreign-epoch ops: their coordinates
-	// belong to a compacted past and must neither apply nor buffer.
+// Node ids mean something in one document only, so an op for another is not folded.
+// It is kept a while: the editor may be about to take that document over.
+func TestMerge_OpForAnotherDocument(t *testing.T) {
 	docA, _, logA, _ := mergePair("hello")
 	leaf := mergeLeafID(docA)
 	foreign := &OpInsertText{NodeID: leaf, Offset: 0, Text: "X", AuthorID: "uB", Stamp: 5}
-	foreign.SetEpoch(3)
+	foreign.SetOrigin(logA.Origin() + 1)
 	logA.Receive(foreign)
-	if got := (MarkdownFlavor{}).Serialize(docA); got != "hello" {
-		t.Fatalf("foreign-epoch op applied: %q", got)
+	if left := logA.Converge([]Op{foreign}); len(left) != 0 {
+		t.Fatalf("Converge says that %d wait", len(left))
 	}
-	if logA.Pending() != 0 {
-		t.Fatalf("foreign-epoch op buffered: pending=%d", logA.Pending())
-	}
-	if len(logA.History()) != 0 {
-		t.Fatalf("foreign-epoch op recorded: history=%d", len(logA.History()))
-	}
-	// Converge drops them too (neither applied nor leftover).
-	docC := MarkdownFlavor{}.Parse("hello")
-	logC := NewMergeOpLog(docC)
-	if left := logC.Converge([]Op{foreign}); len(left) != 0 {
-		t.Fatalf("Converge kept foreign-epoch op: %d leftovers", len(left))
-	}
-	if got := (MarkdownFlavor{}).Serialize(docC); got != "hello" {
-		t.Fatalf("Converge applied foreign-epoch op: %q", got)
+	if got := (MarkdownFlavor{}).Serialize(docA); got != "hello" || logA.Pending() != 0 || len(logA.History()) != 0 {
+		t.Fatalf("the op was folded: %q, pending %d, history %d", got, logA.Pending(), len(logA.History()))
 	}
 }
 
-func TestMerge_BeginNewEpoch(t *testing.T) {
-	// A save bumps the epoch and clears the causality domain: history,
-	// tombs, remap tables, and pending all reset; new local ops stamp
-	// the new epoch; old-epoch ops refuse.
+// People who open the same text have the same origin without asking, and typing does
+// not change it.
+func TestMerge_Origin(t *testing.T) {
+	docA, _, logA, logB := mergePair("hello")
+	was := logA.Origin()
+	if err := logA.Apply(&OpInsertText{NodeID: mergeLeafID(docA), Text: "X", AuthorID: "uA"}); err != nil {
+		t.Fatal(err)
+	}
+	if other := NewMergeOpLog(MarkdownFlavor{}.Parse("hallo")); logA.Origin() != was || logB.Origin() != was || other.Origin() == was {
+		t.Errorf("origins: %x before, %x after, %x at the peer, %x of another text", was, logA.Origin(), logB.Origin(), other.Origin())
+	}
+}
+
+// A save counts, and nothing else: what is on its way, and what waits, still fits.
+func TestMerge_SaveKeepsTheLog(t *testing.T) {
 	docA, _, logA, _ := mergePair("hello")
 	leaf := mergeLeafID(docA)
 	if err := logA.Apply(&OpInsertText{NodeID: leaf, Offset: 5, Text: "!", AuthorID: "uA", Stamp: 10}); err != nil {
 		t.Fatalf("insert: %v", err)
 	}
-	rm := &OpRemoveNode{NodeID: "ghost", AuthorID: "uA", Stamp: 11}
-	logA.Receive(rm) // pending: unknown ID buffers
-	if logA.Pending() != 1 {
-		t.Fatalf("pending = %d, want 1", logA.Pending())
-	}
-	ep := logA.BeginNewEpoch()
-	if ep != 1 {
+	logA.Receive(&OpRemoveNode{NodeID: "ghost", AuthorID: "uA", Stamp: 11}) // waits
+	if ep := logA.BeginNewEpoch(); ep != 1 || logA.Epoch() != 1 {
 		t.Fatalf("epoch = %d, want 1", ep)
 	}
-	if len(logA.History()) != 0 || len(logA.Tombstones()) != 0 || logA.Pending() != 0 {
-		t.Fatalf("epoch state not cleared: history=%d tombs=%d pending=%d",
-			len(logA.History()), len(logA.Tombstones()), logA.Pending())
+	if len(logA.History()) != 1 || logA.Pending() != 1 {
+		t.Fatalf("after a save: history %d, pending %d", len(logA.History()), logA.Pending())
 	}
-	// New local op stamps the new epoch.
-	ins := &OpInsertText{NodeID: leaf, Offset: 0, Text: "?", AuthorID: "uA", Stamp: 12}
-	if err := logA.Apply(ins); err != nil {
-		t.Fatalf("post-epoch insert: %v", err)
-	}
-	if ins.Epoch() != 1 {
-		t.Fatalf("op epoch = %d, want 1", ins.Epoch())
-	}
-	// Old-epoch op refuses against the new epoch.
-	stale := &OpInsertText{NodeID: leaf, Offset: 0, Text: "X", AuthorID: "uB", Stamp: 13}
-	stale.SetEpoch(0)
-	logA.Receive(stale)
+	// Written before its sender heard of the save.
+	logA.Receive(&OpInsertText{NodeID: leaf, Offset: 0, Text: "?", AuthorID: "uB", Stamp: 9})
 	if got := (MarkdownFlavor{}).Serialize(docA); got != "?hello!" {
-		t.Fatalf("stale op applied after epoch bump: %q", got)
+		t.Fatalf("got %q", got)
 	}
 }
 
 func TestMerge_AdoptEpoch(t *testing.T) {
-	// Adopting a peer's newer epoch clears state like a local bump;
-	// stale and current epochs are no-ops (duplicate announcements
-	// converge silently).
 	_, _, logA, _ := mergePair("hello")
-	if logA.AdoptEpoch(0) {
-		t.Fatalf("adopted current epoch")
+	for _, c := range []struct {
+		to    uint64
+		news  bool
+		after uint64
+	}{{0, false, 0}, {4, true, 4}, {4, false, 4}, {2, false, 4}} {
+		if news := logA.AdoptEpoch(c.to); news != c.news || logA.Epoch() != c.after {
+			t.Errorf("AdoptEpoch(%d) = %t, epoch %d; want %t, %d", c.to, news, logA.Epoch(), c.news, c.after)
+		}
 	}
-	if !logA.AdoptEpoch(4) {
-		t.Fatalf("did not adopt newer epoch")
+}
+
+// An op whose sender had seen one that is not here waits for it, so a version vector
+// says all that a log has, and Missing answers it.
+func TestMerge_GapsWait(t *testing.T) {
+	docA, docB, logA, logB := mergePair("hello")
+	leaf := mergeLeafID(docA)
+	var sent []Op
+	logA.OnRemote(func(op Op) { sent = append(sent, op) })
+	for _, w := range []string{"a", "b", "c"} {
+		if err := logA.Apply(&OpInsertText{NodeID: leaf, Text: w, AuthorID: "uA"}); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if logA.Epoch() != 4 {
-		t.Fatalf("epoch = %d, want 4", logA.Epoch())
+	logB.Receive(cloneOp(sent[0]))
+	logB.Receive(cloneOp(sent[2]))
+	if got := (MarkdownFlavor{}).Serialize(docB); got != "ahello" || logB.Pending() != 1 || logB.Covers(logA.VersionVector()) {
+		t.Fatalf("with a gap: %q, pending %d, covers %t", got, logB.Pending(), logB.Covers(logA.VersionVector()))
 	}
-	if logA.AdoptEpoch(2) {
-		t.Fatalf("adopted stale epoch")
+	missing := logA.Missing(logB.VersionVector())
+	if len(missing) != 2 {
+		t.Fatalf("%d ops are missing, want 2", len(missing))
 	}
-	if logA.Epoch() != 4 {
-		t.Fatalf("epoch moved on stale adopt: %d", logA.Epoch())
+	for i, op := range missing {
+		missing[i] = cloneOp(op)
+	}
+	logB.Converge(missing)
+	if got := (MarkdownFlavor{}).Serialize(docB); got != "cbahello" || logB.Pending() != 0 || !logB.Covers(logA.VersionVector()) {
+		t.Fatalf("the gap filled: %q, pending %d", got, logB.Pending())
 	}
 }
 
@@ -402,5 +407,87 @@ func TestMerge_RemoteDrainAppliesOnUpdate(t *testing.T) {
 	}
 	if len(changed) != 1 || changed[0] != "hello!" {
 		t.Fatalf("changed published %d times: %q", len(changed), changed)
+	}
+}
+
+// foldAll has two logs over src take ops, one of them in order and the other the last
+// first, and returns what both have then.
+func foldAll(t *testing.T, src string, ops func(leaf string) []Op) string {
+	t.Helper()
+	docA, docB, logA, logB := mergePair(src)
+	list := ops(mergeLeafID(docA))
+	for _, op := range list {
+		logA.Receive(op)
+	}
+	for _, op := range slices.Backward(list) {
+		logB.Receive(op)
+	}
+	a, b := (MarkdownFlavor{}).Serialize(docA), (MarkdownFlavor{}).Serialize(docB)
+	if a != b {
+		t.Fatalf("diverged: %q and %q", a, b)
+	}
+	return a
+}
+
+// Bold, undone, done again and undone again, of a run that somebody else has made bold
+// too and types in: it stays a run of its own for them, and nothing typed there is lost.
+func TestMerge_TypingInARunMarkedAndUnmarked(t *testing.T) {
+	saw := func(b, a uint64) map[string]uint64 { return map[string]uint64{"b": b, "a": a} }
+	got := foldAll(t, "one", func(leaf string) []Op {
+		bold := func(v any, at uint64) Op {
+			return &OpSetAttr{NodeID: leaf, Key: "bold", Value: v, AuthorID: "b", Stamp: at, BaseVec: saw(at-1, 0)}
+		}
+		cut := func(at uint64) Op {
+			return &OpSplitRun{LeafID: leaf, Offset: 1, NewLeafID: "tail", AuthorID: "b", Stamp: at, BaseVec: saw(at-1, 0)}
+		}
+		join := func(at uint64) Op {
+			return &OpJoinRuns{LeftID: leaf, RightID: "tail", AuthorID: "b", Stamp: at, BaseVec: saw(at-1, 0)}
+		}
+		return []Op{
+			cut(1), bold(true, 2),
+			&OpSetAttr{NodeID: leaf, Key: "bold", Value: true, AuthorID: "a", Stamp: 2},
+			bold(nil, 3), join(4), cut(5), bold(true, 6), bold(nil, 7), join(8),
+			&OpInsertText{NodeID: "tail", Offset: 1, Text: "X", AuthorID: "a", Stamp: 9, BaseVec: saw(2, 2)},
+		}
+	})
+	if got = strings.ReplaceAll(got, "*", ""); got != "onXe" {
+		t.Fatalf("%q, want onXe", got)
+	}
+}
+
+// Somebody removes a paragraph while somebody else joins the next one to it: that one
+// was not meant.
+func TestMerge_RemoveSparesWhatOthersJoinedToIt(t *testing.T) {
+	for _, first := range []uint64{1, 9} { // before the join, and after it
+		got := foldAll(t, "one\n\ntwo\n\nthree *four*", func(string) []Op {
+			ids := (MarkdownFlavor{}).Parse("one\n\ntwo\n\nthree *four*").Children()
+			two, three := ids[1].NodeID(), ids[2].NodeID()
+			return []Op{
+				&OpRemoveNode{NodeID: two, AuthorID: "a", Stamp: first},
+				&OpJoinNodes{LeftBlockID: two, RightBlockID: three, AuthorID: "b", Stamp: 5},
+			}
+		})
+		if want := "one\n\nthree *four*"; got != want {
+			t.Errorf("removed at %d: %q, want %q", first, got, want)
+		}
+	}
+}
+
+// Two breaks at one place put an empty paragraph between. Taking that out leaves what is
+// behind it alone, also when the run the breaks were made in has been joined to the one
+// before it by somebody else.
+func TestMerge_EmptyParagraphBetweenTwoBreaks(t *testing.T) {
+	got := foldAll(t, "xab **c**", func(leaf string) []Op {
+		saw := func(b uint64) map[string]uint64 { return map[string]uint64{"a": 1, "b": b} }
+		return []Op{
+			&OpSplitRun{LeafID: leaf, Offset: 1, NewLeafID: "ab", AuthorID: "a", Stamp: 1},
+			&OpJoinRuns{LeftID: leaf, RightID: "ab", AuthorID: "a", Stamp: 2, BaseVec: map[string]uint64{"a": 1}},
+			&OpSplitNode{LeafID: "ab", Offset: 0, NewBlockID: "last", NewLeafID: "lastrun", AuthorID: "b", Stamp: 5, BaseVec: saw(0)},
+			&OpSplitNode{LeafID: "ab", Offset: 0, NewBlockID: "empty", NewLeafID: "emptyrun", AuthorID: "b", Stamp: 6, BaseVec: saw(5)},
+			&OpRemoveNode{NodeID: "empty", AuthorID: "c", Stamp: 9, BaseVec: map[string]uint64{"a": 2, "b": 6}},
+		}
+	})
+	if want := "x\n\nab **c**"; got != want {
+		t.Fatalf("%q, want %q", got, want)
 	}
 }

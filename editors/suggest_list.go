@@ -1,6 +1,7 @@
 package editors
 
 import (
+	"maps"
 	"slices"
 	"strings"
 )
@@ -216,8 +217,9 @@ func (e *Editor) settleSuggestion(ids []string, accept bool) bool {
 			if marks := suggestMarks(n); len(marks) > 1 {
 				rest = slices.DeleteFunc(marks, func(m suggestMark) bool { return m.isOneOf(l.ids) })
 			}
-			for k, v := range markAttrs(rest) {
-				if n.Attr(k) != nil || v != nil {
+			attrs := markAttrs(rest)
+			for _, k := range slices.Sorted(maps.Keys(attrs)) {
+				if v := attrs[k]; n.Attr(k) != nil || v != nil {
 					_ = e.applyOp(&OpSetAttr{NodeID: l.id, Key: k, Value: v, AuthorID: e.Author, Stamp: nextLamportTS()})
 				}
 			}

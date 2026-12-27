@@ -171,7 +171,7 @@ while the mode is on.
 `SyncReview` brings an open editor in line with a whole review: marks the review
 does not have go, as if declined, marks it has come in, and the threads become the
 review's. It is not an edit: `Source()`, the saved baseline, the caret and the undo
-steps stay, and no op is made. Undoing a step made before leaves the marks alone.
+steps stay. Undoing a step made before leaves the marks alone.
 A place is looked for in the text as it stands and, when typing has changed the
 words around it, by way of the saved text.
 
@@ -222,10 +222,16 @@ go on as if it had the other's text: taking a save of theirs for the saved basel
 
 ## Shared editing
 
-`LoadReview` is not an edit and sends peers nothing. Every peer loads the same text
-and the same review before going live, and gets the same tree, ids included.
+`LoadReview` before anything was edited sends peers nothing. Every peer loads the
+same text and the same review before going live, and gets the same tree, ids included.
+
+In a shared document (`MergeOpLog`) `SyncReview` writes what it changes as ops, by an
+author of its own (the person's id with `~review` behind it) and outside their undo
+history. A host still calls it on every peer, for the threads. Who comes later finds
+the marks there, and when several do it at once from the same text it counts once.
+Text that somebody types in a suggestion while a review words it anew stays.
 
 A peer who opens the document while others are writing cannot follow their ops:
-runs a suggestion has cut have ids no file gives. It takes the tree of one of them
-instead (`DocSnapshot`, `AdoptSnapshot`), provided both started from the same saved
-text (`SavedSource`).
+runs a suggestion has cut have ids no file gives. It takes the document of one of them
+with its ops instead (`DocSnapshot`, `AdoptSnapshot`), provided both started from the
+same saved text (`SavedSource`).

@@ -12,8 +12,8 @@ func (o *stubOp) Author() string            { return "" }
 func (o *stubOp) LTS() uint64               { return 0 }
 func (o *stubOp) Base() map[string]uint64   { return nil }
 func (o *stubOp) SetBase(map[string]uint64) {}
-func (o *stubOp) Epoch() uint64             { return 0 }
-func (o *stubOp) SetEpoch(uint64)           {}
+func (o *stubOp) Origin() uint64            { return 0 }
+func (o *stubOp) SetOrigin(uint64)          {}
 func (o *stubOp) Apply(_ Node) error        { return nil }
 func (o *stubOp) Inverse(_ Node) Op         { return o }
 

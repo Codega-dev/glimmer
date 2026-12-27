@@ -249,7 +249,9 @@ func TestMergeMeta_EpochAndRetire(t *testing.T) {
 	// The root is never retired, so a meta op is never absorbed by a tombstone.
 	doc := fmFlavor().Parse(mergeMetaSrc)
 	log := NewMergeOpLog(doc)
-	if log.absorbed(&OpSetMeta{NodeID: doc.NodeID(), Key: "k", Raw: "k: 1\n"}) || log.absorbed(&OpSetMetaBlock{NodeID: doc.NodeID()}) {
-		t.Fatal("meta ops must not read as absorbed")
+	log.Receive(&OpRemoveNode{NodeID: doc.NodeID(), AuthorID: "a", Stamp: 1})
+	log.Receive(&OpSetMeta{NodeID: doc.NodeID(), Key: "k", Raw: "k: 1\n", Index: -1, AuthorID: "a", Stamp: 2})
+	if m := MetaOf(doc); m.find("k") < 0 {
+		t.Fatal("a meta op must not read as absorbed")
 	}
 }

@@ -1111,8 +1111,8 @@ func serializeInline(block Node, b *strings.Builder, mode inlineMode) {
 // Offsets are processed last to first so earlier offsets stay valid while
 // the string is edited.
 func serializeInlineAt(block Node, b *strings.Builder, mode inlineMode, escapeFirst bool) {
+	children := sourceLeaves(writtenRuns(block.Children()))
 	hasLink := false
-	children := sourceLeaves(block.Children())
 	for _, ch := range children {
 		if url, _ := ch.Attr("linkURL").(string); url != "" {
 			hasLink = true
@@ -1173,6 +1173,25 @@ func serializeInlineAt(block Node, b *strings.Builder, mode inlineMode, escapeFi
 		b.Reset()
 		b.WriteString(s)
 	}
+}
+
+// writtenRuns is children without the runs that hold no text, and with code that is in
+// several runs in one. A merge and an undo leave such, for somebody who may be typing
+// there. Between two others an empty run would hide from each what it stands beside,
+// and two code spans cannot be written side by side.
+func writtenRuns(children []Node) []Node {
+	out := make([]Node, 0, len(children))
+	for _, n := range children {
+		if isTextRun(n) && n.Text() == "" {
+			continue
+		}
+		if k := len(out) - 1; k >= 0 && isCodeRun(n) && isCodeRun(out[k]) && lookOf(n) == lookOf(out[k]) {
+			out[k] = cloneTextRunWithText(out[k], out[k].Text()+n.Text())
+			continue
+		}
+		out = append(out, n)
+	}
+	return out
 }
 
 // insertLineStartEscape puts a backslash at at so the block marker there is
@@ -1862,8 +1881,8 @@ closed:
 	return false
 }
 
-// countBacktickRuns tallies the backtick delimiter runs the block's inline
-// content will emit: literal runs in text leaves plus two delimiters for each
+// countBacktickRuns tallies the backtick delimiter runs that a block's children
+// will emit: literal runs in text leaves plus two delimiters for each
 // code-span leaf. A literal run is escaped only when another run of the same
 // length exists to pair with it (or with a generated code span).
 func countBacktickRuns(children []Node) map[int]int {

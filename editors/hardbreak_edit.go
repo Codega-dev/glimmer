@@ -118,27 +118,11 @@ func (e *Editor) splitRunAtHardBreak(leaf Node, offset int) {
 	if parent == nil {
 		return
 	}
-	runes := []rune(leaf.Text())
-	k := offset
-	if k < 0 {
-		k = 0
-	}
-	if k > len(runes) {
-		k = len(runes)
-	}
+	k := min(max(offset, 0), leaf.RuneCount())
 	marks := e.takeStoredMarks(Position{NodeID: leaf.NodeID(), Offset: k})
-	tailText := string(runes[k:])
-	if k < len(runes) {
-		if err := e.applyOp(&OpDeleteRange{
-			Range: Range{
-				Anchor: Position{NodeID: leaf.NodeID(), Offset: k},
-				Focus:  Position{NodeID: leaf.NodeID(), Offset: len(runes)},
-			},
-			AuthorID: e.Author,
-			Stamp:    nextLamportTS(),
-		}); err != nil {
-			return
-		}
+	tailID := nextNodeID()
+	if !e.splitRun(leaf, k, tailID) {
+		return
 	}
 	if err := e.applyOp(&OpInsertNode{
 		ParentID: parent.NodeID(),
@@ -149,27 +133,14 @@ func (e *Editor) splitRunAtHardBreak(leaf Node, offset int) {
 	}); err != nil {
 		return
 	}
-	tail := NewTextRunNode(tailText)
-	if attrs := leaf.Attrs(); attrs != nil {
-		for key, value := range attrs {
-			tail.SetAttr(key, value)
-		}
-	}
+	look := map[string]any{}
 	for key, value := range marks {
-		tail.SetAttr(key, value)
+		look[key] = value
 	}
-	if err := e.applyOp(&OpInsertNode{
-		ParentID: parent.NodeID(),
-		Index:    idx + 2,
-		Inserted: tail,
-		AuthorID: e.Author,
-		Stamp:    nextLamportTS(),
-	}); err != nil {
-		return
-	}
+	e.setLook(tailID, look)
 	e.Selection = Range{
-		Anchor: Position{NodeID: tail.NodeID(), Offset: 0},
-		Focus:  Position{NodeID: tail.NodeID(), Offset: 0},
+		Anchor: Position{NodeID: tailID, Offset: 0},
+		Focus:  Position{NodeID: tailID, Offset: 0},
 	}
 }
 

@@ -281,8 +281,11 @@ holds three texts: the version it loaded (base), the editor's unsaved text
   with `Front` set); a block that is not valid YAML is compared as one unit.
   Text is kept byte for byte (CRLF, a last line without a newline).
 - `Editor.ApplyIncoming(base, theirs, by)` applies that merge to the live
-  editor as one undo step. Only the changed top-level blocks are replaced, so
-  the rest keep their nodes, caret and suggestions; the suggestions of a
+  editor as one undo step. What did not change keeps its nodes, caret and
+  suggestions. A changed block that still has most of its text is edited in place,
+  word by word, so what a co-editor types in it at the same time stays; any other is
+  replaced. Empty paragraphs, which are not in the text, stay for whoever is about to
+  write in them. The suggestions of a
   replaced block are put back on its new text, and any that no longer fit are in
   `IncomingResult.Unplaced` and the next `SavePoint`. Each body clash becomes a
   suggested deletion of mine and a suggested insertion of theirs, credited to

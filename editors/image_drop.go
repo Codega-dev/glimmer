@@ -28,7 +28,7 @@ func (e *Editor) DropFiles(ev *core.FileDropEvent) {
 		if f.Err != nil || len(f.Data) == 0 {
 			continue
 		}
-		if !isImageFileExt(strings.TrimPrefix(filepath.Ext(f.Name), ".")) {
+		if !e.takesImage(strings.TrimPrefix(filepath.Ext(f.Name), ".")) {
 			continue
 		}
 		hasImage = true
@@ -62,7 +62,7 @@ func (e *Editor) DropFiles(ev *core.FileDropEvent) {
 			continue
 		}
 		ext := strings.TrimPrefix(filepath.Ext(f.Name), ".")
-		if !isImageFileExt(ext) {
+		if !e.takesImage(ext) {
 			continue
 		}
 		if eb, err := e.insertImageBytes(f.Data, ext, "", "", insertIdx); err == nil && eb != nil {

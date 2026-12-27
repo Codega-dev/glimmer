@@ -25,15 +25,21 @@ const kanbanMinHeightUnits = 2 + 2 + 1 + 1 + 6 + 1 + 2*20 + 1
 // button and the empty label are the board's to place (kanban_reconcile.go).
 //
 // **invariant:** children are the accent bar, the header row and the body, then the empty
-// label only while the lane's column has no cards; the body holds the lane's
-// shown tiles in card order, then the show-more button only while cards are
-// held back (LaneLimit) — plus the board's drop target rows only while
-// a card drag is active (at the top with a guide, at the drop index
-// without one).
+// label only while the lane's column has no cards and the lane is not a
+// loading lane; the body holds the lane's shown tiles in card order, then
+// the show-more button only while cards are held back (LaneLimit) — plus
+// the board's drop target rows only while a card drag is active (at the
+// top with a guide, at the drop index without one). A loading lane — no
+// cards while the board awaits its first answer from a bound source —
+// holds exactly two Skeleton placeholders in its body instead of tiles,
+// no empty label, and a hidden count chip.
 // **invariant:** the accent bar takes the column tone's solid token and the
 // count chip its soft pair (toneColors); the count chip reads the
 // column's true card count ("n", or "n / limit" under a WIP limit) and takes
 // the Error colour role instead only while the count is over the limit.
+// The count chip is hidden (never disabled) while the lane is a loading
+// lane, and shows again when the first answer arrives or the lane gains
+// a card.
 // **invariant:** the age caption reads "last N days" ("last day" for 1) while
 // the column has a cap and the board's source is age-scoped, hidden otherwise
 // (hidden, never disabled); the title still truncates first when the header
@@ -50,8 +56,12 @@ type kanbanLane struct {
 	age    *Label
 	count  *Chip
 	body   *Container
-	// empty is the "No cards" label, mounted only while the column is empty.
+	// empty is the "No cards" label, mounted only while the column is
+	// empty and the lane is not a loading lane.
 	empty *Label
+	// loading holds the two Skeleton placeholders of a loading lane,
+	// in body order; nil when the lane is not loading.
+	loading []*Skeleton
 	// more is the "Show N more" button, placed under the tiles only while
 	// the board holds cards back (see moreButton).
 	more *Button
@@ -105,8 +115,10 @@ func (l *kanbanLane) Measure(c render.Constraints) render.Size {
 // setHeader writes the accent bar, the title, the age caption and the count chip for col
 // holding n cards. The caption reads "last N days" ("last day" for 1) while
 // the lane has a cap and ageAvailable (the board's source is age-scoped), and
-// is hidden otherwise.
-func (l *kanbanLane) setHeader(col KanbanColumn, n int, ageAvailable bool) {
+// is hidden otherwise. The count chip is hidden (never disabled) while
+// loading (the lane holds no card and the board awaits its first answer)
+// and visible otherwise.
+func (l *kanbanLane) setHeader(col KanbanColumn, n int, ageAvailable, loading bool) {
 	if l.title.Text != col.Title {
 		l.title.SetText(col.Title)
 	}
@@ -147,12 +159,40 @@ func (l *kanbanLane) setHeader(col KanbanColumn, n int, ageAvailable bool) {
 		l.count.TextColor = chipText
 		l.count.Repaint()
 	}
+	setVisibleIfChanged(l.count, !loading)
+}
+
+// syncLoading mounts the lane's two Skeleton placeholders while it is a
+// loading lane (no cards while the board awaits its first answer) and
+// removes them when it stops being one. The body takes the lane's spare
+// height while it holds them.
+func (l *kanbanLane) syncLoading(loading bool) {
+	if loading {
+		l.body.SetStretch(1, 1)
+		if l.loading == nil {
+			l.loading = make([]*Skeleton, 0, 2)
+			for i := 0; i < 2; i++ {
+				s := NewSkeleton(l.part("colload." + strconv.Itoa(i)))
+				s.Variant = SkeletonRounded
+				s.HeightUnits = 20
+				l.loading = append(l.loading, s)
+			}
+		}
+		return
+	}
+	l.loading = nil
 }
 
 // syncEmpty mounts the "No cards" label while the column has no cards and
 // removes it once it has some. An empty body gives up the lane's spare
-// height, so the label sits right under the header.
-func (l *kanbanLane) syncEmpty(n int) {
+// height, so the label sits right under the header. A loading lane mounts
+// no empty label; its body takes the spare height for the placeholders.
+func (l *kanbanLane) syncEmpty(n int, loading bool) {
+	if loading {
+		l.body.SetStretch(1, 1)
+		l.hideEmpty()
+		return
+	}
 	if n == 0 {
 		l.body.SetStretch(1, 0)
 	} else {

@@ -300,6 +300,9 @@ type Editor struct {
 	// without re-running the baseline diff themselves.
 	dirtyChanged core.Publisher[bool]
 
+	// undoRefused fires when Undo or Redo passed over a step (SubscribeUndoRefused).
+	undoRefused core.Publisher[struct{}]
+
 	// diagnosticsChanged fires when a validator run replaces Diagnostics
 	// (worker result or ValidateNow). See SubscribeDiagnosticsChanged.
 	diagnosticsChanged core.Publisher[[]Diagnostic]
@@ -533,8 +536,7 @@ func NewEditorFromSource(id, src string, flavor Flavor) *Editor {
 		l.SetDoc(doc)
 	}
 	if m, ok := e.OpLog.(*MergeOpLog); ok {
-		// Fresh content is a fresh causality domain: reset merge
-		// state, keep the epoch number.
+		// Another document: the log starts over (MergeOpLog.SetDoc).
 		m.SetDoc(doc)
 	}
 	first := FirstPosition(doc)
@@ -599,7 +601,8 @@ func NewSharedEditor(id string, flavor Flavor, doc Node, opLog OpLog, awareness 
 
 // Source returns the editor's current content as text, written by the flavor:
 // what a save stores. Markdown leaves pending suggestions out as if declined;
-// SavePoint has them beside it.
+// SavePoint has them beside it. Markdown has no final newline, whatever the loaded
+// text had, so a host that writes files adds it to the bytes it writes.
 func (e *Editor) Source() string { return e.Flavor.Serialize(e.Doc) }
 
 // SetSource replaces the editor's entire document with the parse of src
@@ -634,8 +637,7 @@ func (e *Editor) SetSource(src string) {
 		l.SetDoc(doc)
 	}
 	if m, ok := e.OpLog.(*MergeOpLog); ok {
-		// Fresh content is a fresh causality domain: reset merge
-		// state, keep the epoch number.
+		// Another document: the log starts over (MergeOpLog.SetDoc).
 		m.SetDoc(doc)
 	}
 	first := FirstPosition(doc)
@@ -672,7 +674,8 @@ func (e *Editor) PostRemote(fn func()) {
 
 // drainRemote runs queued remote work in post order, reporting whether
 // any ran. Called at the top of Update so doc mutation stays on the UI
-// thread.
+// thread. The selection stays with the text it is at, whatever peers write
+// ahead of it.
 func (e *Editor) drainRemote() bool {
 	e.remoteMu.Lock()
 	queue := e.remoteInbox
@@ -682,8 +685,17 @@ func (e *Editor) drainRemote() bool {
 		return false
 	}
 	before := metaWatch{on: true, before: e.metaState()}
+	shared, _ := e.OpLog.(*MergeOpLog)
+	var seen map[string]uint64
+	if shared != nil {
+		seen = shared.snapshotVV()
+	}
+	doc, caret := e.Doc, e.Selection
 	for _, fn := range queue {
 		fn()
+	}
+	if shared != nil && e.OpLog == OpLog(shared) && e.Doc == doc && e.Selection == caret {
+		e.Selection = Range{Anchor: shared.follow(caret.Anchor, seen), Focus: shared.follow(caret.Focus, seen)}
 	}
 	e.publishMetaIfChanged(before)
 	return true
@@ -761,8 +773,8 @@ func (e *Editor) SetFlavor(flavor Flavor) {
 // attached. Selection collapses to the start of the new doc, dirty resets
 // to clean, and the layout cache is invalidated so the next Draw lays the
 // new content out. The OpLog is repointed at the new doc when it's the
-// local in-memory variant; a MergeOpLog resets to the new tree (fresh
-// causality domain, epoch preserved) — Reload is still not the primitive
+// local in-memory variant; a MergeOpLog starts over with the new tree
+// (MergeOpLog.SetDoc) — Reload is still not the primitive
 // for peers catching up (that rides the transport's hello exchange).
 func (e *Editor) Reload(src string) {
 	doc := e.Flavor.Parse(src)
@@ -771,8 +783,7 @@ func (e *Editor) Reload(src string) {
 		l.SetDoc(doc)
 	}
 	if m, ok := e.OpLog.(*MergeOpLog); ok {
-		// Fresh content is a fresh causality domain: reset merge
-		// state, keep the epoch number.
+		// Another document: the log starts over (MergeOpLog.SetDoc).
 		m.SetDoc(doc)
 	}
 	first := FirstPosition(doc)
@@ -805,6 +816,16 @@ func (e *Editor) Reload(src string) {
 // Returns a handle that unsubscribes fn.
 func (e *Editor) SubscribeDirtyChanged(fn func(bool)) func() {
 	return e.dirtyChanged.Subscribe(fn)
+}
+
+// SubscribeUndoRefused registers fn to be called when Undo or Redo came to a step
+// that cannot be taken back any more without losing or doubling what somebody else has
+// written since, and left the document alone. The step is gone from the history: the
+// next Undo goes on to the one before. A host tells the person, who would otherwise
+// see the key do nothing. Only a document that others edit too has such steps.
+// Returns a handle that unsubscribes fn.
+func (e *Editor) SubscribeUndoRefused(fn func()) func() {
+	return e.undoRefused.Subscribe(func(struct{}) { fn() })
 }
 
 // SubscribeEmbedSelected registers fn to be called when the selected

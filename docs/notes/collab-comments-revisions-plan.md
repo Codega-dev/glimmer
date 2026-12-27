@@ -83,7 +83,10 @@ What locking CRDT sharpens:
   `(hlc, author)` stamp (landed) for the policy to reason over. vv-min
   pruning within an epoch is an explicit non-goal until profiling shows
   session-long growth hurting. Tombstones serve convergence *and* R1
-  orphaning/identity-attach.
+  orphaning/identity-attach. **Superseded (engine version 4):** clearing at a
+  save broke undo and lost what was on its way, so a save clears nothing. The log
+  keeps every op until the document is closed (about 1 KB each); see
+  [Undo beside other people](../kb/undo.md).
 - Same-leaf concurrent inserts order deterministically by
   `(hlc, authorID)` — the single ordering rule, applied identically on all
   replicas, which is what the Phase 4 permutation fuzzer asserts.
@@ -207,6 +210,14 @@ must converge to identical trees.
     Retention: tombs stamped with removing op's `(hlc, author)`
     (`mergeTomb`, `tombStamps`); epoch-on-save compaction decided (§R4),
     landed with Phase 5.
+  - *Status: transforms replaced by replay* (`merge_state.go`, `merge_strip.go`,
+    `merge_undo.go`; `merge_transform.go` and its remap tables are gone). The
+    document is the fold of the ops in `(LTS, Author)` order; a late op goes
+    back to a checkpoint. Strips keep every character and child there ever was,
+    so an offset is looked up as its sender saw it, and a removed node can come
+    back with what was written in it. `merge_coedit_test.go` plays random
+    sessions with undo and redo through the editor's own calls;
+    `GLIMMER_COEDIT_SEEDS` says how many.
 - **Phase 5 — transport.** Dumb relay, no omni changes: garnish publishes
 each applied op via the existing `publish` mutation on channel `doc.<id>`
 and subscribes `events(types: ["doc.<id>"])` (the chat plugin's exact

@@ -167,7 +167,11 @@ func RebaseReview(base, mine, theirs Review) (out Review, lost []ReviewReply) {
 			continue
 		}
 		if m, have := myS[s.ID]; have {
-			if b, known := wasS[s.ID]; known && !sameSuggested(b, m) {
+			b, known := wasS[s.ID]
+			if !known && m.Updated >= s.Updated {
+				b, known = s, true // it came by another way, a co-editor's, and was changed here since
+			}
+			if known && !sameSuggested(b, m) {
 				m.By, m.At, m.Updated = s.By, s.At, s.Updated
 				s = m
 			}
