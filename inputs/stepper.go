@@ -141,6 +141,11 @@ type Stepper struct {
 	// the previous theme and must not be read without flushStates; Measure,
 	// Layout and Draw flush first.
 	statesStale bool
+
+	autoMin render.Size
+	// autoMin is the Hints.Min this stepper set for itself last (the horizontal
+	// rail's intrinsic minimum), so an owner's own SetMinSize is never
+	// overwritten.
 }
 
 // NewStepper constructs an empty horizontal, linear Stepper. Add steps with
@@ -744,6 +749,7 @@ func (s *Stepper) Measure(c render.Constraints) render.Size {
 	s.flushStates()
 	tok := theme.Active().Tokens
 	if len(s.nodes) == 0 {
+		s.syncMin(render.Size{})
 		return s.ClampToHints(render.Size{}, c)
 	}
 	s.syncNodeModes()
@@ -768,14 +774,32 @@ func (s *Stepper) measureHorizontal(c render.Constraints, tok theme.Tokens, node
 		}
 	}
 	natural := render.Size{W: totalW, H: maxH}
+	// The automatic minimum is the rail's intrinsic size: the nodes plus the
+	// connector gap layoutHorizontal enforces, so a caller given only the
+	// minimum still contains every node. Height is the tallest node, plus the
+	// content stack's minimum when withContent is set.
+	minSize := render.Size{W: totalW, H: maxH}
 	if s.withContent {
 		cs := s.stack.Measure(render.Constraints{MaxW: c.MaxW, MaxH: c.MaxH})
-		natural.H += tok.Space(3) + cs.H
+		minSize.H += tok.Space(3) + cs.H
 		if cs.W > natural.W {
 			natural.W = cs.W
 		}
+		natural.H += tok.Space(3) + cs.H
 	}
+	s.syncMin(minSize)
 	return s.ClampToHints(natural, c)
+}
+
+// syncMin keeps the intrinsic minimum at the horizontal rail's size, unless
+// an owner set its own (a Hints.Min this stepper did not write). A zero size
+// clears the automatic minimum, so an empty stepper or a vertical one keeps
+// no minimum of its own.
+func (s *Stepper) syncMin(m render.Size) {
+	if s.Hints.Min == (render.Size{}) || s.Hints.Min == s.autoMin {
+		s.Hints.Min = m
+		s.autoMin = m
+	}
 }
 
 func (s *Stepper) effectiveRailWidth() int {
@@ -786,6 +810,9 @@ func (s *Stepper) effectiveRailWidth() int {
 }
 
 func (s *Stepper) measureVertical(c render.Constraints, tok theme.Tokens, nodeC render.Constraints) render.Size {
+	// Vertical layout clamps the rail to the given width, so the horizontal
+	// rail's minimum does not apply.
+	s.syncMin(render.Size{})
 	connGap := tok.Space(4)
 	railW := s.effectiveRailWidth()
 	totalH := 0
