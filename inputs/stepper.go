@@ -785,8 +785,10 @@ func (s *Stepper) measureHorizontal(c render.Constraints, tok theme.Tokens, node
 	// unconstrained so a tight incoming constraint cannot shrink it below
 	// what layout needs: the nodes' natural widths plus the connector gap
 	// layoutHorizontal enforces, so a caller given only the minimum still
-	// contains every node. Height is the tallest node, plus Space(3) and
-	// the content stack's minimum when withContent is set.
+	// contains every node. Height is the tallest node, plus Space(3) when
+	// withContent is set and only the content stack's declared minimum —
+	// never its natural height, which layoutHorizontal fits under the
+	// header instead of flooring on.
 	minW, minH := 0, 0
 	for i, n := range s.nodes {
 		sz := n.Measure(render.Constraints{})
@@ -800,7 +802,7 @@ func (s *Stepper) measureHorizontal(c render.Constraints, tok theme.Tokens, node
 	}
 	minSize := render.Size{W: minW, H: minH}
 	if s.withContent {
-		minSize.H += tok.Space(3) + s.stack.Measure(render.Constraints{}).H
+		minSize.H += tok.Space(3) + s.stack.Hints.Min.H
 	}
 	s.syncMin(minSize)
 	return s.ClampToHints(natural, c)
