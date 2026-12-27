@@ -5,6 +5,7 @@ import (
 	"image/color"
 
 	"github.com/ricochet2200/glimmer/canvas"
+	"github.com/ricochet2200/glimmer/catalog"
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
@@ -126,6 +127,15 @@ func (d *Drawer) SetVariant(v DrawerVariant) {
 	d.variant = v
 	d.Repaint()
 }
+
+// OpenForShot opens the drawer for a picture tool at its resting open
+// frame, through the Open field, with no slide animation in progress.
+func (d *Drawer) OpenForShot(screenW, screenH int) {
+	d.Open = true
+	d.slide = 1
+}
+
+var _ catalog.ShotOpener = (*Drawer)(nil)
 
 // Toggle flips Open.
 func (d *Drawer) Toggle() {

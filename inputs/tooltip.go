@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/ricochet2200/glimmer/canvas"
+	"github.com/ricochet2200/glimmer/catalog"
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/dispatch"
 	"github.com/ricochet2200/glimmer/layout"
@@ -104,6 +105,7 @@ type ToolTip struct {
 	Actions []core.Widget
 
 	parent      core.Widget
+	shotAnchor  core.Widget      // anchor created by OpenForShot for a picture tool
 	anchorProxy *core.BaseWidget // synthetic anchor for DrawAnchored
 	visible     bool
 	// muted keeps a hosted tooltip dormant: hover and focus on the anchor
@@ -356,6 +358,26 @@ func (t *ToolTip) Open() { t.setVisible(true) }
 // Close hides the tooltip immediately. Companion to Open.
 func (t *ToolTip) Close() { t.setVisible(false) }
 
+// OpenForShot shows the tooltip for a picture tool at the resting open
+// frame. It uses Open, the same call live code uses. When the tooltip has
+// no anchor yet, it attaches to a Button placed in the shot box so the
+// bubble has a real anchor and the anchor is drawn too.
+func (t *ToolTip) OpenForShot(screenW, screenH int) {
+	if t.parent == nil {
+		anchor := NewButton(t.ID()+"_shot_anchor", "Anchor")
+		sz := anchor.Measure(render.Constraints{MaxW: screenW, MaxH: screenH})
+		ax := max(0, (screenW-sz.W)/2)
+		ay := max(0, (screenH-sz.H)/2-32)
+		anchor.Layout(render.Rect{X: ax, Y: ay, W: sz.W, H: sz.H})
+		t.shotAnchor = anchor
+		t.AddChild(anchor)
+		t.AttachTo(anchor)
+	}
+	t.Open()
+}
+
+var _ catalog.ShotOpener = (*ToolTip)(nil)
+
 // DrawAnchored paints the plain tooltip chip for text, anchored to anchor (a
 // screen-space rect), directly to screen — no overlay/popup-layer registration.
 // A caller that already owns a popup-layer draw pass and needs a transient tip
@@ -573,8 +595,13 @@ func (t *ToolTip) Measure(c render.Constraints) render.Size {
 	return render.Size{W: r.W, H: r.H}
 }
 
-// Draw is a no-op; the tooltip paints in DrawOverlay.
-func (t *ToolTip) Draw(s canvas.Surface) {}
+// Draw paints the anchor OpenForShot created for a picture tool; otherwise
+// it is a no-op and the tooltip paints in DrawOverlay.
+func (t *ToolTip) Draw(s canvas.Surface) {
+	if t.shotAnchor != nil {
+		t.shotAnchor.Draw(s)
+	}
+}
 
 // DrawOverlay paints the tooltip from the dispatcher's overlay pass. Rich
 // tooltips live on the popup layer in the running app (drawn there, not here),

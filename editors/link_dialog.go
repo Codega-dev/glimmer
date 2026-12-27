@@ -1,6 +1,7 @@
 package editors
 
 import (
+	"github.com/ricochet2200/glimmer/catalog"
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/data"
 	"github.com/ricochet2200/glimmer/dialogs"
@@ -46,6 +47,15 @@ func NewLinkDialog(id string) *LinkDialog {
 	d.wire()
 	return d
 }
+
+// OpenForShot opens the dialog for a picture tool at the resting open
+// frame. It delegates to the embedded Dialog's Show, the same call live
+// code uses.
+func (d *LinkDialog) OpenForShot(screenW, screenH int) {
+	d.Dialog.Show(screenW, screenH)
+}
+
+var _ catalog.ShotOpener = (*LinkDialog)(nil)
 
 // wire resolves the controls Build declared and connects them to the editor.
 // Kept out of Build so the glimmer file stays a pure tree declaration, and

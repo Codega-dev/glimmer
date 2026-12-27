@@ -57,3 +57,18 @@ func (s ShotState) String() string {
 type ShotStater interface {
 	SetShotState(ShotState) bool
 }
+
+// ShotOpener is implemented by widgets that draw only while open (Dialog,
+// Menu, ToolTip, Drawer, Backdrop, OpenFileDialog, ImageDialog, LinkDialog).
+// It is for picture tools only: the widget opens itself through the same
+// call its live code uses (Dialog.Show, Menu.Show, ToolTip.Open, the Open
+// field), so the picture shows the real open chrome, and it returns with
+// the widget at its resting open frame, with no opening animation in
+// progress.
+//
+// **invariant:** OpenForShot must not fire the side effects of a real open
+// beyond the visual open itself — no signals, no focus changes that
+// outlive the shot.
+type ShotOpener interface {
+	OpenForShot(screenW, screenH int)
+}

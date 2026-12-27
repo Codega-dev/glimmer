@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/ricochet2200/glimmer/canvas"
+	"github.com/ricochet2200/glimmer/catalog"
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/dispatch"
 	"github.com/ricochet2200/glimmer/menus"
@@ -536,6 +537,24 @@ func (m *Menu) openWith(anchor core.Widget, start core.Widget) {
 		dispatch.SetFocus(m.content.list)
 	}
 }
+
+// OpenForShot opens the menu for a picture tool at the resting open
+// frame, anchored at a point that keeps the whole menu inside the shot
+// box. It uses Show, the same call live code uses.
+func (m *Menu) OpenForShot(screenW, screenH int) {
+	if m.pop != nil {
+		return
+	}
+	// Anchor at the top-left with room below: the Popover flips above
+	// only when there is no room below, so a 12px anchor keeps the menu
+	// in the shot box for ordinary row counts.
+	m.Show(render.Point{X: 12, Y: 12})
+	if m.pop != nil {
+		m.pop.screenW, m.pop.screenH = screenW, screenH
+	}
+}
+
+var _ catalog.ShotOpener = (*Menu)(nil)
 
 // Hide closes the menu (idempotent), its open submenu first, and restores
 // the focus the open stole (plain menus only — Complete never took it).

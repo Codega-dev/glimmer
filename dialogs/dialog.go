@@ -6,6 +6,7 @@ import (
 	"math"
 
 	"github.com/ricochet2200/glimmer/canvas"
+	"github.com/ricochet2200/glimmer/catalog"
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/dispatch"
 	"github.com/ricochet2200/glimmer/overlay"
@@ -794,6 +795,15 @@ func (d *Dialog) sizeToScreen() {
 // remembered tree anchor (or the dialog's current parent chain) and shows it.
 // A connector wires a Button's Clicked to Open() the way it wires Reload(); use
 // Show directly when the caller already has the screen size.
+// OpenForShot opens the dialog for a picture tool at the resting open
+// frame. It uses Show, the same call live code uses, so the shot shows
+// the real open chrome.
+func (d *Dialog) OpenForShot(screenW, screenH int) {
+	d.Show(screenW, screenH)
+}
+
+var _ catalog.ShotOpener = (*Dialog)(nil)
+
 func (d *Dialog) Open() {
 	anchor := d.host
 	if anchor == nil {

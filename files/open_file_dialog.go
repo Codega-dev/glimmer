@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/ricochet2200/glimmer/catalog"
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/dialogs"
 	"github.com/ricochet2200/glimmer/dispatch"
@@ -409,6 +410,14 @@ func (d *OpenFileDialog) wire() {
 // Show prepares the dialog state and reveals it. Calls Dialog.Show under the
 // hood; safe to invoke repeatedly (re-uses the existing widget tree and
 // reseeds state from the configuration fields).
+// OpenForShot opens the dialog for a picture tool at the resting open
+// frame. It delegates to Show, the same call live code uses.
+func (d *OpenFileDialog) OpenForShot(screenW, screenH int) {
+	d.Show(screenW, screenH)
+}
+
+var _ catalog.ShotOpener = (*OpenFileDialog)(nil)
+
 func (d *OpenFileDialog) Show(screenW, screenH int) {
 	if d.ReadDir == nil {
 		d.ReadDir = DefaultReadDir
