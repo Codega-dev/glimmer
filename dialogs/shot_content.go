@@ -79,6 +79,7 @@ func newShotAction(id, label string, filled bool) *shotAction {
 		a.optPad = 8
 	}
 	a.SetSelf(a)
+	a.SetShape(render.Pill)
 	return a
 }
 
@@ -106,7 +107,7 @@ func (a *shotAction) Draw(s canvas.Surface) {
 	}
 	tok := theme.Active().Tokens
 	if a.filled {
-		render.DrawRoundedFilled(s, b, theme.ShapeRadius(render.Pill, b.W, b.H), tok.Primary)
+		render.DrawRoundedFilled(s, b, theme.ShapeRadius(a.Shape(), b.W, b.H), tok.Primary)
 		render.DrawUIText(s, a.label, b.X+(b.W-render.MeasureUITextWidth(a.label))/2, b.Y+(b.H-render.UITextHeight)/2+render.UITextBaseline, tok.OnPrimary)
 		return
 	}
