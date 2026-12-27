@@ -11,48 +11,9 @@ import (
 	"github.com/ricochet2200/glimmer/cmd/variant-shots/shots"
 )
 
-// knownBlank lists base-combo pages allowed to render blank, keyed by
-// "<category>/<kebab widget>/<variant slug>". It only shrinks: a blank
-// page not listed fails, and a listed page that no longer renders blank
-// fails too.
-var knownBlank = map[string]bool{
-	"dialogs/dialog/anchor-bottom":          true,
-	"dialogs/dialog/anchor-top":             true,
-	"dialogs/dialog/basic":                  true,
-	"dialogs/dialog/full-screen":            true,
-	"inputs/menu/complete":                  true,
-	"inputs/menu/dense":                     true,
-	"inputs/menu/standard":                  true,
-	"display/tool-tip/plain":                true,
-	"display/tool-tip/rich":                 true,
-	"inputs/open-file-dialog/dirs-only":     true,
-	"inputs/open-file-dialog/files-only":    true,
-	"inputs/open-file-dialog/files-or-dirs": true,
-	"inputs/image-dialog/default":           true,
-	"inputs/link-dialog/default":            true,
-	"containers/drawer/persistent":          true,
-	"containers/drawer/temporary":           true,
-	"display/backdrop/dimmed":               true,
-	"display/backdrop/invisible":            true,
-	"display/spacer/default":                true,
-}
-
-func isBlank(img image.Image) bool {
-	first := color.NRGBAModel.Convert(img.At(0, 0)).(color.NRGBA)
-	bounds := img.Bounds()
-	for y := bounds.Min.Y; y < bounds.Max.Y; y++ {
-		for x := bounds.Min.X; x < bounds.Max.X; x++ {
-			if c := color.NRGBAModel.Convert(img.At(x, y)).(color.NRGBA); c != first {
-				return false
-			}
-		}
-	}
-	return true
-}
-
 // TestBasePicturesAreNotBlank renders the base combo of every page and
-// fails for a blank page not in knownBlank, and for a listed page that
-// is no longer blank. It skips under -short because it draws.
+// fails for a blank page not in shots.BlankByDesign. It skips under
+// -short because it draws.
 func TestBasePicturesAreNotBlank(t *testing.T) {
 	if testing.Short() {
 		t.Skip("renders screenshots through the CPU rasteriser")
@@ -61,7 +22,6 @@ func TestBasePicturesAreNotBlank(t *testing.T) {
 	defer restore()
 
 	dir := t.TempDir()
-	seen := map[string]bool{}
 	for _, p := range shots.BuildPages("") {
 		p := p
 		key := p.Dir() + "/" + shots.VariantSlug(p.Variant)
@@ -94,17 +54,25 @@ func TestBasePicturesAreNotBlank(t *testing.T) {
 			t.Fatalf("%s: decode: %v", key, err)
 		}
 		blank := isBlank(img)
-		if blank && !knownBlank[key] {
-			t.Errorf("%s: base picture is blank but not in knownBlank", key)
+		rel := p.AssetDir() + "/base.png"
+		if blank && !shots.IsBlankByDesign(rel) {
+			t.Errorf("%s: base picture is blank but not in shots.BlankByDesign", key)
 		}
-		if !blank && knownBlank[key] {
-			t.Errorf("%s: listed in knownBlank but no longer blank", key)
-		}
-		seen[key] = true
-	}
-	for key := range knownBlank {
-		if !seen[key] {
-			t.Errorf("knownBlank key %s has no page", key)
+		if !blank && shots.IsBlankByDesign(rel) {
+			t.Errorf("%s: in shots.BlankByDesign but no longer blank", key)
 		}
 	}
+}
+
+func isBlank(img image.Image) bool {
+	first := color.NRGBAModel.Convert(img.At(0, 0)).(color.NRGBA)
+	bounds := img.Bounds()
+	for y := bounds.Min.Y; y < bounds.Max.Y; y++ {
+		for x := bounds.Min.X; x < bounds.Max.X; x++ {
+			if c := color.NRGBAModel.Convert(img.At(x, y)).(color.NRGBA); c != first {
+				return false
+			}
+		}
+	}
+	return true
 }

@@ -230,11 +230,19 @@ func renderCombo(p *shots.Page, c shots.Combo, outPath string) (err error) {
 		// Open widgets are laid out in the whole shot box: they position
 		// themselves against the screen size OpenForShot was given. A
 		// Drawer takes its natural size within the box instead — its
-		// Measure is the panel size, not the screen.
-		if _, ok := w.(*inputs.Drawer); ok {
+		// Measure is the panel size, not the screen. A Backdrop is laid
+		// out inset like any other widget: a scrim covering the whole
+		// box is one flat colour, so the picture shows the scrim as a
+		// rectangle over the page background instead.
+		switch w.(type) {
+		case *inputs.Drawer:
 			natural := w.Measure(render.Constraints{MaxW: shotW, MaxH: shotH})
 			w.Layout(render.Rect{X: 0, Y: 0, W: min(natural.W, shotW), H: min(natural.H, shotH)})
-		} else {
+		case *inputs.Backdrop:
+			natural := w.Measure(render.Constraints{MaxW: shotW - inset*2, MaxH: shotH - inset*2})
+			rw, rh := min(natural.W, shotW-inset*2), min(natural.H, shotH-inset*2)
+			w.Layout(render.Rect{X: (shotW - rw) / 2, Y: (shotH - rh) / 2, W: rw, H: rh})
+		default:
 			w.Layout(render.Rect{X: 0, Y: 0, W: shotW, H: shotH})
 		}
 	} else {

@@ -103,7 +103,7 @@ func ManifestForPages(pages []Page) Manifest {
 }
 
 // Problem is one stale screenshot finding from Check. Kind is "missing",
-// "orphaned" or "changed".
+// "orphaned", "changed" or "blank".
 type Problem struct {
 	Path   string
 	Kind   string
@@ -224,6 +224,8 @@ func Check(outDir string) ([]Problem, error) {
 			add(path, "orphaned", "no catalog variant/combo")
 		}
 	}
+
+	problems = append(problems, checkBlankBases(outDir)...)
 
 	sort.Slice(problems, func(i, j int) bool {
 		if problems[i].Path != problems[j].Path {

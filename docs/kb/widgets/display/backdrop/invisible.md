@@ -14,11 +14,3 @@ Widget overview: [index.md](index.md).
 
 **Expect:** Fully transparent click-catcher that still dismisses on outside click; pins Invisible on.
 
-## open-true
-
-![open-true](invisible.assets/open-true.png)
-
-**Config:** Invisible variant with Open = true.
-
-**Expect:** As the base shot, with the Open setting enabled.
-

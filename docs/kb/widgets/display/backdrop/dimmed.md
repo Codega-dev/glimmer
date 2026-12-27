@@ -14,11 +14,3 @@ Widget overview: [index.md](index.md).
 
 **Expect:** Translucent scrim that dims what is behind it; pins Invisible off.
 
-## open-true
-
-![open-true](dimmed.assets/open-true.png)
-
-**Config:** Dimmed variant with Open = true.
-
-**Expect:** As the base shot, with the Open setting enabled.
-
