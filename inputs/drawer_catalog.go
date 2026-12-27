@@ -22,7 +22,7 @@ func init() {
 				return
 			}
 			nav := NewContainer(d.ID() + "-nav")
-			nav.SetLayout(layout.NewVerticalLayout(theme.Active().Tokens.Space(2)))
+			nav.SetLayout(layout.NewVerticalLayout(theme.Active().Tokens.Space(theme.GapUnitDefault)))
 			for _, label := range []string{"Home", "Search", "Settings"} {
 				nav.AddChild(NewButton(d.ID()+"-"+label, label))
 			}
