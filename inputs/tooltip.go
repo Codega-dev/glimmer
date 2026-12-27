@@ -364,18 +364,28 @@ func (t *ToolTip) Close() { t.setVisible(false) }
 // bubble has a real anchor and the anchor is drawn too.
 func (t *ToolTip) OpenForShot(screenW, screenH int) {
 	if t.parent == nil {
-		anchor := NewButton(t.ID()+"_shot_anchor", "Anchor")
+		anchor := t.shotAnchorWidget(screenW, screenH)
 		t.shotAnchor = anchor
 		t.AddChild(anchor)
 		t.AttachTo(anchor)
-		// Position the anchor in the shot box: BaseWidget.Layout lays
-		// children at the top-left, so place it explicitly here.
+	}
+	t.Open()
+}
+
+// shotAnchorWidget builds the anchor OpenForShot uses for a picture tool
+// with no anchor of its own, placed in the shot box.
+func (t *ToolTip) shotAnchorWidget(screenW, screenH int) *Button {
+	for {
+		if b, ok := t.shotAnchor.(*Button); ok {
+			return b
+		}
+		anchor := NewButton(t.ID()+"_shot_anchor", "Anchor")
 		sz := anchor.Measure(render.Constraints{MaxW: screenW, MaxH: screenH})
 		ax := max(0, (screenW-sz.W)/2)
 		ay := max(0, (screenH-sz.H)/2-32)
 		anchor.Layout(render.Rect{X: ax, Y: ay, W: sz.W, H: sz.H})
+		return anchor
 	}
-	t.Open()
 }
 
 var _ catalog.ShotOpener = (*ToolTip)(nil)
