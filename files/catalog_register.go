@@ -59,6 +59,17 @@ func init() {
 		Constructor: "NewOpenFileDialog",
 		Qualifier:   "files",
 		New:         func(id string) core.Widget { return NewOpenFileDialog(id) },
+		Example: func(w core.Widget) {
+			d := w.(*OpenFileDialog)
+			if d.fs != nil {
+				return
+			}
+			m := NewMemFS()
+			for _, p := range []string{"/notes.txt", "/photo.png", "/docs/readme.md"} {
+				m.WriteFile(p, []byte("sample"), func(error) {})
+			}
+			d.SetFS(m)
+		},
 		Fields: append([]catalog.FieldSpec{
 			{
 				Name: "Title", Label: "Title", Type: catalog.FieldString, Default: "",

@@ -365,13 +365,15 @@ func (t *ToolTip) Close() { t.setVisible(false) }
 func (t *ToolTip) OpenForShot(screenW, screenH int) {
 	if t.parent == nil {
 		anchor := NewButton(t.ID()+"_shot_anchor", "Anchor")
+		t.shotAnchor = anchor
+		t.AddChild(anchor)
+		t.AttachTo(anchor)
+		// Position the anchor in the shot box: BaseWidget.Layout lays
+		// children at the top-left, so place it explicitly here.
 		sz := anchor.Measure(render.Constraints{MaxW: screenW, MaxH: screenH})
 		ax := max(0, (screenW-sz.W)/2)
 		ay := max(0, (screenH-sz.H)/2-32)
 		anchor.Layout(render.Rect{X: ax, Y: ay, W: sz.W, H: sz.H})
-		t.shotAnchor = anchor
-		t.AddChild(anchor)
-		t.AttachTo(anchor)
 	}
 	t.Open()
 }

@@ -32,6 +32,15 @@ func init() {
 		Qualifier:   "editors",
 		// AcceptsChildren stays false: the dialog builds its own content.
 		New: func(id string) core.Widget { return NewImageDialog(id) },
+		Example: func(w core.Widget) {
+			d := w.(*ImageDialog)
+			if d.AltText() == "" {
+				d.SetAltText("A sample image")
+			}
+			if d.FileName() == "" {
+				d.SetFileName("photo.png")
+			}
+		},
 		// The dialog publishes its own dismissal, and forwards the address
 		// change its editor publishes: an Apply or a repair moves the image to
 		// a new address, and the host decides what that means for the stored

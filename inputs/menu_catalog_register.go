@@ -4,6 +4,7 @@ import (
 	"github.com/ricochet2200/glimmer/catalog"
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/menus"
+	"github.com/ricochet2200/glimmer/theme"
 )
 
 func init() {
@@ -15,6 +16,19 @@ func init() {
 		Constructor: "NewMenu",
 		Qualifier:   "inputs",
 		New:         func(id string) core.Widget { return NewMenu(id, nil) },
+		Example: func(w core.Widget) {
+			m := w.(*Menu)
+			if len(m.Items) > 0 {
+				return
+			}
+			m.Items = []menus.MenuItem{
+				{Label: "New"},
+				{Label: "Open"},
+				{},
+				{Label: "Save", IconName: theme.IconSave, Detail: "Ctrl+S"},
+				{Label: "Recent", Disabled: true},
+			}
+		},
 		Features: []catalog.FieldSpec{
 			{
 				Name: "Size", Label: "Size", Type: catalog.FieldEnum,

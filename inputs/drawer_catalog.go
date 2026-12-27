@@ -15,6 +15,15 @@ func init() {
 		Qualifier:       "inputs",
 		AcceptsChildren: true,
 		New:             func(id string) core.Widget { return NewDrawer(id) },
+		Example: func(w core.Widget) {
+			d := w.(*Drawer)
+			if len(d.Children()) > 0 {
+				return
+			}
+			for _, label := range []string{"Home", "Search", "Settings"} {
+				d.AddChild(NewButton(d.ID()+"-"+label, label))
+			}
+		},
 		Features: []catalog.FieldSpec{
 			{Name: "Anchor", Label: "Anchor", Type: catalog.FieldEnum, Default: DrawerLeft,
 				Options: drawerAnchorOptions,

@@ -23,7 +23,20 @@ func init() {
 			{Name: "Open", Doc: "Shows the dialog over the page."},
 			{Name: "Close", Doc: "Dismisses the dialog."},
 		},
-		New:      func(id string) core.Widget { return NewDialog(id) },
+		New: func(id string) core.Widget { return NewDialog(id) },
+		Example: func(w core.Widget) {
+			d := w.(*Dialog)
+			if len(d.Actions) > 0 {
+				return
+			}
+			d.SetContent(newShotBodyLabel(d.ID()+"-body", "This is the dialog body. Choose an action below to continue."))
+			cancel := newShotAction(d.ID()+"-cancel", "Cancel", false)
+			cancel.SetVariant(theme.ButtonText)
+			d.AddAction(cancel)
+			ok := newShotAction(d.ID()+"-ok", "OK", true)
+			ok.SetVariant(theme.ButtonFilled)
+			d.AddAction(ok)
+		},
 		Fields:   fields,
 		Features: features,
 		Style:    style,

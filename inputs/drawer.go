@@ -203,8 +203,16 @@ func (d *Drawer) Layout(r render.Rect) {
 			content.Y += inset // handle sits at the top; content below it
 		}
 	}
+	// Stack children from the drawer's outer edge in the anchor axis
+	// order; each takes its natural height and the content width.
+	y := content.Y
 	for _, ch := range d.Children() {
-		ch.Layout(content)
+		sz := ch.Measure(render.Constraints{MaxW: content.W, MaxH: content.H})
+		if sz.H > content.H-(y-content.Y) {
+			sz.H = max(0, content.H-(y-content.Y))
+		}
+		ch.Layout(render.Rect{X: content.X, Y: y, W: content.W, H: sz.H})
+		y += sz.H
 	}
 	// No blanket repaint: SetBounds dirties on a geometry change (hosts
 	// re-run Layout every frame).

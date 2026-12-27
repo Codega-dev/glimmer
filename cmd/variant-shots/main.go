@@ -46,6 +46,7 @@ import (
 	"github.com/ricochet2200/glimmer/cmd/variant-shots/shots"
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/datetime"
+	"github.com/ricochet2200/glimmer/inputs"
 	"github.com/ricochet2200/glimmer/overlay"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
@@ -227,8 +228,15 @@ func renderCombo(p *shots.Page, c shots.Combo, outPath string) (err error) {
 
 	if isOpener {
 		// Open widgets are laid out in the whole shot box: they position
-		// themselves against the screen size OpenForShot was given.
-		w.Layout(render.Rect{X: 0, Y: 0, W: shotW, H: shotH})
+		// themselves against the screen size OpenForShot was given. A
+		// Drawer takes its natural size within the box instead — its
+		// Measure is the panel size, not the screen.
+		if _, ok := w.(*inputs.Drawer); ok {
+			natural := w.Measure(render.Constraints{MaxW: shotW, MaxH: shotH})
+			w.Layout(render.Rect{X: 0, Y: 0, W: min(natural.W, shotW), H: min(natural.H, shotH)})
+		} else {
+			w.Layout(render.Rect{X: 0, Y: 0, W: shotW, H: shotH})
+		}
 	} else {
 		natural := w.Measure(render.Constraints{MaxW: shotW - inset*2, MaxH: shotH - inset*2})
 		rw, rh := min(natural.W, shotW-inset*2), min(natural.H, shotH-inset*2)
