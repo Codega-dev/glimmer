@@ -251,6 +251,9 @@ func projectSeries(s series, xs, ys scale) projected {
 
 	// A run breaks wherever either coordinate has no position — a gap in the
 	// data, or a value the scale cannot represent (a zero on a log axis).
+	// The baseline counts too: a stacked series whose lower edge sits at
+	// zero has no base point on a log axis, and closing the fill against a
+	// NaN baseline would hand the rasterizer a non-finite coordinate.
 	var cur, curBase [][2]float64
 	flush := func() {
 		if len(cur) > 0 {
@@ -262,7 +265,7 @@ func projectSeries(s series, xs, ys scale) projected {
 		}
 	}
 	for i := 0; i < n; i++ {
-		if math.IsNaN(px[i]) || math.IsNaN(py[i]) {
+		if math.IsNaN(px[i]) || math.IsNaN(py[i]) || (pb != nil && math.IsNaN(pb[i])) {
 			flush()
 			continue
 		}
