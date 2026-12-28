@@ -9,7 +9,7 @@ import (
 func init() {
 	catalog.Register(catalog.Widget{
 		Name:            "TabView",
-		Summary:         "Tab strip plus stacked content (Standard / FullWidth; overflow pans automatically).",
+		Summary:         "Tab strip plus stacked content (Standard / FullWidth / Inline; overflow pans automatically).",
 		Category:        "containers",
 		Constructor:     "NewTabView",
 		Qualifier:       "inputs",
@@ -67,6 +67,16 @@ func init() {
 				Name: "Centered", Label: "Centered", Type: catalog.FieldBool, Default: false,
 				Get: func(w core.Widget) any { return w.(*TabView).Centered },
 				Set: func(w core.Widget, v any) { w.(*TabView).Centered = v.(bool) },
+			},
+			{
+				Name: "Inline", Label: "Inline", Type: catalog.FieldBool, Default: false,
+				Get: func(w core.Widget) any { return w.(*TabView).Inline },
+				Set: func(w core.Widget, v any) {
+					t := w.(*TabView)
+					t.Inline = v.(bool)
+					t.relayout()
+					t.Repaint()
+				},
 			},
 			{
 				Name: "Emphasis", Label: "Emphasis", Type: catalog.FieldEnum,
@@ -169,6 +179,21 @@ func registerTabViewVariants() {
 		Summary:         "Each tab claims an equal share of the strip width while the labels fit; longer strips pan.",
 		FieldOverrides:  []catalog.FieldOverride{{Field: "Variant", Value: TabVariantFullWidth}},
 		InspectorFields: append([]string{}, tabViewInspectorBase...),
+	})
+	// Inline fixes the shape it is (Inline, horizontal) and lists none of the
+	// surface fields: it paints no surface for them to colour.
+	catalog.RegisterBuiltinVariant(catalog.Variant{
+		Base:    "TabView",
+		Name:    "Inline",
+		Summary: "Tabs as a section of a page: no surface of their own, as tall as the open tab.",
+		FieldOverrides: []catalog.FieldOverride{
+			{Field: "Variant", Value: TabVariantStandard},
+			{Field: "Inline", Value: true},
+		},
+		InspectorFields: []string{
+			"StripHeight", "Centered", "Emphasis", "Closable", "ShowAddButton",
+			"IndicatorColor", "SeparatorColor",
+		},
 	})
 	// Stepper is the Stepper.Vertical shape as a TabView: rail down the left
 	// edge with host-drawn state dots + connectors, content filling the right

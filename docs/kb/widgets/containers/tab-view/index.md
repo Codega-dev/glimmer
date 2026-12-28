@@ -2,7 +2,7 @@
 
 Part of `inputs` (catalog category `containers`) — category overview: [../index.md](../index.md).
 
-Tab strip plus stacked content (Standard / FullWidth / Scrollable).
+Tab strip plus stacked content (Standard / FullWidth / Inline / Stepper).
 
 <!-- seeded from the catalog summary; not yet written up -->
 
@@ -39,6 +39,14 @@ space.
 ## Action entries' on state
 
 `SetActionOn(idx, true)` draws an action entry (added via `AddActionTab` / `AddMenuAction`) in the selected treatment a destination tab gets when active — the same indicator geometry and state-layer constant — without changing `Active()` or the stack page. Use it for an action that is engaged, such as a microphone while listening. It does nothing for a destination index.
+
+## Inline
+
+The **Inline** variant is for tabs that are one section of a longer page, such
+as Comments and History under a ticket. It paints no strip, content surface or
+frame, so the page behind it shows through, and it is as tall as the open tab.
+The other horizontal shapes keep room for the tallest tab, which suits a panel
+of fixed size and leaves a blank stretch in a page that scrolls as one column.
 
 ## Where tall content scrolls
 

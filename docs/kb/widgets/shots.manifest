@@ -410,6 +410,11 @@ e6da3033d5c2580c4e5b74fb9a017bcdd610a92718758c645feb5babc941e307  containers/tab
 b13647411560ed02242895c3875ca80d99d608176935155960653b20a1129c5f  containers/tab-view/full-width.assets/nav-rail-true.png
 bb85afc8e7d456442b682d55f79b99961882d23452887d0b0c44ffdd2cb6ab4b  containers/tab-view/full-width.assets/show-add-button-true.png
 9b82c6e84a161bc38fac0a1d75bc343f93414a8623e406e76b23b344f8bdec50  containers/tab-view/full-width.assets/vertical-true.png
+c562220917e930242fb2ca28c453306d7ea05cb02bac1232598836215caef2bd  containers/tab-view/inline.assets/base.png
+b26be6bc8e82209f909f820a28ae865c6048a47d7ef68fef18412aa5f47a3fae  containers/tab-view/inline.assets/centered-true.png
+69334d1ca90512fe3a7d3d82ee329f169972660f0a5b3f263543a6cfc24ab713  containers/tab-view/inline.assets/closable-true.png
+ee5fa5009dbbcfe9f5bd9c231e20d63c3d80b1aac5b3a7bd440294e4a444c5e6  containers/tab-view/inline.assets/emphasis-primary.png
+57289e3a4d696e7c5332a4e6c871abe34239c9aba1a0680a48a89817f863ac8f  containers/tab-view/inline.assets/show-add-button-true.png
 ab4760587d8f1a7c7e15273810807506aace91df1fb9b603a5285bbd6e4a6b50  containers/tab-view/standard.assets/base.png
 6910bc1e432c58e34c409de96759b7b696c80749ab90f7168d217ba644bde844  containers/tab-view/standard.assets/centered-true.png
 92345f674574da89619113b817e1130c3649f5f5027a19104fdb02f4082535ff  containers/tab-view/standard.assets/closable-true.png

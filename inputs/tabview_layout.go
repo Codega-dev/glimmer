@@ -62,6 +62,9 @@ func (tv *TabView) AllChildren() []core.Widget {
 	return children
 }
 func (tv *TabView) Measure(c render.Constraints) render.Size {
+	if tv.inline() {
+		return tv.measureInline(c)
+	}
 	stackSz := tv.stack.Measure(render.Constraints{MaxW: c.MaxW, MaxH: c.MaxH})
 	if tv.Vertical {
 		// Forward the orientation so the group's Measure stacks button
@@ -99,6 +102,29 @@ func (tv *TabView) Measure(c render.Constraints) render.Size {
 	}
 	if h := tv.StripHeight + stackSz.H; h > natural.H {
 		natural.H = h
+	}
+	return tv.ClampToHints(natural, c)
+}
+
+// inline reports the Inline shape, which only a horizontal strip has.
+func (tv *TabView) inline() bool { return tv.Inline && !tv.Vertical }
+
+// inlineGap is the space between an Inline strip and its page: with no
+// surface change under the strip, the gap is what sets the page apart.
+func (tv *TabView) inlineGap() int {
+	if !tv.inline() {
+		return 0
+	}
+	return theme.Active().Tokens.Space(theme.GapUnitDefault)
+}
+
+// measureInline is the strip and the open page, whatever the hidden pages
+// would need.
+func (tv *TabView) measureInline(c render.Constraints) render.Size {
+	natural := render.Size{W: tv.stripNaturalWidth(c.MaxH), H: tv.StripHeight + tv.inlineGap()}
+	if p := tv.stack.ActivePage(); p != nil {
+		sz := p.Measure(render.Constraints{MaxW: c.MaxW, MaxH: max(0, c.MaxH-natural.H)})
+		natural.W, natural.H = max(natural.W, sz.W), natural.H+sz.H
 	}
 	return tv.ClampToHints(natural, c)
 }
@@ -214,13 +240,14 @@ func (tv *TabView) Layout(r render.Rect) {
 		}
 	}
 	tv.layoutStrip(r.X, r.Y, stripW)
-	stackH := r.H - tv.StripHeight
+	top := tv.StripHeight + tv.inlineGap()
+	stackH := r.H - top
 	if stackH < 0 {
 		stackH = 0
 	}
 	tv.stack.Layout(render.Rect{
 		X: r.X,
-		Y: r.Y + tv.StripHeight,
+		Y: r.Y + top,
 		W: r.W,
 		H: stackH,
 	})
