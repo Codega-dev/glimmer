@@ -52,6 +52,7 @@ func newDropdownList(id string) *dropdownList {
 		list:       NewList(id + "_list"),
 	}
 	d.SetSelf(d)
+	d.list.OverflowY = OverflowVisible     // this list is pinned to Visible because the dropdown scrolls it
 	d.list.MinimalChrome = true            // clean menu chrome (no row dividers / grid)
 	d.list.flatSurface = true              // the Popover paper is the surface; don't paint our own box
 	d.list.CellTruncate = TruncateEllipsis // menu rows are single-line; a long item ellipsises, never wraps

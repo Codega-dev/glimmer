@@ -220,10 +220,19 @@ var (
 		{Value: LayoutWrap, Label: "Wrap"},
 		{Value: LayoutStack, Label: "Stack"},
 	}
-	// overflowOptions are the CSS-style modes Tree and Discussion offer for
-	// their own Overflow fields; they do not resolve OverflowDefault, so it is
-	// not offered there.
+	// overflowOptions are the CSS-style modes Tree (OverflowX) and Discussion
+	// offer for their own Overflow fields; they do not resolve
+	// OverflowDefault, so it is not offered there.
 	overflowOptions = []catalog.FieldOption{
+		{Value: OverflowVisible, Label: "Visible"},
+		{Value: OverflowHidden, Label: "Hidden"},
+		{Value: OverflowAuto, Label: "Auto"},
+		{Value: OverflowScroll, Label: "Scroll"},
+	}
+	// treeOverflowYOptions is the Tree's OverflowY list: Default first, with
+	// the plain label its rule answers to, then the explicit modes.
+	treeOverflowYOptions = []catalog.FieldOption{
+		{Value: OverflowDefault, Label: "Follow height"},
 		{Value: OverflowVisible, Label: "Visible"},
 		{Value: OverflowHidden, Label: "Hidden"},
 		{Value: OverflowAuto, Label: "Auto"},

@@ -56,6 +56,7 @@ func (d *comboDropdown) setFooter(label string) {
 	}
 	if d.footer == nil {
 		ft := NewList(d.ID() + "_footer")
+		ft.OverflowY = OverflowVisible // footer is a one-row list the dropdown positions; it does not scroll itself
 		ft.MinimalChrome = true
 		ft.flatSurface = true
 		ft.CellTruncate = TruncateEllipsis

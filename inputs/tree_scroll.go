@@ -7,20 +7,54 @@ import (
 	"github.com/ricochet2200/glimmer/theme"
 )
 
+// EffectiveOverflowX is the mode the horizontal axis runs in: OverflowX when
+// it is set to anything but OverflowDefault; else OverflowVisible — X is not
+// given a height-like default, so a Default on X reads as Visible as before.
+// Measure, Layout and the scroll paths read this, never the raw field.
+//
+// **invariant:** never returns OverflowDefault.
+func (tt *Tree) EffectiveOverflowX() Overflow {
+	if tt.OverflowX != OverflowDefault {
+		return tt.OverflowX
+	}
+	return OverflowVisible
+}
+
+// EffectiveOverflowY is the mode the vertical axis runs in: OverflowY when it
+// is set to anything but OverflowDefault; else OverflowAuto when the author
+// bounded the Tree's height — a vertical stretch weight above zero, or a max
+// height hint above zero (a fixed height is a max height equal to the min
+// height, so it is covered) — and OverflowVisible otherwise. Read at call
+// time, not cached, because SetStretch, SetFixedSize and SetMaxSize are
+// called after NewTree.
+//
+// **invariant:** never returns OverflowDefault.
+func (tt *Tree) EffectiveOverflowY() Overflow {
+	if tt.OverflowY != OverflowDefault {
+		return tt.OverflowY
+	}
+	if tt.Hints.StretchV > 0 || tt.Hints.Max.H > 0 {
+		return OverflowAuto
+	}
+	return OverflowVisible
+}
+
 // scrollsAny / absorbsAny report whether either axis is interactively
 // scrollable / clips-and-absorbs its overflow.
-func (tt *Tree) scrollsAny() bool { return tt.OverflowX.scrolls() || tt.OverflowY.scrolls() }
+func (tt *Tree) scrollsAny() bool {
+	return tt.EffectiveOverflowX().scrolls() || tt.EffectiveOverflowY().scrolls()
+}
 
 // ScrollsX reports whether horizontal overflow is interactively scrollable
 // (Auto/Scroll): content past the viewport's left/right edge is reachable by
 // scrolling, not clipped away. Exported so layout checkers (pagecheck) can
 // tell a scrollable overflow from a real containment violation.
-func (tt *Tree) ScrollsX() bool { return tt.OverflowX.scrolls() }
+func (tt *Tree) ScrollsX() bool { return tt.EffectiveOverflowX().scrolls() }
 
 // ScrollsY reports whether vertical overflow is interactively scrollable
 // (Auto/Scroll): content past the viewport's top/bottom edge is reachable by
 // scrolling, not clipped away.
-func (tt *Tree) ScrollsY() bool { return tt.OverflowY.scrolls() }
+func (tt *Tree) ScrollsY() bool { return tt.EffectiveOverflowY().scrolls() }
 
 // scrollBarW is the thickness of the Tree's own scrollbar bar, matching what
 // Container hands ScrollState so the two read alike side by side. The space the
@@ -82,10 +116,10 @@ func (tt *Tree) updateScrollMetrics() {
 	tt.showVBar, tt.showHBar = false, false
 
 	// Pass 1 — vertical, measured with no gutter reserved.
-	if tt.OverflowY.scrolls() {
+	if ey := tt.EffectiveOverflowY(); ey.scrolls() {
 		vp := tt.bodyViewport()
-		tt.showVBar = tt.OverflowY == OverflowScroll ||
-			(tt.OverflowY == OverflowAuto && tt.TotalRowsHeight() > vp.H)
+		tt.showVBar = ey == OverflowScroll ||
+			(ey == OverflowAuto && tt.TotalRowsHeight() > vp.H)
 	}
 	// Pass 2 — horizontal, measured against the width the vertical gutter left.
 	// Row heights were measured at the old column widths, so drop the cache
@@ -94,10 +128,10 @@ func (tt *Tree) updateScrollMetrics() {
 		tt.invalidateCellMetrics()
 		tt.ensureRowYs()
 	}
-	if tt.OverflowX.scrolls() {
+	if ex := tt.EffectiveOverflowX(); ex.scrolls() {
 		vp := tt.bodyViewport()
-		tt.showHBar = tt.OverflowX == OverflowScroll ||
-			(tt.OverflowX == OverflowAuto && tt.TotalColumnsWidth()+tt.trailingReserveW() > vp.W)
+		tt.showHBar = ex == OverflowScroll ||
+			(ex == OverflowAuto && tt.TotalColumnsWidth()+tt.trailingReserveW() > vp.W)
 	}
 	if tt.showHBar {
 		tt.invalidateCellMetrics()

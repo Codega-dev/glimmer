@@ -378,6 +378,7 @@ func shotManyRowsScrolled() Shot {
 				rows[i] = inputs.Row{Key: inputs.RowKey(leftPadIdx("Item", i)), Label: leftPadIdx("Item", i)}
 			}
 			tt.SetSource(rowsSource(rows))
+			tt.OverflowY = inputs.OverflowVisible // shot drives ScrollY by hand
 			tt.ScrollY = 120
 			return tt
 		},
@@ -436,6 +437,7 @@ func shotColumnsScrolledX() Shot {
 				}
 			}
 			tt.SetSource(rowsSource(rows))
+			tt.OverflowX = inputs.OverflowVisible // shot drives ScrollX by hand
 			tt.ScrollX = 240
 
 			tt.Layout(render.Rect{X: 0, Y: 0, W: 320, H: 420})
@@ -841,6 +843,7 @@ func shotStickyHeader() Shot {
 			}
 			tt.SetSource(rowsSource(rows))
 			tt.StickyHeader = true
+			tt.OverflowY = inputs.OverflowVisible // shot drives ScrollY by hand
 			tt.ScrollY = 80
 			return tt
 		},

@@ -374,9 +374,9 @@ func treeFeaturesFor(tree func(core.Widget) *Tree) []catalog.FieldSpec {
 		},
 		{
 			Name: "OverflowY", Label: "Vertical overflow",
-			Type: catalog.FieldEnum, Default: OverflowVisible,
-			Options: overflowOptions,
-			Doc:     "Auto/Scroll keeps the height the parent granted and scrolls the rows inside the Tree instead of growing the page; needs a bounded height (a fixed height or a stretch weight), or there is nothing to overflow.",
+			Type: catalog.FieldEnum, Default: OverflowDefault,
+			Options: treeOverflowYOptions,
+			Doc:     "Follow height (the default) resolves to Auto when the Tree's height is bounded — a vertical stretch weight or a max height hint — and to Visible when it sizes to its content. Auto/Scroll keeps the granted height and scrolls the rows inside the Tree instead of growing the page.",
 			Get:     func(w core.Widget) any { return tree(w).OverflowY },
 			Set:     func(w core.Widget, v any) { tree(w).OverflowY = v.(Overflow) },
 		},

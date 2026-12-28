@@ -1566,6 +1566,7 @@ func NewTree(id string) *Tree {
 		delBtns:       map[*TreeNode]*Button{},
 		selBoxes:      map[*TreeNode]*Checkbox{},
 		filters:       map[int]ColumnFilter{},
+		OverflowY:     OverflowDefault,
 		SortColumn:    -1,
 		resizingCol:   -1,
 		reorderCol:    -1,

@@ -113,6 +113,7 @@ type GanttFigureOptions struct {
 // set with no Today.
 func BuildGanttFigure(id string, tasks []*GanttTask, o GanttFigureOptions) *Tree {
 	tt := NewTree(id)
+	tt.OverflowY = OverflowVisible // a figure has no scrolling of its own
 	if err := catalog.ApplyVariant(tt, "Tree", "GanttFigure"); err != nil {
 		panic(err)
 	}

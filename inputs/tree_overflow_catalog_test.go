@@ -31,8 +31,11 @@ func TestTree_OverflowIsACatalogField(t *testing.T) {
 	}
 
 	tt := bigTree(50)
+	if tt.OverflowY != OverflowDefault {
+		t.Fatalf("premise: a fresh Tree starts at OverflowDefault, got %v", tt.OverflowY)
+	}
 	if got := tt.Measure(render.Constraints{MaxW: 400, MaxH: 200}); got.H <= 200 {
-		t.Fatalf("premise: an OverflowVisible Tree must report its content height, got %d", got.H)
+		t.Fatalf("premise: an unbounded Default Tree must report its content height, got %d", got.H)
 	}
 	spec.Set(tt, OverflowAuto)
 	if got := tt.Measure(render.Constraints{MaxW: 400, MaxH: 200}); got.H > 200 {

@@ -295,7 +295,7 @@ func (tt *Tree) measure(c render.Constraints) render.Size {
 	// to the bar, clipping the last column's text. Auto over-reserves when the
 	// content turns out to fit; that costs the gutter on a content-sized tree
 	// and is invisible on a stretched one.
-	if tt.OverflowY.scrolls() {
+	if tt.EffectiveOverflowY().scrolls() {
 		w += theme.Active().Tokens.ScrollbarGutter(tt.scrollBarW())
 	}
 	// Rows are measured at the width being asked about: c.MaxW when bounded,
@@ -336,7 +336,7 @@ func (tt *Tree) measure(c render.Constraints) render.Size {
 	h += tt.bottomChromeH()
 	// Internal band above the header (filter bar, "Add row"); 0 without one.
 	h += tt.topBandH()
-	if tt.OverflowX.scrolls() {
+	if tt.EffectiveOverflowX().scrolls() {
 		h += theme.Active().Tokens.ScrollbarGutter(tt.scrollBarW())
 	}
 	natural := render.Size{W: w, H: h}
@@ -350,10 +350,10 @@ func (tt *Tree) measure(c render.Constraints) render.Size {
 	// contract every existing caller relies on.
 	// A fitted timeline has no sideways overflow to restore: its width is the
 	// one offered, held to the Tree's own hints.
-	if !tt.OverflowX.absorbs() && tt.TimelineFit == nil && natural.W > result.W {
+	if !tt.EffectiveOverflowX().absorbs() && tt.TimelineFit == nil && natural.W > result.W {
 		result.W = natural.W
 	}
-	if !tt.OverflowY.absorbs() && natural.H > result.H {
+	if !tt.EffectiveOverflowY().absorbs() && natural.H > result.H {
 		result.H = natural.H
 	}
 	return result

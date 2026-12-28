@@ -34,7 +34,9 @@ func bigTree(rows int) *Tree {
 // TestTree_OverflowVisible_MeasuresToContent pins the default: a Tree with no
 // Overflow set still reports its full content height, so an ancestor grows (or
 // scrolls) to fit it. This is the contract FileExplorer and the dropdown list
-// depend on — they drive ScrollY themselves — so it must not change.
+// depend on — they drive ScrollY themselves — so it must not change. A fresh
+// Tree is at OverflowDefault, which resolves to Visible when no height bound
+// is set (bigTree sets none).
 func TestTree_OverflowVisible_MeasuresToContent(t *testing.T) {
 	tt := bigTree(50)
 	got := tt.Measure(render.Constraints{MaxW: 400, MaxH: 200})

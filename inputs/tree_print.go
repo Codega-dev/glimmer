@@ -25,13 +25,13 @@ func (tt *Tree) ExpandForPrint() (restore func()) {
 	offX, offY := tt.scroll.OffsetX, tt.scroll.OffsetY
 	sy, sx := tt.ScrollY, tt.ScrollX
 
-	if ox.absorbs() {
+	if tt.EffectiveOverflowX().absorbs() {
 		tt.OverflowX = OverflowVisible
 		tt.Base().Hints.Min.W, tt.Base().Hints.Max.W = 0, 0
 		tt.scroll.OffsetX = 0
 		tt.ScrollX = 0
 	}
-	if oy.absorbs() {
+	if tt.EffectiveOverflowY().absorbs() {
 		tt.OverflowY = OverflowVisible
 		tt.Base().Hints.Min.H, tt.Base().Hints.Max.H = 0, 0
 		tt.scroll.OffsetY = 0
@@ -160,6 +160,7 @@ func (tt *Tree) SplitPrint(availW, availH int) (head, tail core.Widget, ok bool)
 // twice. Flat tables degrade to copying every row.
 func (tt *Tree) splitShell(id string, rows []*TreeNode) *Tree {
 	out := NewTree(id)
+	out.OverflowY = OverflowVisible // print halves are laid out at full content height; they must not self-scroll
 	out.SetColumns(tt.columns)
 	out.CellFor = tt.CellFor
 	out.Designer = tt.Designer
