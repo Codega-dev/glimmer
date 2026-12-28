@@ -231,6 +231,23 @@ func TestMetaPanel_UndoKeysRunTheEditorsHistory(t *testing.T) {
 	}
 }
 
+// On a Mac the text field undoes with Cmd+Z. Left to itself it would keep a history
+// beside the editor's, and its undo would be one more edit there.
+func TestMetaPanel_CmdZIsTheEditorsUndo(t *testing.T) {
+	t.Cleanup(core.SetPlatformForTest(core.PlatformMac))
+	p, ed := newPanel(t, "---\ntitle: One\n---\nBody")
+	p.SetExpanded(true)
+	p.SetYAMLView(true)
+	typeInto(t, p, "x: 1\n")
+	p.yaml.OnKeyDown(&core.KeyEvent{Key: core.KeyZ, Modifiers: core.ModMeta})
+	if strings.Contains(ed.Source(), "x: 1") {
+		t.Errorf("Cmd+Z did not undo: %q", ed.Source())
+	}
+	if !ed.Redo() {
+		t.Error("the editor has nothing to redo: the undo was not its own")
+	}
+}
+
 func TestMetaPanel_ReadOnlyEditorHasNoChipAndAReadOnlyText(t *testing.T) {
 	p, ed := newPanel(t, "Body only.")
 	ed.SetEditable(false)
