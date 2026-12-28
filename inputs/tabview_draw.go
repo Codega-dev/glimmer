@@ -15,8 +15,11 @@ func (tv *TabView) Draw(s canvas.Surface) {
 		tv.drawVertical(s)
 		return
 	}
-	// Frame, strip and content surfaces first, from the chrome cache.
-	tv.drawChrome(s)
+	// Frame, strip and content surfaces first, from the chrome cache; an
+	// Inline TabView has none and shows the page it sits on.
+	if !tv.inline() {
+		tv.drawChrome(s)
+	}
 	tok := theme.Active().Tokens
 
 	// A collapsed strip (StripHeight 0, e.g. a single-tab TabView used as a

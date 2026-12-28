@@ -6,7 +6,8 @@ A modal overlay whose layout mirrors MUI's Dialog. `NewDialog(id)`.
 
 **Structure:**
 - **Title** (optional) — the theme's **Title** text role (`theme.UITextStyleTitle`),
-  drawn in a fixed-height header band whose height is measured from the role.
+  drawn in a header band whose height is measured from the role. A title wider
+  than the card wraps, and the band grows by one line for each wrapped line.
 - **Content** — the body widget, set via `SetContent`, padded by `Padding`.
 - **Actions** (optional) — right-aligned widgets in a fixed-height footer; add
   them with `AddAction` (which links their parent so clicks bubble to the dialog).

@@ -31,7 +31,7 @@ var wantVariants = map[string][]string{
 	"NumberInput":  {"Bare", "Filled", "Outlined"},
 	"RadioButton":  {"Card", "Ring"},
 	"Stepper":      {"AlternativeLabel", "Horizontal", "NonLinear", "Vertical"},
-	"TabView":      {"FullWidth", "Standard", "Stepper"},
+	"TabView":      {"FullWidth", "Inline", "Standard", "Stepper"},
 	"TextInput":    {"Bare", "Filled", "Outlined", "Password"},
 	"Tree":         {"Embedded", "Gantt", "GanttCompact", "GanttFigure", "GanttPortfolio", "List", "Paginated", "Table", "Table Compact Actions", "Tree"},
 	"ChipInput":    {"Bare", "Filled", "Outlined"},

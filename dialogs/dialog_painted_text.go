@@ -33,11 +33,16 @@ func (d *Dialog) PaintedText() []core.TextRun {
 	}
 	attr := theme.UIText(theme.UITextStyleTitle)
 	h, _ := theme.UITextMetrics(theme.UITextStyleTitle)
+	naturalW := 0
+	lines := d.titleLines(b.W)
+	for _, line := range lines {
+		naturalW = max(naturalW, render.MeasureRichText(line, attr))
+	}
 	return []core.TextRun{{
 		Text:     d.Title,
 		Box:      box,
-		NaturalW: render.MeasureRichText(d.Title, attr),
-		NaturalH: h,
+		NaturalW: naturalW,
+		NaturalH: h * len(lines),
 		Color:    col,
 		Fill:     fill,
 	}}

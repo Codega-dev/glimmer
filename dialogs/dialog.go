@@ -50,7 +50,7 @@ func dlgSpace(mult float64) int { return theme.Active().Tokens.Space(mult) }
 // width like every other scroller.
 func dlgScrollbarW() int { return dlgSpace(theme.ScrollbarUnits) }
 
-// dlgTitleH is the title band height, measured from the Title text role: the
+// dlgTitleH is the band height of a one-line title, measured from the Title text role: the
 // 24px top pad, the Title role's line height and the 16px gap under the title
 // (the Material 3 16dp gap), resolved at call time so a theme change
 // re-measures the band.
@@ -255,7 +255,8 @@ func (v DialogVariant) anchored() bool {
 // dialogs, allowing nested-dialog stacking.
 //
 // Structure mirrors MUI's Dialog layout:
-//   - Title (optional): drawn in a fixed-height header band.
+//   - Title (optional): drawn in a header band; a title wider than the card
+//     wraps and the band grows by a line for each wrapped line.
 //   - Content: the body widget, padded horizontally by Padding on each side.
 //   - Actions (optional): widgets drawn right-aligned in a fixed-height footer.
 //     Add them via AddAction, which also links their parent pointer so event
@@ -358,7 +359,10 @@ type Dialog struct {
 	screenW, screenH int
 
 	// laidGen is the frame generation Update last laid the open dialog out at.
-	laidGen uint64
+	// laidTitleH is the title band height the last Layout used, so Update
+	// re-sizes an open dialog whose title now wraps to another line count.
+	laidTitleH int
+	laidGen    uint64
 
 	// bodyHost is the lazily-created container that holds children added via
 	// AddChild and is arranged by the layout passed to SetLayout — this is
@@ -434,7 +438,7 @@ func (d *Dialog) layoutHeaderActions(r render.Rect) {
 	if len(d.HeaderActions) == 0 {
 		return
 	}
-	bandH := dlgTitleH()
+	bandH := d.titleBandH(r.W)
 	if d.Title == "" {
 		bandH = dlgTitleTopPad() + dlgBtnH()
 	}
@@ -709,10 +713,6 @@ func (d *Dialog) sizeToScreen() {
 		return
 	}
 
-	titleH := 0
-	if d.Title != "" {
-		titleH = dlgTitleH()
-	}
 	// Use a larger actions band when there is no title so the button has
 	// the same outer margin below it as dlgContentTopPad() has above the body.
 	actionsH := d.actionsBandH()
@@ -734,7 +734,7 @@ func (d *Dialog) sizeToScreen() {
 			sz = body.Measure(render.Constraints{MaxW: screenW - d.Padding*2})
 		}
 		d.contentH = sz.H
-		dlgH := titleH + bodyTopPad + sz.H + actionsH
+		dlgH := d.titleBandH(screenW) + bodyTopPad + sz.H + actionsH
 		y := 0
 		if d.effectiveVariant() == DialogAnchorBottom {
 			y = screenH - dlgH
@@ -772,6 +772,8 @@ func (d *Dialog) sizeToScreen() {
 		}
 	}
 	d.contentH = contentH
+
+	titleH := d.titleBandH(dlgW)
 
 	// Height cap: when Scrollable, never grow past screen-margin so the
 	// content scrolls within a fixed body region instead of running
@@ -908,10 +910,6 @@ func (d *Dialog) Measure(c render.Constraints) render.Size {
 	if !d.DesignMode {
 		return d.BaseWidget.Measure(c)
 	}
-	titleH := 0
-	if d.Title != "" {
-		titleH = dlgTitleH()
-	}
 	bodyTopPad := 0
 	if d.Title == "" {
 		bodyTopPad = dlgContentTopPad()
@@ -937,7 +935,7 @@ func (d *Dialog) Measure(c render.Constraints) render.Size {
 	if w > maxW {
 		w = maxW
 	}
-	return render.Size{W: w, H: titleH + bodyTopPad + contentH + actionsH}
+	return render.Size{W: w, H: d.titleBandH(w) + bodyTopPad + contentH + actionsH}
 }
 
 // opticalPadder is implemented by an action widget whose container is
@@ -954,10 +952,8 @@ func (d *Dialog) Layout(r render.Rect) { // Remember a tree anchor while we're l
 	}
 	d.SetBounds(r)
 
-	titleH := 0
-	if d.Title != "" {
-		titleH = dlgTitleH()
-	}
+	titleH := d.titleBandH(r.W)
+	d.laidTitleH = titleH
 	actionsH := d.actionsBandH()
 	bodyTopPad := 0
 	if d.Title == "" {
@@ -1111,7 +1107,9 @@ func (d *Dialog) Update() {
 		return
 	}
 	gen := core.FrameGeneration()
-	if d.Scrollable && body.Measure(render.Constraints{MaxW: d.bodyRect.W, MaxH: 0}).H != d.contentH {
+	b := d.Bounds()
+	if retitled := d.titleBandH(b.W) != d.laidTitleH; retitled ||
+		d.Scrollable && body.Measure(render.Constraints{MaxW: d.bodyRect.W, MaxH: 0}).H != d.contentH {
 		// Re-size the frame, not just the body: content that grew but still fits
 		// should make the dialog taller and re-centre it, and only content that
 		// overruns the screen should start scrolling.
@@ -1268,17 +1266,17 @@ func (d *Dialog) drawSurface(s canvas.Surface) {
 		attr := theme.UIText(theme.UITextStyleTitle)
 		_, ascent := theme.UITextMetrics(theme.UITextStyleTitle)
 		tr := d.titleRect()
-		render.DrawRichStyledText(s, d.Title, tr.X, tr.Y+ascent, col, attr)
+		line, _ := theme.UITextMetrics(theme.UITextStyleTitle)
+		for i, text := range d.titleLines(r.W) {
+			render.DrawRichStyledText(s, text, tr.X, tr.Y+i*line+ascent, col, attr)
+		}
 	}
 
 	// Scrollable dividers and scrollbar — only when content overflows (Material 3).
 	if d.Scrollable && d.contentH > d.bodyRect.H {
 		tk := theme.Active().Tokens
 		divCol := tk.OutlineVariant
-		titleH := 0
-		if d.Title != "" {
-			titleH = dlgTitleH()
-		}
+		titleH := d.titleBandH(r.W)
 		actionsH := 0
 		if len(d.Actions) > 0 {
 			// The divider sits at the top of the footer band the layout used,
@@ -1357,12 +1355,46 @@ func (d *Dialog) drawBlurredBackdrop(s canvas.Surface) {
 	}
 }
 
-// titleRect is the line box the title paints in: dlgTitleTopPad below the
-// card top, inset by Padding on both sides, one Title-role line tall. Draw
-// sets the baseline at its top plus the role's ascent. Shared by drawSurface
-// and PaintedText.
+// titleRect is the box the title's lines paint in: dlgTitleTopPad below the
+// card top, inset by Padding on both sides, one Title-role line tall per
+// wrapped line. Draw sets the first baseline at its top plus the role's
+// ascent. Shared by drawSurface and PaintedText.
 func (d *Dialog) titleRect() render.Rect {
 	r := d.Bounds()
 	h, _ := theme.UITextMetrics(theme.UITextStyleTitle)
-	return render.Rect{X: r.X + d.Padding, Y: r.Y + dlgTitleTopPad(), W: r.W - 2*d.Padding, H: h}
+	return render.Rect{X: r.X + d.Padding, Y: r.Y + dlgTitleTopPad(), W: d.titleW(r.W), H: h * max(1, len(d.titleLines(r.W)))}
+}
+
+// titleW is the width the title may use in a card cardW wide: the card less
+// the Padding on both sides and the header actions beside it.
+func (d *Dialog) titleW(cardW int) int {
+	w := cardW - 2*d.Padding
+	for _, a := range d.HeaderActions {
+		w -= a.Measure(render.Constraints{MaxW: cardW}).W + dlgActionGap()
+	}
+	return max(0, w)
+}
+
+// titleLines is the title wrapped to a card cardW wide, nil with no title.
+func (d *Dialog) titleLines(cardW int) []string {
+	if d.Title == "" {
+		return nil
+	}
+	attr := theme.UIText(theme.UITextStyleTitle)
+	lines, _ := render.WrapRunes([]rune(d.Title), max(1, d.titleW(cardW)),
+		func(s string) int { return render.MeasureRichText(s, attr) },
+		func(s string) []int { return render.RichTextPrefixOffsets(s, attr) })
+	return lines
+}
+
+// titleBandH is the title band's height in a card cardW wide: dlgTitleH for
+// one line and one more Title-role line for each further wrapped line, 0 with
+// no title.
+func (d *Dialog) titleBandH(cardW int) int {
+	n := len(d.titleLines(cardW))
+	if n == 0 {
+		return 0
+	}
+	line, _ := theme.UITextMetrics(theme.UITextStyleTitle)
+	return dlgTitleH() + (n-1)*line
 }

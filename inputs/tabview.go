@@ -60,6 +60,11 @@ const (
 // error, disabled, caption, icon, the linear gate) is the Stepper's own API,
 // reached through Steps(); plain tabs never show it.
 //
+// Inline (horizontal only) is for tabs that are a section of a page: the
+// TabView paints no surface or frame of its own, and its height follows the
+// open tab, so a page that scrolls as one column never holds the blank space
+// a taller hidden tab would need — surfaced as the Inline variant.
+//
 // MUI parity: Variant selects standard / fullWidth strip behaviour.
 // Centered (only meaningful in standard) shifts the strip so it sits
 // centered when the natural width is shorter than the bar. Overflow needs
@@ -117,6 +122,10 @@ type TabView struct {
 	// RailWidth is the extent of the rail when Vertical = true. Ignored
 	// in horizontal mode (StripHeight drives that case). Default 160.
 	RailWidth int
+	// Inline drops the strip and content surfaces and sizes the TabView to
+	// its open tab. Ignored when Vertical is set.
+	Inline bool
+
 	// Vertical flips the strip into a left-edge rail with the content
 	// stack to its right (MUI Navigation Rail / [SidebarTabs] variant).
 	// Set this before the first AddTab — flipping it later does not
