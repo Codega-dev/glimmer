@@ -34,7 +34,7 @@ space.
 
 ## Hidden entries
 
-`SetTabHidden(idx, true)` removes a rail entry from layout, paint and hit-testing while keeping its index and every per-entry setting (icon, tooltip, badge, click handler) intact; `SetTabHidden(idx, false)` restores it. Use it for entries that exist only in some states (for example a voice entry that exists only while voice commands can run). Hiding the active destination selects the nearest visible destination; hiding an action entry leaves `Active()` unchanged.
+`SetTabHidden(idx, true)` removes an entry from layout, paint and hit-testing in both the vertical rail and the horizontal strip, in every variant, while keeping its index and every per-entry setting (icon, tooltip, badge, click handler) intact; `SetTabHidden(idx, false)` restores it. A hidden entry takes zero space in the horizontal strip just as in the vertical rail: it reserves no label, close-slot or badge width, receives no FullWidth share, and is skipped by scrolling and hit-testing. Use it for entries that exist only in some states (for example a voice entry that exists only while voice commands can run). Hiding the active destination selects the nearest visible destination; hiding an action entry leaves `Active()` unchanged.
 
 ## Action entries' on state
 

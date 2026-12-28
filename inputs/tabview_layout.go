@@ -140,6 +140,9 @@ func (tv *TabView) stripNaturalWidth(maxH int) int {
 		maxH = tv.StripHeight
 	}
 	for i := 0; i < tv.group.Len(); i++ {
+		if tv.tabHiddenAt(i) {
+			continue
+		}
 		btn := tv.group.Button(i)
 		if btn == nil {
 			continue
@@ -456,6 +459,9 @@ func closeSlotPad() int { return theme.Active().Tokens.Space(1) }
 // closeWidthAt returns the width reserved for the close button at tab i,
 // or 0 if that tab has no close button. Includes a corner inset.
 func (tv *TabView) closeWidthAt(i int) int {
+	if tv.tabHiddenAt(i) {
+		return 0
+	}
 	if i < len(tv.closeButtons) && tv.closeButtons[i] != nil {
 		return closeButtonSize + closeSlotPad()*2
 	}
@@ -503,6 +509,9 @@ func (tv *TabView) badgeWidthAt(i int) int {
 	if i < 0 || i >= len(tv.badges) || tv.badges[i] == nil {
 		return 0
 	}
+	if tv.tabHiddenAt(i) {
+		return 0
+	}
 	if i < len(tv.closeButtons) && tv.closeButtons[i] != nil {
 		return 0
 	}
@@ -523,20 +532,27 @@ func (tv *TabView) badgeVisibleAt(i int) bool {
 	if i < 0 || i >= len(tv.badges) {
 		return false
 	}
+	if tv.tabHiddenAt(i) {
+		return false
+	}
 	b := tv.badges[i]
 	return b != nil && b.IsVisible()
 }
 
 // layoutStrip positions the tab buttons at (x, y) within stripW.
 //
-//   - FullWidth while the labels fit: each button gets stripW / N (last
-//     absorbs rounding). Once natural widths exceed the strip, FullWidth
-//     degrades to the overflow regime below instead of crushing labels.
+//   - FullWidth while the labels fit: each visible button gets stripW / N
+//     (the last visible one absorbs rounding). Hidden entries take no
+//     share. Once natural widths exceed the strip, FullWidth degrades to
+//     the overflow regime below instead of crushing labels.
 //   - Overflow regime (Standard, FullWidth-overflow):
 //     natural widths shifted by scrollX with edge chevrons and viewport
 //     clipping; spacers consume leftover only when the strip fits, else
 //     collapse to zero. Standard centers the run when Centered is set and
 //     the strip fits.
+//
+// Hidden entries have width 0 in every regime: they reserve no label,
+// close or badge width, count as no spacer, and advance bx by nothing.
 //
 // Overflow needs no opt-in: any variant pans on wheel with chevrons whenever
 // naturalTotal exceeds stripW.
@@ -566,6 +582,9 @@ func (tv *TabView) layoutStrip(x, y, stripW int) {
 	spacers := 0
 	widths := make([]int, n)
 	for i := 0; i < n; i++ {
+		if tv.tabHiddenAt(i) {
+			continue
+		}
 		if tv.group.IsSpacer(i) {
 			spacers++
 			continue
@@ -581,16 +600,31 @@ func (tv *TabView) layoutStrip(x, y, stripW int) {
 		naturalTotal += widths[i]
 	}
 	if tv.variant == TabVariantFullWidth && naturalTotal <= stripW {
-		each := stripW / n
+		visible := 0
+		lastVisible := -1
+		for i := 0; i < n; i++ {
+			if tv.tabHiddenAt(i) {
+				continue
+			}
+			visible++
+			lastVisible = i
+		}
+		each := 0
+		if visible > 0 {
+			each = stripW / visible
+		}
 		bx := x
 		for i := 0; i < n; i++ {
+			if tv.tabHiddenAt(i) {
+				continue
+			}
 			btn := tv.group.Button(i)
 			if btn == nil {
 				continue
 			}
 			w := each
-			if i == n-1 {
-				w = stripW - (each * (n - 1))
+			if i == lastVisible {
+				w = stripW - (each * (visible - 1))
 			}
 			cw := tv.closeWidthAt(i)
 			lw := w
@@ -605,6 +639,7 @@ func (tv *TabView) layoutStrip(x, y, stripW int) {
 		}
 		tv.stripNaturalW = naturalTotal
 		tv.stripMaxScroll = 0
+		tv.scrollX = 0
 		tv.group.SetBounds(render.Rect{X: x, Y: y, W: stripW, H: tv.StripHeight})
 		return
 	}
@@ -617,6 +652,9 @@ func (tv *TabView) layoutStrip(x, y, stripW int) {
 		if leftover > 0 {
 			each := leftover / spacers
 			for i := 0; i < n; i++ {
+				if tv.tabHiddenAt(i) {
+					continue
+				}
 				if tv.group.IsSpacer(i) {
 					widths[i] = each
 					naturalTotal += each
@@ -643,6 +681,9 @@ func (tv *TabView) layoutStrip(x, y, stripW int) {
 	}
 	bx := startX
 	for i := 0; i < n; i++ {
+		if tv.tabHiddenAt(i) {
+			continue
+		}
 		btn := tv.group.Button(i)
 		if btn == nil {
 			// Spacer slot: claim its share of leftover width by advancing
