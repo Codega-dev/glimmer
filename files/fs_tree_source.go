@@ -99,7 +99,7 @@ func (s *FSTreeSource) Page(parent inputs.RowKey, offset, limit int, done func(i
 				Key:     inputs.RowKey(e.Path),
 				Label:   e.displayName(),
 				Dimmed:  e.Dimmed,
-				HasKids: e.IsDir,
+				HasKids: e.IsDir && !e.Empty,
 			})
 		}
 		total := len(rows)

@@ -175,6 +175,7 @@ type FileEntry struct {
 	Modified time.Time
 	Label    string // display text; empty means Name
 	Dimmed   bool   // draw the row in the theme's muted text colour
+	Empty    bool   // a directory known to list nothing: its row has no caret
 }
 
 // displayName is the text shown for e.
