@@ -22,6 +22,14 @@ Widget overview: [index.md](../../files/file-explorer/index.md).
 
 **Expect:** As the base shot, with the DragToMove setting disabled.
 
+## caret-folds-true
+
+![caret-folds-true](tree.assets/caret-folds-true.png)
+
+**Config:** Tree variant with CaretFolds = true.
+
+**Expect:** A click on a folder's name selects and opens it and never folds it; only its caret folds. For folders that are something to open themselves.
+
 ## suppress-hierarchy-true
 
 ![suppress-hierarchy-true](tree.assets/suppress-hierarchy-true.png)
@@ -165,6 +173,14 @@ Widget overview: [index.md](../../files/file-explorer/index.md).
 **Config:** Tree variant with IndentGuides = false.
 
 **Expect:** A hairline rule per ancestor level, so deep nesting stays scannable.
+
+## hide-icons-true
+
+![hide-icons-true](tree.assets/hide-icons-true.png)
+
+**Config:** Tree variant with HideIcons = true.
+
+**Expect:** Rows without a leading icon, for a tree whose entries are all of one kind.
 
 ## suppress-header-false
 

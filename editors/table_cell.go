@@ -46,6 +46,8 @@ type tableCell struct {
 	drawn bool // the paragraphs show, and the handlers are theirs
 	pick  cellSelection
 
+	pointed pointedLink // see Editor.pointed
+
 	// The table measures every cell on every layout, at one or two widths.
 	sizes [2]measuredCell
 }
@@ -147,6 +149,13 @@ func (c *tableCell) wire() {
 			core.SetCursorShape(core.CursorShapePointer)
 			ev.Handled = true // the table and the editor would set it back
 		}
+		c.pointAt(ev.Pos)
+	}
+	c.OnHover = func(ev *core.HoverEvent) {
+		if !ev.Entered && c.pointed.href != "" {
+			c.pointed = pointedLink{}
+			c.Repaint()
+		}
 	}
 	c.OnMouseUp = func(*core.MouseEvent) { c.pick.dragging = false }
 	c.OnKeyDown = func(ev *core.KeyEvent) {
@@ -175,7 +184,20 @@ func (c *tableCell) wire() {
 }
 
 func (c *tableCell) ctx(w int) *RenderCtx {
-	return &RenderCtx{Theme: theme.Active(), MaxW: max(1, w), Flavor: c.r.flavor}
+	return &RenderCtx{Theme: theme.Active(), MaxW: max(1, w), Flavor: c.r.flavor, pointed: c.pointed}
+}
+
+// pointAt is Editor.pointAt for the links of the cell.
+func (c *tableCell) pointAt(pos render.Point) {
+	if !theme.Active().Editor.LinkUnderlineOnHover {
+		return
+	}
+	b := c.Bounds()
+	next := pointedLink{href: c.linkAt(pos), at: render.Point{X: pos.X - b.X, Y: pos.Y - b.Y}}
+	if next.href != c.pointed.href {
+		c.Repaint()
+	}
+	c.pointed = next
 }
 
 // IsTreeText has the table pad the cell's row as it does for text.

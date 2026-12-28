@@ -296,6 +296,12 @@ muddy their content. Reach for a stronger `OnSurface` token or shift the
 surface; never fake emphasis with a raw color, which the raw-color rule
 rejects anyway.
 
+An inline link is underlined, so it does not depend on its colour. A theme that
+sets `EditorStyles.LinkUnderlineOnHover` gives that up for a page of quieter
+text: the underline shows only under the pointer. Its `LinkText` then has to
+hold 3:1 against `OnSurface` as well, because colour is all that marks a link at
+rest, and on a touch screen all there ever is.
+
 ## Contrast by construction
 
 The built theme meets those ratios by construction rather than by review:

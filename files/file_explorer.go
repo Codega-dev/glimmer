@@ -111,7 +111,9 @@ func (r *fileExplorerRow) Draw(s canvas.Surface) {
 	// reserved whenever an icon source applies so labels stay aligned.
 	entry, haveEntry := r.fe.entryFor(r.node)
 	var icon image.Image
-	if r.fe.IconFor != nil {
+	if r.fe.HideIcons {
+		// No icon, and no slot below.
+	} else if r.fe.IconFor != nil {
 		icon = r.fe.IconFor(entry, r.node.Expanded)
 	} else if haveEntry {
 		icon = theme.Active().ResolveIcon(defaultFileIconName(entry, r.node.Expanded), iconSize)
@@ -126,7 +128,7 @@ func (r *fileExplorerRow) Draw(s canvas.Surface) {
 		// this the raw white icon shows through.
 		s.DrawImageRectTinted(icon, dst, tk.OnSurfaceVariant)
 	}
-	if icon != nil || r.fe.IconFor != nil {
+	if icon != nil || r.fe.IconFor != nil && !r.fe.HideIcons {
 		x += iconSize + iconGap
 	}
 	// Row labels use the proportional UI face (Roboto-equivalent) so they
@@ -173,6 +175,7 @@ type FileEntry struct {
 	Modified time.Time
 	Label    string // display text; empty means Name
 	Dimmed   bool   // draw the row in the theme's muted text colour
+	Empty    bool   // a directory known to list nothing: its row has no caret
 }
 
 // displayName is the text shown for e.
@@ -234,6 +237,12 @@ type FileExplorer struct {
 	// return nil from it to suppress the icon on a given row).
 	IconFor func(e FileEntry, expanded bool) image.Image
 
+	// HideIcons draws the rows without a leading icon and without its slot, so
+	// the names start at the carets. For a tree whose entries are all of one
+	// kind, such as the pages of a manual, where an icon says nothing. IconFor
+	// does not count then.
+	HideIcons bool
+
 	// Filter, when non-nil, gates which files appear in the tree: an entry
 	// it returns false for is hidden. Directories are always shown (so the
 	// tree stays navigable) — Filter only decides files. Hosts use it to
@@ -254,6 +263,14 @@ type FileExplorer struct {
 	// be wired (SetFS wires it): with OnMove nil the drag is suppressed
 	// regardless, so the explorer never offers a drag that can't drop.
 	DragToMove bool
+
+	// CaretFolds gives a folder's name and its caret a job each: a click on the
+	// name selects the folder and opens it, and never folds it; the caret folds
+	// and unfolds it, and selects nothing. For a tree whose folders are something
+	// to open themselves, such as chapters with a page of their own, where the
+	// click that shows the page must not hide what is under it. Off, a click
+	// anywhere on the row does both. The keyboard is the same either way.
+	CaretFolds bool
 
 	// SpringOpenDelay is how many frames a drag must dwell over a collapsed
 	// folder before it auto-expands ("spring-loaded folders"), so the user can
@@ -416,6 +433,18 @@ func NewFileExplorer(id string) *FileExplorer {
 	// A real tree view benefits from indent guides so deep nesting stays
 	// scannable; data tables leave this off (guide-free).
 	fe.IndentGuides = true
+
+	// With CaretFolds the presses of a double click have done all that is to do
+	// with a folder; the Tree would fold it.
+	double := fe.OnDoubleClick
+	fe.OnDoubleClick = func(ev *core.MouseEvent) {
+		if row := fe.RowAt(ev.Pos); fe.CaretFolds && row >= 0 && row < len(fe.VisibleNodes()) {
+			if e, ok := fe.entryFor(fe.VisibleNodes()[row]); ok && e.IsDir {
+				return
+			}
+		}
+		double(ev)
+	}
 
 	// Render each row as an icon + label cell. The icon resolves from
 	// fe.IconFor when set, otherwise the built-in default by kind (folder /

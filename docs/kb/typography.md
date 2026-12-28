@@ -70,7 +70,8 @@ band. A block's spacing before and after is Paragraph's.
 - *Inline marks* — bold, italic, strikethrough, link, inline code — compose
   with any role, so they are not roles. A mark gets at most a colour in
   `EditorStyles`, and only when the editor paints that mark: links paint in
-  `EditorStyles.LinkText` (falls back to `Tokens.LinkText`, then `Primary`);
+  `EditorStyles.LinkText` (falls back to `Tokens.LinkText`, then `Primary`),
+  underlined always or, with `LinkUnderlineOnHover`, only under the pointer;
   struck runs paint text and line in `EditorStyles.StrikethroughText`, and
   zero keeps the run's own colour; inline code is the Code role plus the
   `CodeBackground` / `CodeBorder` chip. The editor has no highlight mark, so

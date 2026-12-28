@@ -23,6 +23,11 @@ func (fe *FileExplorer) handleMouseDown(ev *core.MouseEvent) {
 		return
 	}
 	node := visible[idx]
+	if fe.CaretFolds && fe.CaretAt(ev.Pos) == node {
+		fe.ToggleExpand(node)
+		fe.Repaint()
+		return
+	}
 
 	switch {
 	case ev.Modifiers.Has(core.ModShift) && fe.anchorRow >= 0:
@@ -38,13 +43,13 @@ func (fe *FileExplorer) handleMouseDown(ev *core.MouseEvent) {
 		// the click lands on an already-selected row so a drag can carry
 		// all of them. A plain click on a folder also toggles its expansion
 		// — a single click expands / collapses, with no separate caret
-		// hit-test (VS Code behaviour).
+		// hit-test (VS Code behaviour). With CaretFolds it only expands.
 		if !(fe.IsSelected(node) && fe.SelectionCount() > 1) {
 			fe.ClearSelection()
 			fe.Select(node)
 		}
 		fe.anchorRow = idx
-		if e, ok := fe.entryFor(node); ok && e.IsDir {
+		if e, ok := fe.entryFor(node); ok && e.IsDir && !(fe.CaretFolds && node.Expanded) {
 			fe.ToggleExpand(node)
 		}
 	}

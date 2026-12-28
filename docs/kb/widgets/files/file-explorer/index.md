@@ -18,9 +18,27 @@ shots are of an empty explorer, since the shot tool binds no file system.
 ## Rows
 
 A row shows the entry's `Label`, or its `Name` when that is empty, and a
-`Dimmed` entry's text is muted. Rename starts from `Name`. Rows keep the
+`Dimmed` entry's text is muted. The leading icon tells folders from files, or
+what `IconFor` returns; `HideIcons` drops it and its slot, for a tree whose
+entries are all of one kind. Rename starts from `Name`. Rows keep the
 `ReadDir` order; see
 [Display order](../../../glimmer-files-and-catalog.md#display-order).
+
+## Folders
+
+A click anywhere on a folder's row selects it and folds or unfolds it. With
+`CaretFolds` a click on its name selects and opens it and never folds it, and
+only its caret folds: for folders that are something to open themselves, such as
+the chapters of a manual, where the click that shows the chapter's page must not
+hide its sections.
+
+A caret says that there is something to unfold. A file system that knows of a
+directory that it lists nothing sets `FileEntry.Empty`, and the row has no caret
+until the directory gets its first entry. One that does not know leaves it, and
+the row has a caret like any folder's.
+
+A host that opens something on a press asks
+`CaretAt(ev.Pos)` first, which is the row whose caret the press is on.
 
 ## Toolbar
 
@@ -35,8 +53,8 @@ strip pinned while the rows scroll beneath it.
 
 Every property a page saves is a catalog field under its Go name (see
 [How a catalog field is saved](../../../glimmer-files-and-catalog.md#how-a-catalog-field-is-saved)).
-Besides its own `RootPath`, `NewFileBase`, `DragToMove`, `SpringOpenDelay`,
-`Fill`, `MinimalChrome` and `IndentGuides`, the explorer lists the embedded
+Besides its own `RootPath`, `NewFileBase`, `DragToMove`, `CaretFolds`, `SpringOpenDelay`,
+`Fill`, `MinimalChrome`, `IndentGuides` and `HideIcons`, the explorer lists the embedded
 Tree's properties from `inputs.TreeCatalogFields` (every Tree field except
 `Variant` and `Shape`), with the Defaults its constructor sets
 (`HideRoot`, `SuppressHeader`, `Selection` Multi, `OverflowY` Auto,

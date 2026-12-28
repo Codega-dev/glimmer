@@ -397,6 +397,9 @@ type Editor struct {
 	// hit-tests these recorded rects itself.
 	linkRegions []linkRegion
 
+	// pointed is the link under the pointer while the theme underlines only that.
+	pointed pointedLink
+
 	// linkActivatedPub fires when a link is followed (click in a read-only
 	// view, Ctrl/Cmd+click while editing) with the classified target. Anchors
 	// are resolved internally (scroll) and not published; everything else is

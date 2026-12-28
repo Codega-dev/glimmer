@@ -1,6 +1,7 @@
 package files
 
 import (
+	"slices"
 	"sort"
 	"strings"
 
@@ -142,6 +143,9 @@ func (s *explorerSource) publishDir(dir string) {
 		fe.entryCache[e.Path] = e
 	}
 	parent := inputs.RowKey(dir)
+	if e := fe.entryCache[dir]; e.Empty && len(entries) > 0 {
+		s.fill(e)
+	}
 	old := s.listed[parent]
 	if fe.fs != nil && listingOrdered(fe.fs, dir) && reordered(old, entries) {
 		s.listed[parent] = entries
@@ -179,7 +183,7 @@ func (s *explorerSource) publishDir(dir string) {
 				Kind: inputs.ChangeInsert, Parent: parent,
 				Index: i, Key: inputs.RowKey(e.Path), Item: &r,
 			})
-		case prev.Name != e.Name || prev.Label != e.Label || prev.Dimmed != e.Dimmed:
+		case prev.Name != e.Name || prev.Label != e.Label || prev.Dimmed != e.Dimmed || prev.Empty != e.Empty:
 			r := row
 			s.changes.Publish(inputs.Change{
 				Kind: inputs.ChangeUpdate, Key: inputs.RowKey(e.Path), Item: &r,
@@ -187,6 +191,20 @@ func (s *explorerSource) publishDir(dir string) {
 		}
 	}
 	s.listed[parent] = entries
+}
+
+// fill gives the directory e, listed as empty, its caret: it got its first entry,
+// and the listing that e is in may not be read again.
+func (s *explorerSource) fill(e FileEntry) {
+	e.Empty = false
+	s.fe.entryCache[e.Path] = e
+	above := inputs.RowKey(s.fe.dirOf(e.Path))
+	if i := slices.IndexFunc(s.listed[above], func(o FileEntry) bool { return o.Path == e.Path }); i >= 0 {
+		s.listed[above] = slices.Clone(s.listed[above])
+		s.listed[above][i] = e
+	}
+	r := s.rowFor(e)
+	s.changes.Publish(inputs.Change{Kind: inputs.ChangeUpdate, Key: inputs.RowKey(e.Path), Item: &r})
 }
 
 // reordered reports whether the paths present in both listings changed their
@@ -225,7 +243,7 @@ func (s *explorerSource) rowFor(e FileEntry) inputs.Row {
 		Key:     inputs.RowKey(e.Path),
 		Label:   e.displayName(),
 		Dimmed:  e.Dimmed,
-		HasKids: e.IsDir,
+		HasKids: e.IsDir && !e.Empty,
 	}
 }
 

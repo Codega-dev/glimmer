@@ -25,8 +25,12 @@ func (b *Button) IsIconOnly() bool { return b.isIconVariant() }
 
 // SetIconName swaps the rendered icon and re-resolves it through the active
 // theme at the variant's glyph size. Use when the underlying action changes
-// (e.g. play becomes pause).
+// (e.g. play becomes pause). On a button with a text it is SetStartIcon.
 func (b *Button) SetIconName(name string) {
+	if !b.isIconVariant() {
+		b.SetStartIcon(name)
+		return
+	}
 	b.Label.IconName = name
 	// The rasterised glyph is a white mask; without IconTint it paints white
 	// instead of following the button's resolved text colour. Mirror

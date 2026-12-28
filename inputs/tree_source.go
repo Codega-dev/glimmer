@@ -304,10 +304,7 @@ func (tt *Tree) applyRowTo(n *TreeNode, r Row) {
 	}
 	n.Label = r.Label
 	n.IsSubheader = r.Subheader
-	n.hasKids = r.HasKids
-	if r.HasKids {
-		n.HasUnloadedChildren = true
-	}
+	n.hasKids, n.HasUnloadedChildren = r.HasKids, r.HasKids
 	if r.Cells != nil {
 		n.Cells = r.Cells
 	}

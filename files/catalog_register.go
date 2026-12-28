@@ -30,6 +30,12 @@ func init() {
 				Get: func(w core.Widget) any { return w.(*FileExplorer).DragToMove },
 				Set: func(w core.Widget, v any) { w.(*FileExplorer).DragToMove = v.(bool) },
 			},
+			{
+				Name: "CaretFolds", Label: "Only the caret folds", Type: catalog.FieldBool, Default: false,
+				Doc: "A click on a folder's name selects and opens it and never folds it; only its caret folds. For folders that are something to open themselves.",
+				Get: func(w core.Widget) any { return w.(*FileExplorer).CaretFolds },
+				Set: func(w core.Widget, v any) { w.(*FileExplorer).CaretFolds = v.(bool) },
+			},
 		}, feFeatures...),
 		Style: append([]catalog.FieldSpec{
 			{
@@ -48,6 +54,12 @@ func init() {
 				Doc: "A hairline rule per ancestor level, so deep nesting stays scannable.",
 				Get: func(w core.Widget) any { return w.(*FileExplorer).IndentGuides },
 				Set: func(w core.Widget, v any) { fe := w.(*FileExplorer); fe.IndentGuides = v.(bool); fe.Repaint() },
+			},
+			{
+				Name: "HideIcons", Label: "Hide icons", Type: catalog.FieldBool, Default: false,
+				Doc: "Rows without a leading icon, for a tree whose entries are all of one kind.",
+				Get: func(w core.Widget) any { return w.(*FileExplorer).HideIcons },
+				Set: func(w core.Widget, v any) { fe := w.(*FileExplorer); fe.HideIcons = v.(bool); fe.Repaint() },
 			},
 		}, feStyle...),
 	})

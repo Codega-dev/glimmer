@@ -291,6 +291,29 @@ func TestKanbanLaneLoadingEndsOnError(t *testing.T) {
 	}
 }
 
+// TestKanbanLaneLoadingEndsOnDetach pins the detach path: a source taken away
+// before it answered ends the loading lanes too, and its late answer brings
+// nothing back.
+func TestKanbanLaneLoadingEndsOnDetach(t *testing.T) {
+	kb := boardWithLanes(2)
+	src := &kanbanHeldSource{}
+	kb.SetSource(src)
+	layoutBoard(kb, 600, 400)
+	for _, lane := range kb.lanes() {
+		assertLoadingLane(t, lane)
+	}
+	kb.SetSource(nil)
+	layoutBoard(kb, 600, 400)
+	for _, lane := range kb.lanes() {
+		assertEmptyLane(t, lane)
+	}
+	src.release()
+	layoutBoard(kb, 600, 400)
+	for _, lane := range kb.lanes() {
+		assertEmptyLane(t, lane)
+	}
+}
+
 // TestKanbanRefetchShowsNoLoadingLanes pins that a refetch after the
 // first answer is not a loading state: while the next page is held, an
 // empty lane keeps its "No cards" label and count "0" and a lane with
