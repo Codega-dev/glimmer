@@ -77,6 +77,10 @@ type EditorToolbar struct {
 	// only re-styles a button when its state actually flips.
 	lastActive  []bool
 	lastEnabled []bool
+
+	// slot is the button size that Refresh built with; followScale
+	// compares it.
+	slot int
 }
 
 // themedToolbar resolves the active theme's EditorToolbarStyles with Material 3
@@ -94,13 +98,13 @@ func themedToolbar() theme.EditorToolbarStyles {
 		s.Divider = tok.OutlineVariant
 	}
 	if s.BarHeight == 0 {
-		s.BarHeight = 36
+		s.BarHeight = tok.Space(9)
 	}
 	if s.PaddingX == 0 {
 		s.PaddingX = tok.Space(1)
 	}
 	if s.ButtonSize == 0 {
-		s.ButtonSize = 32
+		s.ButtonSize = tok.Space(8)
 	}
 	if s.IconSize == 0 {
 		if s.IconSize = tok.Space(theme.IconUnitMd); s.IconSize == 0 {
@@ -108,7 +112,7 @@ func themedToolbar() theme.EditorToolbarStyles {
 		}
 	}
 	if s.MenuButtonWidth == 0 {
-		s.MenuButtonWidth = 132
+		s.MenuButtonWidth = tok.Space(33)
 	}
 	if s.DividerPad == 0 {
 		s.DividerPad = tok.Space(theme.GapUnitTight)
@@ -147,8 +151,6 @@ func NewUnboundEditorToolbar(id string) *EditorToolbar {
 	t := &EditorToolbar{BaseWidget: core.NewBaseWidget(id)}
 	t.Build()
 	t.SetStretch(1, 0)
-	s := themedToolbar()
-	t.SetMinSize(s.ButtonSize, s.ButtonSize)
 	t.Refresh()
 	return t
 }
@@ -186,6 +188,8 @@ func (t *EditorToolbar) SetFloating(floating bool) error {
 // command run. Editor-level commands (Save / Undo / Redo) ride ahead of the
 // flavor's so every flavor gets the same baseline.
 func (t *EditorToolbar) Refresh() {
+	t.slot = themedToolbar().ButtonSize
+	t.SetMinSize(t.slot, t.slot)
 	// Tear down existing sections so a re-Refresh doesn't accumulate.
 	// Compact dropdowns bound the old rails, so they go first.
 	t.bar.ClearCompacts()
@@ -540,7 +544,15 @@ func (t *EditorToolbar) openMenu(anchor core.Widget, items []Command) {
 	m.ShowAnchored(anchor)
 }
 
+// followScale rebuilds the bar when its buttons were made for another UI scale.
+func (t *EditorToolbar) followScale() {
+	if t.slot != themedToolbar().ButtonSize {
+		t.Refresh()
+	}
+}
+
 func (t *EditorToolbar) Measure(c render.Constraints) render.Size {
+	t.followScale()
 	if t.bar == nil {
 		return t.ClampToHints(render.Size{W: 60, H: themedToolbar().BarHeight}, c)
 	}
@@ -549,6 +561,7 @@ func (t *EditorToolbar) Measure(c render.Constraints) render.Size {
 
 func (t *EditorToolbar) Layout(r render.Rect) {
 	t.SetBounds(r)
+	t.followScale()
 	if t.bar != nil {
 		t.bar.Layout(r)
 		t.bar.SyncCompact()
