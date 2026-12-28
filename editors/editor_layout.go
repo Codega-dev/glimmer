@@ -151,6 +151,7 @@ func (e *Editor) renderCtx(maxW int) *RenderCtx {
 		Doc:                  e.Doc,
 		Editable:             e.effectiveEditable(),
 		StrikeCompletedTasks: strikeTasks,
+		pointed:              e.pointed,
 	}
 }
 

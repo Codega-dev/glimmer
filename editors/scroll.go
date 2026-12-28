@@ -194,6 +194,7 @@ func (e *Editor) scrollByWheelDelta(dy float64) {
 	if step <= 0 {
 		step = 32
 	}
+	e.pointAt("", render.Point{}) // the text moves away under the pointer
 	e.offsetY, _ = e.wheel.Scroll(e.offsetY, e.maxScrollOffset(), -dy*float64(step))
 	e.dismissHover()
 	e.Repaint()

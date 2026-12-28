@@ -290,6 +290,9 @@ type RenderCtx struct {
 	// the blocks of one list item or quote.
 	Print bool
 
+	// pointed is the link under the pointer, for EditorStyles.LinkUnderlineOnHover.
+	pointed pointedLink
+
 	// paper is the printed document's shared state, set with Print.
 	paper *printSource
 
@@ -1094,6 +1097,11 @@ func (n *ParagraphNode) Paint(layer canvas.Surface, origin render.Point, ctx *Re
 		return x
 	}
 	unspacedH := paragraphUnspacedHeight(headerScale, m)
+	hoverUnderline := ctx != nil && !ctx.Print && theme.Active().Editor.LinkUnderlineOnHover
+	pointed := ""
+	if hoverUnderline {
+		pointed = ctx.pointed.between(origin.Y, origin.Y+lineTop(heights, len(heights)))
+	}
 	y := origin.Y
 	for i, line := range lines {
 		lineH := render.BasicTextHeight
@@ -1230,6 +1238,9 @@ func (n *ParagraphNode) Paint(layer canvas.Surface, origin render.Point, ctx *Re
 					baseY, baseAttr.EmPx)
 			} else if linkURL != "" {
 				runCol = themedLinkText()
+			}
+			if linkURL != "" && hoverUnderline {
+				baseAttr.Underline = linkAddress(linkURL) == pointed
 			}
 			// A completed task dims uniformly — the disabled tone wins over the
 			// per-role code / link colours so the whole line reads as "done".

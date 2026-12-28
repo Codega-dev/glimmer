@@ -62,12 +62,54 @@ func (e *Editor) linkAtPoint(local render.Point) (string, bool) {
 	return "", false
 }
 
+// pointedLink is the link under the pointer: its address, and where the pointer
+// is, which tells it from a link to the same address in another paragraph.
+type pointedLink struct {
+	href string
+	at   render.Point
+}
+
+// between is the pointed link's address when the pointer is between top and
+// bottom, else "".
+func (p pointedLink) between(top, bottom int) string {
+	if p.at.Y < top || p.at.Y >= bottom {
+		return ""
+	}
+	return p.href
+}
+
+// pointAt notes the link under the pointer, "" for none, when the theme
+// underlines only that one (EditorStyles.LinkUnderlineOnHover).
+func (e *Editor) pointAt(href string, at render.Point) {
+	if href == "" || !theme.Active().Editor.LinkUnderlineOnHover {
+		href, at = "", render.Point{}
+	}
+	changed := e.pointed.href != href || e.linkTop(e.pointed.at) != e.linkTop(at)
+	e.pointed = pointedLink{href: href, at: at}
+	if changed {
+		e.Repaint()
+	}
+}
+
+// linkTop is the top of the link drawn at p, so that a move along one link
+// repaints nothing.
+func (e *Editor) linkTop(p render.Point) int {
+	for _, lr := range e.linkRegions {
+		if lr.rect.ContainsPoint(p) {
+			return lr.rect.Y
+		}
+	}
+	return -1
+}
+
 // updateLinkCursor shows the pointer cursor while hovering a followable link:
 // always in a read-only view, and while editing only when Ctrl/Cmd is held
 // (the modifier that follows the link rather than placing the caret).
 func (e *Editor) updateLinkCursor(local render.Point) {
 	follow := !e.effectiveEditable() || e.heldMods.Primary()
-	if _, ok := e.linkAtPoint(local); ok && follow {
+	href, ok := e.linkAtPoint(local)
+	e.pointAt(href, local)
+	if ok && follow {
 		core.SetCursorShape(core.CursorShapePointer)
 		return
 	}
@@ -508,8 +550,13 @@ func (e *Editor) wireMouse() {
 	// OnHover is explicit so the touch popup's survival is not an accident
 	// of a nil callback: the dispatcher reports a touch lift as a hover
 	// leave, and the popup opened by a long-press must stay until the next
-	// press (mouse hover is driven by OnMouseMove, so nothing changes there).
-	e.OnHover = func(ev *core.HoverEvent) {}
+	// press (mouse hover is driven by OnMouseMove, so only the underline of a
+	// pointed link goes).
+	e.OnHover = func(ev *core.HoverEvent) {
+		if !ev.Entered {
+			e.pointAt("", render.Point{})
+		}
+	}
 
 	// A finger cannot hover, so when hover is unavailable a long-press opens
 	// the hover popup at the pressed point at once, in the same bounds-local

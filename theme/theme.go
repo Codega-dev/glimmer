@@ -886,6 +886,14 @@ type EditorStyles struct {
 	// adapt to the active theme (light / dark / MUI).
 	LinkText color.RGBA
 
+	// LinkUnderlineOnHover draws the underline of an inline link only while the
+	// pointer is on it, in text and in table cells. Off, every link is underlined;
+	// on paper every link is, either way. It costs a cue: a link at rest differs
+	// from the text around it by colour alone, so LinkText must have a contrast of
+	// at least 3:1 to OnSurface, and a reader on a touch screen never sees an
+	// underline.
+	LinkUnderlineOnHover bool
+
 	// StrikethroughText colours struck runs (the text and its line). Zero
 	// keeps the run's own colour.
 	StrikethroughText color.RGBA
