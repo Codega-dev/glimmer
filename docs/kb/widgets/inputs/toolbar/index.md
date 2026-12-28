@@ -21,9 +21,10 @@ narrowing folds the lowest-priority sections first, ties
 rightmost-first. A spilled section hides trailing buttons into the ⋮
 menu (each pick re-fires the button's own click); a compacted section
 hides wholly behind one [IconDropdown](../icon-dropdown/index.md) bound
-to its options. Toggle clusters compact, action runs spill; dividers
-with no visible section on either side hide themselves so a folded tail
-leaves no stray rule. Past the hard minimum (pinned head + embedded
+to its options. A menu calls a button by its text, or an icon button by
+its tooltip: give every icon button one. Toggle clusters compact, action
+runs spill; a divider shows only with a visible section between it and
+the divider before it, and one behind it. Past the hard minimum (pinned head + embedded
 widgets) the remainder overpaints rather than dropping controls.
 
 **Variants:** `Docked` (flat, fused with its surface) and `Floating`

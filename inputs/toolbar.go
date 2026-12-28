@@ -1,7 +1,9 @@
 package inputs
 
 import (
+	"cmp"
 	"image"
+	"slices"
 
 	"github.com/ricochet2200/glimmer/action"
 	"github.com/ricochet2200/glimmer/canvas"
@@ -342,8 +344,9 @@ func (t *Toolbar) ensureOverflowBtn() *Button {
 		return t.overflowBtn
 	}
 	b := NewButton(t.ID()+"_overflow", "")
-	b.SetVariant(theme.ButtonFilled)
+	b.SetVariant(theme.ButtonIcon)
 	b.SetStartIcon(theme.IconMore)
+	b.SetTooltip("More")
 	b.Checkable = false
 	b.Base().SetVisible(false) // parked until the first spill
 	b.SubscribeClicked(func() { t.openOverflowMenu() })
@@ -364,6 +367,10 @@ func (t *Toolbar) IsOverflowing() bool { return t.spilling && len(t.hiddenBtns) 
 // OverflowCount returns how many member buttons are currently folded away.
 func (t *Toolbar) OverflowCount() int { return len(t.hiddenBtns) }
 
+// foldedName is what a menu calls a button that has no room in the bar: its text, or
+// for an icon button its tooltip, which is its accessible name.
+func foldedName(b *Button) string { return cmp.Or(b.Text, b.Tooltip, b.ID()) }
+
 // spilledOptions builds one menu row per folded member button, in bar
 // order. Each pick re-fires the hidden button's own click, so closures
 // run exactly as if it were visible.
@@ -379,12 +386,8 @@ func (t *Toolbar) spilledOptions() []menus.MenuItem {
 			if b == nil || !t.hiddenBtns[b] {
 				continue
 			}
-			label := b.Text
-			if label == "" {
-				label = b.ID()
-			}
 			items = append(items, menus.MenuItem{
-				Label:    label,
+				Label:    foldedName(b),
 				Disabled: !b.Enabled,
 				OnClick:  func() { b.TriggerClick() },
 			})
@@ -436,7 +439,7 @@ func (t *Toolbar) compactFor(g *ButtonGroup) *IconDropdown {
 		icon := b.Label.IconName
 		d.AddOption(IconDropdownOption{
 			Icon:     icon,
-			Label:    b.Text,
+			Label:    foldedName(b),
 			Disabled: !b.Enabled,
 		})
 		targets = append(targets, b)
@@ -640,21 +643,24 @@ func (t *Toolbar) collapseToFit(sections []core.Widget, widths map[core.Widget]i
 }
 
 // dividerShown reports whether the divider at sections[i] takes a slot: only
-// with a visible section on each side, so a folded tail leaves no stray rule.
+// with a visible section between it and the divider before it, and one behind
+// it, so what folds away leaves neither a stray rule nor two in a row.
 func (t *Toolbar) dividerShown(sections []core.Widget, i int) bool {
-	shown := func(part []core.Widget) bool {
-		for _, ch := range part {
-			if _, ok := ch.(*Separator); ok {
-				continue
-			}
-			if g, ok := ch.(*ButtonGroup); ok && !t.groupLaidOut(g) {
-				continue
-			}
-			return true
+	shown := func(ch core.Widget) bool {
+		if g, ok := ch.(*ButtonGroup); ok {
+			return t.groupLaidOut(g)
 		}
-		return false
+		_, rule := ch.(*Separator)
+		return !rule
 	}
-	return shown(sections[:i]) && shown(sections[i+1:])
+	run := i
+	for run > 0 {
+		if _, rule := sections[run-1].(*Separator); rule {
+			break
+		}
+		run--
+	}
+	return slices.ContainsFunc(sections[run:i], shown) && slices.ContainsFunc(sections[i+1:], shown)
 }
 
 // rowWidth is the width of the row as it stands, folded sections included.
