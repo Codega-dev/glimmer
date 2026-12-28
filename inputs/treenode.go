@@ -1,13 +1,18 @@
 package inputs
 
-import "github.com/ricochet2200/glimmer/core"
+import (
+	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/theme"
+)
 
 // Expand/collapse indicator icons — MUI Material Symbols names.
 const (
 	chevronExpandedIcon  = "expand_more"
 	chevronCollapsedIcon = "chevron_right"
-	chevronIconSize      = 16
 )
+
+// chevronIconSize is the size of the indicator and of the slot it stands in.
+func chevronIconSize() int { return theme.Active().Tokens.Space(theme.IconUnitSm) }
 
 // addRowHeight is the minimum height of the top band that hosts the "Add row"
 // button with an add subscriber. Smaller than a regular row so the
@@ -31,7 +36,7 @@ const trailingSlotMult = 7.0
 // reads at the same visual weight as the chrome-sized "+ Add row" / "+ Add
 // column" affordances above it — the IconUnitMd default (20dp) looked
 // noticeably heavier than the surrounding host chrome.
-const deleteIconSize = 16
+func deleteIconSize() int { return theme.Active().Tokens.Space(theme.IconUnitSm) }
 
 // TreeNode is a single node in a Tree. Children may be supplied
 // up-front or loaded on demand: a node with HasUnloadedChildren=true

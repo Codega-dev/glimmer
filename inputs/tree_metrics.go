@@ -138,7 +138,7 @@ func (tt *Tree) checkboxW() int {
 // collapse caret. Fixed at the icon size so caret rows and leaf rows
 // share one content X.
 func (tt *Tree) caretSlotW() int {
-	return chevronIconSize
+	return chevronIconSize()
 }
 
 // visualDepth is depthOf shifted so the first rendered level is depth 0.

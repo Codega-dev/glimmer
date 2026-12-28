@@ -27,7 +27,7 @@ func closableStrip(t *testing.T) *TabView {
 // slotEnd is the right edge of tab i's close slot: the close button's right
 // edge plus the pad that insets it from the tab's end.
 func slotEnd(tv *TabView, i int) int {
-	return tv.closeButtons[i].Bounds().X + closeButtonSize + closeSlotPad()
+	return tv.closeButtons[i].Bounds().X + closeButtonSize() + closeSlotPad()
 }
 
 // TestClosableRestTabLabelSpansSlot pins the at-rest rule: an inactive tab

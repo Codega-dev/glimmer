@@ -305,7 +305,7 @@ func (tt *Tree) deleteBtnFor(node *TreeNode) *Button {
 	// reads at the same visual weight as the chrome-sized "+ Add row" /
 	// "+ Add column" glyphs above it. layoutDeleteBtn centers the button
 	// within the trailing-affordance slot.
-	ib.SetIconSize(deleteIconSize)
+	ib.SetIconSize(deleteIconSize())
 	// Flat tint (OnSurfaceVariant → OnSurface on hover) suppresses the
 	// state-layer rect that previously read as an extra "box" floating
 	// beside the icon.
@@ -895,7 +895,7 @@ func (tt *Tree) sortHitRect(i int) render.Rect {
 	// user doesn't see the click target shift under their cursor. A
 	// right-aligned title paints its caret on the leading side, half a
 	// cell-pad off the title, so the reserve sits left of the title there.
-	caretW := chevronIconSize
+	caretW := chevronIconSize()
 	if align == ColumnAlignRight {
 		caretW += tt.cellPad() / 2
 		return render.Rect{X: tx - caretW, Y: tt.headerTop(), W: tw + caretW, H: headerH}

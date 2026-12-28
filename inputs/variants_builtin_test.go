@@ -72,7 +72,7 @@ func TestApplyBuiltinCloseSelectsDenseDismiss(t *testing.T) {
 	if !b.isIconVariant() || !b.isCloseVariant() {
 		t.Error("Close built-in did not register as the close variant")
 	}
-	if glyph, pad := b.iconVariantMetrics(); glyph+2*pad != closeButtonSize {
-		t.Errorf("Close target = %d, want tab-close %d", glyph+2*pad, closeButtonSize)
+	if glyph, pad := b.iconVariantMetrics(); glyph+2*pad != closeButtonSize() {
+		t.Errorf("Close target = %d, want tab-close %d", glyph+2*pad, closeButtonSize())
 	}
 }

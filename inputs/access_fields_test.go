@@ -141,7 +141,7 @@ func TestAccessRead_ComboBox(t *testing.T) {
 	c.Layout(render.Rect{W: 220, H: 40})
 	// trigger and chevron clicks must not open
 	c.OnMouseDown(&core.MouseEvent{Button: core.MouseButtonLeft, Pos: render.Point{X: 10, Y: 10}})
-	c.trailingAdorn.Layout(render.Rect{X: 100, Y: 0, W: 2*comboChevronSize + comboClearGap(), H: comboChevronSize})
+	c.trailingAdorn.Layout(render.Rect{X: 100, Y: 0, W: 2*comboChevronSize() + comboClearGap(), H: comboChevronSize()})
 	chv := c.trailingAdorn.chevronRect()
 	c.trailingAdorn.OnMouseDown(&core.MouseEvent{Button: core.MouseButtonLeft, Pos: render.Point{X: chv.X + chv.W/2, Y: chv.Y + chv.H/2}})
 	if c.Expanded() {
@@ -179,7 +179,7 @@ func TestAccessRead_ComboBox(t *testing.T) {
 	c2.SubscribeChanged(func(ComboChangeEvent) { c2Changed++ })
 	c2.SetAccess(core.AccessRead)
 	c2.Layout(render.Rect{W: 220, H: 40})
-	c2.trailingAdorn.Layout(render.Rect{X: 100, Y: 0, W: 2*comboChevronSize + comboClearGap(), H: comboChevronSize})
+	c2.trailingAdorn.Layout(render.Rect{X: 100, Y: 0, W: 2*comboChevronSize() + comboClearGap(), H: comboChevronSize()})
 	c2.OnMouseDown(&core.MouseEvent{Button: core.MouseButtonLeft, Pos: render.Point{X: 5, Y: 5}})
 	if c2.Expanded() {
 		t.Fatal("own read combo opened")

@@ -389,16 +389,16 @@ func (tt *Tree) drawHeaderStrip(ds treeDrawState) {
 					if tt.SortDir == SortDesc {
 						sortIconName = theme.IconKeyboardArrowDown
 					}
-					sortImg := theme.Active().ResolveIcon(sortIconName, chevronIconSize)
+					sortImg := theme.Active().ResolveIcon(sortIconName, chevronIconSize())
 					// Tinted Primary and nudged away from the title by half a
 					// cell-pad so the active-sort caret reads as an affordance
 					// detached from the header title rather than part of the
 					// text. A right-aligned title keeps the caret on its
 					// leading side, so the title stays flush with the numbers
 					// below and the caret is not clipped at contentRight.
-					caretX := tx + tw + chevronIconSize/2 + tt.cellPad()/2
+					caretX := tx + tw + chevronIconSize()/2 + tt.cellPad()/2
 					if align == ColumnAlignRight {
-						caretX = tx - tt.cellPad()/2 - chevronIconSize/2
+						caretX = tx - tt.cellPad()/2 - chevronIconSize()/2
 					}
 					render.DrawIcon(titleTarget, sortImg,
 						caretX,
@@ -657,8 +657,8 @@ func (tt *Tree) drawRowRange(rowsTarget canvas.Surface, ds treeDrawState, firstR
 			if node.Expanded {
 				iconName = chevronExpandedIcon
 			}
-			img := theme.Active().ResolveIcon(iconName, chevronIconSize)
-			cx := tt.caretXOf(node) + chevronIconSize/2
+			img := theme.Active().ResolveIcon(iconName, chevronIconSize())
+			cx := tt.caretXOf(node) + chevronIconSize()/2
 			cy := rowY + rowH/2
 			render.DrawIcon(rowsTarget, img, cx, cy, ds.tok.OnSurfaceVariant)
 		}
