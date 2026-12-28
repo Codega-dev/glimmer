@@ -229,6 +229,25 @@ func (tt *Tree) caretXOf(node *TreeNode) int {
 	return tt.Bounds().X + tt.col0LeadOffset(node, cbLead, true) - tt.caretSlotW()
 }
 
+// CaretAt returns the row whose expand/collapse caret is at pos, nil when none
+// is: a press there folds the row and does nothing else, so a host that opens
+// something on a press asks here first. There is no caret in a flat table, in a
+// row without children and with SuppressCaret.
+func (tt *Tree) CaretAt(pos render.Point) *TreeNode {
+	row, col := tt.rowColAt(pos)
+	if row < 0 || row >= len(tt.visible) || col != 0 || tt.SuppressHierarchy || tt.SuppressCaret {
+		return nil
+	}
+	node := tt.visible[row]
+	if !tt.hasCaret(node) {
+		return nil
+	}
+	if x := tt.caretXOf(node); pos.X < x || pos.X >= x+tt.caretSlotW()+tt.cellPad() {
+		return nil
+	}
+	return node
+}
+
 // rowHOf returns the height of the row at the given visible index. A row hugs
 // its content: an interactive control cell (a ComboBox, Checkbox, TextInput —
 // any non-Label widget in node.Cells) contributes exactly its own height with

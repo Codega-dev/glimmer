@@ -30,6 +30,12 @@ func init() {
 				Get: func(w core.Widget) any { return w.(*FileExplorer).DragToMove },
 				Set: func(w core.Widget, v any) { w.(*FileExplorer).DragToMove = v.(bool) },
 			},
+			{
+				Name: "CaretFolds", Label: "Only the caret folds", Type: catalog.FieldBool, Default: false,
+				Doc: "A click on a folder's name selects and opens it and never folds it; only its caret folds. For folders that are something to open themselves.",
+				Get: func(w core.Widget) any { return w.(*FileExplorer).CaretFolds },
+				Set: func(w core.Widget, v any) { w.(*FileExplorer).CaretFolds = v.(bool) },
+			},
 		}, feFeatures...),
 		Style: append([]catalog.FieldSpec{
 			{

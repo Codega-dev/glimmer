@@ -1671,6 +1671,7 @@ c9093d56cd172df92b9d16f275922ed5fc9d247e668f56023a0c50476528dca0  inputs/fab/sta
 dad951d5a4bfdf2505a64553b739ebb6c29feffc162121df7a5d17e41e1b154a  inputs/file-explorer/tree.assets/actions-overflow-narrow.png
 38a8854602ab48a31bdbd3a2e8b9b6ff0ad1ed29f4c9c322abe5fb1bf7edfc91  inputs/file-explorer/tree.assets/actions-reveal-on-hover.png
 5bad46831746604b4640f233d61df1eb6a34396cbca5d36c6dd3af13d9655e06  inputs/file-explorer/tree.assets/base.png
+be01e9bf8abac391aaa03781de3bdb5be5a40c90776d7a818a4f7e6718db7ff8  inputs/file-explorer/tree.assets/caret-folds-true.png
 01587ee8bcd42f7f78cdfe664dcc90562e68bc2b12fcdd3faf76f2848127c9d6  inputs/file-explorer/tree.assets/cell-border-dashed.png
 ee68b204e5bf43cdf6aa940ef7a6357b6bd374825132d7719828fa9b699cc4a4  inputs/file-explorer/tree.assets/cell-border-solid.png
 03b7c992920e23a1d5910d98ed01c33406a19b15f0c61a3162f96d95347bb00d  inputs/file-explorer/tree.assets/cell-truncate-clip.png

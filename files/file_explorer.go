@@ -263,6 +263,14 @@ type FileExplorer struct {
 	// regardless, so the explorer never offers a drag that can't drop.
 	DragToMove bool
 
+	// CaretFolds gives a folder's name and its caret a job each: a click on the
+	// name selects the folder and opens it, and never folds it; the caret folds
+	// and unfolds it, and selects nothing. For a tree whose folders are something
+	// to open themselves, such as chapters with a page of their own, where the
+	// click that shows the page must not hide what is under it. Off, a click
+	// anywhere on the row does both. The keyboard is the same either way.
+	CaretFolds bool
+
 	// SpringOpenDelay is how many frames a drag must dwell over a collapsed
 	// folder before it auto-expands ("spring-loaded folders"), so the user can
 	// drop into a nested location without releasing the drag. Counted in frames
@@ -424,6 +432,18 @@ func NewFileExplorer(id string) *FileExplorer {
 	// A real tree view benefits from indent guides so deep nesting stays
 	// scannable; data tables leave this off (guide-free).
 	fe.IndentGuides = true
+
+	// With CaretFolds the presses of a double click have done all that is to do
+	// with a folder; the Tree would fold it.
+	double := fe.OnDoubleClick
+	fe.OnDoubleClick = func(ev *core.MouseEvent) {
+		if row := fe.RowAt(ev.Pos); fe.CaretFolds && row >= 0 && row < len(fe.VisibleNodes()) {
+			if e, ok := fe.entryFor(fe.VisibleNodes()[row]); ok && e.IsDir {
+				return
+			}
+		}
+		double(ev)
+	}
 
 	// Render each row as an icon + label cell. The icon resolves from
 	// fe.IconFor when set, otherwise the built-in default by kind (folder /

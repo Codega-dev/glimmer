@@ -24,6 +24,15 @@ entries are all of one kind. Rename starts from `Name`. Rows keep the
 `ReadDir` order; see
 [Display order](../../../glimmer-files-and-catalog.md#display-order).
 
+## Folders
+
+A click anywhere on a folder's row selects it and folds or unfolds it. With
+`CaretFolds` a click on its name selects and opens it and never folds it, and
+only its caret folds: for folders that are something to open themselves, such as
+the chapters of a manual, where the click that shows the chapter's page must not
+hide its sections. A host that opens something on a press asks
+`CaretAt(ev.Pos)` first, which is the row whose caret the press is on.
+
 ## Toolbar
 
 The icon-button strip (New File / New Folder) exists only while a creation
@@ -37,7 +46,7 @@ strip pinned while the rows scroll beneath it.
 
 Every property a page saves is a catalog field under its Go name (see
 [How a catalog field is saved](../../../glimmer-files-and-catalog.md#how-a-catalog-field-is-saved)).
-Besides its own `RootPath`, `NewFileBase`, `DragToMove`, `SpringOpenDelay`,
+Besides its own `RootPath`, `NewFileBase`, `DragToMove`, `CaretFolds`, `SpringOpenDelay`,
 `Fill`, `MinimalChrome`, `IndentGuides` and `HideIcons`, the explorer lists the embedded
 Tree's properties from `inputs.TreeCatalogFields` (every Tree field except
 `Variant` and `Shape`), with the Defaults its constructor sets

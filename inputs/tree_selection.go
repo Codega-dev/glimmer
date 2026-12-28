@@ -1125,17 +1125,10 @@ func (tt *Tree) handleMouseDown(ev *core.MouseEvent) {
 		ev.Handled = true
 		return
 	}
-	// Caret hit-test in column 0 only — skipped when hierarchy is
-	// suppressed (Table) since there is no caret affordance, and when
-	// carets are suppressed (their slot is released, so there is
-	// nothing to hit).
-	if col == 0 && !tt.SuppressHierarchy && !tt.SuppressCaret && tt.hasCaret(node) {
-		caretX := tt.caretXOf(node)
-		if ev.Pos.X >= caretX && ev.Pos.X < caretX+tt.caretSlotW()+tt.cellPad() {
-			tt.toggleExpand(node)
-			ev.Handled = true
-			return
-		}
+	if tt.CaretAt(ev.Pos) == node {
+		tt.toggleExpand(node)
+		ev.Handled = true
+		return
 	}
 	// A press on an interactive cell affordance (an action-column Button, an
 	// in-cell dropdown) operates that control in place: the widget already
