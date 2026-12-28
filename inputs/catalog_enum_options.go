@@ -238,6 +238,16 @@ var (
 		{Value: OverflowAuto, Label: "Auto"},
 		{Value: OverflowScroll, Label: "Scroll"},
 	}
+	// treeOverflowXOptions is the Tree's OverflowX list: Default first, then
+	// the explicit modes. Discussion keeps overflowOptions (no Default),
+	// which it does not resolve.
+	treeOverflowXOptions = []catalog.FieldOption{
+		{Value: OverflowDefault, Label: "Default"},
+		{Value: OverflowVisible, Label: "Visible"},
+		{Value: OverflowHidden, Label: "Hidden"},
+		{Value: OverflowAuto, Label: "Auto"},
+		{Value: OverflowScroll, Label: "Scroll"},
+	}
 	// containerOverflowOptions are Container's: Default (follow the size: a
 	// fixed axis clips and scrolls, any other is Visible) first, then the
 	// explicit modes.

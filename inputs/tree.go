@@ -1334,6 +1334,10 @@ type Tree struct {
 	// gutter the bar reserves.
 	scroll             ScrollState
 	showVBar, showHBar bool
+	// hBarWasShown is the horizontal bar's visibility as of the previous
+	// updateScrollMetrics pass, so a derived X axis can tell a fresh flip on
+	// from a steady bar and ask for the re-measure pass only once.
+	hBarWasShown bool
 
 	// selBoxes holds the per-row leading selection Checkbox, lazily built
 	// while the selection slot is reserved (selectionSlot:
@@ -1572,6 +1576,7 @@ func NewTree(id string) *Tree {
 		delBtns:       map[*TreeNode]*Button{},
 		selBoxes:      map[*TreeNode]*Checkbox{},
 		filters:       map[int]ColumnFilter{},
+		OverflowX:     OverflowDefault,
 		OverflowY:     OverflowDefault,
 		SortColumn:    -1,
 		resizingCol:   -1,

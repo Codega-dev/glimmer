@@ -336,7 +336,7 @@ func (tt *Tree) measure(c render.Constraints) render.Size {
 	h += tt.bottomChromeH()
 	// Internal band above the header (filter bar, "Add row"); 0 without one.
 	h += tt.topBandH()
-	if tt.EffectiveOverflowX().scrolls() {
+	if tt.EffectiveOverflowX().scrolls() && (!tt.derivedX() || tt.derivedXBarShows(mw)) {
 		h += theme.Active().Tokens.ScrollbarGutter(tt.scrollBarW())
 	}
 	natural := render.Size{W: w, H: h}
@@ -357,6 +357,32 @@ func (tt *Tree) measure(c render.Constraints) render.Size {
 		result.H = natural.H
 	}
 	return result
+}
+
+// derivedXBarShows reports whether a derived X axis would show the horizontal
+// bar at the width being measured: the columns, resolved at that width with
+// the vertical gutter taken out when the Y axis scrolls, still overflow it.
+// An unbounded width cannot overflow. It mirrors the comparison
+// updateScrollMetrics makes at Layout, so Measure at width W reserves the
+// gutter exactly when Layout at width W shows the bar.
+func (tt *Tree) derivedXBarShows(maxW int) bool {
+	if maxW <= 0 {
+		return false
+	}
+	vpW := maxW
+	if tt.EffectiveOverflowY().scrolls() {
+		vpW -= theme.Active().Tokens.ScrollbarGutter(tt.scrollBarW())
+	}
+	// The bar shows exactly when the columns' floors cannot fit the viewport:
+	// resolved widths never go below the floors, and shrinkColumns only
+	// reclaims slack above them, so TotalColumnsWidth() overflows only in
+	// that case. Summing the floors directly avoids depending on the cached
+	// gutterW() state from the last Layout.
+	floors := tt.trailingReserveW()
+	for i := range tt.columns {
+		floors += tt.effMinWidth(i)
+	}
+	return floors > vpW
 }
 
 func (tt *Tree) Layout(r render.Rect) {

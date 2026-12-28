@@ -382,9 +382,9 @@ func treeFeaturesFor(tree func(core.Widget) *Tree) []catalog.FieldSpec {
 		},
 		{
 			Name: "OverflowX", Label: "Horizontal overflow",
-			Type: catalog.FieldEnum, Default: OverflowVisible,
-			Options: overflowOptions,
-			Doc:     "Auto/Scroll keeps the granted width and scrolls the columns inside the Tree; only has anything to reveal once every column sits on its minimum and they still overflow.",
+			Type: catalog.FieldEnum, Default: OverflowDefault,
+			Options: treeOverflowXOptions,
+			Doc:     "By default the columns shrink to their minimums first and the table scrolls sideways only when they still do not fit, with no room reserved for the bar until it shows. Auto and Scroll reserve the room always and scroll the columns inside the Tree; only has anything to reveal once every column sits on its minimum and they still overflow.",
 			Get:     func(w core.Widget) any { return tree(w).OverflowX },
 			Set:     func(w core.Widget, v any) { tree(w).OverflowX = v.(Overflow) },
 		},

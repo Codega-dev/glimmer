@@ -160,6 +160,7 @@ func (tt *Tree) SplitPrint(availW, availH int) (head, tail core.Widget, ok bool)
 // twice. Flat tables degrade to copying every row.
 func (tt *Tree) splitShell(id string, rows []*TreeNode) *Tree {
 	out := NewTree(id)
+	out.OverflowX = OverflowVisible // print halves are laid out at full content width; they must not self-scroll
 	out.OverflowY = OverflowVisible // print halves are laid out at full content height; they must not self-scroll
 	out.SetColumns(tt.columns)
 	out.CellFor = tt.CellFor

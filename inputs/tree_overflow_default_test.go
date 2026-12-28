@@ -16,8 +16,8 @@ func TestNewTree_StartsAtOverflowDefault(t *testing.T) {
 		if tt.OverflowY != OverflowDefault {
 			t.Errorf("%s: OverflowY = %v, want OverflowDefault", name, tt.OverflowY)
 		}
-		if tt.OverflowX != OverflowVisible {
-			t.Errorf("%s: OverflowX = %v, want OverflowVisible", name, tt.OverflowX)
+		if tt.OverflowX != OverflowDefault {
+			t.Errorf("%s: OverflowX = %v, want OverflowDefault", name, tt.OverflowX)
 		}
 	}
 }

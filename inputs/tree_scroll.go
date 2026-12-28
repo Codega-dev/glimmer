@@ -8,17 +8,26 @@ import (
 )
 
 // EffectiveOverflowX is the mode the horizontal axis runs in: OverflowX when
-// it is set to anything but OverflowDefault; else OverflowVisible — X is not
-// given a height-like default, so a Default on X reads as Visible as before.
-// Measure, Layout and the scroll paths read this, never the raw field.
+// it is set to anything but OverflowDefault; else OverflowAuto — a derived
+// axis fits the columns to their minimums first and scrolls sideways only
+// when they still do not fit. Measure, Layout and the scroll paths read
+// this, never the raw field.
 //
 // **invariant:** never returns OverflowDefault.
 func (tt *Tree) EffectiveOverflowX() Overflow {
 	if tt.OverflowX != OverflowDefault {
 		return tt.OverflowX
 	}
-	return OverflowVisible
+	return OverflowAuto
 }
+
+// derivedX reports whether the horizontal axis's Auto came from
+// OverflowDefault rather than from the author. A derived axis fits before it
+// scrolls: Measure reserves the horizontal gutter only when the columns
+// cannot fit the width being asked about. Mirrors Container.derivedX, which
+// additionally requires the axis size to be fixed; a Tree's X axis has no
+// such requirement — the columns' floors decide.
+func (tt *Tree) derivedX() bool { return tt.OverflowX == OverflowDefault }
 
 // EffectiveOverflowY is the mode the vertical axis runs in: OverflowY when it
 // is set to anything but OverflowDefault; else OverflowAuto when the author
@@ -102,6 +111,10 @@ func (tt *Tree) bodyViewport() render.Rect {
 // then feeds ScrollState the viewport + content extent and mirrors the resolved
 // offsets back onto ScrollY / ScrollX — the fields every other geometry path
 // already reads, so internal scrolling reuses all of it rather than forking it.
+// The axes are independent: an axis whose effective mode does not scroll gets
+// a content extent equal to the viewport (no range for wheel or drag, so the
+// event bubbles to the owner) and its field (ScrollY or ScrollX) is never
+// written here — an owner driving it by hand keeps its value.
 //
 // The visibility decision runs in two passes because reserving the vertical
 // gutter narrows the columns, which can only make content TALLER (cells wrap
@@ -111,6 +124,7 @@ func (tt *Tree) bodyViewport() render.Rect {
 func (tt *Tree) updateScrollMetrics() {
 	if !tt.scrollsAny() {
 		tt.showVBar, tt.showHBar = false, false
+		tt.hBarWasShown = false
 		return
 	}
 	tt.showVBar, tt.showHBar = false, false
@@ -138,21 +152,59 @@ func (tt *Tree) updateScrollMetrics() {
 		tt.ensureRowYs()
 	}
 
+	vp := tt.bodyViewport()
+	contentW, contentH := tt.TotalColumnsWidth()+tt.trailingReserveW(), tt.TotalRowsHeight()
+	// An axis that does not scroll has no range: give it a content extent
+	// equal to the viewport so wheel, drag and Clamp leave its offset at 0
+	// and the event bubbles to the owner. Only a scrolling axis's field is
+	// mirrored onto ScrollY / ScrollX.
+	if !tt.EffectiveOverflowX().scrolls() {
+		contentW = vp.W
+	}
+	if !tt.EffectiveOverflowY().scrolls() {
+		contentH = vp.H
+	}
 	tt.scroll.SetMetrics(
-		tt.bodyViewport(),
+		vp,
 		// The trailing slot stays put at the right edge, so the columns scroll
 		// past it: nothing in the last one ends under it.
-		render.Size{W: tt.TotalColumnsWidth() + tt.trailingReserveW(), H: tt.TotalRowsHeight()},
+		render.Size{W: contentW, H: contentH},
 		tt.scrollBarW(), tt.showHBar, tt.showVBar)
-	tt.ScrollY, tt.ScrollX = tt.scroll.OffsetY, tt.scroll.OffsetX
+	if tt.EffectiveOverflowY().scrolls() {
+		tt.ScrollY = tt.scroll.OffsetY
+	}
+	if tt.EffectiveOverflowX().scrolls() {
+		tt.ScrollX = tt.scroll.OffsetX
+	}
+	// A derived X axis can flip its bar on here when Layout is narrower than
+	// the Measure that sized the Tree: the height Measure reported had no
+	// room for the bar. Ask for another pass from the root, the same way
+	// setDropGap does, so the next pass measures with the gutter. Only the
+	// flip on matters — the flip off needs no extra room.
+	wasShown := tt.hBarWasShown
+	tt.hBarWasShown = tt.showHBar
+	if tt.derivedX() && tt.showHBar && !wasShown {
+		// Re-entrancy guard: the nested Layout below re-enters this function
+		// with the same bounds; hBarWasShown already records the flip, so
+		// that pass does not recurse again.
+		top := core.RootOf(tt)
+		if b := top.Bounds(); b.W > 0 && b.H > 0 && top != core.Widget(tt) {
+			top.Layout(b)
+		}
+	}
 }
 
 // applyScrollOffset mirrors the ScrollState offsets onto ScrollY / ScrollX and
 // re-lays the rows at the new position. Every interactive scroll path (wheel,
 // thumb drag, track jump) funnels through here so the two representations never
-// drift apart.
+// drift apart. Only a scrolling axis's field is written.
 func (tt *Tree) applyScrollOffset() {
-	tt.ScrollY, tt.ScrollX = tt.scroll.OffsetY, tt.scroll.OffsetX
+	if tt.EffectiveOverflowY().scrolls() {
+		tt.ScrollY = tt.scroll.OffsetY
+	}
+	if tt.EffectiveOverflowX().scrolls() {
+		tt.ScrollX = tt.scroll.OffsetX
+	}
 	tt.Layout(tt.Bounds())
 	tt.Repaint()
 }
@@ -163,11 +215,24 @@ func (tt *Tree) applyScrollOffset() {
 func (tt *Tree) ScrollOffset() (x, y int) { return tt.scroll.OffsetX, tt.scroll.OffsetY }
 
 // SetScrollOffset moves the Tree's own scroll position, clamps it, and
-// repositions the rows. No-op components for an OverflowVisible axis.
+// repositions the rows. Components for an axis whose effective mode does not
+// scroll are no-ops: that axis's field is left to its owner.
 func (tt *Tree) SetScrollOffset(x, y int) {
-	tt.scroll.OffsetX, tt.scroll.OffsetY = x, y
+	// Only a scrolling axis takes the requested offset; a non-scrolling
+	// axis's field stays with its owner.
+	if tt.EffectiveOverflowX().scrolls() {
+		tt.scroll.OffsetX = x
+	}
+	if tt.EffectiveOverflowY().scrolls() {
+		tt.scroll.OffsetY = y
+	}
 	tt.scroll.Clamp()
-	tt.ScrollY, tt.ScrollX = tt.scroll.OffsetY, tt.scroll.OffsetX
+	if tt.EffectiveOverflowY().scrolls() {
+		tt.ScrollY = tt.scroll.OffsetY
+	}
+	if tt.EffectiveOverflowX().scrolls() {
+		tt.ScrollX = tt.scroll.OffsetX
+	}
 	tt.Layout(tt.Bounds())
 	tt.Repaint()
 }
@@ -181,6 +246,18 @@ func (tt *Tree) ScrollBy(dx, dy int) (restX, restY int) {
 	}
 	if !tt.scrollsAny() {
 		return dx, dy
+	}
+	// A non-scrolling axis keeps its whole delta as remainder: ScrollState
+	// has no range there, so the event bubbles to the owner.
+	origX, origY := dx, dy
+	if !tt.EffectiveOverflowX().scrolls() {
+		dx = 0
+	}
+	if !tt.EffectiveOverflowY().scrolls() {
+		dy = 0
+	}
+	if dx == 0 && dy == 0 {
+		return origX, origY
 	}
 	beforeX, beforeY := tt.scroll.OffsetX, tt.scroll.OffsetY
 	restX, restY = tt.scroll.ScrollBy(dx, dy)

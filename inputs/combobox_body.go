@@ -56,6 +56,7 @@ func (d *comboDropdown) setFooter(label string) {
 	}
 	if d.footer == nil {
 		ft := NewList(d.ID() + "_footer")
+		ft.OverflowX = OverflowVisible // pinned to Visible: the dropdown owns sideways scrolling too
 		ft.OverflowY = OverflowVisible // footer is a one-row list the dropdown positions; it does not scroll itself
 		ft.MinimalChrome = true
 		ft.flatSurface = true
