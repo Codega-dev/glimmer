@@ -62,7 +62,7 @@ func (tv *TabView) OnDragHover(at render.Point, _ string, when time.Time) {
 // that tab.
 func (tv *TabView) dragHoverTabAt(at render.Point) int {
 	for i := 0; i < tv.group.Len(); i++ {
-		if tv.group.IsSpacer(i) || tv.group.IsAction(i) {
+		if tv.tabHiddenAt(i) || tv.group.IsSpacer(i) || tv.group.IsAction(i) {
 			continue
 		}
 		if btn := tv.group.Button(i); btn != nil && btn.Bounds().ContainsPoint(at) {

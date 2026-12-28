@@ -13,13 +13,15 @@ var _ core.Scroller = (*TabView)(nil)
 // along the scroll axis when measured (width horizontal, height vertical),
 // else a 32px fallback.
 func (tv *TabView) scrollStep() int {
-	if btn := tv.group.Button(tv.group.Active()); btn != nil {
-		if tv.Vertical {
-			if btn.Bounds().H > 0 {
-				return btn.Bounds().H
+	if active := tv.group.Active(); active >= 0 && !tv.tabHiddenAt(active) {
+		if btn := tv.group.Button(active); btn != nil {
+			if tv.Vertical {
+				if btn.Bounds().H > 0 {
+					return btn.Bounds().H
+				}
+			} else if btn.Bounds().W > 0 {
+				return btn.Bounds().W
 			}
-		} else if btn.Bounds().W > 0 {
-			return btn.Bounds().W
 		}
 	}
 	return 32
