@@ -301,7 +301,7 @@ func (e *Editor) Measure(c render.Constraints) render.Size {
 	// bar shows and the text loses the scrollbar gutter, so measure once more
 	// at the narrowed width. A non-overflowing editor loses nothing.
 	if e.maxScrollOffset() > 0 {
-		innerC.MaxW = max(0, innerC.MaxW-theme.Active().Tokens.ScrollbarGutter(scrollbarW()))
+		innerC.MaxW = max(0, innerC.MaxW-e.scrollGutter())
 		ctx = e.renderCtx(innerC.MaxW)
 		natural = e.Doc.Measure(innerC, ctx)
 	}
@@ -384,7 +384,7 @@ func (e *Editor) Layout(r render.Rect) {
 func (e *Editor) contentWidth() int {
 	w := e.contentWidthFull()
 	if e.maxScrollOffset() > 0 {
-		w = max(0, w-theme.Active().Tokens.ScrollbarGutter(scrollbarW()))
+		w = max(0, w-e.scrollGutter())
 	}
 	return w
 }

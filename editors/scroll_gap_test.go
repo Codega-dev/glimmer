@@ -3,6 +3,7 @@ package editors
 import (
 	"testing"
 
+	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
 )
 
@@ -44,5 +45,35 @@ func TestEditorNoGutterWithoutOverflow(t *testing.T) {
 	}
 	if got, full := e.contentWidth(), e.contentWidthFull(); got != full {
 		t.Errorf("text width = %d, want the full %d: no overflow, no gutter", got, full)
+	}
+}
+
+// A Page has no border to keep clear of: its bar runs down the edge of the
+// surface, and the text gives up only what the margin lacks.
+func TestPageScrollbarRunsDownTheEdge(t *testing.T) {
+	tok := theme.Active().Tokens
+	for _, right := range []int{theme.EditorPadding(tok).Right, tok.Space(1), 0} {
+		e := scrollTestEditor(t, 50)
+		e.SetVariant(theme.EditorPage)
+		if right != theme.EditorPadding(tok).Right {
+			e.SetStyle(&render.Style{Padding: render.Box{Right: right, Top: 1}})
+		}
+		r := e.Bounds()
+		e.Layout(r)
+		thumb := e.scrollbarThumbRect()
+		if thumb.Right() != r.W || thumb.Y != 0 {
+			t.Errorf("margin %d: the thumb is %+v, want it at the top right of %d", right, thumb, r.W)
+		}
+		textRight := e.themedStyle().Padding.Left + e.gutterWidth() + e.contentWidth()
+		if gap := thumb.X - textRight; gap < tok.Space(theme.GapUnitTight) {
+			t.Errorf("margin %d: the text ends %d before the bar, want at least the tight gap", right, gap)
+		}
+		if want := e.contentWidthFull(); right > tok.ScrollbarGutter(scrollbarW()) && e.contentWidth() != want {
+			t.Errorf("margin %d: the text is %d wide, want all %d", right, e.contentWidth(), want)
+		}
+		e.SetScrollOffset(e.maxScrollOffset())
+		if end := e.scrollbarThumbRect(); end.Bottom() != r.H {
+			t.Errorf("margin %d: at the end the thumb stops at %d of %d", right, end.Bottom(), r.H)
+		}
 	}
 }

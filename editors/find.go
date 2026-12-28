@@ -438,7 +438,7 @@ func (e *Editor) findBarLayout() findBarRects {
 	findBarPad := theme.Active().Tokens.Space(theme.GapUnitTight)
 	rightInset := st.Padding.Right + findBarPad
 	if e.scrollbarVisible() {
-		rightInset += theme.Active().Tokens.ScrollbarGutter(scrollbarW())
+		rightInset += e.scrollGutter()
 	}
 	w := findBarWidth
 	x := e.Bounds().W - rightInset - w

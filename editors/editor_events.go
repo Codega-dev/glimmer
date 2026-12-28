@@ -552,9 +552,7 @@ func (e *Editor) wireMouse() {
 				return
 			}
 			thumb := e.scrollbarThumbRect()
-			st := e.themedStyle()
-			trackH := e.viewportHeight() - st.Padding.Top - st.Padding.Bottom
-			travel := trackH - thumb.H
+			travel := e.scrollTrack().H - thumb.H
 			if travel <= 0 {
 				return
 			}

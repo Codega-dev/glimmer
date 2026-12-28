@@ -21,7 +21,9 @@ serialization, validation, key bindings) live on the `Flavor` types in
 Each variant pins `FlavorKind` and `Variant` because the behavior and chrome
 are the shape. Field-box variants (`Plain`, `Go File`) surface the
 `BorderColor` / `BorderWidth` style slots; page variants leave them out
-because a chrome-free surface has no border to paint.
+because a chrome-free surface has no border to paint. When the document
+overflows, a page's scroll bar runs down the edge of the surface and stands in
+the reading margin; a field's stays inside the border, and its text gives way.
 
 Every variant surfaces the same instance fields: `Source` (the document,
 bindable to a record column), `Editable` (interaction toggle — a look
