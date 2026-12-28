@@ -49,6 +49,12 @@ func init() {
 				Get: func(w core.Widget) any { return w.(*FileExplorer).IndentGuides },
 				Set: func(w core.Widget, v any) { fe := w.(*FileExplorer); fe.IndentGuides = v.(bool); fe.Repaint() },
 			},
+			{
+				Name: "HideIcons", Label: "Hide icons", Type: catalog.FieldBool, Default: false,
+				Doc: "Rows without a leading icon, for a tree whose entries are all of one kind.",
+				Get: func(w core.Widget) any { return w.(*FileExplorer).HideIcons },
+				Set: func(w core.Widget, v any) { fe := w.(*FileExplorer); fe.HideIcons = v.(bool); fe.Repaint() },
+			},
 		}, feStyle...),
 	})
 

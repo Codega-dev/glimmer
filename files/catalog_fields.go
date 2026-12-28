@@ -63,7 +63,7 @@ func pickSpecs(specs []catalog.FieldSpec, keep func(string) bool, defaults map[s
 }
 
 // explorerCatalogFields returns the FileExplorer's catalog lists beyond its
-// own RootPath, DragToMove, Fill, MinimalChrome and IndentGuides: the
+// own RootPath, DragToMove, Fill, MinimalChrome, IndentGuides and HideIcons: the
 // embedded Tree's properties, declared once in inputs, and the explorer's
 // own NewFileBase and SpringOpenDelay.
 func explorerCatalogFields() (fields, features, style []catalog.FieldSpec) {

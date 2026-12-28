@@ -166,6 +166,14 @@ Widget overview: [index.md](../../files/file-explorer/index.md).
 
 **Expect:** A hairline rule per ancestor level, so deep nesting stays scannable.
 
+## hide-icons-true
+
+![hide-icons-true](tree.assets/hide-icons-true.png)
+
+**Config:** Tree variant with HideIcons = true.
+
+**Expect:** Rows without a leading icon, for a tree whose entries are all of one kind.
+
 ## suppress-header-false
 
 ![suppress-header-false](tree.assets/suppress-header-false.png)

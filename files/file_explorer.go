@@ -111,7 +111,9 @@ func (r *fileExplorerRow) Draw(s canvas.Surface) {
 	// reserved whenever an icon source applies so labels stay aligned.
 	entry, haveEntry := r.fe.entryFor(r.node)
 	var icon image.Image
-	if r.fe.IconFor != nil {
+	if r.fe.HideIcons {
+		// No icon, and no slot below.
+	} else if r.fe.IconFor != nil {
 		icon = r.fe.IconFor(entry, r.node.Expanded)
 	} else if haveEntry {
 		icon = theme.Active().ResolveIcon(defaultFileIconName(entry, r.node.Expanded), iconSize)
@@ -126,7 +128,7 @@ func (r *fileExplorerRow) Draw(s canvas.Surface) {
 		// this the raw white icon shows through.
 		s.DrawImageRectTinted(icon, dst, tk.OnSurfaceVariant)
 	}
-	if icon != nil || r.fe.IconFor != nil {
+	if icon != nil || r.fe.IconFor != nil && !r.fe.HideIcons {
 		x += iconSize + iconGap
 	}
 	// Row labels use the proportional UI face (Roboto-equivalent) so they
@@ -233,6 +235,12 @@ type FileExplorer struct {
 	// generic document for files. Set this for extension-specific icons (or
 	// return nil from it to suppress the icon on a given row).
 	IconFor func(e FileEntry, expanded bool) image.Image
+
+	// HideIcons draws the rows without a leading icon and without its slot, so
+	// the names start at the carets. For a tree whose entries are all of one
+	// kind, such as the pages of a manual, where an icon says nothing. IconFor
+	// does not count then.
+	HideIcons bool
 
 	// Filter, when non-nil, gates which files appear in the tree: an entry
 	// it returns false for is hidden. Directories are always shown (so the
