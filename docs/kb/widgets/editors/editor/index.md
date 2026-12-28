@@ -27,7 +27,7 @@ the reading margin; a field's stays inside the border, and its text gives way.
 
 Every variant surfaces the same instance fields: `Source` (the document,
 bindable to a record column), `Editable` (interaction toggle — a look
-never locks it), `MinRows` / `MaxRows`, and the `Fill` / `TextColor`
-style slots. Host capabilities (image loaders, embed registries,
+never locks it), `MinRows` / `MaxRows`, and the `MaxContentWidth` (the longest
+line, for a page wider than is good to read) / `Fill` / `TextColor` style slots. Host capabilities (image loaders, embed registries,
 analyzers, build hooks, language-server clients) are wired in code
 after selection and never persist in the variant.

@@ -33,9 +33,9 @@ var editorFlavorKindOptions = []catalog.FieldOption{
 // box. Pinned selectors (FlavorKind, Variant) are excluded so the variant
 // picker stays authoritative; Editable stays per-instance so a look never
 // locks interaction.
-var EditorFieldChromeFields = []string{"Source", "Editable", "MinRows", "MaxRows", "Fill", "TextColor", "BorderColor", "BorderWidth"}
+var EditorFieldChromeFields = []string{"Source", "Editable", "MinRows", "MaxRows", "MaxContentWidth", "Fill", "TextColor", "BorderColor", "BorderWidth"}
 
-var EditorPageChromeFields = []string{"Source", "Editable", "MinRows", "MaxRows", "Fill", "TextColor"}
+var EditorPageChromeFields = []string{"Source", "Editable", "MinRows", "MaxRows", "MaxContentWidth", "Fill", "TextColor"}
 
 func init() {
 	catalog.Register(catalog.Widget{
@@ -103,6 +103,16 @@ func init() {
 			},
 		},
 		Style: []catalog.FieldSpec{
+			{
+				Name: "MaxContentWidth", Label: "Max content width", Type: catalog.FieldInt, Default: 0,
+				Doc: "Widest line of text, in pixels; the rest of the width stays free at the right. 0 fills the width.",
+				Get: func(w core.Widget) any { return w.(*Editor).MaxContentWidth },
+				Set: func(w core.Widget, v any) {
+					e := w.(*Editor)
+					e.MaxContentWidth = v.(int)
+					e.invalidateLayout()
+				},
+			},
 			{
 				Name: "Fill", Label: "Fill", Type: catalog.FieldColor, Default: theme.ColorValue{},
 				Get: func(w core.Widget) any { return w.(*Editor).effFill() },
