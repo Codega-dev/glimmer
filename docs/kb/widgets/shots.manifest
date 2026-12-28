@@ -1684,6 +1684,7 @@ aa5d968e1ce483b1a974c35cf6ff7a834d153aed8937c4cb5d99530338628fa3  inputs/file-ex
 80438bf2ff7b877704d7bbb6a87e350419de3b5747027b390bd0bafca1d0add3  inputs/file-explorer/tree.assets/overflow-x-auto.png
 2d13f565eb649c46e4e8a78f442d03b7025f4747e361262b54e149468e86da70  inputs/file-explorer/tree.assets/overflow-x-hidden.png
 4a2c1a83969dbe3c98a5be0762a171f72db8431fc598611cb7b0f7895ad74fb1  inputs/file-explorer/tree.assets/overflow-x-scroll.png
+97cccdbfdb3e606770a1d11af4f00a70298b85c5aba9ecfb5de48322375c66c5  inputs/file-explorer/tree.assets/overflow-y-follow-height.png
 bce14db702db888494c2803288b7e16506bb37ea77195df2c3bbcab9a218ddf5  inputs/file-explorer/tree.assets/overflow-y-hidden.png
 831b45737d59d547f64f082bff351c9def6779eb14212ee62fd8dd4aff4db182  inputs/file-explorer/tree.assets/overflow-y-scroll.png
 30bc158a3309b143da8633374d0aea5b74c3f3ef7c283cf0d67c3947f140ddb3  inputs/file-explorer/tree.assets/overflow-y-visible.png
@@ -2052,6 +2053,7 @@ e89f7c87ba4326f5a6b3ba3d0c319d500745cb9487462f3711290c45d39af2ba  inputs/tree/em
 580c34b43854ae80b9698ca30a6ea740809524aad9e2a3c0fbef46716eb3ca28  inputs/tree/embedded.assets/overflow-y-auto.png
 1a06587a462e3d22deb02fb9402001afb5a6cece628a6c9b464d1319e889478b  inputs/tree/embedded.assets/overflow-y-hidden.png
 fb500c5d781176d1b56da71341a0b790b9c72a626a91bfce09917970e27cbe91  inputs/tree/embedded.assets/overflow-y-scroll.png
+a7c7c3e02251cf9d9cd12038cb3b9fb95488dc0b4876122fc7c8a34d3745991a  inputs/tree/embedded.assets/overflow-y-visible.png
 e309076d6b50d1ea4bf64deafae473dd9700b8fcefc9d891ad129d9182516f43  inputs/tree/embedded.assets/pagination-footer.png
 5095174efcc25497ac151e798f202225aeba9ab7910c61112603c7c83e7564e3  inputs/tree/embedded.assets/resizable-columns-true.png
 ead8cd479cdac123e87682f2319c5e0fe227f9a4224133b4697899db3f01652c  inputs/tree/embedded.assets/row-visible-false.png
@@ -2108,6 +2110,7 @@ ec0d9ff7eca1c316fe0ae7441afb2877c92f7ab1af3f54f93b155660db3739e0  inputs/tree/tr
 e388892cde2bb0b4598f0d409cbd15363cefd6772a578e1c8c2ff805233773a8  inputs/tree/tree.assets/overflow-y-auto.png
 024b09040c699d4f070bcb16d2431dbcb6e73b5a94c8d212c3ae35d85473c271  inputs/tree/tree.assets/overflow-y-hidden.png
 f7050f9f8a91a99a94b1a25dbdd22f15913b76a5f30cbb8934389fce9d176d43  inputs/tree/tree.assets/overflow-y-scroll.png
+b008ac7f388ae6db8843c45713aaf6c17289cbda4885113bf6208ff51d7a18a6  inputs/tree/tree.assets/overflow-y-visible.png
 c194e0f7220d6dc05e34c13fdb54211ac858841f767a3e77c54320e43cb74c70  inputs/tree/tree.assets/resizable-columns-true.png
 40264b72bc3de23d36801557a53e436a9676c8579d4c1a7d8ca2a0392e9080bd  inputs/tree/tree.assets/show-filter-true.png
 1cc48d41d7180e89637880b7f5b4ec4f9ded7e5cb1a780269c86dcb392c72732  inputs/tree/tree.assets/show-sort-true.png

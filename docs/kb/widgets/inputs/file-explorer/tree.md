@@ -246,13 +246,21 @@ Widget overview: [index.md](../../files/file-explorer/index.md).
 
 **Expect:** Always gives action columns their width and shows them on every row; On hover gives them no width and floats the actions over the trailing cells of the row under the pointer, the keyboard-cursor row, and a row whose action has focus or whose actions menu is open. Choose Always where there is no hover (touch). Shift+F10 opens the cursor row's actions menu in either mode.
 
+## overflow-y-follow-height
+
+![overflow-y-follow-height](tree.assets/overflow-y-follow-height.png)
+
+**Config:** Tree variant with OverflowY = 4.
+
+**Expect:** Follow height (the default) resolves to Auto when the Tree's height is bounded — a vertical stretch weight or a max height hint — and to Visible when it sizes to its content. Auto/Scroll keeps the granted height and scrolls the rows inside the Tree instead of growing the page.
+
 ## overflow-y-visible
 
 ![overflow-y-visible](tree.assets/overflow-y-visible.png)
 
 **Config:** Tree variant with OverflowY = 0.
 
-**Expect:** Auto/Scroll keeps the height the parent granted and scrolls the rows inside the Tree instead of growing the page; needs a bounded height (a fixed height or a stretch weight), or there is nothing to overflow.
+**Expect:** Follow height (the default) resolves to Auto when the Tree's height is bounded — a vertical stretch weight or a max height hint — and to Visible when it sizes to its content. Auto/Scroll keeps the granted height and scrolls the rows inside the Tree instead of growing the page.
 
 ## overflow-y-hidden
 
@@ -260,7 +268,7 @@ Widget overview: [index.md](../../files/file-explorer/index.md).
 
 **Config:** Tree variant with OverflowY = 1.
 
-**Expect:** Auto/Scroll keeps the height the parent granted and scrolls the rows inside the Tree instead of growing the page; needs a bounded height (a fixed height or a stretch weight), or there is nothing to overflow.
+**Expect:** Follow height (the default) resolves to Auto when the Tree's height is bounded — a vertical stretch weight or a max height hint — and to Visible when it sizes to its content. Auto/Scroll keeps the granted height and scrolls the rows inside the Tree instead of growing the page.
 
 ## overflow-y-scroll
 
@@ -268,7 +276,7 @@ Widget overview: [index.md](../../files/file-explorer/index.md).
 
 **Config:** Tree variant with OverflowY = 3.
 
-**Expect:** Auto/Scroll keeps the height the parent granted and scrolls the rows inside the Tree instead of growing the page; needs a bounded height (a fixed height or a stretch weight), or there is nothing to overflow.
+**Expect:** Follow height (the default) resolves to Auto when the Tree's height is bounded — a vertical stretch weight or a max height hint — and to Visible when it sizes to its content. Auto/Scroll keeps the granted height and scrolls the rows inside the Tree instead of growing the page.
 
 ## overflow-x-hidden
 
