@@ -31,7 +31,8 @@ var clipsOnPurpose = map[string]string{
 	"badgeoverlay-bell-count":       "badge overhangs its anchor's corner by design",
 
 	// A Tree scrolls its rows and cells through its own ScrollX / ScrollY
-	// fields and clips them to its viewport, not through OverflowY.
+	// fields (self-scrolling axes are bounded by its effective Overflow, not
+	// by an ancestor) and clips them to its viewport.
 	"tree-columns-scrolled-x":   "Tree pans cells past its viewport with ScrollX",
 	"tree-datagrid-narrow-cols": "Tree cell widgets of rows beyond its viewport",
 	"tree-filter-or-logic":      "Tree cell widgets of rows beyond its viewport",

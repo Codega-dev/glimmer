@@ -11,11 +11,12 @@ import (
 
 // Overflow selects how a container treats content larger than its viewport on
 // one axis. It mirrors CSS overflow-x / overflow-y, plus one value of its own:
-// Default (Container's default) follows the size — an axis whose size the
-// author fixed clips and scrolls, any other axis is Visible. The zero value is
-// still Visible, which is what a Tree or Discussion field starts at; Container
-// starts both axes at Default (NewContainer) and resolves it through
-// EffectiveOverflowX / EffectiveOverflowY.
+// Default follows the size — on a Container, an axis whose size the author
+// fixed clips and scrolls, any other axis is Visible; on a Tree's Y axis, a
+// bounded height (stretch weight or max height hint) resolves to Auto, else
+// Visible. The zero value is still Visible, which is what a Discussion field
+// starts at; Container and Tree start their Default axes at Default and
+// resolve it through EffectiveOverflowX / EffectiveOverflowY.
 //
 // **invariant:** the ordinals are stable — Visible 0, Hidden 1, Auto 2,
 // Scroll 3, Default 4 — because saved designs encode the value by ordinal.
@@ -37,19 +38,21 @@ const (
 	OverflowAuto
 	// OverflowScroll always reserves the gutter and shows the bar.
 	OverflowScroll
-	// OverflowDefault follows the size: an axis whose size the author fixed
-	// (SetFixedSize, so Min = Max) clips and scrolls when its content is
-	// larger; any other axis is Visible. It is Container's default and is
-	// resolved by Container.EffectiveOverflowX / EffectiveOverflowY, which
-	// never return it. Appended last so the four ordinals before it keep their
-	// values.
+	// OverflowDefault follows the size: on a Container, an axis whose size
+	// the author fixed (SetFixedSize, so Min = Max) clips and scrolls when
+	// its content is larger; on a Tree's Y axis, a bounded height (stretch
+	// weight or max height hint) resolves to Auto. Any other axis is Visible.
+	// It is Container's and Tree OverflowY's default and is resolved by
+	// EffectiveOverflowX / EffectiveOverflowY, which never return it.
+	// Appended last so the four ordinals before it keep their values.
 	OverflowDefault
 )
 
 // absorbs reports whether the mode clips + absorbs overflow (Hidden, Auto,
 // Scroll). OverflowDefault is unresolved here and reads as Visible, so a stray
-// Default on a widget that does not resolve it (Tree, Discussion) is harmless;
-// Container resolves Default first (EffectiveOverflowX / EffectiveOverflowY).
+// Default on a widget that does not resolve it (Discussion, Tree X) is
+// harmless; Container and Tree resolve Default first
+// (EffectiveOverflowX / EffectiveOverflowY).
 func (o Overflow) absorbs() bool { return o == OverflowHidden || o.scrolls() }
 
 // scrolls reports whether the mode is interactively scrollable (Auto/Scroll).

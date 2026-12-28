@@ -617,9 +617,14 @@ type Tree struct {
 	accessInit bool
 
 	// OverflowX / OverflowY make the Tree scroll ITSELF rather than growing to
-	// its content and making an ancestor scroll. Default OverflowVisible, which
-	// is the historical behaviour: the Tree measures to its full content and
-	// whoever contains it deals with the overflow.
+	// its content and making an ancestor scroll. OverflowY defaults to
+	// OverflowDefault (NewTree), resolved by EffectiveOverflowY: OverflowAuto
+	// when the author bounded the height — a vertical stretch weight above
+	// zero, or a max height hint above zero (a fixed height counts) — and
+	// OverflowVisible otherwise, so a content-sized Tree still measures to its
+	// full content and whoever contains it deals with the overflow. OverflowX
+	// is unchanged: it starts at OverflowVisible, and a Default on X reads as
+	// Visible.
 	//
 	// Set OverflowY to OverflowAuto for the common case — a table that keeps its
 	// granted height, scrolls its rows internally under a pinned header, and
@@ -635,8 +640,9 @@ type Tree struct {
 	// Tree still measures to its content.
 	//
 	// These are mutually exclusive with driving ScrollY/ScrollX yourself — that
-	// remains the OverflowVisible contract, and is what FileExplorer and the
-	// dropdown list use.
+	// remains the OverflowVisible contract, so an owner that drives ScrollY
+	// (FileExplorer, the dropdown list) sets OverflowY to OverflowVisible
+	// explicitly.
 	OverflowX, OverflowY Overflow
 
 	// expandPub and collapsePub fire after the matching state change.

@@ -39,6 +39,21 @@ preserved by stable row keys across reloads. Three kinds exist:
 Prefer a source over hand-built nodes for anything that reloads, pages, or
 shares row identity across frames; keep the static graph for fixed chrome.
 
+## Scrolling
+
+`OverflowY` defaults to `OverflowDefault` (NewTree) and resolves at call time
+through `EffectiveOverflowY()`: `OverflowAuto` when the author bounded the
+Tree's height — a vertical stretch weight above zero, or a max height hint
+above zero (a fixed height, where min = max, counts) — and `OverflowVisible`
+otherwise. A height-bounded Tree keeps its granted height, scrolls its rows
+internally under a pinned header, and reserves the scrollbar gutter while
+Auto. A content-sized Tree (no bound) does not scroll: it measures to its full
+content and its container must scroll or grow. Set `OverflowY` explicitly to
+override the default — an owner that drives `ScrollY` itself (a dropdown list,
+a print half) sets `OverflowVisible`. This differs from Container's rule,
+which resolves Default only for a fixed size. `OverflowX` is unchanged:
+`OverflowVisible` by default, and a Default on X reads as Visible.
+
 ## Dimmed rows
 
 `Row.Dimmed` (`TreeNode.Dimmed`) draws the Tree's own label and text-parts

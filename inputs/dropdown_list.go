@@ -42,8 +42,9 @@ type dropdownList struct {
 }
 
 // dropdownList is the body's Scroller: the dispatcher's touch pan finds it as
-// the nearest Scroller above the list Tree, which declines (it scrolls no axis
-// of its own). The body sits on the popup layer with no scrolling ancestor.
+// the nearest Scroller above the list Tree, which declines because this list
+// is pinned to OverflowY Visible — the dropdown scrolls it. The body sits on
+// the popup layer with no scrolling ancestor.
 var _ core.Scroller = (*dropdownList)(nil)
 
 func newDropdownList(id string) *dropdownList {
@@ -60,7 +61,8 @@ func newDropdownList(id string) *dropdownList {
 	d.list.Selection = SelectionSingle
 	d.AddChild(d.list) // Children() -> list, so the dispatcher hit-tests into it
 	// Wheel scrolls the body. The List is the hit target (a child), so the
-	// handler lives on it; the Tree has no native wheel handling of its own.
+	// handler lives on it; the Tree is pinned to Visible and has no native
+	// wheel handling of its own.
 	d.list.OnWheel = func(ev *core.WheelEvent) {
 		d.scrollBy(d.wheel.Take(-ev.DY * float64(d.rowHeight())))
 		ev.Handled = true

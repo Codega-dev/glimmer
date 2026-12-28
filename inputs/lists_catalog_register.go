@@ -620,8 +620,9 @@ func registerTreeVariants() {
 		InspectorFields: []string{"RowPadV", "RowSeparator", "StickyHeader", "FlatHeader", "ColumnDividers", "SuppressHeader", "SelectionStyle", "Selection", "FrozenCols", "ShowSort", "ShowFilter", "ResizableColumns", "Editable"},
 	})
 	// GanttFigure is the Gantt chart as a document figure: read-only, sized to
-	// its rows, with no scrolling of its own. Pair it with a TimelineFit so the
-	// chart spans whatever width the page gives it.
+	// its rows, with OverflowY pinned to Visible — no scrolling of its own.
+	// Pair it with a TimelineFit so the chart spans whatever width the page
+	// gives it.
 	catalog.RegisterBuiltinVariant(catalog.Variant{
 		Base:            "Tree",
 		Name:            "GanttFigure",

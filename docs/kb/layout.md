@@ -298,10 +298,12 @@ has to come from somewhere else. In order:
 1. **A stretch child absorbs it.** A child with a stretch weight on the main
    axis gives up space down to its `Hints.Min` — a transcript, a list, a tab
    body, a Spacer.
-2. **Otherwise the nearest Container with `OverflowY` Auto scrolls it.** Put
-   a column that can outgrow its area in a Container with `OverflowY = Auto`
-   (`OverflowX` for a row): every child keeps its natural size and a
-   scrollbar appears when the content is taller than the viewport. A
+2. **Otherwise the nearest Container with `OverflowY` Auto scrolls it.** A
+   height-bounded Tree scrolls its own rows instead (its `OverflowY` default
+   follows its height — see [Tree scrolling](widgets/inputs/tree/index.md#scrolling)).
+   Put a column that can outgrow its area in a Container with
+   `OverflowY = Auto` (`OverflowX` for a row): every child keeps its natural
+   size and a scrollbar appears when the content is taller than the viewport. A
    Container whose size is fixed (`SetFixedSize`) and whose Overflow is left
    at Default is one too — see [Fixed size and overflow](#fixed-size-and-overflow).
    Without one, the nearest non-scrolling Container clips the overflow at
