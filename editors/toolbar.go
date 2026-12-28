@@ -2,6 +2,7 @@ package editors
 
 import (
 	"image/color"
+	"slices"
 	"strconv"
 
 	"github.com/ricochet2200/glimmer/catalog"
@@ -303,14 +304,15 @@ func (t *EditorToolbar) Refresh() {
 				// flavor runs share one priority so they fold
 				// rightmost-first. Runs holding toggles compact behind
 				// one icon slot; pure-action runs spill trailing
-				// buttons into ⋮.
+				// buttons into ⋮, and so do mixed runs: one icon would
+				// say nothing of the actions behind it.
 				if len(railSeen) == 1 {
 					t.bar.SetSectionPriority(rail, -1)
 				} else {
 					t.bar.SetSectionPriority(rail, 0)
 				}
 				mode := inputs.ToolbarCollapseSpill
-				if runHasToggle(cmds, t.railOfCmd, t.rails, rail) {
+				if runIsToggles(cmds, t.railOfCmd, t.rails, rail) {
 					mode = inputs.ToolbarCollapseCompact
 				}
 				t.bar.SetSectionCollapse(rail, mode)
@@ -337,22 +339,16 @@ func (t *EditorToolbar) Refresh() {
 	t.Repaint()
 }
 
-// runHasToggle reports whether any command mapped to rail toggles
-// (IsActive set, no Menu) — compacting reads better than spilling for a
-// cluster of marks.
-func runHasToggle(cmds []Command, railOfCmd []int, rails []*inputs.ButtonGroup, rail *inputs.ButtonGroup) bool {
-	ri := -1
-	for i, r := range rails {
-		if r == rail {
-			ri = i
-		}
-	}
+// runIsToggles reports whether every command mapped to rail toggles (IsActive
+// set, no Menu): compacting reads better than spilling for a cluster of marks.
+func runIsToggles(cmds []Command, railOfCmd []int, rails []*inputs.ButtonGroup, rail *inputs.ButtonGroup) bool {
+	ri := slices.Index(rails, rail)
 	for i, c := range cmds {
-		if railOfCmd[i] == ri && c.IsActive != nil && c.Menu == nil {
-			return true
+		if railOfCmd[i] == ri && (c.IsActive == nil || c.Menu != nil) {
+			return false
 		}
 	}
-	return false
+	return true
 }
 
 // buildRailButton constructs one rail member for cmd on rail: toggles
@@ -381,7 +377,7 @@ func (t *EditorToolbar) buildRailButton(rail *inputs.ButtonGroup, cmd Command) *
 			label = cmd.DynamicLabel(t.Editor)
 		}
 		b := rail.AddActionButton(t.ID()+"-menu-"+cmd.Label, label, nil)
-		b.Label.EndIconName = theme.IconExpandMore
+		b.SetEndIcon(theme.IconExpandMore)
 		rail.SetButtonVariant(b, theme.ButtonOutlined)
 		applyToolbarMenuFill(b)
 		// The block-type dropdown fits its longest label: the width is the
@@ -556,7 +552,9 @@ func (t *EditorToolbar) Measure(c render.Constraints) render.Size {
 	if t.bar == nil {
 		return t.ClampToHints(render.Size{W: 60, H: themedToolbar().BarHeight}, c)
 	}
-	return t.ClampToHints(t.bar.Measure(c), c)
+	size := t.bar.Measure(c)
+	size.H = max(size.H, themedToolbar().BarHeight)
+	return t.ClampToHints(size, c)
 }
 
 func (t *EditorToolbar) Layout(r render.Rect) {
