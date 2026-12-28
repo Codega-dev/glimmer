@@ -435,6 +435,9 @@ func NewTabView(id string) *TabView {
 			return
 		}
 		for i := 0; i < tv.group.Len(); i++ {
+			if tv.tabHiddenAt(i) {
+				continue
+			}
 			if btn := tv.group.Button(i); btn != nil && btn.Bounds().ContainsPoint(ev.Pos) {
 				tv.designerRowMenuPub.Publish(DesignerRowMenuEvent{Index: i, Pos: ev.Pos})
 				ev.Handled = true

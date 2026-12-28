@@ -106,7 +106,7 @@ func (tv *TabView) Draw(s canvas.Surface) {
 		//   - Primary: a shorter bar the width of the label, centred under the
 		//     tab, with rounded top corners.
 		indCol := tv.IndicatorColor.Or(tok.Primary)
-		if activeIdx := tv.group.Active(); activeIdx >= 0 {
+		if activeIdx := tv.group.Active(); activeIdx >= 0 && !tv.tabHiddenAt(activeIdx) {
 			if ab := tv.group.Button(activeIdx); ab != nil {
 				b := ab.Bounds()
 				// Clip the bar to the visible tab area: an active tab
@@ -519,7 +519,7 @@ func (tv *TabView) drawVertical(s canvas.Surface) {
 			// selection never paints over the chevrons or the rail edge.
 			if !tv.NavRail && !tv.Stepper {
 				indCol := tv.IndicatorColor.Or(tok.Primary)
-				if activeIdx := tv.group.Active(); activeIdx >= 0 {
+				if activeIdx := tv.group.Active(); activeIdx >= 0 && !tv.tabHiddenAt(activeIdx) {
 					if ab := tv.group.Button(activeIdx); ab != nil {
 						cell := ab.Bounds()
 						fill := render.WithOpacity(indCol, render.StateSelectedOpacity)
@@ -528,7 +528,7 @@ func (tv *TabView) drawVertical(s canvas.Surface) {
 				}
 			}
 			tv.drawRail(railTarget)
-			if activeIdx := tv.group.Active(); activeIdx >= 0 && !tv.NavRail && !tv.Stepper {
+			if activeIdx := tv.group.Active(); activeIdx >= 0 && !tv.tabHiddenAt(activeIdx) && !tv.NavRail && !tv.Stepper {
 				if ab := tv.group.Button(activeIdx); ab != nil {
 					ab2 := ab.Bounds()
 					indColV := tv.IndicatorColor.Or(tok.Primary)
@@ -565,7 +565,7 @@ func (tv *TabView) drawVertical(s canvas.Surface) {
 	// to the neither-NavRail-nor-Stepper path.
 	if !tv.NavRail && !tv.Stepper {
 		indCol := tv.IndicatorColor.Or(tok.Primary)
-		if activeIdx := tv.group.Active(); activeIdx >= 0 {
+		if activeIdx := tv.group.Active(); activeIdx >= 0 && !tv.tabHiddenAt(activeIdx) {
 			if ab := tv.group.Button(activeIdx); ab != nil {
 				cell := ab.Bounds()
 				fill := render.WithOpacity(indCol, render.StateSelectedOpacity)
@@ -581,7 +581,7 @@ func (tv *TabView) drawVertical(s canvas.Surface) {
 	// indicator, and stepper rails carry state dots, so the side bar is
 	// suppressed there to avoid a redundant double marker.
 	indColV := tv.IndicatorColor.Or(tok.Primary)
-	if activeIdx := tv.group.Active(); activeIdx >= 0 && !tv.NavRail && !tv.Stepper {
+	if activeIdx := tv.group.Active(); activeIdx >= 0 && !tv.tabHiddenAt(activeIdx) && !tv.NavRail && !tv.Stepper {
 		if ab := tv.group.Button(activeIdx); ab != nil {
 			ab2 := ab.Bounds()
 			s.FillRect(image.Rect(railRect.Right()-3, ab2.Y, railRect.Right(), ab2.Y+ab2.H), indColV)
@@ -630,7 +630,7 @@ func (tv *TabView) drawRail(target canvas.Surface) {
 // shows it. The badge yields to it exactly as it does on hover
 // (badgeShouldPaintAt), so a tab with both shows the ×.
 func (tv *TabView) shouldPaintCloseAt(i int) bool {
-	if i < 0 || i >= len(tv.closeButtons) {
+	if i < 0 || i >= len(tv.closeButtons) || tv.tabHiddenAt(i) {
 		return false
 	}
 	cb := tv.closeButtons[i]

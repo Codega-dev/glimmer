@@ -34,6 +34,9 @@ func (tv *TabView) RevealChild(child core.Widget) bool {
 			for i, p := range pages {
 				if p == cur {
 					if rail := tv.group.RailIndex(i); rail >= 0 {
+						if tv.tabHiddenAt(rail) {
+							return false
+						}
 						tv.Select(rail)
 						return true
 					}

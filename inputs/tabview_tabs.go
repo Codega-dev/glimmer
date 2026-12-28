@@ -318,6 +318,9 @@ func (tv *TabView) IsAction(idx int) bool { return tv.group.IsAction(idx) }
 // SetTabHidden hides or shows the rail entry at idx. A hidden entry takes no space, is not drawn, gets no
 // input and is skipped by keyboard navigation; its index and every per-entry setting stay, so showing it
 // again restores it unchanged. Hiding the active destination tab selects the nearest visible destination.
+// Relays out and repaints, clamping any scroll offset past the shorter range.
+//
+// **invariant:** a hidden entry has zero extent in both the vertical rail and the horizontal strip, in every variant.
 func (tv *TabView) SetTabHidden(idx int, hidden bool) {
 	if idx < 0 || idx >= tv.group.Len() {
 		return
