@@ -114,7 +114,12 @@ func (kb *Kanban) SetSource(src KanbanSource) {
 	kb.source = src
 	if src == nil {
 		kb.fetchDone = true
-		kb.awaitingFirst = false
+		if kb.awaitingFirst {
+			// Detaching ends the wait: reconcile so the loading placeholders
+			// leave, as they do on an answer.
+			kb.awaitingFirst = false
+			kb.reconcile()
+		}
 		return
 	}
 	kb.awaitingFirst = true

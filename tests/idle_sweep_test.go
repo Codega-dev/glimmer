@@ -36,6 +36,7 @@ var animatesByDesign = map[string]string{
 	"skeleton-text":           "the shimmer runs until the content replaces it",
 	"skeleton-rect":           "the shimmer runs until the content replaces it",
 	"skeleton-circle":         "the shimmer runs until the content replaces it",
+	"kanban-loading":          "its lanes hold skeletons until the source answers",
 	"button-loading":          "the spinner turns while the button is loading",
 	"button-loading-outlined": "the spinner turns while the button is loading",
 }
@@ -107,6 +108,43 @@ func TestIdleSweep_OpenDialog(t *testing.T) {
 		d.SetAccess(a)
 		reportIdle(t, "", idleProblems(inputs.NewLabel("page", "Page"), 640, 480, a, func() { d.Show(640, 480) }))
 	}
+}
+
+// TestIdleSweep_KanbanLoading holds the loading board to what its entry in
+// animatesByDesign says: only the skeletons keep it drawing. Without their
+// shimmer it goes idle, and so it does once the wait for the source is over.
+func TestIdleSweep_KanbanLoading(t *testing.T) {
+	for _, s := range scenes.All() {
+		if s.Name != "kanban-loading" {
+			continue
+		}
+		for _, a := range idleAccesses {
+			still := build(s)
+			if n := stopSkeletons(still); n == 0 {
+				t.Fatal("the loading board holds no skeleton")
+			}
+			reportIdle(t, "", idleProblems(still, s.W, s.H, a, nil))
+
+			answered := build(s).(*inputs.Kanban)
+			reportIdle(t, "", idleProblems(answered, s.W, s.H, a, func() { answered.SetSource(nil) }))
+		}
+		return
+	}
+	t.Fatal("no kanban-loading scene")
+}
+
+// stopSkeletons turns off the animation of every skeleton under w and returns
+// how many there are.
+func stopSkeletons(w core.Widget) int {
+	n := 0
+	if s, ok := w.(*inputs.Skeleton); ok {
+		s.Animation = inputs.SkeletonAnimationNone
+		n++
+	}
+	for _, c := range w.Children() {
+		n += stopSkeletons(c)
+	}
+	return n
 }
 
 // TestIdleSweep_ListsNameRealWidgets fails when an exemption outlives what it
