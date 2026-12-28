@@ -24,7 +24,9 @@ hides wholly behind one [IconDropdown](../icon-dropdown/index.md) bound
 to its options. A menu calls a button by its text, or an icon button by
 its tooltip: give every icon button one. Toggle clusters compact, action
 runs spill; a divider shows only with a visible section between it and
-the divider before it, and one behind it. Past the hard minimum (pinned head + embedded
+the divider before it, and one behind it. A button that opens a menu of
+its own hangs it from `AnchorOf(button)`, which is the button, or what it
+is behind while it is folded. Past the hard minimum (pinned head + embedded
 widgets) the remainder overpaints rather than dropping controls.
 
 **Variants:** `Docked` (flat, fused with its surface) and `Floating`

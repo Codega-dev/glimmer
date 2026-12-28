@@ -427,7 +427,7 @@ func (t *EditorToolbar) buildRailButton(rail *inputs.ButtonGroup, cmd Command) *
 		b.Label.Align = inputs.TextAlignLeft
 		menu := cmd.Menu // capture
 		b.SubscribeClicked(func() {
-			t.openMenu(b, menu)
+			t.openMenu(t.bar.AnchorOf(b), menu)
 		})
 		b.SetTooltip(cmd.Label)
 		return b

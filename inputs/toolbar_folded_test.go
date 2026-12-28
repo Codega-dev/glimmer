@@ -3,6 +3,7 @@ package inputs
 import (
 	"testing"
 
+	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
 )
@@ -91,6 +92,27 @@ func TestToolbar_NoTwoDividersInARow(t *testing.T) {
 		}
 		if dividers > max(shown-1, 0) {
 			t.Fatalf("%d wide: %d dividers between %d groups", w, dividers, shown)
+		}
+	}
+}
+
+// A menu that a folded button opens belongs under what the button is behind.
+func TestToolbar_AnchorOfAFoldedButton(t *testing.T) {
+	for mode, behind := range map[ToolbarSectionCollapse]func(tb *Toolbar, g *ButtonGroup) core.Widget{
+		ToolbarCollapseSpill:   func(tb *Toolbar, _ *ButtonGroup) core.Widget { return tb.overflowBtn },
+		ToolbarCollapseCompact: func(tb *Toolbar, g *ButtonGroup) core.Widget { return tb.compacts[g] },
+	} {
+		tb := iconBar(mode)
+		last := tb.AuthoredChildren()[4].(*ButtonGroup)
+		b := last.Button(1)
+		whole := tb.Measure(render.Constraints{}).W
+		if fitTo(tb, whole); tb.AnchorOf(b) != core.Widget(b) {
+			t.Error("a button in the bar is its own anchor")
+		}
+		fitTo(tb, whole-1)
+		got := tb.AnchorOf(b)
+		if got != behind(tb, last) || got.Base().Bounds().IsEmpty() {
+			t.Errorf("mode %v: a menu of the folded button hangs from %v at %v", mode, got.Base().ID(), got.Base().Bounds())
 		}
 	}
 }

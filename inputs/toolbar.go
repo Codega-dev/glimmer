@@ -371,6 +371,20 @@ func (t *Toolbar) OverflowCount() int { return len(t.hiddenBtns) }
 // for an icon button its tooltip, which is its accessible name.
 func foldedName(b *Button) string { return cmp.Or(b.Text, b.Tooltip, b.ID()) }
 
+// AnchorOf is what a menu that b opens belongs under: b, or while b is folded away the
+// button that b is behind.
+func (t *Toolbar) AnchorOf(b *Button) core.Widget {
+	if !t.hiddenBtns[b] {
+		return b
+	}
+	for g, d := range t.compacts {
+		if d != nil && d.Base().IsVisible() && slices.Contains(groupButtons(g), b) {
+			return d
+		}
+	}
+	return t.overflowBtn
+}
+
 // spilledOptions builds one menu row per folded member button, in bar
 // order. Each pick re-fires the hidden button's own click, so closures
 // run exactly as if it were visible.
