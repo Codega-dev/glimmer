@@ -25,6 +25,9 @@ func frozenGanttTree(t *testing.T) *Tree {
 		Key: func(r Row) RowKey { return r.Key },
 		Row: func(r Row) Row { return r }}
 	tt.SetSource(src)
+	// These tests drive ScrollX by hand: pin X Visible, as an owner that
+	// scrolls the Tree itself must.
+	tt.OverflowX = OverflowVisible
 	tt.Layout(newGanttTestBounds())
 	return tt
 }

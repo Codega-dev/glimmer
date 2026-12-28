@@ -187,10 +187,24 @@ func (tt *Tree) updateScrollMetrics() {
 		// Re-entrancy guard: the nested Layout below re-enters this function
 		// with the same bounds; hBarWasShown already records the flip, so
 		// that pass does not recurse again.
-		top := core.RootOf(tt)
-		if b := top.Bounds(); b.W > 0 && b.H > 0 && top != core.Widget(tt) {
-			top.Layout(b)
-		}
+		tt.relayoutFromRoot()
+	}
+}
+
+// relayoutFromRoot re-runs layout from the top of the Tree's subtree, the
+// same mechanism setDropGap uses: every ancestor's Layout re-Measures its
+// children (Container.Layout → arrange/layoutScrolled → child.Measure), so
+// the next pass measures the Tree with the gutter this pass just revealed
+// instead of the no-gutter size the previous pass handed down. The Tree
+// itself is never laid out directly, so its stale bounds cannot freeze the
+// pass. No new relayout channel: this is setDropGap's walk, factored out.
+func (tt *Tree) relayoutFromRoot() {
+	top := core.RootOf(tt)
+	if top == nil || top == core.Widget(tt) {
+		return
+	}
+	if b := top.Bounds(); b.W > 0 && b.H > 0 {
+		top.Layout(b)
 	}
 }
 

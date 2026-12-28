@@ -126,13 +126,21 @@ Widget overview: [index.md](index.md).
 
 **Expect:** Follow height (the default) resolves to Auto when the Tree's height is bounded — a vertical stretch weight or a max height hint — and to Visible when it sizes to its content. Auto/Scroll keeps the granted height and scrolls the rows inside the Tree instead of growing the page.
 
+## overflow-x-visible
+
+![overflow-x-visible](embedded.assets/overflow-x-visible.png)
+
+**Config:** Embedded variant with OverflowX = 0.
+
+**Expect:** By default the columns shrink to their minimums first and the table scrolls sideways only when they still do not fit, with no room reserved for the bar until it shows. Auto and Scroll reserve the room always and scroll the columns inside the Tree; only has anything to reveal once every column sits on its minimum and they still overflow.
+
 ## overflow-x-hidden
 
 ![overflow-x-hidden](embedded.assets/overflow-x-hidden.png)
 
 **Config:** Embedded variant with OverflowX = 1.
 
-**Expect:** Auto/Scroll keeps the granted width and scrolls the columns inside the Tree; only has anything to reveal once every column sits on its minimum and they still overflow.
+**Expect:** By default the columns shrink to their minimums first and the table scrolls sideways only when they still do not fit, with no room reserved for the bar until it shows. Auto and Scroll reserve the room always and scroll the columns inside the Tree; only has anything to reveal once every column sits on its minimum and they still overflow.
 
 ## overflow-x-auto
 
@@ -140,7 +148,7 @@ Widget overview: [index.md](index.md).
 
 **Config:** Embedded variant with OverflowX = 2.
 
-**Expect:** Auto/Scroll keeps the granted width and scrolls the columns inside the Tree; only has anything to reveal once every column sits on its minimum and they still overflow.
+**Expect:** By default the columns shrink to their minimums first and the table scrolls sideways only when they still do not fit, with no room reserved for the bar until it shows. Auto and Scroll reserve the room always and scroll the columns inside the Tree; only has anything to reveal once every column sits on its minimum and they still overflow.
 
 ## overflow-x-scroll
 
@@ -148,5 +156,5 @@ Widget overview: [index.md](index.md).
 
 **Config:** Embedded variant with OverflowX = 3.
 
-**Expect:** Auto/Scroll keeps the granted width and scrolls the columns inside the Tree; only has anything to reveal once every column sits on its minimum and they still overflow.
+**Expect:** By default the columns shrink to their minimums first and the table scrolls sideways only when they still do not fit, with no room reserved for the bar until it shows. Auto and Scroll reserve the room always and scroll the columns inside the Tree; only has anything to reveal once every column sits on its minimum and they still overflow.
 

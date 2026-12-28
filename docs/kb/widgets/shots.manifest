@@ -1689,6 +1689,7 @@ aa5d968e1ce483b1a974c35cf6ff7a834d153aed8937c4cb5d99530338628fa3  inputs/file-ex
 80438bf2ff7b877704d7bbb6a87e350419de3b5747027b390bd0bafca1d0add3  inputs/file-explorer/tree.assets/overflow-x-auto.png
 2d13f565eb649c46e4e8a78f442d03b7025f4747e361262b54e149468e86da70  inputs/file-explorer/tree.assets/overflow-x-hidden.png
 4a2c1a83969dbe3c98a5be0762a171f72db8431fc598611cb7b0f7895ad74fb1  inputs/file-explorer/tree.assets/overflow-x-scroll.png
+410442dce48954be7fe2f8c7a374697ce46f0e99291f9d063e2a0d7219c68319  inputs/file-explorer/tree.assets/overflow-x-visible.png
 97cccdbfdb3e606770a1d11af4f00a70298b85c5aba9ecfb5de48322375c66c5  inputs/file-explorer/tree.assets/overflow-y-follow-height.png
 bce14db702db888494c2803288b7e16506bb37ea77195df2c3bbcab9a218ddf5  inputs/file-explorer/tree.assets/overflow-y-hidden.png
 831b45737d59d547f64f082bff351c9def6779eb14212ee62fd8dd4aff4db182  inputs/file-explorer/tree.assets/overflow-y-scroll.png
@@ -2055,6 +2056,7 @@ ee98e187132de31f01bfc13fe928207d3abbf7e862cb896245b3c64685c9c07b  inputs/tree/em
 38f7328ded80827a5b35e9a973ba8054d973553001bf15d9faf330edf62f76c6  inputs/tree/embedded.assets/overflow-x-auto.png
 e89f7c87ba4326f5a6b3ba3d0c319d500745cb9487462f3711290c45d39af2ba  inputs/tree/embedded.assets/overflow-x-hidden.png
 5f06bcc6fafd6f8e6371d96ca63e5f4df3edbdd7dc177ebfe6571138fa79f6e2  inputs/tree/embedded.assets/overflow-x-scroll.png
+2ac72e63262df3ff7eb8bc47c49cbf1b31447a4815353393960bf511c0205326  inputs/tree/embedded.assets/overflow-x-visible.png
 580c34b43854ae80b9698ca30a6ea740809524aad9e2a3c0fbef46716eb3ca28  inputs/tree/embedded.assets/overflow-y-auto.png
 1a06587a462e3d22deb02fb9402001afb5a6cece628a6c9b464d1319e889478b  inputs/tree/embedded.assets/overflow-y-hidden.png
 fb500c5d781176d1b56da71341a0b790b9c72a626a91bfce09917970e27cbe91  inputs/tree/embedded.assets/overflow-y-scroll.png
@@ -2112,6 +2114,7 @@ a4880ba588353b00973e3497909e6570cf3919f9dbc84af1b5fbc6a22e265bc7  inputs/tree/ta
 755179bf3fd1a45c815c51f4c44886028822fe826b48915ad7267f1173148aea  inputs/tree/tree.assets/overflow-x-auto.png
 60a1d455cabf01944a4b321c88d4f2d09be43c1fce7abcdb95c7f32785389e31  inputs/tree/tree.assets/overflow-x-hidden.png
 ec0d9ff7eca1c316fe0ae7441afb2877c92f7ab1af3f54f93b155660db3739e0  inputs/tree/tree.assets/overflow-x-scroll.png
+722706aa164a9b1ed97cc2054147ab8debe7f756759080629a25faddbda39e96  inputs/tree/tree.assets/overflow-x-visible.png
 e388892cde2bb0b4598f0d409cbd15363cefd6772a578e1c8c2ff805233773a8  inputs/tree/tree.assets/overflow-y-auto.png
 024b09040c699d4f070bcb16d2431dbcb6e73b5a94c8d212c3ae35d85473c271  inputs/tree/tree.assets/overflow-y-hidden.png
 f7050f9f8a91a99a94b1a25dbdd22f15913b76a5f30cbb8934389fce9d176d43  inputs/tree/tree.assets/overflow-y-scroll.png

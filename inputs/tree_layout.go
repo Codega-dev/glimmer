@@ -373,16 +373,11 @@ func (tt *Tree) derivedXBarShows(maxW int) bool {
 	if tt.EffectiveOverflowY().scrolls() {
 		vpW -= theme.Active().Tokens.ScrollbarGutter(tt.scrollBarW())
 	}
-	// The bar shows exactly when the columns' floors cannot fit the viewport:
-	// resolved widths never go below the floors, and shrinkColumns only
-	// reclaims slack above them, so TotalColumnsWidth() overflows only in
-	// that case. Summing the floors directly avoids depending on the cached
-	// gutterW() state from the last Layout.
-	floors := tt.trailingReserveW()
-	for i := range tt.columns {
-		floors += tt.effMinWidth(i)
-	}
-	return floors > vpW
+	// The bar shows exactly when the resolved widths cannot fit the viewport:
+	// resolveColumnWidths honours floors, so TotalColumnsWidth() overflows
+	// only when the columns cannot shrink far enough. Read the widths
+	// resolved at measureW (set by measure), not the last laid-out bounds.
+	return tt.TotalColumnsWidth()+tt.trailingReserveW() > vpW
 }
 
 func (tt *Tree) Layout(r render.Rect) {

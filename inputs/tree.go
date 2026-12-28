@@ -549,8 +549,12 @@ type Tree struct {
 	ScrollY int
 
 	// ScrollX shifts the column block left by this many pixels — the
-	// horizontal peer of ScrollY, with the same contract: the caller clamps
-	// to [0, max(0, TotalColumnsWidth - viewport)] and owns the scrollbar.
+	// horizontal peer of ScrollY. On an axis that scrolls itself
+	// (OverflowX Auto/Scroll, or Default resolving to Auto) the Tree
+	// drives this field; on an OverflowVisible axis the caller clamps
+	// to [0, max(0, TotalColumnsWidth - viewport)] and owns the
+	// scrollbar. The axes are independent: a Visible X axis leaves
+	// ScrollX to its owner while Y still scrolls, and vice versa.
 	//
 	// Columns [0, FrozenCols) are exempt: they pin to the left edge and
 	// never scroll (the Gantt timeline pattern — frozen task grid beside a
@@ -622,13 +626,19 @@ type Tree struct {
 	// when the author bounded the height — a vertical stretch weight above
 	// zero, or a max height hint above zero (a fixed height counts) — and
 	// OverflowVisible otherwise, so a content-sized Tree still measures to its
-	// full content and whoever contains it deals with the overflow. OverflowX
-	// is unchanged: it starts at OverflowVisible, and a Default on X reads as
-	// Visible.
+	// full content and whoever contains it deals with the overflow.
+	// OverflowX also defaults to OverflowDefault (NewTree), resolved by
+	// EffectiveOverflowX: OverflowAuto for a derived axis — columns
+	// shrink to their minimums first, and the Tree scrolls sideways only
+	// when they still do not fit. Unlike an explicit Auto or Scroll, a
+	// derived X axis reserves no room for the horizontal bar until the
+	// bar actually shows (and absorbs overflow into the granted width).
+	// The axes are independent: either may be Visible while the other
+	// scrolls, and a scrolling axis never writes the other axis's field.
 	//
-	// Set OverflowY to OverflowAuto for the common case — a table that keeps its
-	// granted height, scrolls its rows internally under a pinned header, and
-	// shows a scrollbar only when the rows actually overflow. The Tree then owns
+	// Set an axis to OverflowAuto for the common case — a table that keeps its
+	// granted height/width, scrolls internally under a pinned header, and
+	// shows a scrollbar only when the content actually overflows. The Tree then owns
 	// the wheel, the thumb drag, and the clamping that ScrollY/ScrollX otherwise
 	// leave to the caller; it drives those same two fields, so every geometry
 	// path (bodyTop, hit-testing, row reorder, drop indicators) is shared and
@@ -641,8 +651,8 @@ type Tree struct {
 	//
 	// These are mutually exclusive with driving ScrollY/ScrollX yourself — that
 	// remains the OverflowVisible contract, so an owner that drives ScrollY
-	// (FileExplorer, the dropdown list) sets OverflowY to OverflowVisible
-	// explicitly.
+	// or ScrollX (FileExplorer, the dropdown list) sets the corresponding
+	// axis to OverflowVisible explicitly.
 	OverflowX, OverflowY Overflow
 
 	// expandPub and collapsePub fire after the matching state change.

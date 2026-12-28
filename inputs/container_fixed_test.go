@@ -463,7 +463,7 @@ func TestContainerOverflowCatalogDefault(t *testing.T) {
 		}
 	}
 	for _, f := range []struct{ widget, field string }{
-		{"Tree", "OverflowX"}, {"Discussion", "OverflowY"},
+		{"Discussion", "OverflowY"},
 	} {
 		fs, ok := catalog.FieldSpecFor(f.widget, f.field)
 		if !ok {
@@ -471,8 +471,25 @@ func TestContainerOverflowCatalogDefault(t *testing.T) {
 		}
 		for _, opt := range fs.Options {
 			if opt.Value == inputs.OverflowDefault {
-				t.Errorf("%s.%s offers Default; only Container and Tree.OverflowY resolve it", f.widget, f.field)
+				t.Errorf("%s.%s offers Default; only Container and Tree resolve it", f.widget, f.field)
 			}
+		}
+	}
+	// Tree.OverflowX now resolves Default too (derived Auto).
+	if fs, ok := catalog.FieldSpecFor("Tree", "OverflowX"); !ok {
+		t.Fatal("Tree registers no OverflowX field")
+	} else {
+		if fs.Default != inputs.OverflowDefault {
+			t.Errorf("Tree.OverflowX Default = %v, want OverflowDefault", fs.Default)
+		}
+		found := false
+		for _, opt := range fs.Options {
+			if opt.Value == inputs.OverflowDefault {
+				found = true
+			}
+		}
+		if !found {
+			t.Error("Tree.OverflowX does not offer Default")
 		}
 	}
 	// Tree.OverflowY now resolves Default too (height-bounded -> Auto).

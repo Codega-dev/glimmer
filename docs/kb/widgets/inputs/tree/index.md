@@ -51,8 +51,21 @@ Auto. A content-sized Tree (no bound) does not scroll: it measures to its full
 content and its container must scroll or grow. Set `OverflowY` explicitly to
 override the default — an owner that drives `ScrollY` itself (a dropdown list,
 a print half) sets `OverflowVisible`. This differs from Container's rule,
-which resolves Default only for a fixed size. `OverflowX` is unchanged:
-`OverflowVisible` by default, and a Default on X reads as Visible.
+which resolves Default only for a fixed size.
+
+`OverflowX` also defaults to `OverflowDefault` (NewTree) and resolves at
+call time through `EffectiveOverflowX()`: `OverflowAuto` for a derived
+axis. Columns shrink to their minimums first, and the Tree scrolls
+sideways only when they still do not fit — `FrozenCols` pins the leading
+columns to the left edge while the rest scroll. Unlike an explicit
+`OverflowAuto` or `OverflowScroll`, the default reserves no room for the
+horizontal bar until it shows, while an explicit Auto or Scroll always
+reserves it; `Measure` adds the gutter exactly when `Layout` at the same
+width shows the bar. An owner that drives `ScrollX` itself (a dropdown
+list, a print half) sets `OverflowX` to `OverflowVisible`. The two axes
+are independent: each scrolls, is driven by hand, or is Visible on its
+own, so a caller may drive `ScrollY` under a Visible Y axis while X
+scrolls by default.
 
 ## Dimmed rows
 

@@ -93,6 +93,9 @@ func TestDropdownList_KeepsItsOwnScroll(t *testing.T) {
 	if d.list.ScrollsY() {
 		t.Error("dropdown list ScrollsY = true, want false")
 	}
+	if d.list.ScrollsX() {
+		t.Error("dropdown list ScrollsX = true, want false")
+	}
 	d.list.ScrollY = 40
 	d.list.Layout(render.Rect{X: 0, Y: 0, W: 200, H: 100})
 	if d.list.ScrollY != 40 {

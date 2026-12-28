@@ -41,18 +41,22 @@ const (
 	// OverflowDefault follows the size: on a Container, an axis whose size
 	// the author fixed (SetFixedSize, so Min = Max) clips and scrolls when
 	// its content is larger; on a Tree's Y axis, a bounded height (stretch
-	// weight or max height hint) resolves to Auto. Any other axis is Visible.
-	// It is Container's and Tree OverflowY's default and is resolved by
-	// EffectiveOverflowX / EffectiveOverflowY, which never return it.
+	// weight or max height hint) resolves to Auto; on a Tree's X axis it
+	// resolves to Auto, but unlike an explicit Auto it reserves no room
+	// for the bar until the columns still do not fit. Any other axis is
+	// Visible. It is Container's and both Tree axes' default and is
+	// resolved by EffectiveOverflowX / EffectiveOverflowY, which never
+	// return it.
 	// Appended last so the four ordinals before it keep their values.
 	OverflowDefault
 )
 
 // absorbs reports whether the mode clips + absorbs overflow (Hidden, Auto,
 // Scroll). OverflowDefault is unresolved here and reads as Visible, so a stray
-// Default on a widget that does not resolve it (Discussion, Tree X) is
-// harmless; Container and Tree resolve Default first
-// (EffectiveOverflowX / EffectiveOverflowY).
+// Default on a widget that does not resolve it (Discussion) is harmless;
+// Container and Tree resolve Default first (EffectiveOverflowX /
+// EffectiveOverflowY) — a Tree's derived X axis absorbs like Auto through
+// EffectiveOverflowX, reserving the bar's room only once it shows.
 func (o Overflow) absorbs() bool { return o == OverflowHidden || o.scrolls() }
 
 // scrolls reports whether the mode is interactively scrollable (Auto/Scroll).
