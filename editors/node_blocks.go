@@ -228,10 +228,7 @@ func (n *ListNode) Paint(layer canvas.Surface, origin render.Point, ctx *RenderC
 	gap := n.itemGap(ctx)
 	m := metricsFor(ctx.Flavor)
 	col := ctxTheme(ctx).Tokens.OnSurface
-	markerScale := 1.0
-	if ctx.Print {
-		markerScale = m.docScale()
-	}
+	markerScale := m.docScale()
 
 	y := origin.Y
 	for i, ch := range n.kids {
@@ -380,17 +377,15 @@ func (c *RenderCtx) listDepthOf() int {
 	return c.listDepth
 }
 
-// markerAttr is the text attribute a list marker is drawn and measured with.
+// markerAttr is the text attribute a list marker is drawn and measured with: the
+// size of the item's text, whose baseline it shares.
 func (n *ListNode) markerAttr(ctx *RenderCtx) render.TextAttr {
 	var fl Flavor
-	scale := 1.0
 	if ctx != nil {
 		fl = ctx.Flavor
-		if ctx.Print {
-			scale = metricsFor(fl).docScale()
-		}
 	}
-	return render.TextAttr{EmPx: render.BaseEm() * scale, Proportional: metricsFor(fl).proportional}
+	m := metricsFor(fl)
+	return render.TextAttr{EmPx: render.BaseEm() * m.docScale(), Proportional: m.proportional}
 }
 
 // gutter is the width the list reserves left of its items: the theme's list

@@ -287,8 +287,7 @@ type RenderCtx struct {
 
 	// Print is true while the document is laid out on paper (see PrintBlocks).
 	// The drawing is the screen's; a printed page only adds the space between
-	// the blocks of one list item or quote, and draws list markers at the
-	// document's size.
+	// the blocks of one list item or quote.
 	Print bool
 
 	// paper is the printed document's shared state, set with Print.
