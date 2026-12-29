@@ -1,11 +1,13 @@
 package htmlmd
 
 import (
+	"bytes"
 	"fmt"
 	"html"
 	"math"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -52,6 +54,17 @@ func (w *writer) blocks(nodes []*node, at place) []string {
 			run = nil
 		}
 	}
+	// after[i] is what a reader sees next after node i.
+	after := make([]*node, len(nodes))
+	var next *node
+	for i := len(nodes) - 1; i >= 0; i-- {
+		after[i] = next
+		n := nodes[i]
+		if n.kind == tagPiece && (n.is("br", "!") || n.kids == nil && !void[n.tag.name]) || n.kind != tagPiece && strings.TrimSpace(n.text) == "" {
+			continue
+		}
+		next = n
+	}
 	for i, n := range nodes {
 		if n.kind == restPiece {
 			flush()
@@ -71,13 +84,8 @@ func (w *writer) blocks(nodes []*node, at place) []string {
 			continue
 		}
 		here := at
-		here.last = at.last
-		for _, next := range nodes[i+1:] {
-			if next.kind == tagPiece && (next.is("br", "!") || next.kids == nil && !void[next.tag.name]) || next.kind != tagPiece && strings.TrimSpace(next.text) == "" {
-				continue
-			}
+		if next := after[i]; next != nil {
 			here.last = next.is("details", "h1", "h2", "h3", "h4", "h5", "h6") || next.kind == restPiece && strings.HasPrefix(next.text, "#")
-			break
 		}
 		for _, b := range w.block(n, here) {
 			put(b)
@@ -144,10 +152,7 @@ func (w *writer) block(n *node, at place) []string {
 		if strings.TrimSpace(text) == "" {
 			return nil
 		}
-		fence := "```"
-		for strings.Contains(text, fence) {
-			fence += "`"
-		}
+		fence := strings.Repeat("`", max(3, longestRun(text, '`')+1))
 		return []string{fence + "\n" + text + "\n" + fence}
 	case "hr":
 		w.note(n, name, "---", "")
@@ -232,7 +237,7 @@ func (w *writer) fold(n *node, at place) []string {
 
 // list writes a <ul> or an <ol>.
 func (w *writer) list(n *node, at place) []string {
-	var items []string
+	var items [][]string // each the lines of an item, and of the lists that follow it
 	number := 1
 	if v, err := strconv.Atoi(n.tag.attrs["start"]); err == nil && v >= 0 {
 		number = v
@@ -250,17 +255,19 @@ func (w *writer) list(n *node, at place) []string {
 			k = &node{piece: piece{kind: tagPiece, line: k.line, tag: tag{name: "li"}}, kids: []*node{k}}
 			if k.kids[0].is("ul", "ol") && len(items) > 0 {
 				if inner := w.list(k.kids[0], at); len(inner) > 0 {
-					items[len(items)-1] += "\n" + prefixed(inner[0], "  ", "  ")
+					items[len(items)-1] = append(items[len(items)-1], prefixed(inner[0], "  ", "  "))
 				}
 				continue
 			}
 		}
-		items = append(items, w.item(k, marker, at)...)
+		if item := w.item(k, marker, at); item != nil {
+			items = append(items, item)
+		}
 	}
 	if len(items) == 0 {
 		return nil
 	}
-	return []string{strings.Join(items, "\n")}
+	return []string{strings.Join(slices.Concat(items...), "\n")}
 }
 
 func (w *writer) item(n *node, marker string, at place) []string {
@@ -269,15 +276,16 @@ func (w *writer) item(n *node, marker string, at place) []string {
 	if len(parts) == 0 {
 		return nil
 	}
-	text := parts[0]
+	var text strings.Builder
+	text.WriteString(parts[0])
 	for i, p := range parts[1:] {
 		gap := "\n\n"
 		if listRe.MatchString(p) && !listRe.MatchString(parts[i]) {
 			gap = "\n" // a list right under its text
 		}
-		text += gap + p
+		text.WriteString(gap + p)
 	}
-	return []string{prefixed(text, marker, strings.Repeat(" ", len(marker)))}
+	return []string{prefixed(text.String(), marker, strings.Repeat(" ", len(marker)))}
 }
 
 var listRe = regexp.MustCompile(`^(?:[-*+]|[0-9]{1,9}[.)]) `)
@@ -297,6 +305,10 @@ func prefixed(text, first, other string) string {
 	}
 	return strings.Join(lines, "\n")
 }
+
+// joinedColumns is how many columns joined cells may take. A few characters of HTML can ask
+// for any number.
+const joinedColumns = 100
 
 // table writes a <table> as a pipe table.
 func (w *writer) table(n *node, at place) []string {
@@ -337,8 +349,8 @@ func (w *writer) table(n *node, at place) []string {
 						lost = "joined cells"
 					}
 					text := w.cell(c)
-					for i := range max(1, min(wide, 100)) {
-						if tall > 1 {
+					for i := range max(1, min(wide, joinedColumns-len(row))) {
+						if tall > 1 && len(row) < joinedColumns {
 							down[len(row)] = tall - 1
 						}
 						if i > 0 {
@@ -372,7 +384,13 @@ func (w *writer) table(n *node, at place) []string {
 	var b strings.Builder
 	for i, r := range rows {
 		b.WriteByte('|')
-		for c := range columns {
+		// GLFM adds the cells that a row lacks. They are written out for a reader of the
+		// source, but not in a table too wide to read.
+		wide := columns
+		if i > 0 && columns > joinedColumns {
+			wide = len(r)
+		}
+		for c := range wide {
 			text := ""
 			if c < len(r) {
 				text = r[c]
@@ -494,7 +512,7 @@ var styleWidthRe = regexp.MustCompile(`(?i)(?:^|;)\s*(?:max-)?width\s*:\s*([0-9.
 
 // inline writes nodes as text in one paragraph, or several where breaks part them.
 func (w *writer) inline(nodes []*node, at place) string {
-	var b strings.Builder
+	var b []byte
 	breaks, deep := 0, false
 	var last *node   // the break written last
 	idle := func() { // breaks at an end of a cell, which show nothing
@@ -511,32 +529,40 @@ func (w *writer) inline(nodes []*node, at place) string {
 			if text == "" {
 				return
 			}
-			was := strings.TrimRight(b.String(), " \t\r\n")
-			b.Reset()
-			b.WriteString(was)
+			b = bytes.TrimRight(b, " \t\r\n")
+			was := len(b)
 			switch {
-			case was == "":
+			case was == 0:
 				idle()
 			case at.heading:
-				b.WriteByte(' ')
+				b = append(b, ' ')
 			case at.cell:
-				b.WriteString(strings.Repeat("<br>", breaks))
+				b = append(b, strings.Repeat("<br>", breaks)...)
 			case breaks > 1 && !deep && !at.deep:
-				b.WriteString("\n\n")
+				b = append(b, "\n\n"...)
 			default:
-				if !strings.HasSuffix(was, `\`) {
-					b.WriteByte('\\')
+				if b[was-1] != '\\' {
+					b = append(b, '\\')
 				}
-				b.WriteByte('\n')
+				b = append(b, '\n')
 			}
-			if was != "" && !at.heading && !at.cell {
+			if was > 0 && !at.heading && !at.cell {
 				text = plainStart(text)
 			}
 			breaks, deep = 0, false
-		} else if s := b.String(); s == "" || strings.HasSuffix(s, " ") || strings.HasSuffix(s, "\n") {
+		} else if len(b) == 0 || b[len(b)-1] == ' ' || b[len(b)-1] == '\n' {
 			text = strings.TrimLeft(text, " ")
 		}
-		b.WriteString(text)
+		b = append(b, text...)
+	}
+	// after[i] is the character that follows the element i, 0 for none.
+	after := make([]rune, len(nodes))
+	next := rune(0)
+	for i := len(nodes) - 1; i >= 0; i-- {
+		after[i] = next
+		if t := nodes[i].plain(); t != "" {
+			next, _ = utf8.DecodeRuneInString(nodes[i].text + t)
+		}
 	}
 	for i, n := range nodes {
 		switch {
@@ -547,7 +573,7 @@ func (w *writer) inline(nodes []*node, at place) string {
 			put(`\` + n.text)
 		case n.kind == textPiece:
 			text := escapeLiteral(collapse(n.text))
-			if strings.TrimSpace(b.String()) == "" {
+			if len(bytes.TrimSpace(b)) == 0 {
 				text = plainStart(strings.TrimLeft(text, " "))
 			}
 			put(text)
@@ -559,18 +585,11 @@ func (w *writer) inline(nodes []*node, at place) string {
 				w.note(n, "br", "", "")
 			}
 		default:
-			next := rune(0)
-			for _, k := range nodes[i+1:] {
-				if t := k.plain(); t != "" {
-					next, _ = utf8.DecodeRuneInString(k.text + t)
-					break
-				}
-			}
-			put(w.element(n, at, b.String(), next))
+			put(w.element(n, at, b, after[i]))
 		}
 	}
 	idle()
-	text := strings.TrimRight(b.String(), " \t\r\n")
+	text := strings.TrimRight(string(b), " \t\r\n")
 	if !at.deep && len(nodes) > 0 && nodes[0].kind == tagPiece {
 		text = plainStart(text) // what a tag stood before begins the paragraph now
 	}
@@ -580,12 +599,23 @@ func (w *writer) inline(nodes []*node, at place) string {
 	return text
 }
 
+// beforeMost is how much of what is written Element.Before holds, in bytes: a paragraph with
+// thousands of elements would else be copied for each.
+const beforeMost = 4096
+
 // element writes one element inside of text. before is what is written already and next
 // the character after the element, 0 for none.
-func (w *writer) element(n *node, at place, before string, next rune) string {
-	if text, ok := w.own(n, at, before); ok {
-		return text
+func (w *writer) element(n *node, at place, before []byte, next rune) string {
+	if w.opts.Element != nil {
+		near := before[max(0, len(before)-beforeMost):]
+		for len(near) > 0 && !utf8.RuneStart(near[0]) {
+			near = near[1:]
+		}
+		if text, ok := w.own(n, at, string(near)); ok {
+			return text
+		}
 	}
+	prev, _ := utf8.DecodeLastRune(before)
 	a := n.tag.attrs
 	inside := at
 	inside.deep = true
@@ -602,13 +632,13 @@ func (w *writer) element(n *node, at place, before string, next rune) string {
 		return ""
 	case "b", "strong":
 		w.note(n, name, "**", "")
-		return w.mark(n, "**", inside, before, next)
+		return w.mark(n, "**", inside, prev, next)
 	case "i", "em", "cite", "var", "dfn":
 		w.note(n, name, "*", "")
-		return w.mark(n, "*", inside, before, next)
+		return w.mark(n, "*", inside, prev, next)
 	case "del", "s", "strike":
 		w.note(n, name, "~~", "")
-		return w.mark(n, "~~", inside, before, next)
+		return w.mark(n, "~~", inside, prev, next)
 	case "code", "tt", "kbd", "samp":
 		text := strings.Join(strings.Fields(html.UnescapeString(source(n))), " ")
 		if text == "" {
@@ -700,18 +730,17 @@ func endsWithSpace(s string) bool {
 }
 
 func (w *writer) wrap(n *node, mark string, at place) string {
-	return strings.TrimSpace(w.mark(n, mark, at, "", 0))
+	return strings.TrimSpace(w.mark(n, mark, at, 0, 0))
 }
 
 // mark writes n's content between two marks, where markdown reads them as such. Where it
 // would not, as in "a<b>(b)</b>c", the marks are left out.
-func (w *writer) mark(n *node, mark string, at place, before string, next rune) string {
+func (w *writer) mark(n *node, mark string, at place, prev, next rune) string {
 	inner := w.keepSpace(n.kids, at)
 	text := strings.TrimSpace(inner)
 	if text == "" {
 		return inner
 	}
-	prev, _ := utf8.DecodeLastRuneInString(before)
 	if startsWithSpace(inner) {
 		prev = ' '
 	}
@@ -756,11 +785,22 @@ func source(n *node) string {
 	return b.String()
 }
 
-func codeSpan(text string) string {
-	fence := "`"
-	for strings.Contains(text, fence) {
-		fence += "`"
+// longestRun is how many c stand side by side in s at most.
+func longestRun(s string, c byte) int {
+	most, run := 0, 0
+	for i := range len(s) {
+		if s[i] != c {
+			run = 0
+			continue
+		}
+		run++
+		most = max(most, run)
 	}
+	return most
+}
+
+func codeSpan(text string) string {
+	fence := strings.Repeat("`", longestRun(text, '`')+1)
 	if strings.HasPrefix(text, "`") || strings.HasSuffix(text, "`") {
 		text = " " + text + " "
 	}

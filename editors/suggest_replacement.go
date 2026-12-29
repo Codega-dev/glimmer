@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"unicode"
+	"unicode/utf8"
 )
 
 // This is a rewrite of a part of the document as suggestions: a host has another
@@ -226,8 +226,8 @@ func replaceKind(doc, n Node) string {
 	return kind
 }
 
-// replaceTokens divides the text of a block into what a change is made of. Text spelled
-// in two ways, "a-b" and "a\-b", is the same.
+// replaceTokens divides the text of a block into what a change is made of, the words of
+// splitWords. Text spelled in two ways, "a-b" and "a\-b", is the same.
 func replaceTokens(block Node) []replaceToken {
 	if _, code := block.(*CodeBlockNode); code {
 		var out []replaceToken
@@ -235,15 +235,6 @@ func replaceTokens(block Node) []replaceToken {
 			out = append(out, replaceToken{leaf: l, text: l.Text(), size: l.RuneCount(), key: l.Text()})
 		}
 		return out
-	}
-	class := func(r rune) int {
-		switch {
-		case unicode.IsSpace(r):
-			return 1
-		case unicode.IsLetter(r), unicode.IsDigit(r), unicode.IsMark(r), r == '\'', r == '’':
-			return 2
-		}
-		return 0 // each sign for itself
 	}
 	var out []replaceToken
 	for _, l := range block.Children() {
@@ -254,107 +245,85 @@ func replaceTokens(block Node) []replaceToken {
 		plain := l.Clone()
 		setAttrs(plain, map[string]any{spelledAttr: nil})
 		look := lookOf(plain)
-		text := []rune(l.Text())
-		for i := 0; i < len(text); {
-			j := i + 1
-			for c := class(text[i]); c != 0 && j < len(text) && class(text[j]) == c; j++ {
-			}
-			s := string(text[i:j])
-			key := s
-			if class(text[i]) == 1 {
+		for _, w := range splitWords(l.Text()) {
+			key := w
+			if strings.TrimSpace(w) == "" {
 				key = " "
 			}
-			out = append(out, replaceToken{leaf: l, text: s, size: j - i, key: key + "\x00" + look})
-			i = j
+			out = append(out, replaceToken{leaf: l, text: w, size: utf8.RuneCountInString(w), key: key + "\x00" + look})
 		}
 	}
 	return out
 }
 
 // matchBlocks pairs the blocks of two versions, in order: {i, j} is block i of old that
-// became block j of next, -1 is one without a counterpart. Blocks that share no words
-// are never a pair, unless there are as many of them on both sides.
+// became block j of next, -1 is one without a counterpart. Blocks that did not change are
+// pairs, and between them those that pairs takes for versions of each other. Where as many
+// blocks went as came, each became the one in its place, whatever words they share.
 func matchBlocks(old, next []replaceBlock) [][2]int {
-	if len(old) == len(next) {
-		out := make([][2]int, len(old))
-		for i := range out {
-			out[i] = [2]int{i, i}
+	keys := func(blocks []replaceBlock) []string {
+		out := make([]string, len(blocks))
+		for i, b := range blocks {
+			out[i] = b.kind + "\x00" + b.text
 		}
 		return out
 	}
-	// score[i][j] is the best of old[i:] and next[j:].
-	score := make([][]float64, len(old)+1)
-	like := make([][]float64, len(old))
-	for i := range score {
-		score[i] = make([]float64, len(next)+1)
-	}
-	words := func(b replaceBlock) map[string]int {
-		w := map[string]int{}
-		for _, t := range b.tokens {
-			if s := strings.ToLower(strings.TrimSpace(t.text)); s != "" {
-				w[s]++
-			}
+	bags := func(blocks []replaceBlock) []wordBag {
+		out := make([]wordBag, len(blocks))
+		for i, b := range blocks {
+			out[i] = b.bag()
 		}
-		return w
-	}
-	nextWords := make([]map[string]int, len(next))
-	for j := range next {
-		nextWords[j] = words(next[j])
-	}
-	for i := range old {
-		like[i] = make([]float64, len(next))
-		a := words(old[i])
-		for j := range next {
-			like[i][j] = likeness(a, nextWords[j])
-		}
-	}
-	const pair = 0.2 // less in common than that is another paragraph
-	for i := len(old) - 1; i >= 0; i-- {
-		for j := len(next) - 1; j >= 0; j-- {
-			score[i][j] = max(score[i+1][j], score[i][j+1])
-			if like[i][j] >= pair {
-				score[i][j] = max(score[i][j], like[i][j]+score[i+1][j+1])
-			}
-		}
+		return out
 	}
 	var out [][2]int
 	i, j := 0, 0
-	for i < len(old) && j < len(next) {
-		switch {
-		case like[i][j] >= pair && score[i][j] == like[i][j]+score[i+1][j+1]:
-			out = append(out, [2]int{i, j})
-			i, j = i+1, j+1
-		case score[i][j] == score[i+1][j]:
+	alone := func(toOld, toNext int) {
+		for ; i < toOld; i++ {
 			out = append(out, [2]int{i, -1})
-			i++
-		default:
+		}
+		for ; j < toNext; j++ {
 			out = append(out, [2]int{-1, j})
-			j++
 		}
 	}
-	for ; i < len(old); i++ {
-		out = append(out, [2]int{i, -1})
+	pair := func() {
+		out = append(out, [2]int{i, j})
+		i, j = i+1, j+1
 	}
-	for ; j < len(next); j++ {
-		out = append(out, [2]int{-1, j})
+	for _, d := range diffLines(keys(old), keys(next)) {
+		for i < d.start {
+			pair()
+		}
+		if d.end-d.start == d.bEnd-d.bStart {
+			for i < d.end {
+				pair()
+			}
+			continue
+		}
+		any := func(int, int) bool { return true }
+		for a, b := range pairs(bags(old[d.start:d.end]), bags(next[d.bStart:d.bEnd]), any) {
+			alone(d.start+a, d.bStart+b)
+			pair()
+		}
+		alone(d.end, d.bEnd)
+	}
+	for i < len(old) {
+		pair()
 	}
 	return out
 }
 
-// likeness is the part of the words that two texts share, from 0 to 1.
-func likeness(a, b map[string]int) float64 {
-	shared, all := 0, 0
-	for w, n := range a {
-		shared += 2 * min(n, b[w])
-		all += n
+// bag counts the words of the block, in lower case: a word that now begins the sentence
+// is the same.
+func (b replaceBlock) bag() wordBag {
+	out := wordBag{words: map[string]int{}}
+	for _, t := range b.tokens {
+		if t.solid() {
+			out.add(t.key)
+			continue
+		}
+		out.addText(strings.ToLower(t.text))
 	}
-	for _, n := range b {
-		all += n
-	}
-	if all == 0 {
-		return 1
-	}
-	return float64(shared) / float64(all)
+	return out
 }
 
 // suggestText suggests what turns the text of b into the tokens of next.

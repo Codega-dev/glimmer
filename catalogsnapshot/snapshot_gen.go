@@ -37,6 +37,8 @@ var Entries = []Entry{
 	{Name: "DateTimeField", Category: "datetime", Summary: "Keyboard-first segmented date+time input. MUI X DateTimeField.", SourceFile: "datetime/date_time_field.go"},
 	{Name: "DateTimePicker", Category: "datetime", Summary: "Combined date+time field and popup; responsive Desktop/Mobile flavor. MUI X DateTimePicker.", SourceFile: "datetime/date_time_picker.go"},
 	{Name: "DateTimeRangePicker", Category: "datetime", Summary: "Start/end moment pair for spans that cross days. MUI X DateTimeRangePicker.", SourceFile: "datetime/range_pickers.go"},
+	{Name: "Deck", Category: "display", Summary: "Slide deck written in markdown (SlideScript), shown as a page of slides and presented full screen.", SourceFile: "slides/deck.go"},
+	{Name: "DeckEditor", Category: "inputs", Summary: "Edits a markdown slide deck (SlideScript) on its slides: filmstrip, stage with draggable callouts, crop tool and inspector.", SourceFile: "slides/slideedit/editor.go"},
 	{Name: "DiagnosticsPill", Category: "inputs", Summary: "Problem indicator for an editor: a pill with the error and warning count, a next-problem button and a list of every problem, whole-file and page-setting ones included. Hidden while there is none. Declared on its own; the host binds the editor with Bind.", SourceFile: "editors/diagnostics_pill.go"},
 	{Name: "Diagram", Category: "display", Summary: "UML class diagram canvas.", SourceFile: "uml/diagram.go"},
 	{Name: "Dialog", Category: "dialogs", Summary: "Modal surface with backdrop. Supports MUI maxWidth variants.", SourceFile: "dialogs/dialog.go"},

@@ -44,4 +44,16 @@ func TestTabViewShowsTheActiveTab(t *testing.T) {
 	if tv.scrollX != 200 {
 		t.Errorf("the strip jumped back to %d after it was panned to 200", tv.scrollX)
 	}
+	// In a window wide enough for all of them, and then narrowed.
+	wide := area
+	wide.W = 3000
+	for _, i := range []int{n - 1, 5} {
+		tv.Layout(wide)
+		tv.Select(i)
+		tv.Layout(wide)
+		tv.Layout(area)
+		if !visible(i) {
+			t.Errorf("tab %d is active and at %+v after the window narrowed, not in sight", i, tv.group.Button(i).Bounds())
+		}
+	}
 }

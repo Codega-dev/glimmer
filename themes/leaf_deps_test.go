@@ -37,6 +37,7 @@ import (
 	_ "github.com/ricochet2200/glimmer/editors/docx"
 	_ "github.com/ricochet2200/glimmer/editors/golang"
 	_ "github.com/ricochet2200/glimmer/editors/lsp"
+	_ "github.com/ricochet2200/glimmer/editors/slidetext"
 	_ "github.com/ricochet2200/glimmer/files/watch"
 	"github.com/ricochet2200/glimmer/icons/material"
 	_ "github.com/ricochet2200/glimmer/icons/svg"

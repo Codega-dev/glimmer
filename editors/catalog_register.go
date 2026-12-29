@@ -23,6 +23,7 @@ var editorFlavorKindOptions = []catalog.FieldOption{
 	{Value: FlavorKindGlimmerDoc, Label: "GlimmerDoc"},
 	{Value: FlavorKindGo, Label: "Go"},
 	{Value: FlavorKindDocx, Label: "Docx"},
+	{Value: FlavorKindSlides, Label: "Slides"},
 }
 
 // EditorFieldChromeFields is the property panel for the form-box chromes (Plain,

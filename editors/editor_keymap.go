@@ -165,17 +165,14 @@ var defaultEditorKeymap = Keymap{
 		if e.pasteImageSource(text) {
 			return true
 		}
-		// A paste is one user action: deleting any selection plus every
-		// per-line insert/split collapses into a single undo group, so
-		// one Ctrl+Z reverts the whole paste.
-		e.beginUndoGroup()
-		if !e.Selection.IsCollapsed() {
-			e.DeleteRange(e.Selection)
-		}
-		// Paste may contain newlines; intra-leaf insert plus split per \n.
-		insertWithNewlines(e, text)
-		e.endUndoGroup()
+		e.pasteText(text)
 		return true
+	}},
+	// Paste as plain text: Ctrl+Shift+V, and on a Mac Cmd+Shift+V as in a
+	// browser, or Cmd+Option+Shift+V as in its own programs.
+	{Key: core.KeyV, Mods: core.ModPrimary | core.ModShift, Run: (*Editor).pastePlain},
+	{Key: core.KeyV, Mods: core.ModPrimary | core.ModShift | core.ModAlt, Run: func(e *Editor) bool {
+		return core.CurrentPlatform() == core.PlatformMac && e.pastePlain()
 	}},
 	{Key: core.KeyPeriod, Mods: core.ModPrimary, Run: func(e *Editor) bool {
 		e.ShowQuickFixMenu()

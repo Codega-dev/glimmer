@@ -12,9 +12,12 @@ import (
 	_ "github.com/ricochet2200/glimmer/editors/docx"
 	_ "github.com/ricochet2200/glimmer/editors/golang"
 	_ "github.com/ricochet2200/glimmer/editors/lsp"
+	_ "github.com/ricochet2200/glimmer/editors/slidetext"
 	_ "github.com/ricochet2200/glimmer/files"
 	_ "github.com/ricochet2200/glimmer/graphs"
 	_ "github.com/ricochet2200/glimmer/inputs"
 	_ "github.com/ricochet2200/glimmer/menus"
+	_ "github.com/ricochet2200/glimmer/slides"
+	_ "github.com/ricochet2200/glimmer/slides/slideedit"
 	_ "github.com/ricochet2200/glimmer/uml"
 )

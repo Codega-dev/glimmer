@@ -13,7 +13,7 @@ import (
 // the least size they declare as a layout does, and finds every part inside its parent
 // where that does not scroll.
 func TestLeastSizeHoldsTheParts(t *testing.T) {
-	for _, name := range []string{"SymbolPicker"} {
+	for _, name := range []string{"Deck", "DeckEditor", "SymbolPicker"} {
 		entry, ok := catalog.Get(name)
 		if !ok {
 			t.Fatalf("no %s in the catalog", name)
