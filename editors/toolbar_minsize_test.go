@@ -39,7 +39,9 @@ func TestEditorToolbarMinDoesNotChangeBoundMeasure(t *testing.T) {
 	defer ed.Close()
 	tb := NewEditorToolbar(ed)
 	c := render.Constraints{MaxW: 2000, MaxH: 2000}
-	if got, want := tb.Measure(c), tb.Bar().Measure(c); got != want {
+	want := tb.Bar().Measure(c)
+	want.H = themedToolbar().BarHeight
+	if got := tb.Measure(c); got != want {
 		t.Errorf("bound toolbar under wide constraint measured %v, bar %v — the minimum inflated it", got, want)
 	}
 }

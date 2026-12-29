@@ -34,8 +34,8 @@ func scrollableTabView(t *testing.T) *TabView {
 	// it remains, left of the first chevron's slot.
 	tv.scrollX = tv.HeaderButton(0).Bounds().W - 8
 	tv.Layout(tv.Bounds())
-	if got := tv.HeaderButton(0).Bounds().Right(); got > scrollArrowSlot {
-		t.Fatalf("first tab right edge = %d, want scrolled behind the chevron slot (%d)", got, scrollArrowSlot)
+	if got := tv.HeaderButton(0).Bounds().Right(); got > scrollArrowSlot() {
+		t.Fatalf("first tab right edge = %d, want scrolled behind the chevron slot (%d)", got, scrollArrowSlot())
 	}
 	return tv
 }
@@ -55,10 +55,10 @@ func TestTabViewIndicatorStaysInsideStripWhenActiveTabScrolledOut(t *testing.T) 
 			b := tv.Bounds()
 			left, right := b.X, b.Right()
 			if tv.scrollArrowFirstActive() {
-				left += scrollArrowSlot
+				left += scrollArrowSlot()
 			}
 			if tv.scrollArrowSecondActive() {
-				right -= scrollArrowSlot
+				right -= scrollArrowSlot()
 			}
 			if tv.stripEndReserve() > 0 {
 				right -= tv.stripEndReserve()

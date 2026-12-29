@@ -463,7 +463,7 @@ func (tv *TabView) closeWidthAt(i int) int {
 		return 0
 	}
 	if i < len(tv.closeButtons) && tv.closeButtons[i] != nil {
-		return closeButtonSize + closeSlotPad()*2
+		return closeButtonSize() + closeSlotPad()*2
 	}
 	return 0
 }
@@ -571,7 +571,7 @@ func (tv *TabView) layoutStrip(x, y, stripW int) {
 	// Close buttons are vertically centred on the strip: cbY puts the
 	// button's centre on the strip's centre line, while closeSlotPad
 	// keeps the horizontal inset from the tab's right edge.
-	cbY := y + (tv.StripHeight-closeButtonSize)/2
+	cbY := y + (tv.StripHeight-closeButtonSize())/2
 	// Compute natural widths once. Each tab's total slot = label natural
 	// width + close button width + badge gutter so the label is never
 	// wider than its measured size and the trailing chrome (close ✕ /
@@ -633,7 +633,7 @@ func (tv *TabView) layoutStrip(x, y, stripW int) {
 			}
 			btn.Layout(render.Rect{X: bx, Y: y, W: lw, H: tv.StripHeight})
 			if cw > 0 {
-				tv.closeButtons[i].Layout(render.Rect{X: bx + w - closeButtonSize - closeSlotPad(), Y: cbY, W: closeButtonSize, H: closeButtonSize})
+				tv.closeButtons[i].Layout(render.Rect{X: bx + w - closeButtonSize() - closeSlotPad(), Y: cbY, W: closeButtonSize(), H: closeButtonSize()})
 			}
 			bx += w
 		}
@@ -701,7 +701,7 @@ func (tv *TabView) layoutStrip(x, y, stripW int) {
 		}
 		btn.Layout(render.Rect{X: bx, Y: y, W: lw, H: tv.StripHeight})
 		if cw > 0 {
-			tv.closeButtons[i].Layout(render.Rect{X: bx + widths[i] - closeButtonSize - closeSlotPad(), Y: cbY, W: closeButtonSize, H: closeButtonSize})
+			tv.closeButtons[i].Layout(render.Rect{X: bx + widths[i] - closeButtonSize() - closeSlotPad(), Y: cbY, W: closeButtonSize(), H: closeButtonSize()})
 		}
 		bx += widths[i]
 	}

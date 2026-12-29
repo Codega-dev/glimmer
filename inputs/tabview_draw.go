@@ -58,10 +58,10 @@ func (tv *TabView) Draw(s canvas.Surface) {
 			// Reserve a slot only behind a painted arrow; the resting edge
 			// belongs to the tabs edge-to-edge.
 			if tv.scrollArrowFirstActive() {
-				stripLeft += scrollArrowSlot
+				stripLeft += scrollArrowSlot()
 			}
 			if tv.scrollArrowSecondActive() {
-				stripRight -= scrollArrowSlot
+				stripRight -= scrollArrowSlot()
 				if stripRight < stripLeft {
 					stripRight = stripLeft
 				}
@@ -120,15 +120,16 @@ func (tv *TabView) Draw(s canvas.Surface) {
 				// with the visible strip in full; the Primary bar is
 				// inset and centred within the label button.
 				var ind render.Rect
+				bar := tabIndicatorSize()
 				if tv.Emphasis == TabPrimary {
 					inset := tok.Space(4)
 					indW := b.W - 2*inset
 					if indW < tok.Space(6) {
 						indW = b.W / 2
 					}
-					ind = render.Rect{X: b.X + (b.W-indW)/2, Y: b.Bottom() - 3, W: indW, H: 3}
+					ind = render.Rect{X: b.X + (b.W-indW)/2, Y: b.Bottom() - bar, W: indW, H: bar}
 				} else {
-					ind = render.Rect{X: b.X, Y: b.Bottom() - 3, W: b.W + tv.closeWidthAt(activeIdx), H: 3}
+					ind = render.Rect{X: b.X, Y: b.Bottom() - bar, W: b.W + tv.closeWidthAt(activeIdx), H: bar}
 				}
 				clip := image.Rect(ind.X, ind.Y, ind.X+ind.W, ind.Y+ind.H).Intersect(visibleStrip)
 				if !clip.Empty() {
@@ -257,12 +258,12 @@ func (tv *TabView) drawScrollArrows(s canvas.Surface, tok theme.Tokens) {
 	stripY := tv.Bounds().Y
 	stripH := tv.StripHeight
 	paintArrow := func(slotX int, iconName string) {
-		s.FillRect(image.Rect(slotX, stripY, slotX+scrollArrowSlot, stripY+stripH-1), tok.SurfaceDim)
+		s.FillRect(image.Rect(slotX, stripY, slotX+scrollArrowSlot(), stripY+stripH-1), tok.SurfaceDim)
 		img := theme.Active().ResolveIcon(iconName, iconSz)
 		if img == nil {
 			return
 		}
-		ix := slotX + (scrollArrowSlot-iconSz)/2
+		ix := slotX + (scrollArrowSlot()-iconSz)/2
 		iy := stripY + (stripH-iconSz)/2
 		dst := image.Rect(ix, iy, ix+img.Bounds().Dx(), iy+img.Bounds().Dy())
 		c := tone(true)
@@ -535,7 +536,7 @@ func (tv *TabView) drawVertical(s canvas.Surface) {
 				if ab := tv.group.Button(activeIdx); ab != nil {
 					ab2 := ab.Bounds()
 					indColV := tv.IndicatorColor.Or(tok.Primary)
-					railTarget.FillRect(image.Rect(railRect.Right()-3, ab2.Y, railRect.Right(), ab2.Y+ab2.H), indColV)
+					railTarget.FillRect(image.Rect(railRect.Right()-tabIndicatorSize(), ab2.Y, railRect.Right(), ab2.Y+ab2.H), indColV)
 				}
 			}
 		}
@@ -587,7 +588,7 @@ func (tv *TabView) drawVertical(s canvas.Surface) {
 	if activeIdx := tv.group.Active(); activeIdx >= 0 && !tv.tabHiddenAt(activeIdx) && !tv.NavRail && !tv.Stepper {
 		if ab := tv.group.Button(activeIdx); ab != nil {
 			ab2 := ab.Bounds()
-			s.FillRect(image.Rect(railRect.Right()-3, ab2.Y, railRect.Right(), ab2.Y+ab2.H), indColV)
+			s.FillRect(image.Rect(railRect.Right()-tabIndicatorSize(), ab2.Y, railRect.Right(), ab2.Y+ab2.H), indColV)
 		}
 	}
 

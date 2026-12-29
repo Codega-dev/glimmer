@@ -55,14 +55,14 @@ func TestFileExplorerToolbarOnlyWithHandlers(t *testing.T) {
 	}
 	fe.OnNewFile = func(string, string) error { return nil }
 	fe.Layout(b)
-	if fe.RowOffset != toolbarH {
-		t.Fatalf("RowOffset with OnNewFile = %d, want toolbarH %d", fe.RowOffset, toolbarH)
+	if fe.RowOffset != toolbarH() {
+		t.Fatalf("RowOffset with OnNewFile = %d, want toolbarH %d", fe.RowOffset, toolbarH())
 	}
 	fe.OnNewFile = nil
 	fe.OnNewFolder = func(string, string) error { return nil }
 	fe.Layout(b)
-	if fe.RowOffset != toolbarH {
-		t.Fatalf("RowOffset with OnNewFolder = %d, want toolbarH %d", fe.RowOffset, toolbarH)
+	if fe.RowOffset != toolbarH() {
+		t.Fatalf("RowOffset with OnNewFolder = %d, want toolbarH %d", fe.RowOffset, toolbarH())
 	}
 	fe.OnNewFolder = nil
 	fe.Layout(b)

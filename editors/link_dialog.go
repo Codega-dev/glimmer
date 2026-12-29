@@ -5,6 +5,7 @@ import (
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/data"
 	"github.com/ricochet2200/glimmer/dialogs"
+	"github.com/ricochet2200/glimmer/dispatch"
 	"github.com/ricochet2200/glimmer/inputs"
 )
 
@@ -249,10 +250,11 @@ func sameLinkURL(children []Node, si, ei int) bool {
 	return true
 }
 
-// OpenLinkDialog opens the link dialog on the current selection. It returns
-// false and opens nothing when the selection can't hold a link (a table, an
-// image, inline code, a range across blocks, a read-only editor) or the editor
-// has no laid-out size yet to place the modal against.
+// OpenLinkDialog opens the link dialog on the current selection, with focus in
+// the Link to field. It returns false and opens nothing when the selection
+// can't hold a link (a table, an image, inline code, a range across blocks, a
+// read-only editor) or the editor has no laid-out size yet to place the modal
+// against.
 func (e *Editor) OpenLinkDialog() bool {
 	if e.linkDialog != nil {
 		e.linkDialog.Close()
@@ -273,6 +275,7 @@ func (e *Editor) OpenLinkDialog() bool {
 		d.target.SetQuerySource(&linkSuggestionSource{src: src})
 	}
 	d.Show(w, h)
+	dispatch.SetFocus(d.target.Trigger())
 	e.linkDialog = d
 	return true
 }

@@ -24,9 +24,9 @@ const (
 // with a one-line summary, and below it, when expanded, the settings as a
 // form or as YAML text. It reads the bound Editor's Meta and writes only
 // through the editor's metadata ops, so every change undoes, syncs and diffs
-// like any other edit, and Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y inside the panel
-// run the editor's Undo and Redo: there is one timeline and the panel keeps
-// no history of its own.
+// like any other edit, and Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y inside the panel (on a
+// Mac with Cmd as well) run the editor's Undo and Redo: there is one timeline and
+// the panel keeps no history of its own.
 //
 // States:
 //   - No block: the panel is collapsed and shows the title and an outlined
@@ -169,7 +169,7 @@ func (p *MetaPanel) wire() {
 	p.OnKeyDown = func(ev *core.KeyEvent) { p.routeUndoKey(ev) }
 }
 
-// RouteUndoKeys makes w send Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y to the panel's
+// RouteUndoKeys makes w send Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y, or Cmd, to the panel's
 // editor, ahead of any history the widget keeps itself. The form fields use
 // it so a field never holds a history of its own.
 func (p *MetaPanel) RouteUndoKeys(w core.Widget) {
@@ -188,7 +188,7 @@ func (p *MetaPanel) RouteUndoKeys(w core.Widget) {
 // routeUndoKey runs the editor's Undo or Redo for an undo key and marks the
 // event handled. It reports whether the key was one.
 func (p *MetaPanel) routeUndoKey(ev *core.KeyEvent) bool {
-	if p.ed == nil || !ev.Modifiers.Has(core.ModCtrl) {
+	if p.ed == nil || !ev.Modifiers.Primary() && !ev.Modifiers.Has(core.ModCtrl) {
 		return false
 	}
 	shift := ev.Modifiers.Has(core.ModShift)

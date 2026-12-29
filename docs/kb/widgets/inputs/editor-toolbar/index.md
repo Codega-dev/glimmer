@@ -56,8 +56,11 @@ The actual key bindings live in the flavor's keymap, handled by the editor.
   flavor's own runs.
 - Toggle commands (Bold, H1) reflect their active state each tick with the
   selected fill; action commands (Save, Undo) grey out when unavailable.
-- Runs held in one rail fold rightmost-first: runs with toggles compact behind
-  one icon slot, pure-action runs spill trailing buttons into an overflow menu.
+- Runs held in one rail fold rightmost-first: runs of toggles only compact behind
+  one icon slot, runs with an action among them spill trailing buttons into an
+  overflow menu.
+- The bar is at least `theme.EditorToolbarStyles.BarHeight` high, its buttons in
+  the middle.
 
 ## Example
 

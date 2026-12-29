@@ -50,17 +50,17 @@ func (tv *TabView) scrollArrowSlots() (first, second render.Rect, ok bool) {
 			return render.Rect{}, render.Rect{}, false
 		}
 		railW := tv.effectiveRailWidth()
-		top := render.Rect{X: b.X, Y: b.Y, W: railW, H: scrollArrowSlot}
+		top := render.Rect{X: b.X, Y: b.Y, W: railW, H: scrollArrowSlot()}
 		_, viewportBottom := tv.railViewport()
-		bottom := render.Rect{X: b.X, Y: viewportBottom - scrollArrowSlot, W: railW, H: scrollArrowSlot}
+		bottom := render.Rect{X: b.X, Y: viewportBottom - scrollArrowSlot(), W: railW, H: scrollArrowSlot()}
 		return top, bottom, true
 	}
 	if tv.stripMaxScroll <= 0 {
 		return render.Rect{}, render.Rect{}, false
 	}
 	add := tv.stripEndReserve()
-	return render.Rect{X: b.X, Y: b.Y, W: scrollArrowSlot, H: tv.StripHeight},
-		render.Rect{X: b.Right() - add - scrollArrowSlot, Y: b.Y, W: scrollArrowSlot, H: tv.StripHeight},
+	return render.Rect{X: b.X, Y: b.Y, W: scrollArrowSlot(), H: tv.StripHeight},
+		render.Rect{X: b.Right() - add - scrollArrowSlot(), Y: b.Y, W: scrollArrowSlot(), H: tv.StripHeight},
 		true
 }
 

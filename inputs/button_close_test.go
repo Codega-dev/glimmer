@@ -49,14 +49,14 @@ func TestButtonCloseVariant_GeometryIsVariantOwned(t *testing.T) {
 			t.Errorf("Size %v: Close must belong to the icon-button family", size)
 		}
 		glyph, pad := b.iconVariantMetrics()
-		if glyph != closeIconSize {
-			t.Errorf("Size %v: glyph = %d, want tab-close %d", size, glyph, closeIconSize)
+		if glyph != closeIconSize() {
+			t.Errorf("Size %v: glyph = %d, want tab-close %d", size, glyph, closeIconSize())
 		}
-		if side := glyph + 2*pad; side != closeButtonSize {
-			t.Errorf("Size %v: target = %d, want %d", size, side, closeButtonSize)
+		if side := glyph + 2*pad; side != closeButtonSize() {
+			t.Errorf("Size %v: target = %d, want %d", size, side, closeButtonSize())
 		}
-		if sz := b.Measure(render.Constraints{}); sz.W != closeButtonSize || sz.H != closeButtonSize {
-			t.Errorf("Size %v: natural size = %+v, want %dx%d", size, sz, closeButtonSize, closeButtonSize)
+		if sz := b.Measure(render.Constraints{}); sz.W != closeButtonSize() || sz.H != closeButtonSize() {
+			t.Errorf("Size %v: natural size = %+v, want %dx%d", size, sz, closeButtonSize(), closeButtonSize())
 		}
 	}
 
