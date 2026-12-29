@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/ricochet2200/glimmer/clipboard"
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/extension"
 )
@@ -290,6 +291,28 @@ func (e *Editor) pasteHTML(src string) bool {
 	e.settlePastedPictures(pictures)
 	e.endUndoGroup()
 	return true
+}
+
+// pastePlain pastes the clipboard's text and nothing else of it: no formatting, no
+// structure, no picture. It is the key's Run, and has always handled it.
+func (e *Editor) pastePlain() bool {
+	if !e.effectiveEditable() {
+		return true
+	}
+	if text, err := clipboard.GetClipboard(); err == nil && text != "" {
+		e.pasteText(text)
+	}
+	return true
+}
+
+// pasteText puts text in at the caret, or in place of the selection, as one step to undo.
+func (e *Editor) pasteText(text string) {
+	e.beginUndoGroup()
+	defer e.endUndoGroup()
+	if !e.Selection.IsCollapsed() {
+		e.DeleteRange(e.Selection)
+	}
+	insertWithNewlines(e, text) // a line at a time
 }
 
 // settlePastedPictures hands the pictures of a paste, by their addresses, to the host.
