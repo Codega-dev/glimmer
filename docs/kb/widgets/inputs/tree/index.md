@@ -67,6 +67,16 @@ are independent: each scrolls, is driven by hand, or is Visible on its
 own, so a caller may drive `ScrollY` under a Visible Y axis while X
 scrolls by default.
 
+A derived X axis absorbs sideways overflow only down to an intrinsic
+floor: the floor of its first or frozen column, plus its lead (caret,
+indent, selection slot) and any vertical gutter, bounded by the
+natural width and at least 8px. The floor is published as `Hints.Min.W`
+by `Measure` (the way `Container` does), so `ClampSize` re-applies it
+and a parent layout clamps a stretch child at it instead of collapsing
+the Tree under a tight constraint. A Tree whose column floors really do
+not fit the width it is given still measures at that width, shows the
+horizontal bar, and scrolls its last column into view.
+
 ## Dimmed rows
 
 `Row.Dimmed` (`TreeNode.Dimmed`) draws the Tree's own label and text-parts
