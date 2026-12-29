@@ -127,8 +127,13 @@ func (e *Editor) ApplyIncoming(base, theirs, by string) (IncomingResult, error) 
 	}
 
 	// An empty paragraph is not in the text, and somebody may be about to write in it: it
-	// stays, and what is left out of these pays no heed to it.
-	cur := slices.DeleteFunc(slices.Clone(e.Doc.Children()), isEmptyLine)
+	// stays, and what is left out of these pays no heed to it. Where every line is a
+	// paragraph an empty one is in the text, and is a block like the others.
+	unsaved := isEmptyLine
+	if linesOnly, ok := e.Flavor.Parse("a\n\nb").(*DocNode); ok && slices.ContainsFunc(linesOnly.Children(), isEmptyLine) {
+		unsaved = func(Node) bool { return false }
+	}
+	cur := slices.DeleteFunc(slices.Clone(e.Doc.Children()), unsaved)
 	if len(cur) == 0 {
 		cur = e.Doc.Children()
 	}
@@ -247,7 +252,7 @@ func (e *Editor) ApplyIncoming(base, theirs, by string) (IncomingResult, error) 
 
 	var blocks []Node
 	for _, b := range e.Doc.Children() {
-		if !added[b.NodeID()] && !isEmptyLine(b) {
+		if !added[b.NodeID()] && !unsaved(b) {
 			blocks = append(blocks, b)
 		}
 	}

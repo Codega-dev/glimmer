@@ -19,7 +19,9 @@ func (linkDialog *LinkDialog) Build() {
 	_text := inputs.NewTextInput(linkDialog.ID() + ".text")
 	_text.SetLabel("Text")
 	linkDialog.AddChild(_text)
+	// the buttons below stay in reach while suggestions show
 	_target := inputs.NewComboBox(linkDialog.ID()+".target", []string{})
+	_target.OpenAbove = true
 	_target.SetComboVariant(inputs.ComboFreeSolo)
 	_target.SetLabel("Link to")
 	linkDialog.AddChild(_target)

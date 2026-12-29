@@ -73,7 +73,7 @@ With `Selection = SelectionMulti`, picking rows follows the standard list
 interactions shared by MUI's DataGrid, Gmail, Windows Explorer and macOS
 Finder. Tree, Table and List are one widget (`inputs.Tree` and its variants),
 so all three behave identically — including the multi-select dropdown list a
-`ComboBox` opens (which sets `checkboxClickToggles`).
+`ComboBox` opens (which sets `ClickTogglesRow`).
 
 "Primary" means Ctrl, or Cmd on macOS. The anchor is the row a range grows
 from. Ranges and select-all skip rows that cannot be selected: subheaders,
@@ -90,7 +90,7 @@ that Primary+click and Space in Single simply select the row.
 | Primary+Shift+click a row body | Add anchor..row to the selection. |
 | Click a row checkbox | Toggle that row, keeping the others; anchor = row. |
 | Shift+click a row checkbox | Give every selectable row in anchor..row the clicked checkbox's new state, without touching rows outside the range (Gmail); anchor = row. |
-| Click in a `checkboxClickToggles` list | Toggle; Shift+click behaves as Shift+click on a checkbox. |
+| Click on a row with `ClickTogglesRow`, for rows that are choices | Toggle; Shift+click behaves as Shift+click on a checkbox. |
 | Shift+click with no usable anchor | Behaves as the same click without Shift. |
 | Up / Down / Home / End / PageUp / PageDown | Move the keyboard cursor and select only that row; anchor = cursor. |
 | Shift + those keys | Move the cursor and replace the selection with anchor..cursor; the anchor stays. |

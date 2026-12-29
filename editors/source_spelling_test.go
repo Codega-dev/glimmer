@@ -111,13 +111,13 @@ func TestCopyOfAnEscape(t *testing.T) {
 	p.press(1, primary, core.KeyV)
 	p.source(`See low\-tide **now\!** [a\_b](x.md) and low-tide`)
 
-	// With marks it is source, whose escapes are read when it comes back.
+	// With marks it is source, which comes back as it was.
 	p.drag(p.place("See low"), p.place("See low-tide now!"))
 	p.press(1, primary, core.KeyC)
 	p.copied(`\-tide **now\!**`)
 	p.press(1, core.KeyEnd)
 	p.press(1, primary, core.KeyV)
-	p.shows(`See low-tide now! a_b and low-tide-tide **now!**`)
+	p.shows(`See low-tide now! a_b and low-tide-tide now!`)
 
 	// Backslashes from elsewhere are part of the text.
 	p = readMarkdown(t, "Go to ", 500, 80)

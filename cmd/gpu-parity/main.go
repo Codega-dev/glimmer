@@ -187,6 +187,27 @@ func paintHaloScene(s canvas.Surface) {
 	render.DrawUITextBold(s, "Halo", 58, 52, haloInkCol)
 }
 
+// paintDotsScene fills a batch of dots across the sizes the GPU's dot sheet
+// covers and one past it, translucent and overlapping, so the order of a batch
+// shows as well as the edges.
+func paintDotsScene(s canvas.Surface) {
+	s.FillRect(image.Rect(0, 0, 260, 120), bgCol)
+	var dots []canvas.Dot
+	x := float32(8)
+	for i, r := range []float32{1, 1.5, 2.5, 3, 5, 7.5, 12, 20} {
+		c := borderCol
+		if i%2 == 1 {
+			c = clipImgCol
+		}
+		dots = append(dots,
+			canvas.Dot{X: x + r, Y: 28.5, R: r, Color: c},
+			canvas.Dot{X: x + 1.6*r, Y: 32, R: r, Color: color.RGBA{R: c.G, G: c.B, B: c.R, A: 0x90}})
+		x += 2.6*r + 6
+	}
+	dots = append(dots, canvas.Dot{X: 200, Y: 80, R: 36, Color: clipImgCol}, canvas.Dot{X: 180, Y: 80, R: 10, Color: borderCol})
+	canvas.DrawDots(s, dots)
+}
+
 // assertConcave probes the concave scene: inside each band carries its paint,
 // and the empty corner of each band's bounding box stays background exactly.
 func assertConcave(name string, img *image.RGBA) []string {
@@ -520,6 +541,14 @@ func (g *game) Update() error {
 	failures = append(failures, assertClippedImage("gpu/clipped-image", gpuHImg)...)
 	failures = append(failures, crossDiff("clipped image", cpuHImg, gpuHImg, 32, 120)...)
 
+	// Scene I — a batch of dots: one textured quad each on the GPU, one circle
+	// path each on the CPU. Only the dots' edges may differ.
+	cpuI := canvas.NewCPUSurface(260, 120)
+	paintDotsScene(cpuI)
+	gpuRawI := ebiten.NewImage(260, 120)
+	paintDotsScene(gpu.NewEbitenSurface(gpuRawI))
+	failures = append(failures, crossDiff("dots", cpuI.Image(), readBack(gpuRawI), 48, 200)...)
+
 	if len(failures) > 0 {
 		for _, f := range failures {
 			fmt.Fprintln(os.Stderr, "FAIL "+f)
@@ -527,7 +556,7 @@ func (g *game) Update() error {
 		g.code = 1
 		return ebiten.Termination
 	}
-	fmt.Println("ok  gpu-parity: frame ring exact on both backends; primitives, concave fill/clip, dashed strokes, the text halo and the clipped image within AA tolerance")
+	fmt.Println("ok  gpu-parity: frame ring exact on both backends; primitives, concave fill/clip, dashed strokes, the text halo, the clipped image and a batch of dots within AA tolerance")
 	return ebiten.Termination
 }
 

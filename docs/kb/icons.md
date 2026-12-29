@@ -56,7 +56,9 @@ signal. One exception: an `Avatar` with an unknown `Icon` falls back to its
 A markdown editor can flag an image whose address names an icon no set knows.
 The rule is off until the host sets `MarkdownFlavor.IconLookup` (it reports
 whether an address is an icon address, whether it is known, and up to three
-suggestions); see [GLFM](glfm.md#format-rules).
+suggestions); see [GLFM](glfm.md#format-rules). Its picker shows the theme's
+icons, and a host's from `MarkdownFlavor.IconSets`; see
+[Emoji and icons](widgets/editors/editor/emoji-and-icons.md).
 
 ## Gates
 

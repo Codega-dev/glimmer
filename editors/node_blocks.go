@@ -101,7 +101,11 @@ func (n *CodeBlockNode) Paint(layer canvas.Surface, origin render.Point, ctx *Re
 	// block-global spans map onto the line.
 	spans := n.highlightSpans()
 	runeOff := 0
-	for _, l := range strings.Split(n.CodeText(), "\n") {
+	changes, _ := n.Attr(codeChangesAttr).([]string)
+	for i, l := range strings.Split(n.CodeText(), "\n") {
+		if i < len(changes) && changes[i] != "" {
+			paintChangeWash(layer, render.Rect{X: block.X, Y: y, W: block.W, H: lineH}, changes[i])
+		}
 		if len(spans) > 0 {
 			drawCodeLine(layer, l, runeOff, spans, x, y+baseline, textCol, attr)
 		} else {

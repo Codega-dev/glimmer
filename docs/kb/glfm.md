@@ -158,11 +158,19 @@ the theme:
 The colours are `primary`, `info`, `success`, `warning` and `error`, and the
 names of the [categorical palette](categorical-palette.md): Indigo, Teal,
 Orange, Pink, Purple, Brown, Lime, Red, Cyan and Green. A name is read in any
-case. The colour is the theme's tone of that name, moved toward the text colour
-only as far as it must be to stay readable on the page, so it holds up on paper
-too. An absent or unknown name, and a raw colour value such as `#ff0000`, draw
-the text colour. The address, query included, is written back as it was
-written.
+case. For a colour that no theme has, such as that of a button in a program the
+page is about, the value is six hex digits: `icon:notes?color=b3261e`, without
+`#`, which would end the address. The colour is the theme's tone of that name, or
+the value, moved toward the text colour only as far as it must be to stay
+readable on the page, so it holds up on paper and in a dark theme too. Anything
+else draws the text colour.
+
+`inverse` draws the glyph out of a box of the colour, as a button looks that is
+pressed: `icon:notes?inverse`, `icon:notes?color=b3261e&inverse`. The address,
+query included, is written back as it was written.
+
+The editor has a [picker](widgets/editors/editor/emoji-and-icons.md) that writes
+these addresses.
 
 ## Fence embeds
 

@@ -70,7 +70,8 @@ const (
 // centered when the natural width is shorter than the bar. Overflow needs
 // no opt-in: whenever the headers need more space than the strip (or rail)
 // grants, the strip pans on wheel with edge chevrons and viewport clipping
-// — horizontal and vertical, Stepper rail included.
+// — horizontal and vertical, Stepper rail included. A horizontal strip pans to
+// a tab that becomes the active one.
 // SetTabIcon attaches a Material Symbols icon
 // to a tab — uses the underlying Button's StartIcon path so the icon
 // renders left of the label with Material 3 spacing. IconOnly (vertical mode
@@ -272,7 +273,10 @@ type TabView struct {
 	// the strip shift it when the headers overflow; clamped to
 	// [0, max(0, naturalW - stripW)].
 	scrollX int
-	wheel   core.WheelSteps // the part of a pixel the wheel has asked for so far
+	// stripShows is the active tab the strip was last scrolled to show (see
+	// scrollToActive).
+	stripShows int
+	wheel      core.WheelSteps // the part of a pixel the wheel has asked for so far
 	// scrollY is the vertical pixel offset of the rail (including the
 	// Stepper rail). Wheel events over the rail shift it when the headers
 	// overflow; clamped to [0, max(0, naturalH - availH)].

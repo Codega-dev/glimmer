@@ -54,4 +54,7 @@ selection fill; the dragged-row slot and the column-reorder wash are fill-only.
 
 `SubscribeQueryChanged(fn func(TreeQuery))` fires once after a person or the
 host changes the filter, the sort or the filter logic. It is a catalog signal
-(`QueryChanged`), so a page can wire it in its designed file.
+(`QueryChanged`), so a page can wire it in its designed file. So are the events
+of a Tree whose rows a person arranges: `NodeToggle`, `RowMoved`, `CellEdited`,
+`RowDrop` and `RowMenu`. The methods and events named `Designer…` are the same ones
+under their first names.

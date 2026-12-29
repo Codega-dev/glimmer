@@ -68,7 +68,7 @@ func openLinkDialog(t *testing.T, e *Editor) *LinkDialog {
 // dialogField returns the dialog child widget with the id suffix.
 func dialogField(t *testing.T, d *LinkDialog, suffix string) core.Widget {
 	t.Helper()
-	w := findWidget(d, d.ID()+suffix)
+	w := core.FindByID(d, d.ID()+suffix)
 	if w == nil {
 		t.Fatalf("dialog has no child %q", d.ID()+suffix)
 	}

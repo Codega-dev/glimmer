@@ -182,6 +182,9 @@ func (e *Editor) ActivateDiagnostic(d Diagnostic) bool {
 		return false
 	}
 	e.moveAndCollapse(d.Range.Start(e.Doc))
+	if pic, ok := FindNode(e.Doc, d.Range.Anchor.NodeID).(*EmbedNode); ok && pic.Kind() == "image" && e.effectiveEditable() {
+		e.maybeAutoOpenImageDialog(pic.NodeID()) // what is wrong with an image is put right there
+	}
 	return true
 }
 

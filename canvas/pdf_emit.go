@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"compress/zlib"
 	"fmt"
+	"image"
 	"image/color"
 	"io"
 	"math"
@@ -215,24 +216,58 @@ func (s *pdfSerializer) emitSegs(buf *bytes.Buffer, segs []pdfSeg) {
 // per unit of height), the vector analogue of the raster shear — advances come
 // from the un-sheared shaper on every backend, so vector glyphs sit exactly
 // where pixels would. A line the fallback font has a part in writes one block
-// per font; a glyph narrowed to a cell sets the horizontal scale (Tz).
+// per font; a glyph narrowed to a cell sets the horizontal scale (Tz). An emoji
+// writes its picture instead (emitEmoji).
 func (s *pdfSerializer) emitText(buf *bytes.Buffer, out *pdfPage, op pdfOp) {
 	for i, show := range s.doc.shapeText(op.face, op.text) {
 		if i == 0 {
 			s.emitColor(buf, op.col)
 		}
+		if show.emoji != "" {
+			s.emitEmoji(buf, out, op, show)
+			continue
+		}
 		s.emitShow(buf, out, op, show)
 	}
 }
 
-// emitShow writes the BT…ET block of one show of op's line.
-func (s *pdfSerializer) emitShow(buf *bytes.Buffer, out *pdfPage, op pdfOp, show pdfTextShow) {
-	fi := fontIndex(s.doc, show.font)
+// emitEmoji paints an emoji's picture, stored once per document however many
+// lines hold it, with its characters over it as text that is not seen (text
+// rendering mode 3), stretched to the room the emoji takes.
+func (s *pdfSerializer) emitEmoji(buf *bytes.Buffer, out *pdfPage, op pdfOp, show pdfTextShow) {
+	k := float64(op.textScale) * s.k // pixels of the face to points
+	box, glyph := show.face.emojiBox(), show.glyphs[0]
+	pen, base := s.X(op.atX)+glyph.xEm*show.face.sizePx*k, s.Y(op.atY)
+	if st := activeEmojis(); st != nil {
+		if pic := st.picture(show.emoji); pic != nil {
+			if _, known := s.doc.shared[pic]; !known {
+				s.doc.shared[pic] = -1
+			}
+			s.placeImage(buf, out, pic, pen+box.Lead*k, base+float64(box.Rise-box.Side)*k, float64(box.Side)*k, float64(box.Side)*k)
+		}
+	}
+	name, sizePt := s.fontName(out, show.font), show.face.sizePx*k
+	fmt.Fprintf(buf, "BT\n/%s %s Tf\n3 Tr\n", name, pdfFine(sizePt))
+	if w := float64(show.font.widths[glyph.cid]) / 1000 * sizePt; w > 0 {
+		fmt.Fprintf(buf, "%s Tz\n", pdfFine(box.Advance*k/w*100))
+	}
+	fmt.Fprintf(buf, "%s %s Td\n[<%04X>] TJ\n100 Tz\n0 Tr\nET\n", pdfNum(pen), pdfNum(base), glyph.cid)
+}
+
+// fontName is the name font has on the page, which it is given on first use.
+func (s *pdfSerializer) fontName(out *pdfPage, font *pdfFont) string {
+	fi := fontIndex(s.doc, font)
 	name, ok := out.fontObjs[fi]
 	if !ok {
 		name = fmt.Sprintf("F%d", fi+1)
 		out.fontObjs[fi] = name
 	}
+	return name
+}
+
+// emitShow writes the BT…ET block of one show of op's line.
+func (s *pdfSerializer) emitShow(buf *bytes.Buffer, out *pdfPage, op pdfOp, show pdfTextShow) {
+	name := s.fontName(out, show.font)
 	sizePt := op.face.sizePx * float64(op.textScale) * s.k
 	x := s.X(op.atX) + show.glyphs[0].xEm*sizePt
 	y := s.Y(op.atY)
@@ -254,15 +289,19 @@ func (s *pdfSerializer) emitShow(buf *bytes.Buffer, out *pdfPage, op pdfOp, show
 
 // emitImage paints the op's image into the flipped dst rect.
 func (s *pdfSerializer) emitImage(buf *bytes.Buffer, out *pdfPage, op pdfOp) {
-	idx, ok := s.doc.imageIndex(op.img)
+	r := op.rect
+	s.placeImage(buf, out, op.img, s.X(float64(r.Min.X)), s.Y(float64(r.Max.Y)), float64(r.Dx())*s.k, float64(r.Dy())*s.k)
+}
+
+// placeImage paints img w by h points large with its lower left corner at
+// (x, y).
+func (s *pdfSerializer) placeImage(buf *bytes.Buffer, out *pdfPage, img image.Image, x, y, w, h float64) {
+	idx, ok := s.doc.imageIndex(img)
 	if !ok {
 		return
 	}
 	out.imageObjs[idx] = true
-	r := op.rect
-	fmt.Fprintf(buf, "q %s 0 0 %s %s %s cm /Im%d Do Q\n",
-		pdfNum(float64(r.Dx())*s.k), pdfNum(float64(r.Dy())*s.k),
-		pdfNum(s.X(float64(r.Min.X))), pdfNum(s.Y(float64(r.Max.Y))), idx)
+	fmt.Fprintf(buf, "q %s 0 0 %s %s %s cm /Im%d Do Q\n", pdfNum(w), pdfNum(h), pdfNum(x), pdfNum(y), idx)
 }
 
 // fontIndex returns the document index of font.

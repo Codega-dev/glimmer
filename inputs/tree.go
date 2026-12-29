@@ -673,13 +673,13 @@ type Tree struct {
 	// dropdown family in this package), not a property panel-editable property.
 	activateOnClick bool
 
-	// checkboxClickToggles makes a plain left-click toggle the clicked row's
+	// ClickTogglesRow makes a plain left-click toggle the clicked row's
 	// selection membership (no Ctrl needed) — the checkbox-list / multi-select
-	// dropdown behaviour. Off by default so data-grid Tables keep
-	// click-to-select; keyboard nav is unaffected (arrows still move the
-	// highlight via selectNode). Internal composition knob, not property panel-
-	// editable.
-	checkboxClickToggles bool
+	// dropdown behaviour, for a Tree whose rows are choices: with Selection
+	// Multi a click beside a checkbox otherwise drops every other choice. Off by
+	// default so data-grid Tables keep click-to-select; keyboard nav is
+	// unaffected (arrows still move the highlight via selectNode).
+	ClickTogglesRow bool
 
 	// Loader populates a node's Children on its first expand when
 	// HasUnloadedChildren is true. Synchronous; long-running loaders

@@ -50,7 +50,7 @@ of fixed size and leaves a blank stretch in a page that scrolls as one column.
 
 ## Where tall content scrolls
 
-A page taller than the host scrolls when its root Container has `OverflowY` Auto; the host lays the page out at its own rect and never squeezes it. The tab strip itself pans on wheel and chevrons when its headers overflow (`ScrollsX` / `ScrollsY` report it).
+A page taller than the host scrolls when its root Container has `OverflowY` Auto; the host lays the page out at its own rect and never squeezes it. The tab strip itself pans on wheel and chevrons when its headers overflow (`ScrollsX` / `ScrollsY` report it). A tab that becomes the active one, whoever selected it, is panned into sight.
 
 ## Count badge
 

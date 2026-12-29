@@ -14,7 +14,7 @@ import (
 
 // This file lays out and draws a line the face cannot draw alone: the runs
 // canvas.SplitFallback gives to the fallback font go through a second ebiten
-// face. The places are the ones the CPU and PDF backends compute.
+// face, and its emoji are pictures. The places are the ones the CPU and PDF backends compute.
 
 // mixedLine is a line split between a face and the fallback font.
 //
@@ -34,8 +34,9 @@ type mixedRun struct {
 	face     *text.GoTextFace
 	fallback bool
 	oblique  bool
-	x        float64     // pen position of the run's start
-	cells    []mixedCell // set when clusters keep to the cells of a fixed-width face
+	x        float64         // pen position of the run's start
+	cells    []mixedCell     // set when clusters keep to the cells of a fixed-width face
+	emoji    canvas.EmojiBox // where the picture goes when the run is an emoji
 }
 
 // mixedCell is one fallback cluster in its cell.
@@ -66,7 +67,7 @@ func (e *ebitenFace) layout(s string) *mixedLine {
 	if split == nil {
 		return nil
 	}
-	key := lineKey{face: e.f, weight: e.weight, italic: e.italic, oblique: e.oblique, text: s}
+	key := lineKey{face: e.f, weight: e.weight, italic: e.italic, oblique: e.oblique, text: s, emoji: canvas.EmojiGeneration()}
 	if line, ok := lookupMixedLine(key); ok {
 		return line
 	}
@@ -78,6 +79,13 @@ func (e *ebitenFace) layout(s string) *mixedLine {
 	line := &mixedLine{byteX: map[int]float64{}}
 	for _, r := range split {
 		run := mixedRun{text: r.Text, face: e.f, oblique: e.oblique, x: line.advance}
+		if r.Emoji {
+			run.emoji = canvas.EmojiBoxFor(e.f.Size, cell)
+			line.byteX[r.Start] = run.x
+			line.advance += run.emoji.Advance
+			line.runs = append(line.runs, run)
+			continue
+		}
 		if r.Fallback {
 			run.face, run.fallback, run.oblique = fb, true, cut.Oblique
 		}
@@ -137,6 +145,10 @@ func (s *EbitenSurface) drawLine(line *mixedLine, e *ebitenFace, dot image.Point
 	scale := ebiten.ColorScale{}
 	scale.ScaleWithColor(canvas.Premultiply(c))
 	for _, r := range line.runs {
+		if r.emoji.Side > 0 {
+			s.drawEmoji(r, dot, c)
+			continue
+		}
 		asc := rowOf(r.face)
 		place := func(x int) ebiten.GeoM {
 			if r.oblique {
@@ -177,4 +189,18 @@ func (s *EbitenSurface) drawLine(line *mixedLine, e *ebitenFace, dot image.Point
 			}
 		}
 	}
+}
+
+// drawEmoji draws the picture of an emoji run in a line whose baseline origin is
+// dot, upright and in its own colours, as opaque as c is.
+func (s *EbitenSurface) drawEmoji(r mixedRun, dot image.Point, c color.Color) {
+	pic := canvas.EmojiImage(r.text, r.emoji.Side)
+	if pic == nil {
+		return
+	}
+	_, _, _, a := c.RGBA()
+	op := &ebiten.DrawImageOptions{}
+	op.GeoM.Translate(float64(dot.X)+math.Round(r.x+r.emoji.Lead), float64(dot.Y-r.emoji.Rise))
+	op.ColorScale.ScaleAlpha(float32(a>>8) / 255)
+	s.dst.DrawImage(sourceTexture(pic), op)
 }

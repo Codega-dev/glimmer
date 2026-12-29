@@ -20,6 +20,7 @@ func TestTreeCatalogFields(t *testing.T) {
 		{"Tree", "IndentGuides", "bool"},
 		{"Tree", "MinimalChrome", "bool"},
 		{"Tree", "ReorderableColumns", "bool"},
+		{"Tree", "ClickTogglesRow", "bool"},
 		{"Tree", "RowDragAlways", "bool"},
 		{"Tree", "RowKinds", "[]string"},
 		{"Tree", "ShowColumnAlign", "bool"},

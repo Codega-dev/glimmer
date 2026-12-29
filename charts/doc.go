@@ -18,6 +18,10 @@
 //     composes onto any mark makes them unnecessary — and because every
 //     library that grew a type per combination ended up with fifty of them.
 //
+// Scatter3D stands beside Chart rather than among its variants. It reads the
+// same frames and colours them from the same palette, but it has a camera, a
+// depth order and a selection where Chart has scales, layers and a crosshair.
+//
 // Chart is configured through the host. The Layer slice is an internal
 // representation that serializes as plain data; the Go API exists to be driven
 // by the wizard, not to be the authoring surface.

@@ -5,6 +5,7 @@ import (
 
 	"github.com/ricochet2200/glimmer/clipboard"
 	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/dispatch"
 )
 
 // fakeGridCell is a GridCellEditor test cell: it embeds *Label so it
@@ -184,6 +185,30 @@ func TestBeginCellEditStartsEditing(t *testing.T) {
 	}
 	if !lbl.IsEditing() {
 		t.Fatal("BeginCellEdit after SetCellCursor did not start editing")
+	}
+}
+
+// Without GridEdit the Tree does not pass on what is typed, so the cell has the focus;
+// with it the Tree keeps the focus, for its cursor.
+func TestBeginCellEditFocus(t *testing.T) {
+	defer dispatch.SetFocus(nil)
+	for _, grid := range []bool{false, true} {
+		tt := gridEditTree([][2]string{{"a", "1"}})
+		tt.GridEdit = grid
+		defer dispatch.SetActiveDispatcher(dispatch.SetActiveDispatcher(dispatch.NewDispatcher()))
+		dispatch.SetFocus(tt)
+		tt.SetCellCursor(0, 0)
+		tt.BeginCellEdit()
+		want := core.Widget(tt)
+		if !grid {
+			want = tt.cellFor(tt.visible[0], 0)
+		}
+		if got := dispatch.Focused(); got != want {
+			t.Errorf("GridEdit %v: the focus is on %T", grid, got)
+		}
+		if !tt.cursorCell().IsEditing() {
+			t.Errorf("GridEdit %v: nothing is being edited", grid)
+		}
 	}
 }
 

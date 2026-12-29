@@ -1,6 +1,7 @@
 package canvas
 
 import (
+	"strings"
 	"sync"
 
 	"github.com/go-text/typesetting/font"
@@ -79,21 +80,28 @@ func familyFile(fam Family, italic bool) string {
 //
 // The mapping is rune for rune ("\r\n" becomes two spaces) so it preserves
 // rune count: CaretOffsets indexes stay valid against the caller's original
-// string. Returns s itself when it holds no break.
+// string. Every character that Unicode counts as a line break is one, as it is
+// for ebiten: text pasted from a word processor has vertical tabs. Returns s
+// itself when it holds no break.
 func SingleLine(s string) string {
 	for i := 0; i < len(s); i++ {
-		if s[i] == '\n' || s[i] == '\r' {
-			b := []byte(s)
-			for j := i; j < len(b); j++ {
-				if b[j] == '\n' || b[j] == '\r' {
-					b[j] = ' '
-				}
+		// The lead bytes of U+0085 and of U+2028 and U+2029, before a closer look.
+		if c := s[i]; c >= '\n' && c <= '\r' || c == 0xC2 || c == 0xE2 {
+			if strings.ContainsAny(s[i:], lineBreaks) {
+				return breakReplacer.Replace(s)
 			}
-			return string(b)
+			return s
 		}
 	}
 	return s
 }
+
+// nextLine is U+0085. It is never drawn, so it is no literal for TestGlyphConformance.
+const nextLine = string(rune(0x85))
+
+const lineBreaks = "\n\v\f\r" + nextLine + "\u2028\u2029"
+
+var breakReplacer = strings.NewReplacer("\n", " ", "\v", " ", "\f", " ", "\r", " ", nextLine, " ", "\u2028", " ", "\u2029", " ")
 
 // Face is a backend-neutral text face: it carries the layout metrics a widget
 // needs — line height, baseline ascent, pen advance — so measurement is the same

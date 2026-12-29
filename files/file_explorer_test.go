@@ -853,8 +853,8 @@ func TestDnD_MoveThroughDispatch(t *testing.T) {
 	if !ctrl.Active() {
 		t.Fatal("drag did not arm through the dispatcher — StartDrag was refused")
 	}
-	if p := ctrl.PayloadVal(); p == nil || p.Type != filePayloadType {
-		t.Fatalf("armed payload = %+v, want type %q", p, filePayloadType)
+	if p := ctrl.PayloadVal(); p == nil || p.Type != DragPayloadType {
+		t.Fatalf("armed payload = %+v, want type %q", p, DragPayloadType)
 	}
 
 	// Drag over the sub folder and release.

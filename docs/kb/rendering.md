@@ -48,6 +48,15 @@ AA vector primitives above. If a custom widget needs a curved shape, reach for o
 these primitives (or add one here) rather than rolling a per-pixel loop in widget
 code.
 
+### Many dots at once
+
+`canvas.DrawDots` fills a batch of circles in order. On the GPU the batch is one
+draw call of textured quads from a sheet of ready anti-aliased discs
+(`canvas.DotSurface`, implemented by `gpu.EbitenSurface`); a circle at a time would
+take each one through the stencil buffer. The CPU and PDF backends fill one circle
+path per dot, so the pictures agree. Use it for a plot of thousands of points, and
+`render.DrawFilledCircle` for one.
+
 ## Translucent colours
 
 Pass translucent colours straight, as non-premultiplied alpha, to the canvas primitives. `canvas.Premultiply` is the single conversion, used by both backends. Widget code never scales RGB by an opacity; it uses `render.WithOpacity`. Pre-scaling faded colours twice caused the CPU and GPU backends to disagree; `render.ApplyStateLayer` is the exception, because it is an opaque blend.
@@ -76,6 +85,40 @@ CPU, PDF and GPU backends alike, so all three measure the same widths:
 
 What neither font has is drawn as the missing-glyph box, and `canvas.MissingUIGlyphs`
 reports it for UI text.
+
+### Emoji
+
+An emoji is a picture, drawn in its own colours wherever text is: a label, a document,
+a PDF. No emoji font is bundled. The pictures come from a `canvas.EmojiSource`, and
+package `emoji` has the one that reads the machine's own: a browser draws the emoji on
+a small canvas element that is read back, macOS and Linux have a font file
+(Apple Color Emoji, Noto Color Emoji). A desktop program on Windows shows the
+missing-glyph box, because the pictures there are layered outlines glimmer does not
+read.
+
+`mainwindow.NewMainWindow` installs `emoji.System()`, so a program with a window needs
+nothing. A program without one calls `canvas.SetEmojiSource(emoji.System())` before it
+measures text. `canvas.SetEmojiSource(nil)` turns emoji off, and a source of the host's
+own takes their place; a window leaves either choice alone. Tests and shots have no
+source unless they set one, so they do not depend on the machine's fonts. Nothing is
+loaded before the first emoji is met, and text without one never asks.
+
+`canvas.SplitFallback` gives each emoji a run of its own:
+
+- An emoji is a character shown as one unless told otherwise (😀), a sign followed by
+  U+FE0F, a flag, a keycap, and what skin tones and joiners make of them. It is one
+  grapheme cluster, so carets, line breaks and ellipses never cut it.
+- A sign that a font draws stays text: ✓, ™ and → change only when U+FE0F follows.
+- What the source cannot draw is treated like any other character.
+- `canvas.EmojiBoxFor` places it by the text size alone: 1.25 em of advance and a
+  picture 1.15 em high, centred on the capitals. A line is therefore as wide in a
+  browser as on a desktop or on paper, whatever the pictures look like.
+- Beside a fixed-width face it takes one cell and is drawn small enough for it, as the
+  fallback font's characters are, so columns stay columns.
+- It is never slanted or tinted; the text colour gives only its opacity.
+
+A PDF holds each picture once, with its transparency, and the characters behind it, so
+they copy and search with the line.
 
 Font metrics are DPI-aware. `render.SetUIScale` re-derives every metric so glyphs
 rasterize at native physical resolution on high-DPI displays — crisp, not upscaled —

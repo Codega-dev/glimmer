@@ -55,6 +55,12 @@ A `Session` is one conversation implementing `inputs.ChatService`:
   else its `code`, else "the server reported an error" — text and thinking
   already sunk stay in the rows, and the failed partial reply is not saved,
   as with a non-2xx response.
+- The last round before the step limit is sent with `tool_choice: "none"`, so
+  a message ends in an answer from what was read; a model that calls a tool all
+  the same gets no result, and the system row says that the limit was reached.
+- `SetMaxToolCalls` bounds the tools of one message, and `SetMaxToolResult` the
+  characters of a result that the model gets. The model is told of both; the
+  row keeps the whole result.
 
 ## Tools
 

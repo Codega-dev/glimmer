@@ -55,6 +55,15 @@ pending suggestions, and `Comments` holds threads on the text. `Source()` reads
 as if every suggestion were declined; `SavePoint` and `LoadReview` save and
 restore the rest. See [Saved review state](review.md).
 
+**Comparing two versions.** `ShowComparison(was, now, ComparisonOptions{})`
+shows two sources as one read-only document and returns how many places differ.
+What only `now` has is underlined on green; what only `was` has is struck through
+on red, ahead of it. Text is compared by word, a list by item, a table by row and
+cell, code and metadata by line; a picture or another block without text stands
+whole beside a bar with a plus or a minus. `ChangesOnly` leaves out what is far
+from any change, for a list of many documents' changes. Give it an editor of its
+own: what it shows is neither version, so its `Source()` is not for saving.
+
 ### Front-matter metadata
 
 With `MarkdownFlavor.FrontMatter` on, the document root holds the file's
@@ -199,6 +208,8 @@ the host) provides them:
   focuses that field, a whole-file one does nothing.
   A host's remote checker (links, images, anything the editor can't know)
   plugs in with `HostValidator`; see [Host validation](host-validation.md).
+- **Paste** — text copied from a web page or a word processor keeps its
+  structure in the markdown flavors; see [Paste and drop](editor/paste-and-drop.md).
 - **Removing links** — `RemoveLinks(match func(href string) bool) int` strips
   the link from every link whose destination `match` accepts, keeping the text
   and its marks, and returns how many it removed (inline, reference and auto

@@ -194,6 +194,11 @@ type Editor struct {
 	// the same screen-level-modal lifetime as linkDialog.
 	imageDialog *ImageDialog
 
+	// symbolPicker is the open emoji and icon picker (OpenSymbolPicker), or
+	// nil, and symbolPopover what it is shown in.
+	symbolPicker  *SymbolPicker
+	symbolPopover *inputs.Popover
+
 	// offsetY is the editor's vertical scroll offset in pixels. 0 means
 	// the document's first line is at the top of the viewport; larger
 	// values reveal lines further down. Mouse wheel and scrollbar drag
@@ -288,6 +293,9 @@ type Editor struct {
 	// heldReview is the part of the loaded review state that found no place
 	// in the document, kept to be saved again. See LoadReview.
 	heldReview Review
+
+	// insertionMarks are the places where text is still to come (MarkInsertion).
+	insertionMarks []*InsertionMark
 
 	// suggestingChanged fires when SetSuggesting switches the mode.
 	suggestingChanged core.Publisher[bool]
@@ -422,6 +430,13 @@ type Editor struct {
 	// ("png", "jpg", …) so the host can name / content-type it. nil
 	// disables image paste / add (the editor falls back to text paste).
 	OnInsertImage func(data []byte, ext string) (url string, err error)
+
+	// Drop takes things dragged in the window into the text; its zero value takes none.
+	Drop DropSource
+	// dropping is on while something is dragged over the text, and the caret shows
+	// where it would go; beforeDrag is where the caret was.
+	dropping   bool
+	beforeDrag Range
 
 	// ImageImporter, when non-nil, imports an image whose address lives on
 	// another site: glimmer hands the address to the host and embeds the
@@ -779,8 +794,10 @@ func (e *Editor) SetFlavor(flavor Flavor) {
 // local in-memory variant; a MergeOpLog starts over with the new tree
 // (MergeOpLog.SetDoc) — Reload is still not the primitive
 // for peers catching up (that rides the transport's hello exchange).
-func (e *Editor) Reload(src string) {
-	doc := e.Flavor.Parse(src)
+func (e *Editor) Reload(src string) { e.load(e.Flavor.Parse(src)) }
+
+// load is Reload with the document parsed.
+func (e *Editor) load(doc Node) {
 	e.Doc = doc
 	if l, ok := e.OpLog.(*LocalOpLog); ok {
 		l.SetDoc(doc)

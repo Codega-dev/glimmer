@@ -675,6 +675,7 @@ func (tv *TabView) layoutStrip(x, y, stripW int) {
 		tv.scrollX = 0
 	}
 	tv.stripMaxScroll = maxScroll
+	tv.scrollToActive(widths, stripW)
 	startX := x - tv.scrollX
 	if maxScroll == 0 && tv.variant == TabVariantStandard && tv.Centered && naturalTotal < stripW {
 		startX = x + (stripW-naturalTotal)/2

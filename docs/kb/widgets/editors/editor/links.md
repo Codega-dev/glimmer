@@ -117,28 +117,33 @@ selection:
 - **Caret inside a link** (`LinkSpanAt` finds a span): the fields hold the
   span's text and target, the title is *Edit link*, and Remove and Open show.
 - **Caret outside any link**: both fields are empty, the title is *Insert
-  link*, Remove and Open hide, and Apply stays disabled until a target is typed
-  (an empty target there would be a no-op insert).
+  link*, Remove and Open hide, and Apply stays disabled until `Link to` holds
+  more than spaces (an empty target there would be a no-op insert).
 - **Non-collapsed range**: the text field holds the range's plain text and the
   target holds the shared `linkURL` when every leaf in the range has the same
   one, else "". The title is *Edit link* when that target is non-empty, else
   *Insert link*; Remove and Open show only with a non-empty target.
 
-Apply calls `SetLink(range, text, target)` and closes; in an *Edit link* an
-empty target therefore applies as Remove, because that is `SetLink`'s rule.
+The target is the text `Link to` shows, without spaces around it, whether it was
+typed or picked: an address that is no suggestion needs no Enter first. Enter in
+either field is Apply, except on a suggestion the arrow keys went to, which it
+picks. Apply calls `SetLink(range, text, target)` and closes; in an *Edit link*
+an empty target therefore applies as Remove, because that is `SetLink`'s rule.
 Remove calls `Unlink(range.Focus)` and closes. Open closes the dialog and
 follows the target the link had when the dialog opened, not the field's text.
 Cancel, Escape and a click on the scrim close it with no change.
 
 When the flavor's link source also implements `LinkChecker`, the notice shows
-`CheckLink(target)` on open and after every target change, and hides when it
-returns "". A broken target is a warning only: it never disables Apply, since a
-host may deliberately save a link whose page does not exist yet and flag it
-later.
+`CheckLink(target)` on open and after every change of the text in `Link to`, a
+key included, and hides when it returns "". A source that has to ask elsewhere
+waits for a pause itself. A broken target is a warning only: it never disables
+Apply, since a host may deliberately save a link whose page does not exist yet
+and flag it later.
 
 The target field's suggestions come from the same `LinkSource` the typing
 completion uses: each typed query asks `SuggestLinks(filter, n)` with n the
-dropdown's page size capped at 50, and the adapter's `Changes` publisher never
+dropdown's page size capped at 50. The list opens above the field, so the
+buttons stay in reach while it shows. The adapter's `Changes` publisher never
 fires because the host answers from memory.
 
 ## Opening the dialog

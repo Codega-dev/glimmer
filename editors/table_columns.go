@@ -65,7 +65,7 @@ func (r *tableEmbedRenderer) fitColumns(total int, least, titles []int) []int {
 		key := r.table.RowKeyOf(node)
 		row := make([]cellSize, len(open))
 		for i, c := range open {
-			row[i] = r.measureCell(r.cellSourceAt(key, c))
+			row[i] = r.measureCell(key, c)
 			full[i] = max(full[i], slices.Max(row[i].lines))
 			word[i] = max(word[i], row[i].word)
 		}
@@ -92,10 +92,11 @@ func (r *tableEmbedRenderer) fitColumns(total int, least, titles []int) []int {
 	return widths
 }
 
-// measureCell is the size of a cell with source src. It has a line, also when
-// there is nothing in it.
-func (r *tableEmbedRenderer) measureCell(src string) cellSize {
-	if lines := r.cellLines(src); lines != nil {
+// measureCell is the size of a cell. It has a line, also when there is nothing
+// in it.
+func (r *tableEmbedRenderer) measureCell(key inputs.RowKey, col int) cellSize {
+	src := r.cellSourceAt(key, col)
+	if lines := r.cellLinesAt(key, col, src); lines != nil {
 		return measureLines(lines, r.flavor)
 	}
 	var sz cellSize

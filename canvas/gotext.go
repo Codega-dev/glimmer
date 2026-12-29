@@ -112,6 +112,9 @@ type goTextFace struct {
 	caretCache map[string][]int
 	caretRunes int // total offsets held, for the size bound
 
+	// The EmojiGeneration each memo was filled in; another one empties it.
+	advEmoji, caretEmoji uint64
+
 	// The face for characters src lacks, built on first need, and the cell
 	// width they keep to (0 when the face is proportional). See fallback.
 	fbOnce sync.Once
@@ -132,6 +135,9 @@ const advanceCacheMax = 8192
 func (f *goTextFace) cachedAdvance(s string) (int, bool) {
 	f.advMu.Lock()
 	defer f.advMu.Unlock()
+	if gen := EmojiGeneration(); gen != f.advEmoji {
+		f.advCache, f.advEmoji = nil, gen
+	}
 	w, ok := f.advCache[s]
 	return w, ok
 }
@@ -223,6 +229,9 @@ const caretCacheMaxRunes = 1 << 18
 func (f *goTextFace) cachedCaretOffsets(s string) ([]int, bool) {
 	f.caretMu.Lock()
 	defer f.caretMu.Unlock()
+	if gen := EmojiGeneration(); gen != f.caretEmoji {
+		f.caretCache, f.caretRunes, f.caretEmoji = nil, 0, gen
+	}
 	off, ok := f.caretCache[s]
 	if !ok {
 		return nil, false
@@ -288,6 +297,7 @@ func outlineData(want bool, face *font.Face, gid font.GID) (font.GlyphOutline, b
 // emission needs the ID alongside the shaped position, which rune-to-glyph
 // mapping alone cannot provide once shaping substitutes or reorders.
 // face is the face gid belongs to, the fallback's where that one steps in.
+// An emoji has no outline and no gid: emoji holds its characters.
 type glyphInstance struct {
 	face               *goTextFace
 	segs               []fot.Segment // device px, y-down (empty for spaces/control)
@@ -296,6 +306,7 @@ type glyphInstance struct {
 	xOff, yOff         fixed.Int26_6
 	startByte, endByte int
 	squeeze            float64 // the width segs is drawn at, 1 unless a cell narrowed it
+	emoji              string
 }
 
 // forEachGlyph shapes s at this face's weight and calls fn for each glyph in
@@ -313,7 +324,7 @@ func (f *goTextFace) forEachGlyph(s string, fn func(glyphInstance)) {
 // though sibling faces share the underlying *font.Face.
 //
 // A line with characters the face lacks is shaped run by run, those characters
-// in the fallback face. One source lock is held at a time.
+// in the fallback face or as emoji. One source lock is held at a time.
 func (f *goTextFace) shapeGlyphs(s string, outlines bool, fn func(glyphInstance)) {
 	runs := SplitFallback(f.src.face.Font, s)
 	if runs == nil {
@@ -321,9 +332,12 @@ func (f *goTextFace) shapeGlyphs(s string, outlines bool, fn func(glyphInstance)
 		return
 	}
 	for _, r := range runs {
-		if r.Fallback {
+		switch {
+		case r.Emoji:
+			fn(f.emojiGlyph(r))
+		case r.Fallback:
 			f.shapeFallback(r, outlines, fn)
-		} else {
+		default:
 			f.shapeRun(r.Text, r.Start, outlines, fn)
 		}
 	}
@@ -411,6 +425,7 @@ type pdfGlyph struct {
 	gid        uint32
 	xAdv, xOff float64
 	runes      []rune
+	emoji      string // see glyphInstance
 }
 
 // shapePDF shapes s at this face's size and weight without outlines,
@@ -433,6 +448,7 @@ func (f *goTextFace) shapePDF(s string) []pdfGlyph {
 			xAdv:    fixToF64(g.xAdv),
 			xOff:    fixToF64(g.xOff),
 			runes:   rs,
+			emoji:   g.emoji,
 		})
 	})
 	return out
@@ -442,7 +458,8 @@ func (f *goTextFace) shapePDF(s string) []pdfGlyph {
 // colour c, confined to clip. Each glyph outline is filled into a per-glyph AA
 // coverage mask and blitted source-over — the same scanline rasteriser ebiten
 // uses, so corners stay smooth. An oblique face shears about the baseline,
-// so ascenders lean right while the pen (and every advance) is untouched.
+// so ascenders lean right while the pen (and every advance) is untouched. An
+// emoji is its picture, upright and in its own colours, as opaque as c is.
 func (f *goTextFace) drawString(dst *image.RGBA, clip image.Rectangle, s string, penX, penY int, c color.Color) {
 	src := image.NewUniform(Premultiply(c))
 	penXf, penYf := float64(penX), float64(penY)
@@ -455,6 +472,10 @@ func (f *goTextFace) drawString(dst *image.RGBA, clip image.Rectangle, s string,
 			} else {
 				rasterGlyph(dst, clip, g.segs, gx, gy, src)
 			}
+		}
+		if g.emoji != "" {
+			_, _, _, a := c.RGBA()
+			f.drawEmoji(dst, clip, g.emoji, penXf, penYf, uint8(a>>8))
 		}
 		penXf += fixToF64(g.xAdv)
 		penYf -= fixToF64(g.yAdv)

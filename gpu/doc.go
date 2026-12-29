@@ -15,4 +15,8 @@
 // implements canvas.RoundedRectSurface, drawing a rounded rectangle of
 // 65,536 pixels or more as plain rectangles plus one small path per rounded
 // corner instead of one window-sized path, so the stencil buffer stays small.
+//
+// Many small discs are textured quads: EbitenSurface implements
+// canvas.DotSurface, drawing a batch of dots from one sheet of discs in one
+// draw call, with no stencil at all.
 package gpu

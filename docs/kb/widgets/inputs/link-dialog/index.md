@@ -50,10 +50,12 @@ dialog in code: the buttons act on the editor's selection directly.
 
 ## Keyboard
 
-Enter commits the target field's suggestion list and the dialog's apply action;
-Escape and the backdrop dismiss it (the backdrop only when
-`DismissOnBackdropClick` is set). The target field is a
-[ComboBox](../combo-box/index.md), so its own keys (arrows, Enter) work there.
+Enter in either field is Apply: it takes the address as typed, whatever the open
+list highlights. Down goes to the first suggestion and the arrow keys on from
+there; Enter then picks that one and leaves the dialog open. Escape closes an open list and puts back the
+address from before the typing; without a list, Escape and the backdrop dismiss
+the dialog (the backdrop only when `DismissOnBackdropClick` is set). The target
+field is a [ComboBox](../combo-box/index.md).
 
 ## Behaviour
 
@@ -63,8 +65,10 @@ Escape and the backdrop dismiss it (the backdrop only when
 - A target the host's link checker flags never blocks Apply.
 - Open follows the link's destination at open time, not the (possibly edited)
   field.
-- When the range held no link, Apply inserts one and stays disabled until a
+- When the range held no link, Apply inserts one and is enabled as soon as a
   target is typed.
+- The target is the text in the field, without spaces around it, whether or not a
+  suggestion was picked.
 
 ## Example
 

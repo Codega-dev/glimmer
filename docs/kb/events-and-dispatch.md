@@ -197,6 +197,33 @@ Files are read in the frame they arrive. Each file is capped at 64 MiB
 For tests, set `ScriptInput.Drops`; `NextFrame` clears it so a drop is delivered
 once.
 
+## Asking for files
+
+`browser.ChooseFiles` asks the person for files with the platform's own chooser and
+answers with their names and bytes. `FileRequest` says which types to offer
+(`Accept`), whether several may be chosen (`Multiple`) and above which size a file is
+not read (`MaxBytes`; it then arrives with `browser.ErrFileTooLarge`).
+
+```go
+browser.ChooseFiles(browser.FileRequest{Accept: []string{".csv"}, MaxBytes: 1 << 20},
+    func(files []browser.File) { inbox <- files }) // drained in Update
+```
+
+- The web build installs the browser's file chooser. The desktop build installs
+  none: `HasFileChooser` is false there, `ChooseFiles` does nothing, and a widget
+  shows [`files.OpenFileDialog`](widgets/files/open-file-dialog/index.md), which reads
+  the disk itself. In a browser that dialog has a disk to read only if the host gives
+  it one (`SetFS`).
+- `browser.SetFileChooser` replaces the chooser: an application can bring the
+  operating system's dialog to the desktop, and a test a fake.
+- The answer comes on any goroutine, so a widget hands it to its next `Update`. When
+  the person cancels, none comes.
+- Call it straight from the handler of a click or a key. A browser opens a chooser
+  only for a moment after one, and otherwise does nothing.
+
+The editor's Insert Image and Replace… use it; see
+[Images](widgets/editors/editor/images.md#choosing-a-file).
+
 ## Focus and tab order
 
 The dispatcher owns keyboard focus. A left-click moves focus to the nearest

@@ -105,13 +105,14 @@ func All() []Shot {
 		shotToolbar(),
 		shotToolbarActive(),
 		shotSuggestions(),
+		shotComparison(),
 		shotMultilineSelection(),
 		shotBlockSpacing(),
 		shotViewOnlyVsEdit(),
 		shotLinkDialog(),
 		shotImageDialog(),
 		shotImageDialogInlineData(),
-	}, append(metaPanelShots(), diagnosticsPillShots()...)...)
+	}, append(append(metaPanelShots(), diagnosticsPillShots()...), symbolPickerShots()...)...)
 }
 
 // shotViewOnlyVsEdit contrasts the editor's two chrome variants, both read-only
@@ -473,14 +474,14 @@ func shotTableCellEditing() Shot {
 
 func shotToolbar() Shot {
 	return Shot{
-		Name: "editor-toolbar", W: 860, H: 560,
+		Name: "editor-toolbar", W: 900, H: 560,
 		Desc:   "The current editor toolbar — markdown flavor commands as rendered today (analysis baseline)",
-		Expect: "A row of buttons covering Save / Undo / Redo / Bold / Italic / Underline / Code / Strike / Normal text / Bullet list / Numbered list / Checkbox / Quote / Code block / Horizontal rule / Image / Link / Table, on one bar, a vertical divider between groups.",
+		Expect: "A row of buttons covering Save / Undo / Redo / Bold / Italic / Underline / Code / Strike / Normal text / Bullet list / Numbered list / Checkbox / Quote / Code block / Horizontal rule / Image / Link / Table / Emoji and icons, on one bar, a vertical divider between groups.",
 		Make: func() core.Widget {
 			e := editors.NewEditorFromSource("e", "hello", editors.MarkdownFlavor{})
 			e.OnSave = func(string, string) {} // surface the Save button
 			t := editors.NewEditorToolbar(e)
-			t.Layout(render.Rect{X: 0, Y: 0, W: 780, H: 28})
+			t.Layout(render.Rect{X: 0, Y: 0, W: 820, H: 28})
 			return t
 		},
 	}
@@ -492,7 +493,7 @@ func shotToolbar() Shot {
 // behind the glyph — while every other command stays flat and transparent.
 func shotToolbarActive() Shot {
 	return Shot{
-		Name: "editor-toolbar-active", W: 860, H: 560,
+		Name: "editor-toolbar-active", W: 900, H: 560,
 		Desc:   "The redesigned editor toolbar with a live selected toggle — the caret sits in a bold run so Bold shows the filled Primary-container pill; the rest stay flat/transparent.",
 		Expect: "Flat, boxless icon buttons on a raised bar. The Bold button is filled with a rounded neutral selected-surface pill with its glyph in OnSurface — the selected state. The block-type control is an inset outlined box on the lighter Surface tone (label reflects the caret's block, e.g. Normal text). Save/Undo/Redo read disabled.",
 		Make: func() core.Widget {
@@ -673,6 +674,26 @@ func (f fakeLinkSource) CheckLink(target string) string {
 		}
 	}
 	return "No page at " + target
+}
+
+// shotComparison shows two versions of a document as one.
+func shotComparison() Shot {
+	const w, h = 640, 740
+	was := "---\ntitle: Harbour\nversion: 1\n---\n# Harbour\n\nKeep the lamp lit until morning.\n\nThe old pier is closed.\n\n- ropes\n- two buoys\n\n" +
+		"| Boat | Berth |\n| --- | --- |\n| Heron | 12 |\n| Gull | 14 |\n| Tern | 15 |\n"
+	now := "---\ntitle: Harbour\nversion: 2\n---\n# Harbour\n\nKeep the lamp **clean** and lit until morning.\n\nEvery boat needs an anchor.\n\n- ropes\n- two red buoys\n- a ladder\n\n" +
+		"| Boat | Berth |\n| --- | --- |\n| Heron | 13 |\n| Gull | 14 |\n\n---\n"
+	return Shot{
+		Name: "editor-comparison", W: w, H: h,
+		Desc:   "ShowComparison of two versions of a document with metadata, text, a list, a table and a rule.",
+		Expect: "One read-only document: what only the new version has underlined on a green wash, what only the old one has struck through on a red wash ahead of it. The metadata's changed line is a code block with - and + lines, only the changed cell and the removed row of the table are marked, and the new rule stands on green beside a bar with a plus.",
+		Make: func() core.Widget {
+			e := editors.NewEditor("e", editors.MarkdownFlavor{FrontMatter: true})
+			e.SetVariant(theme.EditorPage)
+			e.ShowComparison(was, now, editors.ComparisonOptions{})
+			return scene(e)
+		},
+	}
 }
 
 // shotLinkDialog shows the link dialog on a caret inside a link, with the

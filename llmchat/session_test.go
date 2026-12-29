@@ -388,3 +388,127 @@ func TestEncoderUsedForEarlierImages(t *testing.T) {
 		t.Fatalf("body %s", last)
 	}
 }
+
+// The last round may call no tool, so that the message ends in an answer; what a server
+// that does not know tool_choice asks for all the same is not run.
+func TestTheLastRoundAnswers(t *testing.T) {
+	call := `{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"c","function":{"name":"echo","arguments":"{}"}}]}}]}`
+	for name, obeys := range map[string]bool{"a server that obeys": true, "one that does not": false} {
+		var choices []any
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			var b map[string]any
+			_ = json.NewDecoder(r.Body).Decode(&b)
+			choices = append(choices, b["tool_choice"])
+			if b["tool_choice"] == "none" && obeys {
+				sse(w, `{"choices":[{"delta":{"content":"what I found"}}]}`)
+				return
+			}
+			sse(w, call)
+		}))
+		src := &countingSource{}
+		s := NewSession(NewClient(srv.URL))
+		s.SetDefaultModel("m")
+		s.SetTools(src)
+		s.SetMaxSteps(3)
+		var rows []inputs.ChatMessage
+		if err := s.Respond(context.Background(), inputs.ChatRequest{Text: "go"}, collectRows(nil, &rows)); err != nil {
+			t.Fatal(err)
+		}
+		srv.Close()
+		if src.calls != 2 || fmt.Sprint(choices) != "[<nil> <nil> none]" {
+			t.Errorf("%s: %d calls, tool choices %v", name, src.calls, choices)
+		}
+		want := "what I found"
+		if !obeys {
+			want = "Step limit reached."
+		}
+		if got := rows[len(rows)-1].Text; got != want {
+			t.Errorf("%s: it ends with %q", name, got)
+		}
+		for _, m := range s.Messages() { // every call has its answer
+			if m.Role == "tool" && m.Content == "" {
+				t.Errorf("%s: a call without an answer", name)
+			}
+		}
+	}
+}
+
+type countingSource struct{ calls int }
+
+func (c *countingSource) Tools(context.Context) ([]Tool, error) { return []Tool{{Name: "echo"}}, nil }
+func (c *countingSource) Call(context.Context, string, json.RawMessage) (ToolResult, error) {
+	c.calls++
+	return ToolResult{Text: "äöüäöüäöü"}, nil
+}
+
+func TestToolLimits(t *testing.T) {
+	round := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if round++; round > 1 {
+			sse(w, `{"choices":[{"delta":{"content":"ok"}}]}`)
+			return
+		}
+		sse(w, `{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"a","function":{"name":"echo","arguments":"{}"}},{"index":1,"id":"b","function":{"name":"echo","arguments":"{}"}}]}}]}`)
+	}))
+	defer srv.Close()
+	src := &countingSource{}
+	s := NewSession(NewClient(srv.URL))
+	s.SetDefaultModel("m")
+	s.SetTools(src)
+	s.SetMaxToolCalls(1)
+	s.SetMaxToolResult(4)
+	var rows []inputs.ChatMessage
+	if err := s.Respond(context.Background(), inputs.ChatRequest{Text: "go"}, collectRows(nil, &rows)); err != nil {
+		t.Fatal(err)
+	}
+	m := s.Messages()
+	if src.calls != 1 || len(m) != 5 {
+		t.Fatalf("%d calls, messages %+v", src.calls, m)
+	}
+	if !strings.HasPrefix(m[2].Content, "äöüä\n") || !strings.Contains(m[2].Content, "5 more characters") {
+		t.Errorf("the model got %q", m[2].Content)
+	}
+	if !strings.Contains(m[3].Content, "Not run") || m[3].ToolCallID != "b" {
+		t.Errorf("the second call: %+v", m[3])
+	}
+	if !strings.HasSuffix(rows[0].Detail, "äöüäöüäöü") || rows[1].Meta["status"] != "error" {
+		t.Errorf("rows %+v", rows)
+	}
+}
+
+// An error after the answer began comes in the stream.
+func TestAnErrorInTheStream(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		sse(w, `{"choices":[{"delta":{"content":"half"}}]}`, `{"error":{"message":"overloaded"}}`)
+	}))
+	defer srv.Close()
+	s := NewSession(NewClient(srv.URL))
+	s.SetDefaultModel("m")
+	err := s.Respond(context.Background(), inputs.ChatRequest{Text: "go"}, nil)
+	if err == nil || !strings.Contains(err.Error(), "overloaded") {
+		t.Errorf("error %v", err)
+	}
+}
+
+// A Chat updates the rows it knows by ID: those of the next message must be others.
+func TestTheRowsOfEachMessageAreItsOwn(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		sse(w, `{"choices":[{"delta":{"content":"yes"}}]}`)
+	}))
+	defer srv.Close()
+	s := NewSession(NewClient(srv.URL + "/v1"))
+	s.SetDefaultModel("m1")
+	seen := map[string]bool{}
+	for range 2 {
+		var rows []inputs.ChatMessage
+		if err := s.Respond(t.Context(), inputs.ChatRequest{Text: "hi"}, collectRows(nil, &rows)); err != nil {
+			t.Fatal(err)
+		}
+		id := rows[len(rows)-1].ID
+		if seen[id] {
+			t.Errorf("row %s is there twice", id)
+		}
+		seen[id] = true
+	}
+}

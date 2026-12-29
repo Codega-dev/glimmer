@@ -23,10 +23,10 @@ type DesignerHooks struct {
 	InDesigner bool
 }
 
-// DesignerRowMenuEvent is what a row-menu signal publishes: the
+// RowMenuEvent is what a row-menu signal publishes: the
 // row index and the cursor position so the host can anchor a context
 // menu there.
-type DesignerRowMenuEvent struct {
+type RowMenuEvent struct {
 	Index int
 	Pos   render.Point
 }

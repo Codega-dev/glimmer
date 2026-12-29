@@ -92,7 +92,8 @@ func (tv *TabView) Draw(s canvas.Surface) {
 		// it because close icons are noisy. A pointer that cannot hover (a
 		// finger) gets the × on every closable tab instead (shouldPaintCloseAt).
 		// A resting badged tab lets the dirty-dot take the slot instead
-		// (badgeShouldPaintAt).
+		// (badgeShouldPaintAt). Like the labels they stay within the strip:
+		// the × of a tab cut off at its end must not land on the "+".
 		for i, cb := range tv.closeButtons {
 			if cb == nil {
 				continue
@@ -100,12 +101,12 @@ func (tv *TabView) Draw(s canvas.Surface) {
 			if !tv.shouldPaintCloseAt(i) {
 				continue
 			}
-			cb.Draw(s)
+			cb.Draw(stripTarget)
 		}
 
 		// Material 3 active-tab indicator (3dp, IndicatorColor over Primary).
 		//   - Secondary (default): a flat bar spanning the full tab slot
-		//     (label button + close button).
+		//     (label button + close button or badge).
 		//   - Primary: a shorter bar the width of the label, centred under the
 		//     tab, with rounded top corners.
 		indCol := tv.IndicatorColor.Or(tok.Primary)
@@ -116,7 +117,7 @@ func (tv *TabView) Draw(s canvas.Surface) {
 				// partly scrolled out shows only the matching part of
 				// its indicator, and one fully scrolled out shows none.
 				// The Secondary bar spans the whole tab slot (label
-				// button + close button), so its span is intersected
+				// button + close button or badge), so its span is intersected
 				// with the visible strip in full; the Primary bar is
 				// inset and centred within the label button.
 				var ind render.Rect
@@ -129,7 +130,7 @@ func (tv *TabView) Draw(s canvas.Surface) {
 					}
 					ind = render.Rect{X: b.X + (b.W-indW)/2, Y: b.Bottom() - bar, W: indW, H: bar}
 				} else {
-					ind = render.Rect{X: b.X, Y: b.Bottom() - bar, W: b.W + tv.closeWidthAt(activeIdx), H: bar}
+					ind = render.Rect{X: b.X, Y: b.Bottom() - bar, W: b.W + tv.closeWidthAt(activeIdx) + tv.badgeWidthAt(activeIdx), H: bar}
 				}
 				clip := image.Rect(ind.X, ind.Y, ind.X+ind.W, ind.Y+ind.H).Intersect(visibleStrip)
 				if !clip.Empty() {
@@ -185,7 +186,7 @@ func (tv *TabView) Draw(s canvas.Surface) {
 				y = bb.Y + (bb.H-sz.H)/2
 			}
 			badge.Layout(render.Rect{X: x, Y: y, W: sz.W, H: sz.H})
-			badge.Draw(s)
+			badge.Draw(stripTarget)
 		}
 	}
 

@@ -112,7 +112,7 @@ func (c *ComboBox) configureList() {
 		// Editable multi: a click ADDS the row's value (dropdown stays open);
 		// picked values are hidden from the filtered list and shown as chips.
 		l.Selection = SelectionSingle // highlight only, no checkboxes
-		l.checkboxClickToggles = false
+		l.ClickTogglesRow = false
 		l.activateOnClick = true
 		l.SubscribeActivated(func(ev RowActivated) {
 			n := ev.Node
@@ -128,7 +128,7 @@ func (c *ComboBox) configureList() {
 		// ComboSelect multi: checkbox dropdown.
 		l.Selection = SelectionMulti
 		l.SelectionStyle = SelectionCheckbox
-		l.checkboxClickToggles = true // plain click toggles a row, stays open
+		l.ClickTogglesRow = true // plain click toggles a row, stays open
 		l.activateOnClick = false
 		l.SubscribeActivated(func(ev RowActivated) { // Enter / double-click toggles
 			n := ev.Node
@@ -140,7 +140,7 @@ func (c *ComboBox) configureList() {
 		})
 	default:
 		l.Selection = SelectionSingle
-		l.checkboxClickToggles = false
+		l.ClickTogglesRow = false
 		l.activateOnClick = true // single-click a row commits
 		l.SubscribeActivated(func(ev RowActivated) {
 			n := ev.Node

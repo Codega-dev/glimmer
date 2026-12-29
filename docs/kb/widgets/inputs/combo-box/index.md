@@ -16,6 +16,17 @@ Bare — forwarded to the trigger.
 
 **Use when:** choosing from a known set of options, optionally searchable.
 
+**When typed text counts.** `Value()` and `Changed` follow commits, not keys. In
+`ComboFreeSolo` typed text commits when the user is done with it: Enter with no
+row highlighted, a click outside the open list, Tab, or leaving the field.
+`ComboAutocomplete` takes a listed option only: dismissing its open list (a
+click outside, Tab) adopts an exact match and otherwise puts the committed value
+back. Escape on an open list abandons the typing in both; in `ComboFreeSolo` it
+does so without a list too, and goes on to close the dialog. A host that must
+follow every key, such as a dialog whose button waits for text, reads
+`Trigger().Text()` and subscribes to `Trigger().SubscribeChanged`; one that
+commits from a button calls `CommitPendingText` first.
+
 **Validation.** ComboBox implements the shared `Validator` — a required field
 rejects an empty selection — on the `ValidateAll` / `ValidateOn` /
 `ValidationMessage` rules in

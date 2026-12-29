@@ -296,6 +296,9 @@ type RenderCtx struct {
 	// paper is the printed document's shared state, set with Print.
 	paper *printSource
 
+	// align is where a line of a paragraph sits in MaxW, set by Drawing.
+	align TextAlign
+
 	// inCompletedTask is set transiently by ListNode.Paint while painting the
 	// blocks of a checked GFM task item (task=="checked"), so the item's child
 	// ParagraphNode knows to apply the struck+dimmed treatment. It never
@@ -846,6 +849,14 @@ func (n *ParagraphNode) paragraphHeaderScale() float64 {
 // text: a printed table cell. It is never part of a parsed document.
 const textScaleAttr = "textScale"
 
+// lineSpacingAttr and inkAttr are the line spacing and the colour of a paragraph
+// a Drawing sets apart from the text: a caption, a quote. Like textScaleAttr
+// they are never part of a parsed document.
+const (
+	lineSpacingAttr = "lineSpacing"
+	inkAttr         = "ink"
+)
+
 // textScale is the paragraph's own size factor, 1 unless textScaleAttr is set.
 func (n *ParagraphNode) textScale() float64 {
 	if n.isCellText() {
@@ -915,6 +926,9 @@ func (n *ParagraphNode) editorStyleColor() (color.RGBA, bool) {
 	if n.isCellText() {
 		return color.RGBA{}, false // the table's
 	}
+	if c, ok := n.Attr(inkAttr).(color.RGBA); ok {
+		return c, true
+	}
 	v := theme.EditorTextStyleParagraph
 	if hv, ok := n.headingVariant(); ok {
 		v = hv
@@ -936,6 +950,9 @@ func (n *ParagraphNode) lineSpacingFactor() float64 {
 		v = hv
 	}
 	if ls := theme.Active().Tokens.EditorTextStyles[v].LineSpacing; ls > 0 {
+		if own, ok := n.Attr(lineSpacingAttr).(float64); ok {
+			ls = own
+		}
 		return ls
 	}
 	return 1.0
@@ -1090,7 +1107,7 @@ func (n *ParagraphNode) Paint(layer canvas.Surface, origin render.Point, ctx *Re
 		if lineStart >= 0 && lineStart < len(offsets) {
 			ls = offsets[lineStart]
 		}
-		x := origin.X + o - ls
+		x := origin.X + o - ls + ctx.lineShift(lines[i])
 		if i == 0 {
 			x += bulletW
 		}
@@ -1164,6 +1181,9 @@ func (n *ParagraphNode) Paint(layer canvas.Surface, origin render.Point, ctx *Re
 				}
 				if eb, ok := sp.node.(*EmbedNode); ok {
 					eb.Paint(layer, render.Point{X: x, Y: embedY}, ctx)
+					if kind := changeKind(eb); kind != "" {
+						paintChangedEmbed(layer, render.Rect{X: x, Y: embedY, W: sp.embedW, H: sp.embedH}, kind)
+					}
 					if ctx != nil && ctx.OnPaintLinkRun != nil {
 						if url, _ := eb.Attr("linkURL").(string); url != "" {
 							ctx.OnPaintLinkRun(linkAddress(url), render.Rect{X: x, Y: embedY, W: sp.embedW, H: sp.embedH})
@@ -1253,15 +1273,13 @@ func (n *ParagraphNode) Paint(layer canvas.Surface, origin render.Point, ctx *Re
 			// is underlined, a deletion struck through, each on a wash of its
 			// colour. A struck and an underlined link stay apart too, since only
 			// the suggestion has the wash.
-			if kind := suggestKind(sp.node); kind != "" {
-				tok := theme.Active().Tokens
-				wash, mark := tok.Success, &baseAttr.Underline
+			if kind := changeKind(sp.node); kind != "" {
+				mark := &baseAttr.Underline
 				if kind == suggestDel {
-					wash, mark = tok.Error, &baseAttr.Strikethrough
+					mark = &baseAttr.Strikethrough
 				}
 				*mark = true
-				fillRect(layer, float64(x), float64(textY), float64(runeX(i, sliceEnd, line.RuneStart)-x), float64(unspacedH),
-					render.WithOpacity(wash, render.SelectionWashOpacity))
+				paintChangeWash(layer, render.Rect{X: x, Y: textY, W: runeX(i, sliceEnd, line.RuneStart) - x, H: unspacedH}, kind)
 			}
 			// Record the link's painted rect so the editor can hit-test a
 			// click / hover on it. endX is the slice's right edge in the same

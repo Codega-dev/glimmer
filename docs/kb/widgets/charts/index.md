@@ -3,7 +3,10 @@
 The `charts` package is glimmer's plotting platform: **one `Chart` widget**
 whose configuration covers time series, scatter plots with regression, error
 bands, histograms, stacked areas and bars. A chart *type* is a variant, not a
-widget — which is why adding a statistic never adds a widget.
+widget — which is why adding a statistic never adds a widget. The one plot
+beside it is **[Scatter3D](scatter3d/index.md)**, points in three dimensions,
+which shares the data contract and the colours and nothing else: it has a camera
+where a chart has axes.
 
 [Widget reference](index.md) · [../index.md](../index.md)
 

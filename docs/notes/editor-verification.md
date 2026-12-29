@@ -175,7 +175,7 @@ the rendered image. Pay particular attention to:
 
 **Config:** The current editor toolbar — markdown flavor commands as rendered today (analysis baseline)
 
-**Expect:** A row of buttons covering Save / Undo / Redo / Bold / Italic / Underline / Code / Strike / Normal text / Bullet list / Numbered list / Checkbox / Quote / Code block / Horizontal rule / Image / Link / Table, on one bar, a vertical divider between groups.
+**Expect:** A row of buttons covering Save / Undo / Redo / Bold / Italic / Underline / Code / Strike / Normal text / Bullet list / Numbered list / Checkbox / Quote / Code block / Horizontal rule / Image / Link / Table / Emoji and icons, on one bar, a vertical divider between groups.
 
 ## editor-toolbar-active
 
@@ -192,6 +192,14 @@ the rendered image. Pay particular attention to:
 **Config:** Pending suggested edits in the text, with the Editing / Suggesting button in the toolbar
 
 **Expect:** The toolbar starts with a menu button that says Suggesting. In the text "upright and " is struck through on a red wash, "in the dark " is underlined on a green wash, a bold word "cold" stands as a struck copy and an underlined bold one, and a new paragraph under the last item is underlined whole. In a grey copy of the picture the struck and the underlined runs still differ.
+
+## editor-comparison
+
+![editor-comparison](../shots/editor-comparison.png)
+
+**Config:** ShowComparison of two versions of a document with metadata, text, a list, a table and a rule.
+
+**Expect:** One read-only document: what only the new version has underlined on a green wash, what only the old one has struck through on a red wash ahead of it. The metadata's changed line is a code block with - and + lines, only the changed cell and the removed row of the table are marked, and the new rule stands on green beside a bar with a plus.
 
 ## editor-multiline-selection
 
@@ -328,4 +336,36 @@ the rendered image. Pay particular attention to:
 **Config:** The open list: whole-file, page-setting and text problems, errors first, each with where it is
 
 **Expect:** Below the pill a menu of five rows with an error or warning icon each: "Front matter is not valid YAML." over "Whole file"; "Title is required." over "Page settings · Title"; two text errors, "Link to /guides/setup is broken." over "links" and "Heading levels skip from 2 to 4." over "headings"; and last a warning, "Position should be a number.", over "Page settings · Position". The pill above reads "4 errors, 1 warning".
+
+## symbol-picker-emoji
+
+![symbol-picker-emoji](../shots/symbol-picker-emoji.png)
+
+**Config:** The emoji and icon picker as it opens: the first emoji group
+
+**Expect:** Under a small face button a panel: a field labelled "Search emoji", a strip of nine tabs each headed by an emoji, and a tab "Icons" after them, with the first one underlined, and four rows of emoji over their small grey names, long ones cut with an ellipsis. No row of colours.
+
+## symbol-picker-icons
+
+![symbol-picker-icons](../shots/symbol-picker-icons.png)
+
+**Config:** The icon tab with a colour chosen: every preview is drawn in it
+
+**Expect:** The field is labelled "Search icons", the "Icons" tab is underlined, four rows of icons are drawn in the theme's info blue over their names, and below them are two rows of colour swatches, the third one outlined as the chosen one.
+
+## symbol-picker-search
+
+![symbol-picker-search](../shots/symbol-picker-search.png)
+
+**Config:** A search on an emoji tab: matches of every group, the first highlighted
+
+**Expect:** The field holds "red"; the grid shows emoji of several groups whose names hold it, the red heart first and highlighted in grey, a red apple among them.
+
+## symbol-picker-phone
+
+![symbol-picker-phone](../shots/symbol-picker-phone.png)
+
+**Config:** The icon tab on a narrow screen: the panel is as wide as the screen, with fewer columns
+
+**Expect:** The panel is as wide as the canvas allows; the strip is panned to its end, with the "Icons" tab underlined; the grid has four columns and nothing is cut at the right edge; the colours wrap to two rows.
 

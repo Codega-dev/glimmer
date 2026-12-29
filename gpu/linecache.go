@@ -27,13 +27,14 @@ const maxCachedLineBytes = 4096
 // lineKey names one laid-out line: the face it is laid out in (its size and
 // glyphs are part of the face's identity), the weight and italic that pick
 // the fallback cut, the oblique flag that shears the fallback runs, and the
-// line itself.
+// line itself. emoji is the canvas.EmojiGeneration it was laid out in.
 type lineKey struct {
 	face    *text.GoTextFace
 	weight  int
 	italic  bool
 	oblique bool
 	text    string
+	emoji   uint64
 }
 
 // mixedLineEntry is one cached line and the tick it was last used. The entry

@@ -15,7 +15,8 @@ import (
 // fallback is Inter, cut to Greek and common technical signs; it steps in only
 // where the chosen face has no glyph. The CPU, PDF and GPU text paths all split
 // a line with SplitFallback and place the glyphs by the same rules, so they
-// measure and draw alike.
+// measure and draw alike. The split also sets emoji apart, which are pictures
+// (see emoji.go).
 
 // The weights the fallback ships in. Medium stands in for every lighter weight.
 const (
@@ -82,13 +83,15 @@ const (
 	fallbackLead  = 0xCC
 )
 
-// TextRun is a stretch of a line that one font draws.
+// TextRun is a stretch of a line that one font draws, or one emoji.
 type TextRun struct {
 	Text string
 	// Start is the byte offset of Text in the line.
 	Start int
 	// Fallback is true when the fallback font draws the run.
 	Fallback bool
+	// Emoji is true when the run is one emoji, drawn as its EmojiImage.
+	Emoji bool
 }
 
 // SplitFallback splits s into runs drawn by the chosen font f and by the
@@ -101,10 +104,19 @@ type TextRun struct {
 // never set in two typefaces. Anything neither font has stays with f, which
 // draws its missing-glyph box. Spaces stay with f too.
 //
+// An emoji is a run of its own when an EmojiSource is installed and has it: a
+// character shown as an emoji unless told otherwise, one followed by U+FE0F, a
+// flag, a keycap, and the sequences built from them. A sign that a font draws
+// (✓ ™ →) stays text unless U+FE0F follows it.
+//
 // **Ensures:** the runs join up to s, and no two neighbours share a font.
 // Bytes that are not UTF-8 count as U+FFFD, in Text and in Start.
 func SplitFallback(f *font.Font, s string) []TextRun {
-	if f == nil || !needsFallback(f, s) {
+	if f == nil {
+		return nil
+	}
+	emoji := activeEmojis()
+	if !needsSplit(f, s, emoji != nil) {
 		return nil
 	}
 	if !utf8.ValidString(s) {
@@ -112,13 +124,20 @@ func SplitFallback(f *font.Font, s string) []TextRun {
 	}
 	var runs []TextRun
 	add := func(from, to int, fallback bool) {
-		if n := len(runs); n > 0 && runs[n-1].Fallback == fallback {
+		if n := len(runs); n > 0 && !runs[n-1].Emoji && runs[n-1].Fallback == fallback {
 			runs[n-1].Text = s[runs[n-1].Start:to]
 			return
 		}
 		runs = append(runs, TextRun{Text: s[from:to], Start: from, Fallback: fallback})
 	}
 	for at := 0; at < len(s); {
+		if emoji != nil {
+			if end := emojiEnd(s, at); end > at && emoji.drawsCluster(f, s[at:end]) {
+				runs = append(runs, TextRun{Text: s[at:end], Start: at, Emoji: true})
+				at = end
+				continue
+			}
+		}
 		word := greekWordEnd(s, at)
 		if word > at && clusterFallback(f, s[at:word]) {
 			add(at, word, true)
@@ -132,20 +151,21 @@ func SplitFallback(f *font.Font, s string) []TextRun {
 			at = end
 		}
 	}
-	if len(runs) == 1 && !runs[0].Fallback {
+	if len(runs) == 1 && !runs[0].Fallback && !runs[0].Emoji {
 		return nil
 	}
 	return runs
 }
 
-// needsFallback reports whether s has a character f lacks and the fallback has.
-func needsFallback(f *font.Font, s string) bool {
+// needsSplit reports whether s has a character f lacks and the fallback has or,
+// with emoji on, one that can make an emoji.
+func needsSplit(f *font.Font, s string, emoji bool) bool {
 	for i := 0; i < len(s); i++ {
 		if s[i] < fallbackLead {
 			continue
 		}
 		for _, r := range s[i:] {
-			if lacks(f, r) && !lacks(fallbackFont(), r) {
+			if emoji && marksEmoji(r) || lacks(f, r) && !lacks(fallbackFont(), r) {
 				return true
 			}
 		}

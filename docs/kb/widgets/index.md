@@ -19,13 +19,14 @@ under the six categories below. Widgets a package only constructs for itself
 If nothing in the catalog fits, building your own first-class widget is a
 supported path — see [Custom widgets](custom-widgets/index.md).
 
-## `charts` (1)
+## `charts` (2)
 
 The plotting platform: one `Chart` widget over frames, marks and statistics.
 Chart types (`TimeSeries`, `Scatter`, `ScatterRegression`, `ErrorBand`,
 `Histogram`, `Bar`, `StackedArea`, `Sparkline`, …) are variants.
 
 - [Chart](charts/chart/index.md)
+- [Scatter3D](charts/scatter3d/index.md)
 
 ## `containers` (9)
 
@@ -135,6 +136,7 @@ Interactive form controls, data rows, and document/file surfaces.
 - [SelectableList](inputs/selectable-list/index.md)
 - [Slider](inputs/slider/index.md)
 - [SpaceField](inputs/space-field/index.md) (the spacing-property editor: a rung combo plus a custom px field)
+- [SymbolPicker](inputs/symbol-picker/index.md) (implemented in `editors`; emoji and icons, opened by `Editor.OpenSymbolPicker`)
 - [TextInput](inputs/text-input/index.md)
 - [Toolbar](inputs/toolbar/index.md)
 - [Tree](inputs/tree/index.md) (variants select the `Table` / `List` shapes)

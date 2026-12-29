@@ -166,6 +166,28 @@ suggestion filled goes with it.
 `SuggestingNote` says in one sentence what cannot be suggested, for a host to show
 while the mode is on.
 
+## Suggesting another version of a text
+
+A host that has worked out a better version of some text (a spelling service, a model,
+a search and replace) shows it as suggestions:
+
+```go
+from, to := ed.Track(sel.Start(ed.Doc)), ed.Track(sel.End(ed.Doc)) // keep the place
+src := ed.SourceIn(sel)
+// ... later, on the UI goroutine, with at the range from and to are at now
+done := ed.SuggestReplacement(at, better)
+```
+
+`SourceIn` is the markdown of a range, and `SuggestReplacement` suggests what turns that
+into another version: each stretch of words that differs is a suggestion of its own, and
+a new paragraph or list item is one too. It works in Editing mode as well, is one step to
+undo, and leaves everything outside the range as it is. What a suggestion cannot hold is
+left out and counted in `Skipped`.
+
+`Track` keeps a position with the text around it while the document changes. When only
+the place of coming text has to show, `MarkInsertion` draws it, and its `Insert` types
+the text there.
+
 ## Changes by others while the document is open
 
 `SyncReview` brings an open editor in line with a whole review: marks the review

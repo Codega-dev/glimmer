@@ -76,9 +76,13 @@ func hiddenHTMLTag(name string) bool {
 	return !htmlElementNames[name] || htmlNonRenderingNames[name]
 }
 
-// firstHiddenTag returns the first tag in raw-HTML source that a renderer hides.
-// Comments are ignored. ok is false when every tag is a drawn element.
-func firstHiddenTag(data string) (tag string, ok bool) {
+// FirstHiddenTag returns the first tag in raw-HTML source that a renderer hides:
+// one whose name is no HTML element, or an element that draws nothing. Comments
+// are ignored. ok is false when every tag is a drawn element.
+//
+// It is the hidden-HTML rule of MarkdownFlavor.Validate, for a program that
+// checks files no editor has open.
+func FirstHiddenTag(data string) (tag string, ok bool) {
 	data = rawCommentRE.ReplaceAllString(data, "")
 	for _, loc := range rawTagRE.FindAllStringSubmatchIndex(data, -1) {
 		if hiddenHTMLTag(data[loc[4]:loc[5]]) {
@@ -157,7 +161,7 @@ func (f MarkdownFlavor) paragraphRules(p *ParagraphNode) []Diagnostic {
 // strike and link marks.
 func hiddenHTMLDiagnostic(eb *EmbedNode, r Range) (Diagnostic, bool) {
 	data, _ := eb.Attr(rawDataAttr).(string)
-	tag, ok := firstHiddenTag(data)
+	tag, ok := FirstHiddenTag(data)
 	if !ok {
 		return Diagnostic{}, false
 	}

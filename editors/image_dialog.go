@@ -1,7 +1,6 @@
 package editors
 
 import (
-	"path/filepath"
 	"strings"
 
 	"github.com/ricochet2200/glimmer/catalog"
@@ -222,7 +221,7 @@ func (d *ImageDialog) child(suffix string) core.Widget {
 	// AllChildren, not Children: the fields live in the dialog's body and its
 	// action band, which Children doesn't walk while the dialog is closed.
 	for _, root := range d.Dialog.AllChildren() {
-		if w := findWidget(root, d.ID()+suffix); w != nil {
+		if w := core.FindByID(root, d.ID()+suffix); w != nil {
 			return w
 		}
 	}
@@ -602,12 +601,23 @@ const replaceImageDialogID = "replace-image-dlg"
 // field of its own: the dialog owns the picker it opens for a repair.
 var replaceImagePicker = &core.Publisher[*files.OpenFileDialog]{}
 
-// openReplacePicker opens the same file picker as the Insert Image command and
-// replaces the missing image with the picked file: its bytes go through
-// OnInsertImage and the answered address replaces the image's.
+// openReplacePicker opens the same file picker as the Insert Image command, the
+// platform's file chooser or glimmer's own, and replaces the missing image with the
+// picked file: its bytes go through OnInsertImage and the answered address replaces
+// the image's.
 func (d *ImageDialog) openReplacePicker(missingURL string) {
 	e := d.editor
 	nodeID := d.nodeID
+	replace := func(data []byte, ext string) {
+		stored, err := e.storeImage(data, ext)
+		if err != nil || FindNode(e.Doc, nodeID) == nil {
+			return
+		}
+		d.applyNewAddress(stored)
+	}
+	if e.chooseImage(replace) {
+		return
+	}
 	dlg := files.NewOpenFileDialog(replaceImageDialogID)
 	dlg.Title = "Insert Image"
 	dlg.Filters = e.imageFileFilters()
@@ -616,25 +626,9 @@ func (d *ImageDialog) openReplacePicker(missingURL string) {
 		if len(entries) == 0 {
 			return
 		}
-		entry := entries[0]
-		ext := strings.TrimPrefix(filepath.Ext(entry.Path), ".")
-		if !e.takesImage(ext) || entry.Size > maxImageFileBytes {
-			return
+		if data, ext, ok := e.readPickedImage(entries[0]); ok {
+			replace(data, ext)
 		}
-		// Read the same way insertPickedImage reads a pick, so a replacement
-		// honours the same size limits.
-		data, err := files.DefaultReadFile(entry.Path)
-		if err != nil || len(data) > maxImageFileBytes {
-			return
-		}
-		stored, err := e.storeImage(data, ext)
-		if err != nil {
-			return
-		}
-		if FindNode(e.Doc, nodeID) == nil {
-			return
-		}
-		d.applyNewAddress(stored)
 	}
 	dlg.OnCancel = func() { dlg.Dispose() }
 	w, h := e.rootSize()

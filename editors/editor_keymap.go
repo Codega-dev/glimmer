@@ -153,6 +153,12 @@ var defaultEditorKeymap = Keymap{
 			return true
 		}
 		text, err := clipboard.GetClipboard()
+		if err == nil && e.pasteCopied(text) {
+			return true
+		}
+		if html, ok := clipboard.GetClipboardHTML(); ok && e.pasteHTML(html) {
+			return true
+		}
 		if err != nil || text == "" {
 			return true
 		}
@@ -379,10 +385,12 @@ func (e *Editor) blockBoundary(p Position, toEnd bool) Position {
 // markdown source rather than text as it shows.
 func (e *Editor) setClipboard(text string) {
 	lastCopied = ""
+	html := ""
 	if _, plain := plainFragment(extractFragment(e.Doc, e.Selection)); !plain && isMarkdownFamilyFlavor(e.Flavor) {
 		lastCopied = text
+		html = htmlFromMarkdown(text)
 	}
-	_ = clipboard.SetClipboard(text)
+	_ = clipboard.SetClipboardHTML(text, html)
 }
 
 // insertWithNewlines pastes text that may contain '\n', splitting blocks at

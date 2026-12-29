@@ -11,9 +11,9 @@ import (
 // runes of text that neither the bundled UI face (BundledFont(FamilySans,
 // false)) nor the fallback font beside it has a glyph for, skipping '\n', '\r'
 // and '\t'. Characters that draw nothing (a zero-width space, a variation
-// selector) and spaces of any width are never missing. The face is parsed once;
-// if parsing fails it returns nil and records the failure in missingUIFaceErr
-// for the test to observe.
+// selector), spaces of any width and emoji the EmojiSource has are never missing.
+// The face is parsed once; if parsing fails it returns nil and records the
+// failure in missingUIFaceErr for the test to observe.
 //
 // **invariant:** a rune is reported exactly when drawing text with UI
 // typography would paint the missing-glyph box: the runs are SplitFallback's,
@@ -30,6 +30,9 @@ func MissingUIGlyphs(text string) []rune {
 	var out []rune
 	seen := map[rune]bool{}
 	for _, run := range runs {
+		if run.Emoji {
+			continue
+		}
 		f := face.Font
 		if run.Fallback {
 			f = fallbackFont()

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/ricochet2200/glimmer/anchors"
 	"github.com/ricochet2200/glimmer/canvas"
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/print"
@@ -161,22 +162,13 @@ func spacer(n Node) bool {
 	return true
 }
 
-// headingSlugs maps each heading's NodeID to the slug findHeadingNode gives
-// it, so a printed "#" link and a clicked one reach the same heading.
+// headingSlugs maps each heading's NodeID to its anchor, so a printed "#" link
+// and a clicked one reach the same heading.
 func headingSlugs(doc Node) map[string]string {
-	slugs, counts := map[string]string{}, map[string]int{}
-	walkNodes(doc, func(n Node) bool {
-		if lvl, _ := n.Attr("headerLevel").(int); lvl > 0 {
-			base := slugifyHeading(blockSourceText(n))
-			slug := base
-			if c := counts[base]; c > 0 {
-				slug += "-" + strconv.Itoa(c)
-			}
-			counts[base]++
-			slugs[n.NodeID()] = slug
-		}
-		return !n.IsLeaf()
-	})
+	slugs := map[string]string{}
+	for _, h := range Headings(doc) {
+		slugs[h.Node.NodeID()] = h.Anchor
+	}
 	return slugs
 }
 
@@ -294,7 +286,7 @@ func (s *printSource) link(href string) (url, place string) {
 	case core.LinkExternal:
 		return href, ""
 	case core.LinkAnchor:
-		return "", s.opts.Name + "#" + slugifyHeading(anchorFragment(href))
+		return "", s.opts.Name + "#" + anchors.Slug(anchorFragment(href))
 	}
 	return "", ""
 }
