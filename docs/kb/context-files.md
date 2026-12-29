@@ -270,6 +270,6 @@ corpus regenerates in CI without a display or a GPU.
 - [Testing & conformance](testing-and-conformance.md) — the conformance checks
   that prove invariants; requirements' validating tests live in the same suites.
 - [Semi-flat elevation](elevation.md), [Drag-and-drop](drag-and-drop.md) —
-  tenet pages whose behaviour is enforced through their users' requirements.
+  tenet pages enforced through conformance rules and their users' requirements.
 - [Files & catalog](glimmer-files-and-catalog.md) — the catalog registry the
   context tooling walks.
