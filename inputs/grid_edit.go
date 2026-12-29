@@ -3,6 +3,7 @@ package inputs
 import (
 	"github.com/ricochet2200/glimmer/clipboard"
 	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/dispatch"
 	"github.com/ricochet2200/glimmer/render"
 )
 
@@ -220,10 +221,15 @@ func (tt *Tree) beginCursorEdit() {
 
 // BeginCellEdit starts editing the cell under the cursor without
 // forwarding a rune, as a double-click does. With the cursor unset or on
-// a cell that takes no grid edit it does nothing.
+// a cell that takes no grid edit it does nothing. In a Tree without GridEdit
+// the cell takes the focus, as it does from the double-click: nothing passes
+// what is typed on to it.
 func (tt *Tree) BeginCellEdit() {
 	if tt.accessRead() {
 		return
+	}
+	if cell, ok := tt.cursorCell().(labelGridCell); ok && cell.Editable && !tt.GridEdit {
+		dispatch.SetFocus(cell.Label) // first: a Tree that loses the focus ends an open edit
 	}
 	tt.beginCursorEdit()
 }
