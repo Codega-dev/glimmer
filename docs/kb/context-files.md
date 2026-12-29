@@ -130,10 +130,18 @@ never a silent edit to it.
 
 ### Not in place yet
 
-As of 2026-12-29: the ticket store has no kind for User Stories; the
-doc-comment gate proves that an invariant is written down, not that a
-conformance check covers it (see
-[Testing & conformance](testing-and-conformance.md#invariant-tests)).
+As of 2026-12-29:
+
+- The ticket store has no kind for User Stories.
+- The doc-comment gate proves that an invariant is written down, not that a
+  conformance check covers it (see
+  [Testing & conformance](testing-and-conformance.md#invariant-tests)).
+- Most `**invariant:**` lines were written before this definition and state
+  what a type does at run time. They stay as documentation; they are not
+  rewritten in bulk, and a new one should be something a check can cover.
+- A requirement reaches the components below its own only when it is marked
+  inherited, and no tool sets that mark yet.
+- The widget pages in this repository do not embed their requirements table.
 
 ## Requirements
 
@@ -245,25 +253,28 @@ rather than trusting a prose page that nothing checks.
 The context system is maintained by tools, not by hand-editing the server. Each
 owns one job:
 
-- **`contextgen`** — generates and updates per-widget context pages from the
-  category prose, appending the requirements table. Its `-check` mode is a CI
-  drift gate: it fails when a catalog widget has no context page. Default mode
-  writes only missing pages, so human edits survive; it does not rewrite
-  hand-edited pages unless forced.
+- **`contextgen`** — generates and updates per-widget context pages on the
+  wiki server, appending the requirements table. Its `-check` mode reports a
+  catalog widget with no context page; nothing runs it automatically, and the
+  gate that holds this for the pages in this repository is the
+  [documentation page gate](testing-and-conformance.md#documentation-page-gate).
+  Default mode writes only missing pages, so human edits survive; it does not
+  rewrite hand-edited pages unless forced.
 - **`scaffold`** — writes the equivalent page skeletons for host pages and
   plugins.
 - **`draft`** — seeds a component's requirements (and their validating-test
-  links) into the ticket store. Its `-check` mode is the requirements drift
-  gate: it fails when a component has no drafted requirements, so a new widget
-  can't merge without them.
+  links) into the ticket store. Its `-check` mode reports a component with no
+  drafted requirements; nothing runs it automatically, so a widget can merge
+  without them.
 - **`variant-shots`** — renders each widget's variant pages: the golden images,
   one shot per visual permutation, regenerated rather than hand-edited.
 - **`kbupload`** — pushes the local `docs/kb` tree (pages and image assets) to
   the wiki server: glimmer's knowledge base goes to the `/glimmer` folder in
   the wiki, which the tool works out from the module path in `go.mod`.
 
-The rendering tools run headless on a pure-Go CPU surface, so the whole context
-corpus regenerates in CI without a display or a GPU.
+`contextgen`, `scaffold` and `draft` are subcommands of mci's `mci-catalog`
+command. The rendering tools run headless on a pure-Go CPU surface, so the
+pictures regenerate without a display or a GPU.
 
 ## See also
 
