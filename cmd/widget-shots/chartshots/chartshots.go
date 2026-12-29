@@ -40,6 +40,16 @@ func chart(id, variant string) *charts.Chart {
 	return c
 }
 
+// scatter3D builds a Scatter3D over its preview cloud, with axes or as a cloud
+// at one scale.
+func scatter3D(id string, axes bool) *charts.Scatter3D {
+	s := charts.NewScatter3D(id)
+	s.ShowAxes, s.EqualScale = axes, !axes
+	s.ColorBy, s.LabelBy = "region", "name"
+	s.SetFrames(charts.PreviewCloudFrame())
+	return s
+}
+
 // arcChart builds a donut or pie over the preview fixture (five traffic
 // channels), captioned "Visits", with sector hot hot (-1 for none).
 func arcChart(id, variant string, hot int) *charts.Chart {
@@ -131,6 +141,46 @@ func All() []Shot {
 			},
 			Desc:   "A narrow donut: the ring would be too small beside the legend, so the legend goes below.",
 			Expect: "The ring fills the width at the top, the legend rows centred below it.",
+		},
+		{
+			Name: "scatter3d-axes", W: 460, H: 420,
+			Make: func() core.Widget { return scatter3D("scatter3d-axes", true) },
+			Desc: "Three groups of points in a ruled box.",
+			Expect: "Only the back walls are ruled; tick labels and the names x, y and z stand along the " +
+				"box's outline without touching the points; near points are larger and stronger than far ones.",
+		},
+		{
+			Name: "scatter3d-cloud", W: 460, H: 420,
+			Make: func() core.Widget {
+				s := scatter3D("scatter3d-cloud", false)
+				s.SetMarkers(charts.SphereMarker{X: 58, Y: 22, Z: 3, Radius: 9, Label: "Query"})
+				s.Select(s.RowsWithin(58, 22, 3, 9))
+				return s
+			},
+			Desc:   "Points alone at one scale, a sphere marker, and the points inside it selected.",
+			Expect: "No walls or axes; a translucent sphere captioned Query; the ringed points are the ones in it.",
+		},
+		{
+			Name: "scatter3d-readout", W: 460, H: 420,
+			Make: func() core.Widget {
+				s := scatter3D("scatter3d-readout", true)
+				s.SetHovered(20)
+				return s
+			},
+			Desc:   "One point hovered: it is ringed and read out.",
+			Expect: "A card with the point's name, its group and its x, y and z, clear of the point.",
+		},
+		{
+			Name: "scatter3d-ramp", W: 460, H: 420,
+			Make: func() core.Widget {
+				s := charts.NewScatter3D("scatter3d-ramp")
+				s.Title = "Weight by place"
+				s.ColorBy, s.SizeBy = "weight", "weight"
+				s.SetFrames(charts.PreviewCloudFrame())
+				return s
+			},
+			Desc:   "Colour and size by a numeric column.",
+			Expect: "One hue from faint to strong, keyed by a ramp between the lowest and highest value; larger points are stronger.",
 		},
 		{
 			Name: "chart-crosshair", W: 460, H: 420,

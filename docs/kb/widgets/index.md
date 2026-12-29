@@ -19,13 +19,14 @@ under the six categories below. Widgets a package only constructs for itself
 If nothing in the catalog fits, building your own first-class widget is a
 supported path — see [Custom widgets](custom-widgets/index.md).
 
-## `charts` (1)
+## `charts` (2)
 
 The plotting platform: one `Chart` widget over frames, marks and statistics.
 Chart types (`TimeSeries`, `Scatter`, `ScatterRegression`, `ErrorBand`,
 `Histogram`, `Bar`, `StackedArea`, `Sparkline`, …) are variants.
 
 - [Chart](charts/chart/index.md)
+- [Scatter3D](charts/scatter3d/index.md)
 
 ## `containers` (9)
 

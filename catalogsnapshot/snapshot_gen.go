@@ -79,6 +79,7 @@ var Entries = []Entry{
 	{Name: "RadioButton", Category: "inputs", Summary: "Single-select radio group.", SourceFile: "inputs/radiobutton.go"},
 	{Name: "RecordButton", Category: "inputs", Summary: "Press-and-hold voice-command affordance — pure UI + signals; the consumer does the audio capture.", SourceFile: "inputs/recordbutton.go"},
 	{Name: "RuleEditor", Category: "inputs", Summary: "Chip-sentence predicate editor with All/Any/None groups. One widget, four densities.", SourceFile: "inputs/ruleeditor.go"},
+	{Name: "Scatter3D", Category: "charts", Summary: "Points in three dimensions — turn, pan and zoom them, read one out, select a box of them.", SourceFile: "charts/scatter3d.go"},
 	{Name: "SelectableList", Category: "inputs", Summary: "Single/multi-select option list; the base Checkbox and RadioButton compose.", SourceFile: "inputs/selectablelist.go"},
 	{Name: "Separator", Category: "display", Summary: "Line divider with optional label.", SourceFile: "inputs/separator.go"},
 	{Name: "Skeleton", Category: "display", Summary: "Loading-state placeholder. MUI Skeleton.", SourceFile: "inputs/skeleton.go"},
