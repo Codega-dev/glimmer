@@ -104,6 +104,9 @@ func plainFragment(frag Node) (string, bool) {
 	if len(blocks) != 1 || blocks[0].Attr("headerLevel") != nil {
 		return "", false
 	}
+	if code, ok := blocks[0].(*CodeBlockNode); ok {
+		return code.CodeText(), true
+	}
 	var b strings.Builder
 	spelled := false
 	for _, leaf := range blocks[0].Children() {

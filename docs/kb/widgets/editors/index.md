@@ -208,6 +208,8 @@ the host) provides them:
   focuses that field, a whole-file one does nothing.
   A host's remote checker (links, images, anything the editor can't know)
   plugs in with `HostValidator`; see [Host validation](host-validation.md).
+- **Paste** — text copied from a web page or a word processor keeps its
+  structure in the markdown flavors; see [Paste and drop](editor/paste-and-drop.md).
 - **Removing links** — `RemoveLinks(match func(href string) bool) int` strips
   the link from every link whose destination `match` accepts, keeping the text
   and its marks, and returns how many it removed (inline, reference and auto

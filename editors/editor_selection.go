@@ -31,71 +31,88 @@ func (e *Editor) SelectedSerialized() string {
 }
 
 // extractFragment returns a fresh DocNode containing copies of just the
-// nodes inside r — start/end leaves are trimmed to the selection's rune
-// offsets, embed leaves are included whole, and block-level attrs
-// (headerLevel, listType, etc.) are carried onto the fragment block so
-// flavor.Serialize can re-emit them. The fragment is detached from the
-// source document; callers may mutate freely.
+// nodes inside r. Start and end leaves are trimmed to the selection's rune
+// offsets, embed leaves are included whole, and lists, quotes and headings keep
+// their structure, so that a selection of several blocks pastes as it was. What
+// lies in one paragraph is text: a word of a heading or of a list item takes
+// neither along, unless it is all of the heading. The fragment is detached from
+// the source document; callers may mutate freely.
 func extractFragment(root Node, r Range) Node {
 	out := NewDocNode()
 	if r.IsCollapsed() {
 		return out
 	}
-	start := r.Start(root)
-	end := r.End(root)
-	inSel := false
-	done := false
-	for _, block := range root.Children() {
+	start, end := r.Start(root), r.End(root)
+	inSel, done := false, false
+	var texts []Node // the paragraphs and code blocks of the copy
+	whole := true    // whether the last of them is a whole one
+	var pick func(n Node) Node
+	pick = func(n Node) Node {
 		if done {
-			break
+			return nil
 		}
-		var fragLeaves []Node
-		for _, leaf := range LeavesInOrder(block) {
-			id := leaf.NodeID()
+		if n.IsLeaf() {
+			id := n.NodeID()
+			lo, hi := 0, n.RuneCount()
 			if !inSel {
 				if id != start.NodeID {
-					continue
+					return nil
 				}
 				inSel = true
+				lo = min(max(start.Offset, 0), hi)
 			}
-			cl := leaf.Clone()
-			if _, isEmbed := leaf.(*EmbedNode); !isEmbed {
-				runes := []rune(cl.Text())
-				lo, hi := 0, len(runes)
-				if id == start.NodeID {
-					lo = start.Offset
-				}
-				if id == end.NodeID {
-					hi = end.Offset
-				}
-				if lo < 0 {
-					lo = 0
-				}
-				if hi > len(runes) {
-					hi = len(runes)
-				}
-				if lo > hi {
-					lo = hi
-				}
-				cl.SetText(string(runes[lo:hi]))
-			}
-			fragLeaves = append(fragLeaves, cl)
 			if id == end.NodeID {
 				done = true
-				break
+				hi = min(max(end.Offset, lo), hi)
+			}
+			cl := n.Clone()
+			if _, isEmbed := n.(*EmbedNode); !isEmbed {
+				runes := []rune(n.Text())
+				whole = whole && hi-lo == len(runes)
+				cl.SetText(string(runes[lo:hi]))
+			}
+			return cl
+		}
+		var kids []Node
+		first, text := -1, false
+		whole = true
+		for i, k := range n.Children() {
+			if c := pick(k); c != nil {
+				if first < 0 {
+					first = i
+				}
+				text = text || k.IsLeaf()
+				kids = append(kids, c)
 			}
 		}
-		if len(fragLeaves) > 0 {
-			fb := NewParagraphNode()
-			for k, v := range block.Attrs() {
-				fb.SetAttr(k, v)
-			}
-			for _, lf := range fragLeaves {
-				fb.AppendChild(lf)
-			}
-			out.AppendChild(fb)
+		if len(kids) == 0 {
+			return nil
+		}
+		// Clone copies the children too; the copy's are the ones picked.
+		cl := n.Clone()
+		cl.SetChildren(kids)
+		if l, ok := cl.(*ListNode); ok && l.Ordered() && first > 0 {
+			l.SetAttr("start", l.Start()+first)
+		}
+		if text {
+			whole = whole && len(kids) == len(n.Children())
+			texts = append(texts, cl)
+		}
+		return cl
+	}
+	var blocks []Node
+	for _, block := range root.Children() {
+		if c := pick(block); c != nil {
+			blocks = append(blocks, c)
 		}
 	}
+	if len(texts) == 1 {
+		blocks = texts
+		if p, ok := texts[0].(*ParagraphNode); ok && !whole {
+			delete(p.Attrs(), "headerLevel")
+		}
+	}
+	out.SetChildren(blocks)
 	return out
 }
 

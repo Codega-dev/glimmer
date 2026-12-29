@@ -23,6 +23,7 @@ func (c *pasteHBClipboard) Set(s string) error {
 func installPasteHBClipboard(t *testing.T, text string) *pasteHBClipboard {
 	t.Helper()
 	c := &pasteHBClipboard{text: text}
+	lastCopied = "" // the text is another program's
 	clipboard.SetClipboardAPI(c)
 	t.Cleanup(func() { clipboard.SetClipboardAPI(nil) })
 	return c

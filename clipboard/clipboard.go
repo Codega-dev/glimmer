@@ -56,6 +56,41 @@ func GetClipboardImage() (data []byte, ext string, ok bool) {
 	return nil, "", false
 }
 
+// HTMLReader is an optional capability of a ClipboardAPI adapter: the HTML form
+// that browsers, mail programs and word processors put beside the plain text.
+// Editors paste it with its headings, lists, tables and links.
+//
+// **invariant:** GetHTML returns ok == false when the clipboard has no HTML form.
+type HTMLReader interface {
+	GetHTML() (html string, ok bool)
+}
+
+// HTMLWriter is an optional capability of a ClipboardAPI adapter: putting text on
+// the clipboard together with its HTML form, for programs that paste formatted text.
+//
+// **invariant:** after SetHTML, Get returns text and GetHTML returns html.
+type HTMLWriter interface {
+	SetHTML(text, html string) error
+}
+
+// GetClipboardHTML returns the HTML form of what is on the clipboard, when the
+// installed adapter reads HTML and there is one.
+func GetClipboardHTML() (html string, ok bool) {
+	if r, isReader := clipboardImpl.(HTMLReader); isReader {
+		return r.GetHTML()
+	}
+	return "", false
+}
+
+// SetClipboardHTML writes text to the clipboard with its HTML form beside it, or
+// text alone when the installed adapter takes no HTML.
+func SetClipboardHTML(text, html string) error {
+	if w, isWriter := clipboardImpl.(HTMLWriter); isWriter && html != "" {
+		return w.SetHTML(text, html)
+	}
+	return clipboardImpl.Set(text)
+}
+
 // SetClipboardAPI installs a clipboard implementation. Pass nil to fall
 // back to the in-memory stub.
 func SetClipboardAPI(c ClipboardAPI) {
@@ -81,6 +116,7 @@ func SetClipboard(s string) error { return clipboardImpl.Set(s) }
 // a do-nothing default when no platform adapter is registered.
 type stubClipboard struct {
 	contents string
+	html     string
 	live     bool
 }
 
@@ -92,10 +128,18 @@ func (s *stubClipboard) Get() (string, error) {
 }
 
 func (s *stubClipboard) Set(text string) error {
-	s.contents = text
+	return s.SetHTML(text, "")
+}
+
+// SetHTML implements HTMLWriter.
+func (s *stubClipboard) SetHTML(text, html string) error {
+	s.contents, s.html = text, html
 	s.live = true
 	return nil
 }
+
+// GetHTML implements HTMLReader.
+func (s *stubClipboard) GetHTML() (string, bool) { return s.html, s.html != "" }
 
 // NewStubClipboard returns a fresh in-memory clipboard. Tests use it to
 // verify copy / paste paths without depending on the OS clipboard.
