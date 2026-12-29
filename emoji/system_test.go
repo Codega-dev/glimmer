@@ -44,7 +44,9 @@ func TestSystemFont(t *testing.T) {
 		if side := max(img.Bounds().Dx(), img.Bounds().Dy()); side < 64 || side > canvas.EmojiPictureSize {
 			t.Errorf("%s: a picture of %v", name, img.Bounds())
 		}
-		if inked, coloured := count(img); inked < 1000 || coloured == 0 {
+		// Noto has drawn families as grey silhouettes since Unicode 15.1.
+		wantsColour := name != "a family"
+		if inked, coloured := count(img); inked < 1000 || wantsColour && coloured == 0 {
 			t.Errorf("%s: %d pixels are inked and %d in colour", name, inked, coloured)
 		}
 	}
