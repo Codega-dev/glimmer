@@ -41,6 +41,13 @@ func treeNewFeatures(tree func(core.Widget) *Tree) []catalog.FieldSpec {
 			Set: func(w core.Widget, v any) { tree(w).AcceptedRowTypes = v.([]string) },
 		},
 		{
+			Name: "ClickTogglesRow", Label: "Click toggles the row",
+			Type: catalog.FieldBool, Default: false,
+			Doc: "A click on a row adds it to the selection or takes it out, as in a list of choices, and does not touch the other rows.",
+			Get: func(w core.Widget) any { return tree(w).ClickTogglesRow },
+			Set: func(w core.Widget, v any) { tree(w).ClickTogglesRow = v.(bool) },
+		},
+		{
 			Name: "GridEdit", Label: "Grid edit",
 			Type: catalog.FieldBool, Default: false,
 			Doc: "Spreadsheet-style cell editing: an arrow-key cell cursor, Tab/Enter navigation and type-to-edit.",

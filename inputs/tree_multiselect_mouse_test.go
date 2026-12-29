@@ -375,13 +375,13 @@ func TestMultiMouse_CheckboxShiftViaWidget(t *testing.T) {
 	}
 }
 
-// TestMultiMouse_CheckboxClickTogglesListShift: in a checkboxClickToggles
+// TestMultiMouse_CheckboxClickTogglesListShift: in a ClickTogglesRow
 // list a Shift body-click behaves as Shift+click on a checkbox.
 func TestMultiMouse_CheckboxClickTogglesListShift(t *testing.T) {
 	gridTheme(t)
 	tt, src, keys := selSourceTree(t, SelectionMulti)
 	_ = src
-	tt.checkboxClickToggles = true
+	tt.ClickTogglesRow = true
 	nodes := tt.VisibleNodes()
 	if len(nodes) != 4 {
 		t.Fatalf("fixture rows = %d, want 4", len(nodes))

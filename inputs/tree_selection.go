@@ -367,7 +367,7 @@ func sameSelection(a, b map[*TreeNode]bool) bool {
 }
 
 // checkboxClick applies a click on node through its row checkbox (or a
-// checkboxClickToggles list row), honouring Shift. A plain click toggles
+// ClickTogglesRow list row), honouring Shift. A plain click toggles
 // the row, keeping the others; anchor = row. A Shift+click gives every
 // selectable row in the anchor..row range the clicked checkbox's new state
 // (the state the click moves the row to), without touching rows outside
@@ -1148,7 +1148,7 @@ func (tt *Tree) handleMouseDown(ev *core.MouseEvent) {
 		!node.IsSeparator && !node.IsSubheader && !node.Disabled && !tt.isSourceSentinel(node) {
 		tt.pressHandleNode = node
 	}
-	if tt.checkboxClickToggles && node != nil && !node.IsSubheader && !node.Disabled {
+	if tt.ClickTogglesRow && node != nil && !node.IsSubheader && !node.Disabled {
 		// Checkbox-list / multi-select-dropdown mode: a plain click toggles
 		// this row's checkbox. Shift+click applies the Gmail range rule.
 		// Keyboard nav still uses selectNode (it moves the highlight), so
