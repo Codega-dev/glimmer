@@ -148,7 +148,7 @@ func (s *Session) Respond(ctx context.Context, req inputs.ChatRequest, sink func
 				}
 				return ctx.Err()
 			}
-			if isStatusErr(err) || isEncodeErr(err) {
+			if isStatusErr(err) || isEncodeErr(err) || isStreamErr(err) {
 				s.messages = s.messages[:userIdx]
 			}
 			return err
@@ -178,6 +178,45 @@ func (s *Session) Respond(ctx context.Context, req inputs.ChatRequest, sink func
 // isStatusErr reports whether err came from a non-2xx response.
 func isStatusErr(err error) bool {
 	return err != nil && strings.HasPrefix(err.Error(), "llmchat: server returned status")
+}
+
+// streamError marks an error object carried in a streamed data: payload.
+type streamError struct{ msg string }
+
+func (e streamError) Error() string { return e.msg }
+
+func isStreamErr(err error) bool {
+	var e streamError
+	return errors.As(err, &e)
+}
+
+// streamErrorMessage extracts the text of a top-level error payload: a
+// plain string, or an object's message, else its code.
+func streamErrorMessage(raw json.RawMessage) (string, bool) {
+	if len(raw) == 0 || string(raw) == "null" {
+		return "", false
+	}
+	var s string
+	if err := json.Unmarshal(raw, &s); err == nil {
+		if s == "" {
+			return "the server reported an error", true
+		}
+		return s, true
+	}
+	var obj struct {
+		Message string `json:"message"`
+		Code    string `json:"code"`
+	}
+	if err := json.Unmarshal(raw, &obj); err == nil {
+		if obj.Message != "" {
+			return obj.Message, true
+		}
+		if obj.Code != "" {
+			return obj.Code, true
+		}
+		return "the server reported an error", true
+	}
+	return "", false
 }
 
 type turnState struct {
@@ -394,6 +433,7 @@ func (s *Session) doRound(ctx context.Context, model, effort string, tools []Too
 			break
 		}
 		var chunk struct {
+			Error   json.RawMessage `json:"error"`
 			Choices []struct {
 				Delta struct {
 					Content          string `json:"content"`
@@ -412,6 +452,9 @@ func (s *Session) doRound(ctx context.Context, model, effort string, tools []Too
 		}
 		if err := json.Unmarshal([]byte(data), &chunk); err != nil {
 			continue
+		}
+		if msg, ok := streamErrorMessage(chunk.Error); ok {
+			return res, streamError{msg: msg}
 		}
 		for _, ch := range chunk.Choices {
 			d := ch.Delta

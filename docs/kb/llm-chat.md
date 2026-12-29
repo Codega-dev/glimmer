@@ -49,7 +49,12 @@ A `Session` is one conversation implementing `inputs.ChatService`:
   order, asking the approver first when `NeedsApproval` (a refusal yields
   `The person declined this tool call.`). At the step limit a system row
   reports it and `Respond` returns nil. Cancellation keeps a partial
-  assistant text; a non-2xx response removes the appended user message.
+  assistant text; a non-2xx response removes the appended user message. A
+  `data:` payload carrying a top-level `error` (an object with `message` /
+  `code`, or a plain string) ends the round with that error — its `message`,
+  else its `code`, else "the server reported an error" — text and thinking
+  already sunk stay in the rows, and the failed partial reply is not saved,
+  as with a non-2xx response.
 
 ## Tools
 
