@@ -75,6 +75,8 @@ func TestCanvasUniformPerWidget(t *testing.T) {
 // canvas family of its own: its "Is one of" chip popup needs an 800-wide
 // canvas to stay off the right edge (TestSubjectsStayOffTheCanvasEdge), and
 // folding it into Tree would raise every 660x420 tree-* shot.
+// "editorcomparison" is one document as long as all that a comparison can mark: a
+// canvas family of its own, or every editor-* shot would grow by a third for it.
 var sceneAliases = map[string]string{
 	"togglebutton":           "togglebutton (Segmented ButtonGroup)",
 	"daterange":              "DateRangePicker",
@@ -83,6 +85,7 @@ var sceneAliases = map[string]string{
 	"buttongroup":            "buttongroup (Split ButtonGroup)",
 	"conditionrowconditions": "Table",
 	"treefilterpopupchips":   "tree-filter-popup-chips (Tree)",
+	"editorcomparison":       "editor-comparison (Editor)",
 }
 
 // widgetOf matches a scene name to its catalog widget by rejoining name

@@ -193,6 +193,14 @@ the rendered image. Pay particular attention to:
 
 **Expect:** The toolbar starts with a menu button that says Suggesting. In the text "upright and " is struck through on a red wash, "in the dark " is underlined on a green wash, a bold word "cold" stands as a struck copy and an underlined bold one, and a new paragraph under the last item is underlined whole. In a grey copy of the picture the struck and the underlined runs still differ.
 
+## editor-comparison
+
+![editor-comparison](../shots/editor-comparison.png)
+
+**Config:** ShowComparison of two versions of a document with metadata, text, a list, a table and a rule.
+
+**Expect:** One read-only document: what only the new version has underlined on a green wash, what only the old one has struck through on a red wash ahead of it. The metadata's changed line is a code block with - and + lines, only the changed cell and the removed row of the table are marked, and the new rule stands on green beside a bar with a plus.
+
 ## editor-multiline-selection
 
 ![editor-multiline-selection](../shots/editor-multiline-selection.png)

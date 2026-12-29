@@ -100,6 +100,10 @@ type tableEmbedRenderer struct {
 	onResize func()
 	linkMenu *inputs.Menu
 
+	// changed is the lines of each cell of a row that shows a comparison, nil
+	// for a cell that did not change. Only a comparison sets it.
+	changed map[inputs.RowKey][][]Node
+
 	// parsed holds cellLines by source.
 	parsed map[string]parsedCell
 }
@@ -184,10 +188,13 @@ func (r *tableEmbedRenderer) appendRow() {
 // freshRowKey mints the next positional row key. Monotonic: deleted rows
 // never donate their key to a later append.
 func (r *tableEmbedRenderer) freshRowKey() inputs.RowKey {
-	k := inputs.RowKey(fmt.Sprintf("r%d", r.nextRow))
+	k := tableRowKey(r.nextRow)
 	r.nextRow++
 	return k
 }
+
+// tableRowKey is the key of the i-th row of a table as it is built.
+func tableRowKey(i int) inputs.RowKey { return inputs.RowKey(fmt.Sprintf("r%d", i)) }
 
 // appendColumn adds a blank trailing column (and the matching empty cell on
 // every row) and commits the change.
@@ -303,7 +310,7 @@ func (r *tableEmbedRenderer) rebuildFromAttrs(m map[string]any) {
 		if len(row) > 0 {
 			label = row[0].plain // col 0 always reads from Label
 		}
-		key := inputs.RowKey(fmt.Sprintf("r%d", i))
+		key := tableRowKey(i)
 		items = append(items, inputs.Row{
 			Key:   key,
 			Label: label,

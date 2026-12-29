@@ -782,8 +782,10 @@ func (e *Editor) SetFlavor(flavor Flavor) {
 // local in-memory variant; a MergeOpLog starts over with the new tree
 // (MergeOpLog.SetDoc) — Reload is still not the primitive
 // for peers catching up (that rides the transport's hello exchange).
-func (e *Editor) Reload(src string) {
-	doc := e.Flavor.Parse(src)
+func (e *Editor) Reload(src string) { e.load(e.Flavor.Parse(src)) }
+
+// load is Reload with the document parsed.
+func (e *Editor) load(doc Node) {
 	e.Doc = doc
 	if l, ok := e.OpLog.(*LocalOpLog); ok {
 		l.SetDoc(doc)

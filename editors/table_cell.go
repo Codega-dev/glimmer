@@ -109,7 +109,7 @@ func (c *tableCell) lines() []Node {
 	if src := c.r.cellSourceAt(c.key, c.col); src != c.src {
 		c.fill(src)
 	}
-	lines := c.r.cellLines(c.src)
+	lines := c.r.cellLinesAt(c.key, c.col, c.src)
 	if c.drawn != (lines != nil) {
 		c.drawn = lines != nil
 		c.SetSelectable(!c.drawn)
@@ -417,13 +417,12 @@ func (r *tableEmbedRenderer) cellLines(src string) []Node {
 	blank, marked := len(lines) == 0, false
 	var text []string
 	for _, l := range lines {
-		l.SetAttr(cellTextAttr, true)
 		var b strings.Builder
 		for _, leaf := range l.Children() {
 			switch leaf := leaf.(type) {
 			case *EmbedNode:
-				if img, ok := leaf.Renderer.(*imageEmbedRenderer); ok {
-					img.inCell, marked = true, true
+				if _, ok := leaf.Renderer.(*imageEmbedRenderer); ok {
+					marked = true
 				}
 				data, _ := leaf.Attr(rawDataAttr).(string)
 				b.WriteString(data)
@@ -434,7 +433,7 @@ func (r *tableEmbedRenderer) cellLines(src string) []Node {
 			}
 		}
 		text = append(text, b.String())
-		collapseSpaces(l)
+		dressCellLine(l)
 	}
 	if blank || !marked && strings.Join(text, "\n") == cellDisplayText(src) {
 		lines = nil
@@ -444,6 +443,29 @@ func (r *tableEmbedRenderer) cellLines(src string) []Node {
 	}
 	r.parsed[src] = parsedCell{lines: lines, blank: blank}
 	return lines
+}
+
+// dressCellLine makes a line of parseCell ready to draw in a cell.
+func dressCellLine(line Node) {
+	line.SetAttr(cellTextAttr, true)
+	for _, leaf := range line.Children() {
+		if eb, ok := leaf.(*EmbedNode); ok {
+			if img, ok := eb.Renderer.(*imageEmbedRenderer); ok {
+				img.inCell = true
+			}
+		}
+	}
+	collapseSpaces(line)
+}
+
+// cellLinesAt is cellLines of the cell at key and col, or what a comparison
+// shows there. Like cellLines it has none before the flavor is known, which
+// tells the size of text.
+func (r *tableEmbedRenderer) cellLinesAt(key inputs.RowKey, col int, src string) []Node {
+	if row := r.changed[key]; r.flavor != nil && col < len(row) && row[col] != nil {
+		return row[col]
+	}
+	return r.cellLines(src)
 }
 
 // linkOf is the address a leaf links to, "" for none.

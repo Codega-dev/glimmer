@@ -105,6 +105,7 @@ func All() []Shot {
 		shotToolbar(),
 		shotToolbarActive(),
 		shotSuggestions(),
+		shotComparison(),
 		shotMultilineSelection(),
 		shotBlockSpacing(),
 		shotViewOnlyVsEdit(),
@@ -673,6 +674,26 @@ func (f fakeLinkSource) CheckLink(target string) string {
 		}
 	}
 	return "No page at " + target
+}
+
+// shotComparison shows two versions of a document as one.
+func shotComparison() Shot {
+	const w, h = 640, 740
+	was := "---\ntitle: Harbour\nversion: 1\n---\n# Harbour\n\nKeep the lamp lit until morning.\n\nThe old pier is closed.\n\n- ropes\n- two buoys\n\n" +
+		"| Boat | Berth |\n| --- | --- |\n| Heron | 12 |\n| Gull | 14 |\n| Tern | 15 |\n"
+	now := "---\ntitle: Harbour\nversion: 2\n---\n# Harbour\n\nKeep the lamp **clean** and lit until morning.\n\nEvery boat needs an anchor.\n\n- ropes\n- two red buoys\n- a ladder\n\n" +
+		"| Boat | Berth |\n| --- | --- |\n| Heron | 13 |\n| Gull | 14 |\n\n---\n"
+	return Shot{
+		Name: "editor-comparison", W: w, H: h,
+		Desc:   "ShowComparison of two versions of a document with metadata, text, a list, a table and a rule.",
+		Expect: "One read-only document: what only the new version has underlined on a green wash, what only the old one has struck through on a red wash ahead of it. The metadata's changed line is a code block with - and + lines, only the changed cell and the removed row of the table are marked, and the new rule stands on green beside a bar with a plus.",
+		Make: func() core.Widget {
+			e := editors.NewEditor("e", editors.MarkdownFlavor{FrontMatter: true})
+			e.SetVariant(theme.EditorPage)
+			e.ShowComparison(was, now, editors.ComparisonOptions{})
+			return scene(e)
+		},
+	}
 }
 
 // shotLinkDialog shows the link dialog on a caret inside a link, with the

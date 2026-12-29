@@ -1164,6 +1164,9 @@ func (n *ParagraphNode) Paint(layer canvas.Surface, origin render.Point, ctx *Re
 				}
 				if eb, ok := sp.node.(*EmbedNode); ok {
 					eb.Paint(layer, render.Point{X: x, Y: embedY}, ctx)
+					if kind := changeKind(eb); kind != "" {
+						paintChangedEmbed(layer, render.Rect{X: x, Y: embedY, W: sp.embedW, H: sp.embedH}, kind)
+					}
 					if ctx != nil && ctx.OnPaintLinkRun != nil {
 						if url, _ := eb.Attr("linkURL").(string); url != "" {
 							ctx.OnPaintLinkRun(linkAddress(url), render.Rect{X: x, Y: embedY, W: sp.embedW, H: sp.embedH})
@@ -1253,15 +1256,13 @@ func (n *ParagraphNode) Paint(layer canvas.Surface, origin render.Point, ctx *Re
 			// is underlined, a deletion struck through, each on a wash of its
 			// colour. A struck and an underlined link stay apart too, since only
 			// the suggestion has the wash.
-			if kind := suggestKind(sp.node); kind != "" {
-				tok := theme.Active().Tokens
-				wash, mark := tok.Success, &baseAttr.Underline
+			if kind := changeKind(sp.node); kind != "" {
+				mark := &baseAttr.Underline
 				if kind == suggestDel {
-					wash, mark = tok.Error, &baseAttr.Strikethrough
+					mark = &baseAttr.Strikethrough
 				}
 				*mark = true
-				fillRect(layer, float64(x), float64(textY), float64(runeX(i, sliceEnd, line.RuneStart)-x), float64(unspacedH),
-					render.WithOpacity(wash, render.SelectionWashOpacity))
+				paintChangeWash(layer, render.Rect{X: x, Y: textY, W: runeX(i, sliceEnd, line.RuneStart) - x, H: unspacedH}, kind)
 			}
 			// Record the link's painted rect so the editor can hit-test a
 			// click / hover on it. endX is the slice's right edge in the same
