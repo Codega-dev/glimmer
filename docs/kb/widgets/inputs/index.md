@@ -128,7 +128,8 @@ false drops that tab *and the whole strip* rather than showing a dead control.
 ### SwatchPicker
 
 A grid of clickable colour swatches that publishes the picked colour. Wraps to as
-many rows as the width needs.
+many rows as the width needs. It is one tab stop: the arrow keys, Home and End
+move the pick, and a ring marks the swatch they act on.
 
 Sections come from two places: one per `theme.Palette` when several are shown,
 and one per `theme.Swatch.Group` inside a palette. `theme.RolePalette()` groups

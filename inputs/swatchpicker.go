@@ -48,6 +48,11 @@ const (
 // default (false) is the compact presentation — small square tiles with the
 // name in a hover tooltip — used where the names would be noise.
 //
+// The picker is one stop in the tab order. The arrow keys move the pick from
+// swatch to swatch, up and down by rows, Home and End go to the ends, and Enter
+// or Space picks the ringed swatch when none is picked yet. A ring marks the
+// swatch the keys act on while the picker has the focus.
+//
 // **invariant:** tiles and the flattened swatch list stay parallel — tiles[i]
 // paints swatch i; when ShowNames is set labels[i] captions the same swatch.
 // SetSelectedRef restyles by matching ref.
@@ -64,6 +69,9 @@ type SwatchPicker struct {
 	// selectedRef outlines the swatch matching this token ref (the dialog's
 	// "Link to token" mode); "" highlights nothing.
 	selectedRef string
+
+	// focused is whether the picker has the keyboard focus.
+	focused bool
 
 	tiles    []*swatchTile   // one per swatch, flattened in palette order
 	labels   []*Label        // one per swatch in named mode, parallel to tiles; nil when unnamed
@@ -132,6 +140,7 @@ func NewSwatchPicker(id string) *SwatchPicker {
 	s := &SwatchPicker{BaseWidget: core.NewBaseWidget(id)}
 	s.SetSelf(s)
 	s.Build()
+	s.wireKeys()
 	s.SetPalettes(theme.Palettes())
 	return s
 }
@@ -222,10 +231,7 @@ func (s *SwatchPicker) rebuild() {
 				if ev.Button != core.MouseButtonLeft {
 					return
 				}
-				s.selectedRef = tile.ref
-				s.changed.Publish(tile.col)
-				s.refChanged.Publish(tile.ref)
-				s.restyle()
+				s.pick(tile)
 				ev.Handled = true
 			}
 			t.OnMouseDown = pick
