@@ -3,11 +3,10 @@ package editors
 import (
 	"image/color"
 	"net/url"
-	"strconv"
 	"strings"
 	"time"
-	"unicode"
 
+	"github.com/ricochet2200/glimmer/anchors"
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/dispatch"
 	"github.com/ricochet2200/glimmer/nav"
@@ -162,7 +161,7 @@ func (e *Editor) ScrollToAnchor(fragment string) bool {
 	if frag == "" {
 		return false
 	}
-	node := e.findHeadingNode(slugifyHeading(frag))
+	node := e.findHeadingNode(anchors.Slug(frag))
 	if node == nil {
 		return false
 	}
@@ -183,7 +182,7 @@ func (e *Editor) applyPendingAnchor() {
 	}
 	frag := e.pendingAnchor
 	e.pendingAnchor = ""
-	node := e.findHeadingNode(slugifyHeading(frag))
+	node := e.findHeadingNode(anchors.Slug(frag))
 	if node == nil {
 		return
 	}
@@ -214,60 +213,17 @@ func anchorFragment(s string) string {
 	return frag
 }
 
-// findHeadingNode returns the heading whose numbered slug equals slug,
-// searching the whole document tree — headings inside block quotes and list
-// items included — in document order. Repeated heading text is numbered
-// GitHub-style: the first keeps the slug, the second gains -1, the third -2.
+// findHeadingNode returns the heading whose anchor is slug, nil when none has it.
 func (e *Editor) findHeadingNode(slug string) Node {
-	if e.Doc == nil {
+	if e.Doc == nil || slug == "" {
 		return nil
 	}
-	counts := map[string]int{}
-	var found Node
-	walkNodes(e.Doc, func(n Node) bool {
-		if found != nil {
-			return false
-		}
-		para, ok := n.(*ParagraphNode)
-		if !ok {
-			return !n.IsLeaf()
-		}
-		if hl, _ := para.Attr("headerLevel").(int); hl <= 0 {
-			return !para.IsLeaf()
-		}
-		// Heading text lives in the paragraph's child runs, not on the
-		// ParagraphNode itself — aggregate the leaves before slugifying.
-		base := slugifyHeading(blockSourceText(para))
-		nth := counts[base]
-		counts[base]++
-		if nth > 0 {
-			base += "-" + strconv.Itoa(nth)
-		}
-		if base == slug {
-			found = para
-			return false
-		}
-		return !para.IsLeaf()
-	})
-	return found
-}
-
-// slugifyHeading converts heading text (or a fragment) to GitHub's anchor
-// slug: lowercased, Unicode letters, Unicode digits, "-" and "_" kept, each
-// space turned into a hyphen, every other character dropped. One function
-// produces the slug for headings and for fragments, so an anchor written for
-// GitHub matches here.
-func slugifyHeading(s string) string {
-	var b strings.Builder
-	for _, r := range strings.ToLower(strings.TrimSpace(s)) {
-		switch {
-		case r == ' ':
-			b.WriteByte('-')
-		case unicode.IsLetter(r), unicode.IsDigit(r), r == '-', r == '_':
-			b.WriteRune(r)
+	for _, h := range Headings(e.Doc) {
+		if h.Anchor == slug {
+			return h.Node
 		}
 	}
-	return b.String()
+	return nil
 }
 
 // SetEmbedAttr mutates one durable attr on the EmbedNode identified by

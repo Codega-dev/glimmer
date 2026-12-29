@@ -260,19 +260,26 @@ func TestNestedHeadingAnchor(t *testing.T) {
 	}
 }
 
-func TestSlugifyHeading(t *testing.T) {
-	cases := map[string]string{
-		"Target Heading":    "target-heading",
-		"  Hello, World!  ": "hello-world",
-		"API v2.0 (beta)":   "api-v20-beta",
-		"already-a-slug":    "already-a-slug",
-		"snake_case name":   "snake_case-name",
-		"Café Menu":         "café-menu",
-		"What's new?":       "whats-new",
+func TestHeadings(t *testing.T) {
+	doc := MarkdownFlavor{}.Parse("# Tide _tables_\n\n> ## `mooring_line` & more\n\n- ### Über uns\n\n## Tide tables\n\n## 🤝\n\n## ![Anchor](icon:anchor) Mooring\n")
+	want := []Heading{
+		{Level: 1, Text: "Tide tables", Anchor: "tide-tables"},
+		{Level: 2, Text: "mooring_line & more", Anchor: "mooring_line--more"},
+		{Level: 3, Text: "Über uns", Anchor: "über-uns"},
+		{Level: 2, Text: "Tide tables", Anchor: "tide-tables-1"},
+		{Level: 2, Text: "🤝"},
+		{Level: 2, Text: "Mooring", Anchor: "mooring"},
 	}
-	for in, want := range cases {
-		if got := slugifyHeading(in); got != want {
-			t.Errorf("slugifyHeading(%q) = %q, want %q", in, got, want)
+	got := Headings(doc)
+	if len(got) != len(want) {
+		t.Fatalf("%d headings, want %d: %+v", len(got), len(want), got)
+	}
+	for i, h := range got {
+		if h.Node == nil {
+			t.Errorf("heading %d has no node", i)
+		}
+		if h.Node = nil; h != want[i] {
+			t.Errorf("heading %d = %+v, want %+v", i, h, want[i])
 		}
 	}
 }

@@ -167,9 +167,15 @@ lower-case the heading text, keep Unicode letters, Unicode digits, `-` and
 `_`, turn each space into `-`, drop every other character. The same rule
 slugs a fragment, so an anchor written for GitHub matches here. Repeated
 heading text is numbered in document order: the first "Notes" keeps `notes`,
-the second gets `notes-1`, the third `notes-2`. The search covers every
+the second gets `notes-1`, the third `notes-2`; a number some other heading
+has already is passed over, so no two headings share an anchor. The search covers every
 heading in the document tree, at any depth — inside block quotes and list
 items included.
+
+The rule is package `anchors`: `Slug` for one text and `Namer` for the headings
+of a document in order. It imports only the standard library, so a server that
+checks links, or an index that makes them, uses the same one. `Headings(doc)` in
+`editors` lists a document's headings with their anchors.
 
 A host that loads a page with `Reload` (or `SetSource`) and wants to land on
 one of its sections calls `ScrollToAnchor(fragment)` after the load; the
