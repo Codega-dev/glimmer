@@ -360,16 +360,7 @@ func runIsToggles(cmds []Command, railOfCmd []int, rails []*inputs.ButtonGroup, 
 // rails. Update flips toggles to their checked state and keeps menu labels
 // in sync, as before.
 func (t *EditorToolbar) buildRailButton(rail *inputs.ButtonGroup, cmd Command) *inputs.Button {
-	apply := func() {
-		if cmd.Apply != nil && t.Editor != nil {
-			cmd.Apply(t.Editor)
-		}
-		if t.Editor != nil {
-			t.Editor.AcceptFocus()
-			t.Editor.Repaint()
-		}
-		t.Repaint()
-	}
+	apply := func() { t.run(cmd) }
 	s := themedToolbar()
 	if cmd.Menu != nil {
 		label := cmd.Label
@@ -514,9 +505,23 @@ func applyToolbarMenuFill(b *inputs.Button) {
 	b.SetVariant(b.Variant)
 }
 
+// run gives the doc focus back from the button or menu that was clicked, then
+// applies cmd. Focus goes first so that a command that opens a dialog or a
+// field keeps the focus it moves there, and closing the dialog returns to the
+// doc: the other way round, what is typed next goes into the doc behind it.
+func (t *EditorToolbar) run(cmd Command) {
+	if t.Editor != nil {
+		t.Editor.AcceptFocus()
+		if cmd.Apply != nil {
+			cmd.Apply(t.Editor)
+		}
+		t.Editor.Repaint()
+	}
+	t.Repaint()
+}
+
 // openMenu builds and shows a popup menu of items, anchored under the
-// button. Each item's selection runs its Apply on the editor and restores
-// focus to the doc.
+// button. Each item runs on the editor as a button's command does.
 func (t *EditorToolbar) openMenu(anchor core.Widget, items []Command) {
 	if t.Editor == nil || len(items) == 0 {
 		return
@@ -525,15 +530,8 @@ func (t *EditorToolbar) openMenu(anchor core.Widget, items []Command) {
 	for _, sub := range items {
 		sub := sub
 		out = append(out, menus.MenuItem{
-			Label: sub.Label,
-			OnClick: func() {
-				if sub.Apply != nil {
-					sub.Apply(t.Editor)
-				}
-				t.Editor.AcceptFocus()
-				t.Editor.Repaint()
-				t.Repaint()
-			},
+			Label:   sub.Label,
+			OnClick: func() { t.run(sub) },
 		})
 	}
 	m := inputs.NewMenu(t.ID()+"-popup", out)

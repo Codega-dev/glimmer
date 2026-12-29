@@ -238,7 +238,9 @@ these keys are unbound off macOS.
 text) buttons composed from `inputs.Button`, so hover state layers, focus rings,
 and ripple come from the input primitives rather than custom drawing. Toggle
 commands (Bold, H1) reflect their active state each tick; action commands (Save,
-Undo) grey out when unavailable. `PrefixCommands` lets the host fold app-level
+Undo) grey out when unavailable. A click gives focus back to the document and then
+runs the command, so one that opens a dialog or a field keeps the focus it moves
+there. `PrefixCommands` lets the host fold app-level
 actions into the same strip instead of stacking a second toolbar.
 
 The **gutter** is the line-number strip on the left, shown only when the active
