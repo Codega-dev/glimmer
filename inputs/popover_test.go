@@ -3,6 +3,7 @@ package inputs
 import (
 	"testing"
 
+	"github.com/ricochet2200/glimmer/canvas"
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/dispatch"
 	"github.com/ricochet2200/glimmer/popup"
@@ -229,4 +230,35 @@ func installPopupLayer(t *testing.T) {
 	d.AttachPopupLayer(popup.NewLayer())
 	prev := dispatch.SetActiveDispatcher(d)
 	t.Cleanup(func() { dispatch.SetActiveDispatcher(prev) })
+}
+
+// wrappingWidget is w wide, or as wide as it may be, and taller for it.
+type wrappingWidget struct {
+	*core.BaseWidget
+	w, h int
+}
+
+func (f *wrappingWidget) Measure(c render.Constraints) render.Size {
+	if c.MaxW > 0 && c.MaxW < f.w {
+		return render.Size{W: c.MaxW, H: f.h * f.w / c.MaxW}
+	}
+	return render.Size{W: f.w, H: f.h}
+}
+
+// A popover wider than the screen takes the screen's width when its content can
+// be that narrow. It used to keep its natural width, and a phone showed the
+// left part of it.
+func TestPopover_NarrowsToTheScreen(t *testing.T) {
+	anchor := newAnchor(render.Rect{X: 100, Y: 20, W: 40, H: 40})
+	pop := NewPopover("pop", anchor, &wrappingWidget{BaseWidget: core.NewBaseWidget("c"), w: 400, h: 100})
+	pop.Draw(canvas.NewCPUSurface(200, 600))
+	if b := pop.Bounds(); b.X != 0 || b.W != 200 || b.H != 200+2*DropdownPaperPadY() {
+		t.Errorf("popover = %+v, want the screen's width of 200 and the content's height at it", b)
+	}
+	// Content that cannot shrink is left whole.
+	pop = NewPopover("pop", anchor, newFixed("fixed", 400, 100))
+	pop.Draw(canvas.NewCPUSurface(200, 600))
+	if b := pop.Bounds(); b.W != 400 {
+		t.Errorf("popover of fixed content is %d wide, want its 400", b.W)
+	}
 }

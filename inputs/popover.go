@@ -63,7 +63,8 @@ type Popover struct {
 
 	// MatchAnchorWidth pins the paper width to the anchor's width (the
 	// dropdown/select shape). When false the paper takes the content's
-	// natural width (menus, pickers).
+	// natural width (menus, pickers), or the screen's width where that is
+	// less and the content can take it.
 	MatchAnchorWidth bool
 	// PreferAbove forces the paper above the anchor when there is room.
 	PreferAbove bool
@@ -125,6 +126,11 @@ func (p *Popover) paperRect() render.Rect {
 	var cn render.Size
 	if p.content != nil {
 		cn = p.content.Measure(render.Constraints{})
+		if p.screenW > 0 && cn.W > p.screenW {
+			// Wider than the screen: content that can wrap or shrink is asked
+			// again for that width, so a phone shows all of it.
+			cn = p.content.Measure(render.Constraints{MaxW: p.screenW})
+		}
 	}
 	if p.Placement == PopoverEnd {
 		return p.paperRectEnd(anchorRect, cn)

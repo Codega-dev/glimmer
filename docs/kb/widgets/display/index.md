@@ -35,6 +35,9 @@ paper chrome.
 `MinWidth`, `Fixed` (pin to content height, never crop); `Show` / `Dismiss`;
 `SetOnDismiss`. Constructor `NewPopover(id, anchor, content)`.
 
+Content wider than the screen is measured again for the screen's width, so a
+panel that can wrap fits a phone.
+
 **Use when:** building a custom anchored overlay; for menus and selects, reach
 for the higher-level widgets that already compose it.
 
