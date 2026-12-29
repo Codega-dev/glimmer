@@ -114,8 +114,9 @@ func (MarkdownFlavor) finishCompletion(e *Editor) {
 // target field; a host that knows its pages implements it on the same value it
 // passes as MarkdownFlavor.Links.
 //
-// **invariant:** CheckLink runs on the UI goroutine and only reads memory; it
-// returns "" when the target is fine, else one short sentence to show.
+// **invariant:** CheckLink runs on the UI goroutine, on every key typed into the
+// field, and only reads memory; it returns "" when the target is fine, else one
+// short sentence to show.
 type LinkChecker interface {
 	CheckLink(target string) string
 }

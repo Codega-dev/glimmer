@@ -1,6 +1,8 @@
 package editors
 
 import (
+	"strings"
+
 	"github.com/ricochet2200/glimmer/catalog"
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/data"
@@ -29,14 +31,13 @@ type LinkDialog struct {
 	// inserting is true when the range held no link: Apply then inserts and
 	// an empty target is a no-op, so Apply stays disabled until one is typed.
 	inserting bool
-
-	notice *inputs.Notice
-	text   *inputs.TextInput
-	target *inputs.ComboBox
-	remove *inputs.Button
-	open   *inputs.Button
-	cancel *inputs.Button
-	apply  *inputs.Button
+	notice    *inputs.Notice
+	text      *inputs.TextInput
+	target    *inputs.ComboBox
+	remove    *inputs.Button
+	open      *inputs.Button
+	cancel    *inputs.Button
+	apply     *inputs.Button
 }
 
 // NewLinkDialog builds an empty link dialog. Hosts use OpenLinkDialog, which
@@ -73,7 +74,33 @@ func (d *LinkDialog) wire() {
 	d.remove.SubscribeClicked(d.removeLink)
 	d.open.SubscribeClicked(d.openLink)
 	d.cancel.SubscribeClicked(d.Close)
-	d.target.SubscribeChanged(func(inputs.ComboChangeEvent) { d.refresh() })
+	// The combo's Changed covers a picked suggestion and the clear button; its
+	// field's covers typing, which the combo commits only when it is left.
+	d.target.SubscribeChanged(func(inputs.ComboChangeEvent) { d.follow() })
+	field := d.target.Trigger()
+	field.SubscribeChanged(func(string) { d.follow() })
+	key := field.OnKeyDown
+	field.OnKeyDown = func(ev *core.KeyEvent) {
+		listed := d.target.Expanded()
+		key(ev)
+		if ev.Key == core.KeyEscape && listed {
+			d.follow() // the old address is back, which publishes nothing
+		}
+	}
+}
+
+// follow refreshes the dialog for an address that changed. A closed dialog is
+// losing the focus and has nothing left to say.
+func (d *LinkDialog) follow() {
+	if d.IsOpen() {
+		d.refresh()
+	}
+}
+
+// address is the target as the field shows it, without spaces around it. It is
+// not the combo's Value, which follows typing only once the field is left.
+func (d *LinkDialog) address() string {
+	return strings.TrimSpace(d.target.Trigger().Text())
 }
 
 // fill seeds the fields for the range the dialog opened on. A caret inside a
@@ -107,7 +134,7 @@ func (d *LinkDialog) fill() {
 
 // refresh re-derives Apply's enabled state and the notice from the fields.
 func (d *LinkDialog) refresh() {
-	target := d.target.Value()
+	target := d.address()
 	d.apply.SetEnabled(target != "" || !d.inserting)
 	// A broken target is a warning, never a block: the riki wiki saves
 	// broken links too and only flags them.
@@ -129,7 +156,8 @@ func (d *LinkDialog) applyLink() {
 		d.Close()
 		return
 	}
-	if d.editor.SetLink(d.linkRange, d.text.Text(), d.target.Value()) || d.target.Value() == "" {
+	target := d.address()
+	if d.editor.SetLink(d.linkRange, d.text.Text(), target) || target == "" {
 		d.Close()
 	}
 }

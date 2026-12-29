@@ -63,8 +63,10 @@ Escape and the backdrop dismiss it (the backdrop only when
 - A target the host's link checker flags never blocks Apply.
 - Open follows the link's destination at open time, not the (possibly edited)
   field.
-- When the range held no link, Apply inserts one and stays disabled until a
+- When the range held no link, Apply inserts one and is enabled as soon as a
   target is typed.
+- The target is the text in the field, without spaces around it, whether or not a
+  suggestion was picked.
 
 ## Example
 
