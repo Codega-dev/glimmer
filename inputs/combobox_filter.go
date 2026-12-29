@@ -29,6 +29,14 @@ func (c *ComboBox) wireFilterInput() {
 			c.acceptEditable()
 		}
 	})
+	// Text that matches no option has no open list whose dismissal would settle
+	// it, so leaving the field commits it. An open list settles for itself: a
+	// press on one of its rows takes the focus too.
+	c.input.SubscribeBlurred(func() {
+		if c.freeSolo && !c.Expanded() {
+			c.settleTriggerText()
+		}
+	})
 	origKey := c.input.OnKeyDown
 	c.input.OnKeyDown = func(ev *core.KeyEvent) {
 		if c.inert() {
@@ -63,6 +71,13 @@ func (c *ComboBox) wireFilterInput() {
 					c.collapse()
 					ev.Handled = true
 					return
+				}
+			case core.KeyTab:
+				// Tab leaves the field, so it dismisses an open list as a
+				// click outside does; the key itself still moves the focus.
+				if c.Expanded() {
+					c.settleTriggerText()
+					c.collapse()
 				}
 			case core.KeyBackspace:
 				// Multi: Backspace on an empty field removes the last chip.
@@ -388,7 +403,8 @@ func (c *ComboBox) indexOfValue(s string) int {
 }
 
 // settleTriggerText reconciles what the trigger shows with what is
-// committed, now that no dropdown is around to resolve the difference:
+// committed, once the user is done with the text (the list is dismissed, or a
+// FreeSolo field is left):
 //   - FreeSolo keeps an open value domain, so pending trigger text commits
 //     (mirroring Enter with no highlight: single takes the text, multi
 //     chips it when new).
@@ -422,6 +438,9 @@ func (c *ComboBox) settleTriggerText() {
 		return
 	}
 	if c.freeSolo {
+		if txt == c.committedValue {
+			return // set before its option's label was known; nothing was typed
+		}
 		c.committedValue = txt
 		c.Selected = c.indexOfValue(txt)
 		c.changed.Publish(ComboChangeEvent{Index: c.Selected, Value: txt, Selected: c.Selection()})

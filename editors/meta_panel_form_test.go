@@ -269,7 +269,7 @@ func TestMetaForm_DatePersonChoice(t *testing.T) {
 	for _, r := range "Ada Reed" {
 		owner.OnTextInput(r)
 	}
-	comboOf(t, p, "owner").CommitPendingText()
+	d.SetFocus(df) // no suggestion matches, so no list is open to dismiss
 	if !strings.Contains(block(ed), `owner: "Ada Reed"`) {
 		t.Errorf("a person is free text: %q", block(ed))
 	}

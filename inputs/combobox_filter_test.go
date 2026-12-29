@@ -4,6 +4,8 @@ import (
 	"testing"
 
 	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/dispatch"
+	"github.com/ricochet2200/glimmer/popup"
 	"github.com/ricochet2200/glimmer/render"
 )
 
@@ -360,5 +362,103 @@ func TestComboBox_AutocompleteMultiAdoptsExactMatchOnDismiss(t *testing.T) {
 	vals := c.Values()
 	if len(vals) != 1 || vals[0] != "Apple" {
 		t.Errorf("Values() = %v, want [Apple]", vals)
+	}
+}
+
+// focusedCombo is an editable combo with the focus in its trigger, and a second
+// field to move it to, on a dispatcher of their own.
+func focusedCombo(t *testing.T, v ComboVariant, opts []string) (*dispatch.Dispatcher, *ComboBox, *TextInput) {
+	t.Helper()
+	prev := dispatch.SetActiveDispatcher(dispatch.NewDispatcher())
+	t.Cleanup(func() { dispatch.SetActiveDispatcher(prev) })
+	d := dispatch.ActiveDispatcher()
+	d.AttachPopupLayer(popup.NewLayer())
+	c := newFilterCombo(v, opts)
+	next := NewTextInput("next")
+	d.SetFocus(c.Trigger())
+	return d, c, next
+}
+
+// TestComboBox_FreeSoloCommitsUnmatchedTextOnBlur: text no option matches has no
+// open list to dismiss, so leaving the field is what commits it.
+func TestComboBox_FreeSoloCommitsUnmatchedTextOnBlur(t *testing.T) {
+	d, c, next := focusedCombo(t, ComboFreeSolo, []string{"Apple", "Banana"})
+	var got []string
+	c.SubscribeChanged(func(ev ComboChangeEvent) { got = append(got, ev.Value) })
+	c.input.SetText("Cherry")
+	if c.Expanded() {
+		t.Fatal("setup: the list should be closed, nothing matches")
+	}
+	d.SetFocus(next)
+	if c.Value() != "Cherry" || len(got) != 1 || got[0] != "Cherry" {
+		t.Errorf("after leaving the field: Value = %q, published %q; want Cherry once", c.Value(), got)
+	}
+	d.SetFocus(c.Trigger())
+	d.SetFocus(next)
+	if len(got) != 1 {
+		t.Errorf("leaving the field unchanged published again: %q", got)
+	}
+}
+
+// TestComboBox_BlurPublishesNoUntypedValue: a value set before its option
+// arrived shows as itself, not as the option's label; leaving the field is no
+// edit of it.
+func TestComboBox_BlurPublishesNoUntypedValue(t *testing.T) {
+	d, c, next := focusedCombo(t, ComboFreeSolo, nil)
+	c.SetValue("US")
+	c.SetOptionPairs([]ComboOption{{Value: "US", Label: "United States"}})
+	calls := 0
+	c.SubscribeChanged(func(ComboChangeEvent) { calls++ })
+	d.SetFocus(next)
+	if calls != 0 {
+		t.Errorf("changed calls = %d, want 0", calls)
+	}
+}
+
+// TestComboBox_BlurKeepsAutocompleteText: a closed-domain combo's unmatched text
+// is a search, which a host may be reading; leaving the field neither commits
+// nor clears it.
+func TestComboBox_BlurKeepsAutocompleteText(t *testing.T) {
+	d, c, next := focusedCombo(t, ComboAutocomplete, []string{"Apple", "Banana"})
+	c.input.SetText("Cherry")
+	d.SetFocus(next)
+	if c.Value() != "" || c.Trigger().Text() != "Cherry" {
+		t.Errorf("Value = %q, text = %q; want nothing committed and the text kept", c.Value(), c.Trigger().Text())
+	}
+}
+
+// TestComboBox_BlurIntoTheListCommitsNothing: a press on a row of the open list
+// takes the focus before it picks; the typed text must not be committed first.
+func TestComboBox_BlurIntoTheListCommitsNothing(t *testing.T) {
+	d, c, _ := focusedCombo(t, ComboFreeSolo, []string{"Apple", "Banana"})
+	calls := 0
+	c.SubscribeChanged(func(ComboChangeEvent) { calls++ })
+	c.input.SetText("App")
+	d.SetFocus(c.content.list)
+	if calls != 0 || !c.Expanded() {
+		t.Errorf("focus in the list: %d changes, expanded %v; want none and still open", calls, c.Expanded())
+	}
+}
+
+// TestComboBox_TabDismissesTheOpenList: Tab leaves the field like a click
+// outside does, so the list closes and the typed text settles.
+func TestComboBox_TabDismissesTheOpenList(t *testing.T) {
+	for _, tc := range []struct {
+		variant ComboVariant
+		want    string
+	}{{ComboFreeSolo, "App"}, {ComboAutocomplete, ""}} {
+		_, c, _ := focusedCombo(t, tc.variant, []string{"Apple", "Banana"})
+		c.input.SetText("App")
+		if !c.Expanded() {
+			t.Fatal("setup: the list should be open")
+		}
+		ev := &core.KeyEvent{Key: core.KeyTab}
+		c.input.OnKeyDown(ev)
+		if c.Expanded() || ev.Handled {
+			t.Errorf("variant %v: expanded %v, handled %v; want the list closed and Tab left to move the focus", tc.variant, c.Expanded(), ev.Handled)
+		}
+		if c.Value() != tc.want || c.Trigger().Text() != tc.want {
+			t.Errorf("variant %v: Value = %q, text = %q, want %q", tc.variant, c.Value(), c.Trigger().Text(), tc.want)
+		}
 	}
 }
