@@ -17,7 +17,9 @@ import (
 // links, pictures, and bold, italic, struck and code text. Colours, sizes and
 // layout go, and so do scripts, styles and hidden parts.
 //
-// Text that has none of that structure answers "": its plain text says as much.
+// Text that has none of that structure answers "": its plain text says as much. So does
+// a fragment that would make more than an editor can hold, or whose elements stand in
+// each other hundreds deep; see maxHTMLWork.
 func MarkdownFromHTML(src string) string {
 	doc, _ := readHTML(src, MarkdownFlavor{})
 	if doc == nil {
@@ -34,12 +36,66 @@ type htmlReader struct {
 	// pictures are the addresses of <img> elements. That of a frame is not among
 	// them: it stands for a page, which no host can store as a picture.
 	pictures []string
+	// cells counts those of the tables read so far.
+	cells int
+}
+
+// HTML is terse: a few characters ask for a hundred cells, or for all the open elements
+// once more in each paragraph. These bounds keep the time a paste takes in step with the
+// length of what is pasted, and under a ceiling. Above them it is pasted as plain text,
+// so that nothing of it is lost.
+const (
+	// maxHTMLWork is how many nodes a browser's parser may make of a paste.
+	maxHTMLWork = 300_000
+	// maxHTMLCells is how many cells its tables may have together, with the empty ones
+	// that fill up their rows. It is ten columns of five thousand rows.
+	maxHTMLCells = 50_000
+	// maxHTMLSpan is the column up to which joined cells take room.
+	maxHTMLSpan = 100
+	// maxHTMLNodes is how many leaves may go into the document.
+	maxHTMLNodes = 20_000
+)
+
+// htmlFormatting are the elements that the parser opens again in each block, until they
+// are closed.
+var htmlFormatting = map[atom.Atom]bool{
+	atom.A: true, atom.B: true, atom.Big: true, atom.Code: true, atom.Em: true, atom.Font: true, atom.I: true,
+	atom.Nobr: true, atom.S: true, atom.Small: true, atom.Strike: true, atom.Strong: true, atom.Tt: true, atom.U: true,
+}
+
+// htmlTooLarge reports whether parsing src would take more than maxHTMLWork: each tag and
+// text costs one, and as many more as there are elements to open again. A text that tags
+// without a meaning part costs its length each time the parser adds to it.
+func htmlTooLarge(src string) bool {
+	z := html.NewTokenizer(strings.NewReader(src))
+	work, open, text := 0, 0, 0
+	for work <= maxHTMLWork {
+		switch z.Next() {
+		case html.ErrorToken:
+			return false
+		case html.StartTagToken:
+			text = 0
+			if name, _ := z.TagName(); htmlFormatting[atom.Lookup(name)] {
+				open++
+			}
+		case html.EndTagToken:
+			if name, _ := z.TagName(); htmlFormatting[atom.Lookup(name)] {
+				open = max(0, open-1)
+			}
+		case html.TextToken:
+			text += len(z.Raw())
+			work += text / 4096
+		}
+		work += 1 + open
+	}
+	return true
 }
 
 // readHTML reads src into a document. It answers nil when src holds nothing that
-// its plain text would not show too. pictures are the addresses of its <img>s.
+// its plain text would not show too, or too much. pictures are the addresses of its
+// <img>s.
 func readHTML(src string, f imageEmbedFlavor) (doc *DocNode, pictures []string) {
-	if strings.TrimSpace(src) == "" {
+	if strings.TrimSpace(src) == "" || htmlTooLarge(src) {
 		return nil, nil
 	}
 	root, err := html.Parse(strings.NewReader(src))
@@ -50,11 +106,14 @@ func readHTML(src string, f imageEmbedFlavor) (doc *DocNode, pictures []string) 
 	out := &htmlBlocks{r: r}
 	out.children(root, htmlLook{})
 	out.flush()
-	if !r.structured || len(out.nodes) == 0 {
+	if !r.structured || len(out.nodes) == 0 || r.cells > maxHTMLCells {
 		return nil, nil
 	}
 	doc = NewDocNode()
 	doc.SetChildren(joinWordLists(out.nodes))
+	if len(LeavesInOrder(doc)) > maxHTMLNodes {
+		return nil, nil
+	}
 	return doc, r.pictures
 }
 
@@ -71,6 +130,8 @@ type htmlBlocks struct {
 	r     *htmlReader
 	nodes []Node
 	line  []Node
+	// more is the text of the last run of line, when some has been added to it.
+	more strings.Builder
 	// level is the heading level of the paragraphs that flush ends, 0 for text.
 	level int
 	// gap says that white space came since the last text.
@@ -268,17 +329,39 @@ func (b *htmlBlocks) text(s string, look htmlLook) {
 	// "a<b> b</b>" show the same, and only the first can be written.
 	if rest, spaced := strings.CutPrefix(t, " "); spaced && len(b.line) > 0 {
 		if last := b.line[len(b.line)-1]; isTextRun(last) && last.Attr("code") == nil && last.Attr("linkURL") == nil {
-			last.SetText(last.Text() + " ")
+			b.extend(" ")
 		} else {
-			b.line = append(b.line, NewTextRunNode(" "))
+			b.put(NewTextRunNode(" "))
 		}
 		t = rest
 	}
 	if n := len(b.line); n > 0 && hasMarks(b.line[n-1], m) {
-		b.line[n-1].SetText(b.line[n-1].Text() + t)
+		b.extend(t)
 		return
 	}
-	b.line = append(b.line, runWithMarks(t, m))
+	b.put(runWithMarks(t, m))
+}
+
+// put adds a leaf to the paragraph.
+func (b *htmlBlocks) put(n Node) {
+	b.settle()
+	b.line = append(b.line, n)
+}
+
+// extend adds s to the last leaf, a run. The run has it when settle is called: a
+// paragraph can be made of thousands of pieces.
+func (b *htmlBlocks) extend(s string) {
+	if b.more.Len() == 0 {
+		b.more.WriteString(b.line[len(b.line)-1].Text())
+	}
+	b.more.WriteString(s)
+}
+
+func (b *htmlBlocks) settle() {
+	if b.more.Len() > 0 {
+		b.line[len(b.line)-1].SetText(b.more.String())
+		b.more.Reset()
+	}
 }
 
 // hasMarks reports whether run n has just the marks m.
@@ -302,16 +385,16 @@ func (b *htmlBlocks) lineBreak() {
 		b.flush()
 		return
 	}
-	b.line = append(b.line, NewHardBreakNode())
+	b.put(NewHardBreakNode())
 }
 
 func (b *htmlBlocks) embed(eb *EmbedNode, look htmlLook) {
 	if b.gap && len(b.line) > 0 {
-		b.line = append(b.line, NewTextRunNode(" "))
+		b.put(NewTextRunNode(" "))
 	}
 	b.gap = false
 	markEmbed(eb, look.marks)
-	b.line = append(b.line, eb)
+	b.put(eb)
 }
 
 // block reads an element that is a paragraph of its own, or holds some.
@@ -328,6 +411,7 @@ func (b *htmlBlocks) block(n *html.Node, look htmlLook, level int) {
 
 // flush ends the paragraph.
 func (b *htmlBlocks) flush() {
+	b.settle()
 	line := b.line
 	b.line, b.gap = nil, false
 	for len(line) > 0 && isHardBreak(line[len(line)-1]) {
@@ -649,10 +733,10 @@ func (b *htmlBlocks) table(n *html.Node, look htmlLook) {
 				in.plain, in.marks.bold = true, false
 			}
 			src := cellSource(b.r.blocksOf(c, in))
-			span := max(1, min(htmlInt(c, "colspan"), 100))
+			span := max(1, min(htmlInt(c, "colspan"), maxHTMLSpan-len(row)))
 			down := max(1, htmlInt(c, "rowspan")) - 1
 			for k := range span {
-				if down > 0 {
+				if down > 0 && len(row) < maxHTMLSpan {
 					below[len(row)] = down
 				}
 				cell := gridCell{}
@@ -665,6 +749,9 @@ func (b *htmlBlocks) table(n *html.Node, look htmlLook) {
 		skip()
 		width = max(width, len(row))
 		grid = append(grid, row)
+	}
+	if b.r.cells += len(grid) * width; b.r.cells > maxHTMLCells {
+		return // see readHTML
 	}
 	for i := range grid {
 		for len(grid[i]) < width {
