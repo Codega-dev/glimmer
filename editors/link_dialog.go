@@ -81,41 +81,26 @@ func (d *LinkDialog) wire() {
 // leaves' shared target, if they have one.
 func (d *LinkDialog) fill() {
 	e := d.editor
+	var text, target string
+	editing := false
+	if !d.linkRange.IsCollapsed() {
+		text, target = selectionLinkFields(e.Doc, d.linkRange)
+		editing = target != ""
+	} else if span, ok := e.LinkSpanAt(d.linkRange.Focus); ok {
+		text, target = span.Text, span.Target
+		editing = true
+	}
 	d.Title = "Insert link"
-	d.oldTarget = ""
-	if span, ok := e.LinkSpanAt(d.linkRange.Focus); ok && d.linkRange.IsCollapsed() {
+	if editing {
 		d.Title = "Edit link"
-		d.oldTarget = span.Target
-		d.text.SetText(span.Text)
-		d.target.SetValue(span.Target)
-		d.inserting = false
-		d.remove.SetVisible(true)
-		d.remove.SetEnabled(true)
-		d.open.SetVisible(true)
-		d.open.SetEnabled(true)
-	} else if d.linkRange.IsCollapsed() {
-		d.text.SetText("")
-		d.target.SetValue("")
-		d.inserting = true
-		d.remove.SetVisible(false)
-		d.remove.SetEnabled(false)
-		d.open.SetVisible(false)
-		d.open.SetEnabled(false)
-	} else {
-		text, target := selectionLinkFields(e.Doc, d.linkRange)
-		d.Title = "Insert link"
-		if target != "" {
-			d.Title = "Edit link"
-		}
-		d.oldTarget = target
-		d.text.SetText(text)
-		d.target.SetValue(target)
-		d.inserting = target == ""
-		show := target != ""
-		d.remove.SetVisible(show)
-		d.remove.SetEnabled(show)
-		d.open.SetVisible(show)
-		d.open.SetEnabled(show)
+	}
+	d.oldTarget = target
+	d.inserting = !editing
+	d.text.SetText(text)
+	d.target.SetValue(target)
+	for _, b := range []*inputs.Button{d.remove, d.open} {
+		b.SetVisible(editing)
+		b.SetEnabled(editing)
 	}
 	d.refresh()
 }
@@ -124,21 +109,18 @@ func (d *LinkDialog) fill() {
 func (d *LinkDialog) refresh() {
 	target := d.target.Value()
 	d.apply.SetEnabled(target != "" || !d.inserting)
-	if d.editor == nil {
-		d.notice.SetVisible(false)
-		return
-	}
 	// A broken target is a warning, never a block: the riki wiki saves
 	// broken links too and only flags them.
-	if checker, ok := flavorLinkSource(d.editor.Flavor).(LinkChecker); ok && target != "" {
-		if msg := checker.CheckLink(target); msg != "" {
-			d.notice.SetSeverity(inputs.NoticeWarning)
-			d.notice.SetBody(msg)
-			d.notice.SetVisible(true)
-			return
+	msg := ""
+	if d.editor != nil && target != "" {
+		if checker, ok := flavorLinkSource(d.editor.Flavor).(LinkChecker); ok {
+			msg = checker.CheckLink(target)
 		}
 	}
-	d.notice.SetVisible(false)
+	if msg != "" {
+		d.notice.SetBody(msg)
+	}
+	d.notice.SetVisible(msg != "")
 }
 
 // applyLink writes the fields as one link edit over the captured range.
@@ -175,30 +157,10 @@ func (d *LinkDialog) openLink() {
 // panicking when Build no longer declares it: a missing control is a wiring
 // bug, not a state to handle.
 func (d *LinkDialog) child(suffix string) core.Widget {
-	// AllChildren, not Children: the fields live in the dialog's Content and
-	// its action band, which Children doesn't walk.
-	for _, root := range d.Dialog.AllChildren() {
-		if w := findWidget(root, d.ID()+suffix); w != nil {
-			return w
-		}
-	}
-	panic("link dialog: Build declares no child " + d.ID() + suffix)
-}
-
-// findWidget returns the widget whose ID is id in w's subtree, or nil.
-func findWidget(w core.Widget, id string) core.Widget {
-	if w == nil {
-		return nil
-	}
-	if w.ID() == id {
+	if w := core.FindByID(d, d.ID()+suffix); w != nil {
 		return w
 	}
-	for _, c := range w.Children() {
-		if found := findWidget(c, id); found != nil {
-			return found
-		}
-	}
-	return nil
+	panic("link dialog: Build declares no child " + d.ID() + suffix)
 }
 
 // selectionLinkFields returns the plain text and the shared target of the
@@ -223,7 +185,7 @@ func selectionLinkFields(doc Node, r Range) (text, target string) {
 	if !ok {
 		return "", ""
 	}
-	if sharedLinkTitle(children, si, ei) == "" && !sameLinkURL(children, si, ei) {
+	if !sameLinkURL(children, si, ei) {
 		return rangePlainText(children, si, so, ei, eo), ""
 	}
 	url, _ := children[si].Attr("linkURL").(string)
@@ -231,8 +193,7 @@ func selectionLinkFields(doc Node, r Range) (text, target string) {
 }
 
 // sameLinkURL reports whether every leaf between si and ei carries the same
-// non-empty linkURL. sharedLinkTitle needs a title too, and a link without one
-// still pre-fills its target.
+// non-empty linkURL.
 func sameLinkURL(children []Node, si, ei int) bool {
 	if si < 0 || ei >= len(children) || si > ei {
 		return false

@@ -222,7 +222,7 @@ func (d *ImageDialog) child(suffix string) core.Widget {
 	// AllChildren, not Children: the fields live in the dialog's body and its
 	// action band, which Children doesn't walk while the dialog is closed.
 	for _, root := range d.Dialog.AllChildren() {
-		if w := findWidget(root, d.ID()+suffix); w != nil {
+		if w := core.FindByID(root, d.ID()+suffix); w != nil {
 			return w
 		}
 	}
