@@ -1,9 +1,12 @@
 # Testing and conformance
 
-glimmer's correctness story is layered. Ordinary unit tests cover individual
-functions; **invariant tests** check the properties a package promises hold for
-every instance; and a single **conformance gate** enforces, mechanically, that
-those promises are actually written down. If you are *using* glimmer, this page
+glimmer's correctness story is layered. Test cases check chosen examples of
+what a function or a component does. An **invariant** states what is true of
+every instance in a scope, and its proof is a conformance check that covers the
+whole scope (the terms are defined in
+[Context files and requirements](context-files.md#user-stories-requirements-and-invariants)).
+A single **conformance gate** also enforces, mechanically, that invariants are
+actually written down. If you are *using* glimmer, this page
 explains the guarantees you're relying on. If you are *contributing*, the gate
 is the bar your change has to clear — see [Contributing](contributing.md) for
 the rules behind it.
@@ -19,9 +22,12 @@ type in `foo.go` directly. Nothing special — direct, per-function coverage.
 
 A glimmer type's doc comment states its **invariants**: properties that are
 true for every instance (for example, "after `Layout(r)` returns, every child's
-bounds are contained within `r`"). Where a package has such an invariant,
-it gets an *invariant test* that asserts the property on representative trees —
-not just one input, but the shape the invariant claims to cover.
+bounds are contained within `r`"). An invariant is proved by a check that
+covers its whole scope: the sweeps below run over every catalog widget and
+every scene, and the source gates read every file. An *invariant test* asserts
+the property on representative trees somebody chose. It shows the invariant
+held for those trees; it is a test case and not yet the proof. The gate does
+not check that each `**invariant:**` line has a whole-scope check.
 
 Cross-cutting invariants — ones that any implementation of a behavior must
 satisfy — live in `testutil` and are called from individual package

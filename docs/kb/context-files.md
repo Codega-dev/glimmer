@@ -69,6 +69,72 @@ Component pages follow the widget catalog's shape under `docs/kb/widgets/`:
   a banner at the top of each says so, and authored prose belongs in the
   widget's `index.md`, never here.
 
+## User Stories, requirements and invariants
+
+Three kinds of statement say what the system must do. They differ in what they
+are about, how far they reach, and what counts as proof.
+
+| Statement | What it says | Scope | Proved by |
+|---|---|---|---|
+| **User Story** | Who uses the app, what they are trying to do, and why | One app | A walkthrough: a reviewer tries the job on the running screens |
+| **Requirement** | What one component does in a given situation, as a user or a caller can observe it | One component, inherited down its path | Test cases, each a chosen example |
+| **Invariant** | Something that is true of every instance in a scope | A type, a package or a whole repository | A conformance check that covers the whole scope |
+
+- A **User Story** is written by a person, in the form "As a *user*, I need
+  *what*, because *why*". It is the only statement that says why a screen
+  exists. An app has a handful of them. glimmer has none: it is a framework,
+  and its users are the apps built on it. The name is always both words,
+  because "story" alone also names a piece of development work.
+- A **requirement** is the unit a person accepts. It survives a rewrite of the
+  code and of the tests. The rest of this page says how one is written and
+  where it lives.
+- An **invariant** is written where the code is: an `**invariant:**` line on
+  the type or the package (see [Contributing](contributing.md#documenting-invariants)),
+  or a named rule for a whole repository.
+
+Two more words name proofs, not statements:
+
+- A **test case** tries an example somebody chose. It is the proof of a
+  requirement and states nothing of its own: a test with no requirement behind
+  it pins behaviour that nobody decided on.
+- A **conformance check** covers everything in a scope: every file of a
+  package, every widget in the catalog, every scene. A **conformance rule** is
+  an invariant together with its check, registered by name in
+  [the rule index](conformance/rules.md).
+
+### Which one a statement is
+
+Ask how it would be proved. If the only way is to try examples ("when the list
+is open and the user presses Escape, the typed text is restored"), it is a
+requirement. If it is meant to hold for everything in a scope and a check can
+cover that whole scope ("no widget paints a colour that is not a theme
+token"), it is an invariant. A statement about a person's goal ("I can see
+which plugins need me, and why") is a User Story: no test proves it, and a
+walkthrough can fail while every test passes.
+
+### How they connect
+
+- A walkthrough of a User Story finds a gap. The gap becomes a requirement on
+  the page or card where it shows, and the requirement gets test cases.
+- When the page cannot meet a requirement because a widget cannot do what is
+  needed, the widget gets a requirement of its own.
+- A bug becomes a requirement or an invariant: the statement that was missing.
+- A requirement that repeats on every component of a family moves up to the
+  family's component, and the members inherit it. If it is true of everything
+  in a scope and a check can cover the scope, it is restated as an invariant.
+
+Changes flow one way. A changed User Story or requirement means the code and
+the tests below it are brought into line. A change to the code that breaks a
+requirement is a question for the person who accepted the requirement, and
+never a silent edit to it.
+
+### Not in place yet
+
+As of 2026-12-29: the ticket store has no kind for User Stories; the
+doc-comment gate proves that an invariant is written down, not that a
+conformance check covers it (see
+[Testing & conformance](testing-and-conformance.md#invariant-tests)).
+
 ## Requirements
 
 A component's context page ends with its **requirements**: single-sentence
@@ -150,20 +216,29 @@ through the ticket workflow; the seeding is idempotent, so re-running refines
 rather than duplicates. The NotificationList widget is the worked example the
 tooling was built around.
 
+A draft from the code is one source of requirements. The others are a
+walkthrough of a User Story, a bug, and the family a component belongs to (see
+[How they connect](#how-they-connect)). Whatever the source, a person accepts
+the requirement before it counts.
+
 ## Tenets don't get requirements — their users do
 
 A tenet is a shared idea, not a component, so it has no requirements rows of its
-own. Instead, **the components that rely on a tenet carry the requirements that
-prove they follow it.** The theming tenet says "no raw colors in widget code";
-that becomes, on each widget, a requirement like "Notice shall paint every color
-and dimension from a token-defaulted field, keeping its theme binding when
-overridden" — validated by a real test. The tenet is the idea; the requirement
-(with its test) is the enforcement, and it lives on the thing being enforced.
+own. What a tenet demands is enforced in one of two ways:
+
+- **A rule that holds for everything in a scope is an invariant.** The theming
+  tenet says "no raw colors in widget code". That is true of every widget or
+  it is broken, so one conformance check over all widget code proves it, and
+  it is not repeated as a requirement on each widget.
+- **What one component does because of the tenet is a requirement on that
+  component.** "Tree shall let the user reorder its rows by dragging" belongs
+  to Tree, with its own test cases. The drag-and-drop tenet is the idea; the
+  requirement is what Tree does with it.
 
 This keeps the coverage honest. You can ask "is drag-and-drop respected?" and
-get an answer by looking at the dnd-related requirements across every component
-that drags or drops, each backed by its own test — rather than trusting a prose
-page that nothing checks.
+get an answer from the tenet's conformance rules plus the dnd-related
+requirements of every component that drags or drops, each with its own proof —
+rather than trusting a prose page that nothing checks.
 
 ## The tooling
 
@@ -192,8 +267,8 @@ corpus regenerates in CI without a display or a GPU.
 
 ## See also
 
-- [Testing & conformance](testing-and-conformance.md) — the other enforcement
-  layer; requirements' validating tests live in the same suites.
+- [Testing & conformance](testing-and-conformance.md) — the conformance checks
+  that prove invariants; requirements' validating tests live in the same suites.
 - [Semi-flat elevation](elevation.md), [Drag-and-drop](drag-and-drop.md) —
   tenet pages whose behaviour is enforced through their users' requirements.
 - [Files & catalog](glimmer-files-and-catalog.md) — the catalog registry the

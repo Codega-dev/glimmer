@@ -17,6 +17,12 @@ glimmer's doc convention surfaces the assumptions that travel *with a type* —
 what must be true for an instance to be valid, and what callers can rely on. It
 is not per-function pre/post-conditions; it's type- and package-level.
 
+An invariant is true of every instance in its scope, and its proof is a
+conformance check over that scope. What a component does in one situation is a
+requirement, proved by test cases. Write as an invariant only what is meant to
+hold always; see
+[User Stories, requirements and invariants](context-files.md#user-stories-requirements-and-invariants).
+
 - **Every package in the repository has a `doc.go`** whose package
   comment carries at least one `**invariant:**` line — or the literal phrase
   `**invariant:** none — see individual exported symbols.` when there honestly
