@@ -144,6 +144,32 @@ func TestComboAutocompleteQueriesOnTextChange(t *testing.T) {
 	}
 }
 
+// Regression: options that arrived for a field nobody was in, at the bind or on
+// a change, opened the list, and an open list draws the trigger focused while
+// what is typed goes elsewhere.
+func TestComboQuerySourceOpensOnlyUnderFocus(t *testing.T) {
+	ac := NewComboBox("ac", nil)
+	ac.SetComboVariant(ComboFreeSolo)
+	src := &fakeStringSource{items: []string{"hello", "world"}}
+	ac.SetQuerySource(src)
+	src.changes.Publish(data.Change[string]{Kind: data.ChangeReload})
+	if ac.Expanded() || ac.input.IsFocused() {
+		t.Fatalf("without focus: expanded %v, drawn focused %v", ac.Expanded(), ac.input.IsFocused())
+	}
+	if len(ac.Options()) != 2 {
+		t.Fatalf("options = %v, want both", ac.Options())
+	}
+
+	ac.input.OnFocus(&core.FocusEvent{Gained: true})
+	src.items = nil
+	ac.input.SetText("w")
+	src.items = []string{"world"}
+	src.changes.Publish(data.Change[string]{Kind: data.ChangeReload})
+	if !ac.Expanded() {
+		t.Fatal("options that arrive for the text being typed open no list")
+	}
+}
+
 // windowedStrings serves its items strictly by window as a cursor source
 // (Total -1), the shape a server-backed option source takes.
 type windowedStrings struct {

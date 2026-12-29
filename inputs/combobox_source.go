@@ -97,9 +97,12 @@ func (c *ComboBox) SetQuerySource(src data.QuerySource[string]) {
 }
 
 // queryFromSource issues one Query against the bound query source and replaces
-// the option list with the result, then re-filters + reopens so the typed
-// substring filter applies on top of whatever pre-filtering the source did.
-// Writes c.options directly (not SetOptions, which would collapse the popup).
+// the option list with the result, then re-filters so the typed substring
+// filter applies on top of whatever pre-filtering the source did. The list
+// opens only under a focused trigger: options that arrive for a field nobody
+// is in (at the bind, on a change) must not pop it up, and an open list draws
+// the trigger focused. Writes c.options directly (not SetOptions, which would
+// collapse the popup).
 func (c *ComboBox) queryFromSource(filter string) {
 	if c.querySource == nil {
 		return
@@ -110,7 +113,11 @@ func (c *ComboBox) queryFromSource(filter string) {
 			return
 		}
 		c.options = append(c.options[:0], p.Items...)
-		c.refilterAndOpen()
+		if c.input.IsFocused() {
+			c.refilterAndOpen()
+		} else {
+			c.refilter()
+		}
 	})
 }
 
