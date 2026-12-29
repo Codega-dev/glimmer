@@ -1290,6 +1290,15 @@ type Tree struct {
 	colWidths    []int
 	colWidthsKey columnWidthsKey
 	colGen       uint64
+	// probeVBar asks columnWidths to resolve with the vertical gutter
+	// forced in, without touching showVBar. Set only while
+	// derivedXBarShows predicts the vertical bar at the measured width.
+	probeVBar bool
+	// authoredMinW / publishedMinW track the caller's own Hints.Min.W
+	// and the value publishMinWidth last published, the way
+	// Container's authoredMin / publishedMin do, so an external write
+	// is detected by Hints.Min.W having moved since the last publish.
+	authoredMinW, publishedMinW int
 
 	// rowYs caches cumulative row tops in body-local coordinates (relative
 	// to bodyTop()). len(rowYs) == len(visible)+1; rowYs[i] is the top of

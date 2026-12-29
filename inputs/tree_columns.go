@@ -23,6 +23,12 @@ func (tt *Tree) ColumnWidths() []int {
 // The policy lives in resolveColumnWidths; this method's job is to turn the
 // Tree's cells into the per-column numbers that resolver needs.
 //
+// While probeVBar is set, the width the columns resolve against is narrowed
+// by the vertical gutter as if the vertical bar showed, without touching the
+// cached showVBar flag: a pure probe for whether the vertical bar would
+// show at that size. The probe result is not memoised, so it never becomes
+// the width a later real resolution reuses.
+//
 // No column is special-cased. When nothing may grow the grid stops short of
 // its right edge and the row fill / dividers span the gap on their own (see
 // rowFillWidth), rather than inflating whichever column happens to be last.
@@ -42,7 +48,11 @@ func (tt *Tree) columnWidths() []int {
 	if tt.colWidthsKey.measureW > 0 {
 		bw = tt.colWidthsKey.measureW
 	}
-	total := bw - tt.gutterW() - tt.trailingReserveW()
+	vGutter := tt.gutterW()
+	if tt.probeVBar {
+		vGutter = theme.Active().Tokens.ScrollbarGutter(tt.scrollBarW())
+	}
+	total := bw - vGutter - tt.trailingReserveW()
 	key := columnWidthsKey{
 		gen:      tt.colGen,
 		total:    total,
@@ -61,7 +71,7 @@ func (tt *Tree) columnWidths() []int {
 	if tt.WrapHeader && tt.SortDir != SortNone {
 		key.sorted = tt.SortColumn
 	}
-	if key == tt.colWidthsKey {
+	if key == tt.colWidthsKey && !tt.probeVBar {
 		return tt.colWidths
 	}
 	specs := make([]columnSpec, len(tt.columns))
@@ -77,6 +87,14 @@ func (tt *Tree) columnWidths() []int {
 		if w, folded := tt.foldedWidth(i); folded {
 			specs[i] = columnSpec{sizing: ColumnFixed, width: w, min: w}
 		}
+	}
+	if tt.probeVBar {
+		// Probe only: do not memoise a width resolved with the vertical
+		// gutter forced in.
+		if tt.FitColumns != nil {
+			return tt.fittedColumnWidths(specs, total)
+		}
+		return resolveColumnWidths(specs, total)
 	}
 	if tt.FitColumns != nil {
 		tt.colWidths, tt.colWidthsKey = tt.fittedColumnWidths(specs, total), key

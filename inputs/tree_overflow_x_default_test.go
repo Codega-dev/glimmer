@@ -122,6 +122,224 @@ func TestTree_DefaultOverflowX_MeasureMatchesLayout(t *testing.T) {
 			}
 		})
 	}
+	// A stretch column with Y scrolling: the same comparison, but the
+	// columns are resolved against the width the vertical gutter left,
+	// so the vertical bar's prediction must use the width being
+	// measured. Heights above and below the bar threshold both count.
+	t.Run("StretchYAuto", func(t *testing.T) {
+		gutter := theme.Active().Tokens.ScrollbarGutter(theme.Active().Tokens.Space(theme.ScrollbarUnits))
+		for _, height := range []int{80, 300} {
+			for w := 300; w <= 900; w += 100 {
+				tt := stretchTree("t", 10)
+				tt.OverflowY = OverflowAuto
+				vis := stretchTree("v", 10)
+				vis.OverflowY = OverflowAuto
+				vis.OverflowX = OverflowVisible
+				delta := tt.Measure(render.Constraints{MaxW: w}).H -
+					vis.Measure(render.Constraints{MaxW: w}).H
+				tt.Layout(render.Rect{X: 0, Y: 0, W: w, H: height})
+				want := 0
+				if tt.showHBar {
+					want = gutter
+				}
+				if delta != want {
+					t.Errorf("h=%d w=%d: Measure delta = %d, want %d (showHBar=%v)", height, w, delta, want, tt.showHBar)
+				}
+			}
+		}
+	})
+}
+
+// stretchTree builds a Tree with one ColumnStretch column and rows rows,
+// left at the default overflow modes.
+func stretchTree(id string, rows int) *Tree {
+	tt := NewTree(id)
+	tt.SetColumns([]TreeColumn{
+		{Title: "Name", Sizing: ColumnStretch},
+	})
+	tt.HideRoot = true
+	tt.SuppressHierarchy = true
+	items := make([]Row, 0, rows)
+	for i := 0; i < rows; i++ {
+		items = append(items, Row{Key: RowKey("r" + strconv.Itoa(i)), Label: "row " + strconv.Itoa(i)})
+	}
+	tt.SetSource(&SliceSource[Row]{
+		Items: items,
+		Key:   func(r Row) RowKey { return r.Key },
+		Row:   func(r Row) Row { return r },
+	})
+	tt.Refresh()
+	return tt
+}
+
+func TestTree_DefaultOverflowX_StretchMeasuresLikeVisible(t *testing.T) {
+	// A Tree with a ColumnStretch column and Y Auto, with rows that do
+	// and do not overflow vertically, must measure the same at the
+	// default as with explicit OverflowVisible: its columns fit, so
+	// the default reserves no horizontal gutter.
+	for _, rows := range []int{2, 30} {
+		for _, height := range []int{80, 300, 1000} {
+			tt := stretchTree("t", rows)
+			tt.OverflowY = OverflowAuto
+			vis := stretchTree("v", rows)
+			vis.OverflowY = OverflowAuto
+			vis.OverflowX = OverflowVisible
+			for _, w := range []int{300, 500, 800} {
+				got, want := tt.Measure(render.Constraints{MaxW: w, MaxH: height}),
+					vis.Measure(render.Constraints{MaxW: w, MaxH: height})
+				if got != want {
+					t.Errorf("rows=%d h=%d w=%d: default Measure = %v, want %v (OverflowVisible)",
+						rows, height, w, got, want)
+				}
+			}
+		}
+	}
+}
+
+func TestTree_DefaultOverflowX_MinimumWidth(t *testing.T) {
+	// Under Constraints{MaxW: 1, MaxH: 1} a default Tree must not
+	// report less than a legible width: the floor of its first column
+	// plus its lead and any vertical gutter, bounded by its natural
+	// width, and at least 8.
+	tt := fixedColsTree("t", 8, 120, 10)
+	got := tt.Measure(render.Constraints{MaxW: 1, MaxH: 1})
+	if got.W < 8 {
+		t.Errorf("tight Measure W = %d, want at least 8", got.W)
+	}
+	if floor := tt.Hints.Min.W; floor < 8 || floor > got.W {
+		t.Errorf("published Hints.Min.W = %d, want in [8, %d]", floor, got.W)
+	}
+	// A Tree whose floors do not fit its width still measures at that
+	// width, shows the bar, and scrolls its last column into view.
+	tt.Layout(render.Rect{X: 0, Y: 0, W: 500, H: 300})
+	if !tt.showHBar {
+		t.Fatal("horizontal bar did not show at 500 wide with 8×120 columns")
+	}
+	for tt.CanScroll(render.Point{X: 100, Y: 100}, 1, 0) {
+		tt.ScrollBy(100, 0)
+	}
+	last := tt.columnRectInRow(7, 0)
+	if last.X < tt.Bounds().X || last.Right() > tt.Bounds().Right() {
+		t.Errorf("last column rect %v outside bounds %v at ScrollX=%d", last, tt.Bounds(), tt.ScrollX)
+	}
+}
+
+func TestTree_DefaultOverflowX_TasklistNavShape(t *testing.T) {
+	// The tasklist-nav shape: a fixed 248px-wide parent, Y Auto, a
+	// stretch Name column plus fixed 24 and 40 columns, nested rows.
+	// The default Tree must lay out and measure exactly as the
+	// explicit-Visible one.
+	build := func(id string, visible bool) *Tree {
+		tt := NewTree(id)
+		tt.SetColumns([]TreeColumn{
+			{Title: "Name", Sizing: ColumnStretch},
+			{Title: "Icon", Sizing: ColumnFixed, Width: 24},
+			{Title: "Count", Sizing: ColumnFixed, Width: 40},
+		})
+		tt.OverflowY = OverflowAuto
+		if visible {
+			tt.OverflowX = OverflowVisible
+		}
+		tt.HideRoot = true
+		kids := map[RowKey][]Row{"product": {
+			{Key: RowKey("q4"), Label: "Q4 Launch"},
+		}}
+		tt.SetSource(&SliceSource[Row]{
+			Items: []Row{
+				{Key: RowKey("product"), Label: "Product", HasKids: true},
+				{Key: RowKey("design"), Label: "Design"},
+			},
+			Key:  func(r Row) RowKey { return r.Key },
+			Row:  func(r Row) Row { return r },
+			Kids: func(r Row) []Row { return kids[r.Key] },
+		})
+		tt.Refresh()
+		expandKey(t, tt, "product")
+		return tt
+	}
+	tt, vis := build("t", false), build("v", true)
+	// The default absorbs sideways overflow: it reports the 248 width
+	// it is given (the Visible Tree reports its natural width).
+	// Heights must agree.
+	if got, want := tt.Measure(render.Constraints{MaxW: 248, MaxH: 840}),
+		vis.Measure(render.Constraints{MaxW: 248, MaxH: 840}); got.H != want.H {
+		t.Errorf("Measure H = %d, want %d (OverflowVisible)", got.H, want.H)
+	}
+	if got := tt.Measure(render.Constraints{MaxW: 248, MaxH: 840}).W; got != 248 {
+		t.Errorf("default Measure W = %d, want the given 248", got)
+	}
+	tt.Layout(render.Rect{X: 0, Y: 0, W: 248, H: 840})
+	vis.Layout(render.Rect{X: 0, Y: 0, W: 248, H: 840})
+	if got, want := tt.ColumnWidths(), vis.ColumnWidths(); len(got) != len(want) {
+		t.Fatalf("ColumnWidths = %v, want %v", got, want)
+	} else {
+		for i := range got {
+			if got[i] != want[i] {
+				t.Errorf("ColumnWidths[%d] = %d, want %d (all %v vs %v)", i, got[i], want[i], got, want)
+			}
+		}
+	}
+	if got, want := tt.TotalRowsHeight(), vis.TotalRowsHeight(); got != want {
+		t.Errorf("TotalRowsHeight = %d, want %d", got, want)
+	}
+}
+
+func TestTree_DefaultOverflowX_MailinboxNavShape(t *testing.T) {
+	// The mailinbox nav shape: two NewTables in a 240px fixed-width
+	// vertical container with cross-align start, a ColumnContent icon
+	// column and a stretch Name column. Each Table measures the same
+	// height as with explicit Visible.
+	build := func(id string, visible bool) *Tree {
+		tt := NewTable(id)
+		tt.SetColumns([]TreeColumn{
+			{Title: "Icon", Sizing: ColumnContent, Width: 24},
+			{Title: "Name", Sizing: ColumnStretch},
+		})
+		if visible {
+			tt.OverflowX = OverflowVisible
+		}
+		items := []Row{
+			{Key: RowKey("inbox"), Label: "Inbox"},
+			{Key: RowKey("sent"), Label: "Sent"},
+			{Key: RowKey("drafts"), Label: "Drafts"},
+		}
+		tt.SetSource(&SliceSource[Row]{
+			Items: items,
+			Key:   func(r Row) RowKey { return r.Key },
+			Row:   func(r Row) Row { return r },
+		})
+		tt.Refresh()
+		return tt
+	}
+	folders, labels := build("folders", false), build("labels", false)
+	visFolders, visLabels := build("folders", true), build("labels", true)
+	for _, pair := range [][2]*Tree{{folders, visFolders}, {labels, visLabels}} {
+		if got, want := pair[0].Measure(render.Constraints{MaxW: 240}),
+			pair[1].Measure(render.Constraints{MaxW: 240}); got.H != want.H {
+			t.Errorf("%s Measure H = %d, want %d (OverflowVisible)",
+				pair[0].ID(), got.H, want.H)
+		}
+	}
+	// The same two Tables in a 240px fixed-width vertical container
+	// with cross-align start: each Table keeps the Visible height.
+	root := NewContainer("root")
+	vl := layout.NewVerticalLayout(0)
+	vl.SetCrossAlign(core.AlignStart)
+	root.SetLayout(vl)
+	root.SetFixedSize(240, 0)
+	root.AddChild(folders)
+	root.AddChild(labels)
+	mw := mainwindow.NewMainWindow(root)
+	defer mw.Close()
+	for range 3 {
+		mw.MeasureAndLayout(240, 840)
+	}
+	if got, want := folders.Bounds().H, visFolders.Measure(render.Constraints{MaxW: 240}).H; got != want {
+		t.Errorf("folders laid-out H = %d, want %d (OverflowVisible)", got, want)
+	}
+	if got, want := labels.Bounds().H, visLabels.Measure(render.Constraints{MaxW: 240}).H; got != want {
+		t.Errorf("labels laid-out H = %d, want %d (OverflowVisible)", got, want)
+	}
 }
 
 func TestTree_ExplicitOverflowXUnchanged(t *testing.T) {

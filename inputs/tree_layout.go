@@ -288,16 +288,25 @@ func (tt *Tree) measure(c render.Constraints) render.Size {
 			w = bandW
 		}
 	}
-	// Reserve the gutter a scrolling axis will claim. Measure runs before the
-	// bar's visibility is known (that's decided in Layout, against the granted
-	// height), so a Tree sized to its natural width would be handed exactly its
-	// columns' width and then lose the gutter — the bar plus its tight gap —
-	// to the bar, clipping the last column's text. Auto over-reserves when the
-	// content turns out to fit; that costs the gutter on a content-sized tree
-	// and is invisible on a stretched one.
+	// Reserve the gutter a scrolling Y axis will claim. Measure runs
+	// before the bar's visibility is known (that's decided in Layout,
+	// against the granted height), so a Tree sized to its natural width
+	// would be handed exactly its columns' width and then lose the
+	// gutter — the bar plus its tight gap — to the bar, clipping the
+	// last column's text. Auto over-reserves when the content turns out
+	// to fit; that costs the gutter on a content-sized tree and is
+	// invisible on a stretched one.
 	if tt.EffectiveOverflowY().scrolls() {
 		w += theme.Active().Tokens.ScrollbarGutter(tt.scrollBarW())
 	}
+	// A derived X axis absorbs sideways overflow only down to an
+	// intrinsic floor, so a tight constraint cannot collapse it: the
+	// floor of its first or frozen column plus its lead (caret, indent,
+	// selection slot) and any vertical gutter, bounded by the natural
+	// width and at least the legible minimum below. Published as
+	// Hints.Min.W, the way Container does, so ClampToHints re-applies
+	// it and a parent layout clamps stretch children at it.
+	tt.publishMinWidth(w)
 	// Rows are measured at the width being asked about: c.MaxW when bounded,
 	// else the natural width, clamped by the Tree's own width hints. Columns
 	// resolve against that width (colWidthsKey.measureW), not the last laid-out bounds, so
@@ -309,8 +318,10 @@ func (tt *Tree) measure(c render.Constraints) render.Size {
 	}
 	mw = tt.ClampToHints(render.Size{W: mw, H: 0}, render.Constraints{MaxW: c.MaxW}).W
 	prev := tt.colWidthsKey.measureW
+	prevProbe := tt.probeVBar
 	tt.colWidthsKey.measureW = mw
-	defer func() { tt.colWidthsKey.measureW = prev }()
+	tt.probeVBar = tt.showVBar
+	defer func() { tt.colWidthsKey.measureW = prev; tt.probeVBar = prevProbe }()
 	// Sum the real per-row heights (rowHOf), not rows*rowH(): a row with a
 	// control cell or wrapping text is taller than the single-line baseline, and
 	// a Measure that undercounts leaves the tree's bounds too short for its own
@@ -336,7 +347,7 @@ func (tt *Tree) measure(c render.Constraints) render.Size {
 	h += tt.bottomChromeH()
 	// Internal band above the header (filter bar, "Add row"); 0 without one.
 	h += tt.topBandH()
-	if tt.EffectiveOverflowX().scrolls() && (!tt.derivedX() || tt.derivedXBarShows(mw)) {
+	if tt.EffectiveOverflowX().scrolls() && (!tt.derivedX() || tt.derivedXBarShows(mw, c.MaxH)) {
 		h += theme.Active().Tokens.ScrollbarGutter(tt.scrollBarW())
 	}
 	natural := render.Size{W: w, H: h}
@@ -360,24 +371,189 @@ func (tt *Tree) measure(c render.Constraints) render.Size {
 }
 
 // derivedXBarShows reports whether a derived X axis would show the horizontal
-// bar at the width being measured: the columns, resolved at that width with
-// the vertical gutter taken out when the Y axis scrolls, still overflow it.
-// An unbounded width cannot overflow. It mirrors the comparison
-// updateScrollMetrics makes at Layout, so Measure at width W reserves the
-// gutter exactly when Layout at width W shows the bar.
-func (tt *Tree) derivedXBarShows(maxW int) bool {
+// bar at the width being measured. It mirrors the two passes of
+// updateScrollMetrics at Layout: pass 1 decides the vertical bar from the
+// content height against the viewport height at the width being measured,
+// and pass 2 compares the columns resolved against the width the vertical
+// gutter left (if any) with that same narrowed width. Both predictions use
+// the width and height Measure is answering for, never the cached bar state
+// from a Layout at another size. A Tree whose columns fit therefore reserves
+// no horizontal gutter at any width or for any Y mode.
+//
+// An unbounded width cannot overflow.
+func (tt *Tree) derivedXBarShows(maxW, maxH int) bool {
 	if maxW <= 0 {
 		return false
 	}
+	gutter := theme.Active().Tokens.ScrollbarGutter(tt.scrollBarW())
+	vBar := tt.verticalBarShowsAt(maxW, maxH, gutter)
 	vpW := maxW
-	if tt.EffectiveOverflowY().scrolls() {
-		vpW -= theme.Active().Tokens.ScrollbarGutter(tt.scrollBarW())
+	if vBar {
+		vpW -= gutter
 	}
-	// The bar shows exactly when the resolved widths cannot fit the viewport:
-	// resolveColumnWidths honours floors, so TotalColumnsWidth() overflows
-	// only when the columns cannot shrink far enough. Read the widths
-	// resolved at measureW (set by measure), not the last laid-out bounds.
+	// Resolve the columns against the same viewport width the comparison
+	// uses: probeVBar makes columnWidths subtract the vertical gutter as
+	// if the bar showed, instead of the cached showVBar from a previous
+	// Layout at another size. A stretch column resolved against the full
+	// width would fill it and always "overflow" the narrower viewport.
+	prev := tt.probeVBar
+	tt.probeVBar = vBar
+	defer func() { tt.probeVBar = prev }()
+	// The bar shows exactly when the resolved widths cannot fit the
+	// viewport: resolveColumnWidths honours floors, so the sum overflows
+	// only when the columns cannot shrink far enough.
 	return tt.TotalColumnsWidth()+tt.trailingReserveW() > vpW
+}
+
+// publishMinWidth republishes Hints.Min.W as the larger of the caller's
+// own minimum and the derived floor below. It re-derives rather than
+// ratchets: an external write is detected by Hints.Min.W having moved
+// since the value this method last published, exactly the way
+// Container.applyContentMin detects one. Only a derived (default) X axis
+// gets a floor — an explicit mode keeps the caller's Hints.Min — and a
+// floor never pushes past an authored Hints.Max.W, which would defeat a
+// fixed width. The floor is published before the natural width is
+// clamped, so ClampToHints re-applies it against the constraint, and a
+// parent layout clamps a stretch child at it. It is not published when
+// no width bound is offered: an unbounded measure's natural width is
+// already the widest the Tree wants, and a floor there would only
+// restate it.
+func (tt *Tree) publishMinWidth(naturalW int) {
+	if !tt.derivedX() {
+		return
+	}
+	if tt.Hints.Min.W != tt.publishedMinW {
+		tt.authoredMinW = tt.Hints.Min.W
+	}
+	floor := tt.derivedMinWidth(naturalW)
+	if mx := tt.Hints.Max.W; mx > 0 && floor > mx {
+		floor = mx
+	}
+	if floor < tt.authoredMinW {
+		floor = tt.authoredMinW
+	}
+	tt.Hints.Min.W = floor
+	tt.publishedMinW = floor
+}
+
+// derivedMinWidth is the intrinsic floor a derived X axis absorbs
+// sideways overflow only down to: the floor of its first or frozen
+// column, plus its lead (caret, indent, selection slot) and any
+// vertical gutter, bounded by the natural width and at least 8 so a
+// tight constraint keeps the Tree legible. A column floor is the
+// effMinWidth of the last frozen column (or column 0 when nothing is
+// frozen); the lead is the widest column-0 lead across the visible
+// rows; the vertical gutter is reserved when the Y axis scrolls.
+func (tt *Tree) derivedMinWidth(naturalW int) int {
+	if len(tt.columns) == 0 {
+		return min(max(8, emptyTreeMinNaturalW()), max(naturalW, 8))
+	}
+	col := tt.frozenCount() - 1
+	if col < 0 {
+		col = 0
+	}
+	floor := tt.effMinWidth(col)
+	floor += tt.maxCol0Lead()
+	if tt.EffectiveOverflowY().scrolls() {
+		floor += theme.Active().Tokens.ScrollbarGutter(tt.scrollBarW())
+	}
+	if floor > naturalW {
+		floor = naturalW
+	}
+	if floor < 8 {
+		floor = 8
+	}
+	return floor
+}
+
+// verticalBarShowsAt predicts updateScrollMetrics pass 1 at the given
+// measure width: the vertical bar shows when the Y axis always scrolls, or
+// when Auto and the row content is taller than the viewport height at that
+// width. The row heights are measured at the column widths resolved for
+// the width being measured, with the vertical gutter taken out when the
+// bar shows — the way the Layout pass narrows the columns and re-measures.
+func (tt *Tree) verticalBarShowsAt(maxW, maxH, gutter int) bool {
+	ey := tt.EffectiveOverflowY()
+	if !ey.scrolls() {
+		return false
+	}
+	if ey == OverflowScroll {
+		return true
+	}
+	// Auto: compare content height with the viewport height at the width
+	// being measured. The height Measure reports (h) is built from rowHOf
+	// at the measure width, plus header, top and bottom chrome — the same
+	// sum the viewport height subtracts at Layout.
+	viewportH := tt.measuredViewportH(maxW, maxH)
+	if viewportH <= 0 {
+		return false
+	}
+	// First probe: heights at the un-narrowed width. If they already fit,
+	// the bar stays off; narrowing only ever makes rows taller, so a fit
+	// here is a fit there too.
+	if tt.measuredRowsHeight(maxW, false) <= viewportH {
+		return false
+	}
+	// Heights at the narrowed width: if the rows still fit once the
+	// gutter is taken out, the bar stays off. Otherwise it shows.
+	return tt.measuredRowsHeight(maxW, true) > viewportH
+}
+
+// measuredViewportH is the body viewport height Layout would use at
+// the given width and height: the granted height minus the header,
+// top band, bottom chrome and RowOffset. The granted height is the
+// height the Measure at this width reports (the natural height at
+// that width, held to the constraint by ClampToHints), so the
+// prediction compares the row content against the viewport the
+// Layout at that width will actually see.
+func (tt *Tree) measuredViewportH(maxW, maxH int) int {
+	granted := maxH
+	if granted <= 0 {
+		granted = tt.measuredNaturalH(maxW)
+	}
+	return granted - (tt.headerH() + tt.topBandH() + tt.bottomChromeH() + tt.RowOffset)
+}
+
+// measuredNaturalH is the height measure computes at the given width,
+// before the horizontal-gutter reservation: header, rows, drop gap,
+// empty state, bottom chrome and top band. It mirrors the h built in
+// measure, so the vertical-bar prediction compares against the same
+// height the parent will grant.
+func (tt *Tree) measuredNaturalH(maxW int) int {
+	h := tt.headerH()
+	for i := 0; i < len(tt.visible); i++ {
+		h += tt.rowHOf(i)
+	}
+	if tt.dropGapRow >= 0 && len(tt.visible) > 0 {
+		h += tt.dropGapH
+	}
+	if len(tt.visible) == 0 {
+		if tt.emptyStateShown() {
+			h += tt.emptyStateSize(maxW).H
+		} else {
+			h += tt.rowH()
+		}
+	}
+	h += tt.bottomChromeH()
+	h += tt.topBandH()
+	return h
+}
+
+// measuredRowsHeight sums the row heights at the given measure width,
+// resolving the columns with the vertical gutter taken out when narrow.
+func (tt *Tree) measuredRowsHeight(maxW int, narrow bool) int {
+	prevMW, prevProbe := tt.colWidthsKey.measureW, tt.probeVBar
+	tt.colWidthsKey.measureW = maxW
+	tt.probeVBar = narrow
+	defer func() { tt.colWidthsKey.measureW, tt.probeVBar = prevMW, prevProbe }()
+	h := 0
+	for i := 0; i < len(tt.visible); i++ {
+		h += tt.rowHOf(i)
+	}
+	if tt.dropGapRow >= 0 && len(tt.visible) > 0 {
+		h += tt.dropGapH
+	}
+	return h
 }
 
 func (tt *Tree) Layout(r render.Rect) {
