@@ -167,3 +167,27 @@ func TestTabViewBadgeGapFollowsSpacingBase(t *testing.T) {
 		})
 	}
 }
+
+// The bar under a tab that shows a count reaches to the end of the tab, where the next
+// one begins, not to the end of the label only.
+func TestTabViewIndicatorSpansTheBadge(t *testing.T) {
+	tv := NewTabView("tv")
+	tv.AddTab("Open", core.NewBaseWidget("a"))
+	tv.AddTab("Closed", core.NewBaseWidget("b"))
+	tv.IndicatorColor = theme.LiteralColor(indicatorMagenta)
+	tv.SetTabBadgeCount(0, 128)
+	tv.Layout(render.Rect{X: 0, Y: 0, W: 400, H: 200})
+	s := canvas.NewCPUSurface(400, 200)
+	tv.Draw(s)
+	left, right := 400, 0
+	for x := range 400 {
+		for y := range tv.StripHeight + 4 {
+			if s.Image().RGBAAt(x, y) == indicatorMagenta {
+				left, right = min(left, x), max(right, x+1)
+			}
+		}
+	}
+	if from, to := tv.HeaderButton(0).Bounds().X, tv.HeaderButton(1).Bounds().X; left != from || right != to {
+		t.Errorf("the bar is at [%d,%d), the tab at [%d,%d)", left, right, from, to)
+	}
+}
