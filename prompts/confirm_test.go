@@ -138,7 +138,7 @@ func TestConfirmDialog_FooterGeometryParity(t *testing.T) {
 
 func TestConfirm_NilAnchorShowsWithoutPanic(t *testing.T) {
 	// Exploratory: Confirm tolerates a nil anchor (zero-size viewport) — it
-	// must open and dismiss cleanly rather than panic in rootBounds/Show.
+	// must open and dismiss cleanly rather than panic in OpenIn/Show.
 	d := Confirm(nil, "Delete row?", "Delete", nil)
 	if !d.IsOpen() {
 		t.Fatalf("dialog should be open after Confirm(nil, ...)")

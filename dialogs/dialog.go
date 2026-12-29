@@ -822,8 +822,22 @@ func (d *Dialog) Open() {
 	if anchor == nil {
 		anchor = d
 	}
-	b := core.RootOf(anchor).Bounds()
-	d.Show(b.W, b.H)
+	d.Show(screenOf(anchor))
+}
+
+// screenOf returns the size of the screen w lives on. The top of a tree is
+// laid out at the screen's size, except a dialog: Show detaches it, so it is the
+// top of its own tree, with the bounds of its card, or none once closed. It
+// answers with the screen it was last shown on.
+func screenOf(w core.Widget) (screenW, screenH int) {
+	root := core.RootOf(w)
+	if d, ok := root.(interface{ ScreenSize() (w, h int) }); ok {
+		if screenW, screenH = d.ScreenSize(); screenW > 0 && screenH > 0 {
+			return screenW, screenH
+		}
+	}
+	b := root.Bounds()
+	return b.W, b.H
 }
 
 // OpenIn shows the dialog sized to the screen that host lives on. Use it when
@@ -837,8 +851,7 @@ func (d *Dialog) OpenIn(host core.Widget) {
 		d.Open()
 		return
 	}
-	b := core.RootOf(host).Bounds()
-	d.Show(b.W, b.H)
+	d.Show(screenOf(host))
 }
 
 // Close is the wireable dismiss, the pair of Open: it dismisses the dialog and
