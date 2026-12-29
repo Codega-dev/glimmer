@@ -400,6 +400,21 @@ func TestComboBox_FreeSoloCommitsUnmatchedTextOnBlur(t *testing.T) {
 	}
 }
 
+// TestComboBox_EscapeThenBlurCommitsNothing: Escape with no list open is for the
+// dialog around the combo, and the typing it abandons must not be committed as
+// that dialog takes the focus away.
+func TestComboBox_EscapeThenBlurCommitsNothing(t *testing.T) {
+	d, c, next := focusedCombo(t, ComboFreeSolo, []string{"Apple", "Banana"})
+	c.SetValue("Apple")
+	c.input.SetText("Cherry")
+	ev := &core.KeyEvent{Key: core.KeyEscape}
+	c.input.OnKeyDown(ev)
+	d.SetFocus(next)
+	if ev.Handled || c.Value() != "Apple" || c.Trigger().Text() != "Apple" {
+		t.Errorf("handled %v, Value = %q, text = %q; want the key passed on and Apple back", ev.Handled, c.Value(), c.Trigger().Text())
+	}
+}
+
 // TestComboBox_BlurPublishesNoUntypedValue: a value set before its option
 // arrived shows as itself, not as the option's label; leaving the field is no
 // edit of it.

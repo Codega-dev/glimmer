@@ -72,6 +72,11 @@ func (c *ComboBox) wireFilterInput() {
 					ev.Handled = true
 					return
 				}
+				// With no list open the key goes on to whatever it closes, and
+				// losing the focus to that must not commit the typing.
+				if c.freeSolo {
+					c.revertTriggerText()
+				}
 			case core.KeyTab:
 				// Tab leaves the field, so it dismisses an open list as a
 				// click outside does; the key itself still moves the focus.
