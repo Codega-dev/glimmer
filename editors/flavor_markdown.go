@@ -1,6 +1,7 @@
 package editors
 
 import (
+	"cmp"
 	"context"
 	"image"
 	"image/color"
@@ -533,6 +534,7 @@ type imageEmbedRenderer struct {
 	// on screen; for paper, where onPaper is set, readyLeaf and fitNode do.
 	onPaper                  bool
 	wantW, wantH, maxW, maxH int
+	filePx                   float64 // size of a pixel of the file; 0 is the UI scale
 
 	// cards stands in for the picture while there is none, made for cardOf; link
 	// is where a linked picture leads, and inline is set beside other text.
@@ -722,7 +724,7 @@ func (r *imageEmbedRenderer) Measure() render.Size {
 		w = float64(r.wantH) / max(tall, 1e-6)
 	case r.wantW <= 0:
 		// A pixel of the file is one at scale 1, as in a browser.
-		w = float64(b.Dx()) * render.UIScale()
+		w = float64(b.Dx()) * cmp.Or(r.filePx, render.UIScale())
 	}
 	if r.maxW > 0 {
 		w = min(w, float64(r.maxW))

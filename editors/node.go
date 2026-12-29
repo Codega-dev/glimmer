@@ -296,6 +296,9 @@ type RenderCtx struct {
 	// paper is the printed document's shared state, set with Print.
 	paper *printSource
 
+	// align is where a line of a paragraph sits in MaxW, set by Drawing.
+	align TextAlign
+
 	// inCompletedTask is set transiently by ListNode.Paint while painting the
 	// blocks of a checked GFM task item (task=="checked"), so the item's child
 	// ParagraphNode knows to apply the struck+dimmed treatment. It never
@@ -846,6 +849,14 @@ func (n *ParagraphNode) paragraphHeaderScale() float64 {
 // text: a printed table cell. It is never part of a parsed document.
 const textScaleAttr = "textScale"
 
+// lineSpacingAttr and inkAttr are the line spacing and the colour of a paragraph
+// a Drawing sets apart from the text: a caption, a quote. Like textScaleAttr
+// they are never part of a parsed document.
+const (
+	lineSpacingAttr = "lineSpacing"
+	inkAttr         = "ink"
+)
+
 // textScale is the paragraph's own size factor, 1 unless textScaleAttr is set.
 func (n *ParagraphNode) textScale() float64 {
 	if n.isCellText() {
@@ -915,6 +926,9 @@ func (n *ParagraphNode) editorStyleColor() (color.RGBA, bool) {
 	if n.isCellText() {
 		return color.RGBA{}, false // the table's
 	}
+	if c, ok := n.Attr(inkAttr).(color.RGBA); ok {
+		return c, true
+	}
 	v := theme.EditorTextStyleParagraph
 	if hv, ok := n.headingVariant(); ok {
 		v = hv
@@ -936,6 +950,9 @@ func (n *ParagraphNode) lineSpacingFactor() float64 {
 		v = hv
 	}
 	if ls := theme.Active().Tokens.EditorTextStyles[v].LineSpacing; ls > 0 {
+		if own, ok := n.Attr(lineSpacingAttr).(float64); ok {
+			ls = own
+		}
 		return ls
 	}
 	return 1.0
@@ -1090,7 +1107,7 @@ func (n *ParagraphNode) Paint(layer canvas.Surface, origin render.Point, ctx *Re
 		if lineStart >= 0 && lineStart < len(offsets) {
 			ls = offsets[lineStart]
 		}
-		x := origin.X + o - ls
+		x := origin.X + o - ls + ctx.lineShift(lines[i])
 		if i == 0 {
 			x += bulletW
 		}

@@ -130,3 +130,14 @@ func codeLineRuneAt(line string, px int, attr render.TextAttr) int {
 	}
 	return len(offs) - 1
 }
+
+// DocumentEm is the em, in pixels, of a paragraph of a proportional document in
+// the active theme at the current UI scale.
+func DocumentEm() float64 { return render.BaseEm() * editorDocScale() }
+
+// NaturalLeading is the line height of the document face over its em: what a
+// text style's LineSpacing of 1 gives. A caller that wants a line height as a
+// multiple of the size divides by it.
+func NaturalLeading() float64 {
+	return float64(render.UILineHeightAtScale(1)) / render.BaseEm()
+}

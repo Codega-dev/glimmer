@@ -522,7 +522,11 @@ func (t *printTable) width() int {
 
 // cellCtx is the context a cell of column c measures and paints in.
 func (t *printTable) cellCtx(c int, ctx *RenderCtx) *RenderCtx {
-	return withMaxW(ctx, max(1, t.widths[c]-2*t.padX()))
+	cell := withMaxW(ctx, max(1, t.widths[c]-2*t.padX()))
+	if cell != nil {
+		cell.align = AlignStart // the table's columns have their own
+	}
+	return cell
 }
 
 // rowHeight is a row's height with its padding.
