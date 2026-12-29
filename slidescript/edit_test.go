@@ -572,3 +572,27 @@ func TestBareMarkerInCRLF(t *testing.T) {
 	last := strings.ReplaceAll(one("|| A\na\n||"), "\n", "\r\n") + "\n"
 	eq(t, headings(parse(t, MoveColumn(last, 0, 1, 0)).Slides[0]), []string{"", "A"})
 }
+
+func TestSetTextWhereThereIsNone(t *testing.T) {
+	src := "---\ntitle: D\n---\n\n---\ntitle: A\n---\n|| ### One\n\n|| Two\n\ntext\n\n:::node x=1%\n:::\n"
+	out := SetText(src, 0, LeadText, 0, "Lead")
+	eq(t, parse(t, out).Slides[0].Lead, "Lead")
+	out = SetText(src, 0, ColumnBodyText, 0, "body")
+	eq(t, parse(t, out).Slides[0].Columns[0].Body, "body")
+	eq(t, parse(t, out).Slides[0].Columns[1].Body, "text")
+	out = SetText(src, 0, NodeBodyText, 0, "note")
+	eq(t, parse(t, out).Slides[0].Nodes[0].Body, "note")
+	eq(t, SetText(src, 0, LeadText, 0, " "), src)
+	eq(t, SetText(src, 0, ColumnBodyText, 7, "x"), src)
+}
+
+func TestInsertFirstSlide(t *testing.T) {
+	eq(t, titles(t, InsertSlide("---\ntitle: D\n---\n", 0)), []string{"New Slide"})
+	eq(t, titles(t, InsertSlide("---\ntitle: D\n---", 0)), []string{"New Slide"})
+}
+
+func TestDeckValue(t *testing.T) {
+	src := "---\ntitle: D\nweight: 30\ntags: [a]\n---\n"
+	eq(t, []string{DeckValue(src, "weight"), DeckValue(src, "title"), DeckValue(src, "tags"), DeckValue(src, "none"), DeckValue("", "x")},
+		[]string{"30", "D", "", "", ""})
+}

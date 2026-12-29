@@ -41,6 +41,7 @@ import (
 	_ "github.com/ricochet2200/glimmer/editors/docx"
 	_ "github.com/ricochet2200/glimmer/editors/golang"
 	_ "github.com/ricochet2200/glimmer/editors/lsp"
+	_ "github.com/ricochet2200/glimmer/editors/slidetext"
 	"github.com/ricochet2200/glimmer/scenes"
 	"github.com/ricochet2200/glimmer/theme"
 	"github.com/ricochet2200/glimmer/themes"

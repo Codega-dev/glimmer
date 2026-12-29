@@ -198,6 +198,27 @@ type DrawnLink struct {
 	Rect render.Rect
 }
 
+// DrawnPicture is one picture in the text.
+type DrawnPicture struct {
+	Src  string
+	Rect render.Rect
+}
+
+// Pictures answers where the pictures are, in the drawing's own coordinates and
+// in the order they are painted.
+func (d *Drawing) Pictures() []DrawnPicture {
+	var out []DrawnPicture
+	ctx := *d.ctx
+	ctx.OnPaintLinkRun = nil
+	ctx.OnPaintEmbed = func(e *EmbedNode, r render.Rect) {
+		if src, _ := e.Attr("url").(string); src != "" {
+			out = append(out, DrawnPicture{Src: src, Rect: r})
+		}
+	}
+	d.paint(&ctx, canvas.NewCPUSurface(1, 1), render.Point{})
+	return out
+}
+
 func (d *Drawing) paint(ctx *RenderCtx, s canvas.Surface, at render.Point) {
 	theme.With(d.theme, d.scale, func() {
 		for _, b := range d.blocks {

@@ -102,6 +102,7 @@ var compositionPackages = []string{
 	"layout",
 	"menus",
 	"print/book",
+	"slides",
 	"uml",
 }
 
@@ -118,6 +119,7 @@ var treeBindingsPackages = []string{
 	"graphs",
 	"inputs",
 	"menus",
+	"slides",
 	"uml",
 }
 
@@ -134,6 +136,7 @@ var receiverAssignPackages = []string{
 	"graphs",
 	"inputs",
 	"menus",
+	"slides",
 	"uml",
 }
 

@@ -386,11 +386,13 @@ func SlideText(src string, slide int, region TextRegion, index int) (string, boo
 }
 
 // SetText replaces a text region with what was typed. Titles and headings are
-// kept to one line.
+// kept to one line. A lead, column or callout without text gets it where its text
+// belongs.
 func SetText(src string, slide int, region TextRegion, index int, value string) string {
-	t, ok := slideAt(src, slide).Text(region, index)
+	s := slideAt(src, slide)
+	t, ok := s.Text(region, index)
 	if !ok {
-		return src
+		return addText(src, s, region, index, value)
 	}
 	switch region {
 	case TitleText, ColumnHeadingText:
@@ -400,6 +402,26 @@ func SetText(src string, slide int, region TextRegion, index int, value string) 
 		value = " " + value // a bare "||" needs the space to stay a marker
 	}
 	return replace(src, t.Span, withEOL(src, value))
+}
+
+// addText gives a region that has no text its first.
+func addText(src string, s *SlideLayout, region TextRegion, index int, value string) string {
+	if s == nil || strings.TrimSpace(value) == "" {
+		return src
+	}
+	switch region {
+	case LeadText:
+		return insert(src, s.Body.Start, withEOL(src, value+"\n\n"))
+	case ColumnBodyText:
+		if index >= 0 && index < len(s.Columns) {
+			return insert(src, s.lines[s.Columns[index].HeadingLine].end(), withEOL(src, "\n\n"+value))
+		}
+	case NodeBodyText:
+		if e := s.Element(KindNode, index); e != nil {
+			return insert(src, e.AttrSpan.End, withEOL(src, "\n"+value))
+		}
+	}
+	return src
 }
 
 // yamlValue is v as a YAML scalar on one line: bare where that reads back as v,
@@ -664,8 +686,12 @@ func MoveSlide(src string, from, to int) string {
 	})
 }
 
-// InsertSlide inserts a new slide after slide i.
+// InsertSlide inserts a new slide after slide i, or the first one into a deck
+// that has none.
 func InsertSlide(src string, i int) string {
+	if len(SlideSpans(src)) == 0 && len(splitBlocks(src)) > 1 {
+		return strings.TrimRight(src, "\r\n") + withEOL(src, "\n\n---\ntitle: New Slide\n---\nNew slide content.\n")
+	}
 	return onWholeLines(src, func(src string, spans []Span) string {
 		if i < 0 || i >= len(spans) {
 			return src

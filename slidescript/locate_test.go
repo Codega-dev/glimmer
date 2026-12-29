@@ -138,7 +138,7 @@ func TestLocateTexts(t *testing.T) {
 	edited = SetText(edited, 1, NodeBodyText, 1, "**Renamed**")
 	nodes := parse(t, edited).Slides[1].Nodes
 	eq(t, []string{nodes[0].Body, nodes[1].Body}, []string{"**Node 1**\nTop-left", "**Renamed**"})
-	eq(t, SetText(located, 1, LeadText, 3, "x"), located)
+	eq(t, SetText(located, 1, ColumnBodyText, 3, "x"), located)
 }
 
 func TestLocateOffsets(t *testing.T) {

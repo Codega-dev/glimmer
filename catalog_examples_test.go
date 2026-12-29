@@ -22,6 +22,7 @@ import (
 	_ "github.com/ricochet2200/glimmer/files"
 	_ "github.com/ricochet2200/glimmer/graphs"
 	_ "github.com/ricochet2200/glimmer/inputs"
+	_ "github.com/ricochet2200/glimmer/slides"
 	_ "github.com/ricochet2200/glimmer/uml"
 )
 

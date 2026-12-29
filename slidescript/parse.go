@@ -100,6 +100,23 @@ var colorValue = regexp.MustCompile(`(?i)^(#|rgb|hsl|transparent|inherit|initial
 // image address.
 func IsColor(bg string) bool { return colorValue.MatchString(bg) }
 
+// DeckValue is one key of the deck's YAML block as text, "" when it is not
+// there or is a list or a map. It reads the keys DeckConfig does not name: what
+// an application keeps with its decks.
+func DeckValue(src, key string) string {
+	blocks := splitBlocks(src)
+	var m map[string]any
+	if len(blocks) < 2 || unmarshal(blocks[1].text(), &m) != nil {
+		return ""
+	}
+	switch v := m[key].(type) {
+	case nil, []any, map[string]any:
+		return ""
+	default:
+		return fmt.Sprint(v)
+	}
+}
+
 // Equal reports whether both slides were written the same, crop included.
 func (s Slide) Equal(o Slide) bool {
 	sameCrop := s.Crop == o.Crop || s.Crop != nil && o.Crop != nil && *s.Crop == *o.Crop

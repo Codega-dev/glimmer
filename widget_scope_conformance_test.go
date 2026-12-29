@@ -58,6 +58,7 @@ func widgetGateExclusionTable(extra map[string]string) map[string]string {
 var widgetGateSharedExclusions = map[string]string{
 	"core":                              "defines the BaseWidget root itself; it is the base type, not a package of widgets embedding it",
 	"diagram/mermaid":                   "Mermaid parser/writer; its c4Node shares a name with diagram/view's widget but embeds no core.BaseWidget",
+	"slidescript":                       "deck parser and source edits; its Slide, Deck and Image share names with widgets but embed no core.BaseWidget",
 	"scenes":                            "scene registry and shot-harness helpers, not shipped widget code",
 	"testutil":                          "test fakes and assertions, not shipped widget code",
 	"tests/orderlines":                  "designed-page test fixture under tests/, not shipped widget code",
