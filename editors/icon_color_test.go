@@ -102,7 +102,18 @@ func TestIconColor(t *testing.T) {
 			}
 		}
 
-		for _, bad := range []string{"nonsense", "#ff0000", "ff0000", "rgb(255,0,0)", ""} {
+		// A value of its own: as it is where it reads, else moved toward the text colour.
+		for hex, own := range map[string]color.RGBA{"b3261e": {R: 0xb3, G: 0x26, B: 0x1e, A: 255}, "F4F4A0": {R: 0xf4, G: 0xf4, B: 0xa0, A: 255}, "101010": {R: 16, G: 16, B: 16, A: 255}} {
+			drawn := render.TowardContrast(own, text, render.MarkContrastMin, page)
+			if render.ContrastRatio(drawn, page) < render.MarkContrastMin {
+				t.Errorf("%s %s: %v is not readable on the page", name, hex, drawn)
+			}
+			if img := paintIcon(t, "![Notes](icon:notes?color="+hex+")"); !drawnIn(img, plain, page, text, drawn) {
+				t.Errorf("%s %s: not drawn in %v", name, hex, drawn)
+			}
+		}
+
+		for _, bad := range []string{"nonsense", "#ff0000", "f00", "ff000080", "rgb(255,0,0)", ""} {
 			if img := paintIcon(t, "![Notes](icon:notes?color="+bad+")"); !drawnIn(img, plain, page, text, text) {
 				t.Errorf("%s: colour %q is not drawn in the text colour", name, bad)
 			}
@@ -114,9 +125,48 @@ func TestIconColor(t *testing.T) {
 		"![Notes](icon:notes?color=info)",
 		"A ![Notes](icon:notes?color=teal) and ![Bell](icon:bell) in a line",
 		"![Notes](icon:notes?color=nonsense)",
+		"![Notes](icon:notes?color=b3261e&inverse)",
 	} {
 		if got := fl.Serialize(fl.Parse(src)); got != src {
 			t.Errorf("round trip changed %q into %q", src, got)
+		}
+	}
+}
+
+// TestIconInverse checks that an inverse icon is a box of its colour with the glyph in
+// whichever of the page's two colours reads better on it.
+func TestIconInverse(t *testing.T) {
+	prev := theme.Active()
+	t.Cleanup(func() { theme.SetTheme(prev) })
+	for name, th := range map[string]*theme.Theme{"light": themes.Light(), "dark": themes.Dark()} {
+		theme.SetTheme(th)
+		tok := th.Tokens
+		for query, fill := range map[string]color.RGBA{
+			"inverse":              tok.OnSurface,
+			"color=nope&inverse":   tok.OnSurface,
+			"color=b3261e&inverse": render.TowardContrast(color.RGBA{R: 0xb3, G: 0x26, B: 0x1e, A: 255}, tok.OnSurface, render.MarkContrastMin, tok.Surface),
+			// CommonMark reads the reference as "&".
+			"color=nope&amp;inverse": tok.OnSurface,
+		} {
+			img := paintIcon(t, "![Notes](icon:notes?"+query+")")
+			ink := render.BestInk(fill, tok.Surface, tok.OnSurface)
+			filled, inked := 0, 0
+			for y := 0; y < 64; y++ {
+				for x := 0; x < 64; x++ {
+					switch c := img.RGBAAt(x, y); {
+					case c == fill:
+						filled++
+					case x > 11 && x < 21 && y > 11 && y < 21 && render.ContrastRatio(c, ink) < render.ContrastRatio(c, fill):
+						inked++ // well inside the box: the glyph's strokes, thinner than a pixel
+					}
+				}
+			}
+			if filled < 60 || inked < 5 {
+				t.Errorf("%s %s: %d pixels of the box, %d of the glyph", name, query, filled, inked)
+			}
+			if render.ContrastRatio(ink, fill) < render.MarkContrastMin {
+				t.Errorf("%s %s: the glyph does not read on its box", name, query)
+			}
 		}
 	}
 }

@@ -594,38 +594,47 @@ const iconScheme = "icon:"
 // for one the host's loader has a picture for. An optional query
 // (`?color=info`) is not part of the name.
 func (r *imageEmbedRenderer) iconName() string {
-	name, _, ok := r.iconAddress()
+	icon, ok := r.iconAddress()
 	if !ok {
 		return ""
 	}
 	if r.resolve(); r.img != nil {
 		return ""
 	}
-	return name
+	return icon.name
 }
 
-// iconAddress splits an icon address into the glyph name and the colour name
-// of its `color=` query ("" when there is none). ok is false for any other
-// address.
-func (r *imageEmbedRenderer) iconAddress() (name, colour string, ok bool) {
-	rest, ok := strings.CutPrefix(r.url, iconScheme)
+// iconAddress is what an icon address says.
+type iconAddress struct {
+	name    string // of the glyph
+	colour  string // the value of `color=`, "" for none
+	inverse bool   // drawn out of a box of the colour
+}
+
+// iconAddress reads an icon address. ok is false for any other address.
+func (r *imageEmbedRenderer) iconAddress() (a iconAddress, ok bool) {
+	rest, ok := strings.CutPrefix(linkAddress(r.url), iconScheme)
 	if !ok {
-		return "", "", false
+		return a, false
 	}
 	name, query, _ := strings.Cut(rest, "?")
+	a.name = name
 	for _, pair := range strings.Split(query, "&") {
-		if k, v, found := strings.Cut(pair, "="); found && k == "color" {
-			colour = v
+		switch k, v, _ := strings.Cut(pair, "="); k {
+		case "color":
+			a.colour = v
+		case "inverse":
+			a.inverse = v == ""
 		}
 	}
-	return name, colour, true
+	return a, true
 }
 
 // iconColor is the colour an icon is drawn in: the theme's tone of the colour
 // its address names (`primary`, `info`, `success`, `warning`, `error`, or a
-// categorical palette name in any case), moved toward the text colour only as
-// far as it takes to stay readable on the page, so it holds up on paper. An
-// absent or unknown name — a raw colour value included — gives the text colour.
+// categorical palette name in any case), or six hex digits, moved toward the text
+// colour only as far as it takes to stay readable on the page, so it holds up on
+// paper and in a dark theme. Anything else gives the text colour.
 func iconColor(th *theme.Theme, colour string) color.RGBA {
 	tok := th.Tokens
 	var c color.RGBA
@@ -642,10 +651,14 @@ func iconColor(th *theme.Theme, colour string) color.RGBA {
 		c = tok.Error
 	default:
 		slot := slices.IndexFunc(theme.CategoricalNames[:], func(n string) bool { return strings.ToLower(n) == name })
-		if name == "" || slot < 0 {
+		if slot >= 0 && name != "" {
+			return th.CategoricalTone(slot).Strong
+		}
+		own, ok := theme.ParseHexColor(name)
+		if !ok || len(name) != 6 {
 			return tok.OnSurface
 		}
-		return th.CategoricalTone(slot).Strong
+		c = own
 	}
 	return render.TowardContrast(c, tok.OnSurface, render.MarkContrastMin, tok.Surface)
 }
@@ -703,11 +716,19 @@ func (r *imageEmbedRenderer) Measure() render.Size {
 
 func (r *imageEmbedRenderer) Paint(layer canvas.Surface, origin render.Point) {
 	if name := r.iconName(); name != "" {
-		// The glyph is a mask at twice its box, so paper shows a clean edge.
 		edge := r.iconEdge()
-		_, colour, _ := r.iconAddress()
-		if img := theme.Active().ResolveIcon(name, 2*edge); img != nil {
-			layer.DrawImageRectTinted(img, image.Rect(origin.X, origin.Y, origin.X+edge, origin.Y+edge), iconColor(theme.Active(), colour))
+		icon, _ := r.iconAddress()
+		th := theme.Active()
+		box, tone := image.Rect(origin.X, origin.Y, origin.X+edge, origin.Y+edge), iconColor(th, icon.colour)
+		if icon.inverse {
+			round := max(1, edge/6)
+			canvas.FillRoundedRectParts(layer, box, [4]int{round, round, round, round}, tone)
+			tone = render.BestInk(tone, th.Tokens.Surface, th.Tokens.OnSurface)
+			box = box.Inset(max(1, edge/12))
+		}
+		// The glyph is a mask at twice its box, so paper shows a clean edge.
+		if img := th.ResolveIcon(name, 2*box.Dx()); img != nil {
+			layer.DrawImageRectTinted(img, box, tone)
 		}
 		return
 	}
