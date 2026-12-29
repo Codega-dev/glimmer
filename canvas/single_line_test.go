@@ -21,8 +21,8 @@ func TestDrawText_LineBreakPaintsAsOneLine(t *testing.T) {
 		surf.DrawText(s, face, image.Pt(4, 24), color.Black)
 		return surf.Image().Pix
 	}
-	broken := paint("first line\nsecond line\r\nthird")
-	oneLine := paint("first line second line  third")
+	broken := paint("first line\nsecond line\r\nthird\vand\u2028last")
+	oneLine := paint("first line second line  third and last")
 	if !bytes.Equal(broken, oneLine) {
 		t.Fatal("text with line breaks does not paint as the one line the baseline contract promises")
 	}
@@ -56,9 +56,9 @@ func TestSingleLine_PreservesRuneCountAndUnbrokenStrings(t *testing.T) {
 	if got := SingleLine("plain"); got != "plain" {
 		t.Fatalf("unbroken string changed: %q", got)
 	}
-	in := "a\r\nb\nc\r"
+	in := "a\r\nb\nc\rd\ve\ff\u0085g\u2028h\u2029 – é"
 	got := SingleLine(in)
-	if got != "a  b c " {
+	if got != "a  b c d e f g h  – é" {
 		t.Fatalf("SingleLine(%q) = %q", in, got)
 	}
 	if len([]rune(got)) != len([]rune(in)) {
