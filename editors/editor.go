@@ -289,6 +289,9 @@ type Editor struct {
 	// in the document, kept to be saved again. See LoadReview.
 	heldReview Review
 
+	// insertionMarks are the places where text is still to come (MarkInsertion).
+	insertionMarks []*InsertionMark
+
 	// suggestingChanged fires when SetSuggesting switches the mode.
 	suggestingChanged core.Publisher[bool]
 

@@ -45,6 +45,8 @@ debounce:
 		}
 	}
 
+	e.tickInsertionMarks()
+
 	// Hover popup: the cursor has been parked over a doc position
 	// long enough — ask the flavor / LSP for hover docs.
 	e.maybeFireHover()
@@ -149,6 +151,7 @@ func (e *Editor) Draw(s canvas.Surface) {
 		if e.focused && e.effectiveEditable() && e.caretVisible {
 			e.paintCaret(layer, ctx)
 		}
+		e.paintInsertionMarks(layer)
 
 		// Edit-mode selected-embed outline. Single 1px ring around the
 		// embed's painted bounds — chrome-light analog of CanvasNode's
@@ -219,12 +222,16 @@ func (e *Editor) paintCaret(layer canvas.Surface, ctx *RenderCtx) {
 	// pt.Y is already the glyph band top (naturalPointForPosition routes
 	// through lineTextTop, the same split Paint uses), so the caret sits
 	// on the glyphs inside the spaced pitch rather than at the pitch top.
-	height := render.BasicTextHeight
-	if block := BlockOf(e.Doc, e.Selection.Focus.NodeID); block != nil {
-		scale := e.blockRenderScale(block)
-		height = paragraphUnspacedHeight(scale, metricsFor(e.Flavor))
+	fillRect(layer, float64(pt.X), float64(pt.Y), 1, float64(e.caretHeight(e.Selection.Focus)), col)
+}
+
+// caretHeight is the height of a caret at p.
+func (e *Editor) caretHeight(p Position) int {
+	block := BlockOf(e.Doc, p.NodeID)
+	if block == nil {
+		return render.BasicTextHeight
 	}
-	fillRect(layer, float64(pt.X), float64(pt.Y), 1, float64(height), col)
+	return paragraphUnspacedHeight(e.blockRenderScale(block), metricsFor(e.Flavor))
 }
 
 // paintEmbedSelection draws a 1px Primary ring around rect (in
