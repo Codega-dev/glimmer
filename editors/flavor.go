@@ -156,6 +156,10 @@ type Command struct {
 	ShortcutKey  core.Key
 	ShortcutMods core.Modifiers
 	Apply        func(*Editor)
+	// ApplyAt, when set, runs in place of Apply on a click of the command's own
+	// button, and gets the widget that was clicked: the button, or the menu it
+	// is folded into. It is for a command that opens a popup under its button.
+	ApplyAt func(e *Editor, button core.Widget)
 	// IsActive marks a toggle command whose state is "on" at the caret
 	// (Bold, H1, …) — the toolbar gives it the Material 3 selected (tonal) fill.
 	IsActive func(*Editor) bool

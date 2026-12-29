@@ -194,6 +194,11 @@ type Editor struct {
 	// the same screen-level-modal lifetime as linkDialog.
 	imageDialog *ImageDialog
 
+	// symbolPicker is the open emoji and icon picker (OpenSymbolPicker), or
+	// nil, and symbolPopover what it is shown in.
+	symbolPicker  *SymbolPicker
+	symbolPopover *inputs.Popover
+
 	// offsetY is the editor's vertical scroll offset in pixels. 0 means
 	// the document's first line is at the top of the viewport; larger
 	// values reveal lines further down. Mouse wheel and scrollbar drag

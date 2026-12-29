@@ -169,6 +169,9 @@ else draws the text colour.
 pressed: `icon:notes?inverse`, `icon:notes?color=b3261e&inverse`. The address,
 query included, is written back as it was written.
 
+The editor has a [picker](widgets/editors/editor/emoji-and-icons.md) that writes
+these addresses.
+
 ## Fence embeds
 
 A fenced code block whose info string names a **registered** builder renders as a live

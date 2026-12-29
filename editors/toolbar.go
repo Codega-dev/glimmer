@@ -439,6 +439,9 @@ func (t *EditorToolbar) buildRailButton(rail *inputs.ButtonGroup, cmd Command) *
 	}
 	applyToolbarFill(b)
 	b.SetFixedSize(s.ButtonSize, s.ButtonSize) // explicit slot size wins over icon auto-sizing
+	if at := cmd.ApplyAt; at != nil {
+		cmd.Apply = func(e *Editor) { at(e, t.bar.AnchorOf(b)) }
+	}
 	b.SubscribeClicked(apply)
 	tooltip := cmd.Label
 	if cmd.ShortcutKey != core.KeyNone {

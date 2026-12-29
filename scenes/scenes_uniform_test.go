@@ -77,6 +77,7 @@ func TestCanvasUniformPerWidget(t *testing.T) {
 // folding it into Tree would raise every 660x420 tree-* shot.
 // "editorcomparison" is one document as long as all that a comparison can mark: a
 // canvas family of its own, or every editor-* shot would grow by a third for it.
+// "symbolpickerphone" shows the picker in a window as narrow as a phone's.
 var sceneAliases = map[string]string{
 	"togglebutton":           "togglebutton (Segmented ButtonGroup)",
 	"daterange":              "DateRangePicker",
@@ -86,6 +87,7 @@ var sceneAliases = map[string]string{
 	"conditionrowconditions": "Table",
 	"treefilterpopupchips":   "tree-filter-popup-chips (Tree)",
 	"editorcomparison":       "editor-comparison (Editor)",
+	"symbolpickerphone":      "symbol-picker-phone (SymbolPicker)",
 }
 
 // widgetOf matches a scene name to its catalog widget by rejoining name

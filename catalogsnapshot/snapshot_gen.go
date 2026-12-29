@@ -88,6 +88,7 @@ var Entries = []Entry{
 	{Name: "Splitter", Category: "containers", Summary: "Draggable divider between two siblings.", SourceFile: ""},
 	{Name: "StackedWidget", Category: "containers", Summary: "Single-active-page stack (Qt's QStackedWidget). TabView composes one internally.", SourceFile: "inputs/stacked.go"},
 	{Name: "Stepper", Category: "containers", Summary: "Ordered step progress: numbered nodes + connectors (Horizontal / Vertical, linear / non-linear).", SourceFile: "inputs/stepper.go"},
+	{Name: "SymbolPicker", Category: "inputs", Summary: "Panel to pick an emoji or an icon from: a search, a tab per emoji group and icon set, a grid, and the theme's colours for icons. Opened over an editor by Editor.OpenSymbolPicker.", SourceFile: "editors/symbol_picker.go"},
 	{Name: "TabView", Category: "containers", Summary: "Tab strip plus stacked content (Standard / FullWidth / Inline; overflow pans automatically).", SourceFile: "inputs/tabview.go"},
 	{Name: "TextInput", Category: "inputs", Summary: "Single- or multi-line text input with Filled / Outlined variants.", SourceFile: "inputs/textinput.go"},
 	{Name: "TimeField", Category: "datetime", Summary: "Keyboard-first segmented time input. MUI X TimeField.", SourceFile: "datetime/time_field.go"},

@@ -65,6 +65,13 @@ type MarkdownFlavor struct {
 	// turns the rule off, since glimmer itself holds no icon-set registry.
 	// Like the other format rules it runs only where FrontMatter is on.
 	IconLookup IconLookup
+
+	// IconSets, when non-nil, gives the host's icon sets, which the emoji and
+	// icon picker shows after the theme's own set. It is asked each time the
+	// picker opens. An icon's address goes into the document as it is given,
+	// with the chosen colour added (`icon:brand/logo?color=info`), and is drawn
+	// as any image is: OnLoadImage has its picture, or the theme its glyph.
+	IconSets func() []IconSet
 }
 
 // strikesCompletedTasks reports the flavor's completed-task render choice. It
@@ -283,6 +290,12 @@ func (MarkdownFlavor) Commands() []Command {
 			Label: "Table",
 			Icon:  theme.IconTable,
 			Apply: func(e *Editor) { e.InsertTableBlock() },
+		},
+		{
+			Label:     "Emoji and icons",
+			Icon:      "face",
+			ApplyAt:   func(e *Editor, button core.Widget) { e.OpenSymbolPicker(button) },
+			IsEnabled: (*Editor).CanInsertSymbol,
 		},
 	}
 }
@@ -530,6 +543,9 @@ type imageEmbedRenderer struct {
 
 	// inCell has an icon drawn at the size of a table cell's text.
 	inCell bool
+
+	// edge is an icon's box where it does not stand beside text, 0 where it does.
+	edge int
 }
 
 // card is the card shown in the picture's place, or nil when there is a
@@ -666,6 +682,9 @@ func iconColor(th *theme.Theme, colour string) color.RGBA {
 // iconEdge is an icon's box beside document text: the paragraph's em with a
 // little air, so a line holding one keeps its height.
 func (r *imageEmbedRenderer) iconEdge() int {
+	if r.edge > 0 {
+		return r.edge
+	}
 	const overEm = 1.2
 	em := render.BaseEm() * editorDocScale()
 	if r.inCell {

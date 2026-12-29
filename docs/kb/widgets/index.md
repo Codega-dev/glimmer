@@ -135,6 +135,7 @@ Interactive form controls, data rows, and document/file surfaces.
 - [SelectableList](inputs/selectable-list/index.md)
 - [Slider](inputs/slider/index.md)
 - [SpaceField](inputs/space-field/index.md) (the spacing-property editor: a rung combo plus a custom px field)
+- [SymbolPicker](inputs/symbol-picker/index.md) (implemented in `editors`; emoji and icons, opened by `Editor.OpenSymbolPicker`)
 - [TextInput](inputs/text-input/index.md)
 - [Toolbar](inputs/toolbar/index.md)
 - [Tree](inputs/tree/index.md) (variants select the `Table` / `List` shapes)
