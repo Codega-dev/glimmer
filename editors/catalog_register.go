@@ -50,7 +50,8 @@ func init() {
 		Inputs: []catalog.BindInput{{
 			Field: "source", Type: "string", Setter: "SetSource", Property: "Source",
 		}},
-		New: func(id string) core.Widget { return NewEditor(id, nil) },
+		Signals: []catalog.SignalEntry{{Name: "Changed", ParamType: "string"}},
+		New:     func(id string) core.Widget { return NewEditor(id, nil) },
 		Example: func(w core.Widget) {
 			e := w.(*Editor)
 			if e.Source() == "" {

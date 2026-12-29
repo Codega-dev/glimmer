@@ -909,9 +909,9 @@ type DesignerColumnRenameEvent struct {
 	Title string
 }
 
-// DesignerCellEditedEvent carries a default-cell edit commit: the node,
+// CellEditedEvent carries a default-cell edit commit: the node,
 // column, and new text (already written back into the node).
-type DesignerCellEditedEvent struct {
+type CellEditedEvent struct {
 	Node *TreeNode
 	Col  int
 	Text string
@@ -923,9 +923,9 @@ type DesignerColumnResizedEvent struct {
 	Width int
 }
 
-// DesignerRowMovedEvent carries a row drag-move commit: the moved node,
+// RowMovedEvent carries a row drag-move commit: the moved node,
 // its new parent, and its final child position within it.
-type DesignerRowMovedEvent struct {
+type RowMovedEvent struct {
 	Node      *TreeNode
 	NewParent *TreeNode
 	Index     int

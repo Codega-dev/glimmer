@@ -147,6 +147,19 @@ var treeRowsChangedSignal = catalog.SignalEntry{Name: "RowsChanged", ParamType: 
 // SubscribeQueryChanged.
 var treeQueryChangedSignal = catalog.SignalEntry{Name: "QueryChanged", ParamType: "TreeQuery"}
 
+// treeOutlineSignals are the events of a Tree whose rows a person arranges: a
+// row folded or unfolded, moved (RowReorder), renamed in its cell, dropped on
+// from another widget (AcceptedRowTypes), or right-clicked. An outline, a
+// playlist or a menu editor wires them in its designed file. Backed by the
+// Subscribe methods of the same names.
+var treeOutlineSignals = []catalog.SignalEntry{
+	{Name: "NodeToggle", ParamType: "NodeToggleEvent"},
+	{Name: "RowMoved", ParamType: "RowMovedEvent"},
+	{Name: "CellEdited", ParamType: "CellEditedEvent"},
+	{Name: "RowDrop", ParamType: "*RowDropEvent"},
+	{Name: "RowMenu", ParamType: "RowMenuEvent"},
+}
+
 // treeEmptyCatalog returns the Tree's four empty-state FieldSpecs and the
 // EmptyAction signal entry through the shared emptySlotCatalog, so every
 // empty-state owner meets the same names, labels, defaults and order. The
@@ -181,7 +194,7 @@ func treeSpec() catalog.Widget {
 		Qualifier:   "inputs",
 		DataShape:   catalog.DataShapeRows,
 		Outputs:     []catalog.BindOutput{treeSelectedRowOutput, treeSelectedCountOutput, treeActivatedRowOutput, treeActionRowOutput},
-		Signals:     []catalog.SignalEntry{treeSelectionSignal, treeSelectionCountSignal, treeRowClickedSignal, treeActivationSignal, treeRowActionSignal, treeRowsChangedSignal, treeQueryChangedSignal, treeDeleteErrorSignal, treeEmptyActionSignal},
+		Signals:     append([]catalog.SignalEntry{treeSelectionSignal, treeSelectionCountSignal, treeRowClickedSignal, treeActivationSignal, treeRowActionSignal, treeRowsChangedSignal, treeQueryChangedSignal, treeDeleteErrorSignal, treeEmptyActionSignal}, treeOutlineSignals...),
 		Methods:     []catalog.MethodEntry{treeReloadMethod, treeCreateMethod, treeDeleteRowMethod, treeDeleteSelectedMethod},
 		New:         func(id string) core.Widget { return NewTable(id) },
 		Fields:      treeFieldsFor(asTree),
