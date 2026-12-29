@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/dispatch"
 	"github.com/ricochet2200/glimmer/layout"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
@@ -13,7 +14,9 @@ import (
 // ChipInput is a list of short values (email addresses, tags) edited as
 // removable chips followed by an inline text entry.
 //
-//   - Enter or comma commits the typed text as a chip.
+//   - Enter or comma commits the typed text as a chip; so does leaving the
+//     field with text typed.
+//   - A press anywhere on the frame puts the caret in the entry.
 //   - Backspace on an empty entry removes the last chip.
 //   - Every chip is removable by its ✕.
 //   - SetValidator marks an entry the validator rejects (the frame's 2px
@@ -187,10 +190,30 @@ func (c *ChipInput) wire() {
 	// field checks itself when the entry loses focus — a tab-through surfaces
 	// the error without waiting for save.
 	c.entry.SubscribeBlurred(func() {
+		// Leaving the field commits what was typed, as a free-solo ComboBox
+		// does on dismiss: text left in the entry is not in Values, so a
+		// host reading Values on its own button press would miss it.
+		if strings.TrimSpace(c.entry.Text()) != "" {
+			c.commit()
+		}
 		if c.field.ValidateOn() == ValidateOnBlur {
 			c.Validate()
 		}
 	})
+
+	// The whole frame is the typing target, as it is for TextInput and
+	// ComboBox: an empty entry measures only its inset, so a press on the
+	// frame that no chip and not the entry took puts the caret in the entry.
+	prevDown := c.field.OnMouseDown
+	c.field.OnMouseDown = func(ev *core.MouseEvent) {
+		if prevDown != nil {
+			prevDown(ev)
+		}
+		if ev.Button != core.MouseButtonLeft || c.inert() {
+			return
+		}
+		dispatch.SetFocus(c.entry)
+	}
 
 	prevText := c.entry.OnTextInput
 	c.entry.OnTextInput = func(r rune) {

@@ -12,7 +12,11 @@ with chips, focused while typing, invalid entry.
 
 ## Behaviour
 
-- **Enter** or **comma** commits the typed text as a chip.
+- **Enter** or **comma** commits the typed text as a chip. Leaving the field
+  with text typed commits it too, so a host that reads `Values()` from its own
+  button sees what was typed.
+- A press anywhere on the frame puts the caret in the entry: the whole field
+  is the typing target, not the few pixels an empty entry measures.
 - **Backspace** on an empty entry removes the last chip.
 - Every chip has a ✕ that removes it.
 - `SetValidator(func(string) error)` marks an entry it rejects — the frame's

@@ -639,11 +639,23 @@ func (t *TextInput) Content() core.Widget { return t.content }
 // are its users). Focus stays the host's: the host calls SetFocused from its
 // own focus handler as the content gains and loses focus. Pass nil to remove
 // the content and restore the text surface.
+//
+// **invariant:** the content's parent is this frame for as long as it is
+// installed, so everything that walks the parent chain reaches it: the
+// dispatcher's stale-focus sweep (a focused widget whose chain does not reach
+// the root loses focus on the next frame), core.EffectiveAccess, and
+// Repaint's bubble.
 func (t *TextInput) SetContent(w core.Widget) {
 	if t.content == w {
 		return
 	}
+	if old := t.content; old != nil && old.Base().Parent() == core.Widget(t) {
+		old.Base().SetParent(nil)
+	}
 	t.content = w
+	if w != nil {
+		w.Base().SetParent(t)
+	}
 	t.typingOff = w != nil
 	t.Repaint()
 }

@@ -70,7 +70,10 @@ and content height + 2 × `Space(1)` so it never touches the ring),
 drawn after the chrome, routed in `Children`, floating the label — while the
 frame paints no text, placeholder or caret and sets `typingOff`. Focus stays
 the host's: the host drives the focused ring with `SetFocused` from its own
-focus handler.
+focus handler. `SetContent` makes the frame the content's parent (and cuts the
+link when the content is replaced or removed), so a focusable widget inside the
+content keeps focus: the dispatcher drops focus from any widget whose parent
+chain does not reach the root.
 
 `FieldSpecs(frame, sync)` is the shared Label / HelperText / ErrorText fields
 and Variant / Size / Required / Error / Enabled / ReadOnly features — one
