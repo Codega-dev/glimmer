@@ -26,6 +26,7 @@ type node struct {
 	kids   []*node
 	parent *node
 	open   bool // it never got its close tag
+	depth  int
 }
 
 func (n *node) is(names ...string) bool {
@@ -40,12 +41,17 @@ func (n *node) is(names ...string) bool {
 	return false
 }
 
+// deepest is how deep elements stand in each other. One further in is taken for empty, with
+// what it holds after it: every level is written through all the levels around it. Browsers
+// have such a limit too.
+const deepest = 100
+
 // build makes the tree of pieces, closing what a browser closes. The root has no name.
 func build(pieces []piece) *node {
 	root := &node{}
 	at := root
 	add := func(p piece) *node {
-		n := &node{piece: p, parent: at}
+		n := &node{piece: p, parent: at, depth: at.depth + 1}
 		at.kids = append(at.kids, n)
 		return n
 	}
@@ -78,7 +84,7 @@ func build(pieces []piece) *node {
 				at = at.parent
 			}
 			n := add(p)
-			if !void[p.tag.name] && !p.tag.closed {
+			if !void[p.tag.name] && !p.tag.closed && n.depth < deepest {
 				n.open = true
 				at = n
 			}
