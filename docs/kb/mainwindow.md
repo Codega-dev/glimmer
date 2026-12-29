@@ -74,15 +74,41 @@ window's hook keeps firing for the life of the process.
 
 ## The web build
 
-The same code compiles to WebAssembly:
+The same code compiles to WebAssembly. In your app's main package:
 
 ```sh
-GOOS=js GOARCH=wasm go build -o web/demo.wasm ./cmd/demo
-go run ./cmd/webserve
+GOOS=js GOARCH=wasm go build -o app.wasm .
+cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" .
 ```
 
-`cmd/webserve` serves `./web` on `http://localhost:8080`; `web/index.html`
-loads `wasm_exec.js` and the wasm binary. Open the page in a browser. The
+Save this as `index.html` beside the two files:
+
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html, body { margin: 0; }
+  canvas { display: block; outline: none; touch-action: none; }
+</style>
+</head>
+<body>
+<script src="wasm_exec.js"></script>
+<script>
+  const go = new Go();
+  WebAssembly.instantiateStreaming(fetch("app.wasm"), go.importObject)
+    .then(result => go.run(result.instance))
+    .catch(console.error);
+</script>
+</body>
+</html>
+```
+
+Serve the directory with any web server that sends `.wasm` files as
+`application/wasm`, which `instantiateStreaming` requires, and open the page. A
+browser has no disk: code that reads or writes files at startup fails there. The
 desktop and browser builds differ only in the platform files under
 `mainwindow` (browser keys, touch cancel); your host code is the same.
 

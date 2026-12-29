@@ -374,7 +374,7 @@ func TestRawColourExemptions(t *testing.T) {
 			t.Errorf("rawColourExemptFiles[%q] has no reason", file)
 		}
 	}
-	for _, path := range []string{"theme/palette.go", "themes/light.go", "render/statelayer.go", "canvas/draw.go", "cmd/demo/main.go", "inputs/colorutil.go", "inputs/color_wheel.go"} {
+	for _, path := range []string{"theme/palette.go", "themes/light.go", "render/statelayer.go", "canvas/draw.go", "cmd/dragdemo/main.go", "inputs/colorutil.go", "inputs/color_wheel.go"} {
 		if !rawColourExempted(path) {
 			t.Errorf("%s: not exempt, want exempt", path)
 		}

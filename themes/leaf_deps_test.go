@@ -7,7 +7,7 @@ package themes
 // The blank imports below are what opts the test binary's catalog back
 // in: the themes package itself imports only the base editors package,
 // so GoEditor and the Go File / Word Document variants resolve here
-// exactly as they do in hosts (cmd/showcase, garnish) that import the
+// exactly as they do in hosts (garnish) that import the
 // leaves explicitly. The file-watcher and svg leaves are likewise linked
 // here so the theme-icon and live-refresh paths run through the real
 // backends in this binary, exactly as they do in hosts. The dep-graph

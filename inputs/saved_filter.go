@@ -145,7 +145,7 @@ type SavedFilterState struct {
 }
 
 // NewMemorySavedFilterStore returns an in-memory SavedFilterStore for one
-// viewer, for tests, the showcase and widget-shots. It is synchronous —
+// viewer, for tests and widget-shots. It is synchronous —
 // done fires inline on the caller's goroutine — and assigns IDs from a
 // counter ("1", "2", …). It offers no audiences until SetAudiences, and
 // Seed stores another author's filter as given. Safe for concurrent use.
@@ -188,7 +188,7 @@ func (s *MemorySavedFilterStore) SetAudiences(auds []SavedFilterAudience) {
 }
 
 // Seed stores f exactly as given — Author, ReadOnly, AudienceLabel and
-// Default included — so a test, the showcase or a shot can show another
+// Default included — so a test or a shot can show another
 // author's shared filter. An empty ID gets the next counter id; an ID
 // already stored is replaced. It returns the stored filter and publishes
 // Changes. Seed checks nothing: it is the host's side of the store.

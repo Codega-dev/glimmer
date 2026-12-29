@@ -82,6 +82,47 @@ jobs:
         working-directory: glimmer
         run: GOOS=js GOARCH=wasm go build ./mainwindow/ ./browser/ ./core/ ./inputs/ ./nav/
 
+  # Proves glimmer still compiles with TinyGo. A job of its own because the
+  # build takes minutes and only this job installs TinyGo.
+  tinygo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      # The version docs/kb/tinygo.md names; the download is checked against
+      # the SHA-256 before it is unpacked.
+      TINYGO_VERSION: "0.45.0"
+      TINYGO_SHA256: "a8557e525b8b125b02ca52b6ece5ec3bd9bda8e6d9a04321a3b3a9c5c82bc8a8"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: glimmer
+          lfs: false
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: glimmer/go.mod
+          cache-dependency-path: glimmer/go.sum
+
+      - name: Clone sibling modules
+        shell: bash
+        run: bash glimmer/.github/clone-siblings.sh glimmer
+
+      - name: Install TinyGo
+        shell: bash
+        run: |
+          set -euo pipefail
+          url="https://github.com/tinygo-org/tinygo/releases/download/v${TINYGO_VERSION}/tinygo${TINYGO_VERSION}.linux-amd64.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/tinygo.tar.gz" "$url"
+          echo "${TINYGO_SHA256}  $RUNNER_TEMP/tinygo.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/tinygo.tar.gz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/tinygo/bin" >> "$GITHUB_PATH"
+
+      - name: Build with TinyGo
+        working-directory: glimmer
+        run: |
+          tinygo version
+          go test -v -timeout 50m ./tests/tinygo/
+
   windows:
     runs-on: windows-latest
     steps:

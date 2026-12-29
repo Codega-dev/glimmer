@@ -96,9 +96,8 @@ This knowledge base is organized in three tiers. If you're new, read them in ord
 - **[Ebiten upgrade](ebiten-upgrade.md)** — glimmer on garnish's Ebiten 2.9.9
   fork, on 2.11.0-alpha and on the fork's December 2026 build: what differs, why,
   which side is right, and whether glimmer and garnish can move.
-- **[TinyGo builds](tinygo.md)** — the TinyGo 0.45.0 wasm build of the
-  showcase, its size and stack-size flag, which packages stay out of a
-  browser build, and how to serve the page.
+- **[TinyGo builds](tinygo.md)** — what the TinyGo build test proves,
+  how to build an app with TinyGo, and what does not work in a browser.
 - **[Context files & requirements](context-files.md)** — how this knowledge base
   and the per-component requirements work.
 

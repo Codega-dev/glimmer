@@ -40,23 +40,15 @@ if err := mainwindow.NewGame(mw).Run("glimmer", 400, 300); err != nil {
 
 `mainwindow.NewGame` returns the `ebiten.Game` adapter that drives the window
 (`Update`, `Draw`, `Layout`); `Run` opens a resizable window and runs the game
-loop — see `cmd/demo` for the full wiring.
-
-## Running the demos
-
-```sh
-go run ./cmd/showcase   # every widget glimmer ships, in one window
-go run ./cmd/demo       # a small themed app with a live theme toggle
-```
+loop. See [Hosting a window](docs/kb/mainwindow.md).
 
 ## wasm build
 
 ```sh
-GOOS=js GOARCH=wasm go build -o web/demo.wasm ./cmd/demo
-go run ./cmd/webserve
+GOOS=js GOARCH=wasm go build -o app.wasm .   # in your app's main package
 ```
 
-Then open the served page in a browser.
+[Hosting a window](docs/kb/mainwindow.md#the-web-build) has the page that loads it.
 
 ## Gate
 

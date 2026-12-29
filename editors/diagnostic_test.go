@@ -9,8 +9,7 @@ import (
 )
 
 // trailingWhitespaceValidator flags any leaf whose text ends with a space.
-// Used as a tiny worked-example validator in tests; the real spell-check
-// validator lives in the showcase.
+// Used as a tiny worked-example validator in tests.
 func trailingWhitespaceValidator(ctx context.Context, root Node) []Diagnostic {
 	_ = ctx
 	var out []Diagnostic

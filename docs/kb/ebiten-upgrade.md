@@ -352,6 +352,8 @@ shown to be zero only for the probe.
 
 ### (b) Is text/template in the js/wasm build
 
+(`cmd/demo`, used here and in (c), was a small demo app, since removed.)
+
 ```
 cd <copy of this tree with the replace>
 GOOS=js GOARCH=wasm go list -deps ./cmd/demo | grep -cx text/template

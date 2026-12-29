@@ -46,8 +46,8 @@ A saved filter names a query so people come back to it (`SavedFilter`:
 `Name` plus a `TreeQuery`). `SetSavedFilters` installs the host's
 `SavedFilterStore` (nil removes it); the Tree owns the list cache, the
 active filter, the edited flag and the UI, while the store owns storage.
-`NewMemorySavedFilterStore` is the synchronous in-memory store for tests,
-the showcase and the shots: it serves one viewer, `SetAudiences` sets what
+`NewMemorySavedFilterStore` is the synchronous in-memory store for tests
+and the shots: it serves one viewer, `SetAudiences` sets what
 it offers, and `Seed` stores a filter exactly as given — another author's,
 read-only included. It refuses an audience it was not offered and refuses
 to replace or delete a filter seeded read-only.

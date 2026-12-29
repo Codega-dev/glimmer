@@ -1,9 +1,6 @@
 # Compiled Go binaries at the repo root (e.g. `go build` output without -o).
-# Patterns are anchored with leading slash so cmd/demo/ etc. directories are not ignored.
-/demo
+# Patterns are anchored with leading slash so cmd/eventdemo/ etc. directories are not ignored.
 /eventdemo
-/webserve
-/showcase
 /exported_demo
 /garnish
 /headless-render

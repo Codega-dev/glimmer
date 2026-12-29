@@ -58,7 +58,7 @@ const (
 //
 // Lifetime: callers must invoke Dispose() when removing the dialog so the
 // fsnotify goroutine and the embedded FileExplorer's watcher are released.
-// The showcase wires this via OnDismiss.
+// Wire this via OnDismiss.
 //
 // **invariant:** allEntries is always the raw directory read of currentDir
 // (before filtering); fileEntries is the post-hidden, post-filter,
