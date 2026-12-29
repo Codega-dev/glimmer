@@ -60,22 +60,26 @@ func TestGlimmerBuildsWithTinyGo(t *testing.T) {
 }
 
 // appPackages lists glimmer's packages that build for a browser and that an
-// app can import.
+// app can import. It also reads every package's directory: go test reuses an
+// old result unless a file the test itself looked at has changed, and it does
+// not see what tinygo reads.
 func appPackages(t *testing.T) []string {
 	t.Helper()
-	cmd := exec.Command("go", "list", "-f", `{{if and .GoFiles (ne .Name "main")}}{{.ImportPath}}{{end}}`, module+"/...")
+	cmd := exec.Command("go", "list", "-f", `{{if and .GoFiles (ne .Name "main")}}{{.ImportPath}}|{{.Dir}}{{end}}`, module+"/...")
 	cmd.Env = append(os.Environ(), "GOOS=js", "GOARCH=wasm")
 	out, err := cmd.Output()
 	if err != nil {
 		t.Fatalf("go list: %v", err)
 	}
 	var pkgs []string
-	for _, pkg := range strings.Fields(string(out)) {
-		rel := strings.TrimPrefix(pkg, module+"/")
-		if !forApps(rel) {
-			continue
+	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		pkg, dir, _ := strings.Cut(line, "|")
+		if _, err := os.ReadDir(dir); err != nil {
+			t.Fatal(err)
 		}
-		pkgs = append(pkgs, pkg)
+		if forApps(strings.TrimPrefix(pkg, module+"/")) {
+			pkgs = append(pkgs, pkg)
+		}
 	}
 	if len(pkgs) == 0 {
 		t.Fatal("go list found no packages to build")
