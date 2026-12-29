@@ -79,6 +79,8 @@ type EditorToolbar struct {
 	lastActive  []bool
 	lastEnabled []bool
 
+	unsaved unsavedPoll // of the Save button
+
 	// slot is the button size that Refresh built with; followScale
 	// compares it.
 	slot int
@@ -225,7 +227,7 @@ func (t *EditorToolbar) Refresh() {
 					e.OnSave(e.Path, e.Source())
 				}
 			},
-			IsEnabled: func(e *Editor) bool { return e.IsDirty() },
+			IsEnabled: t.unsaved.of,
 		})
 	}
 	cmds = append(cmds,
@@ -562,6 +564,28 @@ func (t *EditorToolbar) Layout(r render.Rect) {
 		t.bar.Layout(r)
 		t.bar.SyncCompact()
 	}
+}
+
+// unsavedPoll answers IsDirty for a button that asks in every frame. IsDirty writes the
+// whole document out, which for a long one takes most of a frame.
+//
+// **invariant:** the answer is new after every edit and every save, and never older than
+// unsavedPollFrames calls.
+type unsavedPoll struct {
+	editor *Editor
+	edits  int       // validateGen, which counts edits
+	saved  [2]string // the baselines of the last save, of the text and of the suggestions
+	age    int
+	dirty  bool
+}
+
+const unsavedPollFrames = 15
+
+func (u *unsavedPoll) of(e *Editor) bool {
+	if u.age++; u.editor != e || u.edits != e.validateGen || u.saved != [2]string{e.savedBaseline, e.savedPending} || u.age >= unsavedPollFrames {
+		*u = unsavedPoll{editor: e, edits: e.validateGen, saved: [2]string{e.savedBaseline, e.savedPending}, dirty: e.IsDirty()}
+	}
+	return u.dirty
 }
 
 // Update polls each command's IsActive and flips the matching button
