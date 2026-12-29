@@ -22,6 +22,7 @@ func (linkDialog *LinkDialog) Build() {
 	_target := inputs.NewComboBox(linkDialog.ID()+".target", []string{})
 	_target.SetComboVariant(inputs.ComboFreeSolo)
 	_target.SetLabel("Link to")
+	_target.OpenAbove = true // the buttons below stay in reach while suggestions show
 	linkDialog.AddChild(_target)
 	// The action row is dialog chrome: Remove and Open act on the old link,
 	// Cancel and Apply on the fields. The spacer leads so the destructive and
