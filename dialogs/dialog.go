@@ -857,6 +857,11 @@ func (d *Dialog) Close() {
 	d.dismissed.Publish(struct{}{})
 	d.restoreFocus()
 	d.Repaint()
+	// Without a place it takes no clicks from the page that has it as a child. Show gives
+	// it one, which a listener of the dismissal may have done already.
+	if !d.open {
+		d.SetBounds(render.Rect{})
+	}
 }
 
 // restoreFocus gives keyboard focus back to the widget that held it before
