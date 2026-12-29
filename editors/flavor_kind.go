@@ -55,11 +55,14 @@ const (
 	// model with a binary side channel (OpenDocx/ParseDocx in, SaveDocx
 	// out). Appended last so persisted earlier kinds keep their values.
 	FlavorKindDocx
+	// FlavorKindSlides is the source of a SlideScript deck, through the
+	// leaf package editors/slidetext.
+	FlavorKindSlides
 )
 
-// FlavorForKind returns the default Flavor for a built-in kind. Go and
-// Docx are registered by their leaf packages (editors/golang and
-// editors/docx) via RegisterFlavorKind: importing the leaf opts
+// FlavorForKind returns the default Flavor for a built-in kind. Go, Docx
+// and Slides are registered by their leaf packages (editors/golang,
+// editors/docx and editors/slidetext) via RegisterFlavorKind: importing the leaf opts
 // the kind back in, and without the import the kind degrades to plain
 // text. Unknown values fall back to PlainTextFlavor so a stale persisted
 // kind degrades to an editable buffer rather than failing.
@@ -99,6 +102,8 @@ func FlavorKindFromFlavor(f Flavor) EditorFlavorKind {
 		return FlavorKindGo
 	case "docx":
 		return FlavorKindDocx
+	case "slides":
+		return FlavorKindSlides
 	default:
 		return FlavorKindPlain
 	}
