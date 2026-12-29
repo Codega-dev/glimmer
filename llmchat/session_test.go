@@ -273,6 +273,61 @@ func TestRespond500(t *testing.T) {
 	}
 }
 
+func TestRespondStreamError(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		sse(w, `{"choices":[{"delta":{"content":"Hello "}}]}`, `{"choices":[{"delta":{"content":"world"}}]}`, `{"error":{"message":"upstream stream failed: reset","type":"server_error","code":"upstream_error"}}`)
+	}))
+	defer srv.Close()
+	s := NewSession(NewClient(srv.URL + "/v1"))
+	s.SetDefaultModel("m")
+	var seen []string
+	err := s.Respond(context.Background(), inputs.ChatRequest{Text: "hi"}, func(ch inputs.ChatChunk) {
+		for _, r := range ch.Rows {
+			if r.Role == inputs.ChatRoleAssistant {
+				seen = append(seen, r.Text)
+			}
+		}
+	})
+	if err == nil || !strings.Contains(err.Error(), "upstream stream failed: reset") {
+		t.Fatalf("err %v", err)
+	}
+	if len(seen) != 2 || seen[0] != "Hello " || seen[1] != "Hello world" {
+		t.Fatalf("sink saw %v, want the two content chunks", seen)
+	}
+	if len(s.Messages()) != 0 {
+		t.Fatalf("messages %v, want none like a status error", s.Messages())
+	}
+}
+
+func TestRespondStreamErrorString(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		sse(w, `{"error":"overloaded"}`)
+	}))
+	defer srv.Close()
+	s := NewSession(NewClient(srv.URL + "/v1"))
+	s.SetDefaultModel("m")
+	err := s.Respond(context.Background(), inputs.ChatRequest{Text: "hi"}, func(inputs.ChatChunk) {})
+	if err == nil || !strings.Contains(err.Error(), "overloaded") {
+		t.Fatalf("err %v", err)
+	}
+}
+
+func TestRespondStreamErrorCodeOnly(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		sse(w, `{"error":{"message":"","type":"rate_limit_error","code":"rate_limited"}}`)
+	}))
+	defer srv.Close()
+	s := NewSession(NewClient(srv.URL + "/v1"))
+	s.SetDefaultModel("m")
+	err := s.Respond(context.Background(), inputs.ChatRequest{Text: "hi"}, func(inputs.ChatChunk) {})
+	if err == nil || !strings.Contains(err.Error(), "rate_limited") {
+		t.Fatalf("err %v", err)
+	}
+}
+
 func TestStepLimit(t *testing.T) {
 	var reqs int
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
