@@ -23,6 +23,8 @@ var clockPackages = []string{
 	"graphs",
 	"inputs",
 	"menus",
+	"slides",
+	"slides/slideedit",
 	"uml",
 }
 

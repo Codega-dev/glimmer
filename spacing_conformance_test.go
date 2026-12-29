@@ -38,6 +38,8 @@ var spacingPackages = []string{
 	"layout",
 	"menus",
 	"print/book",
+	"slides",
+	"slides/slideedit",
 	"uml",
 }
 

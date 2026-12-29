@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/inputs"
@@ -117,7 +118,8 @@ func (c *comparer) blocks(was, now []Node) (out []Node, changed []bool) {
 				c.changes++
 			}
 		}
-		for i, j := range pairs(was[ed.start:ed.end], now[ed.bStart:ed.bEnd]) {
+		a, b := was[ed.start:ed.end], now[ed.bStart:ed.bEnd]
+		for i, j := range pairs(bagsOf(a), bagsOf(b), func(i, j int) bool { return versions(a[i], b[j]) }) {
 			alone(ed.start+i, ed.bStart+j)
 			add(c.both(was[from], now[at]), true)
 			from, at = from+1, at+1
@@ -161,18 +163,14 @@ func blockKeys(blocks []Node) []string {
 // a block of the old version has become.
 const pairReach = 60
 
-// pairs yields, in order, the places of blocks that are versions of each other.
-func pairs(was, now []Node) func(yield func(i, j int) bool) {
+// pairs yields, in order, the places of blocks that are versions of each other: may
+// allows it, and their words are much the same.
+func pairs(was, now []wordBag, may func(i, j int) bool) func(yield func(i, j int) bool) {
 	return func(yield func(i, j int) bool) {
-		bags := make([]wordBag, len(now))
-		for j, n := range now {
-			bags[j] = bagOf(n)
-		}
 		at := 0
-		for i, a := range was {
-			bag := bagOf(a)
+		for i, bag := range was {
 			for j := at; j < min(len(now), at+pairReach); j++ {
-				if versions(a, now[j]) && bag.like(bags[j]) {
+				if may(i, j) && bag.like(now[j]) {
 					if !yield(i, j) {
 						return
 					}
@@ -182,6 +180,14 @@ func pairs(was, now []Node) func(yield func(i, j int) bool) {
 			}
 		}
 	}
+}
+
+func bagsOf(blocks []Node) []wordBag {
+	out := make([]wordBag, len(blocks))
+	for i, n := range blocks {
+		out[i] = bagOf(n)
+	}
+	return out
 }
 
 // versions reports whether two blocks are of one kind, so that one can be shown
@@ -249,7 +255,8 @@ func (b wordBag) like(o wordBag) bool {
 }
 
 // splitWords cuts s into words, stretches of space, and single other characters.
-// A character of a script without spaces between words is one by itself.
+// A character of a script without spaces between words is one by itself. An
+// apostrophe between two letters is part of the word: "don't" is one.
 //
 // **Ensures:** the parts joined are s.
 func splitWords(s string) []string {
@@ -269,6 +276,11 @@ func splitWords(s string) []string {
 	from, last := 0, 0
 	for i, r := range s {
 		k := class(r)
+		if (r == '\'' || r == '’') && last == word {
+			if next, _ := utf8.DecodeRuneInString(s[i+utf8.RuneLen(r):]); class(next) == word {
+				k = word
+			}
+		}
 		if i > 0 && (k != last || k == other) {
 			out = append(out, s[from:i])
 			from = i

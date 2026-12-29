@@ -1111,6 +1111,7 @@ type Theme struct {
 	Editor     EditorStyles
 	Calendar   CalendarStyles
 	Clock      ClockStyles
+	Slides     SlideStyles
 
 	// Interaction-state colours derived from each role's fill (see RoleStates).
 	// Populated by the theme builder; widgets read e.g. PrimaryStates.Hover

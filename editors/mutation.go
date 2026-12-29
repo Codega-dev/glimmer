@@ -69,12 +69,24 @@ func (e *Editor) applyOp(op Op) error {
 // publishers. applyOp calls it for local ops; the remote drain calls it
 // once per batch for transport-applied work.
 func (e *Editor) refreshAfterMutation() {
-	e.invalidateLayout()
-	e.syncEmbedRenderers()
 	// Bump the validation generation so any in-flight worker result tagged
 	// with the previous gen is discarded when it arrives.
 	e.validateGen++
 	e.framesSinceEdit = 0
+	// Halfway through a gesture nobody sees the document, and it can look saved,
+	// or not, for a moment: only where the gesture ends counts. A paste of a
+	// thousand blocks would lay the document out, and write it, a thousand times.
+	if e.undoGroupDepth > 0 {
+		e.changedInGroup = true
+		return
+	}
+	e.showMutation()
+}
+
+// showMutation is what refreshAfterMutation puts off to the end of a gesture.
+func (e *Editor) showMutation() {
+	e.invalidateLayout()
+	e.syncEmbedRenderers()
 	// Diagnostics computed against the pre-edit doc may now reference
 	// nodes that no longer exist; clear them and let the next worker run
 	// repopulate. Minimizes the window for stale fixes (footgun #15).
@@ -82,11 +94,7 @@ func (e *Editor) refreshAfterMutation() {
 	e.Diagnostics = nil
 	e.dismissHover()
 	e.changed.Publish(e.Source())
-	// Halfway through a gesture the document can look saved, or not, for a
-	// moment; only where it ends counts.
-	if e.undoGroupDepth == 0 {
-		e.publishDirty()
-	}
+	e.publishDirty()
 }
 
 // publishDirty announces IsDirty when it has moved.
@@ -1265,7 +1273,8 @@ func (e *Editor) takeStoredMarks(p Position) map[string]bool {
 func (e *Editor) beginUndoGroup() { e.undoGroupDepth++ }
 
 // endUndoGroup closes the transaction opened by beginUndoGroup and, at
-// depth 0, commits the accumulated inverses as one undo entry.
+// depth 0, commits the accumulated inverses as one undo entry, lays the document
+// out and tells, once, that it has changed.
 func (e *Editor) endUndoGroup() {
 	if e.undoGroupDepth == 0 {
 		return
@@ -1277,7 +1286,10 @@ func (e *Editor) endUndoGroup() {
 	group := e.pendingUndoGroup
 	e.pendingUndoGroup = nil
 	e.History.PushGroup(e.Author, group)
-	if len(group) > 0 {
+	if e.changedInGroup {
+		e.changedInGroup = false
+		e.showMutation()
+	} else if len(group) > 0 {
 		e.publishDirty()
 	}
 }

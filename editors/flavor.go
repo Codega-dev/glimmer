@@ -62,6 +62,8 @@ type Flavor interface {
 	// editor's default keymap; first match wins.
 	Keymap() Keymap
 	// Commands returns toolbar buttons for this flavor. nil = no toolbar.
+	// A host that wants other buttons embeds the flavor and overrides this:
+	// it may leave out some of the embedded flavor's, by Label, or add its own.
 	Commands() []Command
 	// Highlighter returns a token-coloring helper, or nil for none. The
 	// base implementation returns nil; flavors with syntax highlighting

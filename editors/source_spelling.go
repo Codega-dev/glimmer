@@ -56,12 +56,16 @@ func splitSpellings(src string, escapes bool) []spelling {
 	return out
 }
 
+// longestReference is more than any character reference takes. Without it, a text of
+// ampersands is looked through to its end for each.
+const longestReference = 64
+
 // characterReference reads the character reference s starts with: what stands
 // for it on screen, and its length, 0 when there is none. A reference to
 // something with no shape of its own (a line feed, a soft hyphen, a joiner)
 // shows as its spelling, or nobody could see that it is there.
 func characterReference(s string) (shown string, n int) {
-	end := strings.IndexByte(s, ';')
+	end := strings.IndexByte(s[:min(len(s), longestReference)], ';')
 	if end < 2 || s[0] != '&' {
 		return "", 0
 	}

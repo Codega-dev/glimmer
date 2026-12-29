@@ -197,14 +197,17 @@ func TestTabViewIndicatorSpansTheBadge(t *testing.T) {
 func TestTabViewCloseStaysInsideStrip(t *testing.T) {
 	tv := NewTabView("tv")
 	tv.Closable, tv.ShowAddButton = true, true
+	tv.SubscribeAddTab(func() {})
 	tv.AddTab("A first conversation", core.NewBaseWidget("a"))
 	tv.AddTab("A second conversation", core.NewBaseWidget("b"))
 	tv.Select(1)
 	tv.Layout(render.Rect{W: 1000, H: 200})
 	closes := tv.closeButtons[1]
 	closes.Fill = theme.LiteralColor(indicatorMagenta)
-	// The strip ends before the ×, which falls in the slot of the "+".
+	// The strip, panned back to its start, ends before the ×, which falls in the slot
+	// of the "+".
 	tv.Layout(render.Rect{W: closes.Bounds().Right(), H: 200})
+	tv.ScrollBy(-1000, 0)
 	s := canvas.NewCPUSurface(tv.Bounds().W, 200)
 	tv.Draw(s)
 	if tv.stripMaxScroll <= 0 {

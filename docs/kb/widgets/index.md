@@ -11,7 +11,7 @@ Categories below are `catalog.Widget.Category` values — designer-palette
 labels, not Go packages. The `display` and `containers` categories are
 implemented in the `inputs` Go package (the old display and
 containers packages were folded into `inputs`); likewise `dock`,
-`editors`, `files`, `graphs`, and `uml` Go packages register their widgets
+`editors`, `files`, `graphs`, `slides`, and `uml` Go packages register their widgets
 under the six categories below. Widgets a package only constructs for itself
 (such as `ColorPreview` and `SwatchPicker`) have no catalog entry; see
 [glimmer files and the catalog](../glimmer-files-and-catalog.md#preview-builders-for-opaque-children).
@@ -77,6 +77,8 @@ Non-interactive presentation. All live in `inputs` except where noted.
 - [Backdrop](display/backdrop/index.md)
 - [Badge](display/badge/index.md)
 - [BadgeOverlay](display/badge-overlay/index.md) (one host with a count or dot badge on its corner)
+- [Deck](slides/deck/index.md) (implemented in `slides`: markdown slide decks)
+- [DeckEditor](slides/deck-editor/index.md) (implemented in `slides/slideedit`)
 - [Diagram](uml/diagram/index.md) (implemented in `uml`, built on `Graph`)
 - [GanttBar](display/gantt-bar/index.md)
 - [Discussion](display/discussion/index.md)
