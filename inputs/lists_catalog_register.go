@@ -140,6 +140,13 @@ var treeRowClickedSignal = catalog.SignalEntry{
 // wire row changes to a handler. Backed by SubscribeRowsChanged.
 var treeRowsChangedSignal = catalog.SignalEntry{Name: "RowsChanged", ParamType: "RowsChanged"}
 
+// treeQueryChangedSignal fires after any change to the Tree's Query (a filter
+// applied or cleared, a sort, the filter logic), delivering the new TreeQuery.
+// Surfacing it as a connection Signal lets a page follow the filter from its
+// designed file, for example to recount what a button covers. Backed by
+// SubscribeQueryChanged.
+var treeQueryChangedSignal = catalog.SignalEntry{Name: "QueryChanged", ParamType: "TreeQuery"}
+
 // treeEmptyCatalog returns the Tree's four empty-state FieldSpecs and the
 // EmptyAction signal entry through the shared emptySlotCatalog, so every
 // empty-state owner meets the same names, labels, defaults and order. The
@@ -174,7 +181,7 @@ func treeSpec() catalog.Widget {
 		Qualifier:   "inputs",
 		DataShape:   catalog.DataShapeRows,
 		Outputs:     []catalog.BindOutput{treeSelectedRowOutput, treeSelectedCountOutput, treeActivatedRowOutput, treeActionRowOutput},
-		Signals:     []catalog.SignalEntry{treeSelectionSignal, treeSelectionCountSignal, treeRowClickedSignal, treeActivationSignal, treeRowActionSignal, treeRowsChangedSignal, treeDeleteErrorSignal, treeEmptyActionSignal},
+		Signals:     []catalog.SignalEntry{treeSelectionSignal, treeSelectionCountSignal, treeRowClickedSignal, treeActivationSignal, treeRowActionSignal, treeRowsChangedSignal, treeQueryChangedSignal, treeDeleteErrorSignal, treeEmptyActionSignal},
 		Methods:     []catalog.MethodEntry{treeReloadMethod, treeCreateMethod, treeDeleteRowMethod, treeDeleteSelectedMethod},
 		New:         func(id string) core.Widget { return NewTable(id) },
 		Fields:      treeFieldsFor(asTree),

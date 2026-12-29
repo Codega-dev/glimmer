@@ -51,3 +51,7 @@ publish through `SubscribeRowsChanged` (`RowsDeleted`, `RowsUpdated`,
 Drop feedback paints one signal per rect: a reparent drop washes the target row
 and outlines it, except on a selected row, where the wash alone shows over the
 selection fill; the dragged-row slot and the column-reorder wash are fill-only.
+
+`SubscribeQueryChanged(fn func(TreeQuery))` fires once after a person or the
+host changes the filter, the sort or the filter logic. It is a catalog signal
+(`QueryChanged`), so a page can wire it in its designed file.
