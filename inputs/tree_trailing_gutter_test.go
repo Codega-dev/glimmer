@@ -109,10 +109,10 @@ func renderHovered(tt *Tree, row int) *image.RGBA {
 func glyphBox(tt *Tree, row int) render.Rect {
 	b := tt.deleteBtnFor(tt.visible[row]).Bounds()
 	return render.Rect{
-		X: b.X + (b.W-deleteIconSize)/2,
-		Y: b.Y + (b.H-deleteIconSize)/2,
-		W: deleteIconSize,
-		H: deleteIconSize,
+		X: b.X + (b.W-deleteIconSize())/2,
+		Y: b.Y + (b.H-deleteIconSize())/2,
+		W: deleteIconSize(),
+		H: deleteIconSize(),
 	}
 }
 
@@ -127,8 +127,8 @@ func TestTree_TrailingSlot_GlyphWholeAndOutOfGutter(t *testing.T) {
 	// The glyph on the scrolling Tree is pixel-for-pixel the glyph on the
 	// Tree with no gutter: nothing of it is clipped away.
 	ink := 0
-	for dy := 0; dy < deleteIconSize; dy++ {
-		for dx := 0; dx < deleteIconSize; dx++ {
+	for dy := 0; dy < deleteIconSize(); dy++ {
+		for dx := 0; dx < deleteIconSize(); dx++ {
 			cs := imgS.RGBAAt(boxS.X+dx, boxS.Y+dy)
 			cp := imgP.RGBAAt(boxP.X+dx, boxP.Y+dy)
 			if cp != imgP.RGBAAt(boxP.X, boxP.Y) {

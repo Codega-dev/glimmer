@@ -30,6 +30,14 @@ Widget overview: [index.md](../../files/file-explorer/index.md).
 
 **Expect:** A click on a folder's name selects and opens it and never folds it; only its caret folds. For folders that are something to open themselves.
 
+## hide-toolbar-true
+
+![hide-toolbar-true](tree.assets/hide-toolbar-true.png)
+
+**Config:** Tree variant with HideToolbar = true.
+
+**Expect:** No strip with New File and New Folder above the rows, for a host that has these buttons in a header of its own. The context menu keeps them.
+
 ## suppress-hierarchy-true
 
 ![suppress-hierarchy-true](tree.assets/suppress-hierarchy-true.png)

@@ -299,11 +299,12 @@ type TabView struct {
 // is the width reserved on each end of a scrollable strip for the
 // chevron scroll affordances on each end of an overflowing strip or rail
 // (MUI Tabs' edge arrows, shown whenever headers exceed the grant).
-const (
-	closeIconSize   = 12
-	closeButtonSize = 16
-	scrollArrowSlot = 24
-)
+func closeIconSize() int   { return theme.Active().Tokens.Space(3) }
+func closeButtonSize() int { return theme.Active().Tokens.Space(4) }
+func scrollArrowSlot() int { return theme.Active().Tokens.Space(6) }
+
+// tabIndicatorSize is how thick the bar of the active tab is.
+func tabIndicatorSize() int { return theme.Active().Tokens.Space(0.75) }
 
 // SubscribeTabChanged registers fn to be called whenever the active tab changes.
 // Returns a handle that unsubscribes fn when called.

@@ -447,11 +447,11 @@ func (b *Button) isCloseVariant() bool {
 // regardless of Size — so every dismiss affordance shares one geometry.
 func (b *Button) iconVariantMetrics() (glyph, pad int) {
 	if b.isCloseVariant() {
-		glyph = closeIconSize
+		glyph = closeIconSize()
 		if b.IconSize > 0 {
 			glyph = b.IconSize
 		}
-		pad = (closeButtonSize - glyph) / 2
+		pad = (closeButtonSize() - glyph) / 2
 		if pad < 0 {
 			pad = 0
 		}

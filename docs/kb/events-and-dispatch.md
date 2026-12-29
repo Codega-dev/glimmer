@@ -207,7 +207,8 @@ input, by contrast, goes only to the focused widget.
 
 Tab moves focus to the next `Focusable` widget in tree order, and Shift+Tab to the
 previous, both wrapping around — unless a widget consumes the Tab itself (a
-multi-line editor that wants Tab for indentation).
+multi-line editor that wants Tab for indentation). The scrolling containers around
+that widget scroll just far enough to show it.
 
 Tab is **scoped to the tree the focused widget belongs to**: the scope's top is
 found by walking `Parent()` from the focused widget until it is nil. When that top

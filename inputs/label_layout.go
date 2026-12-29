@@ -181,7 +181,7 @@ func (l *Label) iconPx() int {
 	if l.IconSize > 0 {
 		return l.IconSize
 	}
-	return 24
+	return theme.Active().Tokens.Space(6)
 }
 
 // resolveLeadingIconSize returns the rendered dimensions of the leading

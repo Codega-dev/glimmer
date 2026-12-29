@@ -132,8 +132,8 @@ func TestComboSelectionChipsDropClearAll(t *testing.T) {
 	if cb.clearsAll() {
 		t.Errorf("chips carry the selection: the clear-all ✕ should not apply")
 	}
-	if w := cb.trailingAdorn.Measure(render.Constraints{}).W; w != comboChevronSize {
-		t.Errorf("trailing adornment width = %d, want the chevron alone (%d)", w, comboChevronSize)
+	if w := cb.trailingAdorn.Measure(render.Constraints{}).W; w != comboChevronSize() {
+		t.Errorf("trailing adornment width = %d, want the chevron alone (%d)", w, comboChevronSize())
 	}
 	if r := cb.trailingAdorn.clearRect(); r.W != 0 {
 		t.Errorf("clearRect = %+v, want empty", r)

@@ -85,7 +85,7 @@ func TestComboTrailingClearClick(t *testing.T) {
 		t.Fatal("expected a selection before clicking clear")
 	}
 	// Lay out the adornment so clearRect is valid.
-	c.trailingAdorn.Layout(render.Rect{X: 100, Y: 0, W: 2*comboChevronSize + comboClearGap(), H: comboChevronSize})
+	c.trailingAdorn.Layout(render.Rect{X: 100, Y: 0, W: 2*comboChevronSize() + comboClearGap(), H: comboChevronSize()})
 	cr := c.trailingAdorn.clearRect()
 	if cr.W == 0 {
 		t.Fatal("clearRect is empty — Clearable not set?")

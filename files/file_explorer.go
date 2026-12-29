@@ -14,25 +14,29 @@ import (
 	"github.com/ricochet2200/glimmer/theme"
 )
 
-// toolbarH is the height in pixels of the FileExplorer icon-button toolbar
+// toolbarH is the height of the FileExplorer icon-button toolbar
 // strip. The strip is only reserved when a creation handler is wired (see
 // toolbarHeight); otherwise the rows start at the frame top.
-const toolbarH = 28
+func toolbarH() int { return theme.Active().Tokens.Space(7) }
 
 // toolbarBtnSize is the laid-out square size of a FileExplorer toolbar button.
-const toolbarBtnSize = 24
+func toolbarBtnSize() int { return theme.Active().Tokens.Space(6) }
 
 // toolbarHeight reports the strip height reserved above the rows: toolbarH
 // when a creation handler is wired (so the add-file / add-folder buttons have
-// somewhere to sit), else 0. Handlers are wired after construction (by SetFS
+// somewhere to sit) and HideToolbar is off, else 0. Handlers are wired after construction (by SetFS
 // or by the host), so callers must read this after Layout, not cache it from
 // NewFileExplorer.
 func (fe *FileExplorer) toolbarHeight() int {
-	if fe.OnNewFile != nil || fe.OnNewFolder != nil {
-		return toolbarH
+	if fe.showsNewFile() || fe.showsNewFolder() {
+		return toolbarH()
 	}
 	return 0
 }
+
+// showsNewFile and showsNewFolder report whether the strip has the button.
+func (fe *FileExplorer) showsNewFile() bool   { return fe.OnNewFile != nil && !fe.HideToolbar }
+func (fe *FileExplorer) showsNewFolder() bool { return fe.OnNewFolder != nil && !fe.HideToolbar }
 
 // newToolbarButton builds a dense icon button for the FileExplorer toolbar: an
 // icon resolved from the active theme at the small (16dp) icon size, with the
@@ -242,6 +246,11 @@ type FileExplorer struct {
 	// kind, such as the pages of a manual, where an icon says nothing. IconFor
 	// does not count then.
 	HideIcons bool
+
+	// HideToolbar leaves out the strip above the rows that has New File and New
+	// Folder, for a host that has these buttons in a header of its own and calls
+	// PromptNewFile and PromptNewFolder from there. The context menu keeps them.
+	HideToolbar bool
 
 	// Filter, when non-nil, gates which files appear in the tree: an entry
 	// it returns false for is hidden. Directories are always shown (so the
@@ -458,15 +467,9 @@ func NewFileExplorer(id string) *FileExplorer {
 	// The buttons are only drawn when their corresponding handler is set,
 	// satisfying the "no dead controls" rule.
 	fe.addFileBtn = newToolbarButton(id+".addFile", "New File", theme.IconAdd)
-	fe.addFileBtn.SubscribeClicked(func() {
-		sel := fe.SelectedEntries()
-		fe.promptNew(fe.contextParentDir(sel, fe.firstSelectedIdx()), false)
-	})
+	fe.addFileBtn.SubscribeClicked(fe.PromptNewFile)
 	fe.addFolderBtn = newToolbarButton(id+".addFolder", "New Folder", theme.IconCreateNewFolder)
-	fe.addFolderBtn.SubscribeClicked(func() {
-		sel := fe.SelectedEntries()
-		fe.promptNew(fe.contextParentDir(sel, fe.firstSelectedIdx()), true)
-	})
+	fe.addFolderBtn.SubscribeClicked(fe.PromptNewFolder)
 	fe.AddChild(fe.addFileBtn)
 	fe.AddChild(fe.addFolderBtn)
 
@@ -565,16 +568,17 @@ func (fe *FileExplorer) Layout(r render.Rect) {
 	// no handler is hidden entirely (not just undrawn) so it isn't a
 	// hit-testable dead control. A zero rect leaves the icon button unbounded.
 	stripH := fe.toolbarHeight()
-	btnY := r.Y + (stripH-toolbarBtnSize)/2
-	x := r.X + 4
-	if fe.OnNewFile != nil {
-		fe.addFileBtn.Layout(render.Rect{X: x, Y: btnY, W: toolbarBtnSize, H: toolbarBtnSize})
-		x += toolbarBtnSize + 4
+	btn, gap := toolbarBtnSize(), theme.Active().Tokens.Space(1)
+	btnY := r.Y + (stripH-btn)/2
+	x := r.X + gap
+	if fe.showsNewFile() {
+		fe.addFileBtn.Layout(render.Rect{X: x, Y: btnY, W: btn, H: btn})
+		x += btn + gap
 	} else {
 		fe.addFileBtn.Layout(render.Rect{})
 	}
-	if fe.OnNewFolder != nil {
-		fe.addFolderBtn.Layout(render.Rect{X: x, Y: btnY, W: toolbarBtnSize, H: toolbarBtnSize})
+	if fe.showsNewFolder() {
+		fe.addFolderBtn.Layout(render.Rect{X: x, Y: btnY, W: btn, H: btn})
 	} else {
 		fe.addFolderBtn.Layout(render.Rect{})
 	}
@@ -651,10 +655,10 @@ func (fe *FileExplorer) Draw(s canvas.Surface) {
 
 	// Toolbar buttons — drawn only when handlers are set (per the "no dead
 	// controls" rule). Buttons are always laid out so they're hit-testable.
-	if fe.OnNewFile != nil {
+	if fe.showsNewFile() {
 		fe.addFileBtn.Draw(s)
 	}
-	if fe.OnNewFolder != nil {
+	if fe.showsNewFolder() {
 		fe.addFolderBtn.Draw(s)
 	}
 

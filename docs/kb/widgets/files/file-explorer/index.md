@@ -49,11 +49,16 @@ inside the frame: the Tree paints the whole rounded frame and paper, the rows
 start below the strip via `RowOffset`, and the Tree's own scrollbars keep the
 strip pinned while the rows scroll beneath it.
 
+An explorer under a header of its own, a titled side panel say, has room for the
+buttons there. `HideToolbar` leaves the strip out, and the host's buttons call
+`PromptNewFile` and `PromptNewFolder`, which do what the strip's do. The context
+menu has both either way.
+
 ## Saved properties in the catalog
 
 Every property a page saves is a catalog field under its Go name (see
 [How a catalog field is saved](../../../glimmer-files-and-catalog.md#how-a-catalog-field-is-saved)).
-Besides its own `RootPath`, `NewFileBase`, `DragToMove`, `CaretFolds`, `SpringOpenDelay`,
+Besides its own `RootPath`, `NewFileBase`, `DragToMove`, `CaretFolds`, `HideToolbar`, `SpringOpenDelay`,
 `Fill`, `MinimalChrome`, `IndentGuides` and `HideIcons`, the explorer lists the embedded
 Tree's properties from `inputs.TreeCatalogFields` (every Tree field except
 `Variant` and `Shape`), with the Defaults its constructor sets

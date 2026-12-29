@@ -2,6 +2,7 @@ package editors
 
 import (
 	"image/color"
+	"slices"
 	"strconv"
 
 	"github.com/ricochet2200/glimmer/catalog"
@@ -303,14 +304,15 @@ func (t *EditorToolbar) Refresh() {
 				// flavor runs share one priority so they fold
 				// rightmost-first. Runs holding toggles compact behind
 				// one icon slot; pure-action runs spill trailing
-				// buttons into ⋮.
+				// buttons into ⋮, and so do mixed runs: one icon would
+				// say nothing of the actions behind it.
 				if len(railSeen) == 1 {
 					t.bar.SetSectionPriority(rail, -1)
 				} else {
 					t.bar.SetSectionPriority(rail, 0)
 				}
 				mode := inputs.ToolbarCollapseSpill
-				if runHasToggle(cmds, t.railOfCmd, t.rails, rail) {
+				if runIsToggles(cmds, t.railOfCmd, t.rails, rail) {
 					mode = inputs.ToolbarCollapseCompact
 				}
 				t.bar.SetSectionCollapse(rail, mode)
@@ -337,22 +339,16 @@ func (t *EditorToolbar) Refresh() {
 	t.Repaint()
 }
 
-// runHasToggle reports whether any command mapped to rail toggles
-// (IsActive set, no Menu) — compacting reads better than spilling for a
-// cluster of marks.
-func runHasToggle(cmds []Command, railOfCmd []int, rails []*inputs.ButtonGroup, rail *inputs.ButtonGroup) bool {
-	ri := -1
-	for i, r := range rails {
-		if r == rail {
-			ri = i
-		}
-	}
+// runIsToggles reports whether every command mapped to rail toggles (IsActive
+// set, no Menu): compacting reads better than spilling for a cluster of marks.
+func runIsToggles(cmds []Command, railOfCmd []int, rails []*inputs.ButtonGroup, rail *inputs.ButtonGroup) bool {
+	ri := slices.Index(rails, rail)
 	for i, c := range cmds {
-		if railOfCmd[i] == ri && c.IsActive != nil && c.Menu == nil {
-			return true
+		if railOfCmd[i] == ri && (c.IsActive == nil || c.Menu != nil) {
+			return false
 		}
 	}
-	return false
+	return true
 }
 
 // buildRailButton constructs one rail member for cmd on rail: toggles
@@ -364,16 +360,7 @@ func runHasToggle(cmds []Command, railOfCmd []int, rails []*inputs.ButtonGroup, 
 // rails. Update flips toggles to their checked state and keeps menu labels
 // in sync, as before.
 func (t *EditorToolbar) buildRailButton(rail *inputs.ButtonGroup, cmd Command) *inputs.Button {
-	apply := func() {
-		if cmd.Apply != nil && t.Editor != nil {
-			cmd.Apply(t.Editor)
-		}
-		if t.Editor != nil {
-			t.Editor.AcceptFocus()
-			t.Editor.Repaint()
-		}
-		t.Repaint()
-	}
+	apply := func() { t.run(cmd) }
 	s := themedToolbar()
 	if cmd.Menu != nil {
 		label := cmd.Label
@@ -381,7 +368,7 @@ func (t *EditorToolbar) buildRailButton(rail *inputs.ButtonGroup, cmd Command) *
 			label = cmd.DynamicLabel(t.Editor)
 		}
 		b := rail.AddActionButton(t.ID()+"-menu-"+cmd.Label, label, nil)
-		b.Label.EndIconName = theme.IconExpandMore
+		b.SetEndIcon(theme.IconExpandMore)
 		rail.SetButtonVariant(b, theme.ButtonOutlined)
 		applyToolbarMenuFill(b)
 		// The block-type dropdown fits its longest label: the width is the
@@ -431,7 +418,7 @@ func (t *EditorToolbar) buildRailButton(rail *inputs.ButtonGroup, cmd Command) *
 		b.Label.Align = inputs.TextAlignLeft
 		menu := cmd.Menu // capture
 		b.SubscribeClicked(func() {
-			t.openMenu(b, menu)
+			t.openMenu(t.bar.AnchorOf(b), menu)
 		})
 		b.SetTooltip(cmd.Label)
 		return b
@@ -518,9 +505,23 @@ func applyToolbarMenuFill(b *inputs.Button) {
 	b.SetVariant(b.Variant)
 }
 
+// run gives the doc focus back from the button or menu that was clicked, then
+// applies cmd. Focus goes first so that a command that opens a dialog or a
+// field keeps the focus it moves there, and closing the dialog returns to the
+// doc: the other way round, what is typed next goes into the doc behind it.
+func (t *EditorToolbar) run(cmd Command) {
+	if t.Editor != nil {
+		t.Editor.AcceptFocus()
+		if cmd.Apply != nil {
+			cmd.Apply(t.Editor)
+		}
+		t.Editor.Repaint()
+	}
+	t.Repaint()
+}
+
 // openMenu builds and shows a popup menu of items, anchored under the
-// button. Each item's selection runs its Apply on the editor and restores
-// focus to the doc.
+// button. Each item runs on the editor as a button's command does.
 func (t *EditorToolbar) openMenu(anchor core.Widget, items []Command) {
 	if t.Editor == nil || len(items) == 0 {
 		return
@@ -529,15 +530,8 @@ func (t *EditorToolbar) openMenu(anchor core.Widget, items []Command) {
 	for _, sub := range items {
 		sub := sub
 		out = append(out, menus.MenuItem{
-			Label: sub.Label,
-			OnClick: func() {
-				if sub.Apply != nil {
-					sub.Apply(t.Editor)
-				}
-				t.Editor.AcceptFocus()
-				t.Editor.Repaint()
-				t.Repaint()
-			},
+			Label:   sub.Label,
+			OnClick: func() { t.run(sub) },
 		})
 	}
 	m := inputs.NewMenu(t.ID()+"-popup", out)
@@ -556,7 +550,9 @@ func (t *EditorToolbar) Measure(c render.Constraints) render.Size {
 	if t.bar == nil {
 		return t.ClampToHints(render.Size{W: 60, H: themedToolbar().BarHeight}, c)
 	}
-	return t.ClampToHints(t.bar.Measure(c), c)
+	size := t.bar.Measure(c)
+	size.H = max(size.H, themedToolbar().BarHeight)
+	return t.ClampToHints(size, c)
 }
 
 func (t *EditorToolbar) Layout(r render.Rect) {

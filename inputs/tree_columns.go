@@ -249,7 +249,7 @@ func (tt *Tree) headerWidth(col int, wrap bool) int {
 			titleW = measure(title)
 		}
 		if !wrap || tt.sortedBy(col) {
-			caretW = chevronIconSize
+			caretW = chevronIconSize()
 		}
 	}
 	return titleW + caretW + lead + tt.headerAffordanceReserve(col) + 2*tt.cellPad()
@@ -281,7 +281,7 @@ func (tt *Tree) wrappedTitles() headerWrapMemo {
 		m.lines[i] = []string{c.Title}
 		room := right - start
 		if tt.sortedBy(i) {
-			room -= chevronIconSize
+			room -= chevronIconSize()
 		}
 		if tt.WrapHeader && !c.HideTitle && room > 0 {
 			m.lines[i], _ = render.WrapRunes([]rune(c.Title), room, measureSubheaderText, nil)

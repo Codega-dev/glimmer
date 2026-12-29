@@ -36,6 +36,12 @@ func init() {
 				Get: func(w core.Widget) any { return w.(*FileExplorer).CaretFolds },
 				Set: func(w core.Widget, v any) { w.(*FileExplorer).CaretFolds = v.(bool) },
 			},
+			{
+				Name: "HideToolbar", Label: "Hide the button strip", Type: catalog.FieldBool, Default: false,
+				Doc: "No strip with New File and New Folder above the rows, for a host that has these buttons in a header of its own. The context menu keeps them.",
+				Get: func(w core.Widget) any { return w.(*FileExplorer).HideToolbar },
+				Set: func(w core.Widget, v any) { fe := w.(*FileExplorer); fe.HideToolbar = v.(bool); fe.Repaint() },
+			},
 		}, feFeatures...),
 		Style: append([]catalog.FieldSpec{
 			{

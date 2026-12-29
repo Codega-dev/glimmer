@@ -849,7 +849,7 @@ func (tt *Tree) addColBtnFor() *Button {
 	ib := NewButton(tt.ID()+"-add-col", "")
 	ib.SetVariant(theme.ButtonIcon)
 	ib.SetStartIcon(theme.IconAdd)
-	ib.SetIconSize(deleteIconSize)
+	ib.SetIconSize(deleteIconSize())
 	ib.SetFlat(true)
 	ib.SetParent(tt)
 	ib.SubscribeClicked(func() {

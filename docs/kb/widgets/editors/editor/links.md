@@ -111,7 +111,8 @@ movement in the editor beneath it does not retarget it.
 
 Its fields are `Text` (`TextInput`) and `Link to` (a free-solo `ComboBox`),
 above a hidden `Notice` and beside the buttons `Remove`, `Open`, `Cancel` and
-`Apply`. What it opens with depends on the selection:
+`Apply`. `Link to` has focus when it opens. What it opens with depends on the
+selection:
 
 - **Caret inside a link** (`LinkSpanAt` finds a span): the fields hold the
   span's text and target, the title is *Edit link*, and Remove and Open show.

@@ -162,9 +162,9 @@ func TestTree_HideTitleNarrowsTheFloor(t *testing.T) {
 	if hidden >= shown {
 		t.Errorf("hidden-title floor = %d, want narrower than the titled floor %d", hidden, shown)
 	}
-	want := render.MeasureUITextWidth("Kind") + chevronIconSize
+	want := render.MeasureUITextWidth("Kind") + chevronIconSize()
 	if shown-hidden != want {
-		t.Errorf("floor shrank by %d, want title %d + caret slot %d", shown-hidden, render.MeasureUITextWidth("Kind"), chevronIconSize)
+		t.Errorf("floor shrank by %d, want title %d + caret slot %d", shown-hidden, render.MeasureUITextWidth("Kind"), chevronIconSize())
 	}
 }
 

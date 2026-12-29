@@ -72,7 +72,7 @@ func newComboTrailing(cb *ComboBox) *comboTrailing {
 // comboChevronSize is sized to fit the field's text row so tight cell
 // layouts (e.g., a ComboBox in a tree row constrained to BasicTextHeight)
 // don't break the bounds-containment invariant. The clear ✕ matches it.
-var comboChevronSize = render.BasicTextHeight
+func comboChevronSize() int { return render.BasicTextHeight }
 
 // comboClearGap separates the clear ✕ from the chevron (token-driven).
 func comboClearGap() int {
@@ -82,11 +82,11 @@ func comboClearGap() int {
 	return 4
 }
 func (a *comboTrailing) Measure(_ render.Constraints) render.Size {
-	w := comboChevronSize
+	w := comboChevronSize()
 	if a.cb.clearsAll() {
-		w += comboClearGap() + comboChevronSize
+		w += comboClearGap() + comboChevronSize()
 	}
-	return render.Size{W: w, H: comboChevronSize}
+	return render.Size{W: w, H: comboChevronSize()}
 }
 
 // clearRect is the absolute rect of the clear ✕ (the left slot), or the zero
@@ -97,11 +97,11 @@ func (a *comboTrailing) clearRect() render.Rect {
 		return render.Rect{}
 	}
 	b := a.Bounds()
-	return render.Rect{X: b.X, Y: b.Y + (b.H-comboChevronSize)/2, W: comboChevronSize, H: comboChevronSize}
+	return render.Rect{X: b.X, Y: b.Y + (b.H-comboChevronSize())/2, W: comboChevronSize(), H: comboChevronSize()}
 }
 func (a *comboTrailing) chevronRect() render.Rect {
 	b := a.Bounds()
-	return render.Rect{X: b.X + b.W - comboChevronSize, Y: b.Y + (b.H-comboChevronSize)/2, W: comboChevronSize, H: comboChevronSize}
+	return render.Rect{X: b.X + b.W - comboChevronSize(), Y: b.Y + (b.H-comboChevronSize())/2, W: comboChevronSize(), H: comboChevronSize()}
 }
 func (a *comboTrailing) Draw(s canvas.Surface) {
 	if a.cb.inert() {

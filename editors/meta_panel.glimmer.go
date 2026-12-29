@@ -2,6 +2,7 @@ package editors
 
 import (
 	"github.com/ricochet2200/glimmer/catalog"
+	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/inputs"
 	"github.com/ricochet2200/glimmer/layout"
 	"github.com/ricochet2200/glimmer/theme"
@@ -27,6 +28,7 @@ func (metaPanel *MetaPanel) Build() {
 	head := inputs.NewContainer(metaPanel.ID() + "-head")
 	catalog.ApplyVariant(head, "Container", "Plain")
 	head.SetLayout(layout.NewHorizontalLayout(theme.Active().Tokens.Space(theme.GapUnitDefault)))
+	head.SetLayoutCrossAlign(core.AlignCenter)
 	head.SetStretch(1, 0)
 	chevron := inputs.NewButton(metaPanel.ID()+"-chevron", "")
 	catalog.ApplyVariant(chevron, "Button", "Icon")

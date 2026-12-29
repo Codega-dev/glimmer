@@ -1598,16 +1598,16 @@ func (d *Dispatcher) tabToNext(root core.Widget) {
 		return
 	}
 	if d.focused == nil {
-		d.SetFocus(focusable[0])
+		d.tabTo(focusable[0])
 		return
 	}
 	for i, w := range focusable {
 		if w == d.focused {
-			d.SetFocus(focusable[(i+1)%len(focusable)])
+			d.tabTo(focusable[(i+1)%len(focusable)])
 			return
 		}
 	}
-	d.SetFocus(focusable[0])
+	d.tabTo(focusable[0])
 }
 
 // tabToPrev moves keyboard focus to the previous focusable widget in tree
@@ -1620,16 +1620,31 @@ func (d *Dispatcher) tabToPrev(root core.Widget) {
 		return
 	}
 	if d.focused == nil {
-		d.SetFocus(focusable[n-1])
+		d.tabTo(focusable[n-1])
 		return
 	}
 	for i, w := range focusable {
 		if w == d.focused {
-			d.SetFocus(focusable[(i-1+n)%n])
+			d.tabTo(focusable[(i-1+n)%n])
 			return
 		}
 	}
-	d.SetFocus(focusable[n-1])
+	d.tabTo(focusable[n-1])
+}
+
+// tabTo focuses w and scrolls the containers around it just far enough to show it.
+// Only the ones that scroll are asked: a widget in the Tab order is shown by its tabs
+// and drawers already.
+func (d *Dispatcher) tabTo(w core.Widget) {
+	d.SetFocus(w)
+	for _, up := range core.Path(w) {
+		if _, scrolls := up.(core.Scroller); !scrolls {
+			continue
+		}
+		if rv, ok := up.(core.Revealer); ok && up != w {
+			rv.RevealChild(w)
+		}
+	}
 }
 
 // SimulateKeyDown fires a synthetic key-down event through the dispatcher's

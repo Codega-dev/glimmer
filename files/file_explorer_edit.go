@@ -166,6 +166,19 @@ func (fe *FileExplorer) handleExplorerKey(ev *core.KeyEvent) bool {
 	return false
 }
 
+// PromptNewFile does what the strip's New File button does: ask for the name
+// of a new entry beside or below the selected one, or hand over to
+// OnNewFileRequested. For a host that has such a button in a place of its own; see
+// HideToolbar.
+func (fe *FileExplorer) PromptNewFile() { fe.promptNew(fe.selectedDir(), false) }
+
+// PromptNewFolder is PromptNewFile for a folder.
+func (fe *FileExplorer) PromptNewFolder() { fe.promptNew(fe.selectedDir(), true) }
+
+func (fe *FileExplorer) selectedDir() string {
+	return fe.contextParentDir(fe.SelectedEntries(), fe.firstSelectedIdx())
+}
+
 // promptNew opens the rename dialog pre-populated with a conflict-free
 // default name so the user can confirm or edit before the item is created.
 func (fe *FileExplorer) promptNew(parentDir string, isDir bool) {
