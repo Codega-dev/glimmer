@@ -50,7 +50,8 @@ Same garnish page, same 25 seconds, every layer unmanaged:
 ## What stays managed, and why
 
 Source images — icons and other `image.Image` sources uploaded through
-`sourceTexture` — and the 3 x 3 white texel batched rect fills draw against
+`sourceTexture` — the sheet of discs `canvas.DrawDots` draws from, and the 3 x 3
+white texel batched rect fills draw against
 stay **managed** so their draws batch on the shared source page. The source
 texture cache holds at most 512 entries and evicts the single least recently
 used entry when full, deallocating its image, so a run of new images does not

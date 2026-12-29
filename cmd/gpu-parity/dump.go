@@ -121,6 +121,7 @@ func dumpParityScenes() []dumpScene {
 		{name: "parity-dashed", w: 200, h: 120, paint: paintDashedScene},
 		{name: "parity-halo", w: 200, h: 80, paint: paintHaloScene},
 		{name: "parity-clipped-image", w: 64, h: 64, paint: paintClippedImageDumpScene},
+		{name: "parity-dots", w: 260, h: 120, paint: paintDotsScene},
 	}
 }
 

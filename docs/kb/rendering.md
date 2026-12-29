@@ -48,6 +48,15 @@ AA vector primitives above. If a custom widget needs a curved shape, reach for o
 these primitives (or add one here) rather than rolling a per-pixel loop in widget
 code.
 
+### Many dots at once
+
+`canvas.DrawDots` fills a batch of circles in order. On the GPU the batch is one
+draw call of textured quads from a sheet of ready anti-aliased discs
+(`canvas.DotSurface`, implemented by `gpu.EbitenSurface`); a circle at a time would
+take each one through the stencil buffer. The CPU and PDF backends fill one circle
+path per dot, so the pictures agree. Use it for a plot of thousands of points, and
+`render.DrawFilledCircle` for one.
+
 ## Translucent colours
 
 Pass translucent colours straight, as non-premultiplied alpha, to the canvas primitives. `canvas.Premultiply` is the single conversion, used by both backends. Widget code never scales RGB by an opacity; it uses `render.WithOpacity`. Pre-scaling faded colours twice caused the CPU and GPU backends to disagree; `render.ApplyStateLayer` is the exception, because it is an opaque blend.
