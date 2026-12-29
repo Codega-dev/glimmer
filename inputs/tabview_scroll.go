@@ -312,3 +312,26 @@ func (tv *TabView) CanScroll(at render.Point, dx, dy int) bool {
 	}
 	return false
 }
+
+// scrollToActive pans an overflowing strip just far enough to show a tab that
+// has become the active one, clear of the chevrons, whoever selected it. The
+// strip stays where the user pans it until another tab is active. widths are
+// the tabs' slots.
+func (tv *TabView) scrollToActive(widths []int, stripW int) {
+	at := tv.group.Active()
+	if stripW <= 0 || at < 0 || at >= len(widths) || at == tv.stripShows {
+		return
+	}
+	tv.stripShows = at
+	if tv.stripMaxScroll == 0 {
+		return
+	}
+	left := 0
+	for _, w := range widths[:at] {
+		left += w
+	}
+	// Where the strip is panned to its end there is no chevron on that side.
+	last := left + widths[at] + scrollArrowSlot() - stripW
+	first := left - scrollArrowSlot()
+	tv.scrollX = max(0, min(max(tv.scrollX, last), first, tv.stripMaxScroll))
+}
