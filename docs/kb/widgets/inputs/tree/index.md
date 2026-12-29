@@ -163,22 +163,9 @@ instead (an unmapped value a neutral chip of the raw text). Specified in
 
 ## Row icon
 
-`TreeColumn.RowIcon` (`bool`) — when true, this column's ValueIcons mark the
-row: the column's own cells draw as plain text (their `ValueStyle` is not
-consulted), and the first matching ValueIcons entry supplies the row's
-column-0 leading icon inked by the entry's Tone (tones only; `Color` is
-ignored). `ToneNeutral` keeps today's text-colour tint. A row whose value
-matches no entry, or an entry with an empty `Icon`, keeps `node.Icon`
-exactly as today. Only the first column with `RowIcon` counts; `RowIcon` on
-column 0 itself puts the icon before its own text.
-
-Documented beside the ValueIcons text on the tree kb page.
-
-| Column property | Effect |
-|---|---|
-| `RowIcon: true` | Cells read as plain text; first matching ValueIcons entry gives row's leading icon inked by entry's Tone |
-| `RowIcon: true` on column 0 | Column-0 cell gets its own text plus the leading icon |
-| `ValueIcons` with empty `Icon` | Keeps `node.Icon` as today's tint |
+`TreeColumn.RowIcon` makes a column's ValueIcons mark the row: its own cells
+draw as plain text, and the matching entry supplies the row's column-0
+leading icon. Specified in [value-icons.md](value-icons.md#row-icon).
 
 ## Text parts
 
