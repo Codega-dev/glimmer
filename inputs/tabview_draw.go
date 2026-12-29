@@ -92,7 +92,8 @@ func (tv *TabView) Draw(s canvas.Surface) {
 		// it because close icons are noisy. A pointer that cannot hover (a
 		// finger) gets the × on every closable tab instead (shouldPaintCloseAt).
 		// A resting badged tab lets the dirty-dot take the slot instead
-		// (badgeShouldPaintAt).
+		// (badgeShouldPaintAt). Like the labels they stay within the strip:
+		// the × of a tab cut off at its end must not land on the "+".
 		for i, cb := range tv.closeButtons {
 			if cb == nil {
 				continue
@@ -100,7 +101,7 @@ func (tv *TabView) Draw(s canvas.Surface) {
 			if !tv.shouldPaintCloseAt(i) {
 				continue
 			}
-			cb.Draw(s)
+			cb.Draw(stripTarget)
 		}
 
 		// Material 3 active-tab indicator (3dp, IndicatorColor over Primary).
@@ -185,7 +186,7 @@ func (tv *TabView) Draw(s canvas.Surface) {
 				y = bb.Y + (bb.H-sz.H)/2
 			}
 			badge.Layout(render.Rect{X: x, Y: y, W: sz.W, H: sz.H})
-			badge.Draw(s)
+			badge.Draw(stripTarget)
 		}
 	}
 

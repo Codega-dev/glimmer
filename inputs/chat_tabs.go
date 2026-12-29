@@ -2,6 +2,7 @@ package inputs
 
 import (
 	"strconv"
+	"strings"
 	"sync"
 
 	"github.com/ricochet2200/glimmer/core"
@@ -39,10 +40,18 @@ import (
 // **invariant:** a tab's body may be the consumer's widget (SetSessionFactory);
 // Session/Active/ShowError and the other Chat-keyed methods identify the tab
 // by the Chat inside it.
+// **invariant:** a tab in the background carries a dot while its session
+// answers, and one in the attention colour from the end of the answer until
+// the tab is in front; the tab in front never does.
 // **invariant:** keys are unique among open tabs because OpenSession reuses a
 // tab whose key matches instead of opening a second one.
 type ChatTabs struct {
 	*core.BaseWidget
+
+	// TitleLimit is the most characters of a title that its tab shows, the last of them
+	// "…" when there are more: titles are often whole questions, and a strip beside a page
+	// is narrow. Zero shows titles whole. It holds for titles set after it.
+	TitleLimit int
 
 	tabs     *TabView
 	sessions []*chatSession
@@ -122,7 +131,7 @@ func (ct *ChatTabs) NewSession(title string) *Chat {
 	s.title = title
 	prevCount := len(ct.sessions)
 	ct.sessions = append(ct.sessions, s)
-	ct.tabs.AddTab(title, s)
+	ct.tabs.AddTab(ct.label(title), s)
 	idx := len(ct.sessions) - 1
 	ct.active = idx
 	ct.tabs.Select(idx)
@@ -269,10 +278,19 @@ func (ct *ChatTabs) SetSessionTitle(c *Chat, title string) {
 	for i, s := range ct.sessions {
 		if s.chat == c {
 			s.title = title
-			ct.tabs.SetTabLabel(i, title)
+			ct.tabs.SetTabLabel(i, ct.label(title))
 			return
 		}
 	}
+}
+
+// label is title as its tab shows it.
+func (ct *ChatTabs) label(title string) string {
+	r := []rune(title)
+	if ct.TitleLimit <= 0 || len(r) <= ct.TitleLimit {
+		return title
+	}
+	return strings.TrimRight(string(r[:ct.TitleLimit-1]), " ") + "…"
 }
 
 // SessionTitle returns the current tab title for c, or "" when c is not one
@@ -444,6 +462,46 @@ type chatSession struct {
 	// key is the consumer's identity for the tab (a stored session's id),
 	// set via SetSessionKey. Empty by default.
 	key string
+	// mark is what the tab says of its answer.
+	mark tabMark
+}
+
+// tabMark is what a tab in the background says of its session's answer.
+type tabMark int
+
+const (
+	tabMarkNone      tabMark = iota
+	tabMarkAnswering         // a quiet dot
+	tabMarkAnswered          // a dot in the attention colour: nobody has looked yet
+)
+
+// Update marks the tabs in the background whose session is answering, or has answered since
+// it was last in front. The tab in front needs no mark: its transcript shows.
+func (ct *ChatTabs) Update() {
+	for i, s := range ct.sessions {
+		want := s.mark
+		switch {
+		case i == ct.active:
+			want = tabMarkNone
+		case s.chat.Busy():
+			want = tabMarkAnswering
+		case s.mark == tabMarkAnswering:
+			want = tabMarkAnswered
+		}
+		if want == s.mark {
+			continue
+		}
+		s.mark = want
+		if want == tabMarkNone {
+			ct.tabs.SetTabBadge(i, nil)
+			continue
+		}
+		b := NewBadge("")
+		if want == tabMarkAnswering {
+			b.Fill = theme.TokenColor(theme.ColorOutline)
+		}
+		ct.tabs.SetTabBadge(i, b)
+	}
 }
 
 func newChatSession(id string, body core.Widget, chat *Chat) *chatSession {

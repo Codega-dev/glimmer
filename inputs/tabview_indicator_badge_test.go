@@ -191,3 +191,30 @@ func TestTabViewIndicatorSpansTheBadge(t *testing.T) {
 		t.Errorf("the bar is at [%d,%d), the tab at [%d,%d)", left, right, from, to)
 	}
 }
+
+// The × of a tab that the end of the strip cuts off stays within the strip: it does not
+// land on the "+" beside it.
+func TestTabViewCloseStaysInsideStrip(t *testing.T) {
+	tv := NewTabView("tv")
+	tv.Closable, tv.ShowAddButton = true, true
+	tv.AddTab("A first conversation", core.NewBaseWidget("a"))
+	tv.AddTab("A second conversation", core.NewBaseWidget("b"))
+	tv.Select(1)
+	tv.Layout(render.Rect{W: 1000, H: 200})
+	closes := tv.closeButtons[1]
+	closes.Fill = theme.LiteralColor(indicatorMagenta)
+	// The strip ends before the ×, which falls in the slot of the "+".
+	tv.Layout(render.Rect{W: closes.Bounds().Right(), H: 200})
+	s := canvas.NewCPUSurface(tv.Bounds().W, 200)
+	tv.Draw(s)
+	if tv.stripMaxScroll <= 0 {
+		t.Fatal("the strip should overflow")
+	}
+	for y := range tv.StripHeight {
+		for x := tv.addButtonRect().X; x < tv.Bounds().W; x++ {
+			if s.Image().RGBAAt(x, y) == indicatorMagenta {
+				t.Fatalf("the × paints at %d,%d, on the +", x, y)
+			}
+		}
+	}
+}
