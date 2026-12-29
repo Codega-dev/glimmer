@@ -79,6 +79,8 @@ This knowledge base is organized in three tiers. If you're new, read them in ord
 - **[GLFM](glfm.md)** — the document text format every surface reads and writes:
   the canonical writer, ordered list markers by depth, icons and their colour queries,
   fence embeds, and the shape of search results.
+- **[From HTML to GLFM](html-to-glfm.md)** — `htmlmd`, which rewrites the HTML in a
+  markdown document as GLFM.
 - **[Diagrams](diagrams/index.md)** — the format-neutral diagram model, the
   source map that makes writing lossless, and the codec contract.
 - **[Navigation](navigation.md)** — every widget's URL: the grammar, the
