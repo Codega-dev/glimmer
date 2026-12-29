@@ -80,7 +80,9 @@ Configure before showing:
 `Close()` hides the dialog, as on `Dialog`. Call `Dispose()` when removing it so
 the fsnotify watcher and the embedded explorer's watcher are released.
 
-**Use when:** the user needs to pick a file or folder in a one-shot modal.
+**Use when:** the user needs to pick a file or folder in a one-shot modal. A web page
+has no disk for it to read: to ask for a file of the person's there, use
+[`browser.ChooseFiles`](../../events-and-dispatch.md#asking-for-files).
 
 ## Not yet written up
 
