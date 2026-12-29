@@ -56,6 +56,8 @@ func TestSuggestReplacement(t *testing.T) {
 		{"another list item", "- turn it on\n- wait a minute", "- turn it on\n- open the valve\n- wait a minute", Replacement{Changes: 1}, ""},
 		{"a whole list", "Do this.", "Do this.\n\n- turn it on\n- wait", Replacement{Changes: 2}, ""},
 		{"a paragraph less", "Keep this text.\n\nDrop that one.\n\nAnd keep these words.", "Keep this text.\n\nAnd keep these words.", Replacement{Changes: 1}, ""},
+		{"a word with an apostrophe", "It don't open.", "It doesn't open.", Replacement{Changes: 1}, ""},
+		{"one paragraph less and another more", "Keep this text.\n\nDrop that old one.\n\nAnd keep these words.", "A fresh start here.\n\nKeep this text.\n\nAnd keep these words.", Replacement{Changes: 2}, ""},
 		{"a table is left alone", "Teh table:\n\n" + table, "The table:\n\n" + strings.Replace(table, "2", "3", 1), Replacement{Changes: 1, Skipped: 1}, "The table:\n\n" + table},
 		{"code is left alone", "Teh code:\n\n```sh\nls -a\n```", "The code:\n\n```sh\nls -l\n```", Replacement{Changes: 1, Skipped: 1}, "The code:\n\n```sh\nls -a\n```"},
 	}
@@ -168,5 +170,18 @@ func TestSuggestReplacementNeedsAnEditableEditor(t *testing.T) {
 	e.SetEditable(false)
 	if got := e.SuggestReplacement(all(e), "The text."); got != (Replacement{}) || len(e.Suggestions()) != 0 {
 		t.Errorf("%+v", got)
+	}
+}
+
+func TestSplitWords(t *testing.T) {
+	for in, want := range map[string]string{
+		"open the valve.":   "open| |the| |valve|.",
+		"don't, it’s 'red'": "don't|,| |it’s| |'|red|'",
+		"the valves' end":   "the| |valves|'| |end",
+		"港町 tour":           "港|町| |tour",
+	} {
+		if got := strings.Join(splitWords(in), "|"); got != want {
+			t.Errorf("splitWords(%q) = %q, want %q", in, got, want)
+		}
 	}
 }
