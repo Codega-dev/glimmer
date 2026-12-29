@@ -18,7 +18,8 @@ const wrapEstimateSlack = 8
 //   - a soft break at the last space that fits; the break space is consumed
 //     between the two lines and never charged against the width, so a space
 //     never triggers a break and the measured width is a fixed point of the wrap;
-//   - a word wider than maxW breaks mid-word;
+//   - a word wider than maxW breaks mid-word, but never inside a character: a
+//     grapheme cluster wider than maxW has a line of its own;
 //   - when offsets is non-nil it supplies cumulative prefix widths for a whole
 //     paragraph from one shaping pass, used as an estimate; inside an 8 px band
 //     around maxW the break is decided by an exact measurement instead;
@@ -92,8 +93,14 @@ func wrapRunesCore(runes []rune, maxW int, widthFor func(pStart, pEnd int) func(
 					lastSpace = -1
 					continue // retest j against the new line start
 				}
-				flush(lineBegin, j) // unbreakable word: hard break
-				lineBegin = j
+				// Unbreakable word: hard break, between two characters.
+				cut := clusterCut(runes[:pEnd], lineBegin, j)
+				if cut > j { // the line's first character is wider than the line
+					j = cut
+					continue
+				}
+				flush(lineBegin, cut)
+				lineBegin, j = cut, cut
 				lastSpace = -1
 				continue
 			}

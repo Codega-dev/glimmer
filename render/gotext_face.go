@@ -152,5 +152,5 @@ func faceFitEllipsis(s string, maxW int, f canvas.Face) string {
 			hi = mid - 1
 		}
 	}
-	return string(r[:lo]) + ell
+	return string(r[:SnapGrapheme(r, lo)]) + ell
 }

@@ -145,3 +145,21 @@ func graphemeNeighbours(runes []rune, i int) (prev, next int, isBoundary bool) {
 	}
 	return start + prevRel, start + nextRel, isBoundary
 }
+
+// clusterCut is where a line that starts at rune start and has no room from rune
+// i on is cut: i, or the boundary before it when i is inside a grapheme cluster.
+// When that cluster starts the line, the cut is after it, so a line is never
+// empty.
+//
+// **Requires:** start is a cluster boundary and start < i < len(runes).
+func clusterCut(runes []rune, start, i int) int {
+	if isASCIIRune(runes[i]) && isASCIIRune(runes[i-1]) {
+		return i
+	}
+	// Only the line itself is segmented, so a long paragraph costs no more per
+	// line than a short one.
+	if cut := SnapGrapheme(runes[start:i+1], i-start); cut > 0 {
+		return start + cut
+	}
+	return start + NextGrapheme(runes[start:], 0)
+}

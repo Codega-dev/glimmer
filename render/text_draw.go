@@ -256,7 +256,7 @@ func UITextColumnAt(s string, x int) int {
 	}
 	for i := 1; i < len(offs); i++ {
 		if x < (offs[i-1]+offs[i])/2 {
-			return i - 1
+			return SnapGrapheme([]rune(s), i-1)
 		}
 	}
 	return len(offs) - 1
@@ -281,7 +281,7 @@ func RichTextColumnAt(s string, x int, attr TextAttr) int {
 	offs := RichTextCaretOffsets(s, attr)
 	for i := 1; i < len(offs); i++ {
 		if x < (offs[i-1]+offs[i])/2 {
-			return i - 1
+			return SnapGrapheme([]rune(s), i-1)
 		}
 	}
 	return len(offs) - 1
@@ -351,7 +351,7 @@ func FitRichTextWithEllipsis(s string, maxW int, attr TextAttr) string {
 			hi = mid - 1
 		}
 	}
-	return string(runes[:lo]) + ellipsis
+	return string(runes[:SnapGrapheme(runes, lo)]) + ellipsis
 }
 
 // FitUITextWithEllipsis is FitTextWithEllipsis for the proportional sans face.
@@ -377,7 +377,7 @@ func FitUITextWithEllipsis(s string, maxW int) string {
 			hi = mid - 1
 		}
 	}
-	return string(runes[:lo]) + ellipsis
+	return string(runes[:SnapGrapheme(runes, lo)]) + ellipsis
 }
 
 // EnsureAttrDefaults fills an unset FontSize with the bound Body role's size
@@ -579,7 +579,8 @@ type WrapLine struct {
 // its own pixel width supplied via runeWidths (same length as runes).
 //
 // maxW <= 0 disables wrapping. Returned RuneStart/RuneEnd are rune indices
-// and Width is the summed runeWidths for the line.
+// and Width is the summed runeWidths for the line. A word wider than maxW is cut
+// between two characters, never inside a grapheme cluster.
 func WrapTextWidths(runes []rune, runeWidths []int, maxW int) []WrapLine {
 	if len(runes) == 0 {
 		return []WrapLine{{}}
@@ -633,6 +634,15 @@ func WrapTextWidths(runes []rune, runeWidths []int, maxW int) []WrapLine {
 			out = append(out, WrapLine{RuneStart: start, RuneEnd: breakAt, Width: w2})
 			start = breakAt + 1
 		} else {
+			// The width of a character of several code points sits on its last
+			// one, so the line can run full in the middle of it.
+			cut := clusterCut(runes, start, end)
+			for ; end > cut; end-- {
+				w -= runeWidths[end-1]
+			}
+			for ; end < cut; end++ {
+				w += runeWidths[end]
+			}
 			out = append(out, WrapLine{RuneStart: start, RuneEnd: end, Width: w})
 			start = end
 		}
