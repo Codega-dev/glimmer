@@ -10,12 +10,13 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"sync/atomic"
 
 	"github.com/ricochet2200/glimmer/inputs"
 )
 
-// DefaultMaxSteps is the number of model rounds a Session runs before it
-// reports the step limit.
+// DefaultMaxSteps is the number of model rounds a Session runs for one
+// message. The last of them may call no tool, so that it answers.
 const DefaultMaxSteps = 12
 
 // Session is one conversation with one Client, implementing
@@ -32,6 +33,8 @@ type Session struct {
 	approver Approver
 	encoder  AttachmentEncoder
 	maxSteps int
+	maxCalls int
+	maxText  int
 	defModel string
 	headers  map[string]string
 	messages []Message
@@ -55,7 +58,19 @@ func (s *Session) SetApprover(a Approver) { s.approver = a }
 func (s *Session) SetAttachmentEncoder(e AttachmentEncoder) { s.encoder = e }
 
 // SetMaxSteps sets the round limit; 0 means DefaultMaxSteps.
+//
+// In the last round the request says tool_choice "none": the model answers from what it
+// has read, where it would otherwise be cut off in the middle of its work with nothing to
+// show. A limit of 1 leaves the choice to the model, for it would otherwise have no tools.
 func (s *Session) SetMaxSteps(n int) { s.maxSteps = n }
+
+// SetMaxToolCalls sets how many tools may run for one message; 0 means no limit but the
+// rounds'. A call over it does not run, and the model is told so.
+func (s *Session) SetMaxToolCalls(n int) { s.maxCalls = n }
+
+// SetMaxToolResult sets how many characters of a tool's result the model gets; 0 means
+// all of it. What is cut is said at the end of it. The row on screen keeps the whole.
+func (s *Session) SetMaxToolResult(n int) { s.maxText = n }
 
 // SetDefaultModel sets the model used when a request carries none.
 func (s *Session) SetDefaultModel(id string) { s.defModel = id }
@@ -129,17 +144,13 @@ func (s *Session) Respond(ctx context.Context, req inputs.ChatRequest, sink func
 	}
 
 	turn := &turnState{sink: sink}
-	for step := 0; ; step++ {
-		if step >= s.max() {
-			turn.rows = append(turn.rows, inputs.ChatMessage{
-				ID:   turn.nextID("system"),
-				Role: inputs.ChatRoleSystem,
-				Text: "Step limit reached.",
-			})
-			turn.sinkRows()
-			return nil
+	for step := 1; ; step++ {
+		last := step >= s.max()
+		choice := ""
+		if last && step > 1 && len(tools) > 0 {
+			choice = "none"
 		}
-		round, err := s.doRound(ctx, model, effort, tools, turn)
+		round, err := s.doRound(ctx, model, effort, choice, tools, turn)
 		if err != nil {
 			if ctx.Err() != nil {
 				// Cancellation: keep a partly received assistant text.
@@ -164,7 +175,19 @@ func (s *Session) Respond(ctx context.Context, req inputs.ChatRequest, sink func
 		if len(round.calls) == 0 {
 			return nil
 		}
+		if choice != "" {
+			// A server that does not know tool_choice may still let the model call one.
+			for _, call := range round.calls {
+				s.refuse(turn, call, "Not run: no more tools can be used for this message.")
+			}
+			turn.limit()
+			return nil
+		}
 		for _, call := range round.calls {
+			if turn.calls++; s.maxCalls > 0 && turn.calls > s.maxCalls {
+				s.refuse(turn, call, fmt.Sprintf("Not run: %d tools have been used for this message, which is the most. Answer from what you have.", s.maxCalls))
+				continue
+			}
 			if err := s.runTool(ctx, call, byName, turn); err != nil {
 				if ctx.Err() != nil {
 					return ctx.Err()
@@ -172,7 +195,29 @@ func (s *Session) Respond(ctx context.Context, req inputs.ChatRequest, sink func
 				return err
 			}
 		}
+		if last {
+			turn.limit()
+			return nil
+		}
 	}
+}
+
+// refuse answers a call that is not run with why.
+func (s *Session) refuse(turn *turnState, call ToolCall, why string) {
+	turn.finish(turn.running(call.Name), "error", call.Arguments, ToolResult{Text: why})
+	s.messages = append(s.messages, Message{Role: "tool", ToolCallID: call.ID, Content: why})
+}
+
+// forModel is a tool's result as the model gets it.
+func (s *Session) forModel(text string) string {
+	if s.maxText <= 0 || len(text) <= s.maxText { // no more characters than bytes
+		return text
+	}
+	r := []rune(text)
+	if len(r) <= s.maxText {
+		return text
+	}
+	return fmt.Sprintf("%s\n\n[Cut here: %d more characters are not shown.]", string(r[:s.maxText]), len(r)-s.maxText)
 }
 
 // isStatusErr reports whether err came from a non-2xx response.
@@ -222,16 +267,20 @@ func streamErrorMessage(raw json.RawMessage) (string, bool) {
 type turnState struct {
 	sink func(inputs.ChatChunk)
 	rows []inputs.ChatMessage
-	seq  int
+	// calls counts the tools asked for.
+	calls int
 	// per-round row ids
 	thinkID     string
 	assistantID string
 	toolIDs     map[string]string // call key -> row id
 }
 
+// rowSeq numbers the rows of every turn of every session: a Chat updates the row whose ID
+// it knows, so a turn that began at 1 again would write over the answer before it.
+var rowSeq atomic.Int64
+
 func (t *turnState) nextID(kind string) string {
-	t.seq++
-	return fmt.Sprintf("llmchat-%s-%d", kind, t.seq)
+	return fmt.Sprintf("llmchat-%s-%d", kind, rowSeq.Add(1))
 }
 
 func (t *turnState) sinkRows() {
@@ -261,6 +310,51 @@ func (t *turnState) setRow(id string, mutate func(*inputs.ChatMessage)) {
 	}
 }
 
+// limit ends the turn with a line that says why it goes no further.
+func (t *turnState) limit() {
+	t.rows = append(t.rows, inputs.ChatMessage{
+		ID:   t.nextID("system"),
+		Role: inputs.ChatRoleSystem,
+		Text: "Step limit reached.",
+	})
+	t.sinkRows()
+}
+
+// running is the row of the first call of the tool name that has not ended, "" for none.
+func (t *turnState) running(name string) string {
+	for _, r := range t.rows {
+		if r.Role == inputs.ChatRoleTool && r.Text == name && r.Meta != nil && r.Meta["status"] == "running" {
+			return r.ID
+		}
+	}
+	return ""
+}
+
+// finish shows how the call in row id ended.
+func (t *turnState) finish(id, status, arguments string, result ToolResult) {
+	if id == "" {
+		return
+	}
+	t.setRow(id, func(r *inputs.ChatMessage) {
+		if r.Meta == nil {
+			r.Meta = map[string]string{}
+		}
+		r.Meta["status"] = status
+		for k, v := range result.Meta {
+			r.Meta[k] = v
+		}
+		detail := arguments
+		if result.Text != "" {
+			if detail != "" {
+				detail += "\n"
+			}
+			detail += result.Text
+		}
+		r.Detail = detail
+	})
+	t.sinkRows()
+}
+
 type roundResult struct {
 	assistant string
 	calls     []ToolCall
@@ -287,6 +381,7 @@ type chatRequest struct {
 	Messages        []wireMessage `json:"messages"`
 	Stream          bool          `json:"stream"`
 	Tools           []wireTool    `json:"tools,omitempty"`
+	ToolChoice      string        `json:"tool_choice,omitempty"`
 	ReasoningEffort string        `json:"reasoning_effort,omitempty"`
 }
 
@@ -373,12 +468,12 @@ func strconvQuote(s string) string {
 	return string(b)
 }
 
-func (s *Session) doRound(ctx context.Context, model, effort string, tools []Tool, turn *turnState) (*roundResult, error) {
+func (s *Session) doRound(ctx context.Context, model, effort, choice string, tools []Tool, turn *turnState) (*roundResult, error) {
 	msgs, err := s.buildMessages(ctx)
 	if err != nil {
 		return nil, err
 	}
-	body := chatRequest{Model: model, Messages: msgs, Stream: true, ReasoningEffort: effort}
+	body := chatRequest{Model: model, Messages: msgs, Stream: true, ToolChoice: choice, ReasoningEffort: effort}
 	for _, t := range tools {
 		var wt wireTool
 		wt.Type = "function"
@@ -527,38 +622,8 @@ func (s *Session) doRound(ctx context.Context, model, effort string, tools []Too
 }
 
 func (s *Session) runTool(ctx context.Context, call ToolCall, byName map[string]Tool, turn *turnState) error {
-	// Find the row for this call: match by name (rows were keyed by index).
-	// Use the first tool row with this name still running.
-	var rowID string
-	for _, r := range turn.rows {
-		if r.Role == inputs.ChatRoleTool && r.Text == call.Name && r.Meta != nil && r.Meta["status"] == "running" {
-			rowID = r.ID
-			break
-		}
-	}
-	finish := func(status string, result ToolResult) {
-		if rowID == "" {
-			return
-		}
-		turn.setRow(rowID, func(r *inputs.ChatMessage) {
-			if r.Meta == nil {
-				r.Meta = map[string]string{}
-			}
-			r.Meta["status"] = status
-			for k, v := range result.Meta {
-				r.Meta[k] = v
-			}
-			detail := call.Arguments
-			if result.Text != "" {
-				if detail != "" {
-					detail += "\n"
-				}
-				detail += result.Text
-			}
-			r.Detail = detail
-		})
-		turn.sinkRows()
-	}
+	rowID := turn.running(call.Name) // rows were keyed by index
+	finish := func(status string, result ToolResult) { turn.finish(rowID, status, call.Arguments, result) }
 
 	tool, ok := byName[call.Name]
 	if !ok {
@@ -608,6 +673,6 @@ func (s *Session) runTool(ctx context.Context, call ToolCall, byName map[string]
 		status = "error"
 	}
 	finish(status, result)
-	s.messages = append(s.messages, Message{Role: "tool", ToolCallID: call.ID, Content: result.Text})
+	s.messages = append(s.messages, Message{Role: "tool", ToolCallID: call.ID, Content: s.forModel(result.Text)})
 	return nil
 }
