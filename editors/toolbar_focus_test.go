@@ -53,9 +53,9 @@ func typeFocused(d *dispatch.Dispatcher, s string) {
 	}
 }
 
-// Nothing typed after the Link button goes into the document. The toolbar used to
-// give focus back to it after every command, so the text went there, behind the
-// dialog, in place of the selected word.
+// What is typed after the Link button goes into the dialog's Link to field. The
+// toolbar used to give focus back to the document after every command, so the
+// text went there, behind the dialog, in place of the selected word.
 func TestToolbarLinkTypesIntoTheDialog(t *testing.T) {
 	d, root, tb, e := toolbarOverEditor(t, "one two")
 	leaf := LeavesInOrder(e.Doc)[0]
@@ -68,6 +68,9 @@ func TestToolbarLinkTypesIntoTheDialog(t *testing.T) {
 	typeFocused(d, "zzq")
 	if got := e.Source(); got != "one two" {
 		t.Errorf("typing under the open dialog changed the document to %q", got)
+	}
+	if got := e.linkDialog.target.Trigger().Text(); got != "zzq" {
+		t.Errorf("Link to = %q, want what was typed", got)
 	}
 
 	e.linkDialog.Close()
