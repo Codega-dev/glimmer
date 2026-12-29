@@ -77,6 +77,22 @@ func dlgEdgeInset() int { return dlgSpace(theme.InsetUnitXL) }
 // above the body text and below the action button is symmetric.
 func dlgContentTopPad() int { return dlgEdgeInset() }
 
+// bodyTopPad is the space above the body of this dialog: none under a title,
+// which brings its own. An edge-anchored banner uses its horizontal Padding for
+// it too, so all four sides match (MUI's p:2 on cookie banners), and so does a
+// full-screen dialog with no Padding, whose content reaches every edge.
+func (d *Dialog) bodyTopPad() int {
+	v := d.effectiveVariant()
+	switch {
+	case d.Title != "":
+		return 0
+	case v.anchored(), v == DialogFullScreen && d.Padding == 0:
+		return d.Padding
+	default:
+		return dlgContentTopPad()
+	}
+}
+
 // dlgActionsH is the footer band height when the dialog has a title: the
 // action gap above the button plus the button plus the edge inset below.
 func dlgActionsH() int { return dlgActionGap() + dlgBtnH() + dlgEdgeInset() }
@@ -717,15 +733,7 @@ func (d *Dialog) sizeToScreen() {
 	// the same outer margin below it as dlgContentTopPad() has above the body.
 	actionsH := d.actionsBandH()
 	// Top body padding when no title (mirrors MUI's DialogContent 24px top pad).
-	bodyTopPad := 0
-	if d.Title == "" {
-		bodyTopPad = dlgContentTopPad()
-		// Edge-anchored banners use the horizontal Padding for vertical breathing room
-		// too, so all four sides are symmetric (mirrors MUI's p:2 on cookie banners).
-		if d.effectiveVariant().anchored() {
-			bodyTopPad = d.Padding
-		}
-	}
+	bodyTopPad := d.bodyTopPad()
 
 	if d.effectiveVariant().anchored() {
 		// Edge-anchored: full width, height driven by content, no MaxWidth cap.
@@ -910,10 +918,7 @@ func (d *Dialog) Measure(c render.Constraints) render.Size {
 	if !d.DesignMode {
 		return d.BaseWidget.Measure(c)
 	}
-	bodyTopPad := 0
-	if d.Title == "" {
-		bodyTopPad = dlgContentTopPad()
-	}
+	bodyTopPad := d.bodyTopPad()
 	actionsH := d.actionsBandH()
 
 	contentW, contentH := dlgMinW(), 40
@@ -955,13 +960,7 @@ func (d *Dialog) Layout(r render.Rect) { // Remember a tree anchor while we're l
 	titleH := d.titleBandH(r.W)
 	d.laidTitleH = titleH
 	actionsH := d.actionsBandH()
-	bodyTopPad := 0
-	if d.Title == "" {
-		bodyTopPad = dlgContentTopPad()
-		if d.effectiveVariant().anchored() {
-			bodyTopPad = d.Padding
-		}
-	}
+	bodyTopPad := d.bodyTopPad()
 
 	d.bodyRect = render.Rect{
 		X: r.X + d.Padding,
