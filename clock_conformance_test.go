@@ -24,6 +24,7 @@ var clockPackages = []string{
 	"inputs",
 	"menus",
 	"slides",
+	"slides/slideedit",
 	"uml",
 }
 

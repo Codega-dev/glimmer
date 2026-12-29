@@ -19,6 +19,7 @@ import (
 	_ "github.com/ricochet2200/glimmer/inputs"
 	_ "github.com/ricochet2200/glimmer/menus"
 	_ "github.com/ricochet2200/glimmer/slides"
+	_ "github.com/ricochet2200/glimmer/slides/slideedit"
 	_ "github.com/ricochet2200/glimmer/uml"
 
 	"github.com/ricochet2200/glimmer/catalog"

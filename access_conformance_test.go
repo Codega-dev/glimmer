@@ -18,6 +18,7 @@ import (
 	"github.com/ricochet2200/glimmer/layout"
 	"github.com/ricochet2200/glimmer/popup"
 	"github.com/ricochet2200/glimmer/render"
+	"github.com/ricochet2200/glimmer/slides/slideedit"
 	"github.com/ricochet2200/glimmer/testutil"
 	"github.com/ricochet2200/glimmer/theme"
 
@@ -307,7 +308,13 @@ func accessOwnValueDrive(t *testing.T, w catalog.Widget, access core.Access) boo
 	// widget's bounds are re-derived there. Lay the widget out itself
 	// at a fixed size first so the gesture coordinates are stable
 	// even for widgets whose natural height is 0 until laid out.
-	inst.Base().SetFixedSize(200, 100)
+	// A deck editor needs room for its stage above the text field, which is
+	// where typing lands in it.
+	width, height, leaf := 200, 100, accessFocusableLeaf(inst)
+	if ed, ok := inst.(*slideedit.DeckEditor); ok {
+		width, height, leaf = 400, 400, ed.TextEditor()
+	}
+	inst.Base().SetFixedSize(width, height)
 	host.Layout(render.Rect{X: 0, Y: 0, W: 400, H: 400})
 	b := inst.Bounds()
 	// Click a focusable descendant when the widget itself is not the
@@ -318,7 +325,7 @@ func accessOwnValueDrive(t *testing.T, w catalog.Widget, access core.Access) boo
 	// its own bounds. Labels are click-focusable chrome (step nodes,
 	// step content), not input surfaces — clicking one must not
 	// redirect the gesture away from the widget's own geometry.
-	if leaf := accessFocusableLeaf(inst); leaf != nil && !leaf.Bounds().IsEmpty() && leaf != inst {
+	if leaf != nil && !leaf.Bounds().IsEmpty() && leaf != inst {
 		if _, isLabel := leaf.(*inputs.Label); !isLabel {
 			b = leaf.Bounds()
 		}
@@ -487,6 +494,8 @@ func accessOwnValueSeed(inst core.Widget) {
 			Start: time.Date(2026, time.May, 28, 9, 30, 0, 0, time.UTC),
 			End:   time.Date(2026, time.June, 2, 17, 15, 0, 0, time.UTC),
 		})
+	case *slideedit.DeckEditor:
+		v.SetSource("---\ntitle: One\n---\n\n---\ntitle: First\n---\n\n# First\n")
 	case *inputs.AppShell:
 		v.AddPage("One", "", inputs.NewLabel("app-one", "One"))
 		v.AddPage("Two", "", inputs.NewLabel("app-two", "Two"))

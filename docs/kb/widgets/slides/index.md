@@ -21,6 +21,8 @@ package knows nothing of where the text comes from.
   keys, Home and End move the selection.
 - **`Presenter`**: one slide at a time for an audience, with the filmstrip,
   speaker notes, reveal steps and reading aloud (give it a `Speaker`).
+- **[DeckEditor](deck-editor/index.md)** (package `slides/slideedit`): edits the
+  deck on its slides.
 
 They share a `Show`: the parsed text and the slides laid out so far. Typing in
 one slide lays out only that slide.

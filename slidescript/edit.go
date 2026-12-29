@@ -372,6 +372,9 @@ func InsertImage(src string, slide int, markdown string) (string, int) {
 	} else if strings.HasSuffix(body, "\n") {
 		sep = "\n"
 	}
+	if s.Body.End < len(src) {
+		md += "\n" // an empty line before the next slide, as before
+	}
 	return insert(src, s.Body.End, withEOL(src, sep+md)), len(s.Images)
 }
 

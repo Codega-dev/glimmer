@@ -78,6 +78,7 @@ Non-interactive presentation. All live in `inputs` except where noted.
 - [Badge](display/badge/index.md)
 - [BadgeOverlay](display/badge-overlay/index.md) (one host with a count or dot badge on its corner)
 - [Deck](slides/deck/index.md) (implemented in `slides`: markdown slide decks)
+- [DeckEditor](slides/deck-editor/index.md) (implemented in `slides/slideedit`)
 - [Diagram](uml/diagram/index.md) (implemented in `uml`, built on `Graph`)
 - [GanttBar](display/gantt-bar/index.md)
 - [Discussion](display/discussion/index.md)

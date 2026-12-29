@@ -45,6 +45,7 @@ var hygienePackages = []string{
 	"layout",
 	"print/book",
 	"slides",
+	"slides/slideedit",
 	"uml",
 }
 
