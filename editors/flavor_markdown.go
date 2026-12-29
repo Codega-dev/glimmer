@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/ricochet2200/glimmer/browser"
 	"github.com/ricochet2200/glimmer/canvas"
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/inputs"
@@ -264,6 +265,10 @@ func (MarkdownFlavor) Commands() []Command {
 			Label: "Image",
 			Icon:  theme.IconImage,
 			Apply: func(e *Editor) { e.openImageCommand() },
+			// A chosen file without a host to store it is no image yet.
+			IsEnabled: func(e *Editor) bool {
+				return e.OnInsertImage != nil || !browser.HasFileChooser() || e.SelectedEmbedID() != ""
+			},
 		},
 		{
 			// An action button, not a toggle: IsActive would join the

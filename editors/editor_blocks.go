@@ -346,14 +346,25 @@ func (e *Editor) insertPickedImage(entry files.FileEntry) {
 		e.InsertImageBlock(entry.Path, "")
 		return
 	}
-	ext := strings.TrimPrefix(filepath.Ext(entry.Path), ".")
+	if data, ext, ok := e.readPickedImage(entry); ok {
+		e.insertImageFile(data, ext)
+	}
+}
+
+// readPickedImage reads an image file chosen in a picker. It refuses a file that is
+// no image the editor takes, or a larger one than it handles.
+func (e *Editor) readPickedImage(entry files.FileEntry) (data []byte, ext string, ok bool) {
+	ext = strings.TrimPrefix(filepath.Ext(entry.Path), ".")
 	if !e.takesImage(ext) || entry.Size > maxImageFileBytes {
-		return
+		return nil, "", false
 	}
 	data, err := files.DefaultReadFile(entry.Path)
-	if err != nil || len(data) > maxImageFileBytes {
-		return
-	}
+	return data, ext, err == nil && len(data) <= maxImageFileBytes
+}
+
+// insertImageFile stores the bytes of a chosen file and inserts them as an image
+// after the caret's block.
+func (e *Editor) insertImageFile(data []byte, ext string) {
 	eb, err := e.insertImageBytes(data, ext, "", "", e.indexAfterCaretBlock())
 	if err == nil && eb != nil {
 		// The dialog follows the pick so the writer can name the file and
@@ -490,15 +501,19 @@ func (e *Editor) pasteClipboardImage() bool {
 }
 
 // openInsertImageDialog opens a file picker to insert an image at the
-// current cursor position. When OnInsertImage is wired, the chosen file's
-// bytes are routed through it (so the image is stored the same way a
-// pasted one is — local now, B2 later); otherwise the picked path is
-// embedded directly.
+// current cursor position: the platform's file chooser where there is one
+// (chooseImage), else glimmer's own. When OnInsertImage is wired, the chosen
+// file's bytes are routed through it (so the image is stored the same way a
+// pasted one is — local now, B2 later); otherwise the path picked in glimmer's
+// is embedded directly.
 func (e *Editor) openInsertImageDialog() {
 	if !e.effectiveEditable() {
 		return
 	}
 	if _, ok := e.Flavor.(imageEmbedFlavor); !ok {
+		return
+	}
+	if e.chooseImage(e.insertImageFile) {
 		return
 	}
 	dlg := files.NewOpenFileDialog("insert-image-dlg")

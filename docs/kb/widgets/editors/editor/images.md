@@ -17,14 +17,22 @@ A card whose address is `http` or `https`, or that stands in for a linked pictur
 `OnInsertImage` receives the bytes of an image the user supplies and returns the address to embed. It is called for:
 
 - a clipboard image (`OnClipboardImage` supplies its bytes and extension);
-- a file picked in the Insert Image picker;
+- a file [chosen](#choosing-a-file) with the Image button, or with Replace… in the image dialog;
 - a pasted base64 image data address, bare (`data:image/png;base64,…`) or as a lone markdown image (`![alt](data:image/png;base64,… "title")`).
 
 The supported formats are the riki wiki's upload set: png, jpg, jpeg, gif, webp, bmp, svg, avif and ico. A data address's media type maps to an extension: `image/png` → png, `image/jpeg` and `image/jpg` → jpg, `image/gif` → gif, `image/webp` → webp, `image/svg+xml` → svg, `image/bmp` → bmp, `image/avif` → avif, and `image/x-icon` and `image/vnd.microsoft.icon` → ico.
 
-A picked or pasted image larger than 64 MiB is refused before `OnInsertImage` sees it; the host applies its own lower limit. When `OnInsertImage` is nil the picker embeds the picked path directly and a pasted data address is pasted as text. Other pasted image markdown — a web address, a non-base64 data address, or an unsupported media type — is pasted as text.
+A picked or pasted image larger than 64 MiB is refused before `OnInsertImage` sees it; the host applies its own lower limit. When `OnInsertImage` is nil glimmer's own picker embeds the picked path directly and a pasted data address is pasted as text. Other pasted image markdown — a web address, a non-base64 data address, or an unsupported media type — is pasted as text.
 
 When a host saves an image under a different name than the address it first returned, `ReplaceImageAddress(old, new)` rewrites every image whose `url` is exactly `old` to `new` in one undo group.
+
+## Choosing a file
+
+The Image button and Replace… ask with the platform's file chooser where one is installed ([Asking for files](../../../events-and-dispatch.md#asking-for-files)): in a browser its own, which offers the formats above, or those the host stores ([`ImageFormatHost`](image-dialog.md#imagedialoghost)). The chosen file goes to `OnInsertImage` in the editor's next `Update`, and the image it answers stands after the block the caret is in. Focus stays in the document. A file larger than 64 MiB is not read. Cancelling changes nothing.
+
+A chooser gives bytes and never a path, so where one is installed and `OnInsertImage` is nil, the Image button is off unless an image is selected, which it edits.
+
+Without a chooser, as on the desktop, they show [`files.OpenFileDialog`](../../files/open-file-dialog/index.md).
 
 ## Dropping files
 

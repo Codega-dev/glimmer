@@ -221,6 +221,9 @@ browser.ChooseFiles(browser.FileRequest{Accept: []string{".csv"}, MaxBytes: 1 <<
 - Call it straight from the handler of a click or a key. A browser opens a chooser
   only for a moment after one, and otherwise does nothing.
 
+The editor's Insert Image and Replace… use it; see
+[Images](widgets/editors/editor/images.md#choosing-a-file).
+
 ## Focus and tab order
 
 The dispatcher owns keyboard focus. A left-click moves focus to the nearest

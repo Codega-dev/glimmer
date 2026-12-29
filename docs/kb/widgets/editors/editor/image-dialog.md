@@ -9,8 +9,8 @@ from the editor, not a child of it.
 - **Double-click an image** in an editable editor. A double-click on any other
   content still selects the word.
 - **The Image toolbar command** when an image embed is selected: it edits that
-  image. With no image selected it inserts one through the Insert Image picker,
-  as before.
+  image. With no image selected it inserts one from a
+  [chosen file](images.md#choosing-a-file).
 
 `OpenImageDialog(nodeID) bool` is the programmatic entry point. It returns
 false and opens nothing when the editor is read-only, `nodeID` does not name an
