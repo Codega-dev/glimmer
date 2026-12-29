@@ -31,13 +31,17 @@ type LinkDialog struct {
 	// inserting is true when the range held no link: Apply then inserts and
 	// an empty target is a no-op, so Apply stays disabled until one is typed.
 	inserting bool
-	notice    *inputs.Notice
-	text      *inputs.TextInput
-	target    *inputs.ComboBox
-	remove    *inputs.Button
-	open      *inputs.Button
-	cancel    *inputs.Button
-	apply     *inputs.Button
+	// choosing is true while the arrow keys are on a suggestion of the open
+	// list, so that Enter picks it instead of applying the typed address.
+	choosing bool
+
+	notice *inputs.Notice
+	text   *inputs.TextInput
+	target *inputs.ComboBox
+	remove *inputs.Button
+	open   *inputs.Button
+	cancel *inputs.Button
+	apply  *inputs.Button
 }
 
 // NewLinkDialog builds an empty link dialog. Hosts use OpenLinkDialog, which
@@ -74,17 +78,34 @@ func (d *LinkDialog) wire() {
 	d.remove.SubscribeClicked(d.removeLink)
 	d.open.SubscribeClicked(d.openLink)
 	d.cancel.SubscribeClicked(d.Close)
+	d.text.SubscribeSubmitted(d.apply.TriggerClick)
 	// The combo's Changed covers a picked suggestion and the clear button; its
 	// field's covers typing, which the combo commits only when it is left.
 	d.target.SubscribeChanged(func(inputs.ComboChangeEvent) { d.follow() })
 	field := d.target.Trigger()
 	field.SubscribeChanged(func(string) { d.follow() })
+	// The combo highlights its first match while the user types, and its Enter
+	// would swap the typed address for that. Here the typed address comes before
+	// the matches: Enter applies it, and the first arrow key goes to the match
+	// that is highlighted already.
 	key := field.OnKeyDown
 	field.OnKeyDown = func(ev *core.KeyEvent) {
 		listed := d.target.Expanded()
-		key(ev)
-		if ev.Key == core.KeyEscape && listed {
-			d.follow() // the old address is back, which publishes nothing
+		arrow := ev.Key == core.KeyArrowDown || ev.Key == core.KeyArrowUp
+		switch {
+		case ev.Key == core.KeyEnter && !(listed && d.choosing):
+			d.target.Collapse()
+			d.apply.TriggerClick()
+			ev.Handled = true
+		case arrow && listed && !d.choosing:
+			d.choosing = true
+			ev.Handled = true
+		default:
+			d.choosing = d.choosing || arrow
+			key(ev)
+			if ev.Key == core.KeyEscape && listed {
+				d.follow() // the old address is back, which publishes nothing
+			}
 		}
 	}
 }
@@ -92,6 +113,7 @@ func (d *LinkDialog) wire() {
 // follow refreshes the dialog for an address that changed. A closed dialog is
 // losing the focus and has nothing left to say.
 func (d *LinkDialog) follow() {
+	d.choosing = false
 	if d.IsOpen() {
 		d.refresh()
 	}

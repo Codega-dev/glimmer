@@ -99,17 +99,17 @@ func TestLinkDialogEmptiedAddressRemovesTheLink(t *testing.T) {
 	}
 }
 
-// A picked suggestion is applied as before.
+// A suggestion picked with the keys is applied; the first Down goes to the first.
 func TestLinkDialogAppliesAPick(t *testing.T) {
 	d, root, e, dlg := linkDialogAtCaret(t, "xy")
 	typeFocused(d, "/")
 	d.SimulateKeyDown(root, core.KeyArrowDown, 0)
 	d.SimulateKeyDown(root, core.KeyEnter, 0)
-	if got := dlg.target.Trigger().Text(); got != "/b/" || !dlg.IsOpen() {
-		t.Fatalf("Link to = %q, dialog open %v; want the second suggestion and the dialog open", got, dlg.IsOpen())
+	if got := dlg.target.Trigger().Text(); got != "/a/" || !dlg.IsOpen() {
+		t.Fatalf("Link to = %q, dialog open %v; want the first suggestion and the dialog open", got, dlg.IsOpen())
 	}
 	clickButton(d, root, dlg.apply)
-	if got, want := e.Source(), "x[/b/](/b/)y"; got != want {
+	if got, want := e.Source(), "x[/a/](/a/)y"; got != want {
 		t.Errorf("Source = %q, want %q", got, want)
 	}
 }
@@ -143,5 +143,66 @@ func TestLinkDialogNoticeFollowsTyping(t *testing.T) {
 	d.SimulateKeyDown(root, core.KeyEscape, 0)
 	if dlg.IsOpen() || len(links.asked) != 3 {
 		t.Errorf("after Escape: dialog open %v, asked about %q", dlg.IsOpen(), links.asked)
+	}
+}
+
+// Enter in the address applies what was typed, also under an open list whose
+// first match the combo highlights: it used to take that match instead.
+func TestLinkDialogEnterAppliesTheTypedAddress(t *testing.T) {
+	for _, tc := range []struct{ typed, want string }{
+		{"https://example.com", "x<https://example.com>y"},
+		{"/a", "x[/a](/a)y"},
+	} {
+		d, root, e, dlg := linkDialogAtCaret(t, "xy")
+		typeFocused(d, tc.typed)
+		d.SimulateKeyDown(root, core.KeyEnter, 0)
+		if got := e.Source(); got != tc.want || dlg.IsOpen() {
+			t.Errorf("%s: Source = %q, dialog open %v; want %q and closed", tc.typed, got, dlg.IsOpen(), tc.want)
+		}
+		if dlg.target.Expanded() {
+			t.Errorf("%s: the list outlived the dialog", tc.typed)
+		}
+	}
+}
+
+// Enter picks the suggestion the arrow keys went to, then applies it; typing
+// after the arrows is typing again.
+func TestLinkDialogEnterAfterTheArrows(t *testing.T) {
+	d, root, e, dlg := linkDialogAtCaret(t, "xy")
+	typeFocused(d, "/")
+	d.SimulateKeyDown(root, core.KeyArrowDown, 0)
+	d.SimulateKeyDown(root, core.KeyArrowDown, 0)
+	d.SimulateKeyDown(root, core.KeyEnter, 0)
+	if got := dlg.address(); got != "/b/" || !dlg.IsOpen() {
+		t.Fatalf("Link to = %q, dialog open %v; want the second suggestion and the dialog open", got, dlg.IsOpen())
+	}
+	d.SimulateKeyDown(root, core.KeyEnter, 0)
+	if got, want := e.Source(), "x[/b/](/b/)y"; got != want {
+		t.Errorf("Source = %q, want %q", got, want)
+	}
+
+	d, root, e, _ = linkDialogAtCaret(t, "xy")
+	typeFocused(d, "/")
+	d.SimulateKeyDown(root, core.KeyArrowDown, 0)
+	typeFocused(d, "b")
+	d.SimulateKeyDown(root, core.KeyEnter, 0)
+	if got, want := e.Source(), "x[/b](/b)y"; got != want {
+		t.Errorf("typed after the arrows: Source = %q, want %q", got, want)
+	}
+}
+
+// Enter does nothing while Apply is disabled, and applies from Text as well.
+func TestLinkDialogEnterIsApply(t *testing.T) {
+	d, root, e, dlg := linkDialogAtCaret(t, "xy")
+	d.SimulateKeyDown(root, core.KeyEnter, 0)
+	if !dlg.IsOpen() || dlg.address() != "" {
+		t.Errorf("Enter without an address: dialog open %v, Link to %q", dlg.IsOpen(), dlg.address())
+	}
+	typeFocused(d, "/c")
+	d.SetFocus(dlg.text)
+	typeFocused(d, "C")
+	d.SimulateKeyDown(root, core.KeyEnter, 0)
+	if got, want := e.Source(), "x[C](/c)y"; got != want {
+		t.Errorf("Source = %q, want %q", got, want)
 	}
 }

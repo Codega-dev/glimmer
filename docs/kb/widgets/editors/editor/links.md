@@ -125,9 +125,10 @@ selection:
   *Insert link*; Remove and Open show only with a non-empty target.
 
 The target is the text `Link to` shows, without spaces around it, whether it was
-typed or picked: an address that is no suggestion needs no Enter first. Apply
-calls `SetLink(range, text, target)` and closes; in an *Edit link* an
-empty target therefore applies as Remove, because that is `SetLink`'s rule.
+typed or picked: an address that is no suggestion needs no Enter first. Enter in
+either field is Apply, except on a suggestion the arrow keys went to, which it
+picks. Apply calls `SetLink(range, text, target)` and closes; in an *Edit link*
+an empty target therefore applies as Remove, because that is `SetLink`'s rule.
 Remove calls `Unlink(range.Focus)` and closes. Open closes the dialog and
 follows the target the link had when the dialog opened, not the field's text.
 Cancel, Escape and a click on the scrim close it with no change.
@@ -135,9 +136,9 @@ Cancel, Escape and a click on the scrim close it with no change.
 When the flavor's link source also implements `LinkChecker`, the notice shows
 `CheckLink(target)` on open and after every change of the text in `Link to`, a
 key included, and hides when it returns "". A source that has to ask elsewhere
-waits for a pause itself. A broken target is a warning only: it never disables Apply, since a
-host may deliberately save a link whose page does not exist yet and flag it
-later.
+waits for a pause itself. A broken target is a warning only: it never disables
+Apply, since a host may deliberately save a link whose page does not exist yet
+and flag it later.
 
 The target field's suggestions come from the same `LinkSource` the typing
 completion uses: each typed query asks `SuggestLinks(filter, n)` with n the
