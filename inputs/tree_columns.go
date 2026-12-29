@@ -169,7 +169,10 @@ func (tt *Tree) columnContentMinWidth(col int) int {
 
 // measureColumnContentMinWidth is columnContentMinWidth's uncached probe.
 func (tt *Tree) measureColumnContentMinWidth(col int) int {
-	for _, node := range tt.visible {
+	for i, node := range tt.visible {
+		if tt.isSkeletonRow(i) {
+			continue
+		}
 		cell := tt.cellFor(node, col)
 		if cell == nil {
 			continue
@@ -411,13 +414,19 @@ func (tt *Tree) bodyTop() int {
 // after the handle gutter, selection checkbox, caret and nesting indent, so a
 // content width measured from the cell alone leaves a nested row's cell short
 // by its own indent.
+//
+// A row still loading is skipped: Draw paints a skeleton over it, never its
+// cells, and an empty cell would count an empty Label's placeholder width.
 func (tt *Tree) measureColumnCellWidth(col int) int {
 	lead := 0
 	if col == 0 {
 		lead = tt.maxCol0Lead()
 	}
 	max := 0
-	for _, node := range tt.visible {
+	for i, node := range tt.visible {
+		if tt.isSkeletonRow(i) {
+			continue
+		}
 		if col == 0 && node.IsSubheader {
 			// A subheader paints in the bold header face at rowX+cellPad
 			// with no column-0 lead (see drawRowRange), so its width is
