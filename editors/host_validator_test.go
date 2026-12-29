@@ -71,6 +71,30 @@ func TestHostValidator_ImageOccurrenceCountsApartFromLinks(t *testing.T) {
 	}
 }
 
+func TestHostValidator_LongAddressCutShort(t *testing.T) {
+	e := hostEditor("![one](data:image/png;base64,AAAA) ![other](data:image/gif;base64,AAAA) ![two](data:image/png;base64,AABB)\n",
+		fixed(
+			HostDiagnostic{Message: "in the text", Anchor: HostAnchor{Kind: HostAnchorImage, Target: "data:image/png;base64,AA…", Occurrence: 1}},
+			HostDiagnostic{Message: "no such", Anchor: HostAnchor{Kind: HostAnchorImage, Target: "data:image/png;base64,AA"}},
+		), HostValidatorOptions{})
+	defer e.Close()
+	e.ValidateNow()
+	if len(e.Diagnostics) != 2 {
+		t.Fatalf("diagnostics %+v", e.Diagnostics)
+	}
+	for _, d := range e.Diagnostics {
+		if d.Message == "no such" {
+			if !d.WholeFile {
+				t.Errorf("an address that is not in the page is anchored: %+v", d)
+			}
+			continue
+		}
+		if eb, _ := FindNode(e.Doc, d.Range.Anchor.NodeID).(*EmbedNode); eb == nil || eb.Attr("alt") != "two" {
+			t.Errorf("anchored on %v, want the second PNG", eb)
+		}
+	}
+}
+
 func TestHostValidator_TableCellLinksCountAndAnchorOnTheTable(t *testing.T) {
 	src := "[a](/x)\n\n| H |\n| --- |\n| [b](/x) |\n"
 	e := hostEditor(src, fixed(HostDiagnostic{Message: "m",

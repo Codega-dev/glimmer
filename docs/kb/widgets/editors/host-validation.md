@@ -47,7 +47,7 @@ goroutine and must return when `ctx` is cancelled.
 | `message` | shown to the author |
 | `anchor.kind` | `file` (the default), `key`, `link` or `image` |
 | `anchor.key` | for `key`: the front-matter key, as the schema spells it. The finding becomes a `MetaKey` diagnostic |
-| `anchor.target` | for `link` and `image`: the destination or address exactly as the document holds it |
+| `anchor.target` | for `link` and `image`: the destination or address exactly as the document holds it, or the start of it and `…`, for a long `data:` address |
 | `anchor.occurrence` | 0-based index among the links (or images, counted apart) that share `target`, in document order. Links inside table cells count, in row order, and are marked on the table |
 | `fixes` | optional replacements for the target of that link or image: `label` and `replace`. Ignored for other anchors |
 

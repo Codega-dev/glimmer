@@ -42,7 +42,9 @@ type HostAnchor struct {
 	// Key is the front-matter key for HostAnchorKey, as the schema spells it.
 	Key string `json:"key,omitempty"`
 	// Target is the destination or address exactly as the document holds it
-	// (a reference link counts as its resolved destination).
+	// (a reference link counts as its resolved destination). One that ends in
+	// "…" is the start of the address, so a checker need not send back the
+	// megabytes of a data: address; it then stands for every address that starts so.
 	Target string `json:"target,omitempty"`
 	// Occurrence is the 0-based index among the links (or among the images)
 	// that share Target, in document order. Links and images count apart.
@@ -224,14 +226,26 @@ type hostSite struct {
 
 type hostSites struct{ links, images []hostSite }
 
-// nthSite returns the occurrence-th site whose target is target.
+// cutTarget ends an anchor's target that is only the start of the address.
+const cutTarget = "…"
+
+// matches reports whether the site has the address an anchor names, in full or
+// cut short.
+func (s hostSite) matches(target string) bool {
+	if start, cut := strings.CutSuffix(target, cutTarget); cut && start != "" && strings.HasPrefix(s.target, start) {
+		return true
+	}
+	return s.target == target
+}
+
+// nthSite returns the occurrence-th site that matches target.
 func nthSite(list []hostSite, target string, occurrence int) (hostSite, bool) {
 	if occurrence < 0 {
 		return hostSite{}, false
 	}
 	n := 0
 	for _, s := range list {
-		if s.target != target {
+		if !s.matches(target) {
 			continue
 		}
 		if n == occurrence {
