@@ -4,6 +4,7 @@ import (
 	"strconv"
 	"testing"
 
+	"github.com/ricochet2200/glimmer/catalog"
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/layout"
 	"github.com/ricochet2200/glimmer/mainwindow"
@@ -224,121 +225,262 @@ func TestTree_DefaultOverflowX_MinimumWidth(t *testing.T) {
 	}
 }
 
-func TestTree_DefaultOverflowX_TasklistNavShape(t *testing.T) {
-	// The tasklist-nav shape: a fixed 248px-wide parent, Y Auto, a
-	// stretch Name column plus fixed 24 and 40 columns, nested rows.
-	// The default Tree must lay out and measure exactly as the
-	// explicit-Visible one.
-	build := func(id string, visible bool) *Tree {
-		tt := NewTree(id)
-		tt.SetColumns([]TreeColumn{
-			{Title: "Name", Sizing: ColumnStretch},
-			{Title: "Icon", Sizing: ColumnFixed, Width: 24},
-			{Title: "Count", Sizing: ColumnFixed, Width: 40},
-		})
-		tt.OverflowY = OverflowAuto
-		if visible {
-			tt.OverflowX = OverflowVisible
+// defaultXExpand expands the first visible row carrying key; defaultXCollapse
+// collapses it. The source-mode toggle is symmetric, so one walk drives both.
+func defaultXExpand(tt *Tree, key string, expand bool) {
+	for _, n := range tt.VisibleNodes() {
+		if tt.RowKeyOf(n) == RowKey(key) && n.Expanded != expand {
+			tt.ToggleExpand(n)
+			return
 		}
-		tt.HideRoot = true
-		kids := map[RowKey][]Row{"product": {
-			{Key: RowKey("q4"), Label: "Q4 Launch"},
-		}}
-		tt.SetSource(&SliceSource[Row]{
-			Items: []Row{
-				{Key: RowKey("product"), Label: "Product", HasKids: true},
-				{Key: RowKey("design"), Label: "Design"},
-			},
-			Key:  func(r Row) RowKey { return r.Key },
-			Row:  func(r Row) Row { return r },
-			Kids: func(r Row) []Row { return kids[r.Key] },
-		})
-		tt.Refresh()
-		expandKey(t, tt, "product")
-		return tt
-	}
-	tt, vis := build("t", false), build("v", true)
-	// The default absorbs sideways overflow: it reports the 248 width
-	// it is given (the Visible Tree reports its natural width).
-	// Heights must agree.
-	if got, want := tt.Measure(render.Constraints{MaxW: 248, MaxH: 840}),
-		vis.Measure(render.Constraints{MaxW: 248, MaxH: 840}); got.H != want.H {
-		t.Errorf("Measure H = %d, want %d (OverflowVisible)", got.H, want.H)
-	}
-	if got := tt.Measure(render.Constraints{MaxW: 248, MaxH: 840}).W; got != 248 {
-		t.Errorf("default Measure W = %d, want the given 248", got)
-	}
-	tt.Layout(render.Rect{X: 0, Y: 0, W: 248, H: 840})
-	vis.Layout(render.Rect{X: 0, Y: 0, W: 248, H: 840})
-	if got, want := tt.ColumnWidths(), vis.ColumnWidths(); len(got) != len(want) {
-		t.Fatalf("ColumnWidths = %v, want %v", got, want)
-	} else {
-		for i := range got {
-			if got[i] != want[i] {
-				t.Errorf("ColumnWidths[%d] = %d, want %d (all %v vs %v)", i, got[i], want[i], got, want)
-			}
-		}
-	}
-	if got, want := tt.TotalRowsHeight(), vis.TotalRowsHeight(); got != want {
-		t.Errorf("TotalRowsHeight = %d, want %d", got, want)
 	}
 }
 
-func TestTree_DefaultOverflowX_MailinboxNavShape(t *testing.T) {
-	// The mailinbox nav shape: two NewTables in a 240px fixed-width
-	// vertical container with cross-align start, a ColumnContent icon
-	// column and a stretch Name column. Each Table measures the same
-	// height as with explicit Visible.
-	build := func(id string, visible bool) *Tree {
-		tt := NewTable(id)
-		tt.SetColumns([]TreeColumn{
-			{Title: "Icon", Sizing: ColumnContent, Width: 24},
-			{Title: "Name", Sizing: ColumnStretch},
-		})
-		if visible {
-			tt.OverflowX = OverflowVisible
-		}
-		items := []Row{
-			{Key: RowKey("inbox"), Label: "Inbox"},
-			{Key: RowKey("sent"), Label: "Sent"},
-			{Key: RowKey("drafts"), Label: "Drafts"},
-		}
-		tt.SetSource(&SliceSource[Row]{
-			Items: items,
-			Key:   func(r Row) RowKey { return r.Key },
-			Row:   func(r Row) Row { return r },
-		})
-		tt.Refresh()
-		return tt
+func defaultXAssertEq(t *testing.T, what string, got, want any) {
+	t.Helper()
+	if got != want {
+		t.Errorf("%s = %v, want %v (explicit OverflowVisible)", what, got, want)
 	}
-	folders, labels := build("folders", false), build("labels", false)
-	visFolders, visLabels := build("folders", true), build("labels", true)
-	for _, pair := range [][2]*Tree{{folders, visFolders}, {labels, visLabels}} {
-		if got, want := pair[0].Measure(render.Constraints{MaxW: 240}),
-			pair[1].Measure(render.Constraints{MaxW: 240}); got.H != want.H {
-			t.Errorf("%s Measure H = %d, want %d (OverflowVisible)",
-				pair[0].ID(), got.H, want.H)
-		}
+}
+
+// tasklistNavScene builds the garnish tasklist sidebar: a 248px fixed-width
+// Outlined container with the variant's padding, a head row and a search
+// TextInput above the Tree. The Tree carries the Tree variant, SuppressHeader,
+// OverflowY Auto, MinimalChrome and SetStretch(1,1), columns {Name
+// ColumnStretch, ValueIcons ColumnFixed 24, count ColumnFixed 40}, and nested
+// expandable rows with the real labels. Returns the sidebar and its Tree.
+func tasklistNavScene(id string, visible bool) (*Container, *Tree) {
+	side := NewContainer(id + "-sidebar")
+	side.SetVariant(theme.ContainerOutlined)
+	side.SetFixedSize(248, 0)
+	vl := layout.NewVerticalLayout(8)
+	side.SetLayout(vl)
+	head := NewLabel(id+"-head", "Tasklist")
+	head.SetFixedSize(0, 24)
+	side.AddChild(head)
+	search := NewTextInput(id + "-search")
+	search.SetFixedSize(0, 32)
+	side.AddChild(search)
+	tt := NewTree(id + "-nav")
+	_ = catalog.ApplyVariant(tt, "Tree", "Tree")
+	tt.SetColumns([]TreeColumn{
+		{Title: "Name", Sizing: ColumnStretch},
+		{Title: "Icons", Sizing: ColumnFixed, Width: 24, ValueIcons: []ValueIcon{
+			{Value: "folder", Icon: "folder"}, {Value: "doc", Icon: "description"},
+		}},
+		{Title: "Count", Sizing: ColumnFixed, Width: 40},
+	})
+	tt.SuppressHeader = true
+	tt.OverflowY = OverflowAuto
+	tt.MinimalChrome = true
+	tt.SetStretch(1, 1)
+	if visible {
+		tt.OverflowX = OverflowVisible
 	}
-	// The same two Tables in a 240px fixed-width vertical container
-	// with cross-align start: each Table keeps the Visible height.
-	root := NewContainer("root")
-	vl := layout.NewVerticalLayout(0)
+	kids := map[RowKey][]Row{
+		"infra": {
+			{Key: RowKey("infra-a"), Label: "Servers", Texts: []string{"", "doc", "12"}},
+			{Key: RowKey("infra-b"), Label: "Networks", Texts: []string{"", "doc", "3"}},
+		},
+		"content": {
+			{Key: RowKey("content-a"), Label: "Content calendar", Texts: []string{"", "doc", "7"}},
+		},
+	}
+	tt.SetSource(&SliceSource[Row]{
+		Items: []Row{
+			{Key: RowKey("infra"), Label: "Infrastructure", HasKids: true, Texts: []string{"", "folder", "15"}},
+			{Key: RowKey("content"), Label: "Content", HasKids: true, Texts: []string{"", "folder", "7"}},
+		},
+		Key:  func(r Row) RowKey { return r.Key },
+		Row:  func(r Row) Row { return r },
+		Kids: func(r Row) []Row { return kids[r.Key] },
+	})
+	tt.Refresh()
+	defaultXExpand(tt, "infra", true)
+	defaultXExpand(tt, "content", true)
+	side.AddChild(tt)
+	return side, tt
+}
+
+func TestTree_DefaultOverflowX_TasklistNavShape(t *testing.T) {
+	// The default-X Tree in the real tasklist-nav geometry must lay out
+	// exactly as the explicit-OverflowVisible one: same bounds, same
+	// ColumnWidths, same TotalRowsHeight, after every pass, including
+	// collapse and expand cycles. Its column floors plainly fit the
+	// sidebar's inner width, so the default axis must not absorb the
+	// offered width and wrap the rows.
+	// Compare the two scenes pass by pass, driving collapse/expand
+	// between passes and asserting after each MeasureAndLayout.
+	defSide, defTT := tasklistNavScene("d", false)
+	visSide, visTT := tasklistNavScene("v", true)
+	defMW := mainwindow.NewMainWindow(defSide)
+	defer defMW.Close()
+	visMW := mainwindow.NewMainWindow(visSide)
+	defer visMW.Close()
+	steps := []struct {
+		key    string
+		expand bool
+	}{
+		{"", false},
+		{"infra", false},
+		{"content", false},
+		{"infra", true},
+		{"content", true},
+		{"infra", false},
+		{"infra", true},
+	}
+	for i, st := range steps {
+		if st.key != "" {
+			defaultXExpand(defTT, st.key, st.expand)
+			defaultXExpand(visTT, st.key, st.expand)
+		}
+		defMW.MeasureAndLayout(248, 840)
+		visMW.MeasureAndLayout(248, 840)
+		defaultXAssertEq(t, "step "+strconv.Itoa(i)+" bounds", defTT.Bounds(), visTT.Bounds())
+		if got, want := defTT.ColumnWidths(), visTT.ColumnWidths(); len(got) != len(want) {
+			t.Fatalf("step %d: ColumnWidths = %v, want %v", i, got, want)
+		} else {
+			for j := range got {
+				if got[j] != want[j] {
+					t.Errorf("step %d: ColumnWidths[%d] = %d, want %d (all %v vs %v)", i, j, got[j], want[j], got, want)
+				}
+			}
+		}
+		defaultXAssertEq(t, "step "+strconv.Itoa(i)+" TotalRowsHeight", defTT.TotalRowsHeight(), visTT.TotalRowsHeight())
+		// The sidebar's own bounds must agree too.
+		defaultXAssertEq(t, "step "+strconv.Itoa(i)+" sidebar bounds", defSide.Bounds(), visSide.Bounds())
+	}
+	// The Name column must be wide enough for "Infrastructure" at depth 0:
+	// the whole point of the garnish failure (68px was reported).
+	if w := defTT.ColumnWidths()[0]; w < 110 {
+		t.Errorf("Name column width = %d, want at least 110 for \"Infrastructure\"", w)
+	}
+}
+
+// mailinboxFolders builds the folders Table: Icon ColumnContent ValueIcons
+// HideTitle, Name ColumnStretch, Count ColumnContent right.
+func mailinboxFolders(id string, visible bool) *Tree {
+	tt := NewTable(id)
+	tt.SetColumns([]TreeColumn{
+		{Title: "Icon", Sizing: ColumnContent, HideTitle: true, ValueIcons: []ValueIcon{
+			{Value: "inbox", Icon: "inbox"}, {Value: "sent", Icon: "send"},
+			{Value: "draft", Icon: "draft"}, {Value: "label", Icon: "label"},
+		}},
+		{Title: "Name", Sizing: ColumnStretch},
+		{Title: "Count", Sizing: ColumnContent, Align: ColumnAlignRight},
+	})
+	tt.SuppressHeader = true
+	tt.MinimalChrome = true
+	tt.Frameless = true
+	if visible {
+		tt.OverflowX = OverflowVisible
+	}
+	tt.SetSource(&SliceSource[Row]{
+		Items: []Row{
+			{Key: RowKey("inbox"), Label: "Inbox", Texts: []string{"inbox", "", "12"}},
+			{Key: RowKey("sent"), Label: "Sent", Texts: []string{"sent", "", "5"}},
+			{Key: RowKey("drafts"), Label: "Drafts", Texts: []string{"draft", "", "3"}},
+			{Key: RowKey("spam"), Label: "Spam", Texts: []string{"label", "", "48"}},
+			{Key: RowKey("trash"), Label: "Trash", Texts: []string{"label", "", "9"}},
+		},
+		Key: func(r Row) RowKey { return r.Key },
+		Row: func(r Row) Row { return r },
+	})
+	tt.Refresh()
+	return tt
+}
+
+// mailinboxLabels builds the labels Table: Icon ColumnContent ValueIcons,
+// Name ColumnStretch.
+func mailinboxLabels(id string, visible bool) *Tree {
+	tt := NewTable(id)
+	tt.SetColumns([]TreeColumn{
+		{Title: "Icon", Sizing: ColumnContent, ValueIcons: []ValueIcon{
+			{Value: "label", Icon: "label"},
+		}},
+		{Title: "Name", Sizing: ColumnStretch},
+	})
+	tt.SuppressHeader = true
+	tt.MinimalChrome = true
+	tt.Frameless = true
+	if visible {
+		tt.OverflowX = OverflowVisible
+	}
+	tt.SetSource(&SliceSource[Row]{
+		Items: []Row{
+			{Key: RowKey("work"), Label: "Work", Texts: []string{"label"}},
+			{Key: RowKey("personal"), Label: "Personal", Texts: []string{"label"}},
+			{Key: RowKey("news"), Label: "Newsletters", Texts: []string{"label"}},
+			{Key: RowKey("todo"), Label: "To Do", Texts: []string{"label"}},
+			{Key: RowKey("archive"), Label: "Archive", Texts: []string{"label"}},
+		},
+		Key: func(r Row) RowKey { return r.Key },
+		Row: func(r Row) Row { return r },
+	})
+	tt.Refresh()
+	return tt
+}
+
+// mailinboxNavScene builds the garnish mailinbox-nav: a 240px fixed-width
+// vertical container with cross-align start holding a FAB, the folders
+// Table, a subtitle Label and the labels Table.
+func mailinboxNavScene(id string, visible bool) (*Container, *Tree, *Tree) {
+	root := NewContainer(id)
+	root.SetFixedSize(240, 0)
+	vl := layout.NewVerticalLayout(8)
 	vl.SetCrossAlign(core.AlignStart)
 	root.SetLayout(vl)
-	root.SetFixedSize(240, 0)
+	root.AddChild(NewFAB(id+"-fab", "add"))
+	folders := mailinboxFolders(id+"-folders", visible)
 	root.AddChild(folders)
+	root.AddChild(NewLabel(id+"-sub", "Labels"))
+	labels := mailinboxLabels(id+"-labels", visible)
 	root.AddChild(labels)
-	mw := mainwindow.NewMainWindow(root)
-	defer mw.Close()
-	for range 3 {
-		mw.MeasureAndLayout(240, 840)
+	return root, folders, labels
+}
+
+func TestTree_DefaultOverflowX_MailinboxNavShape(t *testing.T) {
+	// The default-X Tables in the real mailinbox-nav geometry must lay
+	// out exactly as the explicit-OverflowVisible ones after every pass:
+	// same bounds, ColumnWidths and TotalRowsHeight. Their columns fit
+	// the 240px container, so neither Table may absorb the offered width.
+	defRoot, defFolders, defLabels := mailinboxNavScene("d", false)
+	visRoot, visFolders, visLabels := mailinboxNavScene("v", true)
+	defMW := mainwindow.NewMainWindow(defRoot)
+	defer defMW.Close()
+	visMW := mainwindow.NewMainWindow(visRoot)
+	defer visMW.Close()
+	for i := range 4 {
+		defMW.MeasureAndLayout(240, 840)
+		visMW.MeasureAndLayout(240, 840)
+		defaultXAssertEq(t, "pass "+strconv.Itoa(i)+" folders bounds", defFolders.Bounds(), visFolders.Bounds())
+		defaultXAssertEq(t, "pass "+strconv.Itoa(i)+" labels bounds", defLabels.Bounds(), visLabels.Bounds())
+		if got, want := defFolders.ColumnWidths(), visFolders.ColumnWidths(); len(got) != len(want) {
+			t.Fatalf("pass %d: folders ColumnWidths = %v, want %v", i, got, want)
+		} else {
+			for j := range got {
+				if got[j] != want[j] {
+					t.Errorf("pass %d: folders ColumnWidths[%d] = %d, want %d (all %v vs %v)", i, j, got[j], want[j], got, want)
+				}
+			}
+		}
+		if got, want := defLabels.ColumnWidths(), visLabels.ColumnWidths(); len(got) != len(want) {
+			t.Fatalf("pass %d: labels ColumnWidths = %v, want %v", i, got, want)
+		} else {
+			for j := range got {
+				if got[j] != want[j] {
+					t.Errorf("pass %d: labels ColumnWidths[%d] = %d, want %d (all %v vs %v)", i, j, got[j], want[j], got, want)
+				}
+			}
+		}
+		defaultXAssertEq(t, "pass "+strconv.Itoa(i)+" folders TotalRowsHeight", defFolders.TotalRowsHeight(), visFolders.TotalRowsHeight())
+		defaultXAssertEq(t, "pass "+strconv.Itoa(i)+" labels TotalRowsHeight", defLabels.TotalRowsHeight(), visLabels.TotalRowsHeight())
 	}
-	if got, want := folders.Bounds().H, visFolders.Measure(render.Constraints{MaxW: 240}).H; got != want {
-		t.Errorf("folders laid-out H = %d, want %d (OverflowVisible)", got, want)
-	}
-	if got, want := labels.Bounds().H, visLabels.Measure(render.Constraints{MaxW: 240}).H; got != want {
-		t.Errorf("labels laid-out H = %d, want %d (OverflowVisible)", got, want)
+	// Both scenes grant the same bounds, so the default-X Tables escape
+	// (if at all) exactly as the explicit-Visible ones do — never further.
+	if defFolders.Bounds().Right() != visFolders.Bounds().Right() || defLabels.Bounds().Right() != visLabels.Bounds().Right() {
+		t.Errorf("default right edges %v/%v differ from Visible %v/%v",
+			defFolders.Bounds(), defLabels.Bounds(), visFolders.Bounds(), visLabels.Bounds())
 	}
 }
 

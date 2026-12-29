@@ -352,6 +352,16 @@ func (tt *Tree) measure(c render.Constraints) render.Size {
 	}
 	natural := render.Size{W: w, H: h}
 	result := tt.ClampToHints(natural, c)
+	// A derived X axis behaves as explicit OverflowVisible for width while
+	// its columns fit the offered width: it restores the natural extent the
+	// way a Visible axis does, so a parent grants the Tree its natural width
+	// and the columns resolve at that width. Only once the predicted bar
+	// shows does the axis absorb and report the clamped (viewport) width.
+	// The Y axis restores the same way, as it always has.
+	derivedFit := tt.derivedX() && (!tt.EffectiveOverflowX().scrolls() || !tt.derivedXBarShows(mw, c.MaxH))
+	if derivedFit && natural.W > result.W {
+		result.W = natural.W
+	}
 	// A scrolling / clipping axis ABSORBS its overflow: report the clamped
 	// (viewport) size and keep the excess inside, instead of propagating the
 	// full content extent up to an ancestor that would grow to fit it. That
