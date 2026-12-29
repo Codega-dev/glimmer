@@ -18,6 +18,8 @@ mw := mainwindow.NewMainWindow(root)
 - installs Ebiten input as the input source,
 - builds a fresh dispatcher and makes it the package-level active one,
 - attaches the popup, overlay, drag and resize layers,
+- makes the machine's own emoji show in text, unless the host chose a source
+  ([Emoji](rendering.md#emoji)),
 
 so the complete input and rendering pipeline is ready after the one call.
 `mw.Root` is the tree it drives and `mw.Dispatcher()` hands you the dispatcher.
@@ -84,7 +86,7 @@ go run ./cmd/webserve
 `cmd/webserve` serves `./web` on `http://localhost:8080`; `web/index.html`
 loads `wasm_exec.js` and the wasm binary. Open the page in a browser. The
 desktop and browser builds differ only in the platform files under
-`mainwindow` (browser keys, touch cancel); your host code is the same.
+`mainwindow` (browser keys, touch cancel) and `emoji` (where the pictures are); your host code is the same.
 
 ## Example
 

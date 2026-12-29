@@ -42,7 +42,7 @@ type PDFDocument struct {
 	images           []*pdfImage
 	imageByKey       map[[sha256.Size]byte]int
 	tints            map[tintKey]*image.RGBA
-	shared           map[*image.RGBA]int // tints' images → index, -1 before the first is written
+	shared           map[*image.RGBA]int // tints' and emoji's images → index, -1 before the first is written
 	dests            map[string]pdfPlace
 	outline          []pdfBookmark
 	info             PDFInfo

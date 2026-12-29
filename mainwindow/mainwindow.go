@@ -5,6 +5,7 @@ import (
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/dispatch"
 	"github.com/ricochet2200/glimmer/dnd"
+	"github.com/ricochet2200/glimmer/emoji"
 	"github.com/ricochet2200/glimmer/gpu"
 	"github.com/ricochet2200/glimmer/overlay"
 	"github.com/ricochet2200/glimmer/popup"
@@ -74,8 +75,12 @@ func (m *MainWindow) TakeFrameStats() FrameStats {
 // replaces its MainWindow (building a new one in place of an old one) must
 // call Close on the old window first, or the old window's hook keeps firing
 // (and keeps the old root reachable) for the life of the process.
+//
+// Text shows the machine's own emoji from here on, unless the host set another
+// source, or nil for none, with canvas.SetEmojiSource.
 func NewMainWindow(root core.Widget) *MainWindow {
 	installEbitenInput()
+	canvas.SetDefaultEmojiSource(emoji.System())
 
 	d := dispatch.NewDispatcher()
 	dispatch.SetActiveDispatcher(d)

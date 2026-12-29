@@ -123,11 +123,14 @@ type pdfShapedGlyph struct {
 
 // pdfTextShow is a stretch of a line that one font shows at one width. face is
 // the face it was shaped with and squeeze the factor its glyphs are narrowed by.
+// An emoji is a show of its own: its picture, and one glyph that stands for its
+// characters and is not seen, so that they copy and search with the line.
 type pdfTextShow struct {
 	font    *pdfFont
 	face    *goTextFace
 	squeeze float64
 	glyphs  []pdfShapedGlyph
+	emoji   string
 }
 
 // shapeText maps s through the face's shaper, interning every glyph in the font
@@ -140,7 +143,14 @@ func (d *PDFDocument) shapeText(face *goTextFace, s string) []pdfTextShow {
 	var out []pdfTextShow
 	pen := 0.0
 	for _, g := range glyphs {
-		if n := len(out); n == 0 || out[n-1].face != g.face || out[n-1].squeeze != g.squeeze {
+		if g.emoji != "" {
+			font := d.fontFor(face)
+			out = append(out, pdfTextShow{font: font, face: face, squeeze: 1, emoji: g.emoji,
+				glyphs: []pdfShapedGlyph{{cid: font.intern(face.src.spaceGlyph(), g.runes), xEm: pen / face.sizePx}}})
+			pen += g.xAdv
+			continue
+		}
+		if n := len(out); n == 0 || out[n-1].emoji != "" || out[n-1].face != g.face || out[n-1].squeeze != g.squeeze {
 			out = append(out, pdfTextShow{font: d.fontFor(g.face), face: g.face, squeeze: g.squeeze})
 		}
 		show := &out[len(out)-1]
@@ -197,6 +207,12 @@ func (f *pdfFont) toUnicode() []byte {
 	}
 	b.WriteString("endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n")
 	return b.Bytes()
+}
+
+// spaceGlyph is the font's space, or its missing glyph when it has none.
+func (s *gtSource) spaceGlyph() uint32 {
+	gid, _ := s.face.Font.NominalGlyph(' ')
+	return uint32(gid)
 }
 
 // advanceEm is gid's horizontal advance in em at one cut, without kerning.
