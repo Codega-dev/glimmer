@@ -148,7 +148,7 @@ func (e *Editor) Draw(s canvas.Surface) {
 		// position stays visually dominant on top.
 		e.paintRemoteAwareness(layer)
 
-		if e.focused && e.effectiveEditable() && e.caretVisible {
+		if e.effectiveEditable() && (e.dropping || e.focused && e.caretVisible) {
 			e.paintCaret(layer, ctx)
 		}
 		e.paintInsertionMarks(layer)

@@ -4,6 +4,7 @@ import (
 	"image"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/ricochet2200/glimmer/catalog"
@@ -15,7 +16,7 @@ import (
 	"github.com/ricochet2200/glimmer/dispatch"
 	"github.com/ricochet2200/glimmer/dnd"
 	_ "github.com/ricochet2200/glimmer/dock"
-	_ "github.com/ricochet2200/glimmer/editors"
+	"github.com/ricochet2200/glimmer/editors"
 	"github.com/ricochet2200/glimmer/files"
 	"github.com/ricochet2200/glimmer/graphs"
 	"github.com/ricochet2200/glimmer/inputs"
@@ -45,6 +46,7 @@ func TestDnDWidgets(t *testing.T) {
 	t.Run("FileExplorerAcceptsFileDrop", testDnDFileExplorerAcceptsFileDrop)
 	t.Run("DiagramAcceptsNodeDrop", testDnDDiagramAcceptsNodeDrop)
 	t.Run("KanbanMovesCardToLane", testDnDKanbanMovesCardToLane)
+	t.Run("EditorTakesDrop", testDnDEditorTakesDrop)
 	t.Run("CatalogCoverage", testDnDCatalogCoverage)
 }
 
@@ -349,6 +351,26 @@ func testDnDKanbanMovesCardToLane(t *testing.T) {
 	}
 }
 
+// ── Editor (as accepting target) ──────────────────────────────────────────
+
+// testDnDEditorTakesDrop drops a payload that the editor's DropSource knows on its
+// text: what the source answers is put in once.
+func testDnDEditorTakesDrop(t *testing.T) {
+	const kind = "application/x-dnd-widgets-page"
+	ed := editors.NewEditorFromSource("dnd-editor", "see here", editors.MarkdownFlavor{})
+	ed.Drop = editors.DropSource{Types: []string{kind}, Source: func(any) string { return "[Setup](/setup/)" }}
+	src := dnd.NewDraggable(dndLeaf("dnd-editor-src", 200, 40), kind,
+		func() interface{} { return "Setup" })
+	root := dndColumn(src, ed)
+	const w, h = 600, 500
+	_ = root.Measure(render.Constraints{MaxW: w, MaxH: h})
+	root.Layout(render.Rect{X: 0, Y: 0, W: w, H: h})
+	runDnDGesture(t, root, w, h, testutil.DragGesture(widgetCenter(src), widgetCenter(ed), 8))
+	if n := strings.Count(ed.Source(), "[Setup](/setup/)"); n != 1 {
+		t.Fatalf("the link is in the text %d times, want exactly 1: %q", n, ed.Source())
+	}
+}
+
 // ── coverage ──────────────────────────────────────────────────────────────
 
 // dndStagedWidgets names every registered drag source / drop target with a
@@ -360,6 +382,7 @@ var dndStagedWidgets = map[string]bool{
 	"FileExplorer": true,
 	"Diagram":      true,
 	"Kanban":       true,
+	"Editor":       true,
 }
 
 // dndWidgetBacklog names registered drag sources / drop targets with no

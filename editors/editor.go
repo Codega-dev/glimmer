@@ -426,6 +426,13 @@ type Editor struct {
 	// disables image paste / add (the editor falls back to text paste).
 	OnInsertImage func(data []byte, ext string) (url string, err error)
 
+	// Drop takes things dragged in the window into the text; its zero value takes none.
+	Drop DropSource
+	// dropping is on while something is dragged over the text, and the caret shows
+	// where it would go; beforeDrag is where the caret was.
+	dropping   bool
+	beforeDrag Range
+
 	// ImageImporter, when non-nil, imports an image whose address lives on
 	// another site: glimmer hands the address to the host and embeds the
 	// stored address the host answers with. nil means a pasted image from

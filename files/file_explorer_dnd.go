@@ -19,10 +19,13 @@ func (fe *FileExplorer) StartDrag(_ render.Point) *dnd.Payload {
 	if len(sel) == 0 {
 		return nil
 	}
-	return &dnd.Payload{Type: filePayloadType, Data: sel}
+	return &dnd.Payload{Type: DragPayloadType, Data: sel}
 }
 
-const filePayloadType = "application/x-glimmer-files"
+// DragPayloadType is the payload type of rows dragged out of a FileExplorer; the data is
+// a []FileEntry. Another widget that takes files names it among the types it accepts
+// (inputs.Tree.AcceptedRowTypes), as an outline of documents does.
+const DragPayloadType = "application/x-glimmer-files"
 
 // AcceptedTypes advertises the file payload only when a move could actually
 // land — moving is enabled and OnMove is wired — so a disabled explorer is not
@@ -31,7 +34,7 @@ func (fe *FileExplorer) AcceptedTypes() []string {
 	if !fe.DragToMove || fe.OnMove == nil {
 		return nil
 	}
-	return []string{filePayloadType}
+	return []string{DragPayloadType}
 }
 
 func (fe *FileExplorer) OnDragEnter(_ *core.DragEvent) {}

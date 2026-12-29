@@ -11,3 +11,16 @@ Pictures inside pasted HTML go to the host as any pasted image does: one that ho
 - `InsertBlocks` puts blocks of another document in at the caret, as a paste does.
 - `ImageAddresses` lists the address of every image in the document, so a host finds those that still hold their data.
 - `SettleImageAddress` gives an image the address where the host has stored it. It is no step of its own to undo.
+
+## Dropping what is dragged in the window
+
+`Editor.Drop` names the drag payloads a host takes and what each becomes in the text, in the editor's flavor. Its zero value takes none. A caret shows where the text would go, a drop is one step to undo, and a read-only editor takes nothing.
+
+```go
+ed.Drop = editors.DropSource{
+    Types: []string{files.DragPayloadType},
+    Source: func(payload any) string { return linksTo(payload) }, // "" refuses it
+}
+```
+
+`Source` is asked while the payload is over the text, so it must not wait. Files from outside the window go to `OnInsertImage`; see [images.md](images.md). The drag itself is explained in [Drag and drop](../../../drag-and-drop.md).
