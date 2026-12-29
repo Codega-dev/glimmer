@@ -31,30 +31,39 @@ func (ctx *RenderCtx) lineShift(line render.WrapLine) int {
 	return room
 }
 
-// DrawingOptions says how a document is laid out by NewDrawing.
+// DrawingOptions says how a document is laid out by NewDrawing. Its type, colours and
+// the space between its blocks are the active theme's; the zero value draws a document as
+// a page does.
 type DrawingOptions struct {
 	// Align places the lines of paragraphs and headings, and pictures.
 	Align TextAlign
-	// FilePx is the size of one pixel of a picture's file; zero is
-	// render.UIScale. It scales the width an author gave a picture too.
-	FilePx float64
-	// MaxPictureH limits how tall a picture is drawn; zero is no limit.
-	MaxPictureH int
+	// PictureScale is how large pictures are drawn, over the size their file has or
+	// their author gave them; zero is 1. A picture is never wider than the drawing.
+	PictureScale float64
+	// MaxPictureHeight limits how tall a picture is drawn, in pixels like the
+	// drawing's width; zero is no limit.
+	MaxPictureHeight int
 	// Captions sets a paragraph that is wholly italic and directly under a
 	// picture as its caption: smaller, close to it and in the muted ink.
 	Captions bool
-	// FullWidth stretches tables and quotes to the width of the drawing.
+	// FullWidth stretches tables and quotes to the width of the drawing. Off, they
+	// are as wide as what they hold.
 	FullWidth bool
-	// Quote draws blockquotes. Nil keeps the flavor's own.
-	Quote *QuoteLook
+	// Quote draws blockquotes. Nil draws them as text around them is.
+	Quote *QuoteStyle
 }
 
-// QuoteLook is how a Drawing shows a blockquote.
-type QuoteLook struct {
-	Chrome      ContainerChrome
-	Align       TextAlign
-	Italic      bool
-	LineSpacing float64 // over the face's line height; zero is the text's
+// QuoteStyle is how a Drawing shows a blockquote.
+type QuoteStyle struct {
+	// Chrome is the frame and its inset. Nil keeps the flavor's own.
+	Chrome ContainerChrome
+	// Align places the quote's lines, whatever the drawing's Align is.
+	Align TextAlign
+	// Italic sets the quote's text in italics, but for code.
+	Italic bool
+	// LineSpacing is over the face's line height, as in theme.TextStyle; zero is
+	// that of the text around it.
+	LineSpacing float64
 }
 
 // Geometry of a caption: its size over the text's, and the space below over the
@@ -72,14 +81,16 @@ const (
 // picture keeps inside the width.
 //
 // **invariant:** the document given to NewDrawing is not changed; the drawing
-// holds a copy, laid out in the theme and at the UI scale NewDrawing ran in.
-// Paint must run in the same ones (theme.With).
+// holds a copy, laid out in the theme and at the UI scale NewDrawing ran in,
+// and is painted in them whatever the window's are by then.
 type Drawing struct {
 	src    *printSource
 	ctx    *RenderCtx
 	blocks []drawnBlock
 	size   render.Size
 	below  int
+	theme  *theme.Theme
+	scale  float64
 }
 
 // drawnBlock is one block and the space above it.
@@ -95,7 +106,8 @@ type drawnBlock struct {
 // **Requires:** flavor is the one doc was parsed with.
 func NewDrawing(doc Node, flavor Flavor, width int, opts DrawingOptions) *Drawing {
 	width = max(1, width)
-	d := &Drawing{src: &printSource{flavor: flavor, doc: doc, sizes: map[*ListItemNode]itemSize{}}}
+	d := &Drawing{theme: theme.Active(), scale: render.UIScale(),
+		src: &printSource{flavor: flavor, doc: doc, sizes: map[*ListItemNode]itemSize{}}}
 	d.ctx = d.src.ctx(width)
 	d.ctx.align = opts.Align
 	kids := make([]Node, 0, len(doc.Children()))
@@ -125,7 +137,7 @@ func NewDrawing(doc Node, flavor Flavor, width int, opts DrawingOptions) *Drawin
 		default:
 			gap = interBlockGap(kids[i-1], n, bsp)
 		}
-		if q, ok := n.(*ContainerNode); ok && opts.Quote != nil {
+		if q, ok := n.(*ContainerNode); ok && opts.Quote != nil && opts.Quote.Chrome != nil {
 			q.Chrome = opts.Quote.Chrome
 		}
 		b := drawnBlock{node: readyForPaper(n, width, flavor, CalloutLabels{}, 0)}
@@ -187,9 +199,11 @@ type DrawnLink struct {
 }
 
 func (d *Drawing) paint(ctx *RenderCtx, s canvas.Surface, at render.Point) {
-	for _, b := range d.blocks {
-		b.node.Paint(s, render.Point{X: at.X, Y: at.Y + b.y}, ctx)
-	}
+	theme.With(d.theme, d.scale, func() {
+		for _, b := range d.blocks {
+			b.node.Paint(s, render.Point{X: at.X, Y: at.Y + b.y}, ctx)
+		}
+	})
 }
 
 // dress applies the options to a block made ready for paper.
@@ -197,10 +211,10 @@ func (d *Drawing) dress(n Node, width int, opts DrawingOptions) {
 	switch v := n.(type) {
 	case *EmbedNode:
 		if img, ok := v.Renderer.(*imageEmbedRenderer); ok {
-			px := cmp.Or(opts.FilePx, render.UIScale())
+			px := cmp.Or(opts.PictureScale, 1) * d.scale
 			title, _ := v.Attr("title").(string)
 			w, h, _ := parseImageSizeTitle(title)
-			img.filePx, img.maxH = px, opts.MaxPictureH
+			img.filePx, img.maxH = px, opts.MaxPictureHeight
 			img.wantW, img.wantH = int(math.Round(float64(w)*px)), int(math.Round(float64(h)*px))
 		}
 		return
@@ -297,9 +311,9 @@ func setCaption(p *ParagraphNode) {
 
 // ── Quotes ──────────────────────────────────────────────────────────────────
 
-// quoteNode is a blockquote in a QuoteLook.
+// quoteNode is a blockquote in a QuoteStyle.
 //
-// **invariant:** Chrome is the look's.
+// **invariant:** Chrome is the style's, or the flavor's where that has none.
 type quoteNode struct {
 	ContainerNode
 	align TextAlign
@@ -308,7 +322,7 @@ type quoteNode struct {
 
 func newQuote(q *ContainerNode, opts DrawingOptions) Node {
 	look := opts.Quote
-	out := &quoteNode{ContainerNode: ContainerNode{BaseNode: q.cloneBase(), Chrome: look.Chrome},
+	out := &quoteNode{ContainerNode: ContainerNode{BaseNode: q.cloneBase(), Chrome: q.Chrome},
 		align: look.Align, wide: opts.FullWidth}
 	out.kids = cloneChildren(q.kids)
 	var set func(Node)
