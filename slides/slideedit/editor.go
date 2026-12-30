@@ -184,6 +184,12 @@ func (e *DeckEditor) SubscribePictureRequested(fn func(PictureSlot)) func() {
 	return e.picture.Subscribe(fn)
 }
 
+// SubscribeLinkFollowed calls fn with the address of a link clicked while the
+// deck is presented. On the stage a click selects.
+func (e *DeckEditor) SubscribeLinkFollowed(fn func(href string)) func() {
+	return e.deck.SubscribeLinkFollowed(fn)
+}
+
 // PicksPictures says whether the host answers picture requests.
 func (e *DeckEditor) PicksPictures(on bool) {
 	e.picks = on

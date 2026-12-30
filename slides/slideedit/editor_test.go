@@ -463,3 +463,52 @@ func TestGroundOfTheEditor(t *testing.T) {
 		t.Errorf("the slides are on %v, the one being cropped on %v", a, b)
 	}
 }
+
+// A link clicked while the deck is presented is reported by the editor.
+func TestLinkFollowedInAPresentation(t *testing.T) {
+	e, _ := open(t, themes.Light(), 1200, 800)
+	e.SetSource("---\ntitle: Tour\n---\n\n---\ntitle: One\n---\n\n# [The pier](/pier/)\n")
+	var got []string
+	cancel := e.SubscribeLinkFollowed(func(href string) { got = append(got, href) })
+
+	follow := func() {
+		e.Present()
+		shown, ok := dispatch.Focused().(*slides.Presenter)
+		if !ok {
+			t.Fatalf("not presenting: the focus is on %T", dispatch.Focused())
+		}
+		var slide *slides.Slide
+		var find func(core.Widget)
+		find = func(w core.Widget) {
+			if s, ok := w.(*slides.Slide); ok && (slide == nil || s.Bounds().W > slide.Bounds().W) {
+				slide = s
+			}
+			for _, c := range w.Children() {
+				find(c)
+			}
+		}
+		find(shown)
+		b := slide.SlideRect()
+		for y := b.Y; y < b.Bottom(); y += 5 {
+			for x := b.X; x < b.Right(); x += 5 {
+				ev := &core.MouseEvent{Pos: render.Point{X: x, Y: y}}
+				if slide.OnClick(ev); ev.Handled {
+					return
+				}
+			}
+		}
+		t.Fatal("the slide has no link to click")
+	}
+	follow()
+	if len(got) != 1 || got[0] != "/pier/" {
+		t.Errorf("heard %q, want one /pier/", got)
+	}
+	if e.Deck().Presenting() {
+		t.Error("the presentation still covers what the link leads to")
+	}
+	cancel()
+	follow()
+	if len(got) != 1 {
+		t.Errorf("heard %q after cancelling", got)
+	}
+}

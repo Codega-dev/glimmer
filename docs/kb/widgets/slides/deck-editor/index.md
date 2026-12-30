@@ -23,6 +23,7 @@ The widget owns no document:
   `SubscribePictureRequested` hears them; answer with `SetPicture`.
 - `SetDeckFields` adds settings an application keeps with its decks.
 - `Deck().Present(i)`, or `Present`, shows the deck full screen.
+  `SubscribeLinkFollowed` hears the links clicked there.
 
 **Keys on the stage:** arrows move what is selected, Delete removes it, Esc lets
 go of it, Page Up and Page Down change the slide. Shift while turning snaps to
