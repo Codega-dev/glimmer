@@ -142,10 +142,6 @@ type NumberInput struct {
 	// only when that flips.
 	steppersHidden bool
 
-	// upGlyph / downGlyph record what each Spinner step button's baked
-	// glyph was built for (see syncStepButton).
-	upGlyph, downGlyph stepGlyphKey
-
 	changed core.Publisher[float64]
 
 	input      *TextInput
@@ -1140,8 +1136,8 @@ func newSpinnerStepButton(id, icon string, onTap func()) *Button {
 // see syncStepButton. Called from refreshButtonState and layoutSpinner, so a
 // Size, Variant, state or theme change reaches the buttons.
 func (n *NumberInput) syncStepButtons() {
-	n.upGlyph = syncStepButton(n.upButton, theme.IconAdd, true, n.input, n.upGlyph)
-	n.downGlyph = syncStepButton(n.downButton, theme.IconRemove, false, n.input, n.downGlyph)
+	syncStepButton(n.upButton, true, n.input)
+	syncStepButton(n.downButton, false, n.input)
 }
 
 // stepButtonSize maps a field Size to the Icon Button Size of its Spinner
@@ -1159,40 +1155,22 @@ func stepButtonSize(s theme.TextInputSize) theme.ButtonSize {
 	}
 }
 
-// stepGlyphKey is what a step button's baked glyph depends on, and the glyph
-// baked for it.
-type stepGlyphKey struct {
-	theme *theme.Theme
-	px    int
-	tint  color.RGBA
-	glyph image.Image
-}
-
-// syncStepButton applies the field's Size, its variant's border (an
-// Outlined field boxes each button with the Outline token; Filled and Bare
-// leave them borderless) and the glyph tint, and returns the glyph key.
-//
-// The glyph is baked in the button's own resolved state colour — the Icon
-// variant's OnSurfaceVariant at rest, WithOpacity(OnSurface,
-// DisabledContentOpacity) when disabled — and handed to the Label untinted.
-// Label's tinted-icon path forces the tint opaque (label_draw.go), which
-// painted a disabled step glyph in full-strength OnSurface: darker than the
-// enabled one. A baked translucent glyph composites over the ground, so a
-// disabled step button reads lighter in both themes.
+// syncStepButton applies the field's Size and its variant's border: an Outlined
+// field boxes each button with the Outline token; Filled and Bare leave them
+// borderless.
 //
 // For an Outlined field the button pins only its outer corners to the
 // value field's shape role (ShapeRadius on the field's shape), keeping the
 // inner corners square and its DisabledStyle carrying the same frame, so
 // the group reads as one rounded control and a disabled step keeps its
 // frame while only its glyph dims.
-func syncStepButton(b *Button, icon string, right bool, field *TextInput, key stepGlyphKey) stepGlyphKey {
+func syncStepButton(b *Button, right bool, field *TextInput) {
 	if b == nil {
-		return stepGlyphKey{}
+		return
 	}
 	v, size := field.Variant(), field.Size()
 	if bs := stepButtonSize(size); b.Size != bs {
 		b.SetSize(bs)
-		key = stepGlyphKey{} // SetSize re-rasterised the glyph
 	}
 	shape := render.Sharp
 	if v == theme.TextInputOutlined {
@@ -1211,29 +1189,6 @@ func syncStepButton(b *Button, icon string, right bool, field *TextInput, key st
 	if v == theme.TextInputOutlined {
 		applySpinnerStepCorners(b, right, field)
 	}
-	tint := theme.Active().Tokens.OnSurfaceVariant
-	if st := b.resolveVisualStyle(); st != nil && st.TextColor != nil {
-		tint = *st.TextColor
-	}
-	want := stepGlyphKey{theme: theme.Active(), px: b.startGlyphSize(), tint: tint, glyph: key.glyph}
-	if want == key && key.glyph != nil && b.Label.Icon == key.glyph {
-		// Button.Layout turns the tint back on for every named icon, on every
-		// pass; the glyph is still the baked one, so there is nothing to repaint.
-		b.Label.IconTint = false
-		return key
-	}
-	img := theme.Active().ResolveIcon(icon, want.px)
-	if img == nil {
-		return stepGlyphKey{}
-	}
-	ib := img.Bounds()
-	baked := canvas.NewCPUSurface(ib.Dx(), ib.Dy())
-	baked.DrawImageRectTinted(img, image.Rect(0, 0, ib.Dx(), ib.Dy()), tint)
-	want.glyph = baked.Image()
-	b.Label.Icon = want.glyph
-	b.Label.IconTint = false
-	b.Label.Repaint()
-	return want
 }
 
 // spinnerAdornment is the stacked +/- end-adornment widget used by

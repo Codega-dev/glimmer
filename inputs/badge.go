@@ -323,7 +323,7 @@ func (b *Badge) Draw(s canvas.Surface) {
 		x := bounds.X + (bounds.W-iw)/2
 		y := bounds.Y + (bounds.H-ih)/2
 		dst := image.Rect(x, y, x+iw, y+ih)
-		s.DrawImageRectTinted(img, dst, color.RGBA{R: col.R, G: col.G, B: col.B, A: 0xff})
+		s.DrawImageRectTinted(img, dst, col)
 		return
 	}
 	if b.Variant == BadgeDot {

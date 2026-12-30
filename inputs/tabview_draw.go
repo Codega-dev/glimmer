@@ -232,8 +232,7 @@ func (tv *TabView) drawScrollArrows(s canvas.Surface, tok theme.Tokens) {
 			ix := slot.X + (slot.W-iconSz)/2
 			iy := slot.Y + (slot.H-iconSz)/2
 			dst := image.Rect(ix, iy, ix+img.Bounds().Dx(), iy+img.Bounds().Dy())
-			c := tone(true)
-			s.DrawImageRectTinted(img, dst, color.RGBA{R: c.R, G: c.G, B: c.B, A: 255})
+			s.DrawImageRectTinted(img, dst, tone(true))
 		}
 		// Only live edges paint: at rest the first row owns the rail top
 		// edge-to-edge instead of hiding under a dimmed chevron.
@@ -267,8 +266,7 @@ func (tv *TabView) drawScrollArrows(s canvas.Surface, tok theme.Tokens) {
 		ix := slotX + (scrollArrowSlot()-iconSz)/2
 		iy := stripY + (stripH-iconSz)/2
 		dst := image.Rect(ix, iy, ix+img.Bounds().Dx(), iy+img.Bounds().Dy())
-		c := tone(true)
-		s.DrawImageRectTinted(img, dst, color.RGBA{R: c.R, G: c.G, B: c.B, A: 255})
+		s.DrawImageRectTinted(img, dst, tone(true))
 	}
 	firstLive, secondLive := tv.scrollArrowFirstActive(), tv.scrollArrowSecondActive()
 	if firstLive {

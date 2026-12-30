@@ -31,6 +31,8 @@ func cellTemplateTheme(t *testing.T) color.RGBA {
 			SurfaceHighest: color.RGBA{R: 0xdd, G: 0xdd, B: 0xdd, A: 0xff},
 			OnSurface:      color.RGBA{A: 0xff},
 			SpacingBase:    4,
+
+			OnSurfaceVariant: color.RGBA{R: 0x49, G: 0x45, B: 0x4f, A: 0xff},
 		},
 		Icons: material.Set,
 	})
