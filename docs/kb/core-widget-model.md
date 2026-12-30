@@ -242,6 +242,34 @@ positions each child.
 So `Measure` is the *negotiation* and `Layout`/`Arrange` is the *commitment*.
 A widget never paints anything during either; that's the separate `Draw` pass.
 
+### Remembered measurements
+
+A pass asks the same subtree for its size many times: every container measures its
+children in `Measure` and again in `Layout`, and a row measures each child at the
+width it offers and at the width it grants. A `Container` therefore remembers its
+last few answers and gives them again until something changes.
+Any invalidation makes every container forget, wherever it happened, except a widget
+that only moved: a scroll step moves everything in the content and resizes nothing.
+
+What this asks of a widget:
+
+- **A change to what `Measure` reads marks**, as every visible change does (see
+  [Repaint and frame skipping](#repaint-and-frame-skipping)). The size-hint setters
+  (`SetMinSize`, `SetStretch`, …) and `ProbeVisible` make containers forget too,
+  without marking the frame.
+- **During Measure or Layout, change the hints of a widget further down than your own
+  child through the setters**, not by writing `Hints` fields. A widget that writes
+  other fields of what it holds (`Label.Text`, a layout's `Spacing`) to try one
+  arrangement after another in a single `Measure` calls `core.ForgetMeasures` after
+  each write.
+- **Less, but sufficient, height gives the same size.** Under the same width limit, an
+  answer for a taller `MaxH` also serves a shorter one the size fits in. An answer for
+  no limit serves only that, so a widget may fill whatever height it is offered.
+
+A window's layout pass starts by forgetting, unless nothing was marked since a scroll
+step laid the content out, and `MainWindow.MeasureAndLayout` always does. A host that
+measures a tree itself after a change nothing marked calls `core.ForgetMeasures`.
+
 The `ClampSize` helper encodes the order of operations: prefer `Preferred` when
 the natural size is smaller, then apply `Min`/`Max`, then the constraint window —
 with `Min` winning over a tight constraint every time.

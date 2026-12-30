@@ -1130,6 +1130,10 @@ func (d *Dialog) Update() {
 	}
 	gen := core.FrameGeneration()
 	b := d.Bounds()
+	if d.Scrollable {
+		// Content may grow without a word, so what its containers remember does not do.
+		core.ForgetMeasures()
+	}
 	if retitled := d.titleBandH(b.W) != d.laidTitleH; retitled ||
 		d.Scrollable && body.Measure(render.Constraints{MaxW: d.bodyRect.W, MaxH: 0}).H != d.contentH {
 		// Re-size the frame, not just the body: content that grew but still fits

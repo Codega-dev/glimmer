@@ -7,6 +7,7 @@ import (
 	"github.com/ricochet2200/glimmer/dnd"
 	"github.com/ricochet2200/glimmer/emoji"
 	"github.com/ricochet2200/glimmer/gpu"
+	"github.com/ricochet2200/glimmer/internal/measured"
 	"github.com/ricochet2200/glimmer/overlay"
 	"github.com/ricochet2200/glimmer/popup"
 	"github.com/ricochet2200/glimmer/render"
@@ -145,8 +146,15 @@ func (m *MainWindow) Dispatcher() *dispatch.Dispatcher { return m.dispatcher }
 // MeasureAndLayout is the unconditional layout pass: it measures and lays out
 // the root for the given size every time it is called. A host that is asked
 // for layout every tick should call LayoutIfChanged instead, which runs this
-// only when the size, the root or the widget tree changed.
+// only when the size, the root or the widget tree changed. Being unconditional, it
+// also drops the measurements containers remember (core.ForgetMeasures), so a
+// change nobody marked shows.
 func (m *MainWindow) MeasureAndLayout(width, height int) {
+	core.ForgetMeasures()
+	m.layoutPass(width, height)
+}
+
+func (m *MainWindow) layoutPass(width, height int) {
 	if m.Root == nil {
 		return
 	}
@@ -154,7 +162,7 @@ func (m *MainWindow) MeasureAndLayout(width, height int) {
 	m.Root.Layout(render.Rect{X: 0, Y: 0, W: width, H: height})
 }
 
-// LayoutIfChanged runs MeasureAndLayout only when the frame could lay out
+// LayoutIfChanged runs a layout pass only when the frame could lay out
 // differently from the last pass: the size or root changed, or something was
 // invalidated since (core.FrameGeneration). A host whose driver asks for
 // layout every tick — ebiten calls Game.Layout once per frame — calls this
@@ -162,7 +170,8 @@ func (m *MainWindow) MeasureAndLayout(width, height int) {
 //
 // The generation is snapshotted before the pass, so a pass that itself moves
 // widgets (bounds changes invalidate) is followed by one more pass, and layout
-// settles the way the per-frame relayout it replaces did.
+// settles the way the per-frame relayout it replaces did. Every pass measures afresh,
+// except that the pass after a scroll step uses what that step measured.
 func (m *MainWindow) LayoutIfChanged(width, height int) {
 	gen := core.FrameGeneration()
 	if m.laid.matches(gen, width, height, m.Root) {
@@ -171,7 +180,8 @@ func (m *MainWindow) LayoutIfChanged(width, height int) {
 	}
 	m.laid = frameStamp{valid: true, gen: gen, w: width, h: height, root: m.Root}
 	m.stats.LaidOut++
-	m.MeasureAndLayout(width, height)
+	measured.StartPass()
+	m.layoutPass(width, height)
 }
 
 // DrawRootIfChanged draws the frame only when it could differ from the last

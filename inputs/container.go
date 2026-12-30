@@ -7,6 +7,7 @@ import (
 	"github.com/ricochet2200/glimmer/canvas"
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/dispatch"
+	"github.com/ricochet2200/glimmer/internal/measured"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
 )
@@ -127,6 +128,9 @@ type Container struct {
 	// See applyContentMin.
 	authoredMin  render.Size
 	publishedMin render.Size
+
+	// measured answers a Measure this layout pass has already asked. See Measure.
+	measured measured.Memo[core.SizeHints]
 }
 
 func NewContainer(id string) *Container {
@@ -290,10 +294,13 @@ func (c *Container) installScrollHandlers() {
 	}
 }
 
-// relayoutScrolled re-arranges children at the current scroll offset and repaints.
+// relayoutScrolled repaints and re-arranges children at the current scroll offset.
+// The repaint comes first: it makes containers forget their measurements, so after
+// the layout it would throw away the ones the frame's own layout pass can use.
 func (c *Container) relayoutScrolled() {
-	c.Layout(c.Bounds())
 	c.Repaint()
+	c.Layout(c.Bounds())
+	measured.Scrolled()
 }
 
 // ScrollOffset returns the current scroll offset in pixels (x, y).
@@ -611,11 +618,31 @@ func (c *Container) effElevation() theme.DimValue {
 // its size hints like any other widget (CLAUDE.md), and what it needs is what
 // its content needs.
 //
+// The answer is remembered until something changes (measured.Memo), because one
+// layout pass asks a nested container the same question once for every level above
+// it. The minimum it published then is published again with it.
+//
 // **invariant:** Measure never reports more than a positive Hints.Max on
 // either axis.
 // **invariant:** a fixed axis with Overflow Default clips and scrolls when its
 // content is larger, and reserves no gutter while the content fits.
 func (c *Container) Measure(con render.Constraints) render.Size {
+	hints := c.Hints
+	hints.Min = c.authoredMinNow()
+	mode := int(c.OverflowX)<<8 | int(c.OverflowY)
+	out := c.measured.Measure(con, hints, mode, func() measured.Answer {
+		return measured.Answer{Size: c.measure(con), Min: c.Hints.Min}
+	})
+	if c.Hints.Min != out.Min {
+		// Remembered, so the last minimum published was for other constraints.
+		c.authoredMin = hints.Min
+		c.Hints.Min, c.publishedMin = out.Min, out.Min
+	}
+	return out.Size
+}
+
+// measure is Measure without the memory.
+func (c *Container) measure(con render.Constraints) render.Size {
 	ex, ey := c.EffectiveOverflowX(), c.EffectiveOverflowY()
 	natural := render.Size{}
 	if c.LayoutEngine() == nil {
@@ -663,6 +690,8 @@ func (c *Container) Measure(con render.Constraints) render.Size {
 		if gutterX && inner.MaxH > 0 {
 			inner.MaxH = max(0, inner.MaxH-gutter)
 		}
+		// The limit stays for content that scrolls, too: a child that takes whatever
+		// height it is offered has the container ask for that height.
 		kids := c.LayoutInputs()
 		sz := c.LayoutEngine().Measure(kids, inner)
 		padW, padH := pad.Left+pad.Right, pad.Top+pad.Bottom

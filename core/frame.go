@@ -1,6 +1,10 @@
 package core
 
-import "sync/atomic"
+import (
+	"sync/atomic"
+
+	"github.com/ricochet2200/glimmer/internal/measured"
+)
 
 // Frame invalidation. The live window redraws only when something could have
 // changed what is on screen, so an idle window costs the GPU nothing: the host
@@ -22,9 +26,19 @@ import "sync/atomic"
 // Atomic because data sources may invalidate from their fetch goroutines.
 var frameGen atomic.Uint64
 
+// ForgetMeasures makes every container measure its content afresh. A container gives an
+// answer it gave before until something is invalidated or a size hint is set. Everything
+// that marks a widget calls this already. It is for a change nothing marked: a host that
+// measures by itself, or a widget that writes fields of what it holds to try one
+// arrangement after another in a single Measure. It does not mark the frame.
+func ForgetMeasures() { measured.Forget() }
+
 // MarkFrameDirty records that the next frame may differ from the last one
 // drawn. Cheap enough to call on every invalidation.
-func MarkFrameDirty() { frameGen.Add(1) }
+func MarkFrameDirty() {
+	frameGen.Add(1)
+	ForgetMeasures()
+}
 
 // FrameGeneration returns the invalidation count. Hosts snapshot it before
 // laying out or drawing and redo the work only when it has moved since.
@@ -34,6 +48,13 @@ func FrameGeneration() uint64 { return frameGen.Load() }
 // frame counter for the host's redraw decision, and the perf tracer's mark
 // with the call stack that caused it.
 func invalidate(id, kind string) {
+	ForgetMeasures()
+	invalidatePlace(id, kind)
+}
+
+// invalidatePlace is invalidate for a widget that moved and kept its size: the frame
+// differs, and every remembered measurement still holds (see internal/measured).
+func invalidatePlace(id, kind string) {
 	frameGen.Add(1)
 	noteMark(id, kind)
 }

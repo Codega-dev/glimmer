@@ -150,6 +150,6 @@ func (s *chatAttachmentStrip) setAttachments(atts []ChatAttachment) {
 func (s *chatAttachmentStrip) fitChips(w int) {
 	s.maxW = max(0, w)
 	for _, c := range s.chips {
-		c.Hints.Max.W = s.maxW
+		c.SetMaxSize(s.maxW, c.Hints.Max.H)
 	}
 }
