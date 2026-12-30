@@ -137,6 +137,7 @@ func NewDateRangePickerMobile(id string) *DateRangePicker { return newDateRangeP
 // WithMode rebuilds the picker in mode and returns it. Call it straight after
 // construction; the rebuild discards any wiring done in the previous mode.
 func (p *DateRangePicker) WithMode(mode Mode) *DateRangePicker {
+	core.FireUnmount(p) // the parts of the mode it leaves
 	p.init(p.ID(), mode, 2)
 	return p
 }

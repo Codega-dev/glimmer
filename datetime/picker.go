@@ -1,6 +1,8 @@
 package datetime
 
 import (
+	"slices"
+
 	"github.com/ricochet2200/glimmer/canvas"
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/dialogs"
@@ -118,6 +120,22 @@ func (s *pickerShell[V]) configureAuto(mk func(id string, mode Mode) pickerPart[
 			s.changed.Publish(v)
 		})
 	}
+}
+
+// AllChildren is Children plus the body a Desktop or Mobile picker shows only
+// in its popup or dialog, so that unmount and [core.FindByID] reach it while it
+// is closed.
+func (s *pickerShell[V]) AllChildren() []core.Widget {
+	all := slices.Clone(s.Children())
+	switch {
+	case s.pop != nil:
+		all = append(all, s.pop)
+	case s.dlg != nil:
+		all = append(all, s.dlg)
+	case s.face != nil && s.body != nil:
+		all = append(all, s.body)
+	}
+	return all
 }
 
 func (s *pickerShell[V]) normalize(v V) V {

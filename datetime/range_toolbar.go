@@ -302,7 +302,10 @@ func (p *DateRangePicker) openToolbar() {
 
 	pop := inputs.NewPopover(id+"-popup", toolbarAnchor{t.trigger, tk.Space(1)}, body)
 	pop.Fixed = true
-	pop.SetOnDismiss(func() { p.pop = nil })
+	pop.SetOnDismiss(func() {
+		p.pop = nil
+		core.FireUnmount(body) // the next open builds another
+	})
 	p.pop = pop
 	pop.Show()
 	pop.Layout(render.Rect{})

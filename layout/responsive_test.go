@@ -142,3 +142,28 @@ func TestResponsive_MeasureAfterLayoutKeepsLaidOutCase(t *testing.T) {
 		t.Fatalf("Measure after second Layout must not switch case: Active = %v, want large", r.Active())
 	}
 }
+
+// Every subtree is unmounted and found, not only the one that shows; of two
+// with the same id the one that shows is found.
+func TestResponsive_AllChildrenReachesInactive(t *testing.T) {
+	narrow, wide := core.NewBaseWidget("page"), core.NewBaseWidget("page")
+	only := core.NewBaseWidget("only-narrow")
+	narrow.AddChild(only)
+	unmounted := 0
+	narrow.OnUnmount = func() { unmounted++ }
+	wide.OnUnmount = func() { unmounted++ }
+	r := NewResponsive("r")
+	r.Below(600, narrow).Default(wide)
+	r.Layout(render.Rect{W: 1000, H: 500})
+
+	if got := core.FindByID(r, "page"); got != core.Widget(wide) {
+		t.Error("the id both use does not find the subtree that shows")
+	}
+	if core.FindByID(r, "only-narrow") == nil {
+		t.Error("a widget of the inactive subtree is not found")
+	}
+	core.FireUnmount(r)
+	if unmounted != 2 {
+		t.Errorf("unmount reached %d of 2 subtrees", unmounted)
+	}
+}

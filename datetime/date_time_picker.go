@@ -146,6 +146,7 @@ func NewDateTimePickerMobileKind(id string, kind ClockKind) *DateTimePicker {
 // returns it. Call it straight after construction; the rebuild discards any
 // wiring done in the previous mode.
 func (p *DateTimePicker) WithMode(mode Mode) *DateTimePicker {
+	core.FireUnmount(p) // the parts of the mode it leaves
 	p.init(p.ID(), mode, defaultClockKind(mode))
 	return p
 }

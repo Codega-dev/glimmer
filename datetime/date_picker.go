@@ -2,6 +2,8 @@ package datetime
 
 import (
 	"time"
+
+	"github.com/ricochet2200/glimmer/core"
 )
 
 // DatePicker is the date picker in every presentation. Mode selects Static (the
@@ -41,6 +43,7 @@ func NewDatePickerMobile(id string) *DatePicker { return newDatePicker(id, Mobil
 // construction, before placing the picker or subscribing: the rebuild
 // discards any wiring done in the previous mode.
 func (p *DatePicker) WithMode(mode Mode) *DatePicker {
+	core.FireUnmount(p) // the parts of the mode it leaves
 	p.init(p.ID(), mode)
 	return p
 }
