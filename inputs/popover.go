@@ -101,6 +101,10 @@ func (p *Popover) SetOnDismiss(fn func()) { p.onDismiss = fn }
 // Content returns the hosted content widget.
 func (p *Popover) Content() core.Widget { return p.content }
 
+// ScreenSize reports the screen the popover was last drawn on, zero before that.
+// A dialog opened from its content is sized to it; see [dialogs.ScreenOf].
+func (p *Popover) ScreenSize() (w, h int) { return p.screenW, p.screenH }
+
 // Show registers the popover on the popup layer at its anchored rect.
 func (p *Popover) Show() {
 	p.SetBounds(p.paperRect())

@@ -167,8 +167,8 @@ func (d *ColorPickerDialog) Open(host core.Widget, current color.RGBA, onApply f
 
 // OpenRef shows the picker seeded from current — a token ref
 // ("token:<palette>/<name>") or a "#RRGGBB(AA)" literal — and on Apply calls
-// onApply with the chosen value in the same ref-or-literal form. host locates
-// the top of the widget tree so the modal centres against the whole screen.
+// onApply with the chosen value in the same ref-or-literal form. The modal
+// centres on the screen host lives on.
 func (d *ColorPickerDialog) OpenRef(host core.Widget, current string, onApply func(string)) {
 	d.ensureBuilt()
 	d.onApply = onApply
@@ -199,8 +199,7 @@ func (d *ColorPickerDialog) OpenRef(host core.Widget, current string, onApply fu
 	d.seeding = false
 	d.refresh()
 
-	w, h := rootSizeOf(host)
-	d.dialog.Show(w, h)
+	d.dialog.OpenIn(host)
 }
 
 // selectTab moves both the strip and the body to idx. Safe to call while
@@ -327,16 +326,6 @@ func (d *ColorPickerDialog) paletteList() []theme.Palette {
 		return []theme.Palette{{Swatches: sw}}
 	}
 	return theme.Palettes()
-}
-
-// rootSizeOf walks parents to the top of host's tree and returns its bounds,
-// falling back to host's own bounds before the root has been laid out.
-func rootSizeOf(host core.Widget) (int, int) {
-	b := core.RootOf(host).Bounds()
-	if b.W == 0 || b.H == 0 {
-		b = host.Bounds()
-	}
-	return b.W, b.H
 }
 
 // --- Contrast ---------------------------------------------------------

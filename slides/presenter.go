@@ -378,7 +378,7 @@ func newPresentation(id string, d *Deck) *presentation {
 }
 
 func (p *presentation) open(i int) {
-	screen := core.RootOf(p.deck).Bounds()
+	screenW, _ := dialogs.ScreenOf(p.deck)
 	p.shown = NewPresenter(p.dialog.ID()+"-presenter", p.deck.show)
 	p.shown.Speaker = p.deck.Speaker
 	p.shown.sync()
@@ -387,7 +387,7 @@ func (p *presentation) open(i int) {
 		p.dialog.Close()
 		p.deck.links.Publish(href)
 	})
-	if core.IsBelow(render.Constraints{MaxW: screen.W}, core.BpSm) {
+	if core.IsBelow(render.Constraints{MaxW: screenW}, core.BpSm) {
 		p.shown.list = false // the list would leave no room for the slide
 	}
 	p.shown.goTo(i)

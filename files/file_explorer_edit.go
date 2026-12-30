@@ -213,8 +213,7 @@ func (fe *FileExplorer) promptNew(parentDir string, isDir bool) {
 	}
 	fe.renameInput.SetSelection(0, end)
 
-	rootW, rootH := fe.rootSize()
-	fe.renameDialog.Show(rootW, rootH)
+	fe.renameDialog.OpenIn(fe)
 	dispatch.SetFocus(fe.renameInput)
 }
 
@@ -260,8 +259,7 @@ func (fe *FileExplorer) deleteSelection() {
 	}
 	fe.pendingDelete = sel
 	fe.deleteDialog.SetContent(fe.buildDeleteBody(sel))
-	rootW, rootH := fe.rootSize()
-	fe.deleteDialog.Show(rootW, rootH)
+	fe.deleteDialog.OpenIn(fe)
 }
 
 // buildDeleteBody renders the confirmation summary: a headline, the names
@@ -377,8 +375,7 @@ func (fe *FileExplorer) beginRename() {
 	}
 	fe.renameInput.SetSelection(0, end)
 
-	rootW, rootH := fe.rootSize()
-	fe.renameDialog.Show(rootW, rootH)
+	fe.renameDialog.OpenIn(fe)
 	dispatch.SetFocus(fe.renameInput)
 }
 
@@ -467,12 +464,4 @@ func (fe *FileExplorer) cancelRename() {
 	if fe.renameDialog != nil && fe.renameDialog.IsOpen() {
 		fe.renameDialog.Close()
 	}
-}
-
-func (fe *FileExplorer) rootSize() (int, int) {
-	b := core.RootOf(fe).Bounds()
-	if b.W == 0 || b.H == 0 {
-		b = fe.Bounds()
-	}
-	return b.W, b.H
 }

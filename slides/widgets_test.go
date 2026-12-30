@@ -11,6 +11,7 @@ import (
 	"github.com/ricochet2200/glimmer/canvas"
 	"github.com/ricochet2200/glimmer/clock"
 	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/dialogs"
 	"github.com/ricochet2200/glimmer/dispatch"
 	"github.com/ricochet2200/glimmer/inputs"
 	"github.com/ricochet2200/glimmer/overlay"
@@ -286,5 +287,26 @@ func TestPicturesOfTheWidgets(t *testing.T) {
 			_ = png.Encode(f, s.Image())
 			f.Close()
 		}
+	}
+}
+
+// A deck shown in a small dialog is presented on the whole screen, with the list
+// of slides that a small screen has no room for.
+func TestPresentFromADialogUsesTheScreen(t *testing.T) {
+	deck := tour(t)
+	drive(t, inputs.NewContainer("root"), 1400, 900)
+	host := dialogs.NewDialog("host")
+	host.MaxWidthVariant = dialogs.DialogMaxWidthXS
+	host.SetContent(deck)
+	host.Show(1400, 900)
+	if !core.IsBelow(render.Constraints{MaxW: host.Bounds().W}, core.BpSm) {
+		t.Fatalf("the dialog is %d wide: the test proves nothing", host.Bounds().W)
+	}
+	deck.Present(0)
+	if w, h := deck.stage.dialog.ScreenSize(); w != 1400 || h != 900 {
+		t.Errorf("presented on a screen of %dx%d", w, h)
+	}
+	if !deck.stage.shown.list {
+		t.Error("the list of slides is left out")
 	}
 }

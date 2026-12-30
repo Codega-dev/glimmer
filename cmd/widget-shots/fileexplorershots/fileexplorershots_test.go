@@ -78,7 +78,7 @@ func TestFileExplorerShotsStayInTheCanvas(t *testing.T) {
 }
 
 // openRenameAtFullBleed rebuilds the rename shot with the explorer filling
-// the whole canvas, the way a live host sizes it: rootSize then equals the
+// the whole canvas, the way a live host sizes it: its screen then equals the
 // canvas, so the modal scrim must cover every pixel.
 func openRenameAtFullBleed(t *testing.T, w, h int) core.Widget {
 	t.Helper()

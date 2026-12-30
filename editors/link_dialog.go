@@ -274,7 +274,7 @@ func (e *Editor) OpenLinkDialog() bool {
 	if !e.CanLink(e.Selection) {
 		return false
 	}
-	w, h := e.rootSize()
+	w, h := dialogs.ScreenOf(e)
 	if w == 0 || h == 0 {
 		return false
 	}

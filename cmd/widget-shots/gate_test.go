@@ -120,8 +120,8 @@ var edgeBacklog = map[string]string{
 	// runs past the bottom edge. Owned by the editor shots workstream
 	// (shorten the doc or grow the canvas).
 	"editor-block-spacing": "showcase document runs past the canvas bottom",
-	// The rename dialog sizes its scrim from rootSize (the harness root
-	// bounds, 384x332) instead of the 400x340 canvas, so the wash starts at
+	// The rename dialog sizes its scrim from the top of the tree (the harness
+	// root, 384x332) instead of the 400x340 canvas, so the wash starts at
 	// the origin but stops short of the right and bottom edges. Owned by the
 	// fileexplorer/dialog workstream.
 	"fileexplorer-rename": "rename dialog scrim sizes from the harness root bounds instead of the canvas",
