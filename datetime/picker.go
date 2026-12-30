@@ -32,7 +32,7 @@ const (
 // family fills the ones it needs; nil hooks are skipped.
 type pickerHooks[V any] struct {
 	norm      func(V) V         // storage form of a written value (DateOnly, TimeOnly…); nil = as-is
-	isZero    func(V) bool      // an unset value is not pushed into the body when a dialog opens
+	isZero    func(V) bool      // an unset value; a cleared input field does not change the picker
 	toBody    func(V)           // push the value into the calendar / clock / body
 	toFace    func(V)           // push the value into the input field(s)
 	setTitle  func(V)           // Static toolbar heading for the value
@@ -233,9 +233,8 @@ func (s *pickerShell[V]) onFace(v V) {
 // openOnClick is the face's mouse-down handler.
 func (s *pickerShell[V]) openOnClick(ev *core.MouseEvent) {
 	if s.Mode == Mobile {
-		if s.hooks.isZero == nil || !s.hooks.isZero(s.value) {
-			s.toBody(s.value)
-		}
+		s.draft = s.value // OK without a pick keeps the value; a cancelled pick is gone
+		s.toBody(s.value)
 		s.dlg.OpenIn(s)
 	} else {
 		s.openPopup()

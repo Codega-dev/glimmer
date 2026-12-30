@@ -2,6 +2,7 @@ package datetime
 
 import (
 	"testing"
+	"time"
 
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/dialogs"
@@ -72,5 +73,58 @@ func TestMobilePicker_FitsAPhone(t *testing.T) {
 	b := p.dlg.Bounds()
 	if !p.shell.Bounds().Contains(p.cal.Bounds().X, p.cal.Bounds().Y) || p.cal.Bounds().H < 200 || b.Intersect(page.Bounds()) != b {
 		t.Errorf("the dialog is at %+v on a screen of 390x844", b)
+	}
+}
+
+// Each opening of a mobile picker's dialog starts from the picker's value: OK
+// without a pick keeps it, and a pick that was cancelled is gone.
+func TestMobilePickers_DialogStartsFromTheValue(t *testing.T) {
+	at := time.Date(2026, 3, 4, 15, 30, 0, 0, time.UTC)
+	other := at.AddDate(0, 0, 9).Add(time.Hour)
+	date, clock, both := NewDatePickerMobile("d"), NewTimePickerMobile("t"), NewDateTimePickerMobile("dt")
+	for name, c := range map[string]struct {
+		s     *pickerShell[time.Time]
+		field *segmentedField
+		body  func() time.Time
+	}{
+		"date": {date.pickerShell, date.Field.segmentedField, func() time.Time {
+			if d := date.cal.Selected(); len(d) > 0 {
+				return d[0]
+			}
+			return time.Time{}
+		}},
+		"time":          {clock.pickerShell, clock.Field.segmentedField, clock.clock.Value},
+		"date and time": {both.pickerShell, both.Field.segmentedField, func() time.Time { return both.body.clock.Value() }},
+	} {
+		for _, v := range []time.Time{at, {}} {
+			c.s.SetValue(v)
+			want := c.s.Value()
+			c.field.OnMouseDown(&core.MouseEvent{})
+			c.s.shell.ActionHandlers[ActionOK]()
+			if got := c.s.Value(); !got.Equal(want) {
+				t.Errorf("%s: OK without a pick turned %v into %v", name, want, got)
+			}
+			unpicked := c.body()
+			c.field.OnMouseDown(&core.MouseEvent{})
+			c.s.toBody(other)
+			c.s.onBody(other)
+			c.s.shell.ActionHandlers[ActionCancel]()
+			c.field.OnMouseDown(&core.MouseEvent{})
+			if got := c.body(); !got.Equal(unpicked) {
+				t.Errorf("%s: the dialog opens on the cancelled %v, want %v", name, got, unpicked)
+			}
+			c.s.shell.ActionHandlers[ActionOK]()
+			if got := c.s.Value(); !got.Equal(want) {
+				t.Errorf("%s: a cancelled pick turned %v into %v", name, want, got)
+			}
+		}
+	}
+	dates := NewDateRangePickerMobile("r")
+	want := Range{Start: DateOnly(at), End: DateOnly(other)}
+	dates.SetValue(want)
+	dates.Field.OnMouseDown(&core.MouseEvent{})
+	dates.shell.ActionHandlers[ActionOK]()
+	if got := dates.Value(); got != want {
+		t.Errorf("range: OK without a pick turned %v into %v", want, got)
 	}
 }

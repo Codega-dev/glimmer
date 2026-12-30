@@ -81,10 +81,10 @@ func (b *dateTimeBody) timeParts() (int, int, int) {
 
 func (b *dateTimeBody) SetValue(t time.Time) {
 	b.value = t
+	b.cal.SetSelected(t)
+	b.clock.SetValue(t)
 	if !t.IsZero() {
-		b.cal.SetSelected(DateOnly(t))
 		b.cal.SetDisplay(t)
-		b.clock.SetValue(TimeOnly(t))
 	}
 }
 func (b *dateTimeBody) Value() time.Time { return b.value }
