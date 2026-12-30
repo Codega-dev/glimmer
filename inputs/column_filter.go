@@ -828,7 +828,11 @@ func (tt *Tree) openFilterPopup(col int) {
 	pop := NewPopover(tt.ID()+"-filterpop", anchor, content)
 	pop.Fixed = true // an editor panel must not crop to the room below
 	pop.MinWidth = filterPopupWidth()
-	pop.SetOnDismiss(func() { tt.filterPopup = nil; tt.filterPop = nil })
+	pop.SetOnDismiss(func() {
+		tt.filterPopup = nil
+		tt.filterPop = nil
+		core.FireUnmount(pop)
+	})
 	tt.filterPop = pop
 	pop.Show()
 	tt.Repaint()

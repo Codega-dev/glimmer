@@ -230,6 +230,7 @@ func (kb *Kanban) OpenSettings() {
 	pop.SetOnDismiss(func() {
 		kb.settingsPop = nil
 		kb.settings = nil
+		core.FireUnmount(pop)
 	})
 	kb.settings, kb.settingsPop = st, pop
 	pop.Show()

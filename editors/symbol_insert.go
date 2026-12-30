@@ -150,6 +150,7 @@ func (e *Editor) OpenSymbolPicker(anchor core.Widget) bool {
 		if f := dispatch.Focused(); f == nil || under(f, pop) {
 			e.AcceptFocus()
 		}
+		core.FireUnmount(pop)
 	})
 	e.symbolPicker, e.symbolPopover = p, pop
 	pop.Show()

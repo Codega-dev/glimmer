@@ -93,7 +93,9 @@ func NewPopover(id string, anchor, content core.Widget) *Popover {
 }
 
 // SetOnDismiss registers a callback fired once when the popover is dismissed
-// (click-outside or Dismiss). The owner uses it to clear its "open" pointer.
+// (click-outside or Dismiss). The owner uses it to clear its "open" pointer. An
+// owner that builds new content for each open also unmounts the popover there
+// ([core.FireUnmount]): it is in no tree, so nothing else does.
 func (p *Popover) SetOnDismiss(fn func()) { p.onDismiss = fn }
 
 // Content returns the hosted content widget.

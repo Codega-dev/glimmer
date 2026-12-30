@@ -361,7 +361,11 @@ func (tt *Tree) openBulkEdit() {
 	pop := NewPopover(tt.ID()+"-bulkeditpop", tt.trailingEditBtn, content)
 	pop.Fixed = true // an editor panel must not crop to the room below
 	pop.MinWidth = theme.Active().Tokens.Space(bulkEditWidthMult)
-	pop.SetOnDismiss(func() { tt.bulkEdit = nil; tt.bulkEditPop = nil })
+	pop.SetOnDismiss(func() {
+		tt.bulkEdit = nil
+		tt.bulkEditPop = nil
+		core.FireUnmount(pop)
+	})
 	tt.bulkEditPop = pop
 	pop.Show()
 	tt.Repaint()

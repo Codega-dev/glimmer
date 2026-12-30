@@ -382,7 +382,10 @@ func (b *FilterBar) openPanel(col int, anchor core.Widget) {
 	pop := NewPopover(b.ID()+"-pop", anchor, panel)
 	pop.Fixed = true
 	pop.MinWidth = filterPanelMinWidth()
-	pop.SetOnDismiss(func() { b.pop = nil })
+	pop.SetOnDismiss(func() {
+		b.pop = nil
+		core.FireUnmount(pop)
+	})
 	b.pop = pop
 	pop.Show()
 }

@@ -445,3 +445,17 @@ func TestSymbolPickerHostPicture(t *testing.T) {
 		t.Errorf("the host was asked %v, want once for the logo", asked)
 	}
 }
+
+// Each open builds a picker: the one that closed keeps nothing of the editor.
+func TestSymbolPickerIsUnmountedOnClose(t *testing.T) {
+	d, root, tb, e := symbolEditor(t, "one", 1)
+	before := theme.LiveThemeChangeHooks()
+	openSymbols(t, d, root, tb, 1200, 800)
+	if theme.LiveThemeChangeHooks() == before {
+		t.Fatal("the picker holds no theme hook: the test proves nothing")
+	}
+	e.CloseSymbolPicker()
+	if got := theme.LiveThemeChangeHooks() - before; got != 0 {
+		t.Errorf("%d theme hooks left after closing the picker", got)
+	}
+}
