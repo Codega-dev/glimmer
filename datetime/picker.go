@@ -100,7 +100,7 @@ func (s *pickerShell[V]) configure(mode Mode, body, face core.Widget, h pickerHo
 		s.changed.Publish(s.value)
 		s.dlg.Close()
 	}
-	s.dlg.AddChild(s.shell)
+	s.dlg.SetContent(s.shell)
 }
 
 // configureAuto makes the shell a Mobile / Desktop pair that mk builds, picked
@@ -236,8 +236,7 @@ func (s *pickerShell[V]) openOnClick(ev *core.MouseEvent) {
 		if s.hooks.isZero == nil || !s.hooks.isZero(s.value) {
 			s.toBody(s.value)
 		}
-		// 0/0 lets Dialog defer screen-size capture to the first Draw frame.
-		s.dlg.Show(0, 0)
+		s.dlg.OpenIn(s)
 	} else {
 		s.openPopup()
 	}
