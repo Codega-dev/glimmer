@@ -64,6 +64,8 @@ the app runs. Pick by what is known when `Build` runs:
   space and leaves no gap.
 - **Rows:** `SetSource(src, tmpl)` stamps one template instance per row and
   keeps them in step with the source. Pass `(nil, nil)` to drop the binding.
+  Rows are placed once for all the changes of a frame, before it is drawn. Code
+  that needs a row's `Bounds()` right after a change calls `c.Layout(c.Bounds())`.
 - **One widget chosen at runtime:** declare the Container in `Build` and call
   `SetContent(w)`. It removes every child (each unmounted, as `RemoveChild`
   does) and adds `w` as the only child through `AddChild`, so layout is

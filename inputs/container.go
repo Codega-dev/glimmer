@@ -309,6 +309,7 @@ func (c *Container) ScrollOffset() (x, y int) { return c.scroll.OffsetX, c.scrol
 // ScrollTo sets the scroll offset in pixels, clamps it to the scrollable range,
 // and re-arranges. Components for an OverflowVisible axis have no effect.
 func (c *Container) ScrollTo(x, y int) {
+	c.placeRows()
 	c.scroll.OffsetX, c.scroll.OffsetY = x, y
 	c.scroll.Clamp()
 	c.scroll.noteScrolled()
@@ -325,6 +326,7 @@ func (c *Container) ScrollBy(dx, dy int) (restX, restY int) {
 	if !c.scrollsAny() {
 		return dx, dy
 	}
+	c.placeRows()
 	beforeX, beforeY := c.scroll.OffsetX, c.scroll.OffsetY
 	restX, restY = c.scroll.ScrollBy(dx, dy)
 	if c.scroll.OffsetX != beforeX || c.scroll.OffsetY != beforeY {
@@ -805,6 +807,9 @@ func (c *Container) Layout(r render.Rect) {
 	// re-rasterised every container on every layout pass — once per frame under a
 	// host like ebiten, whose Game.Layout runs per tick.
 	c.SetBounds(r)
+	if c.rows != nil {
+		c.rows.unplaced = false
+	}
 	st := c.resolveStyle()
 	inner := render.Rect{
 		X: r.X + st.Padding.Left,
@@ -962,6 +967,7 @@ func (c *Container) layoutScrolled(inner render.Rect) {
 // (the Variant-derived appearance overlaid by the style fields and any
 // per-instance style); a style which paints nothing costs no layer.
 func (c *Container) Draw(s canvas.Surface) {
+	c.placeRows()
 	st := c.resolveStyle()
 	w, h := c.Bounds().W, c.Bounds().H
 	// Soft role: the corner radius is derived from the container's size rather

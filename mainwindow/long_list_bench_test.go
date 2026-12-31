@@ -2,10 +2,12 @@ package mainwindow
 
 import (
 	"fmt"
+	"slices"
 	"testing"
 
 	"github.com/ricochet2200/glimmer/canvas"
 	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/data"
 	"github.com/ricochet2200/glimmer/dispatch"
 	"github.com/ricochet2200/glimmer/inputs"
 	"github.com/ricochet2200/glimmer/layout"
@@ -178,5 +180,53 @@ func BenchmarkLongListUnchanged(b *testing.B) {
 	b.ResetTimer()
 	for range b.N {
 		l.frame()
+	}
+}
+
+// cardSource serves the rows of a bound list, all at once.
+type cardSource struct {
+	rows    []data.Row
+	changes core.Publisher[data.Change[data.Row]]
+}
+
+func (s *cardSource) Changes() *core.Publisher[data.Change[data.Row]] { return &s.changes }
+
+func (s *cardSource) Page(_ data.Key, offset, limit int, done func(data.Page[data.Row], error)) {
+	end := min(len(s.rows), offset+limit)
+	done(data.Page[data.Row]{Items: s.rows[offset:end], Total: len(s.rows)}, nil)
+}
+
+// BenchmarkLongListUpdateRows is a frame before which a data source changed every row
+// of the list, one change for each, as an answer from a server does.
+func BenchmarkLongListUpdateRows(b *testing.B) {
+	for _, n := range []int{20, 300} {
+		b.Run(fmt.Sprint(n), func(b *testing.B) {
+			l := newLongList(b, n)
+			cards := slices.Clone(l.scroll.Children())
+			for _, c := range cards {
+				l.scroll.DetachChild(c)
+			}
+			src := &cardSource{}
+			for i := range n {
+				src.rows = append(src.rows, data.Row{Key: data.Key(fmt.Sprint(i)), Label: "Parcel"})
+			}
+			next := 0
+			l.scroll.SetSource(src, func() (core.Widget, func(data.Row)) {
+				card := cards[next]
+				title := core.FindByID(card, fmt.Sprintf("card%d-title", next)).(*inputs.Label)
+				next++
+				return card, func(r data.Row) { title.SetText(r.Label) }
+			})
+			l.frame()
+			b.ReportAllocs()
+			b.ResetTimer()
+			for i := range b.N {
+				for k := range src.rows {
+					src.rows[k].Label = fmt.Sprintf("Parcel %d, seen %d times", k, i)
+					src.changes.Publish(data.Change[data.Row]{Kind: data.ChangeUpdate, Key: src.rows[k].Key, Item: &src.rows[k]})
+				}
+				l.frame()
+			}
+		})
 	}
 }
