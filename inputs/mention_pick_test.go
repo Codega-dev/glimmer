@@ -105,6 +105,17 @@ func (r *pickRig) tap(i int) {
 	r.frame()
 }
 
+// pickWays are the ways to pick the highlighted (first) row.
+var pickWays = []struct {
+	name string
+	pick func(r *pickRig)
+}{
+	{"enter", func(r *pickRig) { r.press(core.KeyEnter) }},
+	{"tab", func(r *pickRig) { r.press(core.KeyTab) }},
+	{"click", func(r *pickRig) { r.click(0) }},
+	{"touch", func(r *pickRig) { r.tap(0) }},
+}
+
 // pickFields are the fields that offer names after an "@".
 var pickFields = []struct {
 	name  string
@@ -266,5 +277,41 @@ func TestDiscussionDropsLateMentions(t *testing.T) {
 	r.press(core.KeyEnter)
 	if d.text.Text() != "@emm \n" {
 		t.Errorf("text = %q, want Enter to break the line", d.text.Text())
+	}
+}
+
+// A plain menu gives the focus back to what had it, whichever way a row is
+// picked, and leaves it alone when the pick moved it.
+func TestPickedMenuRowGivesFocusBack(t *testing.T) {
+	for _, way := range pickWays {
+		if way.name == "tab" {
+			continue // moves on from a plain menu
+		}
+		for _, moves := range []bool{false, true} {
+			box := NewContainer("box")
+			had, other := NewTextInput("had"), NewTextInput("other")
+			box.AddChild(had)
+			box.AddChild(other)
+			r := newPickRig(t, box, 400, 400)
+			dispatch.SetFocus(had)
+			want := core.Widget(had)
+			if moves {
+				want = other
+			}
+			m := NewMenu("m", []menus.MenuItem{{Label: "Rename", OnClick: func() {
+				if moves {
+					dispatch.SetFocus(other)
+				}
+			}}})
+			m.ShowAnchored(had)
+			r.frame()
+			if way.name == "enter" {
+				r.press(core.KeyArrowDown)
+			}
+			way.pick(r)
+			if m.IsOpen() || dispatch.Focused() != want {
+				t.Errorf("%s, the pick moves the focus %v: open %v, focus on %v, want %s", way.name, moves, m.IsOpen(), dispatch.Focused(), want.ID())
+			}
+		}
 	}
 }

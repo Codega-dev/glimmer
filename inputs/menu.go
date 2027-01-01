@@ -604,13 +604,19 @@ func (m *Menu) handleDismiss() {
 	m.prevFocus = nil
 }
 
-// ownsFocus reports whether f is one of the menu chain's content lists —
-// the root's and any open submenu's — so a dismiss only steals focus back
-// when it never left the menu.
+// ownsFocus reports whether f is in one of the menu chain's content lists —
+// the root's and any open submenu's: the list itself, or the label of a row, which
+// a press focuses. So a dismiss only steals focus back when it never left the
+// menu.
 func (m *Menu) ownsFocus(f core.Widget) bool {
 	for mm := m; mm != nil; mm = mm.sub {
-		if mm.content != nil && f == core.Widget(mm.content.list) {
-			return true
+		if mm.content == nil {
+			continue
+		}
+		for w := f; w != nil; w = w.Parent() {
+			if w == core.Widget(mm.content.list) {
+				return true
+			}
 		}
 	}
 	return false
