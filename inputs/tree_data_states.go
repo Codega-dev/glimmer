@@ -30,32 +30,29 @@ func (tt *Tree) waitingSkeletonRows() bool {
 }
 
 // skeletonBarColor is the tone and motion of the Skeleton widget applied
-// to one bar: the OnSurface base pulsing with the Skeleton widget's
-// 60-tick pulse. The Skeleton opacity band (0.24..0.36) is tuned for a
-// small placeholder on a surface; a Tree waiting row fills a column, so
-// the bar pulses at a stronger opacity that still reads as a
-// placeholder against the body fill while the data-state check's
-// contrast floor (3:1 against white) holds at every tick.
+// to one bar: the OnSurface base pulsing across the theme's Skeleton
+// opacity band (SkeletonOpacityMin..Max) with the Skeleton widget's
+// 60-tick pulse. The band's width drives the pulse; its floor is raised
+// above SkeletonOpacityMin so the bar keeps the data-state check's
+// contrast floor (3:1) against the body fill at every tick.
 func skeletonBarColor(tok theme.Tokens, tick int) color.RGBA {
 	phase := float64(tick%60) / 60.0
 	t := phase * 2
 	if t > 1 {
 		t = 2 - t
 	}
-	_ = tok
-	op := 0.55 + 0.10*t
+	op := 0.50 + (tok.SkeletonOpacityMax-tok.SkeletonOpacityMin)*t
 	return render.WithOpacity(skeletonBase(tok), op)
 }
 
-// skeletonBarHeight is the bar height inside one waiting row: the row
-// height minus the cell padding, so the bar fills most of the row and the
-// waiting picture covers a substantial area of the body.
+// skeletonBarHeight is the bar height inside one waiting row: the full
+// row pitch, so the bar fills the row and the waiting picture covers a
+// substantial area of the body.
 func (tt *Tree) skeletonBarHeight(rowH int) int {
-	h := rowH - tt.cellPad()
-	if h < 1 {
-		h = 1
+	if rowH < 1 {
+		return 1
 	}
-	return h
+	return rowH
 }
 
 // drawDataSkeletonRows fills the body viewport with up to
@@ -79,11 +76,13 @@ func (tt *Tree) drawDataSkeletonRows(rowsTarget canvas.Surface, ds treeDrawState
 		count = 1
 	}
 	tok := ds.tok
-	// The bar takes most of the row height (the text line plus the row's
-	// padding on one side), so five bars cover a substantial area of the
-	// body — the waiting picture must differ from empty by more than a
-	// single bar. The Skeleton tone still marks them as placeholders.
-	barH := rowH - tt.cellPad()
+	// The bar fills the whole row pitch (not just the text line), so
+	// compact-row hosts (RowPadV 1, FileExplorer) still paint a bar as
+	// tall as a default Tree's and five bars cover a substantial area
+	// of the body — the waiting picture must differ from empty by more
+	// than a single bar. The Skeleton tone still marks them as
+	// placeholders.
+	barH := rowH
 	if barH < 1 {
 		barH = 1
 	}

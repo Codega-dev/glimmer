@@ -2,6 +2,8 @@ package inputs
 
 import (
 	"errors"
+	"image"
+	"image/color"
 	"testing"
 
 	"github.com/ricochet2200/glimmer/canvas"
@@ -27,7 +29,7 @@ func (s *dataStateSource) Columns() []TreeColumn {
 	return []TreeColumn{{Title: "Name", Field: "name"}, {Title: "Detail", Field: "detail"}}
 }
 func (s *dataStateSource) Changes() *core.Publisher[data.Change[Row]] { return &s.changes }
-func (s *dataStateSource) Page(_ RowKey, offset, limit int, done func(Page, error)) {
+func (s *dataStateSource) Page(parent RowKey, offset, limit int, done func(Page, error)) {
 	s.calls++
 	if s.hang && len(s.pending) == 0 {
 		s.pending = append(s.pending, done)
@@ -38,6 +40,16 @@ func (s *dataStateSource) Page(_ RowKey, offset, limit int, done func(Page, erro
 		return
 	}
 	items := s.rows
+	total := len(s.rows)
+	if parent != "" {
+		// Children of a HasKids row: one child under "b".
+		if parent == "b" {
+			items = []Row{{Key: "b1", Label: "Beta child", Texts: []string{"Beta child", "kid"}}}
+		} else {
+			items = nil
+		}
+		total = len(items)
+	}
 	if offset < len(items) {
 		items = items[offset:]
 	} else {
@@ -46,7 +58,7 @@ func (s *dataStateSource) Page(_ RowKey, offset, limit int, done func(Page, erro
 	if limit > 0 && len(items) > limit {
 		items = items[:limit]
 	}
-	done(Page{Items: items, Total: len(s.rows)}, nil)
+	done(Page{Items: items, Total: total}, nil)
 }
 
 // release answers the hung first page with rows.
@@ -58,10 +70,32 @@ func (s *dataStateSource) release() {
 	s.pending = nil
 }
 
+// compositePremultipliedOver reproduces Go draw.Over of a straight-alpha
+// colour onto an opaque pixel: premultiply the source first (canvas
+// FillRect does this), then add dst*(255-A)/255 with rounding.
+func compositePremultipliedOver(src, dst color.RGBA) color.RGBA {
+	pm := func(v uint8) uint8 { return uint8((uint32(v)*uint32(src.A) + 127) / 255) }
+	over := func(p, d uint8) uint8 {
+		return uint8((uint32(p)*255 + uint32(d)*uint32(255-src.A) + 127) / 255)
+	}
+	return color.RGBA{R: over(pm(src.R), dst.R), G: over(pm(src.G), dst.G), B: over(pm(src.B), dst.B), A: 255}
+}
+
 // TestTree_WaitingFillsVisibleRows checks the waiting picture: the body
 // holds 1 to 5 skeleton rows, one bar per visible column, in the Skeleton
 // tone, and the bars are replaced by rows when the answer arrives.
 func TestTree_WaitingFillsVisibleRows(t *testing.T) {
+	prev := theme.Active()
+	theme.SetTheme(&theme.Theme{Tokens: theme.Tokens{
+		Primary:            color.RGBA{R: 0x10, G: 0xa0, B: 0x30, A: 0xff},
+		Surface:            color.RGBA{R: 0xee, G: 0xe8, B: 0xf0, A: 0xff},
+		SurfaceHigh:        color.RGBA{R: 0xf6, G: 0xf0, B: 0xf8, A: 0xff},
+		OnSurface:          color.RGBA{R: 0x1d, G: 0x1b, B: 0x20, A: 0xff},
+		SpacingBase:        4,
+		SkeletonOpacityMin: 0.24,
+		SkeletonOpacityMax: 0.36,
+	}})
+	defer theme.SetTheme(prev)
 	src := &dataStateSource{hang: true, rows: []Row{{Key: "a", Label: "Alpha", Texts: []string{"Alpha", "one"}}}}
 	tt := NewTree("ds-wait")
 	tt.SetSource(src)
@@ -90,8 +124,24 @@ func TestTree_WaitingFillsVisibleRows(t *testing.T) {
 	img := surf.Image()
 	x := tt.columnLeftW(tt.columnWidths(), 0) + tt.cellPad() + 1
 	y := body.Y + (rowH-tt.skeletonBarHeight(rowH))/2 + 1
-	if got, wantCol := img.RGBAAt(x, y), skeletonBarColor(theme.Active().Tokens, tt.dataTick); got != wantCol {
-		t.Fatalf("skeleton bar = %v, want Skeleton tone %v", got, wantCol)
+	// The bar is composited onto the opaque body fill, so the surface
+	// pixel is the straight-alpha Skeleton tone premultiplied over the
+	// fill, not the tone itself. Reproduce the composite: premultiply
+	// the expected tone over the empty body's pixel, with the same
+	// tick offset (+12) the draw path uses.
+	emptyImg := func() *image.RGBA {
+		// Paint the same Tree with no source bound: its body fill only.
+		plain := NewTree("ds-wait-plain")
+		plain.Layout(render.Rect{W: 400, H: 300})
+		s2 := canvas.NewCPUSurface(400, 300)
+		plain.Layout(render.Rect{W: 400, H: 300})
+		plain.Draw(s2)
+		return s2.Image()
+	}()
+	barCol := skeletonBarColor(theme.Active().Tokens, tt.dataTick+12)
+	wantCol := compositePremultipliedOver(barCol, emptyImg.RGBAAt(x, y))
+	if got := img.RGBAAt(x, y); got != wantCol {
+		t.Fatalf("skeleton bar = %v, want composited Skeleton tone %v (tone %v)", got, wantCol, barCol)
 	}
 	// When the rows arrive, the bars are gone and the rows show.
 	src.release()
@@ -125,10 +175,10 @@ func TestTree_FailedPageShowsErrorAndRetries(t *testing.T) {
 	if got := btn.Tooltip; got != "boom" {
 		t.Fatalf("retry hover text = %q, want the error %q", got, "boom")
 	}
-	// The button asks the source again.
+	// The button asks the source again: click it, not the function.
 	before := src.calls
 	src.fail = false
-	tt.RetryFailedPages()
+	btn.TriggerClick()
 	if src.calls <= before {
 		t.Fatalf("Try again did not ask the source again: calls %d -> %d", before, src.calls)
 	}
@@ -193,7 +243,7 @@ func TestTree_FailedLaterPageKeepsRows(t *testing.T) {
 func TestTree_ReloadKeepsRowsUntilAnswer(t *testing.T) {
 	src := &dataStateSource{rows: []Row{
 		{Key: "a", Label: "Alpha", Texts: []string{"Alpha", "one"}},
-		{Key: "b", Label: "Beta", Texts: []string{"Beta", "two"}},
+		{Key: "b", Label: "Beta", Texts: []string{"Beta", "two"}, HasKids: true},
 		{Key: "c", Label: "Gamma", Texts: []string{"Gamma", "three"}},
 	}}
 	tt := NewTree("ds-reload")
@@ -204,14 +254,21 @@ func TestTree_ReloadKeepsRowsUntilAnswer(t *testing.T) {
 		t.Fatalf("rows: %d, want 3", len(vis))
 	}
 	tt.Select(vis[1])
+	if !tt.ExpandKey("b") {
+		t.Fatal("ExpandKey(b) failed before reload")
+	}
+	vis = tt.VisibleNodes()
+	if len(vis) != 4 || vis[2].Label != "Beta child" {
+		t.Fatalf("expanded rows: %d, want 4 with the child", len(vis))
+	}
 	tt.SetScrollOffset(0, 10)
 	_, beforeY := tt.ScrollOffset()
 	// Hang the reload's first page: the rows stay.
 	src.hang = true
 	src.changes.Publish(data.Change[Row]{Kind: data.ChangeReload, Parent: ""})
 	tt.Layout(render.Rect{W: 400, H: 300})
-	if got := len(tt.VisibleNodes()); got != 3 {
-		t.Fatalf("during a hung reload: %d rows, want the held rows kept", got)
+	if got := len(tt.VisibleNodes()); got != 4 {
+		t.Fatalf("during a hung reload: %d rows, want the held rows kept (incl. expanded child)", got)
 	}
 	if tt.SelectedRowKey() != "b" {
 		t.Fatalf("during reload: selected key = %q, want b", tt.SelectedRowKey())
@@ -220,11 +277,14 @@ func TestTree_ReloadKeepsRowsUntilAnswer(t *testing.T) {
 	src.hang = false
 	src.release()
 	tt.Layout(render.Rect{W: 400, H: 300})
-	if got := len(tt.VisibleNodes()); got != 3 {
-		t.Fatalf("after reload: %d rows, want 3", got)
+	if got := len(tt.VisibleNodes()); got != 4 {
+		t.Fatalf("after reload: %d rows, want 4 (expanded row survives)", got)
 	}
 	if tt.SelectedRowKey() != "b" {
 		t.Fatalf("after reload: selected key = %q, want b", tt.SelectedRowKey())
+	}
+	if tt.VisibleNodes()[2].Label != "Beta child" {
+		t.Fatalf("after reload child = %q, want Beta child", tt.VisibleNodes()[2].Label)
 	}
 	if _, y := tt.ScrollOffset(); y != beforeY {
 		t.Fatalf("scroll position after reload: y=%d, want %d", y, beforeY)

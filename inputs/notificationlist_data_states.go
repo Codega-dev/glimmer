@@ -108,7 +108,11 @@ func (n *NotificationList) stackErrorNotice() *Notice {
 		n.stackDataErr.StyleRole = "Notice"
 		n.styleNotice(n.stackDataErr)
 		n.stackDataErr.SubscribeActionTapped(func() { n.RetryFailedPages() })
-		n.stackDataErr.SubscribeClosed(func() { n.Repaint() })
+		n.stackDataErr.SubscribeClosed(func() {
+			n.dataStateDismissed = true
+			n.syncStackDataState()
+			n.Repaint()
+		})
 		n.stackDataErr.SetParent(n.stackHost)
 	}
 	if errText := n.dataStateError(); errText != "" {
@@ -130,6 +134,11 @@ func (n *NotificationList) toastsErrorNotice() *Notice {
 		n.toastsDataErr.StyleRole = "Notice"
 		n.styleNotice(n.toastsDataErr)
 		n.toastsDataErr.SubscribeActionTapped(func() { n.RetryFailedPages() })
+		n.toastsDataErr.SubscribeClosed(func() {
+			n.dataStateDismissed = true
+			n.syncToastsDataState()
+			n.Repaint()
+		})
 		n.toastsDataErr.SetParent(n.stackHost)
 	}
 	if errText := n.dataStateError(); errText != "" {
@@ -155,7 +164,7 @@ func (n *NotificationList) syncStackDataState() {
 	switch {
 	case n.dataStateWaiting():
 		n.stackHost.AddChild(n.stackSkeletonCard())
-	case n.dataStateFailed():
+	case n.dataStateFailed() && !n.dataStateDismissed:
 		n.stackHost.AddChild(n.stackErrorNotice())
 	}
 }
@@ -167,7 +176,7 @@ func (n *NotificationList) syncToastsDataState() {
 	if n.ListLayout != NotificationListLayoutToasts {
 		return
 	}
-	if n.dataStateFailed() {
+	if n.dataStateFailed() && !n.dataStateDismissed {
 		if n.toastsDataErr == nil {
 			n.toastsDataErr = n.toastsErrorNotice()
 		}

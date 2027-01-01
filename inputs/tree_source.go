@@ -111,6 +111,10 @@ func (tt *Tree) SetSource(s DataSource) {
 	tt.resetTotalsSource()
 	tt.srcRootFiltered = -1
 	tt.resetPageOffset()
+	// A new source starts from no data: reset the fetch state so a
+	// waiting first answer reports waiting (not the previous source's
+	// ready), and a failed first answer reports failed.
+	tt.fetch = data.FetchState{}
 	if s == nil {
 		tt.refresh()
 		return
@@ -948,16 +952,18 @@ func (tt *Tree) applyReload(parent RowKey) {
 }
 
 // reconcileReload replaces the rows held for a reloaded level with the new
-// answer, keeping pointer identity only for rows that are still Selected
-// (a selection that survives the reload still points at its node). For the
-// root it also drops every cache below, except the retained selected nodes,
-// and returns the pagination window to the start.
+// answer, keeping pointer identity for rows that are still Selected or
+// Expanded (a selection or an expanded row that survives the reload still
+// points at its node, so applyRowTo keeps its expansion and the children
+// re-flatten from its kept entry). For the root it also drops every cache
+// below, except the retained nodes, and returns the pagination window to
+// the start.
 func (tt *Tree) reconcileReload(kids *windowedKids) {
 	kids.reloading = false
 	if kids.key == "" {
 		retainedNode := map[*TreeNode]srcNodeRef{}
 		for n, ref := range tt.srcNodeKey {
-			if tt.selected[n] {
+			if tt.selected[n] || n.Expanded {
 				retainedNode[n] = ref
 			}
 		}
@@ -998,7 +1004,7 @@ func (tt *Tree) reconcileReload(kids *windowedKids) {
 	}
 	retained := map[RowKey]*TreeNode{}
 	for key, n := range kids.byKey {
-		if tt.selected[n] {
+		if tt.selected[n] || n.Expanded {
 			retained[key] = n
 		} else {
 			delete(tt.srcNodeKey, n)

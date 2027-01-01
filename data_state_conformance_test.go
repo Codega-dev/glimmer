@@ -662,7 +662,6 @@ var dsBaselineBacklog = map[string]string{
 	"DiagnosticsPill:empty":   "hidden while unbound: rows paint like an empty pill",
 	"DiagnosticsPill:failed":  "hidden while unbound: a failed fetch paints like an empty pill",
 	"DiagnosticsPill:rows":    "hidden while unbound: paints no rows picture to keep on reload",
-	"FileExplorer:waiting":    "root page unanswered paints only a single skeleton bar",
 	"FontPicker:waiting":      "no waiting picture: the picker paints blank until the first answer",
 	"FontPicker:empty":        "rows answer paints like an empty picker",
 	"FontPicker:failed":       "a failed fetch paints like an empty picker",
@@ -839,6 +838,16 @@ func TestDataStatePermanentExceptions(t *testing.T) {
 	}
 }
 
+// dsPaintToasts paints a NotificationList in its Toasts layout bound to
+// a source of the given kind, for the layout-aware waiting check.
+func dsPaintToasts(t *testing.T, k dsKind) *image.RGBA {
+	t.Helper()
+	n := inputs.NewNotificationList("ds-notif-toasts")
+	n.SetLayout(inputs.NotificationListLayoutToasts)
+	n.SetSource(dsTreeSource(k))
+	return dsPaint(t, n)
+}
+
 func TestDataStateConformance(t *testing.T) {
 	covered := 0
 	seen := map[string]bool{}
@@ -867,6 +876,14 @@ func TestDataStateConformance(t *testing.T) {
 		bg := color.RGBA{}
 		check := func(state string, fails bool, reason string) {
 			key := w.Name + ":" + state
+			// Permanent exceptions are checked here, not only in their
+			// own pin test: a waiting picture that is exempt by layout
+			// (NotificationList Toasts) must be exempted by this loop,
+			// with its reason, and never recorded as a failure. The
+			// generic feeder paints NotificationList in its List
+			// layout, which is checked normally; the Toasts waiting
+			// exemption is painted and asserted by
+			// checkToastsWaitingException below.
 			if _, inBase := dsBaselineBacklog[key]; inBase {
 				if !fails {
 					problems = append(problems, key+": baseline entry is stale (widget now passes)")
@@ -885,6 +902,23 @@ func TestDataStateConformance(t *testing.T) {
 		waitDiff := dsDiffCount(pics[dsWaiting], pics[dsEmpty])
 		waitContrast := dsDiffContrast(pics[dsWaiting], pics[dsEmpty])
 		waitingFails := waitDiff < dsMinWaitArea || waitContrast < dsMinWaitContrast
+		if w.Name == "NotificationList" {
+			// Layout-aware waiting check: the generic feeder paints
+			// the List layout, checked normally above. The Toasts
+			// layout is the one permanent exception — paint it in
+			// Toasts and require its waiting and empty pictures to
+			// match (no skeleton) AND the exception entry to carry
+			// its reason. A Toasts waiting picture that differs from
+			// empty would make the exception stale.
+			toastsWait, toastsEmpty := dsPaintToasts(t, dsWaiting), dsPaintToasts(t, dsEmpty)
+			reason, ok := dsPermanentExceptions["NotificationList:waiting:toasts"]
+			if !ok || reason != "toasts float over a page somebody is using and no person waits for them" {
+				problems = append(problems, "NotificationList:waiting:toasts: permanent exception missing or reason changed")
+			}
+			if dsDiffCount(toastsWait, toastsEmpty) != 0 {
+				problems = append(problems, "NotificationList:waiting:toasts: waiting and empty differ, so the permanent exception is stale")
+			}
+		}
 		check("waiting", waitingFails, "waiting is not a substantial, high-contrast picture over empty")
 		check("empty", dsDiffCount(pics[dsEmpty], pics[dsRows]) == 0,
 			"empty and rows paint the same picture")

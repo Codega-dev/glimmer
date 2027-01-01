@@ -84,9 +84,8 @@ func TestNotificationList_FailedShowsRetryInEveryLayout(t *testing.T) {
 			t.Fatal("List: error line text missing")
 		}
 		before := src.calls
-		n.tree.dataErrBtn.SubscribeClicked(func() {}) // keep subscription; call below
 		src.fail = false
-		n.RetryFailedPages()
+		n.tree.dataErrBtn.TriggerClick()
 		if src.calls <= before {
 			t.Fatal("List: Try again did not ask the source again")
 		}
@@ -119,6 +118,15 @@ func TestNotificationList_FailedShowsRetryInEveryLayout(t *testing.T) {
 		if notice.ActionLabel != "Try again" {
 			t.Fatalf("Stack: error Notice action = %q, want Try again", notice.ActionLabel)
 		}
+		// Closing it removes it even though the failure is still live.
+		notice.Layout(render.Rect{W: 400, H: 80})
+		if notice.closeBtn == nil {
+			t.Fatal("Stack: error Notice has no close button")
+		}
+		notice.closeBtn.TriggerClick()
+		if len(n.stackHost.Children()) != 0 {
+			t.Fatal("Stack: error Notice still shown after it was closed")
+		}
 		before := src.calls
 		src.fail = false
 		n.RetryFailedPages()
@@ -150,6 +158,17 @@ func TestNotificationList_FailedShowsRetryInEveryLayout(t *testing.T) {
 		}
 		if n.toasts.errToast.ActionLabel != "Try again" {
 			t.Fatalf("Toasts: error toast action = %q, want Try again", n.toasts.errToast.ActionLabel)
+		}
+		// Closing the error toast removes it even though the failure is
+		// still live: it stays only until closed or a retry succeeds.
+		errToast := n.toasts.errToast
+		errToast.Layout(render.Rect{W: 400, H: 80})
+		if errToast.closeBtn == nil {
+			t.Fatal("Toasts: error toast has no close button")
+		}
+		errToast.closeBtn.TriggerClick()
+		if n.toasts.errToast != nil {
+			t.Fatal("Toasts: error toast still shown after it was closed")
 		}
 		before := src.calls
 		src.fail = false

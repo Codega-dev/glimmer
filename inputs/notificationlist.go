@@ -208,6 +208,10 @@ type NotificationList struct {
 	stackDataErr  *Notice
 	stackDataSk   *Skeleton
 	toastsDataErr *Notice
+	// dataStateDismissed records that the user closed the Stack or
+	// Toasts error notice; the sync functions then leave it unmounted
+	// until the next SetSource (which clears it).
+	dataStateDismissed bool
 	// dataStatePending marks the Stack/Toasts first concat fetch as
 	// outstanding: set on SetSource, cleared by the first answer (rows or
 	// error) from FetchAll. dataStateFailedErr holds the first answer's
@@ -393,6 +397,7 @@ func (n *NotificationList) SetSource(s DataSource) {
 	n.pendingLoad = true
 	n.loaded = false
 	n.dataStatePending = true
+	n.dataStateDismissed = false
 	n.dataStateFailedErr = ""
 	n.rebuildConcat()
 	n.syncEmpty()
