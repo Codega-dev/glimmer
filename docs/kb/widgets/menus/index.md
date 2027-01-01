@@ -58,7 +58,8 @@ before showing.
 `Hide` closes it; click-outside dismisses automatically. A press on the button
 that opened it with `ShowAnchored` closes it too, and the click of that press does
 not open it again: the host calls `ShowAnchored` on every click and need not ask
-whether the menu is open. That holds while the click is being handled; a host that
+whether the menu is open. A row with a submenu is no such button: a click on it
+leaves its submenu open, whichever was open before. That holds while the click is being handled; a host that
 opens its menu later, after an answer from elsewhere, has to decide by itself. There is no separate
 "context menu" type — a context menu is just a `Menu` opened at the cursor with
 `Show`.

@@ -168,3 +168,32 @@ func TestAPressThatClosesAMenuOpensAnother(t *testing.T) {
 		}
 	}
 }
+
+// A submenu hangs from its row, not from a button: the press on a row closes the
+// submenu that is open, and its click opens the one of that row, the same as before
+// or another.
+func TestAPressOnARowOpensItsSubmenu(t *testing.T) {
+	for name, row := range map[string]int{"the row whose submenu is open": 0, "another row": 1} {
+		t.Run(name, func(t *testing.T) {
+			applyDefaultTheme(t)
+			b := NewButton("b", "More")
+			b.Menu = []menus.MenuItem{{Label: "Share", Items: twoItems()}, {Label: "Move", Items: twoItems()}}
+			box := NewContainer("box")
+			box.AddChild(b)
+			r := newPickRig(t, box, 600, 400)
+			r.mouseAt(core.MouseButtonLeft, b.Bounds().X+12, b.Bounds().Y+12)
+			click := func(row int) {
+				l := b.menu.content.list
+				r.mouseAt(core.MouseButtonLeft, l.Bounds().X+20, l.bodyTop()+l.rowYOf(row)+l.rowHOf(row)/2)
+			}
+			click(0)
+			if openPopups() != 2 {
+				t.Fatalf("%d open after the first row, want the menu and its submenu", openPopups())
+			}
+			click(row)
+			if openPopups() != 2 || b.menu.sub == nil || !b.menu.sub.IsOpen() || b.menu.subRow != row {
+				t.Fatalf("%d open after a click on row %d, want the menu and that row's submenu", openPopups(), row)
+			}
+		})
+	}
+}

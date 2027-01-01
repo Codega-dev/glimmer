@@ -509,7 +509,12 @@ func (m *Menu) Show(p render.Point) {
 func (m *Menu) popID() string { return m.ID() + "_pop" }
 
 func (m *Menu) openWith(anchor core.Widget, start core.Widget) {
-	if m.pop != nil || !m.Complete && closedByPress(m.popID(), anchor) {
+	if m.pop != nil {
+		return
+	}
+	// Not for a submenu: all rows of a menu share one anchor, and a click on a
+	// row opens its submenu whichever was open.
+	if !m.Complete && !m.isSub && closedByPress(m.popID(), anchor) {
 		return
 	}
 	if start == nil {
