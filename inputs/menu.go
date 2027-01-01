@@ -317,19 +317,10 @@ func (m *Menu) visibleIndexes() []int {
 	return out
 }
 
-// buildContent rebuilds the dropdown List from the current Items: a blank-label
-// item becomes a non-interactive separator row; every other item becomes a row
-// carrying its label, leading icon, and Disabled state, with OnNodeActivate
-// wired to run the item's OnClick. Rows are keyed by item index ("item#i");
-// separators take keys too so order is stable — activate resolves the live
-// node back to its index through the key.
+// buildContent builds the dropdown List the popup shows and fills it with the
+// current rows, with OnNodeActivate wired to run a picked item's OnClick.
 func (m *Menu) buildContent() {
-	// Refresh the effective rows from the live Items every time the popup
-	// (re)builds: SetItems replaces Items while open, and resolution must
-	// follow. The start widget stays the open-time anchor.
-	m.openRows = m.resolveRows(m.openStart)
 	m.content = newDropdownList(m.ID() + "_content")
-	m.content.SetRowHeight(m.rowHeight())
 	l := m.content.list
 	// A label wider than the capped paper (popupMenuMaxWidth()) reads as
 	// "Configure lo…" rather than a hard cut; a hover tooltip carries the full
@@ -352,6 +343,25 @@ func (m *Menu) buildContent() {
 			prevKey(ev)
 		}
 	}
+	m.fillContent()
+}
+
+// fillContent gives the dropdown List the rows of the current Items: a
+// blank-label item becomes a non-interactive separator row; every other item
+// becomes a row carrying its label, leading icon, and Disabled state. Rows are
+// keyed by item index ("item#i"); separators take keys too so order is stable —
+// activate resolves the live node back to its index through the key.
+//
+// **invariant:** an open popup is refilled in place, never given another List:
+// the List it was opened with is the one on screen, under the pointer and, in a
+// plain menu, in focus.
+func (m *Menu) fillContent() {
+	// Refresh the effective rows from the live Items every time the popup
+	// is (re)filled: SetItems replaces Items while open, and resolution must
+	// follow. The start widget stays the open-time anchor.
+	m.openRows = m.resolveRows(m.openStart)
+	m.content.SetRowHeight(m.rowHeight())
+	l := m.content.list
 	idx := m.visibleIndexes()
 	// When any visible non-separator item carries an icon, rows without one
 	// reserve an empty slot of the same width so every label shares one left

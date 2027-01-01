@@ -96,9 +96,13 @@ func (m *Menu) resetHighlight() {
 	m.highlight = 0
 }
 
-// rebuildOpen rebuilds an open popup's rows after a filter or item change
-// and reflows the paper around the new content height.
+// rebuildOpen gives an open popup its rows anew after a filter or item change
+// and reflows the paper around them. The rows start at the top, and a submenu,
+// which belongs to a row that may be gone, closes.
 func (m *Menu) rebuildOpen() {
-	m.buildContent()
+	m.closeSubmenu()
+	m.fillContent()
+	m.content.scrollY = 0
+	m.pop.MinWidth = m.measuredWidth()
 	m.pop.Layout(render.Rect{})
 }

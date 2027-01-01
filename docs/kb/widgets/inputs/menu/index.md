@@ -70,6 +70,12 @@ none are delivered; `SetSupplier` is ignored while a query function is set.
 `SetWordFunc` overrides the set of runes that may follow the trigger in the
 word (nil keeps letters, digits, `-` and `_`; whitespace never belongs).
 
+## Changing an open menu
+
+`SetItems`, and `SetFilter` in Complete mode, refill an open menu in place: the paper
+takes the size of the new rows, the list starts at the top and a submenu closes. What is
+on screen is what a click or `PickHighlighted` picks.
+
 ## Error line
 
 `SetErrorText(s)` / `ErrorText()` give the menu an error supporting line,

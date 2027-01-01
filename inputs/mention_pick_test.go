@@ -1,0 +1,211 @@
+package inputs
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/ricochet2200/glimmer/canvas"
+	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/dispatch"
+	"github.com/ricochet2200/glimmer/menus"
+	"github.com/ricochet2200/glimmer/popup"
+	"github.com/ricochet2200/glimmer/render"
+)
+
+// pickRig is a field with a completion popup in a window: what is typed,
+// clicked and touched goes through the dispatcher, and every frame is drawn
+// with its popups.
+type pickRig struct {
+	t    *testing.T
+	disp *dispatch.Dispatcher
+	in   *dispatch.ScriptInput
+	root core.Widget
+	w, h int
+}
+
+func newPickRig(t *testing.T, root core.Widget, w, h int) *pickRig {
+	t.Helper()
+	d, si := newDropdownTouchEnv(t)
+	r := &pickRig{t: t, disp: d, in: si, root: root, w: w, h: h}
+	d.AttachPopupLayer(popup.NewLayer())
+	r.frame()
+	return r
+}
+
+// frame handles the input scripted since the last frame, then lays out and draws.
+func (r *pickRig) frame() {
+	r.disp.DispatchFrame(r.root)
+	r.in.NextFrame()
+	r.root.Measure(render.Constraints{MaxW: r.w, MaxH: r.h})
+	r.root.Layout(render.Rect{W: r.w, H: r.h})
+	s := canvas.NewCPUSurface(r.w, r.h)
+	r.root.Draw(s)
+	r.disp.DrawOverlays(s)
+}
+
+func (r *pickRig) typeText(s string) {
+	for _, c := range s {
+		r.in.Type(string(c))
+		r.frame()
+	}
+}
+
+func (r *pickRig) press(k core.Key, mods ...core.Key) {
+	for _, m := range append(mods, k) {
+		r.in.SetKey(m, true)
+	}
+	r.frame()
+	for _, m := range append(mods, k) {
+		r.in.SetKey(m, false)
+	}
+	r.frame()
+}
+
+// shownList is the list the popup on screen draws.
+func (r *pickRig) shownList() *Tree {
+	r.t.Helper()
+	ws := popup.Widgets()
+	if len(ws) != 1 {
+		r.t.Fatalf("%d popups on screen, want 1", len(ws))
+	}
+	return ws[0].(*Popover).Content().(*dropdownList).list
+}
+
+// shown is the labels of the rows the popup on screen draws.
+func (r *pickRig) shown() string {
+	r.t.Helper()
+	var out []string
+	for _, n := range r.shownList().VisibleNodes() {
+		out = append(out, n.Label)
+	}
+	return strings.Join(out, ", ")
+}
+
+// rowPoint is the middle of the i-th row on screen.
+func (r *pickRig) rowPoint(i int) (x, y int) {
+	l := r.shownList()
+	return l.Bounds().X + l.Bounds().W/2, l.bodyTop() + l.rowYOf(i) + l.rowHOf(i)/2
+}
+
+func (r *pickRig) click(i int) {
+	x, y := r.rowPoint(i)
+	r.in.MoveTo(x, y)
+	r.frame()
+	r.in.SetButton(core.MouseButtonLeft, true)
+	r.frame()
+	r.in.SetButton(core.MouseButtonLeft, false)
+	r.frame()
+}
+
+func (r *pickRig) tap(i int) {
+	x, y := r.rowPoint(i)
+	r.in.Touch(1, x, y)
+	r.frame()
+	r.in.Lift(1)
+	r.frame()
+}
+
+// pickFields are the fields that offer names after an "@".
+var pickFields = []struct {
+	name  string
+	build func(t *testing.T, names ...string) (root core.Widget, in *TextInput)
+}{
+	{"discussion", func(t *testing.T, names ...string) (core.Widget, *TextInput) {
+		d, _ := newTestDiscussion(t)
+		d.SetMentionSupplier(func(q string, deliver func([]MentionCandidate)) {
+			var out []MentionCandidate
+			for _, n := range names {
+				if strings.Contains(strings.ToLower(n), strings.ToLower(q)) {
+					out = append(out, MentionCandidate{ID: n, Name: n})
+				}
+			}
+			deliver(out)
+		})
+		return d, d.text
+	}},
+	{"chat", func(t *testing.T, names ...string) (core.Widget, *TextInput) {
+		installChatTheme(t)
+		c := NewChat("chat")
+		at := c.AddCompleter('@')
+		var items []CompletionItem
+		for _, n := range names {
+			items = append(items, CompletionItem{Name: n})
+		}
+		at.SetItems(items)
+		return c, c.input
+	}},
+}
+
+// The popup on screen shows the rows that fit what is typed, and a click picks
+// the row under it.
+func TestCompletionPopupShowsWhatItPicks(t *testing.T) {
+	for _, field := range pickFields {
+		t.Run(field.name, func(t *testing.T) {
+			root, in := field.build(t, "Ada Bell", "Bo Diaz", "Emma Stone", "Emmett Ray")
+			r := newPickRig(t, root, 500, 600)
+			dispatch.SetFocus(in)
+			r.typeText("@")
+			all := r.shown()
+			h := r.shownList().Bounds().H
+			r.typeText("emm")
+			if got := r.shown(); strings.Contains(got, "Ada") || strings.Contains(got, "Bo") || !strings.Contains(got, "Emma") {
+				t.Fatalf("after @emm the popup shows %q", got)
+			}
+			if got := r.shownList().Bounds().H; got >= h {
+				t.Errorf("the popup of two rows is %d high, of four %d", got, h)
+			}
+			r.press(core.KeyArrowDown)
+			l := r.shownList()
+			if n := l.VisibleNodes()[1]; !l.IsSelected(n) {
+				t.Error("the second row is not the highlighted one on screen")
+			}
+			for range "emm" {
+				r.press(core.KeyBackspace)
+			}
+			if got := r.shown(); got != all {
+				t.Errorf("after deleting the letters the popup shows %q, want %q", got, all)
+			}
+			r.typeText("emm")
+			r.click(1)
+			if in.Text() != "@Emmett Ray " {
+				t.Errorf("clicking the second row gives %q", in.Text())
+			}
+		})
+	}
+}
+
+// A plain menu whose items change while it is open shows the new ones, keeps
+// the keyboard, and closes the submenu of a row that may be gone.
+func TestOpenMenuTakesNewItems(t *testing.T) {
+	installPopupLayer(t)
+	picked := ""
+	item := func(s string) menus.MenuItem {
+		return menus.MenuItem{Label: s, OnClick: func() { picked = s }}
+	}
+	m := NewMenu("m", []menus.MenuItem{item("Open"), {Label: "Move to", Items: []menus.MenuItem{item("Top")}}})
+	m.ShowAnchored(newAnchor(render.Rect{W: 100, H: 30}))
+	m.OpenSubmenu(1)
+	if len(popup.Widgets()) != 2 {
+		t.Fatalf("%d popups open, want the menu and its submenu", len(popup.Widgets()))
+	}
+	m.SetItems([]menus.MenuItem{item("Rename"), item("A much longer entry than any before it"), item("Delete")})
+	ws := popup.Widgets()
+	if len(ws) != 1 {
+		t.Fatalf("%d popups open after the items changed, want 1", len(ws))
+	}
+	l := ws[0].(*Popover).Content().(*dropdownList).list
+	if n := len(l.VisibleNodes()); n != 3 || l.VisibleNodes()[2].Label != "Delete" {
+		t.Fatalf("the open menu shows %d rows", n)
+	}
+	if got := ws[0].Bounds().W; got != m.measuredWidth() || got <= popupMenuMinWidth() {
+		t.Errorf("paper is %d wide, its rows need %d", got, m.measuredWidth())
+	}
+	if dispatch.Focused() != core.Widget(l) {
+		t.Errorf("focus is on %v, want the open list", dispatch.Focused())
+	}
+	l.Select(l.VisibleNodes()[2])
+	l.OnKeyDown(&core.KeyEvent{Key: core.KeyEnter})
+	if picked != "Delete" || m.IsOpen() {
+		t.Errorf("Enter picked %q, open %v", picked, m.IsOpen())
+	}
+}
