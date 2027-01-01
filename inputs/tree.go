@@ -406,6 +406,15 @@ type Tree struct {
 	// read through Source.
 	source DataSource
 	fetch  data.FetchState
+	// dataTick advances once per Update while the root page is still
+	// unanswered, so the waiting skeleton bars shimmer with the Skeleton
+	// widget's pulse. Frozen once the first answer lands.
+	dataTick int
+	// dataErrLabel / dataErrBtn are the owned failed-page row's text and
+	// "Try again" button (see tree_data_states.go), built on first use and
+	// parented to the Tree without AddChild, like the empty state.
+	dataErrLabel *Label
+	dataErrBtn   *Button
 
 	// PageLimit overrides the per-Children page size requested in Source
 	// mode. Zero falls back to defaultPageLimit.

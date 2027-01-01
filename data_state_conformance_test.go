@@ -633,52 +633,45 @@ func (s *dsFrame) QueryFrames(_ data.SeriesQuery, done func([]data.Frame, error)
 // Registered as dsBaselineBacklog in backlog_conformance_test.go so its
 // ceiling is enforced there.
 var dsBaselineBacklog = map[string]string{
-	"Tree:waiting":             "root page unanswered paints only a single skeleton bar",
-	"Tree:failed":              "a failed root page paints like an empty tree",
-	"Chart:failed":             "a failed query paints like an empty chart",
-	"ButtonGroup:waiting":      "no waiting picture: the rail paints blank until the first answer",
-	"ButtonGroup:failed":       "a failed fetch paints like an empty rail",
-	"Chat:waiting":             "no waiting picture: the transcript paints blank until the first answer",
-	"Chat:failed":              "a failed fetch paints like an empty transcript",
-	"ComboBox:waiting":         "no waiting picture: the trigger paints blank until the first answer",
-	"ComboBox:failed":          "a failed fetch paints like an empty option list",
-	"Container:waiting":        "no waiting picture: the container paints blank until the first page",
-	"Container:failed":         "a failed first page paints like an empty container",
-	"Kanban:failed":            "a failed fetch paints like an empty board",
-	"Scatter3D:failed":         "a failed query paints like an empty scatter",
-	"SelectableList:waiting":   "no waiting picture: the list paints blank until the first answer",
-	"SelectableList:failed":    "a failed fetch paints like an empty list",
-	"Stepper:waiting":          "no waiting picture: the rail paints blank until the first answer",
-	"Stepper:failed":           "a failed fetch paints like an empty rail",
-	"TabView:waiting":          "no waiting picture: the strip paints blank until the first answer",
-	"TabView:failed":           "a failed fetch paints like an empty strip",
-	"Timeline:waiting":         "no waiting picture: the feed paints blank until the first answer",
-	"Timeline:failed":          "a failed fetch paints like an empty feed",
-	"Chart:waiting":            "no waiting picture: the plot paints blank until the first query",
-	"NotificationList:waiting": "no waiting picture: the feed paints blank until the first page",
-	"NotificationList:failed":  "a failed first page paints like an empty feed",
-	"PropertyGrid:waiting":     "no waiting picture: the grid paints blank until the first page",
-	"PropertyGrid:failed":      "a failed first page paints like an empty grid",
-	"Scatter3D:waiting":        "no waiting picture: the scatter paints blank until the first query",
-	"Card:waiting":             "no waiting picture: the card paints blank until the first page",
-	"Card:failed":              "a failed first page paints like an empty card",
-	"Checkbox:waiting":         "no waiting picture: the checkbox list paints blank until the first answer",
-	"Checkbox:failed":          "a failed fetch paints like an empty checkbox list",
-	"DiagnosticsPill:waiting":  "hidden while unbound: no waiting picture",
-	"DiagnosticsPill:empty":    "hidden while unbound: rows paint like an empty pill",
-	"DiagnosticsPill:failed":   "hidden while unbound: a failed fetch paints like an empty pill",
-	"DiagnosticsPill:rows":     "hidden while unbound: paints no rows picture to keep on reload",
-	"FileExplorer:waiting":     "root page unanswered paints only a single skeleton bar",
-	"FileExplorer:failed":      "a failed root page paints like the waiting skeleton",
-	"FontPicker:waiting":       "no waiting picture: the picker paints blank until the first answer",
-	"FontPicker:empty":         "rows answer paints like an empty picker",
-	"FontPicker:failed":        "a failed fetch paints like an empty picker",
-	"MetaPanel:waiting":        "no waiting picture: the panel paints blank until the first page",
-	"MetaPanel:failed":         "a failed first page paints like an empty panel",
-	"RadioButton:waiting":      "no waiting picture: the radio list paints blank until the first answer",
-	"RadioButton:failed":       "a failed fetch paints like an empty radio list",
-	"SymbolPicker:waiting":     "no waiting picture: the picker paints blank until the first page",
-	"SymbolPicker:failed":      "a failed first page paints like an empty picker",
+	"Chart:failed":            "a failed query paints like an empty chart",
+	"ButtonGroup:waiting":     "no waiting picture: the rail paints blank until the first answer",
+	"ButtonGroup:failed":      "a failed fetch paints like an empty rail",
+	"Chat:waiting":            "no waiting picture: the transcript paints blank until the first answer",
+	"Chat:failed":             "a failed fetch paints like an empty transcript",
+	"ComboBox:waiting":        "no waiting picture: the trigger paints blank until the first answer",
+	"ComboBox:failed":         "a failed fetch paints like an empty option list",
+	"Container:waiting":       "no waiting picture: the container paints blank until the first page",
+	"Container:failed":        "a failed first page paints like an empty container",
+	"Kanban:failed":           "a failed fetch paints like an empty board",
+	"Scatter3D:failed":        "a failed query paints like an empty scatter",
+	"SelectableList:waiting":  "no waiting picture: the list paints blank until the first answer",
+	"SelectableList:failed":   "a failed fetch paints like an empty list",
+	"Stepper:waiting":         "no waiting picture: the rail paints blank until the first answer",
+	"Stepper:failed":          "a failed fetch paints like an empty rail",
+	"TabView:waiting":         "no waiting picture: the strip paints blank until the first answer",
+	"TabView:failed":          "a failed fetch paints like an empty strip",
+	"Timeline:waiting":        "no waiting picture: the feed paints blank until the first answer",
+	"Timeline:failed":         "a failed fetch paints like an empty feed",
+	"Chart:waiting":           "no waiting picture: the plot paints blank until the first query",
+	"Scatter3D:waiting":       "no waiting picture: the scatter paints blank until the first query",
+	"Card:waiting":            "no waiting picture: the card paints blank until the first page",
+	"Card:failed":             "a failed first page paints like an empty card",
+	"Checkbox:waiting":        "no waiting picture: the checkbox list paints blank until the first answer",
+	"Checkbox:failed":         "a failed fetch paints like an empty checkbox list",
+	"DiagnosticsPill:waiting": "hidden while unbound: no waiting picture",
+	"DiagnosticsPill:empty":   "hidden while unbound: rows paint like an empty pill",
+	"DiagnosticsPill:failed":  "hidden while unbound: a failed fetch paints like an empty pill",
+	"DiagnosticsPill:rows":    "hidden while unbound: paints no rows picture to keep on reload",
+	"FileExplorer:waiting":    "root page unanswered paints only a single skeleton bar",
+	"FontPicker:waiting":      "no waiting picture: the picker paints blank until the first answer",
+	"FontPicker:empty":        "rows answer paints like an empty picker",
+	"FontPicker:failed":       "a failed fetch paints like an empty picker",
+	"MetaPanel:waiting":       "no waiting picture: the panel paints blank until the first page",
+	"MetaPanel:failed":        "a failed first page paints like an empty panel",
+	"RadioButton:waiting":     "no waiting picture: the radio list paints blank until the first answer",
+	"RadioButton:failed":      "a failed fetch paints like an empty radio list",
+	"SymbolPicker:waiting":    "no waiting picture: the picker paints blank until the first page",
+	"SymbolPicker:failed":     "a failed first page paints like an empty picker",
 }
 
 // dsPaint builds w at a fixed size, theme and clock and paints it headless.
@@ -813,6 +806,37 @@ func dsRowsStillPainted(rowsPic, after *image.RGBA, bg color.RGBA) bool {
 
 func dsInked(p, bg color.RGBA) bool {
 	return abs(int(p.R)-int(bg.R)) > 8 || abs(int(p.G)-int(bg.G)) > 8 || abs(int(p.B)-int(bg.B)) > 8
+}
+
+// dsPermanentExceptions names data-state checks that are permanently
+// exempt from the rule that waiting and empty look different, separate
+// from the shrink-only dsBaselineBacklog. Each entry carries the reason
+// the layout cannot show a waiting picture.
+var dsPermanentExceptions = map[string]string{
+	"NotificationList:waiting:toasts": "toasts float over a page somebody is using and no person waits for them",
+}
+
+// TestDataStatePermanentExceptions pins the permanent exceptions: only
+// the Toasts layout while waiting is exempt, and only for its reason.
+// The List and Stack layouts follow the waiting rules and are covered
+// by TestDataStateConformance itself.
+func TestDataStatePermanentExceptions(t *testing.T) {
+	if len(dsPermanentExceptions) != 1 {
+		t.Fatalf("permanent exceptions = %v, want exactly the Toasts waiting entry", dsPermanentExceptions)
+	}
+	reason, ok := dsPermanentExceptions["NotificationList:waiting:toasts"]
+	if !ok {
+		t.Fatal("missing the NotificationList Toasts waiting permanent exception")
+	}
+	if reason != "toasts float over a page somebody is using and no person waits for them" {
+		t.Fatalf("reason = %q, want the Toasts float reason", reason)
+	}
+	for k := range dsPermanentExceptions {
+		if k == "NotificationList:waiting:toasts" {
+			continue
+		}
+		t.Errorf("permanent exception %q: no other widget or layout is exempt", k)
+	}
 }
 
 func TestDataStateConformance(t *testing.T) {

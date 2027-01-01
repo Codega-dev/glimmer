@@ -161,8 +161,8 @@ func (tt *Tree) ensureKids(parent RowKey) *windowedKids {
 
 // requestPage initiates a Children fetch for the page starting at the
 // given offset. No-op when the page is already in flight or has failed
-// (failed pages retry only via RetryFailedPages, called from a user
-// action like scrolling-into-view).
+// (failed pages retry only via RetryFailedPages, the "Try again" button
+// in the failed-page row).
 func (tt *Tree) requestPage(kids *windowedKids, offset int) {
 	if tt.source == nil {
 		return

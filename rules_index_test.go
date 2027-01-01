@@ -149,7 +149,7 @@ var gateRules = []gateRule{
 		Name:     "data-state-distinguishable",
 		Severity: "Blocking",
 		Scope:    []string{"glimmer/..."},
-		Tests:    []string{"TestDataStateConformance", "TestDataStateUnknownSourceFails"},
+		Tests:    []string{"TestDataStateConformance", "TestDataStateUnknownSourceFails", "TestDataStatePermanentExceptions"},
 		Page:     "../testing-and-conformance.md#data-state-gate",
 		Backlog:  func() int { return len(dsBaselineBacklog) },
 	},

@@ -41,7 +41,12 @@ func (tt *Tree) Draw(s canvas.Surface) {
 	tt.fillSourcePages(firstRow, lastRow)
 	// A source that answered at once has changed the rows.
 	firstRow, lastRow = tt.visibleRowRange(rowsTarget.Bounds(), bodyTop)
-	tt.drawRowRange(rowsTarget, ds, firstRow, lastRow, bodyTop)
+	if tt.waitingSkeletonRows() {
+		tt.drawDataSkeletonRows(rowsTarget, ds, bodyTop)
+	} else {
+		tt.drawRowRange(rowsTarget, ds, firstRow, lastRow, bodyTop)
+		tt.drawDataError(rowsTarget)
+	}
 	// The composed validation message and its Error ring paint after the
 	// cells, on the body clip, so the box sits on top of the rows below.
 	tt.drawCellMessage(rowsTarget, ds)

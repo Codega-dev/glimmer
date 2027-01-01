@@ -154,6 +154,7 @@ func (tt *Tree) SubscribeCreate(fn func()) func() {
 // background store's answer lands on the next frame; with an empty queue
 // that is one locked length check — no allocation, publish or repaint.
 func (tt *Tree) Update() {
+	tt.advanceDataTick()
 	tt.reconcilePageLimit()
 	if p, ok := tt.source.(Poller); ok {
 		p.Poll()
