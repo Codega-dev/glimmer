@@ -80,36 +80,37 @@ func TestEditorsShortSweepsRunASubset(t *testing.T) {
 		if want := []uint64{0, 1}; !slices.Equal(got, want) {
 			t.Fatalf("coSeeds with GLIMMER_COEDIT_SEEDS=2 = %v, want %v", got, want)
 		}
-		if shortCount(20000, mergeReviewLawsShort) != mergeReviewLawsShort {
-			t.Fatalf("shortCount(20000, mergeReviewLawsShort) under -short = %d, want %d", shortCount(20000, mergeReviewLawsShort), mergeReviewLawsShort)
-		}
-		if shortCount(3000, incomingTakesAnyShort) != incomingTakesAnyShort {
-			t.Fatalf("shortCount(3000, incomingTakesAnyShort) under -short = %d, want %d", shortCount(3000, incomingTakesAnyShort), incomingTakesAnyShort)
-		}
-		if shortCount(1000, incomingPlainTextShort) != incomingPlainTextShort {
-			t.Fatalf("shortCount(1000, incomingPlainTextShort) under -short = %d, want %d", shortCount(1000, incomingPlainTextShort), incomingPlainTextShort)
-		}
+		// Each named short size is pinned against its literal reduced
+		// value (not against itself through shortCount), so a change to a
+		// constant that is not recorded here fails. The shortCount call
+		// additionally proves the sweep actually takes the short branch.
 		for _, pin := range []struct {
-			full, got, want int
-			name            string
+			name    string
+			full    int
+			got     int
+			literal int
 		}{
-			{40, shortCount(40, coEditActionsShort), coEditActionsShort, "coEditActionsShort"},
-			{40, shortCount(40, coEditConvergeActionsShort), coEditConvergeActionsShort, "coEditConvergeActionsShort"},
-			{30, shortCount(30, coEditConcurrentShort), coEditConcurrentShort, "coEditConcurrentShort"},
-			{30, shortCount(30, coEditSavesLoseNothingShort), coEditSavesLoseNothingShort, "coEditSavesLoseNothingShort"},
-			{120, shortCount(120, coEditAloneStepsShort), coEditAloneStepsShort, "coEditAloneStepsShort"},
-			{40, shortCount(40, coEditAlonePhaseShort), coEditAlonePhaseShort, "coEditAlonePhaseShort"},
-			{80, shortCount(80, coEditAloneRedoShort), coEditAloneRedoShort, "coEditAloneRedoShort"},
-			{1, shortCount(1, discussionStepShort), discussionStepShort, "discussionStepShort"},
-			{1, shortCount(1, caretFullLineStepShort), caretFullLineStepShort, "caretFullLineStepShort"},
-			{1, shortCount(1, caretTabStepShort), caretTabStepShort, "caretTabStepShort"},
+			{"mergeReviewLawsShort", 20000, mergeReviewLawsShort, 1000},
+			{"incomingTakesAnyShort", 3000, incomingTakesAnyShort, 200},
+			{"incomingPlainTextShort", 1000, incomingPlainTextShort, 125},
+			{"coEditActionsShort", 40, coEditActionsShort, 30},
+			{"coEditConvergeActionsShort", 40, coEditConvergeActionsShort, 30},
+			{"coEditConcurrentShort", 30, coEditConcurrentShort, 20},
+			{"coEditSavesLoseNothingShort", 30, coEditSavesLoseNothingShort, 15},
+			{"coEditAloneStepsShort", 120, coEditAloneStepsShort, 60},
+			{"coEditAlonePhaseShort", 40, coEditAlonePhaseShort, 20},
+			{"coEditAloneRedoShort", 80, coEditAloneRedoShort, 40},
+			{"coEditKeepsOrderLongShort", 0, coEditKeepsOrderLongShort, 10},
+			{"discussionStepShort", 1, discussionStepShort, 8},
+			{"caretFullLineStepShort", 1, caretFullLineStepShort, 4},
+			{"caretTabStepShort", 1, caretTabStepShort, 8},
 		} {
-			if pin.got != pin.want || pin.want <= 0 {
-				t.Fatalf("shortCount(%d, %s) under -short = %d, want %d (above zero)", pin.full, pin.name, pin.got, pin.want)
+			if pin.got != pin.literal || pin.got <= 0 {
+				t.Fatalf("%s = %d, want %d (above zero)", pin.name, pin.got, pin.literal)
 			}
-		}
-		if coEditKeepsOrderLongShort != 10 || coEditKeepsOrderLongShort <= 0 {
-			t.Fatalf("coEditKeepsOrderLongShort = %d, want 10 (above zero)", coEditKeepsOrderLongShort)
+			if pin.full > 0 && shortCount(pin.full, pin.got) != pin.literal {
+				t.Fatalf("shortCount(%d, %s) under -short = %d, want %d", pin.full, pin.name, shortCount(pin.full, pin.got), pin.literal)
+			}
 		}
 		for _, pin := range []struct {
 			name string

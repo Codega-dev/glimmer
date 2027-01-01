@@ -1023,19 +1023,21 @@ input layout sweeps still run under `-short` with fewer seeds or cases.
 The editors sweeps shrink the same way, through the `shortCount(full, short)`
 helper in `editors/short_sweeps_test.go` (the `coSeeds` exception keeps its own
 branch because it also reads `GLIMMER_COEDIT_SEEDS`): `TestApplyIncoming_TakesAnyChange`
-and `TestSaveKeepsWhatTheReaderSees` run 400 seeds instead of 3000,
-`TestMergeReview_Laws` runs 2500 iterations instead of 20000 (the same
-`rand.NewSource(1)` stream, so the short run is the first 2500 cases),
-`TestTableBreaksNoWord` uses widths `{1100, 420, 320}` instead of
-`{1100, 700, 560, 420, 320}`, `TestWidePictureFitsTheText` runs widths
-`{480, 360}` at scale 2 instead of `{480, 360, 480}` (scale 1 keeps all three),
-and `TestDiscussionCommentBodyNeverShorterThanItsText` steps the width by 4
-instead of 1. `coSeeds` plays seeds 0..3 plus the 9 found regression seeds
-under `-short` (0..149 plus the found seeds in a full run) — the found seeds
-always run. The picture fixtures in `picture_fit_test.go` are built once per
-test binary and shared. `TestEditorsShortSweepsRunASubset` pins all of these
-short sizes. These editors tests stay serial because they set the UI scale, the
-clock and the dispatcher.
+runs `incomingTakesAnyShort` (200) seeds instead of 3000, `TestSaveKeepsWhatTheReaderSees`
+runs 400 seeds instead of 3000, `TestMergeReview_Laws` runs `mergeReviewLawsShort`
+(1000) iterations instead of 20000 (the same `rand.NewSource(1)` stream, so the
+short run is the first 1000 cases), `TestTableBreaksNoWord` uses widths
+`{1100, 420, 320}` instead of `{1100, 700, 560, 420, 320}`, `TestWidePictureFitsTheText`
+runs widths `{480, 360}` at scale 2 instead of `{480, 360, 480}` (scale 1 keeps
+all three), and `TestDiscussionCommentBodyNeverShorterThanItsText` steps the width
+by `discussionStepShort` (8, endpoint 900 always checked) instead of 1. `coSeeds`
+plays seeds 0..3 plus the 9 found regression seeds under `-short` (0..149 plus
+the found seeds in a full run) — the found seeds always run. The picture fixtures
+in `picture_fit_test.go` and the parsed co-edit sources (`parsedSource` in
+`merge_coedit_test.go`, cloned per peer, never mutated) are built once per test
+binary and shared. `TestEditorsShortSweepsRunASubset` pins all of these short
+sizes. These editors tests stay serial because they set the UI scale, the clock
+and the dispatcher.
 
 The 1294.1 Step 11 cuts added merge3 (`shortCount(4000, 400)`, `shortCount(1500, 400)`,
 `shortCount(600, 100)`), review fuzz (`shortCount(2000, 200)`, `shortCount(1500, 150)`),
@@ -1051,9 +1053,10 @@ co-edit loops (`coEditActionsShort` 30, `coEditConvergeActionsShort` 30,
 10), widen the discussion width step to `discussionStepShort` (8, endpoint 900 always
 checked), and widen the caret steps (`caretFullLineStepShort` 4, endpoint 239 always
 checked; `caretTabStepShort` 8, endpoint 259 always checked). The named short sizes
-are pinned at their reduced values by `TestEditorsShortSweepsRunASubset`. Fixtures now built once per test binary are the
-picture fixtures in `picture_fit_test.go` and the parsed co-edit sources
-(`parsedSource` in `merge_coedit_test.go`, cloned per peer, never mutated).
+are pinned at their literal reduced values by `TestEditorsShortSweepsRunASubset`.
+Fixtures now built once per test binary are the picture fixtures in
+`picture_fit_test.go` and the parsed co-edit sources (`parsedSource` in
+`merge_coedit_test.go`, cloned per peer, never mutated).
 
 ### Continuous integration
 

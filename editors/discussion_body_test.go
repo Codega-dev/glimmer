@@ -18,6 +18,12 @@ const longCommentBody = `Designed "Tree saved-filter picker: render the store er
 Surface: glimmer: inputs/menu.go, inputs/menu_error_line.go, inputs/menu_error_test.go, inputs/saved_filter_picker.go, inputs/saved_filter_picker_test.go, cmd/widget-shots/treeshots/, docs/shots/tree-saved-menu-error, docs/kb/widgets/inputs/menu/, docs/kb/widgets/inputs/tree/ (not menus/, data/, inputs/tree_rowkinds.go, inputs/list.go)
 The plan is now this ticket's description; the brief is kept in data.brief. Designed in /tmp/mci-worktree-3199893012/wt.`
 
+// discussionStepShort is the -short width step for the discussion sweep
+// below. It mirrors the same-named constant in short_sweeps_test.go, which
+// TestEditorsShortSweepsRunASubset pins at 8; this package cannot see that
+// internal constant.
+const discussionStepShort = 8
+
 // TestDiscussionCommentBodyNeverShorterThanItsText is the regression test for
 // a comment that showed its own scrollbar: a tinted row's stripe made the
 // row's HorizontalLayout shrink the content column below the width it was
@@ -39,7 +45,7 @@ func TestDiscussionCommentBodyNeverShorterThanItsText(t *testing.T) {
 
 		step := 1
 		if testing.Short() {
-			step = 8
+			step = discussionStepShort
 		}
 		short := 0
 		check := func(w int) {
