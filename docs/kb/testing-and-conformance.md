@@ -1020,6 +1020,23 @@ Other `testing.Short()` uses shrink sweep sizes rather than skipping: the
 `diagram/view` and `diagram/mermaid` sweeps, the merge3 fuzz sweeps, and the
 input layout sweeps still run under `-short` with fewer seeds or cases.
 
+The editors sweeps shrink the same way, through the `shortCount(full, short)`
+helper in `editors/short_sweeps_test.go` (the `coSeeds` exception keeps its own
+branch because it also reads `GLIMMER_COEDIT_SEEDS`): `TestApplyIncoming_TakesAnyChange`
+and `TestSaveKeepsWhatTheReaderSees` run 400 seeds instead of 3000,
+`TestMergeReview_Laws` runs 2500 iterations instead of 20000 (the same
+`rand.NewSource(1)` stream, so the short run is the first 2500 cases),
+`TestTableBreaksNoWord` uses widths `{1100, 420, 320}` instead of
+`{1100, 700, 560, 420, 320}`, `TestWidePictureFitsTheText` runs widths
+`{480, 360}` at scale 2 instead of `{480, 360, 480}` (scale 1 keeps all three),
+and `TestDiscussionCommentBodyNeverShorterThanItsText` steps the width by 4
+instead of 1. `coSeeds` plays seeds 0..3 plus the 9 found regression seeds
+under `-short` (0..149 plus the found seeds in a full run) — the found seeds
+always run. The picture fixtures in `picture_fit_test.go` are built once per
+test binary and shared. `TestEditorsShortSweepsRunASubset` pins all of these
+short sizes. These editors tests stay serial because they set the UI scale, the
+clock and the dispatcher.
+
 ### Continuous integration
 
 Rules: `ci-fetches-siblings-and-gates`.
