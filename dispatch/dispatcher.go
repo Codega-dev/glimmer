@@ -134,7 +134,7 @@ type mousePressRecord struct {
 	drag    bool
 	// again is set when the press came in one frame with the release before it.
 	// Its own release may have come in that frame too, and is then not reported:
-	// the source tells of one release in a frame. The button is up in the next.
+	// the source tells of one release in a frame. See endUnreportedPresses.
 	again bool
 }
 
@@ -306,6 +306,7 @@ func (d *Dispatcher) DispatchFrame(root core.Widget) {
 	// Let go of focus, hover and capture held by widgets that left the tree
 	// since the last frame, before this frame's events are routed.
 	d.dropStaleTargets(root, cursor, when, pf.kind)
+	d.endUnreportedPresses(root, mods, when)
 
 	// Input is a frame change in itself: hover highlights, drag ghosts and
 	// pointer-tracking widgets paint from it, so a frame with input is never
@@ -668,12 +669,11 @@ func (d *Dispatcher) dispatchMouseButtons(root core.Widget, pf pointerFrame, mod
 	}
 	for _, btn := range []core.MouseButton{core.MouseButtonLeft, core.MouseButtonRight, core.MouseButtonMiddle} {
 		down, up := pf.mouseDownMask.IsPressed(btn), pf.mouseUpMask.IsPressed(btn)
-		rec := d.mousePresses[btn]
 		// A frame that took long can hold both. With a press outstanding they are
 		// its end and the start of the next one, as in a double click; without,
 		// they are one short click.
-		again := down && up && rec.active
-		if again || rec.again && !up && !input.IsMouseButtonPressed(btn) {
+		again := down && up && d.mousePresses[btn].active
+		if again {
 			core.MarkFrameDirty()
 			d.handleMouseUpKind(root, btn, pf.cursor, mods, when, core.PointerMouse)
 			up = false
@@ -687,6 +687,22 @@ func (d *Dispatcher) dispatchMouseButtons(root core.Widget, pf pointerFrame, mod
 			core.MarkFrameDirty()
 			d.handleMouseUpKind(root, btn, pf.cursor, mods, when, core.PointerMouse)
 		}
+	}
+}
+
+// endUnreportedPresses ends a press whose release came in the frame of the press and
+// was not reported (see mousePressRecord.again): the button is up now, or pressed
+// anew, with no release in this frame. It runs before the moves of this frame and
+// lets go where the press was, since that is where the mouse was in that frame.
+func (d *Dispatcher) endUnreportedPresses(root core.Widget, mods core.Modifiers, when time.Time) {
+	for _, btn := range []core.MouseButton{core.MouseButtonLeft, core.MouseButtonRight, core.MouseButtonMiddle} {
+		rec := d.mousePresses[btn]
+		if !rec.active || !rec.again || input.IsMouseButtonJustReleased(btn) ||
+			input.IsMouseButtonPressed(btn) && !input.IsMouseButtonJustPressed(btn) {
+			continue
+		}
+		core.MarkFrameDirty()
+		d.handleMouseUpKind(root, btn, rec.pos, mods, when, core.PointerMouse)
 	}
 }
 

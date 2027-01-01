@@ -13,10 +13,11 @@ import (
 // or both, in no order, and that it is down in a frame it was pressed in.
 type slowFrames struct {
 	noopInput
+	at                      render.ScreenPoint
 	down, pressed, released bool
 }
 
-func (s *slowFrames) CursorPosition() (int, int) { return 10, 10 }
+func (s *slowFrames) CursorPosition() (int, int) { return s.at.X, s.at.Y }
 func (s *slowFrames) IsMouseButtonPressed(b core.MouseButton) bool {
 	return b == core.MouseButtonLeft && (s.down || s.pressed)
 }
@@ -25,6 +26,16 @@ func (s *slowFrames) IsMouseButtonJustPressed(b core.MouseButton) bool {
 }
 func (s *slowFrames) IsMouseButtonJustReleased(b core.MouseButton) bool {
 	return b == core.MouseButtonLeft && s.released
+}
+
+// since says what the button did since the last frame: d for down, u for up.
+func (s *slowFrames) since(f string) {
+	s.pressed, s.released = false, false
+	for _, what := range f {
+		s.down = what == 'd'
+		s.pressed = s.pressed || what == 'd'
+		s.released = s.released || what == 'u'
+	}
 }
 
 // Each frame below is what the button did since the one before: d for down, u for
@@ -41,6 +52,12 @@ func TestPressesAndReleasesThatShareAFrame(t *testing.T) {
 			[]string{"down", "up", "click", "down", "up", "click", "double"}},
 		{"all after the first press", []string{"d", "udu", ""},
 			[]string{"down", "up", "click", "down", "up", "click", "double"}},
+		{"a third press in the next frame", []string{"d", "udu", "d", "u"},
+			[]string{"down", "up", "click", "down", "up", "click", "double", "down", "up", "click"}},
+		{"two short clicks after the first press", []string{"d", "udu", "du", ""},
+			[]string{"down", "up", "click", "down", "up", "click", "double", "down", "up", "click"}},
+		{"two slow frames and a press that is held", []string{"d", "ud", "ud", "", "u", ""},
+			[]string{"down", "up", "click", "down", "up", "click", "double", "down", "up", "click"}},
 		{"one short click", []string{"du", ""}, []string{"down", "up", "click"}},
 		{"a press that is held", []string{"d", "ud", "", ""}, []string{"down", "up", "click", "down"}},
 	} {
@@ -54,23 +71,49 @@ func TestPressesAndReleasesThatShareAFrame(t *testing.T) {
 			root.OnMouseDown, root.OnMouseUp = note("down"), note("up")
 			root.OnClick, root.OnDoubleClick = note("click"), note("double")
 
-			in := &slowFrames{}
+			in := &slowFrames{at: render.ScreenPoint{X: 10, Y: 10}}
 			prev := SetInputSource(in)
 			t.Cleanup(func() { SetInputSource(prev) })
 			d := NewDispatcher()
 			d.DispatchFrame(root)
 			for _, f := range c.frames {
-				in.pressed, in.released = false, false
-				for _, what := range f {
-					in.down = what == 'd'
-					in.pressed = in.pressed || what == 'd'
-					in.released = in.released || what == 'u'
-				}
+				in.since(f)
 				d.DispatchFrame(root)
 			}
 			if !slices.Equal(got, c.want) {
 				t.Errorf("delivered %v,\nwant %v", got, c.want)
 			}
 		})
+	}
+}
+
+// A release that was not reported belongs to the frame before, and to where the
+// mouse was then: the way it has gone since is no drag, and the click is not lost.
+func TestAnUnreportedReleaseIsWhereThePressWas(t *testing.T) {
+	root := core.NewBaseWidget("root")
+	root.SetBounds(render.Rect{W: 400, H: 100})
+	a := core.NewBaseWidget("a")
+	a.SetBounds(render.Rect{W: 100, H: 100})
+	root.AddChild(a)
+	var got []string
+	a.OnMouseUp = func(*core.MouseEvent) { got = append(got, "up") }
+	a.OnClick = func(*core.MouseEvent) { got = append(got, "click") }
+	a.OnMouseMove = func(*core.MouseMoveEvent) { got = append(got, "move") }
+	in := &slowFrames{at: render.ScreenPoint{X: 10, Y: 10}}
+	prev := SetInputSource(in)
+	t.Cleanup(func() { SetInputSource(prev) })
+	d := NewDispatcher()
+	for _, f := range []string{"", "d", "udu"} {
+		in.since(f)
+		d.DispatchFrame(root)
+	}
+	in.at.X = 300
+	in.since("")
+	d.DispatchFrame(root)
+	if want := []string{"up", "click", "up", "click"}; !slices.Equal(got, want) {
+		t.Errorf("delivered %v,\nwant %v", got, want)
+	}
+	if d.mousePresses[core.MouseButtonLeft].active {
+		t.Error("the press is still outstanding")
 	}
 }
