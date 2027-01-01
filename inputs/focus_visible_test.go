@@ -227,3 +227,42 @@ func TestDialogOpenerShowsFocusOnlyAfterAKey(t *testing.T) {
 		}
 	}
 }
+
+// A Tree that gets the focus back from a context menu marks the cursor row after
+// a key and not after a press of the pointer, and marks it again from the next
+// move of the cursor.
+func TestTreeCursorRingAfterAContextMenu(t *testing.T) {
+	for _, byKey := range []bool{false, true} {
+		applyDefaultTheme(t)
+		tt, _ := multiKindTree(t)
+		r := newPickRig(t, tt, 300, 400)
+		dispatch.SetFocus(tt)
+		r.press(core.KeyHome)
+		if !tt.cursorRingVisible() {
+			t.Fatal("no ring after Home")
+		}
+		r.in.MoveTo(50, r.h-10) // below the rows
+		r.in.SetButton(core.MouseButtonRight, true)
+		r.frame()
+		r.in.SetButton(core.MouseButtonRight, false)
+		r.frame()
+		m := NewMenu("m", []menus.MenuItem{{Label: "Rename"}, {Label: "Delete"}})
+		m.Show(render.Point{X: 50, Y: 20})
+		r.frame()
+		if byKey {
+			r.press(core.KeyEscape)
+		} else {
+			r.click(0)
+		}
+		if m.IsOpen() || dispatch.Focused() != core.Widget(tt) {
+			t.Fatalf("by key %v: menu open %v, tree focused %v, want it closed and the focus back", byKey, m.IsOpen(), dispatch.Focused() == core.Widget(tt))
+		}
+		if got := tt.cursorRingVisible(); got != byKey {
+			t.Errorf("by key %v: ring shown %v", byKey, got)
+		}
+		r.press(core.KeyArrowDown)
+		if !tt.cursorRingVisible() {
+			t.Errorf("by key %v: no ring after an arrow", byKey)
+		}
+	}
+}

@@ -2,6 +2,7 @@ package inputs
 
 import (
 	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/dispatch"
 )
 
 // AddColumn appends c to Columns and refreshes. The cell cache is
@@ -420,6 +421,9 @@ func (tt *Tree) handleTreeFocus(ev *core.FocusEvent) {
 	// click-away-to-save behaviour of an editing Label.
 	if !ev.Gained {
 		tt.commitGridEdit()
+	} else if !dispatch.FocusVisible() {
+		// A press brought the focus, as a click on a row does.
+		tt.cursorByKeyboard = false
 	}
 	// Focus changes toggle the keyboard cursor ring (see
 	// cursorRingVisible), so the tree repaints on every transition.
