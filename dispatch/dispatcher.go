@@ -132,6 +132,10 @@ type mousePressRecord struct {
 	capture core.Widget
 	resize  bool
 	drag    bool
+	// again is set when the press came in one frame with the release before it.
+	// Its own release may have come in that frame too, and is then not reported:
+	// the source tells of one release in a frame. The button is up in the next.
+	again bool
 }
 
 func NewDispatcher() *Dispatcher { return &Dispatcher{} }
@@ -663,11 +667,23 @@ func (d *Dispatcher) dispatchMouseButtons(root core.Widget, pf pointerFrame, mod
 		return
 	}
 	for _, btn := range []core.MouseButton{core.MouseButtonLeft, core.MouseButtonRight, core.MouseButtonMiddle} {
-		if pf.mouseDownMask.IsPressed(btn) {
+		down, up := pf.mouseDownMask.IsPressed(btn), pf.mouseUpMask.IsPressed(btn)
+		rec := d.mousePresses[btn]
+		// A frame that took long can hold both. With a press outstanding they are
+		// its end and the start of the next one, as in a double click; without,
+		// they are one short click.
+		again := down && up && rec.active
+		if again || rec.again && !up && !input.IsMouseButtonPressed(btn) {
+			core.MarkFrameDirty()
+			d.handleMouseUpKind(root, btn, pf.cursor, mods, when, core.PointerMouse)
+			up = false
+		}
+		if down {
 			core.MarkFrameDirty()
 			d.handleMouseDownKind(root, btn, pf.cursor, mods, when, core.PointerMouse)
+			d.mousePresses[btn].again = again
 		}
-		if pf.mouseUpMask.IsPressed(btn) {
+		if up {
 			core.MarkFrameDirty()
 			d.handleMouseUpKind(root, btn, pf.cursor, mods, when, core.PointerMouse)
 		}

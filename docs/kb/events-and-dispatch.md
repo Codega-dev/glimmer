@@ -91,7 +91,7 @@ receiving every mouse event.
 
 ## Double-click and click identity
 
-A double-click is identified by position, time and button, within a 5px radius, never by widget identity, because rows are rebuilt between the two clicks. A click pairs press and release by cursor position, so a relayout between the press and the release does not drop `OnClick`.
+A double-click is identified by position, time and button, within a 5px radius, never by widget identity, because rows are rebuilt between the two clicks. A click pairs press and release by cursor position, so a relayout between the press and the release does not drop `OnClick`. When a frame takes so long that a release and the next press fall into it together, they are delivered in the order they happened, so a double click on a busy page is still one.
 
 ## Touch
 
