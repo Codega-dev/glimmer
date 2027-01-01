@@ -409,6 +409,31 @@ func TestDiscussionAsksAgainAfterEscape(t *testing.T) {
 	}
 }
 
+// A field locked while its popup was open keeps its text, as it does for typing.
+func TestPickLeavesALockedFieldAlone(t *testing.T) {
+	for _, field := range pickFields {
+		for name, lock := range map[string]func(in *TextInput){
+			"read-only": func(in *TextInput) { in.SetReadOnly(true) },
+			"disabled":  func(in *TextInput) { in.SetEnabled(false) },
+		} {
+			for _, way := range pickWays {
+				root, in := field.build(t, "Emma Stone")
+				r := newPickRig(t, root, 500, 600)
+				dispatch.SetFocus(in)
+				r.typeText("@e")
+				lock(in)
+				r.frame()
+				if len(popup.Widgets()) == 1 {
+					way.pick(r)
+				}
+				if in.Text() != "@e" {
+					t.Errorf("%s, %s, %s: text = %q", field.name, name, way.name, in.Text())
+				}
+			}
+		}
+	}
+}
+
 // An "@" starts a name after a space of any script, and not inside a word,
 // whatever bytes its letters are made of.
 func TestMentionStartsAfterASpace(t *testing.T) {

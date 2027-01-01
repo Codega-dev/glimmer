@@ -256,10 +256,14 @@ func (c *Completer) pick(it CompletionItem) {
 // completes, which is all that follows prefix. It is an edit like typing: the
 // caret stands after text with nothing selected, and undo brings the word back.
 // A pick by pointer took the keyboard focus to the menu's list; it returns to
-// input, so typing goes on there.
+// input, so typing goes on there. A field that takes no typing, because it
+// was locked while the menu was open, keeps its text.
 func replaceTriggerWord(input *TextInput, menu *Menu, prefix, text string) {
 	if menu.ownsFocus(dispatch.Focused()) {
 		dispatch.SetFocus(input)
+	}
+	if !input.Enabled || input.ReadOnlyEffective() {
+		return
 	}
 	input.replaceRange(utf8.RuneCountInString(prefix), utf8.RuneCountInString(input.Text()), text)
 }
