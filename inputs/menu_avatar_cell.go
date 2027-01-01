@@ -8,17 +8,25 @@ import (
 )
 
 // menuAvatarSpace is the leading Avatar's diameter in Space multiples — sized
-// to the two-line text stack beside it.
+// to the two-line text stack beside it. A one-line row keeps the same
+// diameter, with its label centred on the Avatar's vertical centre.
 const menuAvatarSpace = 7
 
 // newMenuAvatarCell is the Menu row for an item carrying Initials: a leading
 // Avatar beside the label, with the item's Detail (when set) as a quiet second
 // line. Composed from Avatar and Labels so it inherits their typography and
-// theming; the Tree sizes the row from this cell.
+// theming; the Tree sizes the row from this cell. With no Detail the cell's
+// cross axis is centred, so the single label sits at the Avatar's vertical
+// centre; with a Detail the two-line stack keeps the top-aligned layout that
+// sizes the row from both lines.
 func newMenuAvatarCell(id string, it menus.MenuItem) core.Widget {
 	tk := theme.Active().Tokens
 	cell := &menuTwoLineCell{BaseWidget: core.NewBaseWidget(id)}
-	cell.SetLayout(layout.NewHorizontalLayout(tk.Space(2)))
+	hl := layout.NewHorizontalLayout(tk.Space(2))
+	if it.Detail == "" {
+		hl.SetCrossAlign(core.AlignCenter)
+	}
+	cell.SetLayout(hl)
 
 	av := NewAvatar(id+"-avatar", it.Initials)
 	av.Size = tk.Space(menuAvatarSpace)
