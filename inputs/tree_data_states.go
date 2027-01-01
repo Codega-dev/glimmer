@@ -32,16 +32,14 @@ func (tt *Tree) waitingSkeletonRows() bool {
 // skeletonBarColor is the tone and motion of the Skeleton widget applied
 // to one bar: the OnSurface base pulsing across the theme's Skeleton
 // opacity band (SkeletonOpacityMin..Max) with the Skeleton widget's
-// 60-tick pulse. The band's width drives the pulse; its floor is raised
-// above SkeletonOpacityMin so the bar keeps the data-state check's
-// contrast floor (3:1) against the body fill at every tick.
+// 60-tick pulse, Min + (Max-Min)*t.
 func skeletonBarColor(tok theme.Tokens, tick int) color.RGBA {
 	phase := float64(tick%60) / 60.0
 	t := phase * 2
 	if t > 1 {
 		t = 2 - t
 	}
-	op := 0.50 + (tok.SkeletonOpacityMax-tok.SkeletonOpacityMin)*t
+	op := tok.SkeletonOpacityMin + (tok.SkeletonOpacityMax-tok.SkeletonOpacityMin)*t
 	return render.WithOpacity(skeletonBase(tok), op)
 }
 
@@ -161,11 +159,57 @@ func (tt *Tree) dataErrorShown() bool {
 		return true
 	}
 	for _, kids := range tt.srcKids {
-		if len(kids.failed) > 0 && len(kids.order) > 0 {
+		if len(kids.failed) > 0 {
 			return true
 		}
 	}
 	return false
+}
+
+// sentinelPageFailed reports whether visible row i is a sentinel whose
+// page has failed, so the error line replaces it instead of a skeleton.
+func (tt *Tree) sentinelPageFailed(i int) bool {
+	if i < 0 || i >= len(tt.srcVisMeta) {
+		return false
+	}
+	meta := tt.srcVisMeta[i]
+	if !meta.sentinel || meta.kids == nil {
+		return false
+	}
+	lim := tt.pageLim()
+	if lim < 1 {
+		lim = 1
+	}
+	return meta.kids.failed[(meta.index/lim)*lim]
+}
+
+// lastLoadedVisibleRow returns the index of the last visible row that is
+// not an unloaded sentinel, or -1 when no real row is visible.
+func (tt *Tree) lastLoadedVisibleRow() int {
+	for i := len(tt.visible) - 1; i >= 0; i-- {
+		if !tt.isSkeletonRow(i) {
+			return i
+		}
+	}
+	return -1
+}
+
+// failedPageError returns the error of the earliest failed page, from the
+// root fetch when it failed, else the stored per-page error.
+func (tt *Tree) failedPageError() error {
+	if _, err := tt.fetch.Get(); err != nil {
+		return err
+	}
+	bestOff := -1
+	var best error
+	for _, kids := range tt.srcKids {
+		for off, err := range kids.failedErr {
+			if best == nil || off < bestOff {
+				bestOff, best = off, err
+			}
+		}
+	}
+	return best
 }
 
 // dataErrorText is the line the failed-page row paints.
@@ -189,7 +233,7 @@ func (tt *Tree) dataErrorFor() (*Label, *Button) {
 		tt.dataErrBtn.SetParent(tt)
 		tt.dataErrBtn.SubscribeClicked(func() { tt.RetryFailedPages() })
 	}
-	if _, err := tt.fetch.Get(); err != nil {
+	if err := tt.failedPageError(); err != nil {
 		tt.dataErrBtn.SetTooltip(err.Error())
 	} else {
 		tt.dataErrBtn.SetTooltip("")
@@ -219,6 +263,7 @@ func (tt *Tree) RetryFailedPages() {
 	for _, tg := range targets {
 		for _, off := range tg.offs {
 			delete(tg.kids.failed, off)
+			delete(tg.kids.failedErr, off)
 		}
 		for _, off := range tg.offs {
 			tt.requestPage(tg.kids, off)
@@ -239,8 +284,8 @@ func (tt *Tree) dataErrorRect() render.Rect {
 		h = 1
 	}
 	y := body.Y
-	if len(tt.visible) > 0 {
-		y = body.Y + tt.rowYOf(len(tt.visible)-1) + tt.rowHOf(len(tt.visible)-1)
+	if last := tt.lastLoadedVisibleRow(); last >= 0 {
+		y = body.Y + tt.rowYOf(last) + tt.rowHOf(last)
 	}
 	if y+h > body.Bottom() {
 		y = body.Bottom() - h

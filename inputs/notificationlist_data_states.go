@@ -83,6 +83,9 @@ func (n *NotificationList) RetryFailedPages() {
 	}
 	n.rebuildConcat()
 	n.Repaint()
+	if n.ListLayout == NotificationListLayoutToasts {
+		n.syncToastsDataState()
+	}
 }
 
 // stackSkeletonCard returns the Stack layout's waiting Skeleton card.
@@ -180,23 +183,16 @@ func (n *NotificationList) syncToastsDataState() {
 		if n.toastsDataErr == nil {
 			n.toastsDataErr = n.toastsErrorNotice()
 		}
-		// Mount it as a stackHost child only while it is not already one:
-		// AddChild on a mounted child would duplicate it.
-		mounted := false
-		for _, ch := range n.stackHost.Children() {
-			if ch == core.Widget(n.toastsDataErr) {
-				mounted = true
-				break
-			}
-		}
-		if !mounted {
-			n.stackHost.AddChild(n.toastsDataErr)
-		}
 		n.toasts.errToast = n.toastsDataErr
+		n.syncToastPresentation()
 		return
 	}
+	had := n.toasts.errToast != nil
 	n.toasts.errToast = nil
 	if n.toastsDataErr != nil {
 		n.stackHost.RemoveChild(n.toastsDataErr)
+	}
+	if had {
+		n.syncToastPresentation()
 	}
 }

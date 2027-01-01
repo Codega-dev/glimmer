@@ -509,6 +509,11 @@ func (tt *Tree) drawRowRange(rowsTarget canvas.Surface, ds treeDrawState, firstR
 		node := tt.visible[row]
 		rowY := bodyTop + tt.rowYOf(row)
 		rowH := tt.rowHOf(row)
+		// A sentinel whose page failed is replaced by the error line:
+		// do not paint a leftover skeleton placeholder for it.
+		if tt.isSkeletonRow(row) && tt.sentinelPageFailed(row) {
+			continue
+		}
 		// Source-mode sentinel: paint a skeleton row and skip the rest of
 		// the per-row paint (no zebra, no hover overlay, no cells).
 		if tt.isSkeletonRow(row) {

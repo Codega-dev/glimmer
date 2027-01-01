@@ -20,12 +20,13 @@ const defaultPageLimit = 64
 // entry per *expanded* parent (plus the root, keyed by ""); collapsed
 // nodes drop their entry until re-expanded.
 type windowedKids struct {
-	key     RowKey
-	total   int // Page.Total; -1 = unknown / cursor-streaming
-	byKey   map[RowKey]*TreeNode
-	order   []RowKey // index → key; "" entries are sparse-tail slots
-	loading map[int]bool
-	failed  map[int]bool
+	key       RowKey
+	total     int // Page.Total; -1 = unknown / cursor-streaming
+	byKey     map[RowKey]*TreeNode
+	order     []RowKey // index → key; "" entries are sparse-tail slots
+	loading   map[int]bool
+	failed    map[int]bool
+	failedErr map[int]error
 	// served marks page offsets the source has answered successfully
 	// since the last reload. A sized source can answer a window short
 	// (its Total overstates the rows it holds); requestRemaining never
@@ -202,7 +203,14 @@ func (tt *Tree) handlePageResult(kids *windowedKids, offset int, page Page, err 
 	}
 	if err != nil {
 		kids.reloading = false
+		if kids.failed == nil {
+			kids.failed = map[int]bool{}
+		}
+		if kids.failedErr == nil {
+			kids.failedErr = map[int]error{}
+		}
 		kids.failed[offset] = true
+		kids.failedErr[offset] = err
 		tt.Repaint()
 		return
 	}
@@ -210,6 +218,7 @@ func (tt *Tree) handlePageResult(kids *windowedKids, offset int, page Page, err 
 		tt.reconcileReload(kids)
 	}
 	delete(kids.failed, offset)
+	delete(kids.failedErr, offset)
 	if kids.served == nil {
 		kids.served = map[int]bool{}
 	}
@@ -663,6 +672,7 @@ func (tt *Tree) toggleExpandSource(n *TreeNode) {
 			k.order = k.order[:0]
 			k.loading = map[int]bool{}
 			k.failed = map[int]bool{}
+			k.failedErr = nil
 			k.served = nil
 			k.exhausted = false
 			k.skeletons = nil
@@ -944,6 +954,7 @@ func (tt *Tree) applyReload(parent RowKey) {
 	kids.reloading = true
 	kids.loading = map[int]bool{}
 	kids.failed = map[int]bool{}
+	kids.failedErr = nil
 	kids.served = nil
 	kids.exhausted = false
 	tt.requestPage(kids, 0)
@@ -974,6 +985,7 @@ func (tt *Tree) reconcileReload(kids *windowedKids) {
 		kids.order = nil
 		kids.total = -1
 		kids.failed = map[int]bool{}
+		kids.failedErr = nil
 		kids.loading = map[int]bool{}
 		kids.served = nil
 		kids.exhausted = false
@@ -1014,6 +1026,7 @@ func (tt *Tree) reconcileReload(kids *windowedKids) {
 	kids.order = nil
 	kids.loading = map[int]bool{}
 	kids.failed = map[int]bool{}
+	kids.failedErr = nil
 	kids.served = nil
 	kids.exhausted = false
 	kids.skeletons = nil

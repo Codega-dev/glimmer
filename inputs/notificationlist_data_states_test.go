@@ -118,18 +118,14 @@ func TestNotificationList_FailedShowsRetryInEveryLayout(t *testing.T) {
 		if notice.ActionLabel != "Try again" {
 			t.Fatalf("Stack: error Notice action = %q, want Try again", notice.ActionLabel)
 		}
-		// Closing it removes it even though the failure is still live.
+		// The "Try again" action itself asks the source again.
 		notice.Layout(render.Rect{W: 400, H: 80})
-		if notice.closeBtn == nil {
-			t.Fatal("Stack: error Notice has no close button")
-		}
-		notice.closeBtn.TriggerClick()
-		if len(n.stackHost.Children()) != 0 {
-			t.Fatal("Stack: error Notice still shown after it was closed")
+		if notice.actionBtn == nil {
+			t.Fatal("Stack: error Notice has no Try again button")
 		}
 		before := src.calls
 		src.fail = false
-		n.RetryFailedPages()
+		notice.actionBtn.TriggerClick()
 		if src.calls <= before {
 			t.Fatal("Stack: Try again did not ask the source again")
 		}
@@ -139,6 +135,27 @@ func TestNotificationList_FailedShowsRetryInEveryLayout(t *testing.T) {
 				if ch == core.Widget(n.stackDataErr) {
 					t.Fatal("Stack: error Notice still shown after a successful retry")
 				}
+			}
+		}
+		// Closing it removes it even though the failure is still live.
+		if n.stackDataErr != nil {
+			// Re-fail so a fresh error Notice appears to close.
+			src.fail = true
+			n.dataStatePending = true
+			n.dataStateDismissed = false
+			n.rebuildConcat()
+			n.Update()
+			if len(n.stackHost.Children()) != 1 {
+				t.Fatalf("Stack: %d children after re-failure, want one error Notice", len(n.stackHost.Children()))
+			}
+			notice2 := n.stackHost.Children()[0].(*Notice)
+			notice2.Layout(render.Rect{W: 400, H: 80})
+			if notice2.closeBtn == nil {
+				t.Fatal("Stack: error Notice has no close button")
+			}
+			notice2.closeBtn.TriggerClick()
+			if len(n.stackHost.Children()) != 0 {
+				t.Fatal("Stack: error Notice still shown after it was closed")
 			}
 		}
 	}
@@ -159,26 +176,45 @@ func TestNotificationList_FailedShowsRetryInEveryLayout(t *testing.T) {
 		if n.toasts.errToast.ActionLabel != "Try again" {
 			t.Fatalf("Toasts: error toast action = %q, want Try again", n.toasts.errToast.ActionLabel)
 		}
-		// Closing the error toast removes it even though the failure is
-		// still live: it stays only until closed or a retry succeeds.
+		// The toast stays until closed or a retry succeeds: it is still
+		// there before either happens.
 		errToast := n.toasts.errToast
-		errToast.Layout(render.Rect{W: 400, H: 80})
-		if errToast.closeBtn == nil {
-			t.Fatal("Toasts: error toast has no close button")
+		if errToast == nil {
+			t.Fatal("Toasts: error toast gone before close or retry")
 		}
-		errToast.closeBtn.TriggerClick()
-		if n.toasts.errToast != nil {
-			t.Fatal("Toasts: error toast still shown after it was closed")
+		// "Try again" (the action button) asks the source again, and a
+		// successful retry removes the toast.
+		errToast.Layout(render.Rect{W: 400, H: 80})
+		if errToast.actionBtn == nil {
+			t.Fatal("Toasts: error toast has no Try again button")
 		}
 		before := src.calls
 		src.fail = false
-		n.RetryFailedPages()
+		errToast.actionBtn.TriggerClick()
 		if src.calls <= before {
 			t.Fatal("Toasts: Try again did not ask the source again")
 		}
 		n.Update()
 		if n.toasts.errToast != nil {
 			t.Fatal("Toasts: error toast should be gone after a successful retry")
+		}
+		// Closing removes it even though the failure is still live.
+		src.fail = true
+		n.dataStatePending = true
+		n.dataStateDismissed = false
+		n.rebuildConcat()
+		n.Update()
+		if n.toasts.errToast == nil {
+			t.Fatal("Toasts: error toast did not reappear after re-failure")
+		}
+		errToast2 := n.toasts.errToast
+		errToast2.Layout(render.Rect{W: 400, H: 80})
+		if errToast2.closeBtn == nil {
+			t.Fatal("Toasts: error toast has no close button")
+		}
+		errToast2.closeBtn.TriggerClick()
+		if n.toasts.errToast != nil {
+			t.Fatal("Toasts: error toast still shown after it was closed")
 		}
 	}
 }
