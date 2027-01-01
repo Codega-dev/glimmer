@@ -6,6 +6,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/dispatch"
 	"github.com/ricochet2200/glimmer/menus"
 )
 
@@ -236,7 +237,7 @@ func (c *Completer) menuItems() []menus.MenuItem {
 	return out
 }
 
-// pick replaces the trailing trigger word with the item's commit text, moves
+// pick replaces the trailing trigger word with the item's commit text, leaves
 // the caret after it and closes the popup. Runs on the UI goroutine.
 func (c *Completer) pick(it CompletionItem) {
 	prefix, _, ok := c.triggerWord(c.input.Text())
@@ -248,7 +249,17 @@ func (c *Completer) pick(it CompletionItem) {
 	if c.commit != nil {
 		text = c.commit(it)
 	}
-	s := prefix + text
-	c.input.SetText(s)
-	c.input.SetCaretPosition(utf8.RuneCountInString(s))
+	replaceTriggerWord(c.input, c.menu, prefix, text)
+}
+
+// replaceTriggerWord puts text where input's value has the word a pick in menu
+// completes, which is all that follows prefix. It is an edit like typing: the
+// caret stands after text with nothing selected, and undo brings the word back.
+// A pick by pointer took the keyboard focus to the menu's list; it returns to
+// input, so typing goes on there.
+func replaceTriggerWord(input *TextInput, menu *Menu, prefix, text string) {
+	if menu.ownsFocus(dispatch.Focused()) {
+		dispatch.SetFocus(input)
+	}
+	input.replaceRange(utf8.RuneCountInString(prefix), utf8.RuneCountInString(input.Text()), text)
 }

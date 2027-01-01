@@ -801,7 +801,7 @@ func (d *Discussion) pickMention(c MentionCandidate) {
 		return
 	}
 	d.picked = append(d.picked, Mention{ID: c.ID, Name: c.Name})
-	d.text.SetText(prefix + "@" + c.Name + " ")
+	replaceTriggerWord(d.text, d.mentions, prefix, "@"+c.Name+" ")
 }
 
 func (d *Discussion) hideMentions() {

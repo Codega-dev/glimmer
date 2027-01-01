@@ -62,6 +62,11 @@ one-shot loader, `SetCommit` returns the text that replaces the trigger word
 key handling (Up/Down step, Enter/Tab commit, Esc closes). Chat's `/` slash
 popup and an `@` mention popup are the same completer with different rows.
 
+A pick is an edit like typing, whether it came from a key, a click or a touch: the
+caret stands after the inserted text, the input has the keyboard focus, and one undo
+brings back the word that was typed. The word is the last one of the text; a trigger
+typed in the middle of it offers nothing.
+
 In query mode (`SetQuery`), the host supplies rows live as the trigger word
 changes: `check` calls the query function with the current query whenever it
 changes, the host delivers matches through `SetItems`, and those rows are

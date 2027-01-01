@@ -119,7 +119,7 @@ opening a thread does not jump the page to its end.
   plain wrapped label with mentions flattened to `@Name`.
 - Mentions: typing `@` calls the supplier, and so does each letter after it; the popup
   shows its last answer, and an answer to letters that are no longer the ones typed is
-  dropped. A pick inserts plain `@Name`
+  dropped. A pick inserts plain `@Name`, leaves the caret after it,
   and the submission carries `Mentions []Mention{ID, Name}`. The host writes
   the GLFM form `[@Name](user:<id>)` (see [GLFM](../../../glfm.md)).
 

@@ -147,6 +147,76 @@ var pickFields = []struct {
 	}},
 }
 
+// Typing goes on after a picked name, whichever way it was picked, and one undo
+// takes the pick back to the letters it replaced.
+func TestPickedMentionLeavesTheCaretAfterIt(t *testing.T) {
+	for _, field := range pickFields {
+		for _, way := range pickWays {
+			for _, c := range []struct{ name, before, typed, full string }{
+				{"alone", "", "@emm", "Emma Stone"},
+				{"after text", "ask ", "@emm", "Emma Stone"},
+				{"on a second line", "ask\n", "@emm", "Emma Stone"},
+				{"nothing typed after the sign", "", "@", "Emma Stone"},
+				{"several bytes", "où est ", "@zo", "Zoë Çelik"},
+				{"right to left", "שלום ", "@נו", "נועה לוי"},
+				{"a character of several runes", "👩‍👩‍👧 ", "@fam", "Fam 👩‍👩‍👧"},
+			} {
+				t.Run(field.name+"/"+way.name+"/"+c.name, func(t *testing.T) {
+					root, in := field.build(t, c.full, "Bo Diaz")
+					r := newPickRig(t, root, 500, 600)
+					in.SetText(c.before)
+					in.SetSelection(1<<20, 1<<20)
+					dispatch.SetFocus(in)
+					r.typeText(c.typed)
+					way.pick(r)
+					picked := c.before + "@" + c.full + " "
+					if in.Text() != picked {
+						t.Fatalf("picked %q, want %q", in.Text(), picked)
+					}
+					if a, b := in.SelectionRange(); a != b || b != len([]rune(picked)) {
+						t.Errorf("selection [%d, %d) after the pick, want a caret at %d", a, b, len([]rune(picked)))
+					}
+					r.typeText("hi")
+					if in.Text() != picked+"hi" {
+						t.Errorf("typing on gives %q, want %q", in.Text(), picked+"hi")
+					}
+					r.press(core.KeyZ, core.KeyControl)
+					r.press(core.KeyZ, core.KeyControl)
+					if in.Text() != c.before+c.typed {
+						t.Errorf("undoing the letters and the pick gives %q, want %q", in.Text(), c.before+c.typed)
+					}
+					if a, b := in.SelectionRange(); a != b || b != len([]rune(c.before+c.typed)) {
+						t.Errorf("selection [%d, %d) after undo", a, b)
+					}
+					r.press(core.KeyY, core.KeyControl)
+					if in.Text() != picked || in.CaretPosition() != len([]rune(picked)) {
+						t.Errorf("redo gives %q with the caret at %d", in.Text(), in.CaretPosition())
+					}
+				})
+			}
+		}
+	}
+}
+
+// An "@" typed over selected text replaces it, and the pick goes there.
+func TestPickedMentionReplacesWhatWasSelected(t *testing.T) {
+	for _, field := range pickFields {
+		t.Run(field.name, func(t *testing.T) {
+			root, in := field.build(t, "Emma Stone", "Bo Diaz")
+			r := newPickRig(t, root, 500, 600)
+			in.SetText("ask somebody")
+			in.SetSelection(4, 12)
+			dispatch.SetFocus(in)
+			r.typeText("@e")
+			r.press(core.KeyEnter)
+			r.typeText("x")
+			if want := "ask @Emma Stone x"; in.Text() != want {
+				t.Errorf("text = %q, want %q", in.Text(), want)
+			}
+		})
+	}
+}
+
 // The popup on screen shows the rows that fit what is typed, and a click picks
 // the row under it.
 func TestCompletionPopupShowsWhatItPicks(t *testing.T) {
