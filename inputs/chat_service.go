@@ -120,7 +120,7 @@ func (c *Chat) runService(svc ChatService, sub ChatSubmission) {
 	c.turn = t
 	c.AppendMessage(ChatRoleUser, sub.Text, sub.Attachments...)
 	c.SetBusy(true)
-	go c.watchServiceIdle(t)
+	go c.watchServiceIdle(t, serviceTurnTimeout)
 	go func() {
 		err := svc.Respond(ctx, ChatRequest{Text: sub.Text, Attachments: sub.Attachments, Context: sub.Context.Clone()}, func(ch ChatChunk) {
 			t.touch()
@@ -131,7 +131,7 @@ func (c *Chat) runService(svc ChatService, sub ChatSubmission) {
 }
 
 // watchServiceIdle enforces the idle cap: when no chunk has arrived for
-// serviceTurnTimeout the turn's context is cancelled, ending the turn the
+// timeout the turn's context is cancelled, ending the turn the
 // same way a stop does (Respond's return closes it out on the UI
 // goroutine). The idle clock does not run while an approval requested
 // through AwaitApproval is waiting for the person — each poll with a
@@ -139,8 +139,7 @@ func (c *Chat) runService(svc ChatService, sub ChatSubmission) {
 // own Done (finished, stopped, or cleared turns need nothing) and touches
 // nothing on the transcript itself, so it never races the UI goroutine's
 // ownership of c.turn.
-func (c *Chat) watchServiceIdle(t *serviceTurn) {
-	timeout := serviceTurnTimeout
+func (c *Chat) watchServiceIdle(t *serviceTurn, timeout time.Duration) {
 	poll := serviceIdlePollInterval
 	if poll <= 0 || poll*2 > timeout {
 		poll = timeout / 2
