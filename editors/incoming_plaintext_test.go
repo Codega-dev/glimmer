@@ -18,7 +18,7 @@ func TestApplyIncoming_PlainTextBlankLines(t *testing.T) {
 		}
 		return strings.Join(l, "\n")
 	}
-	for range 1000 {
+	for range shortCount(1000, 250) {
 		base, theirs := text(), text()
 		ed := NewEditorFromSource("ed", base, PlainTextFlavor{})
 		if _, err := ed.ApplyIncoming(base, theirs, ""); err != nil {
