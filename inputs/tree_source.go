@@ -32,6 +32,10 @@ type windowedKids struct {
 	// re-requests a served window, so completing a level terminates.
 	served    map[int]bool
 	exhausted bool // streaming: last page returned 0 rows
+	// reloading marks a ChangeReload refetch in flight. The rows already
+	// held stay painted (and in order/byKey) until the first page answers,
+	// then reconcileReload replaces them with the new answer.
+	reloading bool
 
 	// skeletons holds the stable placeholder *TreeNode for each
 	// not-yet-arrived row, so indexOf and the per-row Selected map keep
@@ -193,9 +197,13 @@ func (tt *Tree) handlePageResult(kids *windowedKids, offset int, page Page, err 
 		}
 	}
 	if err != nil {
+		kids.reloading = false
 		kids.failed[offset] = true
 		tt.Repaint()
 		return
+	}
+	if offset == 0 && kids.reloading {
+		tt.reconcileReload(kids)
 	}
 	delete(kids.failed, offset)
 	if kids.served == nil {
@@ -915,10 +923,38 @@ func (tt *Tree) applyRemove(c Change) {
 }
 
 func (tt *Tree) applyReload(parent RowKey) {
-	// "" = whole tree. Drop every cache except byKey entries that are
-	// still Selected (preserve pointer identity for the user's selection
-	// through the reload).
-	if parent == "" {
+	// A reload refetches without blanking what the tree already holds:
+	// the rows stay painted (and in order/byKey) until the first page of
+	// the new answer arrives, then reconcileReload swaps them out. A
+	// source that never answers leaves the held rows on screen.
+	kids, ok := tt.srcKids[parent]
+	if !ok {
+		if parent != "" {
+			return
+		}
+		tt.ensureKids("")
+		tt.refresh()
+		tt.Repaint()
+		return
+	}
+	kids.reloading = true
+	kids.loading = map[int]bool{}
+	kids.failed = map[int]bool{}
+	kids.served = nil
+	kids.exhausted = false
+	tt.requestPage(kids, 0)
+	tt.refresh()
+	tt.Repaint()
+}
+
+// reconcileReload replaces the rows held for a reloaded level with the new
+// answer, keeping pointer identity only for rows that are still Selected
+// (a selection that survives the reload still points at its node). For the
+// root it also drops every cache below, except the retained selected nodes,
+// and returns the pagination window to the start.
+func (tt *Tree) reconcileReload(kids *windowedKids) {
+	kids.reloading = false
+	if kids.key == "" {
 		retainedNode := map[*TreeNode]srcNodeRef{}
 		for n, ref := range tt.srcNodeKey {
 			if tt.selected[n] {
@@ -926,7 +962,17 @@ func (tt *Tree) applyReload(parent RowKey) {
 			}
 		}
 		tt.srcNodeKey = retainedNode
-		tt.srcKids = map[RowKey]*windowedKids{}
+		// Reset the root level in place so handlePageResult keeps placing
+		// into the same *windowedKids it was called with.
+		kids.byKey = map[RowKey]*TreeNode{}
+		kids.order = nil
+		kids.total = -1
+		kids.failed = map[int]bool{}
+		kids.loading = map[int]bool{}
+		kids.served = nil
+		kids.exhausted = false
+		kids.skeletons = nil
+		tt.srcKids = map[RowKey]*windowedKids{"": kids}
 		tt.resetPageOffset()
 		// Every row re-pages with fresh Cells; a retained selected row is
 		// updated in place via applyRowTo during the page fetch. Drop the
@@ -936,28 +982,18 @@ func (tt *Tree) applyReload(parent RowKey) {
 		// widget showing the previous selection's value.
 		tt.cells = map[cellKey]core.Widget{}
 		tt.staleChildOrder()
-		// Pre-seed retained BEFORE paging so handlePageResult finds them
-		// and refreshes their data via applyRowTo. Seeding after (the old
-		// order) overwrote fresh rows with stale pointers.
 		for n, ref := range retainedNode {
-			k, ok := tt.srcKids[ref.parent]
-			if !ok {
-				k = &windowedKids{key: ref.parent, total: -1, byKey: map[RowKey]*TreeNode{}, loading: map[int]bool{}, failed: map[int]bool{}}
-				tt.srcKids[ref.parent] = k
+			k := kids
+			if ref.parent != "" {
+				var ok bool
+				k, ok = tt.srcKids[ref.parent]
+				if !ok {
+					k = &windowedKids{key: ref.parent, total: -1, byKey: map[RowKey]*TreeNode{}, loading: map[int]bool{}, failed: map[int]bool{}}
+					tt.srcKids[ref.parent] = k
+				}
 			}
 			k.byKey[ref.key] = n
 		}
-		if _, ok := tt.srcKids[""]; !ok {
-			tt.ensureKids("")
-		} else {
-			tt.requestPage(tt.srcKids[""], 0)
-		}
-		tt.refresh()
-		tt.Repaint()
-		return
-	}
-	kids, ok := tt.srcKids[parent]
-	if !ok {
 		return
 	}
 	retained := map[RowKey]*TreeNode{}
@@ -969,7 +1005,7 @@ func (tt *Tree) applyReload(parent RowKey) {
 		}
 	}
 	kids.byKey = retained
-	kids.order = kids.order[:0]
+	kids.order = nil
 	kids.loading = map[int]bool{}
 	kids.failed = map[int]bool{}
 	kids.served = nil
@@ -988,9 +1024,6 @@ func (tt *Tree) applyReload(parent RowKey) {
 			}
 		}
 	}
-	tt.requestPage(kids, 0)
-	tt.refresh()
-	tt.Repaint()
 }
 
 // isSourceSentinel reports whether n is a skeleton placeholder minted by

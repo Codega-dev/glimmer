@@ -4,6 +4,7 @@ import (
 	"errors"
 	"image"
 	"image/color"
+	"math"
 	"reflect"
 	"strings"
 	"testing"
@@ -16,6 +17,8 @@ import (
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/data"
 	"github.com/ricochet2200/glimmer/dispatch"
+	"github.com/ricochet2200/glimmer/editors"
+	"github.com/ricochet2200/glimmer/files"
 	"github.com/ricochet2200/glimmer/inputs"
 	"github.com/ricochet2200/glimmer/layout"
 	"github.com/ricochet2200/glimmer/mainwindow"
@@ -124,6 +127,67 @@ func dsFeeder(name string, k dsKind) (core.Widget, bool) {
 			return l, func(r data.Row) { l.SetText(r.Label) }
 		})
 		return c, true
+	case "Card":
+		c := inputs.NewCard("ds-card")
+		c.SetLayout(layout.NewVerticalLayout(0))
+		src := dsRowSource(k)
+		dsLastSource = src
+		c.SetSource(src, func() (core.Widget, func(data.Row)) {
+			l := inputs.NewLabel("ds-row", "")
+			return l, func(r data.Row) { l.SetText(r.Label) }
+		})
+		return c, true
+	case "Checkbox":
+		c := inputs.NewCheckbox("ds-checkbox", nil)
+		src := dsStringSource(k)
+		dsLastSource = src
+		c.SetSource(src)
+		return c, true
+	case "RadioButton":
+		r := inputs.NewRadioButton("ds-radio", nil)
+		src := dsStringSource(k)
+		dsLastSource = src
+		r.SetSource(src)
+		return r, true
+	case "FontPicker":
+		f := inputs.NewFontPicker("ds-fontpicker")
+		src := dsStringSource(k)
+		dsLastSource = src
+		f.SetSource(src)
+		return f, true
+	case "FileExplorer":
+		f := files.NewFileExplorer("ds-fileexplorer")
+		src := dsTreeSource(k)
+		dsLastSource = src
+		f.SetSource(src)
+		return f, true
+	case "DiagnosticsPill":
+		p := editors.NewDiagnosticsPill("ds-diagnostics")
+		src := dsRowSource(k)
+		dsLastSource = src
+		p.SetSource(src, func() (core.Widget, func(data.Row)) {
+			l := inputs.NewLabel("ds-row", "")
+			return l, func(r data.Row) { l.SetText(r.Label) }
+		})
+		return p, true
+	case "MetaPanel":
+		p := editors.NewMetaPanel("ds-meta")
+		src := dsRowSource(k)
+		dsLastSource = src
+		p.SetSource(src, func() (core.Widget, func(data.Row)) {
+			l := inputs.NewLabel("ds-row", "")
+			return l, func(r data.Row) { l.SetText(r.Label) }
+		})
+		return p, true
+	case "SymbolPicker":
+		p := editors.NewSymbolPicker("ds-symbols")
+		src := dsRowSource(k)
+		dsLastSource = src
+		p.SetSource(src, func() (core.Widget, func(data.Row)) {
+			l := inputs.NewLabel("ds-row", "")
+			return l, func(r data.Row) { l.SetText(r.Label) }
+		})
+		return p, true
 	case "Scatter3D":
 		s := charts.NewScatter3D("ds-scatter")
 		src := dsFrameSource(k)
@@ -146,14 +210,12 @@ func dsFeeder(name string, k dsKind) (core.Widget, bool) {
 	return nil, false
 }
 
-// dsAcceptsSource reports whether a catalog entry accepts a data source
-// directly: it declares a SetSource method taking a data source (not a
-// string) itself. A widget that only inherits a SetSource through an
-// embedded field (Card through Container, Checkbox through
-// SelectableList) is covered through its base widget's feeder, not
-// separately. The distinction is structural: a promoted method's
-// parameter list matches the embedded type's SetSource, while a
-// declared one is the only SetSource with its signature on the type.
+// dsAcceptsSource reports whether a catalog entry accepts a data source:
+// its built instance has a SetSource method whose argument is not a
+// string. Both directly declared and promoted (embedded) SetSource methods
+// count — Card accepts one through Container, Checkbox through
+// SelectableList — so every catalog widget that can be fed a source is
+// covered. A string-fed SetSource (Editor, Deck) is not a data source.
 func dsAcceptsSource(w catalog.Widget) bool {
 	if w.New == nil {
 		return false
@@ -167,49 +229,8 @@ func dsAcceptsSource(w catalog.Widget) bool {
 	if !ok {
 		return false
 	}
-	// string-fed SetSource (Editor, Deck) is not a data source.
 	if m.Type.NumIn() <= 1 || m.Type.In(1).Kind() == reflect.String {
 		return false
-	}
-	return !dsPromotedSetSource(typ, m.Type)
-}
-
-// dsPromotedSetSource reports whether typ's SetSource is promoted from
-// an anonymous embedded field: some embedded type has a SetSource with
-// the same parameter list (the receiver differs, so compare only the
-// parameters, not the whole signature).
-func dsPromotedSetSource(typ, m reflect.Type) bool {
-	if typ.Kind() == reflect.Ptr {
-		typ = typ.Elem()
-	}
-	if typ.Kind() != reflect.Struct {
-		return false
-	}
-	for i := 0; i < typ.NumField(); i++ {
-		f := typ.Field(i)
-		if !f.Anonymous {
-			continue
-		}
-		for _, ft := range []reflect.Type{f.Type, f.Type.Elem()} {
-			if ft.Kind() != reflect.Ptr && ft.Kind() != reflect.Struct {
-				continue
-			}
-			if em, ok := ft.MethodByName("SetSource"); ok && dsParamsEqual(em.Type, m) {
-				return true
-			}
-		}
-	}
-	return false
-}
-
-func dsParamsEqual(a, b reflect.Type) bool {
-	if a.NumIn() != b.NumIn() {
-		return false
-	}
-	for i := 1; i < a.NumIn(); i++ {
-		if a.In(i) != b.In(i) {
-			return false
-		}
 	}
 	return true
 }
@@ -639,6 +660,25 @@ var dsBaselineBacklog = map[string]string{
 	"PropertyGrid:waiting":     "no waiting picture: the grid paints blank until the first page",
 	"PropertyGrid:failed":      "a failed first page paints like an empty grid",
 	"Scatter3D:waiting":        "no waiting picture: the scatter paints blank until the first query",
+	"Card:waiting":             "no waiting picture: the card paints blank until the first page",
+	"Card:failed":              "a failed first page paints like an empty card",
+	"Checkbox:waiting":         "no waiting picture: the checkbox list paints blank until the first answer",
+	"Checkbox:failed":          "a failed fetch paints like an empty checkbox list",
+	"DiagnosticsPill:waiting":  "hidden while unbound: no waiting picture",
+	"DiagnosticsPill:empty":    "hidden while unbound: rows paint like an empty pill",
+	"DiagnosticsPill:failed":   "hidden while unbound: a failed fetch paints like an empty pill",
+	"DiagnosticsPill:rows":     "hidden while unbound: paints no rows picture to keep on reload",
+	"FileExplorer:waiting":     "root page unanswered paints only a single skeleton bar",
+	"FileExplorer:failed":      "a failed root page paints like the waiting skeleton",
+	"FontPicker:waiting":       "no waiting picture: the picker paints blank until the first answer",
+	"FontPicker:empty":         "rows answer paints like an empty picker",
+	"FontPicker:failed":        "a failed fetch paints like an empty picker",
+	"MetaPanel:waiting":        "no waiting picture: the panel paints blank until the first page",
+	"MetaPanel:failed":         "a failed first page paints like an empty panel",
+	"RadioButton:waiting":      "no waiting picture: the radio list paints blank until the first answer",
+	"RadioButton:failed":       "a failed fetch paints like an empty radio list",
+	"SymbolPicker:waiting":     "no waiting picture: the picker paints blank until the first page",
+	"SymbolPicker:failed":      "a failed first page paints like an empty picker",
 }
 
 // dsPaint builds w at a fixed size, theme and clock and paints it headless.
@@ -679,25 +719,100 @@ func dsDiffCount(a, b *image.RGBA) int {
 	return n
 }
 
-// dsInkCount counts pixels differing from bg by more than 8 per channel.
-func dsInkCount(img *image.RGBA, bg color.RGBA) int {
-	n := 0
-	for y := 0; y < img.Bounds().Dy(); y++ {
-		for x := 0; x < img.Bounds().Dx(); x++ {
-			p := img.RGBAAt(x, y)
-			if abs(int(p.R)-int(bg.R)) > 8 || abs(int(p.G)-int(bg.G)) > 8 || abs(int(p.B)-int(bg.B)) > 8 {
-				n++
-			}
-		}
-	}
-	return n
-}
-
 func abs(v int) int {
 	if v < 0 {
 		return -v
 	}
 	return v
+}
+
+// Thresholds for the waiting picture's differing area. A single Tree
+// skeleton bar at the check's size covers ~15.5k pixels at under 2:1
+// contrast, so it fails both.
+const (
+	dsMinWaitArea     = 20000
+	dsMinWaitContrast = 3.0
+	dsMinRowsRetained = 0.9
+)
+
+// dsCompositeOver flattens a premultiplied RGBA pixel onto bg.
+func dsCompositeOver(c, bg color.RGBA) color.RGBA {
+	inv := 255 - int(c.A)
+	ch := func(v uint8, b uint8) uint8 {
+		n := int(v) + int(b)*inv/255
+		if n > 255 {
+			n = 255
+		}
+		return uint8(n)
+	}
+	return color.RGBA{ch(c.R, bg.R), ch(c.G, bg.G), ch(c.B, bg.B), 255}
+}
+
+func dsLinear(v float64) float64 {
+	if v <= 0.04045 {
+		return v / 12.92
+	}
+	return math.Pow((v+0.055)/1.055, 2.4)
+}
+
+func dsLuminance(c color.RGBA) float64 {
+	return 0.2126*dsLinear(float64(c.R)/255) +
+		0.7152*dsLinear(float64(c.G)/255) +
+		0.0722*dsLinear(float64(c.B)/255)
+}
+
+// dsContrastRatio is the WCAG contrast ratio between two opaque colours.
+func dsContrastRatio(a, b color.RGBA) float64 {
+	la, lb := dsLuminance(a), dsLuminance(b)
+	if lb > la {
+		la, lb = lb, la
+	}
+	return (la + 0.05) / (lb + 0.05)
+}
+
+// dsDiffContrast measures contrast on the area that differs between a and
+// b: it returns the strongest WCAG contrast ratio between the two pictures
+// over their differing pixels, each composited onto white. Pixels equal in
+// both pictures are not part of the differing area and do not count.
+func dsDiffContrast(a, b *image.RGBA) float64 {
+	white := color.RGBA{255, 255, 255, 255}
+	best := 0.0
+	for y := 0; y < a.Bounds().Dy(); y++ {
+		for x := 0; x < a.Bounds().Dx(); x++ {
+			pa, pb := a.RGBAAt(x, y), b.RGBAAt(x, y)
+			if pa == pb {
+				continue
+			}
+			c := dsContrastRatio(dsCompositeOver(pa, white), dsCompositeOver(pb, white))
+			if c > best {
+				best = c
+			}
+		}
+	}
+	return best
+}
+
+// dsRowsStillPainted reports whether at least dsMinRowsRetained of the
+// inked pixels in rowsPic are still inked in after. It fails when the rows
+// picture itself has no ink: there were no rows pixels to still paint.
+func dsRowsStillPainted(rowsPic, after *image.RGBA, bg color.RGBA) bool {
+	total, kept := 0, 0
+	for y := 0; y < rowsPic.Bounds().Dy(); y++ {
+		for x := 0; x < rowsPic.Bounds().Dx(); x++ {
+			if !dsInked(rowsPic.RGBAAt(x, y), bg) {
+				continue
+			}
+			total++
+			if dsInked(after.RGBAAt(x, y), bg) {
+				kept++
+			}
+		}
+	}
+	return total > 0 && float64(kept) >= float64(total)*dsMinRowsRetained
+}
+
+func dsInked(p, bg color.RGBA) bool {
+	return abs(int(p.R)-int(bg.R)) > 8 || abs(int(p.G)-int(bg.G)) > 8 || abs(int(p.B)-int(bg.B)) > 8
 }
 
 func TestDataStateConformance(t *testing.T) {
@@ -726,7 +841,7 @@ func TestDataStateConformance(t *testing.T) {
 		// over: the host is Plain, so the canvas starts transparent
 		// (zero RGBA) and only widget paint differs from it.
 		bg := color.RGBA{}
-		check := func(state string, fails bool) {
+		check := func(state string, fails bool, reason string) {
 			key := w.Name + ":" + state
 			if _, inBase := dsBaselineBacklog[key]; inBase {
 				if !fails {
@@ -735,26 +850,30 @@ func TestDataStateConformance(t *testing.T) {
 				return
 			}
 			if fails {
-				problems = append(problems, key+": state not distinguishable")
+				problems = append(problems, key+": "+reason)
 			}
 		}
 		// Waiting, empty and failed must be three different pictures.
 		// The waiting picture must not be a faint one: the area that
 		// differs from empty must be substantial (above one skeleton
-		// bar, ~15k px at this size) and high-contrast.
-		ink := dsInkCount(pics[dsWaiting], bg)
-		waitingFails := dsDiffCount(pics[dsWaiting], pics[dsEmpty]) < 20000 || ink < 20000
-		check("waiting", waitingFails)
-		check("empty", dsDiffCount(pics[dsEmpty], pics[dsRows]) == 0)
+		// bar, ~15.5k px at this size) and carry at least 3:1 contrast
+		// measured on that differing area.
+		waitDiff := dsDiffCount(pics[dsWaiting], pics[dsEmpty])
+		waitContrast := dsDiffContrast(pics[dsWaiting], pics[dsEmpty])
+		waitingFails := waitDiff < dsMinWaitArea || waitContrast < dsMinWaitContrast
+		check("waiting", waitingFails, "waiting is not a substantial, high-contrast picture over empty")
+		check("empty", dsDiffCount(pics[dsEmpty], pics[dsRows]) == 0,
+			"empty and rows paint the same picture")
 		check("failed", dsDiffCount(pics[dsFailed], pics[dsEmpty]) == 0 ||
-			dsDiffCount(pics[dsFailed], pics[dsWaiting]) == 0)
+			dsDiffCount(pics[dsFailed], pics[dsWaiting]) == 0,
+			"failed paints like empty or waiting")
 		// Reload: paint the rows picture, then hang the SAME bound
 		// source's next fetch (via ChangeReload, the mid-life refetch
 		// path) and repaint. The rows from the previous fetch must
-		// still be painted — the picture must not go blank, and must
-		// keep at least half of the rows picture's ink. Rebinding to a
-		// fresh waiting source would exercise SetSource clearing, not
-		// the StateReporter invariant that held data stays painted.
+		// still be painted — the row ink of the rows picture must
+		// survive the pending reload. Rebinding to a fresh waiting
+		// source would exercise SetSource clearing, not the
+		// StateReporter invariant that held data stays painted.
 		inst, ok := dsFeeder(w.Name, dsRows)
 		if !ok {
 			problems = append(problems, w.Name+": rows feeder missing for reload check")
@@ -766,9 +885,8 @@ func TestDataStateConformance(t *testing.T) {
 			continue
 		}
 		after := dsPaint(t, inst)
-		if dsDiffCount(after, rowsPic) > 0 && dsInkCount(after, bg) < dsInkCount(rowsPic, bg)/2 {
-			problems = append(problems, w.Name+": rows disappeared on a pending reload")
-		}
+		check("rows", !dsRowsStillPainted(rowsPic, after, bg),
+			"rows disappeared on a pending reload")
 	}
 	for k := range dsBaselineBacklog {
 		// staleness is checked per widget above; names unknown to the
@@ -878,7 +996,10 @@ func dsHang(name string, inst core.Widget) bool {
 			return dsHangSource(kb.Source())
 		}
 	}
-	return false
+	// Promoted-source catalog widgets (Card, Checkbox, RadioButton,
+	// FontPicker, FileExplorer, DiagnosticsPill, MetaPanel, SymbolPicker)
+	// have no shared Source accessor; hang the source their feeder bound.
+	return dsHangSource(dsLastSource)
 }
 
 // dsHangSource hangs the next fetch of src and publishes ChangeReload

@@ -383,11 +383,16 @@ gate is described in
 A widget that loads through `data.FetchAll` (ComboBox, SelectableList,
 ButtonGroup, Kanban, Chat, Timeline, Stepper, TabView) keeps one
 `data.FetchState` instead of its own waiting / failed flags: `Begin` on a
-fetch, `Succeed` on an answer (empty counts), `Fail` on an error. The
-widget exposes it as `data.StateReporter` (`DataState() (data.State,
-error)`), so a host can tell waiting, ready and failed apart. A widget
-that already holds rows keeps painting them during a later fetch. The
-waiting, empty and failed pictures must differ — see
+fetch, `Succeed` on an answer (empty counts), `Fail` on an error. Any
+widget that accepts a data source — including one that inherits
+`SetSource` from an embedded widget such as Card through Container or
+Checkbox through SelectableList — implements the optional
+`data.StateReporter` (`DataState() (data.State, error)`) interface, so a
+host can tell waiting, ready and failed apart. Its invariant is that
+`Begin` leaves an already-populated widget on the state of the data it
+holds, `Fail` reports failed with the error, `Succeed` reports ready, and
+a widget that already holds rows keeps painting them during a later fetch
+or reload. The waiting, empty and failed pictures must differ — see
 [Testing and conformance](testing-and-conformance.md#data-state-gate).
 
 ## See also
