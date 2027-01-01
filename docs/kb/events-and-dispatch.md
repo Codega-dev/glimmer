@@ -258,7 +258,7 @@ focus with a ring, a tooltip or the like asks it when it draws, so a button that
 click focused, or that a menu or a dialog gave the focus back to after one, has
 the focus and looks at rest. The next key shows it: the dispatcher repaints the
 focused widget then. A key pressed with Ctrl, Alt or Meta is a shortcut and does
-not count. Text fields show their focus either way, for it is where typing goes.
+not count, unless it moves the focus: then the new place is shown. Text fields show their focus either way, for it is where typing goes.
 
 **Focus restore:** `Dialog.Show` remembers the widget that had focus before it
 took focus; `Dialog.Close` gives focus back to it when it is still attached to a

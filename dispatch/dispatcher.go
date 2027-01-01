@@ -67,6 +67,8 @@ type Dispatcher struct {
 	// pointerLast is set while the last thing pressed was the pointer rather than
 	// a key; see FocusVisible.
 	pointerLast bool
+	// inKeyDown is set while a key press is handled; see SetFocus.
+	inKeyDown bool
 	// captureStack is the LIFO stack of widgets that have requested mouse
 	// capture. Captured() returns the top (most-recently captured) entry.
 	// A stack rather than a single slot so that nested captures restore
@@ -144,6 +146,10 @@ func (d *Dispatcher) SetFocus(w core.Widget) {
 	}
 	prev := d.focused
 	d.focused = w
+	if d.inKeyDown && w != nil {
+		// Before OnFocus, which a ToolTip answers by showing or not.
+		d.pointerLast = false
+	}
 	// Focus rings and carets follow the focused widget; see core.MarkFrameDirty.
 	core.MarkFrameDirty()
 	when := time.Now()
@@ -164,7 +170,8 @@ func (d *Dispatcher) SetFocus(w core.Widget) {
 // a press of the mouse or a finger until the next key, so a focus that a click
 // moved, or that a menu or a dialog gave back after one, is there but not
 // marked. It is true before the first press. A key pressed with Ctrl, Alt or
-// Meta is a shortcut, which people at the mouse use too, and changes nothing.
+// Meta is a shortcut, which people at the mouse use too, and changes nothing
+// unless it moves the focus.
 // This is the web's :focus-visible. A text field shows its focus either way: that
 // is where typing goes.
 func (d *Dispatcher) FocusVisible() bool { return !d.pointerLast }
@@ -1062,6 +1069,8 @@ func (d *Dispatcher) handleKeyDown(root core.Widget, ev *core.KeyEvent) {
 	if !isModifierKey(ev.Key) && ev.Modifiers&(core.ModCtrl|core.ModAlt|core.ModMeta) == 0 {
 		d.notePress(false)
 	}
+	defer func(was bool) { d.inKeyDown = was }(d.inKeyDown)
+	d.inKeyDown = true
 	d.bubbleKey(d.keyStart(root), ev, keyDownOf)
 	if ev.Handled {
 		return

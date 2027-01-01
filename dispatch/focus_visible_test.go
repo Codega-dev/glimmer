@@ -57,3 +57,54 @@ func TestFocusVisible(t *testing.T) {
 		}
 	}
 }
+
+// A shortcut that moves the focus shows it, and the widget that gets it is told
+// so in time: a ToolTip decides in OnFocus. One that takes the focus away, or that
+// runs while the focus stays, shows nothing.
+func TestShortcutThatMovesTheFocusShowsIt(t *testing.T) {
+	root := core.NewBaseWidget("root")
+	root.SetBounds(render.Rect{W: 100, H: 100})
+	a, b := core.NewBaseWidget("a"), core.NewBaseWidget("b")
+	for _, w := range []*core.BaseWidget{a, b} {
+		w.Focusable = true
+		root.AddChild(w)
+	}
+	a.SetBounds(render.Rect{W: 50, H: 50})
+
+	for _, c := range []struct {
+		name string
+		key  core.Key
+		mods core.Modifiers
+		to   core.Widget
+		want bool
+	}{
+		{"Ctrl+K to another widget", core.KeyK, core.ModCtrl, b, true},
+		{"Cmd+K to another widget", core.KeyK, core.ModMeta, b, true},
+		{"Ctrl+K to the same widget", core.KeyK, core.ModCtrl, a, false},
+		{"Ctrl+K to nothing", core.KeyK, core.ModCtrl, nil, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			d := NewDispatcher()
+			d.SimulateClick(root, core.MouseButtonLeft, render.ScreenPoint{X: 10, Y: 10}, 0, time.Now())
+			if d.Focused() != core.Widget(a) || d.FocusVisible() {
+				t.Fatal("the click did not focus a, unmarked")
+			}
+			root.OnKeyDown = func(*core.KeyEvent) { d.SetFocus(c.to) }
+			told := false
+			b.OnFocus = func(ev *core.FocusEvent) { told = ev.Gained && d.FocusVisible() }
+			d.SimulateKeyDown(root, c.key, c.mods)
+			if got := d.FocusVisible(); got != c.want {
+				t.Errorf("shown %v, want %v", got, c.want)
+			}
+			if told != c.want {
+				t.Errorf("shown when the widget got the focus: %v, want %v", told, c.want)
+			}
+			// After the key a focus that the program moves follows the last press.
+			d.SimulateClick(root, core.MouseButtonLeft, render.ScreenPoint{X: 10, Y: 10}, 0, time.Now())
+			d.SetFocus(b)
+			if d.FocusVisible() {
+				t.Error("a focus moved after a click is shown")
+			}
+		})
+	}
+}
