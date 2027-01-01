@@ -64,6 +64,9 @@ func isModifierKey(k core.Key) bool {
 // second OnKeyUp until the source reports it pressed again.
 type Dispatcher struct {
 	focused core.Widget
+	// pointerLast is set while the last thing pressed was the pointer rather than
+	// a key; see FocusVisible.
+	pointerLast bool
 	// captureStack is the LIFO stack of widgets that have requested mouse
 	// capture. Captured() returns the top (most-recently captured) entry.
 	// A stack rather than a single slot so that nested captures restore
@@ -153,6 +156,29 @@ func (d *Dispatcher) SetFocus(w core.Widget) {
 		if cb := w.Base().OnFocus; cb != nil {
 			cb(&core.FocusEvent{ID: core.NextEventID(), Gained: true, When: when})
 		}
+	}
+}
+
+// FocusVisible reports whether the focus is to be shown: a ring, a tooltip, or
+// whatever else tells a person at the keyboard where they are. It is false from
+// a press of the mouse or a finger until the next key, so a focus that a click
+// moved, or that a menu or a dialog gave back after one, is there but not
+// marked. It is true before the first press. A key pressed with Ctrl, Alt or
+// Meta is a shortcut, which people at the mouse use too, and changes nothing.
+// This is the web's :focus-visible. A text field shows its focus either way: that
+// is where typing goes.
+func (d *Dispatcher) FocusVisible() bool { return !d.pointerLast }
+
+// notePress records whether the pointer or a key was pressed last, and repaints
+// the focused widget when that changes how it looks.
+func (d *Dispatcher) notePress(pointer bool) {
+	if d.pointerLast == pointer {
+		return
+	}
+	d.pointerLast = pointer
+	core.MarkFrameDirty()
+	if d.focused != nil {
+		d.focused.Base().Repaint()
 	}
 }
 
@@ -646,6 +672,8 @@ func (d *Dispatcher) handleMouseDown(root core.Widget, btn core.MouseButton, cur
 }
 
 func (d *Dispatcher) handleMouseDownKind(root core.Widget, btn core.MouseButton, cursor render.ScreenPoint, mods core.Modifiers, when time.Time, pointer core.PointerKind) {
+	// Before anything else: a popup this press closes may give the focus back.
+	d.notePress(true)
 	if pointer == core.PointerTouch && btn == core.MouseButtonLeft {
 		d.longPress.pressDelivered = true
 	}
@@ -1031,6 +1059,9 @@ func (d *Dispatcher) bubbleKey(start core.Widget, ev *core.KeyEvent, pick func(*
 // focus to the next (Shift+Tab: previous) focusable widget and Escape
 // cancels an active drag.
 func (d *Dispatcher) handleKeyDown(root core.Widget, ev *core.KeyEvent) {
+	if !isModifierKey(ev.Key) && ev.Modifiers&(core.ModCtrl|core.ModAlt|core.ModMeta) == 0 {
+		d.notePress(false)
+	}
 	d.bubbleKey(d.keyStart(root), ev, keyDownOf)
 	if ev.Handled {
 		return
@@ -1483,6 +1514,12 @@ func Focused() core.Widget {
 		return nil
 	}
 	return globalDispatcher.Focused()
+}
+
+// FocusVisible reports whether the focus is to be shown on the active
+// dispatcher (see Dispatcher.FocusVisible), and true when there is none.
+func FocusVisible() bool {
+	return globalDispatcher == nil || globalDispatcher.FocusVisible()
 }
 
 // CaptureMouse routes mouse events to w on the active dispatcher.

@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/ricochet2200/glimmer/canvas"
+	"github.com/ricochet2200/glimmer/dispatch"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
 )
@@ -220,7 +221,7 @@ func (l *Label) drawWrappedRuns(layer canvas.Surface, st *render.Style) {
 			col := l.runColor(p.Run)
 			render.DrawRichStyledText(layer, part, xLine+p.X, y, col, render.EnsureAttrDefaults(attr))
 		}
-		if l.linkHasFocus && l.focusedLinkRun >= 0 && l.focusedLinkRun < len(l.Runs) &&
+		if l.linkHasFocus && dispatch.FocusVisible() && l.focusedLinkRun >= 0 && l.focusedLinkRun < len(l.Runs) &&
 			runIsLinkRun(l.Runs[l.focusedLinkRun]) {
 			outline := theme.Active().Tokens.Primary
 			for _, p := range rl.Pieces {

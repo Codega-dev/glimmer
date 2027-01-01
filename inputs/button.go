@@ -7,6 +7,7 @@ import (
 	"github.com/ricochet2200/glimmer/canvas"
 	"github.com/ricochet2200/glimmer/catalog"
 	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/dispatch"
 	"github.com/ricochet2200/glimmer/menus"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
@@ -1004,19 +1005,20 @@ func (b *Button) applyShapeRadius(s *render.Style) *render.Style {
 	return &clone
 }
 
-// drawFocusRing paints the Material 3 focus ring when the button holds keyboard focus:
-// a rounded outline sitting in a small gap just outside the button, following
-// the same shape-role radius as the button's own corners. Drawn only when
-// enabled — a disabled button never shows focus. It lives outside the button's
-// fill, which the Label style cannot reach, so it is painted here on top of the
-// chrome rather than folded into the resolved style.
+// drawFocusRing paints the Material 3 focus ring when the button holds keyboard focus
+// and that focus is to be shown (dispatch.FocusVisible): a rounded outline
+// sitting in a small gap just outside the button, following the same shape-role
+// radius as the button's own corners. Drawn only when enabled — a disabled
+// button never shows focus. It lives outside the button's fill, which the Label
+// style cannot reach, so it is painted here on top of the chrome rather than
+// folded into the resolved style.
 //
 // Tab-strip buttons never paint the ring: the active-tab underline is already
 // the selection chrome, and an outer box around the tab reads as a second,
 // competing indicator (it lingered after every mouse click, since clicking a
 // tab focuses it).
 func (b *Button) drawFocusRing(surf canvas.Surface) {
-	if !b.focused || !b.Enabled {
+	if !b.focused || !b.Enabled || !dispatch.FocusVisible() {
 		return
 	}
 	if b.Variant == theme.ButtonTab {

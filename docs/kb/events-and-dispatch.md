@@ -251,6 +251,15 @@ container does not by itself remove its enabled children (disabled is not
 inherited). `SkipTabStop` widgets are skipped as before. If the scope has no
 focusable widget, Tab does nothing and focus stays where it is.
 
+**Whether the focus is shown:** `dispatch.FocusVisible()` is the web's
+`:focus-visible`. It is false from a press of the mouse or a finger until the next
+key, and true otherwise, also before the first press. A widget that marks its
+focus with a ring, a tooltip or the like asks it when it draws, so a button that a
+click focused, or that a menu or a dialog gave the focus back to after one, has
+the focus and looks at rest. The next key shows it: the dispatcher repaints the
+focused widget then. A key pressed with Ctrl, Alt or Meta is a shortcut and does
+not count. Text fields show their focus either way, for it is where typing goes.
+
 **Focus restore:** `Dialog.Show` remembers the widget that had focus before it
 took focus; `Dialog.Close` gives focus back to it when it is still attached to a
 live tree (its parent chain reaches the page root or an open overlay) and visible,

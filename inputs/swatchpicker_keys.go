@@ -3,6 +3,7 @@ package inputs
 import (
 	"github.com/ricochet2200/glimmer/canvas"
 	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/dispatch"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
 )
@@ -82,11 +83,11 @@ func (s *SwatchPicker) tileInRow(at, step int) int {
 	return best
 }
 
-// Draw paints the swatches and, while the picker has the focus, the ring around
-// the one the keys act on.
+// Draw paints the swatches and, while the picker has a focus that is shown, the
+// ring around the one the keys act on.
 func (s *SwatchPicker) Draw(surf canvas.Surface) {
 	s.BaseWidget.Draw(surf)
-	if !s.focused || len(s.tiles) == 0 {
+	if !s.focused || !dispatch.FocusVisible() || len(s.tiles) == 0 {
 		return
 	}
 	tok := theme.Active().Tokens
