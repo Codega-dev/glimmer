@@ -56,8 +56,8 @@ func (m *Menu) MatchCount() int {
 	return len(m.visibleIndexes())
 }
 
-// MoveHighlight steps the highlight, clamped to the matches. No-op with no
-// matches.
+// MoveHighlight steps the highlight, clamped to the matches, and scrolls an
+// open popup so that the highlighted row is in view. No-op with no matches.
 func (m *Menu) MoveHighlight(delta int) {
 	n := len(m.visibleIndexes())
 	if n == 0 {
@@ -72,6 +72,9 @@ func (m *Menu) MoveHighlight(delta int) {
 		m.highlight = n - 1
 	}
 	m.syncHighlight()
+	if m.pop != nil {
+		m.content.scrollToRow(m.highlight)
+	}
 }
 
 // PickHighlighted runs the highlighted row's OnClick (which closes the

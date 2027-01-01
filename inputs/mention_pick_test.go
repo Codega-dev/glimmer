@@ -209,3 +209,37 @@ func TestOpenMenuTakesNewItems(t *testing.T) {
 		t.Errorf("Enter picked %q, open %v", picked, m.IsOpen())
 	}
 }
+
+// Stepping through more rows than the popup has room for keeps the highlighted
+// one on screen.
+func TestCompletionHighlightStaysOnScreen(t *testing.T) {
+	var names []string
+	for i := range 20 {
+		names = append(names, "Person "+string(rune('A'+i)))
+	}
+	root, in := pickFields[1].build(t, names...)
+	r := newPickRig(t, root, 500, 260)
+	dispatch.SetFocus(in)
+	r.typeText("@")
+	seen := func(i int) {
+		t.Helper()
+		l := r.shownList()
+		_, y := r.rowPoint(i)
+		if body := l.Bounds(); !l.IsSelected(l.VisibleNodes()[i]) || y < body.Y || y > body.Bottom() {
+			t.Errorf("row %d: selected %v, its middle at %d, the list from %d to %d", i, l.IsSelected(l.VisibleNodes()[i]), y, body.Y, body.Bottom())
+		}
+	}
+	for range 19 {
+		r.press(core.KeyArrowDown)
+	}
+	seen(19)
+	r.typeText("p")
+	seen(0)
+	for range 19 {
+		r.press(core.KeyArrowDown)
+	}
+	for range 19 {
+		r.press(core.KeyArrowUp)
+	}
+	seen(0)
+}
