@@ -395,7 +395,14 @@ func (m *Menu) fillContent() {
 			row.Cells = []core.Widget{subCell}
 			row.Detail = "" // the chevron cell paints its own lines
 		} else if it.Initials != "" && it.IconName == "" {
-			row.Cells = []core.Widget{newMenuAvatarCell(m.ID()+"_av"+strconv.Itoa(i), it)}
+			// A control cell sizes its row from the cell alone, so floor
+			// it at the single-line row height (as the submenu branch
+			// does): a one-line Initials row then matches plain rows
+			// exactly, while a two-line (Detail) avatar row still grows
+			// past it.
+			avCell := newMenuAvatarCell(m.ID()+"_av"+strconv.Itoa(i), it)
+			avCell.Base().Hints.Min.H = l.RowHeightPx()
+			row.Cells = []core.Widget{avCell}
 			row.Detail = "" // the avatar cell paints its own second line
 		}
 		items = append(items, row)

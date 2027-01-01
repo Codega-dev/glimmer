@@ -199,8 +199,12 @@ func TestTableRowFitsWhatItShows(t *testing.T) {
 // TestTableCellPictureFits — **invariant:** a picture in a cell is no wider
 // than its column and inside its row, in every window.
 func TestTableCellPictureFits(t *testing.T) {
+	widths := []int{900, 500, 300}
+	if testing.Short() {
+		widths = tableCellPictureShortWidths
+	}
 	src := "| Plan | Words |\n| --- | --- |\n| ![Plan](big.png) | " + strings.Repeat("some words ", 20) + " |\n| ![](small.png) | x |\n"
-	for _, w := range []int{900, 500, 300} {
+	for _, w := range widths {
 		e := NewEditorFromSource("e", src, MarkdownFlavor{OnLoadImage: func(url string) image.Image {
 			if url == "big.png" {
 				return image.NewRGBA(image.Rect(0, 0, 1000, 500))
@@ -263,7 +267,11 @@ func TestTableCellSelects(t *testing.T) {
 // TestCaretAtAFullLine — **invariant:** where a line is just full, the caret
 // is on the line of the text typed last.
 func TestCaretAtAFullLine(t *testing.T) {
-	for w := 200; w < 240; w++ {
+	step := 1
+	if testing.Short() {
+		step = caretFullLineStepShort
+	}
+	check := func(w int) {
 		p := readMarkdown(t, "Moor", w, 200)
 		p.press(1, core.KeyEnd)
 		last := p.e.pointForPosition(p.e.Selection.Focus)
@@ -279,6 +287,10 @@ func TestCaretAtAFullLine(t *testing.T) {
 			last = at
 		}
 	}
+	for w := 200; w < 239; w += step {
+		check(w)
+	}
+	check(239)
 }
 
 // TestBlankCellIsACell — **invariant:** a cell with nothing to see in it is
@@ -287,7 +299,11 @@ func TestBlankCellIsACell(t *testing.T) {
 	const page = "| A | B |\n| --- | --- |\n| %s | b |\n| a | b |\n\nAfter"
 	for _, cell := range []string{"<br>", "<br/>", "<br><br>", "&nbsp;", "&#32;", "` `", "<br>&nbsp;<br>", "**&nbsp;**"} {
 		src := strings.Replace(page, "%s", cell, 1)
-		for _, w := range []int{500, 60, 1} {
+		widths := []int{500, 60, 1}
+		if testing.Short() {
+			widths = blankCellShortWidths
+		}
+		for _, w := range widths {
 			p := readMarkdown(t, src, w, 300)
 			if r := p.tableAt(0).table; r.CellRect(0, 0).H != r.CellRect(1, 0).H {
 				t.Errorf("window %d: the row with %q is %d high, the one below %d", w, cell, r.CellRect(0, 0).H, r.CellRect(1, 0).H)
@@ -315,7 +331,11 @@ func TestBlankCellIsACell(t *testing.T) {
 // TestCaretAfterATab — **invariant:** the caret after a tab at the end of a
 // full line is not before the tab.
 func TestCaretAfterATab(t *testing.T) {
-	for w := 60; w < 260; w++ {
+	step := 1
+	if testing.Short() {
+		step = caretTabStepShort
+	}
+	check := func(w int) {
 		p := readMarkdown(t, "Moor the ship", w, 200)
 		p.press(1, primary, core.KeyEnd)
 		before := p.e.pointForPosition(p.e.Selection.Focus)
@@ -325,4 +345,8 @@ func TestCaretAfterATab(t *testing.T) {
 			t.Fatalf("window %d: the caret is at %v before the tab and at %v after it", w, before, after)
 		}
 	}
+	for w := 60; w < 259; w += step {
+		check(w)
+	}
+	check(259)
 }

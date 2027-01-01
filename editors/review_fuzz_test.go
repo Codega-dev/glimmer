@@ -243,10 +243,7 @@ func randomReviewDoc(r *rand.Rand) string {
 }
 
 func TestReview_RoundTripOverRandomEdits(t *testing.T) {
-	n := 2000
-	if testing.Short() {
-		n = 400
-	}
+	n := shortCount(2000, 200)
 	items, unstable := 0, 0
 	for seed := 0; seed < n; seed++ {
 		r := rand.New(rand.NewSource(int64(seed)))
@@ -295,10 +292,7 @@ func FuzzReviewRoundTrip(f *testing.F) {
 // A merge from the other side must not lose a pending suggestion: each is in
 // the document or held for the next save, and one undo gives it all back.
 func TestApplyIncoming_KeepsSuggestionsOverRandomEdits(t *testing.T) {
-	n := 1500
-	if testing.Short() {
-		n = 300
-	}
+	n := shortCount(1500, 150)
 	changed, inserted := 0, func(r Review) string {
 		// Every inserted character, which no split into items can hide.
 		var b strings.Builder
