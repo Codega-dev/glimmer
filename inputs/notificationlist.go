@@ -201,6 +201,20 @@ type NotificationList struct {
 
 	toasts toastState
 
+	// stackDataErr holds the Stack layout's failed-first-answer Notice
+	// (with its "Try again" action), built on first use. stackDataSk holds
+	// the one Skeleton card shown while the first answer is outstanding.
+	// toastsDataErr holds the Toasts layout's persistent error toast.
+	stackDataErr  *Notice
+	stackDataSk   *Skeleton
+	toastsDataErr *Notice
+	// dataStatePending marks the Stack/Toasts first concat fetch as
+	// outstanding: set on SetSource, cleared by the first answer (rows or
+	// error) from FetchAll. dataStateFailedErr holds the first answer's
+	// error text when it failed.
+	dataStatePending   bool
+	dataStateFailedErr string
+
 	// loaded turns true once the first page (or the first change broadcast)
 	// has landed, so the empty state reads "no rows" rather than "not yet".
 	loaded      bool
@@ -378,6 +392,8 @@ func (n *NotificationList) SetSource(s DataSource) {
 	})
 	n.pendingLoad = true
 	n.loaded = false
+	n.dataStatePending = true
+	n.dataStateFailedErr = ""
 	n.rebuildConcat()
 	n.syncEmpty()
 }
@@ -1167,7 +1183,11 @@ func (n *NotificationList) Update() {
 		n.pendingLoad = false
 	}
 	n.syncEmpty()
-	if n.ListLayout == NotificationListLayoutToasts {
+	switch n.ListLayout {
+	case NotificationListLayoutStack:
+		n.syncStackDataState()
+	case NotificationListLayoutToasts:
+		n.syncToastsDataState()
 		n.updateToasts()
 	}
 }

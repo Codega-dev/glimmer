@@ -54,6 +54,7 @@ type toastState struct {
 	seen     map[RowKey]bool
 	arrivals map[RowKey]bool
 	held     []*toastSlot // newest first; active followed by folded
+	errToast *Notice      // the failed-first-answer error toast, while shown
 	active   []*toastSlot // shown subset, newest first
 	folded   []*toastSlot // persistent overflow subset, newest first
 	footer   *toastFooter
@@ -101,9 +102,15 @@ func (n *NotificationList) markToastArrival(key RowKey) {
 //     toasts and silently removing older timed ones.
 func (n *NotificationList) rebuildToasts() {
 	data.FetchAll[Row](n.concat, "", func(rows []Row, err error) {
+		n.noteDataStateAnswer(err)
 		if err != nil {
+			n.syncToastsDataState()
 			return
 		}
+		// A failed first answer is handled by syncToastsDataState above
+		// the rows path: the error toast is the only thing Toasts shows
+		// until a retry succeeds, and the rows (if any) stay held.
+		n.syncToastsDataState()
 		if n.toasts.seen == nil {
 			n.toasts.seen = map[RowKey]bool{}
 		}
@@ -304,6 +311,9 @@ func (n *NotificationList) syncToastPresentation() {
 				return true
 			}
 		}
+		if n.toasts.errToast != nil && w == core.Widget(n.toasts.errToast) {
+			return true
+		}
 		return false
 	})
 	for _, slot := range n.toasts.active {
@@ -312,12 +322,15 @@ func (n *NotificationList) syncToastPresentation() {
 			n.stackHost.AddChild(slot.widget)
 		}
 	}
+	if n.toasts.errToast != nil {
+		n.stackHost.AddChild(n.toasts.errToast)
+	}
 	n.toasts.footer = n.buildToastFooter()
 	if n.toasts.footer != nil {
 		n.stackHost.AddChild(n.toasts.footer)
 	}
 	n.applyGap()
-	hasContent := len(n.toasts.active) > 0 || n.toasts.footer != nil
+	hasContent := len(n.toasts.active) > 0 || n.toasts.footer != nil || n.toasts.errToast != nil
 	wantPushed := n.Open && hasContent
 	if wantPushed && !n.toasts.pushed {
 		overlay.PushOverlay(n)
@@ -505,7 +518,7 @@ type toastGeometry struct {
 // HitTestOverlay and wheel scrolling so input and paint share one geometry.
 func (n *NotificationList) layoutToastGeometry(screen render.Rect) toastGeometry {
 	var geo toastGeometry
-	if len(n.toasts.active) == 0 && n.toasts.footer == nil {
+	if len(n.toasts.active) == 0 && n.toasts.footer == nil && n.toasts.errToast == nil {
 		return geo
 	}
 	tok := theme.Active().Tokens
@@ -527,6 +540,11 @@ func (n *NotificationList) layoutToastGeometry(screen render.Rect) toastGeometry
 			colW = sz.W
 		}
 	}
+	if n.toasts.errToast != nil {
+		if sz := n.toasts.errToast.Measure(render.Constraints{}); sz.W > colW {
+			colW = sz.W
+		}
+	}
 	if n.toasts.footer != nil {
 		if fw := n.toasts.footer.Measure(render.Constraints{}).W; fw > colW {
 			colW = fw
@@ -535,7 +553,7 @@ func (n *NotificationList) layoutToastGeometry(screen render.Rect) toastGeometry
 	if colW > maxW {
 		colW = maxW
 	}
-	if colW <= 0 || (len(n.toasts.active) == 0 && n.toasts.footer == nil) {
+	if colW <= 0 || (len(n.toasts.active) == 0 && n.toasts.footer == nil && n.toasts.errToast == nil) {
 		return geo
 	}
 	geo.columnW = colW
@@ -558,6 +576,14 @@ func (n *NotificationList) layoutToastGeometry(screen render.Rect) toastGeometry
 			contentH += gap
 		}
 		contentH += sz.H
+	}
+	errH := 0
+	if n.toasts.errToast != nil {
+		errH = n.toasts.errToast.Measure(render.Constraints{MaxW: colW}).H
+		if contentH > 0 {
+			contentH += gap
+		}
+		contentH += errH
 	}
 	geo.contentH = contentH
 
@@ -634,6 +660,9 @@ func (n *NotificationList) layoutToastGeometry(screen render.Rect) toastGeometry
 		slot.widget.Layout(render.Rect{X: x, Y: y, W: colW, H: h})
 		n.attachToastHover(slot)
 		y += h + gap
+	}
+	if n.toasts.errToast != nil {
+		n.toasts.errToast.Layout(render.Rect{X: x, Y: y, W: colW, H: errH})
 	}
 	if n.toasts.footer != nil {
 		geo.footer = render.Rect{X: x, Y: topY + blockH - footerH, W: colW, H: footerH}
@@ -753,7 +782,7 @@ func (n *NotificationList) DrawOverlay(s canvas.Surface) {
 	if !n.Open {
 		return
 	}
-	if len(n.toasts.active) == 0 && n.toasts.footer == nil {
+	if len(n.toasts.active) == 0 && n.toasts.footer == nil && n.toasts.errToast == nil {
 		return
 	}
 	b := s.Bounds()
@@ -767,12 +796,18 @@ func (n *NotificationList) DrawOverlay(s canvas.Surface) {
 				toasts = append(toasts, slot.widget)
 			}
 		}
+		if n.toasts.errToast != nil {
+			toasts = append(toasts, n.toasts.errToast)
+		}
 		core.DrawChildrenClipped(s, geo.viewport, toasts)
 	} else {
 		for _, slot := range n.toasts.active {
 			if slot.widget != nil && slot.widget.Base().IsVisible() {
 				slot.widget.Draw(s)
 			}
+		}
+		if n.toasts.errToast != nil {
+			n.toasts.errToast.Draw(s)
 		}
 	}
 	if n.toasts.footer != nil {
@@ -789,7 +824,7 @@ func (n *NotificationList) HitTestOverlay(p render.ScreenPoint) core.Widget {
 	if !n.Open || n.ListLayout != NotificationListLayoutToasts {
 		return nil
 	}
-	if len(n.toasts.active) == 0 && n.toasts.footer == nil {
+	if len(n.toasts.active) == 0 && n.toasts.footer == nil && n.toasts.errToast == nil {
 		return nil
 	}
 	screen := n.toastScreenRect()
@@ -811,6 +846,11 @@ func (n *NotificationList) HitTestOverlay(p render.ScreenPoint) core.Widget {
 			continue
 		}
 		if hit := dispatch.HitTest(slot.widget, pt); hit != nil {
+			return hit
+		}
+	}
+	if n.toasts.errToast != nil && n.toasts.errToast.Bounds().ContainsPoint(pt) {
+		if hit := dispatch.HitTest(n.toasts.errToast, pt); hit != nil {
 			return hit
 		}
 	}
