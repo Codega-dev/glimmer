@@ -378,6 +378,18 @@ Button, Link through Label) unless it paints its text itself, as FAB does. The
 gate is described in
 [testing-and-conformance.md](testing-and-conformance.md#painted-text-gate).
 
+## Source-bound widgets report their data state
+
+A widget that loads through `data.FetchAll` (ComboBox, SelectableList,
+ButtonGroup, Kanban, Chat, Timeline, Stepper, TabView) keeps one
+`data.FetchState` instead of its own waiting / failed flags: `Begin` on a
+fetch, `Succeed` on an answer (empty counts), `Fail` on an error. The
+widget exposes it as `data.StateReporter` (`DataState() (data.State,
+error)`), so a host can tell waiting, ready and failed apart. A widget
+that already holds rows keeps painting them during a later fetch. The
+waiting, empty and failed pictures must differ — see
+[Testing and conformance](testing-and-conformance.md#data-state-gate).
+
 ## See also
 
 - [Access](access.md) — write / read / hidden and the most-restrictive cascade.

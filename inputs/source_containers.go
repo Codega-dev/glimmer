@@ -48,6 +48,7 @@ type rowBinding struct {
 	loading   bool
 	exhausted bool
 	failed    bool
+	fetch     data.FetchState
 	unplaced  bool // the rows changed since the container was last laid out
 }
 
@@ -202,22 +203,31 @@ func (rb *rowBinding) requestPage(offset int) {
 		limit = maxSourceRows - offset
 	}
 	rb.loading = true
+	if offset == 0 {
+		rb.fetch.Begin()
+	}
 	rb.src.Page("", offset, limit, func(p data.Page[data.Row], err error) {
-		rb.handlePage(p, err)
+		rb.handlePage(p, err, offset)
 	})
 }
 
 // handlePage is requestPage's done callback. Runs on the UI goroutine
 // (sources with background fetches marshal via Poll).
-func (rb *rowBinding) handlePage(p data.Page[data.Row], err error) {
+func (rb *rowBinding) handlePage(p data.Page[data.Row], err error, offset int) {
 	rb.loading = false
 	if rb.c.rows != rb {
 		return // binding was replaced while the fetch was in flight
 	}
 	if err != nil {
 		rb.failed = true
+		if offset == 0 {
+			rb.fetch.Fail(err)
+		}
 		rb.c.Repaint()
 		return
+	}
+	if offset == 0 {
+		rb.fetch.Succeed()
 	}
 	if p.Total >= 0 {
 		rb.total = p.Total
@@ -364,4 +374,12 @@ func (c *Container) Source() data.PagedSource[data.Row] {
 		return nil
 	}
 	return c.rows.src
+}
+
+// DataState reports the bound source's load state.
+func (c *Container) DataState() (data.State, error) {
+	if c.rows == nil {
+		return data.StateWaiting, nil
+	}
+	return c.rows.fetch.Get()
 }

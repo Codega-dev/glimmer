@@ -513,6 +513,26 @@ no backlog and no exemption by name. The rule itself and the list of widgets
 covered by their own tests are in
 [rules.md](conformance/rules.md#access-honoured).
 
+### Data-state gate
+
+Rules: `data-state-distinguishable`.
+
+**TestDataStateConformance** (`data_state_conformance_test.go`, at the
+repository root) covers every `catalog.All()` widget that accepts a data
+source — detected by a non-string `SetSource` method on the built instance.
+Each is built four times at the same size, theme and fixed clock: a source
+that never answers, one that answers with no rows, one that answers with an
+error, and one that answers with rows. Waiting, empty and failed must paint
+three different pictures, and the waiting picture must be substantial and
+high-contrast against empty (today's single Tree skeleton bar fails). A
+reload with a source that does not answer yet must keep the rows painted.
+A source-accepting widget with no feeder in the check is a failure, not a
+skip. Failures today sit in the shrink-only `dsBaseline` (one reason each,
+keyed `Widget:waiting|empty|failed`); a stale entry fails, so the list
+only burns down. Every source-bound widget reports its state through
+`data.StateReporter` / `data.FetchState` (see
+[Core widget model](core-widget-model.md#source-bound-widgets-report-their-data-state)).
+
 ### Glyph gate
 
 Rules: `drawable-glyph`.

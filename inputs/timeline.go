@@ -9,6 +9,7 @@ import (
 
 	"github.com/ricochet2200/glimmer/canvas"
 	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/data"
 	"github.com/ricochet2200/glimmer/layout"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
@@ -218,6 +219,7 @@ type Timeline struct {
 	// timeline_source.go. Do not assign directly.
 	source      TimelineSource
 	sourceUnsub func()
+	fetch       data.FetchState
 }
 
 // NewTimeline builds an empty feed from Build() (the timeline.glimmer.go

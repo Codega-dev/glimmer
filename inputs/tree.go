@@ -7,6 +7,7 @@ import (
 	"github.com/ricochet2200/glimmer/canvas"
 	"github.com/ricochet2200/glimmer/catalog"
 	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/data"
 	"github.com/ricochet2200/glimmer/dnd"
 	"github.com/ricochet2200/glimmer/predicate"
 	"github.com/ricochet2200/glimmer/render"
@@ -404,6 +405,7 @@ type Tree struct {
 	// (which also wires the Changes subscription and Columns adoption);
 	// read through Source.
 	source DataSource
+	fetch  data.FetchState
 
 	// PageLimit overrides the per-Children page size requested in Source
 	// mode. Zero falls back to defaultPageLimit.

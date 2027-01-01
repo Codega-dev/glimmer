@@ -146,6 +146,14 @@ var gateRules = []gateRule{
 		Backlog:  func() int { return 0 },
 	},
 	{
+		Name:     "data-state-distinguishable",
+		Severity: "Blocking",
+		Scope:    []string{"glimmer/..."},
+		Tests:    []string{"TestDataStateConformance", "TestDataStateUnknownSourceFails"},
+		Page:     "../testing-and-conformance.md#data-state-gate",
+		Backlog:  func() int { return len(dsBaseline) },
+	},
+	{
 		Name:     "drawable-glyph",
 		Severity: "Blocking",
 		Scope:    []string{"glimmer/..."},

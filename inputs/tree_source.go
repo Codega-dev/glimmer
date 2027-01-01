@@ -7,6 +7,7 @@ import (
 
 	"github.com/ricochet2200/glimmer/canvas"
 	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/data"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
 )
@@ -65,6 +66,9 @@ type srcNodeRef struct {
 
 // Source returns the bound DataSource, or nil in static *TreeNode mode.
 func (tt *Tree) Source() DataSource { return tt.source }
+
+// DataState reports the bound source's load state.
+func (tt *Tree) DataState() (data.State, error) { return tt.fetch.Get() }
 
 // SetSource swaps Tree onto a DataSource. Pass nil to return Tree to its
 // static *TreeNode mode (Root / SetRoot / Loader). Calling SetSource
@@ -166,6 +170,9 @@ func (tt *Tree) requestPage(kids *windowedKids, offset int) {
 		return
 	}
 	kids.loading[offset] = true
+	if kids.key == "" && offset == 0 {
+		tt.fetch.Begin()
+	}
 	limit := tt.pageLim()
 	tt.source.Page(kids.key, offset, limit, func(page Page, err error) {
 		tt.handlePageResult(kids, offset, page, err)
@@ -178,6 +185,13 @@ func (tt *Tree) requestPage(kids *windowedKids, offset int) {
 // post primitive today).
 func (tt *Tree) handlePageResult(kids *windowedKids, offset int, page Page, err error) {
 	delete(kids.loading, offset)
+	if kids.key == "" && offset == 0 {
+		if err != nil {
+			tt.fetch.Fail(err)
+		} else {
+			tt.fetch.Succeed()
+		}
+	}
 	if err != nil {
 		kids.failed[offset] = true
 		tt.Repaint()

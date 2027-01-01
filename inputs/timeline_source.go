@@ -70,6 +70,9 @@ func (t *Timeline) SetSource(src TimelineSource) {
 // Source returns the bound TimelineSource, or nil when unbound.
 func (t *Timeline) Source() TimelineSource { return t.source }
 
+// DataState reports the bound source's load state.
+func (t *Timeline) DataState() (data.State, error) { return t.fetch.Get() }
+
 // Update pumps a bound source's Poller so async fetches and queued change
 // broadcasts drain on the UI goroutine, then runs the base update. A
 // server-backed Timeline needs this: without a per-frame pump the SetSource
@@ -89,15 +92,18 @@ func (t *Timeline) refetchFromSource() {
 	}
 	src := t.source
 	t.loading = true
+	t.fetch.Begin()
 	data.FetchAll(src, "", func(items []TimelineEvent, err error) {
 		if src != t.source {
 			return // detached mid-flight; the newer binding owns the feed
 		}
 		t.loading = false
 		if err != nil {
+			t.fetch.Fail(err)
 			t.Repaint()
 			return
 		}
+		t.fetch.Succeed()
 		t.events = append([]TimelineEvent(nil), items...)
 		t.rebuild()
 	})

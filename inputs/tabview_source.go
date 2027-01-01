@@ -106,10 +106,16 @@ func (tv *TabView) SetSource(src TabSource) {
 // source — a server source substitutes its own page size — so the strip
 // always walks to exhaustion.
 func (tv *TabView) fetchTabs(src TabSource) {
+	tv.fetch.Begin()
 	data.FetchAll[data.Row](src, "", func(items []data.Row, err error) {
-		if err != nil || tv.tabSource != src {
+		if err != nil {
+			tv.fetch.Fail(err)
 			return
 		}
+		if tv.tabSource != src {
+			return
+		}
+		tv.fetch.Succeed()
 		tv.tabRows = append([]data.Row(nil), items...)
 		tv.syncTabs(tv.tabRows)
 	})
@@ -117,6 +123,9 @@ func (tv *TabView) fetchTabs(src TabSource) {
 
 // Source returns the bound TabSource, or nil when unbound.
 func (tv *TabView) Source() TabSource { return tv.tabSource }
+
+// DataState reports the bound source's load state.
+func (tv *TabView) DataState() (data.State, error) { return tv.fetch.Get() }
 
 // Update pumps a bound source's Poller so async fetches and queued change
 // broadcasts drain on the UI goroutine, then runs the base update. A

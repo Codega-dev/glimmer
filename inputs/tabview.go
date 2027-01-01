@@ -97,6 +97,7 @@ type TabView struct {
 	tabSource TabSource
 	tabUnsub  func()
 	tabRows   []data.Row
+	fetch     data.FetchState
 
 	// StripColor tints the tab strip; Fill / BorderColor / BorderWidth are the
 	// content surface below it. IndicatorColor tints the Material 3 active-tab

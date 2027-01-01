@@ -184,6 +184,7 @@ type Chart struct {
 
 	source   data.FrameSource
 	unsub    func()
+	fetch    data.FetchState
 	frames   []data.Frame
 	resolved []series
 
@@ -386,6 +387,9 @@ func (c *Chart) SetFrames(frames ...data.Frame) {
 // Source returns the bound source, or nil.
 func (c *Chart) Source() data.FrameSource { return c.source }
 
+// DataState reports the bound source's load state.
+func (c *Chart) DataState() (data.State, error) { return c.fetch.Get() }
+
 // Frames returns the frames behind the current render, for a consumer that
 // wants to show the data as a table - the "what is actually being plotted"
 // escape hatch that makes a transform chain trustworthy.
@@ -414,12 +418,15 @@ func (c *Chart) Refresh() {
 		}
 	}
 	c.loading = true
+	c.fetch.Begin()
 	c.source.QueryFrames(q, func(frames []data.Frame, err error) {
 		c.loading = false
 		if err != nil {
+			c.fetch.Fail(err)
 			c.Repaint()
 			return
 		}
+		c.fetch.Succeed()
 		c.frames = frames
 		c.rebuild()
 		c.Repaint()

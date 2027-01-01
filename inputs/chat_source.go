@@ -84,10 +84,13 @@ func (c *Chat) refetchFromSource() {
 		return
 	}
 	src := c.source
+	c.fetch.Begin()
 	data.FetchAll(src, "", func(items []ChatMessage, err error) {
 		if err != nil {
+			c.fetch.Fail(err)
 			return
 		}
+		c.fetch.Succeed()
 		if src != c.source {
 			return // detached mid-flight; the newer binding owns the transcript
 		}
@@ -288,3 +291,6 @@ func (s *ChatSliceSource) Clear() {
 
 // Source returns the bound ChatSource, or nil when none is bound.
 func (c *Chat) Source() ChatSource { return c.source }
+
+// DataState reports the bound source's load state.
+func (c *Chat) DataState() (data.State, error) { return c.fetch.Get() }

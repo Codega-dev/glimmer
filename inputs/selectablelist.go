@@ -164,6 +164,7 @@ type SelectableList struct {
 	// teardown.
 	source      data.PagedSource[string]
 	sourceUnsub func()
+	fetch       data.FetchState
 
 	// readGated, when true (Checkbox / RadioButton facades), makes the
 	// read state ignore clicks and hover. A bare SelectableList is not

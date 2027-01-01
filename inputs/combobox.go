@@ -307,6 +307,7 @@ type ComboBox struct {
 	// SetSource (the ComboSelect provider). nil when statically configured.
 	source      data.PagedSource[string]
 	sourceUnsub func()
+	fetch       data.FetchState
 
 	// querySource holds the optional data.QuerySource[string] bound via
 	// SetQuerySource for the editable variants (type-to-query, folded from

@@ -100,6 +100,7 @@ type Stepper struct {
 	stepSource StepSource
 	stepUnsub  func()
 	stepRows   []data.Row
+	fetch      data.FetchState
 
 	// Orientation lays the steps horizontally (default) or vertically.
 	Orientation StepperOrientation

@@ -101,6 +101,7 @@ type Scatter3D struct {
 
 	source  data.FrameSource
 	unsub   func()
+	fetch   data.FetchState
 	loading bool
 	frames  []data.Frame
 	own     *ColorScale
@@ -221,18 +222,24 @@ func (s *Scatter3D) SetFrames(frames ...data.Frame) {
 // Source returns the bound source, or nil.
 func (s *Scatter3D) Source() data.FrameSource { return s.source }
 
+// DataState reports the bound source's load state.
+func (s *Scatter3D) DataState() (data.State, error) { return s.fetch.Get() }
+
 // Refresh reads the source again. A failed read keeps the points shown.
 func (s *Scatter3D) Refresh() {
 	if s.source == nil {
 		return
 	}
 	s.loading = true
+	s.fetch.Begin()
 	s.source.QueryFrames(data.SeriesQuery{}, func(frames []data.Frame, err error) {
 		s.loading = false
 		if err != nil {
+			s.fetch.Fail(err)
 			s.Repaint()
 			return
 		}
+		s.fetch.Succeed()
 		s.setFrames(frames)
 	})
 }

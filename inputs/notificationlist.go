@@ -385,6 +385,14 @@ func (n *NotificationList) SetSource(s DataSource) {
 // Source returns the consumer's source (not the hiding wrapper).
 func (n *NotificationList) Source() DataSource { return n.src }
 
+// DataState reports the bound source's load state via the inner Tree.
+func (n *NotificationList) DataState() (data.State, error) {
+	if n.tree == nil {
+		return data.StateWaiting, nil
+	}
+	return n.tree.DataState()
+}
+
 // Reload re-fetches the feed from the top. A reload is the source of truth
 // again: locally-dismissed rows that the source still serves reappear unless
 // the query hides them (the binding dialog's default "hide dismissed"
