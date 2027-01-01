@@ -409,6 +409,27 @@ func TestDiscussionAsksAgainAfterEscape(t *testing.T) {
 	}
 }
 
+// An "@" starts a name after a space of any script, and not inside a word,
+// whatever bytes its letters are made of.
+func TestMentionStartsAfterASpace(t *testing.T) {
+	for _, c := range []struct {
+		before string
+		want   bool
+	}{{"", true}, {"ask ", true}, {"ask\n", true}, {"質問\u3000", true}, {"ask", false}, {"voilà", false}, {"質問", false}} {
+		for _, field := range pickFields {
+			root, in := field.build(t, "Emma Stone")
+			r := newPickRig(t, root, 500, 600)
+			in.SetText(c.before)
+			in.SetSelection(1<<20, 1<<20)
+			dispatch.SetFocus(in)
+			r.typeText("@e")
+			if got := len(popup.Widgets()) == 1; got != c.want {
+				t.Errorf("%s: %q offers names: %v, want %v", field.name, in.Text(), got, c.want)
+			}
+		}
+	}
+}
+
 // A plain menu gives the focus back to what had it, whichever way a row is
 // picked, and leaves it alone when the pick moved it.
 func TestPickedMenuRowGivesFocusBack(t *testing.T) {

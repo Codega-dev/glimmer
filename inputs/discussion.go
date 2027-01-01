@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/data"
@@ -750,8 +751,10 @@ func mentionTrigger(text string) (prefix, query string, ok bool) {
 	if i < 0 {
 		return "", "", false
 	}
-	if i > 0 && !unicode.IsSpace(rune(text[i-1])) {
-		return "", "", false
+	if i > 0 {
+		if r, _ := utf8.DecodeLastRuneInString(text[:i]); !unicode.IsSpace(r) {
+			return "", "", false
+		}
 	}
 	word := text[i+1:]
 	for _, r := range word {
