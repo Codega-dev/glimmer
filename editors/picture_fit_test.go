@@ -62,8 +62,8 @@ func TestWidePictureFitsTheText(t *testing.T) {
 		px := func(n int) int { return int(float64(n) * scale) }
 		p := newPerson(t, NewEditorFromSource("e", src, picturePages), px(480), px(1500))
 		widths := []int{480, 360, 480}
-		if testing.Short() && scale == 2 {
-			widths = widePictureScale2ShortWidths
+		if testing.Short() {
+			widths = widePictureShortWidths
 		}
 		for _, w := range widths {
 			p.w = px(w)

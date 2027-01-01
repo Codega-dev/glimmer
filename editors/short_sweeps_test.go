@@ -18,29 +18,29 @@ func shortCount(full, short int) int {
 // TestEditorsShortSweepsRunASubset can pin each one.
 const (
 	// coEditActionsShort is the short iteration count for co-edit turns.
-	coEditActionsShort = 30
+	coEditActionsShort = 15
 	// coEditConvergeActionsShort is the short action count for convergence.
-	coEditConvergeActionsShort = 30
+	coEditConvergeActionsShort = 15
 	// coEditConcurrentShort is the short loop for concurrent typing.
-	coEditConcurrentShort = 20
+	coEditConcurrentShort = 10
 	// coEditSavesLoseNothingShort is the short action bound for saves-lose-nothing.
-	coEditSavesLoseNothingShort = 15
+	coEditSavesLoseNothingShort = 8
 	// coEditAlonePhaseShort is the short first-phase bound for alone-vs-shared.
-	coEditAlonePhaseShort = 20
+	coEditAlonePhaseShort = 10
 	// coEditAloneRedoShort is the short redo-phase bound for alone-vs-shared.
-	coEditAloneRedoShort = 40
+	coEditAloneRedoShort = 20
 	// coEditAloneStepsShort is the short step count for alone-vs-shared.
-	coEditAloneStepsShort = 60
+	coEditAloneStepsShort = 30
 	// coEditKeepsOrderLongShort is the short long-session count.
-	coEditKeepsOrderLongShort = 10
+	coEditKeepsOrderLongShort = 6
 	// mergeReviewLawsShort is the short iteration count for merge laws.
-	mergeReviewLawsShort = 1000
+	mergeReviewLawsShort = 500
 	// incomingTakesAnyShort is the short seed count for incoming changes.
-	incomingTakesAnyShort = 200
+	incomingTakesAnyShort = 100
 	// incomingPlainTextShort is the short seed count for plain-text merges.
-	incomingPlainTextShort = 125
-	// discussionStepShort is the short width step for discussion bodies.
-	discussionStepShort = 8
+	incomingPlainTextShort = 60
+	// DiscussionStepShort is the short width step for discussion bodies.
+	DiscussionStepShort = 8
 	// caretFullLineStepShort is the short width step for caret tests.
 	caretFullLineStepShort = 4
 	// caretTabStepShort is the short width step for tab caret tests.
@@ -49,9 +49,9 @@ const (
 
 var (
 	// tableBreaksShortWidths is the short width set for table breaks.
-	tableBreaksShortWidths = []int{1100, 420, 320}
-	// widePictureScale2ShortWidths is the short width set at scale 2.
-	widePictureScale2ShortWidths = []int{480, 360}
+	tableBreaksShortWidths = []int{1100, 320}
+	// widePictureShortWidths is the short width set at both scales.
+	widePictureShortWidths = []int{480, 360}
 	// blankCellShortWidths is the short width set for blank cells.
 	blankCellShortWidths = []int{500, 1}
 	// tableCellPictureShortWidths is the short width set for cell pictures.
@@ -90,18 +90,18 @@ func TestEditorsShortSweepsRunASubset(t *testing.T) {
 			got     int
 			literal int
 		}{
-			{"mergeReviewLawsShort", 20000, mergeReviewLawsShort, 1000},
-			{"incomingTakesAnyShort", 3000, incomingTakesAnyShort, 200},
-			{"incomingPlainTextShort", 1000, incomingPlainTextShort, 125},
-			{"coEditActionsShort", 40, coEditActionsShort, 30},
-			{"coEditConvergeActionsShort", 40, coEditConvergeActionsShort, 30},
-			{"coEditConcurrentShort", 30, coEditConcurrentShort, 20},
-			{"coEditSavesLoseNothingShort", 30, coEditSavesLoseNothingShort, 15},
-			{"coEditAloneStepsShort", 120, coEditAloneStepsShort, 60},
-			{"coEditAlonePhaseShort", 40, coEditAlonePhaseShort, 20},
-			{"coEditAloneRedoShort", 80, coEditAloneRedoShort, 40},
-			{"coEditKeepsOrderLongShort", 0, coEditKeepsOrderLongShort, 10},
-			{"discussionStepShort", 1, discussionStepShort, 8},
+			{"mergeReviewLawsShort", 20000, mergeReviewLawsShort, 500},
+			{"incomingTakesAnyShort", 3000, incomingTakesAnyShort, 100},
+			{"incomingPlainTextShort", 1000, incomingPlainTextShort, 60},
+			{"coEditActionsShort", 40, coEditActionsShort, 15},
+			{"coEditConvergeActionsShort", 40, coEditConvergeActionsShort, 15},
+			{"coEditConcurrentShort", 30, coEditConcurrentShort, 10},
+			{"coEditSavesLoseNothingShort", 30, coEditSavesLoseNothingShort, 8},
+			{"coEditAloneStepsShort", 120, coEditAloneStepsShort, 30},
+			{"coEditAlonePhaseShort", 40, coEditAlonePhaseShort, 10},
+			{"coEditAloneRedoShort", 80, coEditAloneRedoShort, 20},
+			{"coEditKeepsOrderLongShort", 0, coEditKeepsOrderLongShort, 6},
+			{"DiscussionStepShort", 1, DiscussionStepShort, 8},
 			{"caretFullLineStepShort", 1, caretFullLineStepShort, 4},
 			{"caretTabStepShort", 1, caretTabStepShort, 8},
 		} {
@@ -117,13 +117,18 @@ func TestEditorsShortSweepsRunASubset(t *testing.T) {
 			got  []int
 			want []int
 		}{
-			{"tableBreaksShortWidths", tableBreaksShortWidths, []int{1100, 420, 320}},
-			{"widePictureScale2ShortWidths", widePictureScale2ShortWidths, []int{480, 360}},
+			{"tableBreaksShortWidths", tableBreaksShortWidths, []int{1100, 320}},
+			{"widePictureShortWidths", widePictureShortWidths, []int{480, 360}},
 			{"blankCellShortWidths", blankCellShortWidths, []int{500, 1}},
 			{"tableCellPictureShortWidths", tableCellPictureShortWidths, []int{900, 300}},
 		} {
 			if !slices.Equal(pin.got, pin.want) || len(pin.got) == 0 {
 				t.Fatalf("%s = %v, want %v (non-empty)", pin.name, pin.got, pin.want)
+			}
+			for _, w := range pin.got {
+				if w <= 0 {
+					t.Fatalf("%s contains %d, want above zero", pin.name, w)
+				}
 			}
 		}
 		return
