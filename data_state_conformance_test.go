@@ -37,74 +37,109 @@ var errDS = errors.New("data-state: source failed")
 
 // dsFeeder builds a widget of the named catalog entry bound to a source of
 // the given behaviour. ok is false when the test has no feeder for it.
+// The bound source is recorded in dsLastSource so the reload check can
+// hang it without a per-widget accessor (Discussion has none).
+var dsLastSource any
+
 func dsFeeder(name string, k dsKind) (core.Widget, bool) {
+	dsLastSource = nil
 	switch name {
 	case "Tree":
 		tt := inputs.NewTree("ds-tree")
 		tt.SetColumns([]inputs.TreeColumn{{Title: "Name", Field: "name"}})
-		tt.SetSource(dsTreeSource(k))
+		src := dsTreeSource(k)
+		dsLastSource = src
+		tt.SetSource(src)
 		return tt, true
 	case "NotificationList":
 		n := inputs.NewNotificationList("ds-notif")
-		n.SetSource(dsTreeSource(k))
+		src := dsTreeSource(k)
+		dsLastSource = src
+		n.SetSource(src)
 		return n, true
 	case "Kanban":
 		kb := inputs.NewKanban("ds-kanban")
 		kb.SetColumns([]inputs.KanbanColumn{{Key: "todo", Title: "To Do"}})
-		kb.SetSource(dsKanbanSource(k))
+		src := dsKanbanSource(k)
+		dsLastSource = src
+		kb.SetSource(src)
 		return kb, true
 	case "Chat":
 		c := inputs.NewChat("ds-chat")
-		c.SetSource(dsChatSource(k))
+		src := dsChatSource(k)
+		dsLastSource = src
+		c.SetSource(src)
 		return c, true
 	case "Timeline":
 		tl := inputs.NewTimeline("ds-timeline")
-		tl.SetSource(dsTimelineSource(k))
+		src := dsTimelineSource(k)
+		dsLastSource = src
+		tl.SetSource(src)
 		return tl, true
 	case "ComboBox":
 		c := inputs.NewComboBox("ds-combo", nil)
-		c.SetSource(dsStringSource(k))
+		src := dsStringSource(k)
+		dsLastSource = src
+		c.SetSource(src)
 		return c, true
 	case "SelectableList":
 		s := inputs.NewSelectableList("ds-list", nil)
-		s.SetSource(dsStringSource(k))
+		src := dsStringSource(k)
+		dsLastSource = src
+		s.SetSource(src)
 		return s, true
 	case "ButtonGroup":
 		bg := inputs.NewButtonGroup("ds-group", theme.ButtonText)
-		bg.SetSource(dsStringSource(k))
+		src := dsStringSource(k)
+		dsLastSource = src
+		bg.SetSource(src)
 		return bg, true
 	case "Stepper":
 		s := inputs.NewStepper("ds-stepper")
-		s.SetSource(dsRowSource(k))
+		src := dsRowSource(k)
+		dsLastSource = src
+		s.SetSource(src)
 		return s, true
 	case "TabView":
 		tv := inputs.NewTabView("ds-tabview")
-		tv.SetSource(dsRowSource(k))
+		src := dsRowSource(k)
+		dsLastSource = src
+		tv.SetSource(src)
 		return tv, true
 	case "Chart":
 		c := charts.NewChart("ds-chart")
 		c.Layers = []charts.Layer{{Mark: charts.MarkLine, Y: "value"}}
-		c.SetSource(dsFrameSource(k))
+		src := dsFrameSource(k)
+		dsLastSource = src
+		c.SetSource(src)
 		return c, true
 	case "Container":
 		c := inputs.NewContainer("ds-container")
 		c.SetLayout(layout.NewVerticalLayout(0))
-		c.SetSource(dsRowSource(k), func() (core.Widget, func(data.Row)) {
+		src := dsRowSource(k)
+		dsLastSource = src
+		c.SetSource(src, func() (core.Widget, func(data.Row)) {
 			l := inputs.NewLabel("ds-row", "")
 			return l, func(r data.Row) { l.SetText(r.Label) }
 		})
 		return c, true
 	case "Scatter3D":
 		s := charts.NewScatter3D("ds-scatter")
-		s.SetSource(dsFrameSource(k))
+		src := dsFrameSource(k)
+		dsLastSource = src
+		s.SetSource(src)
 		return s, true
 	case "PropertyGrid":
 		g := inputs.NewPropertyGrid("ds-propgrid")
-		g.SetSource(dsPropertySource(k))
+		src := dsPropertySource(k)
+		dsLastSource = src
+		g.SetSource(src)
 		return g, true
 	case "Discussion":
 		d := inputs.NewDiscussion("ds-discussion")
-		d.SetSource(dsDiscussionSource(k))
+		src := dsDiscussionSource(k)
+		dsLastSource = src
+		d.SetSource(src)
 		return d, true
 	}
 	return nil, false
@@ -112,9 +147,12 @@ func dsFeeder(name string, k dsKind) (core.Widget, bool) {
 
 // dsAcceptsSource reports whether a catalog entry accepts a data source
 // directly: it declares a SetSource method taking a data source (not a
-// string) itself. A widget that only inherits Container.SetSource (Card)
-// or a SelectableList.SetSource (Checkbox, RadioButton) is covered
-// through its own base widget's feeder, not separately.
+// string) itself. A widget that only inherits a SetSource through an
+// embedded field (Card through Container, Checkbox through
+// SelectableList) is covered through its base widget's feeder, not
+// separately. The distinction is structural: a promoted method's
+// parameter list matches the embedded type's SetSource, while a
+// declared one is the only SetSource with its signature on the type.
 func dsAcceptsSource(w catalog.Widget) bool {
 	if w.New == nil {
 		return false
@@ -123,10 +161,8 @@ func dsAcceptsSource(w catalog.Widget) bool {
 	if inst == nil {
 		return false
 	}
-	// Skip promoted SetSource: only a method declared on the concrete
-	// type counts (reflect's MethodByName returns the promoted one too,
-	// so check the method's receiver type via the PkgPath of the func).
-	m, ok := reflect.TypeOf(inst).MethodByName("SetSource")
+	typ := reflect.TypeOf(inst)
+	m, ok := typ.MethodByName("SetSource")
 	if !ok {
 		return false
 	}
@@ -134,11 +170,45 @@ func dsAcceptsSource(w catalog.Widget) bool {
 	if m.Type.NumIn() <= 1 || m.Type.In(1).Kind() == reflect.String {
 		return false
 	}
-	_ = m
-	switch w.Name {
-	case "Card", "Checkbox", "RadioButton", "DiagnosticsPill",
-		"FileExplorer", "FontPicker", "MetaPanel", "SymbolPicker":
+	return !dsPromotedSetSource(typ, m.Type)
+}
+
+// dsPromotedSetSource reports whether typ's SetSource is promoted from
+// an anonymous embedded field: some embedded type has a SetSource with
+// the same parameter list (the receiver differs, so compare only the
+// parameters, not the whole signature).
+func dsPromotedSetSource(typ, m reflect.Type) bool {
+	if typ.Kind() == reflect.Ptr {
+		typ = typ.Elem()
+	}
+	if typ.Kind() != reflect.Struct {
 		return false
+	}
+	for i := 0; i < typ.NumField(); i++ {
+		f := typ.Field(i)
+		if !f.Anonymous {
+			continue
+		}
+		for _, ft := range []reflect.Type{f.Type, f.Type.Elem()} {
+			if ft.Kind() != reflect.Ptr && ft.Kind() != reflect.Struct {
+				continue
+			}
+			if em, ok := ft.MethodByName("SetSource"); ok && dsParamsEqual(em.Type, m) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func dsParamsEqual(a, b reflect.Type) bool {
+	if a.NumIn() != b.NumIn() {
+		return false
+	}
+	for i := 1; i < a.NumIn(); i++ {
+		if a.In(i) != b.In(i) {
+			return false
+		}
 	}
 	return true
 }
@@ -167,10 +237,20 @@ func dsStringSource(k dsKind) data.PagedSource[string] {
 type dsStrings struct {
 	changes core.Publisher[data.Change[string]]
 	kind    dsKind
+	hang    bool
 }
 
 func (s *dsStrings) Changes() *core.Publisher[data.Change[string]] { return &s.changes }
+
+// Hang makes subsequent Page/QueryFrames calls never answer.
+func (s *dsStrings) Hang() { s.hang = true }
+
+// PublishReload republishes ChangeReload so bound widgets refetch.
+func (s *dsStrings) PublishReload() { s.changes.Publish(data.Change[string]{Kind: data.ChangeReload}) }
 func (s *dsStrings) Page(_ data.Key, _, _ int, done func(data.Page[string], error)) {
+	if s.hang {
+		return
+	}
 	switch s.kind {
 	case dsWaiting:
 	case dsEmpty:
@@ -187,10 +267,20 @@ func dsRowSource(k dsKind) data.PagedSource[data.Row] { return &dsRowSrc{kind: k
 type dsRowSrc struct {
 	changes core.Publisher[data.Change[data.Row]]
 	kind    dsKind
+	hang    bool
 }
 
 func (s *dsRowSrc) Changes() *core.Publisher[data.Change[data.Row]] { return &s.changes }
+
+// Hang makes subsequent Page/QueryFrames calls never answer.
+func (s *dsRowSrc) Hang() { s.hang = true }
+
+// PublishReload republishes ChangeReload so bound widgets refetch.
+func (s *dsRowSrc) PublishReload() { s.changes.Publish(data.Change[data.Row]{Kind: data.ChangeReload}) }
 func (s *dsRowSrc) Page(_ data.Key, _, _ int, done func(data.Page[data.Row], error)) {
+	if s.hang {
+		return
+	}
 	switch s.kind {
 	case dsWaiting:
 	case dsEmpty:
@@ -210,13 +300,23 @@ func dsTreeSource(k dsKind) inputs.DataSource { return &dsTree{kind: k} }
 type dsTree struct {
 	changes core.Publisher[data.Change[data.Row]]
 	kind    dsKind
+	hang    bool
 }
 
 func (s *dsTree) Changes() *core.Publisher[data.Change[data.Row]] { return &s.changes }
+
+// Hang makes subsequent Page/QueryFrames calls never answer.
+func (s *dsTree) Hang() { s.hang = true }
+
+// PublishReload republishes ChangeReload so bound widgets refetch.
+func (s *dsTree) PublishReload() { s.changes.Publish(data.Change[data.Row]{Kind: data.ChangeReload}) }
 func (s *dsTree) Columns() []inputs.TreeColumn {
 	return []inputs.TreeColumn{{Title: "Name", Field: "name"}}
 }
 func (s *dsTree) Page(_ data.Key, _, _ int, done func(data.Page[data.Row], error)) {
+	if s.hang {
+		return
+	}
 	switch s.kind {
 	case dsWaiting:
 	case dsEmpty:
@@ -239,10 +339,22 @@ func dsKanbanSource(k dsKind) inputs.KanbanSource { return &dsKanban{kind: k} }
 type dsKanban struct {
 	changes core.Publisher[data.Change[inputs.KanbanCard]]
 	kind    dsKind
+	hang    bool
 }
 
 func (s *dsKanban) Changes() *core.Publisher[data.Change[inputs.KanbanCard]] { return &s.changes }
+
+// Hang makes subsequent Page/QueryFrames calls never answer.
+func (s *dsKanban) Hang() { s.hang = true }
+
+// PublishReload republishes ChangeReload so bound widgets refetch.
+func (s *dsKanban) PublishReload() {
+	s.changes.Publish(data.Change[inputs.KanbanCard]{Kind: data.ChangeReload})
+}
 func (s *dsKanban) Page(_ data.Key, _, _ int, done func(data.Page[inputs.KanbanCard], error)) {
+	if s.hang {
+		return
+	}
 	switch s.kind {
 	case dsWaiting:
 	case dsEmpty:
@@ -265,10 +377,22 @@ func dsChatSource(k dsKind) inputs.ChatSource { return &dsChat{kind: k} }
 type dsChat struct {
 	changes core.Publisher[data.Change[inputs.ChatMessage]]
 	kind    dsKind
+	hang    bool
 }
 
 func (s *dsChat) Changes() *core.Publisher[data.Change[inputs.ChatMessage]] { return &s.changes }
+
+// Hang makes subsequent Page/QueryFrames calls never answer.
+func (s *dsChat) Hang() { s.hang = true }
+
+// PublishReload republishes ChangeReload so bound widgets refetch.
+func (s *dsChat) PublishReload() {
+	s.changes.Publish(data.Change[inputs.ChatMessage]{Kind: data.ChangeReload})
+}
 func (s *dsChat) Page(_ data.Key, _, _ int, done func(data.Page[inputs.ChatMessage], error)) {
+	if s.hang {
+		return
+	}
 	switch s.kind {
 	case dsWaiting:
 	case dsEmpty:
@@ -291,10 +415,22 @@ func dsTimelineSource(k dsKind) inputs.TimelineSource { return &dsTimeline{kind:
 type dsTimeline struct {
 	changes core.Publisher[data.Change[inputs.TimelineEvent]]
 	kind    dsKind
+	hang    bool
 }
 
 func (s *dsTimeline) Changes() *core.Publisher[data.Change[inputs.TimelineEvent]] { return &s.changes }
+
+// Hang makes subsequent Page/QueryFrames calls never answer.
+func (s *dsTimeline) Hang() { s.hang = true }
+
+// PublishReload republishes ChangeReload so bound widgets refetch.
+func (s *dsTimeline) PublishReload() {
+	s.changes.Publish(data.Change[inputs.TimelineEvent]{Kind: data.ChangeReload})
+}
 func (s *dsTimeline) Page(_ data.Key, _, _ int, done func(data.Page[inputs.TimelineEvent], error)) {
+	if s.hang {
+		return
+	}
 	switch s.kind {
 	case dsWaiting:
 	case dsEmpty:
@@ -317,10 +453,22 @@ func dsPropertySource(k dsKind) inputs.PropertySource { return &dsProperty{kind:
 type dsProperty struct {
 	changes core.Publisher[data.Change[inputs.PropertyRow]]
 	kind    dsKind
+	hang    bool
 }
 
 func (s *dsProperty) Changes() *core.Publisher[data.Change[inputs.PropertyRow]] { return &s.changes }
+
+// Hang makes subsequent Page/QueryFrames calls never answer.
+func (s *dsProperty) Hang() { s.hang = true }
+
+// PublishReload republishes ChangeReload so bound widgets refetch.
+func (s *dsProperty) PublishReload() {
+	s.changes.Publish(data.Change[inputs.PropertyRow]{Kind: data.ChangeReload})
+}
 func (s *dsProperty) Page(_ data.Key, _, _ int, done func(data.Page[inputs.PropertyRow], error)) {
+	if s.hang {
+		return
+	}
 	switch s.kind {
 	case dsWaiting:
 	case dsEmpty:
@@ -343,10 +491,22 @@ func dsDiscussionSource(k dsKind) inputs.DiscussionSource { return &dsDiscussion
 type dsDiscussion struct {
 	changes core.Publisher[data.Change[inputs.Comment]]
 	kind    dsKind
+	hang    bool
 }
 
 func (s *dsDiscussion) Changes() *core.Publisher[data.Change[inputs.Comment]] { return &s.changes }
+
+// Hang makes subsequent Page/QueryFrames calls never answer.
+func (s *dsDiscussion) Hang() { s.hang = true }
+
+// PublishReload republishes ChangeReload so bound widgets refetch.
+func (s *dsDiscussion) PublishReload() {
+	s.changes.Publish(data.Change[inputs.Comment]{Kind: data.ChangeReload})
+}
 func (s *dsDiscussion) Page(_ data.Key, _, _ int, done func(data.Page[inputs.Comment], error)) {
+	if s.hang {
+		return
+	}
 	switch s.kind {
 	case dsWaiting:
 	case dsEmpty:
@@ -366,10 +526,22 @@ func dsFrameSource(k dsKind) data.FrameSource { return &dsFrame{kind: k} }
 type dsFrame struct {
 	changes core.Publisher[data.Change[data.Frame]]
 	kind    dsKind
+	hang    bool
 }
 
 func (s *dsFrame) Changes() *core.Publisher[data.Change[data.Frame]] { return &s.changes }
+
+// Hang makes subsequent Page/QueryFrames calls never answer.
+func (s *dsFrame) Hang() { s.hang = true }
+
+// PublishReload republishes ChangeReload so bound widgets refetch.
+func (s *dsFrame) PublishReload() {
+	s.changes.Publish(data.Change[data.Frame]{Kind: data.ChangeReload})
+}
 func (s *dsFrame) QueryFrames(_ data.SeriesQuery, done func([]data.Frame, error)) {
+	if s.hang {
+		return
+	}
 	switch s.kind {
 	case dsWaiting:
 	case dsEmpty:
@@ -377,7 +549,12 @@ func (s *dsFrame) QueryFrames(_ data.SeriesQuery, done func([]data.Frame, error)
 	case dsFailed:
 		done(nil, errDS)
 	case dsRows:
-		done([]data.Frame{data.NewFrame("", data.NumberField("value", []float64{1, 2, 3}))}, nil)
+		// Three numeric position columns: Scatter3D needs X, Y and Z,
+		// and Chart reads "value" as its line's Y. One frame serves both.
+		done([]data.Frame{data.NewFrame("",
+			data.NumberField("x", []float64{1, 2, 3}),
+			data.NumberField("y", []float64{2, 3, 1}),
+			data.NumberField("value", []float64{1, 2, 3}))}, nil)
 	}
 }
 
@@ -397,7 +574,6 @@ var dsBaseline = map[string]string{
 	"Container:waiting":        "no waiting picture: the container paints blank until the first page",
 	"Container:failed":         "a failed first page paints like an empty container",
 	"Kanban:failed":            "a failed fetch paints like an empty board",
-	"Scatter3D:empty":          "an empty answer paints like a failed query",
 	"Scatter3D:failed":         "a failed query paints like an empty scatter",
 	"SelectableList:waiting":   "no waiting picture: the list paints blank until the first answer",
 	"SelectableList:failed":    "a failed fetch paints like an empty list",
@@ -426,6 +602,7 @@ func dsPaint(t *testing.T, w core.Widget) *image.RGBA {
 	defer dispatch.SetActiveDispatcher(dispatch.ActiveDispatcher())
 
 	host := inputs.NewContainer("ds-host")
+	host.SetVariant(theme.ContainerPlain)
 	host.SetLayout(layout.NewVerticalLayout(0))
 	host.AddChild(w)
 	mw := mainwindow.NewMainWindow(host)
@@ -495,7 +672,10 @@ func TestDataStateConformance(t *testing.T) {
 		if len(pics) < 4 {
 			continue
 		}
-		bg := theme.Active().Tokens.SurfaceDim
+		// Ink is measured against the surface the pictures actually paint
+		// over: the host is Plain, so the canvas starts transparent
+		// (zero RGBA) and only widget paint differs from it.
+		bg := color.RGBA{}
 		check := func(state string, fails bool) {
 			key := w.Name + ":" + state
 			if _, inBase := dsBaseline[key]; inBase {
@@ -518,13 +698,25 @@ func TestDataStateConformance(t *testing.T) {
 		check("empty", dsDiffCount(pics[dsEmpty], pics[dsRows]) == 0)
 		check("failed", dsDiffCount(pics[dsFailed], pics[dsEmpty]) == 0 ||
 			dsDiffCount(pics[dsFailed], pics[dsWaiting]) == 0)
-		// Reload: rows, then a source that does not answer yet. The
-		// rows must still be painted (the picture must not go blank).
-		inst, _ := dsFeeder(w.Name, dsRows)
-		_ = dsPaint(t, inst)
-		dsRebind(w.Name, inst, dsWaiting)
+		// Reload: paint the rows picture, then hang the SAME bound
+		// source's next fetch (via ChangeReload, the mid-life refetch
+		// path) and repaint. The rows from the previous fetch must
+		// still be painted — the picture must not go blank, and must
+		// keep at least half of the rows picture's ink. Rebinding to a
+		// fresh waiting source would exercise SetSource clearing, not
+		// the StateReporter invariant that held data stays painted.
+		inst, ok := dsFeeder(w.Name, dsRows)
+		if !ok {
+			problems = append(problems, w.Name+": rows feeder missing for reload check")
+			continue
+		}
+		rowsPic := dsPaint(t, inst)
+		if !dsHang(w.Name, inst) {
+			problems = append(problems, w.Name+": cannot hang the bound source for the reload check")
+			continue
+		}
 		after := dsPaint(t, inst)
-		if dsInkCount(after, bg) < 100 {
+		if dsDiffCount(after, rowsPic) > 0 && dsInkCount(after, bg) < dsInkCount(rowsPic, bg)/2 {
 			problems = append(problems, w.Name+": rows disappeared on a pending reload")
 		}
 	}
@@ -560,6 +752,99 @@ func joinLines(v []string) string {
 		out += s
 	}
 	return out
+}
+
+// dsHang makes the rows-fed instance's bound source stop answering its
+// next fetch, so the widget refetches and waits while still holding the
+// rows it already painted. It returns false when the widget has no
+// mid-life refetch trigger the check can use (the reload step must then
+// fail, not silently pass). The source is hung first, then a
+// ChangeReload is published on its Changes publisher; every ds* source
+// refetches on ChangeReload and every ds* Page/QueryFrames call then
+// hangs.
+func dsHang(name string, inst core.Widget) bool {
+	switch name {
+	case "Tree":
+		if tt, ok := inst.(*inputs.Tree); ok {
+			return dsHangSource(tt.Source())
+		}
+	case "NotificationList":
+		if n, ok := inst.(*inputs.NotificationList); ok {
+			return dsHangSource(n.Source())
+		}
+	case "PropertyGrid":
+		if g, ok := inst.(*inputs.PropertyGrid); ok {
+			// The grid pages through its inner Tree via an adapter;
+			// a ChangeReload on the inner source republishes through
+			// the adapter and re-pages the Tree.
+			return dsHangSource(g.Source())
+		}
+	case "Discussion":
+		// Discussion has no Source accessor; hang the source the
+		// feeder just bound, recorded in dsLastSource.
+		return dsHangSource(dsLastSource)
+	case "Chart":
+		if c, ok := inst.(*charts.Chart); ok {
+			return dsHangSource(c.Source())
+		}
+	case "Scatter3D":
+		if s, ok := inst.(*charts.Scatter3D); ok {
+			return dsHangSource(s.Source())
+		}
+	case "Container":
+		if c, ok := inst.(*inputs.Container); ok {
+			return dsHangSource(c.Source())
+		}
+	case "ComboBox":
+		if c, ok := inst.(*inputs.ComboBox); ok {
+			return dsHangSource(c.Source())
+		}
+	case "SelectableList":
+		if s, ok := inst.(*inputs.SelectableList); ok {
+			return dsHangSource(s.Source())
+		}
+	case "ButtonGroup":
+		if bg, ok := inst.(*inputs.ButtonGroup); ok {
+			return dsHangSource(bg.Source())
+		}
+	case "Stepper":
+		if s, ok := inst.(*inputs.Stepper); ok {
+			return dsHangSource(s.Source())
+		}
+	case "TabView":
+		if tv, ok := inst.(*inputs.TabView); ok {
+			return dsHangSource(tv.Source())
+		}
+	case "Chat":
+		if c, ok := inst.(*inputs.Chat); ok {
+			return dsHangSource(c.Source())
+		}
+	case "Timeline":
+		if tl, ok := inst.(*inputs.Timeline); ok {
+			return dsHangSource(tl.Source())
+		}
+	case "Kanban":
+		if kb, ok := inst.(*inputs.Kanban); ok {
+			return dsHangSource(kb.Source())
+		}
+	}
+	return false
+}
+
+// dsHangSource hangs the next fetch of src and publishes ChangeReload
+// so the bound widget refetches. src must be a ds* source built by
+// dsFeeder with dsRows.
+func dsHangSource(src any) bool {
+	h, ok := src.(interface{ Hang() })
+	if !ok {
+		return false
+	}
+	h.Hang()
+	if r, ok := src.(interface{ PublishReload() }); ok {
+		r.PublishReload()
+		return true
+	}
+	return false
 }
 
 // dsRebind points a rows-fed instance at a source of the given behaviour,

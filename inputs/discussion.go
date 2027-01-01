@@ -371,7 +371,9 @@ func (d *Discussion) Update() {
 }
 
 // reload fetches every page, then rebuilds. A source that answers later
-// leaves the loading state showing until it does.
+// leaves the loading state showing until it does, and the comments from
+// the previous fetch stay painted meanwhile: a refetch never clears
+// held rows before its answer arrives.
 func (d *Discussion) reload() {
 	d.loading = true
 	d.refresh()

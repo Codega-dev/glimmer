@@ -340,10 +340,10 @@ func (rb *rowBinding) onChange(ch data.Change[data.Row]) {
 		if ch.Parent != "" {
 			return
 		}
-		rb.resetChildren()
-		rb.order = nil
-		rb.items = map[data.Key]*boundRow{}
-		rb.total = -1
+		// Keep the held rows painted until the refetch answers: the
+		// StateReporter invariant requires rows from a previous fetch
+		// to stay while a later fetch is in flight. A fetch that
+		// never answers leaves the rows as they were, not blank.
 		rb.loading = false
 		rb.exhausted = false
 		rb.failed = false
