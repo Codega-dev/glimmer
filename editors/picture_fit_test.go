@@ -3,6 +3,7 @@ package editors
 import (
 	"image"
 	"image/color"
+	"sync"
 	"testing"
 
 	"github.com/ricochet2200/glimmer/core"
@@ -21,10 +22,25 @@ func testPicture(w, h int) image.Image {
 
 var picturePages = MarkdownFlavor{OnLoadImage: func(url string) image.Image {
 	if url == "small.png" {
-		return testPicture(60, 40)
+		return sharedTestPicture(60, 40)
 	}
-	return testPicture(1000, 500)
+	return sharedTestPicture(1000, 500)
 }}
+
+// sharedTestPicture builds each test picture once per test binary and
+// returns the same image on every load.
+var sharedTestPicture = sync.OnceValue(func() func(w, h int) image.Image {
+	cache := map[[2]int]image.Image{}
+	return func(w, h int) image.Image {
+		key := [2]int{w, h}
+		if img, ok := cache[key]; ok {
+			return img
+		}
+		img := testPicture(w, h)
+		cache[key] = img
+		return img
+	}
+})()
 
 // pictures is where the page's pictures are painted, in order.
 func (p *person) pictures() []render.Rect {
@@ -45,7 +61,11 @@ func TestWidePictureFitsTheText(t *testing.T) {
 		render.SetUIScale(scale)
 		px := func(n int) int { return int(float64(n) * scale) }
 		p := newPerson(t, NewEditorFromSource("e", src, picturePages), px(480), px(1500))
-		for _, w := range []int{480, 360, 480} {
+		widths := []int{480, 360, 480}
+		if testing.Short() && scale == 2 {
+			widths = []int{480, 360}
+		}
+		for _, w := range widths {
 			p.w = px(w)
 			p.frame()
 			p.frame() // the scrollbar's room is settled

@@ -37,8 +37,12 @@ func TestDiscussionCommentBodyNeverShorterThanItsText(t *testing.T) {
 		d := inputs.NewDiscussion("disc")
 		d.SetSource(&inputs.CommentSliceSource{Items: []inputs.Comment{c}})
 
+		step := 1
+		if testing.Short() {
+			step = 4
+		}
 		short := 0
-		for w := 320; w <= 900; w++ {
+		for w := 320; w <= 900; w += step {
 			d.Layout(render.Rect{W: w, H: 4000})
 			for _, part := range []string{"row-body", "row-header"} {
 				id := "disc." + c.ID + "." + part

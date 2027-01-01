@@ -71,7 +71,11 @@ func TestTableBreaksNoWord(t *testing.T) {
 	for name, src := range tables {
 		for _, scale := range []float64{1, 2} {
 			for _, read := range []bool{false, true} {
-				for _, w := range []int{1100, 700, 560, 420, 320} {
+				widths := []int{1100, 700, 560, 420, 320}
+				if testing.Short() {
+					widths = []int{1100, 420, 320}
+				}
+				for _, w := range widths {
 					render.SetUIScale(scale)
 					p := readMarkdown(t, src, int(float64(w)*scale), 700)
 					if read {

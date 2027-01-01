@@ -41,7 +41,7 @@ func TestApplyIncoming_BesideTypingInTheSameBlock(t *testing.T) {
 // Whatever changed, the text ends up as the other version says, and undo takes it back.
 func TestApplyIncoming_TakesAnyChange(t *testing.T) {
 	words := []string{"alpha", "**bravo**", "charlie", "[link](x.md)", "`code`", "_delta_", "echo", "![pic](a.png)", "x\\\ny"}
-	for seed := range uint64(3000) {
+	for seed := range uint64(shortCount(3000, 400)) {
 		rng := rand.New(rand.NewPCG(seed, 7))
 		text := func(blocks [][]string) string {
 			var out []string

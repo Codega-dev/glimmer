@@ -397,7 +397,8 @@ func coSeeds(t *testing.T) iter.Seq[uint64] {
 	first, last := uint64(0), uint64(150)
 	found := []uint64{10679, 11865, 16533, 18257, 21270, 30269, 37073, 6485, 8677} // by long runs, and mended
 	if testing.Short() {
-		last = 25
+		// The found seeds always run; only the plain range shrinks.
+		last = 4
 	}
 	if v := os.Getenv("GLIMMER_COEDIT_SEEDS"); v != "" {
 		from, to, ranged := strings.Cut(v, "-")
