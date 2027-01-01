@@ -50,6 +50,7 @@ type rowBinding struct {
 	failed    bool
 	fetch     data.FetchState
 	unplaced  bool // the rows changed since the container was last laid out
+	rebinding bool // a ChangeReload refetch is in flight; reconcile on its first answer
 }
 
 // changed notes that the rows need placing and marks the frame.
@@ -183,8 +184,9 @@ func (rb *rowBinding) teardown() {
 	rb.items = map[data.Key]*boundRow{}
 }
 
-// resetChildren wipes the stamped rows and restores the trailing slot — the
-// ChangeReload path, where the child list rebuilds from scratch.
+// resetChildren wipes the stamped rows and restores the trailing slot —
+// the ChangeReload path, applied when the refetch's first page answers,
+// so the child list rebuilds from scratch against the new answer.
 func (rb *rowBinding) resetChildren() {
 	rb.c.removeAllChildren()
 	rb.c.reattachTrailing()
@@ -220,6 +222,7 @@ func (rb *rowBinding) handlePage(p data.Page[data.Row], err error, offset int) {
 	}
 	if err != nil {
 		rb.failed = true
+		rb.rebinding = false
 		if offset == 0 {
 			rb.fetch.Fail(err)
 		}
@@ -228,6 +231,17 @@ func (rb *rowBinding) handlePage(p data.Page[data.Row], err error, offset int) {
 	}
 	if offset == 0 {
 		rb.fetch.Succeed()
+		if rb.rebinding {
+			// The refetch answered: reconcile the held rows against the
+			// new answer, dropping rows the source no longer serves and
+			// honouring its new order. Until this point the previous
+			// fetch's rows stayed painted.
+			rb.rebinding = false
+			rb.resetChildren()
+			rb.order = nil
+			rb.items = map[data.Key]*boundRow{}
+			rb.total = -1
+		}
 	}
 	if p.Total >= 0 {
 		rb.total = p.Total
@@ -343,7 +357,9 @@ func (rb *rowBinding) onChange(ch data.Change[data.Row]) {
 		// Keep the held rows painted until the refetch answers: the
 		// StateReporter invariant requires rows from a previous fetch
 		// to stay while a later fetch is in flight. A fetch that
-		// never answers leaves the rows as they were, not blank.
+		// never answers leaves the rows as they were, not blank. The
+		// first answer reconciles them (handlePage, offset 0).
+		rb.rebinding = true
 		rb.loading = false
 		rb.exhausted = false
 		rb.failed = false

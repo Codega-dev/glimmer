@@ -186,7 +186,9 @@ type Discussion struct {
 	unsub    func()
 	comments []Comment
 	loading  bool
+	refetch  bool // a refetch over held rows: keep the rows, hide the loadBox
 	errMsg   string
+	fetch    data.FetchState
 	filters  []ComboOption
 	filter   string
 
@@ -354,6 +356,8 @@ func (d *Discussion) SetSource(src DiscussionSource) {
 	d.errMsg = ""
 	if src == nil {
 		d.loading = false
+		d.refetch = false
+		d.fetch = data.FetchState{}
 		d.rebuildRows()
 		d.refresh()
 		return
@@ -361,6 +365,9 @@ func (d *Discussion) SetSource(src DiscussionSource) {
 	d.unsub = src.Changes().Subscribe(func(data.Change[Comment]) { d.reload() })
 	d.reload()
 }
+
+// DataState reports the bound source's load state.
+func (d *Discussion) DataState() (data.State, error) { return d.fetch.Get() }
 
 // Poll drains a background source on the UI goroutine.
 func (d *Discussion) Update() {
@@ -376,6 +383,8 @@ func (d *Discussion) Update() {
 // held rows before its answer arrives.
 func (d *Discussion) reload() {
 	d.loading = true
+	d.refetch = len(d.comments) > 0
+	d.fetch.Begin()
 	d.refresh()
 	var all []Comment
 	var fetch func(offset int)
@@ -383,6 +392,8 @@ func (d *Discussion) reload() {
 		d.source.Page("", offset, discussionLoadPageLimit, func(p data.Page[Comment], err error) {
 			if err != nil {
 				d.loading = false
+				d.refetch = false
+				d.fetch.Fail(err)
 				d.errMsg = err.Error()
 				d.rebuildRows()
 				d.rowsStale = true
@@ -395,6 +406,8 @@ func (d *Discussion) reload() {
 				return
 			}
 			d.loading = false
+			d.refetch = false
+			d.fetch.Succeed()
 			d.errMsg = ""
 			d.setComments(all)
 		})
@@ -612,7 +625,7 @@ func (d *Discussion) AcceptsChildren() bool { return false }
 func (d *Discussion) refresh() {
 	d.bar.SetVisible(len(d.filters) > 0 && (d.filter != "" || len(d.comments) >= 2))
 	d.count.SetText(d.countText())
-	d.loadBox.SetVisible(d.loading)
+	d.loadBox.SetVisible(d.loading && !d.refetch)
 	d.syncEmptyState()
 	d.notice.SetVisible(d.errMsg != "")
 	d.notice.SetBody(d.errMsg)

@@ -151,7 +151,7 @@ var gateRules = []gateRule{
 		Scope:    []string{"glimmer/..."},
 		Tests:    []string{"TestDataStateConformance", "TestDataStateUnknownSourceFails"},
 		Page:     "../testing-and-conformance.md#data-state-gate",
-		Backlog:  func() int { return len(dsBaseline) },
+		Backlog:  func() int { return len(dsBaselineBacklog) },
 	},
 	{
 		Name:     "drawable-glyph",

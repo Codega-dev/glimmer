@@ -175,6 +175,32 @@ func TestContainerSourceReloadRebuilds(t *testing.T) {
 	}
 }
 
+// A reload whose answer drops and reorders rows must reconcile on the
+// answer: dropped rows leave and the new order wins, while a pending
+// refetch keeps the held rows painted.
+func TestContainerSourceReloadDropsAndReordersOnAnswer(t *testing.T) {
+	src := &fakeRowSource{rows: makeRows(3)} // k000, k001, k002
+	stamped := map[core.Widget]data.Row{}
+	c := NewContainer("grid")
+	c.SetSource(src, trackingTemplate(stamped))
+	if got := len(c.Children()); got != 3 {
+		t.Fatalf("initial children = %d, want 3", got)
+	}
+	// Reorder and drop: answer is k002 then k000; k001 is gone.
+	src.rows = []data.Row{src.rows[2], src.rows[0]}
+	src.changes.Publish(data.Change[data.Row]{Kind: data.ChangeReload})
+	kids := c.Children()
+	if len(kids) != 2 {
+		t.Fatalf("children after reload = %d, want 2 (dropped row reconciled)", len(kids))
+	}
+	if got := stamped[kids[0]].Key; got != "k002" {
+		t.Errorf("first child after reload = %s, want k002 (source order)", got)
+	}
+	if got := stamped[kids[1]].Key; got != "k000" {
+		t.Errorf("second child after reload = %s, want k000", got)
+	}
+}
+
 func TestContainerSetSourceNilReturnsToManualMode(t *testing.T) {
 	src := &fakeRowSource{rows: makeRows(3)}
 	c := NewContainer("grid")

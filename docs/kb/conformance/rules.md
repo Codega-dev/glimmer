@@ -203,6 +203,7 @@ new backlog cannot escape its ceiling. The current sizes:
 | `namedSpacingBacklog` | 13 |
 | `packageInvariantBacklog` | 11 |
 | `catalogSaveAccessBacklog` | 22 |
+| `dsBaselineBacklog` | 27 |
 
 Two backlogs keep their own ceiling constant, `compositionBacklogCeiling` and
 `textPainterBacklogCeiling`, with their own ceiling tests.

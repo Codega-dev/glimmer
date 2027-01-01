@@ -5,6 +5,7 @@ import (
 	"image"
 	"image/color"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -213,21 +214,68 @@ func dsParamsEqual(a, b reflect.Type) bool {
 	return true
 }
 
+// dsProbeCatalog returns the catalog.All() list the check iterates, or
+// the caller's list when the check is run against a fixture. The
+// conformance loop reads it through dsCheckWidgets so a test can inject
+// an unknown source-accepting widget.
+var dsCheckWidgets func() []catalog.Widget = func() []catalog.Widget {
+	return catalog.All()
+}
+
+// dsFeederFor reports whether dsFeeder has a feeder for name, without
+// binding anything — the no-feeder branch the check must fail on.
+func dsFeederFor(name string) bool {
+	_, ok := dsFeeder(name, dsRows)
+	return ok
+}
+
 // TestDataStateUnknownSourceFails proves step 4: a source-accepting
-// widget the check does not know how to feed fails the check.
+// widget the check does not know how to feed fails the check. It runs
+// the conformance scan against a fixture catalog with a source-accepting
+// widget that has no feeder, and requires the scan to record a failure
+// naming it — not a skip.
 func TestDataStateUnknownSourceFails(t *testing.T) {
-	if _, ok := dsFeeder("NoSuchWidget", dsRows); ok {
-		t.Fatal("unknown widget reported a feeder")
+	real := dsCheckWidgets
+	defer func() { dsCheckWidgets = real }()
+	// A fixture catalog entry: accepts a data source (SetSource taking a
+	// non-string parameter, declared on the type itself) but no feeder
+	// in dsFeeder knows it.
+	dsCheckWidgets = func() []catalog.Widget {
+		return []catalog.Widget{{Name: "UnfedProbe", New: func(id string) core.Widget {
+			return &dsUnfedProbe{BaseWidget: core.NewBaseWidget(id)}
+		}}}
 	}
-	// Every source-accepting catalog widget must have a feeder.
-	for _, w := range catalog.All() {
+	problems := dsScanSourceAcceptors()
+	if len(problems) != 1 || !strings.Contains(problems[0], "UnfedProbe") {
+		t.Fatalf("no-feeder scan problems = %v, want exactly one naming UnfedProbe", problems)
+	}
+	// And the live catalog must not contain such a widget.
+	dsCheckWidgets = real
+	if problems := dsScanSourceAcceptors(); len(problems) != 0 {
+		t.Fatalf("live catalog scan problems = %v, want none", problems)
+	}
+}
+
+// dsUnfedProbe is a fixture widget that accepts a data source but has
+// no feeder in dsFeeder.
+type dsUnfedProbe struct{ *core.BaseWidget }
+
+func (p *dsUnfedProbe) SetSource(src data.PagedSource[string]) {}
+
+// dsScanSourceAcceptors is the no-feeder scan TestDataStateConformance
+// runs: every source-accepting widget in the current check catalog
+// must have a feeder, else a problem naming it is recorded.
+func dsScanSourceAcceptors() []string {
+	var problems []string
+	for _, w := range dsCheckWidgets() {
 		if !dsAcceptsSource(w) {
 			continue
 		}
-		if _, ok := dsFeeder(w.Name, dsRows); !ok {
-			t.Errorf("%s accepts a source but has no feeder", w.Name)
+		if !dsFeederFor(w.Name) {
+			problems = append(problems, w.Name+": no feeder in the check for a source-accepting widget")
 		}
 	}
+	return problems
 }
 
 func dsStringSource(k dsKind) data.PagedSource[string] {
@@ -561,7 +609,9 @@ func (s *dsFrame) QueryFrames(_ data.SeriesQuery, done func([]data.Frame, error)
 // dsBaseline records widgets that fail today, one reason each, keyed
 // "<widget>:<state>" with state waiting / empty / failed / rows. Entries
 // are shrink-only: the test fails when an entry is stale.
-var dsBaseline = map[string]string{
+// Registered as dsBaselineBacklog in backlog_conformance_test.go so its
+// ceiling is enforced there.
+var dsBaselineBacklog = map[string]string{
 	"Tree:waiting":             "root page unanswered paints only a single skeleton bar",
 	"Tree:failed":              "a failed root page paints like an empty tree",
 	"Chart:failed":             "a failed query paints like an empty chart",
@@ -654,7 +704,7 @@ func TestDataStateConformance(t *testing.T) {
 	covered := 0
 	seen := map[string]bool{}
 	var problems []string
-	for _, w := range catalog.All() {
+	for _, w := range dsCheckWidgets() {
 		if !dsAcceptsSource(w) {
 			continue
 		}
@@ -678,7 +728,7 @@ func TestDataStateConformance(t *testing.T) {
 		bg := color.RGBA{}
 		check := func(state string, fails bool) {
 			key := w.Name + ":" + state
-			if _, inBase := dsBaseline[key]; inBase {
+			if _, inBase := dsBaselineBacklog[key]; inBase {
 				if !fails {
 					problems = append(problems, key+": baseline entry is stale (widget now passes)")
 				}
@@ -720,7 +770,7 @@ func TestDataStateConformance(t *testing.T) {
 			problems = append(problems, w.Name+": rows disappeared on a pending reload")
 		}
 	}
-	for k := range dsBaseline {
+	for k := range dsBaselineBacklog {
 		// staleness is checked per widget above; names unknown to the
 		// catalog are stale by definition.
 		name := k[:len(k)-len(k[stringsLastColon(k):])]
@@ -845,62 +895,4 @@ func dsHangSource(src any) bool {
 		return true
 	}
 	return false
-}
-
-// dsRebind points a rows-fed instance at a source of the given behaviour,
-// reusing the feeder's per-widget binding.
-func dsRebind(name string, inst core.Widget, k dsKind) {
-	switch name {
-	case "Tree":
-		if tt, ok := inst.(*inputs.Tree); ok {
-			tt.SetSource(dsTreeSource(k))
-		}
-	case "NotificationList":
-		if n, ok := inst.(*inputs.NotificationList); ok {
-			n.SetSource(dsTreeSource(k))
-		}
-	case "Kanban":
-		if kb, ok := inst.(*inputs.Kanban); ok {
-			kb.SetSource(dsKanbanSource(k))
-		}
-	case "Chat":
-		if c, ok := inst.(*inputs.Chat); ok {
-			c.SetSource(dsChatSource(k))
-		}
-	case "Timeline":
-		if tl, ok := inst.(*inputs.Timeline); ok {
-			tl.SetSource(dsTimelineSource(k))
-		}
-	case "ComboBox":
-		if c, ok := inst.(*inputs.ComboBox); ok {
-			c.SetSource(dsStringSource(k))
-		}
-	case "SelectableList":
-		if s, ok := inst.(*inputs.SelectableList); ok {
-			s.SetSource(dsStringSource(k))
-		}
-	case "ButtonGroup":
-		if bg, ok := inst.(*inputs.ButtonGroup); ok {
-			bg.SetSource(dsStringSource(k))
-		}
-	case "Stepper":
-		if s, ok := inst.(*inputs.Stepper); ok {
-			s.SetSource(dsRowSource(k))
-		}
-	case "TabView":
-		if tv, ok := inst.(*inputs.TabView); ok {
-			tv.SetSource(dsRowSource(k))
-		}
-	case "Chart":
-		if c, ok := inst.(*charts.Chart); ok {
-			c.SetSource(dsFrameSource(k))
-		}
-	case "Container":
-		if c, ok := inst.(*inputs.Container); ok {
-			c.SetSource(dsRowSource(k), func() (core.Widget, func(data.Row)) {
-				l := inputs.NewLabel("ds-row", "")
-				return l, func(r data.Row) { l.SetText(r.Label) }
-			})
-		}
-	}
 }

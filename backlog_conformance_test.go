@@ -52,6 +52,7 @@ var backlogs = []backlogEntry{
 	{Name: "namedSpacingBacklog", Size: func() int { return len(namedSpacingBacklog) }, Ceiling: 13},
 	{Name: "packageInvariantBacklog", Size: func() int { return len(packageInvariantBacklog) }, Ceiling: 11},
 	{Name: "catalogSaveAccessBacklog", Size: func() int { return len(catalogSaveAccessBacklog) }, Ceiling: 22},
+	{Name: "dsBaselineBacklog", Size: func() int { return len(dsBaselineBacklog) }, Ceiling: 27},
 }
 
 // compareBacklog is the one backlog comparison every gate shares. found holds

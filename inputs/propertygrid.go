@@ -150,6 +150,14 @@ func (g *PropertyGrid) SetSource(src PropertySource) {
 // Source returns the bound PropertySource, or nil.
 func (g *PropertyGrid) Source() PropertySource { return g.source }
 
+// DataState reports the bound source's load state via the inner Tree.
+func (g *PropertyGrid) DataState() (data.State, error) {
+	if g.gridTree == nil {
+		return data.StateWaiting, nil
+	}
+	return g.gridTree.DataState()
+}
+
 // Update drains a polling source, then runs the base update.
 func (g *PropertyGrid) Update() {
 	data.PollIfPoller(g.source)
