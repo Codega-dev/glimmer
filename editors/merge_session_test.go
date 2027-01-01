@@ -315,7 +315,7 @@ func TestCoEditSavesLoseNothing(t *testing.T) {
 		s := newCoNet(seed, 3)
 		s.careful = true
 		words := map[string]bool{}
-		for range 15 + s.rng.IntN(shortCount(30, coEditActionsShort)) {
+		for range 15 + s.rng.IntN(shortCount(30, coEditSavesLoseNothingShort)) {
 			if s.rng.IntN(5) == 0 {
 				s.event()
 			} else if i := s.rng.IntN(3); !s.joining[i] {

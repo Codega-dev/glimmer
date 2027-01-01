@@ -1045,11 +1045,13 @@ widths and steps (`TestTableCellPictureFits` `{900, 300}`, `TestBlankCellIsACell
 1294.2 reductions added here shrink `TestMergeReview_Laws` to `mergeReviewLawsShort`
 (1000), `TestApplyIncoming_TakesAnyChange` to `incomingTakesAnyShort` (200) and
 `TestApplyIncoming_PlainTextBlankLines` to `incomingPlainTextShort` (125), cut the
-co-edit loops (`coEditActionsShort`, `coEditConvergeActionsShort`, `coEditConcurrentShort`,
-`coEditAloneStepsShort`, `coEditKeepsOrderLongShort`), widen the discussion width step
-to `discussionStepShort` (8), and widen the caret steps (`caretFullLineStepShort` 4,
-`caretTabStepShort` 8). The named short sizes are pinned by
-`TestEditorsShortSweepsRunASubset`. Fixtures now built once per test binary are the
+co-edit loops (`coEditActionsShort` 30, `coEditConvergeActionsShort` 30,
+`coEditConcurrentShort` 20, `coEditSavesLoseNothingShort` 15, `coEditAloneStepsShort`
+60, `coEditAlonePhaseShort` 20, `coEditAloneRedoShort` 40, `coEditKeepsOrderLongShort`
+10), widen the discussion width step to `discussionStepShort` (8, endpoint 900 always
+checked), and widen the caret steps (`caretFullLineStepShort` 4, endpoint 239 always
+checked; `caretTabStepShort` 8, endpoint 259 always checked). The named short sizes
+are pinned at their reduced values by `TestEditorsShortSweepsRunASubset`. Fixtures now built once per test binary are the
 picture fixtures in `picture_fit_test.go` and the parsed co-edit sources
 (`parsedSource` in `merge_coedit_test.go`, cloned per peer, never mutated).
 

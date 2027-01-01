@@ -271,7 +271,7 @@ func TestCaretAtAFullLine(t *testing.T) {
 	if testing.Short() {
 		step = caretFullLineStepShort
 	}
-	for w := 200; w < 240; w += step {
+	check := func(w int) {
 		p := readMarkdown(t, "Moor", w, 200)
 		p.press(1, core.KeyEnd)
 		last := p.e.pointForPosition(p.e.Selection.Focus)
@@ -287,6 +287,10 @@ func TestCaretAtAFullLine(t *testing.T) {
 			last = at
 		}
 	}
+	for w := 200; w < 239; w += step {
+		check(w)
+	}
+	check(239)
 }
 
 // TestBlankCellIsACell — **invariant:** a cell with nothing to see in it is
@@ -331,7 +335,7 @@ func TestCaretAfterATab(t *testing.T) {
 	if testing.Short() {
 		step = caretTabStepShort
 	}
-	for w := 60; w < 260; w += step {
+	check := func(w int) {
 		p := readMarkdown(t, "Moor the ship", w, 200)
 		p.press(1, primary, core.KeyEnd)
 		before := p.e.pointForPosition(p.e.Selection.Focus)
@@ -341,4 +345,8 @@ func TestCaretAfterATab(t *testing.T) {
 			t.Fatalf("window %d: the caret is at %v before the tab and at %v after it", w, before, after)
 		}
 	}
+	for w := 60; w < 259; w += step {
+		check(w)
+	}
+	check(259)
 }

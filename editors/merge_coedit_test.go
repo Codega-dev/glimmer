@@ -476,7 +476,7 @@ func TestCoEditConverges(t *testing.T) {
 							s.step(s.rng.IntN(n))
 						}
 					}
-					for range 10 + s.rng.IntN(coEditConvergeActionsShort) {
+					for range 10 + s.rng.IntN(shortCount(40, coEditConvergeActionsShort)) {
 						s.act(s.rng.IntN(n), coGestures[s.rng.IntN(len(coGestures))], some)
 						some()
 					}
@@ -681,11 +681,11 @@ func TestCoEditAloneIsAsUnshared(t *testing.T) {
 		}
 		for k := range shortCount(120, coEditAloneStepsShort) {
 			what := "undo" // everything in the end, and then back
-			if k < shortCount(40, 20) {
+			if k < shortCount(40, coEditAlonePhaseShort) {
 				g := s.rng.IntN(len(gestures))
 				alone.rng.IntN(len(gestures))
 				what = gestures[g]
-			} else if k >= shortCount(80, 40) {
+			} else if k >= shortCount(80, coEditAloneRedoShort) {
 				what = "redo"
 			}
 			s.act(0, what, nil)

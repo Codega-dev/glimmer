@@ -42,7 +42,7 @@ func TestDiscussionCommentBodyNeverShorterThanItsText(t *testing.T) {
 			step = 8
 		}
 		short := 0
-		for w := 320; w <= 900; w += step {
+		check := func(w int) {
 			d.Layout(render.Rect{W: w, H: 4000})
 			for _, part := range []string{"row-body", "row-header"} {
 				id := "disc." + c.ID + "." + part
@@ -58,6 +58,10 @@ func TestDiscussionCommentBodyNeverShorterThanItsText(t *testing.T) {
 				}
 			}
 		}
+		for w := 320; w < 900; w += step {
+			check(w)
+		}
+		check(900)
 		if short > 0 {
 			t.Errorf("tinted=%v: %d short parts across widths 320..900", tinted, short)
 		}

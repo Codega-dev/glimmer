@@ -23,6 +23,12 @@ const (
 	coEditConvergeActionsShort = 30
 	// coEditConcurrentShort is the short loop for concurrent typing.
 	coEditConcurrentShort = 20
+	// coEditSavesLoseNothingShort is the short action bound for saves-lose-nothing.
+	coEditSavesLoseNothingShort = 15
+	// coEditAlonePhaseShort is the short first-phase bound for alone-vs-shared.
+	coEditAlonePhaseShort = 20
+	// coEditAloneRedoShort is the short redo-phase bound for alone-vs-shared.
+	coEditAloneRedoShort = 40
 	// coEditAloneStepsShort is the short step count for alone-vs-shared.
 	coEditAloneStepsShort = 60
 	// coEditKeepsOrderLongShort is the short long-session count.
@@ -83,14 +89,40 @@ func TestEditorsShortSweepsRunASubset(t *testing.T) {
 		if shortCount(1000, incomingPlainTextShort) != incomingPlainTextShort {
 			t.Fatalf("shortCount(1000, incomingPlainTextShort) under -short = %d, want %d", shortCount(1000, incomingPlainTextShort), incomingPlainTextShort)
 		}
-		for _, v := range []int{coEditActionsShort, coEditConvergeActionsShort, coEditConcurrentShort, coEditAloneStepsShort, coEditKeepsOrderLongShort, discussionStepShort, caretFullLineStepShort, caretTabStepShort} {
-			if v <= 0 {
-				t.Fatalf("short size %d is not above zero", v)
+		for _, pin := range []struct {
+			full, got, want int
+			name            string
+		}{
+			{40, shortCount(40, coEditActionsShort), coEditActionsShort, "coEditActionsShort"},
+			{40, shortCount(40, coEditConvergeActionsShort), coEditConvergeActionsShort, "coEditConvergeActionsShort"},
+			{30, shortCount(30, coEditConcurrentShort), coEditConcurrentShort, "coEditConcurrentShort"},
+			{30, shortCount(30, coEditSavesLoseNothingShort), coEditSavesLoseNothingShort, "coEditSavesLoseNothingShort"},
+			{120, shortCount(120, coEditAloneStepsShort), coEditAloneStepsShort, "coEditAloneStepsShort"},
+			{40, shortCount(40, coEditAlonePhaseShort), coEditAlonePhaseShort, "coEditAlonePhaseShort"},
+			{80, shortCount(80, coEditAloneRedoShort), coEditAloneRedoShort, "coEditAloneRedoShort"},
+			{1, shortCount(1, discussionStepShort), discussionStepShort, "discussionStepShort"},
+			{1, shortCount(1, caretFullLineStepShort), caretFullLineStepShort, "caretFullLineStepShort"},
+			{1, shortCount(1, caretTabStepShort), caretTabStepShort, "caretTabStepShort"},
+		} {
+			if pin.got != pin.want || pin.want <= 0 {
+				t.Fatalf("shortCount(%d, %s) under -short = %d, want %d (above zero)", pin.full, pin.name, pin.got, pin.want)
 			}
 		}
-		for _, ws := range [][]int{tableBreaksShortWidths, widePictureScale2ShortWidths, blankCellShortWidths, tableCellPictureShortWidths} {
-			if len(ws) == 0 {
-				t.Fatalf("short width set %v is empty", ws)
+		if coEditKeepsOrderLongShort != 10 || coEditKeepsOrderLongShort <= 0 {
+			t.Fatalf("coEditKeepsOrderLongShort = %d, want 10 (above zero)", coEditKeepsOrderLongShort)
+		}
+		for _, pin := range []struct {
+			name string
+			got  []int
+			want []int
+		}{
+			{"tableBreaksShortWidths", tableBreaksShortWidths, []int{1100, 420, 320}},
+			{"widePictureScale2ShortWidths", widePictureScale2ShortWidths, []int{480, 360}},
+			{"blankCellShortWidths", blankCellShortWidths, []int{500, 1}},
+			{"tableCellPictureShortWidths", tableCellPictureShortWidths, []int{900, 300}},
+		} {
+			if !slices.Equal(pin.got, pin.want) || len(pin.got) == 0 {
+				t.Fatalf("%s = %v, want %v (non-empty)", pin.name, pin.got, pin.want)
 			}
 		}
 		return
