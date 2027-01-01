@@ -350,6 +350,65 @@ func TestDiscussionDropsLateMentions(t *testing.T) {
 	}
 }
 
+// An answer opens no popup that its reader has done with: after Escape, in a
+// composer left for something else, for a supplier that was replaced, in a
+// discussion that is gone.
+func TestDiscussionOpensNothingForALateAnswer(t *testing.T) {
+	emma := []MentionCandidate{{ID: "1", Name: "Emma Stone"}}
+	for _, c := range []struct {
+		name string
+		shut func(r *pickRig, d *Discussion)
+	}{
+		{"escape", func(r *pickRig, d *Discussion) { r.press(core.KeyEscape) }},
+		{"a click elsewhere", func(r *pickRig, d *Discussion) {
+			r.in.MoveTo(5, 5)
+			r.in.SetButton(core.MouseButtonLeft, true)
+			r.frame()
+			r.in.SetButton(core.MouseButtonLeft, false)
+			r.frame()
+		}},
+		{"another supplier", func(r *pickRig, d *Discussion) {
+			d.SetMentionSupplier(func(string, func([]MentionCandidate)) {})
+		}},
+		{"unmounted", func(r *pickRig, d *Discussion) { core.FireUnmount(d) }},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			d, _ := newTestDiscussion(t)
+			var answer func([]MentionCandidate)
+			d.SetMentionSupplier(func(_ string, deliver func([]MentionCandidate)) { answer = deliver })
+			r := newPickRig(t, d, 500, 600)
+			dispatch.SetFocus(d.text)
+			r.typeText("@")
+			answer(emma)
+			r.typeText("e")
+			if r.shown() != "Emma Stone" {
+				t.Fatal("no popup to begin with")
+			}
+			c.shut(r, d)
+			if n := len(popup.Widgets()); n != 0 {
+				t.Fatalf("%d popups left open", n)
+			}
+			answer(emma)
+			if n := len(popup.Widgets()); n != 0 {
+				t.Error("the late answer opened the popup again")
+			}
+		})
+	}
+}
+
+// After Escape the next letter asks again.
+func TestDiscussionAsksAgainAfterEscape(t *testing.T) {
+	root, in := pickFields[0].build(t, "Emma Stone")
+	r := newPickRig(t, root, 500, 600)
+	dispatch.SetFocus(in)
+	r.typeText("@e")
+	r.press(core.KeyEscape)
+	r.typeText("m")
+	if got := r.shown(); got != "Emma Stone" {
+		t.Errorf("the popup shows %q", got)
+	}
+}
+
 // A plain menu gives the focus back to what had it, whichever way a row is
 // picked, and leaves it alone when the pick moved it.
 func TestPickedMenuRowGivesFocusBack(t *testing.T) {
