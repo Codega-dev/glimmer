@@ -39,7 +39,7 @@ func TestDiscussionCommentBodyNeverShorterThanItsText(t *testing.T) {
 
 		step := 1
 		if testing.Short() {
-			step = 4
+			step = 8
 		}
 		short := 0
 		for w := 320; w <= 900; w += step {

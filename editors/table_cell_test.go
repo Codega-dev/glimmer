@@ -201,7 +201,7 @@ func TestTableRowFitsWhatItShows(t *testing.T) {
 func TestTableCellPictureFits(t *testing.T) {
 	widths := []int{900, 500, 300}
 	if testing.Short() {
-		widths = []int{900, 300}
+		widths = tableCellPictureShortWidths
 	}
 	src := "| Plan | Words |\n| --- | --- |\n| ![Plan](big.png) | " + strings.Repeat("some words ", 20) + " |\n| ![](small.png) | x |\n"
 	for _, w := range widths {
@@ -269,7 +269,7 @@ func TestTableCellSelects(t *testing.T) {
 func TestCaretAtAFullLine(t *testing.T) {
 	step := 1
 	if testing.Short() {
-		step = 2
+		step = caretFullLineStepShort
 	}
 	for w := 200; w < 240; w += step {
 		p := readMarkdown(t, "Moor", w, 200)
@@ -297,7 +297,7 @@ func TestBlankCellIsACell(t *testing.T) {
 		src := strings.Replace(page, "%s", cell, 1)
 		widths := []int{500, 60, 1}
 		if testing.Short() {
-			widths = []int{500, 1}
+			widths = blankCellShortWidths
 		}
 		for _, w := range widths {
 			p := readMarkdown(t, src, w, 300)
@@ -329,7 +329,7 @@ func TestBlankCellIsACell(t *testing.T) {
 func TestCaretAfterATab(t *testing.T) {
 	step := 1
 	if testing.Short() {
-		step = 4
+		step = caretTabStepShort
 	}
 	for w := 60; w < 260; w += step {
 		p := readMarkdown(t, "Moor the ship", w, 200)

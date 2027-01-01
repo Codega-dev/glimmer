@@ -294,7 +294,7 @@ func TestCoEditSavesJoinsReconnects(t *testing.T) {
 			if seed%3 == 1 {
 				gestures = []string{"type", "type", "type", "delete", "bold", "enter", "join", "undo", "redo"}
 			}
-			for range 15 + s.rng.IntN(40) {
+			for range 15 + s.rng.IntN(shortCount(40, coEditActionsShort)) {
 				if s.rng.IntN(5) == 0 {
 					s.event()
 				} else if i := s.rng.IntN(n); !s.joining[i] {
@@ -315,7 +315,7 @@ func TestCoEditSavesLoseNothing(t *testing.T) {
 		s := newCoNet(seed, 3)
 		s.careful = true
 		words := map[string]bool{}
-		for range 15 + s.rng.IntN(30) {
+		for range 15 + s.rng.IntN(shortCount(30, coEditActionsShort)) {
 			if s.rng.IntN(5) == 0 {
 				s.event()
 			} else if i := s.rng.IntN(3); !s.joining[i] {

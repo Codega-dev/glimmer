@@ -73,7 +73,7 @@ func TestTableBreaksNoWord(t *testing.T) {
 			for _, read := range []bool{false, true} {
 				widths := []int{1100, 700, 560, 420, 320}
 				if testing.Short() {
-					widths = []int{1100, 420, 320}
+					widths = tableBreaksShortWidths
 				}
 				for _, w := range widths {
 					render.SetUIScale(scale)

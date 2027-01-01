@@ -1037,6 +1037,22 @@ test binary and shared. `TestEditorsShortSweepsRunASubset` pins all of these
 short sizes. These editors tests stay serial because they set the UI scale, the
 clock and the dispatcher.
 
+The 1294.1 Step 11 cuts added merge3 (`shortCount(4000, 400)`, `shortCount(1500, 400)`,
+`shortCount(600, 100)`), review fuzz (`shortCount(2000, 200)`, `shortCount(1500, 150)`),
+suggest_sync (`shortCount(600, 100)`, `shortCount(1500, 150)`), and the table_cell
+widths and steps (`TestTableCellPictureFits` `{900, 300}`, `TestBlankCellIsACell`
+`{500, 1}`, `TestCaretAtAFullLine` step 2, `TestCaretAfterATab` step 4). The
+1294.2 reductions added here shrink `TestMergeReview_Laws` to `mergeReviewLawsShort`
+(1000), `TestApplyIncoming_TakesAnyChange` to `incomingTakesAnyShort` (200) and
+`TestApplyIncoming_PlainTextBlankLines` to `incomingPlainTextShort` (125), cut the
+co-edit loops (`coEditActionsShort`, `coEditConvergeActionsShort`, `coEditConcurrentShort`,
+`coEditAloneStepsShort`, `coEditKeepsOrderLongShort`), widen the discussion width step
+to `discussionStepShort` (8), and widen the caret steps (`caretFullLineStepShort` 4,
+`caretTabStepShort` 8). The named short sizes are pinned by
+`TestEditorsShortSweepsRunASubset`. Fixtures now built once per test binary are the
+picture fixtures in `picture_fit_test.go` and the parsed co-edit sources
+(`parsedSource` in `merge_coedit_test.go`, cloned per peer, never mutated).
+
 ### Continuous integration
 
 Rules: `ci-fetches-siblings-and-gates`.

@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -51,9 +52,24 @@ type coMsg struct {
 
 const coSource = "hello brave new world\n\nsecond para here with **some bold** in it\n\n* one item\n* two items\n\nthe last words"
 
+// parsedSource returns the parsed document for src, built once per test
+// binary and cloned for each peer. The cached node is never mutated: peers
+// receive Clone() copies.
+var parsedSource = sync.OnceValue(func() func(string) Node {
+	cache := map[string]Node{}
+	return func(src string) Node {
+		if doc, ok := cache[src]; ok {
+			return doc
+		}
+		doc := MarkdownFlavor{}.Parse(src)
+		cache[src] = doc
+		return doc
+	}
+})()
+
 func newCoSim(seed uint64, n int, src string, mesh bool) *coSim {
 	s := &coSim{rng: rand.New(rand.NewPCG(seed, 7)), mesh: mesh}
-	base := MarkdownFlavor{}.Parse(src)
+	base := parsedSource(src)
 	for i := range n {
 		p := &coPeer{clock: uint64(10 * i), from: make([][][]byte, n)}
 		p.ed = NewEditor("co", MarkdownFlavor{})
@@ -460,7 +476,7 @@ func TestCoEditConverges(t *testing.T) {
 							s.step(s.rng.IntN(n))
 						}
 					}
-					for range 10 + s.rng.IntN(40) {
+					for range 10 + s.rng.IntN(coEditConvergeActionsShort) {
 						s.act(s.rng.IntN(n), coGestures[s.rng.IntN(len(coGestures))], some)
 						some()
 					}
@@ -500,7 +516,7 @@ func TestCoEditTurnsKeepText(t *testing.T) {
 				text string
 			}
 			var words []word
-			for range 40 {
+			for range shortCount(40, coEditActionsShort) {
 				i, what := s.rng.IntN(n), coGestures[s.rng.IntN(len(coGestures))]
 				before := coText(s.peers[i].ed.Doc)
 				typed := s.act(i, what, nil)
@@ -548,7 +564,7 @@ func TestCoEditConcurrentTypingSurvives(t *testing.T) {
 				}
 			}
 			var words []string
-			for range 30 {
+			for range shortCount(30, coEditConcurrentShort) {
 				i := s.rng.IntN(n)
 				what := coKeepText[s.rng.IntN(len(coKeepText))]
 				if i > 0 && s.rng.IntN(4) == 0 {
@@ -611,6 +627,9 @@ func TestCoEditKeepsOrder(t *testing.T) {
 			if seed%4 < 3 {
 				gestures, long = coOrderText, 6+s.rng.IntN(20)
 			}
+			if testing.Short() && long > coEditKeepsOrderLongShort {
+				long = coEditKeepsOrderLongShort
+			}
 			for range long {
 				i := s.rng.IntN(n)
 				for original(coText(s.peers[i].ed.Doc)) != want && s.step(i) {
@@ -660,13 +679,13 @@ func TestCoEditAloneIsAsUnshared(t *testing.T) {
 		if seed%2 == 1 {
 			gestures = []string{"type", "delete", "undo", "undo", "redo"}
 		}
-		for k := range 120 {
+		for k := range shortCount(120, coEditAloneStepsShort) {
 			what := "undo" // everything in the end, and then back
-			if k < 40 {
+			if k < shortCount(40, 20) {
 				g := s.rng.IntN(len(gestures))
 				alone.rng.IntN(len(gestures))
 				what = gestures[g]
-			} else if k >= 80 {
+			} else if k >= shortCount(80, 40) {
 				what = "redo"
 			}
 			s.act(0, what, nil)
