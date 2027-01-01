@@ -11,7 +11,9 @@ expanded list is a Menu paper of dense rows that scrolls when tall.
 (also commits arbitrary typed text) — set via `SetComboVariant`. Plus `Multiple`
 (multi-select), an optional `GroupBy` (clusters options under headers), and a
 `RenderValue` summariser. `SetOptionPairs` separates stored value from display
-label. The field variants are the shared set — Outlined (the default), Filled,
+label. A click on the trigger of an open `ComboSelect` closes its list; where the
+trigger is typed in, the click places the caret and the list stays. The field
+variants are the shared set — Outlined (the default), Filled,
 Bare — forwarded to the trigger.
 
 **Use when:** choosing from a known set of options, optionally searchable.

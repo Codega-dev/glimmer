@@ -368,6 +368,13 @@ hooks: the dispatcher's single key-down path (shared by real input and
 The package-level popup and overlay helpers find their layer through
 `dispatch.ActiveDispatcher()`, so a dispatcher is the one place a live layer lives.
 
+A press that misses a popup closes it and then goes on to what it hit, so a click
+beside a menu also does what was clicked. The one exception is the control that
+opened the popup, where the press means "close". `popup.ClosedByPress()` lists what
+the press being handled has closed, until its click has been delivered; a control
+that opens a popup of its own asks it before it opens. `Menu`, `MenuBar` and a
+`ComboBox` that is not typed in do.
+
 Resolution order when routing a click: the popup layer (newest popup first —
 popups paint above the main tree, so they hit-test above it), then the overlay
 layer (HitTestable overlays, newest pushed first), then an active mouse

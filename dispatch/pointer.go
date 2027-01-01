@@ -350,6 +350,7 @@ func (d *Dispatcher) handleTouchCancel(root core.Widget, cursor render.ScreenPoi
 // handled, the capture floor, or an overlay stop. It is shared by
 // handleTouchCancel and dropped mouse releases.
 func (d *Dispatcher) deliverCancelledMouseUp(root core.Widget, btn core.MouseButton, downTarget core.Widget, pointer core.PointerKind, cursor render.ScreenPoint, mods core.Modifiers, when time.Time) {
+	defer d.endPress()
 	upTarget := d.capturedOrHitTest(root, cursor)
 	captureFloor := d.Captured()
 	overlayStop := d.overlayStopSet()

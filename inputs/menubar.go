@@ -32,6 +32,17 @@ type MenuBar struct {
 type menuBarEntry struct {
 	title string
 	menu  *Menu
+	// at is the point under the title that the menu hangs from. It is the same
+	// widget each time, so that the menu knows a second press on the title.
+	at *core.BaseWidget
+}
+
+func newMenuBarEntry(title string, menu *Menu) menuBarEntry {
+	e := menuBarEntry{title: title, menu: menu}
+	if menu != nil {
+		e.at = core.NewBaseWidget(menu.ID() + "_anchor")
+	}
+	return e
 }
 
 func NewMenuBar(id string) *MenuBar {
@@ -52,7 +63,9 @@ func NewMenuBar(id string) *MenuBar {
 		for i := 0; i < idx; i++ {
 			x += mb.titleWidth(mb.entries[i].title)
 		}
-		mb.entries[idx].menu.Show(render.Point{X: x, Y: mb.Bounds().Bottom()})
+		e := mb.entries[idx]
+		e.at.SetBounds(render.Rect{X: x, Y: mb.Bounds().Bottom()})
+		e.menu.openWith(e.at, nil)
 	}
 	return mb
 }
@@ -63,7 +76,7 @@ func (mb *MenuBar) Add(title string, menu *Menu) {
 		menu.SetParent(mb)
 		menu.SetActions(mb.reg)
 	}
-	mb.entries = append(mb.entries, menuBarEntry{title: title, menu: menu})
+	mb.entries = append(mb.entries, newMenuBarEntry(title, menu))
 	mb.Repaint()
 }
 
@@ -79,7 +92,7 @@ func (mb *MenuBar) Insert(idx int, title string, menu *Menu) {
 	}
 	mb.entries = append(mb.entries, menuBarEntry{})
 	copy(mb.entries[idx+1:], mb.entries[idx:])
-	mb.entries[idx] = menuBarEntry{title: title, menu: menu}
+	mb.entries[idx] = newMenuBarEntry(title, menu)
 	mb.Repaint()
 }
 

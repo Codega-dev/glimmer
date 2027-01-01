@@ -484,7 +484,9 @@ func (m *Menu) indexOfKey(key RowKey) (int, bool) {
 
 // ShowAnchored opens the menu beneath anchor on the popup layer (the button /
 // kebab that triggered it). Action items resolve from anchor. No-op when
-// anchor is nil.
+// anchor is nil, and when the press being handled has just closed this menu
+// under the same anchor: a second press on the control that opened a menu closes
+// it. Completion popups (Complete) are not opened by a press and do open again.
 func (m *Menu) ShowAnchored(anchor core.Widget) {
 	if anchor == nil {
 		return
@@ -502,8 +504,12 @@ func (m *Menu) Show(p render.Point) {
 	m.openWith(a, nil)
 }
 
+// popID names the menu's popover. Some hosts build a menu anew for each opening;
+// its name is what stays.
+func (m *Menu) popID() string { return m.ID() + "_pop" }
+
 func (m *Menu) openWith(anchor core.Widget, start core.Widget) {
-	if m.pop != nil {
+	if m.pop != nil || !m.Complete && closedByPress(m.popID(), anchor) {
 		return
 	}
 	if start == nil {
@@ -519,7 +525,7 @@ func (m *Menu) openWith(anchor core.Widget, start core.Widget) {
 	if m.errorText != "" {
 		body = newMenuBody(m.ID()+"_body", m.content, newMenuErrorLine(m.ID()+"_error", m.errorText, m.content.list.cellPad()), m.measuredWidth())
 	}
-	pop := NewPopover(m.ID()+"_pop", anchor, body)
+	pop := NewPopover(m.popID(), anchor, body)
 	if m.isSub {
 		pop.Placement = PopoverEnd
 	}

@@ -98,6 +98,18 @@ func NewPopover(id string, anchor, content core.Widget) *Popover {
 // ([core.FireUnmount]): it is in no tree, so nothing else does.
 func (p *Popover) SetOnDismiss(fn func()) { p.onDismiss = fn }
 
+// closedByPress reports whether the press being handled has closed the popover
+// called id of anchor. The press that closes a popover by missing it goes on to
+// what it hit, and a control that opened the popover would open it again.
+func closedByPress(id string, anchor core.Widget) bool {
+	for _, p := range popup.ClosedByPress() {
+		if p, ok := p.(*Popover); ok && p.anchor == anchor && p.ID() == id {
+			return true
+		}
+	}
+	return false
+}
+
 // Content returns the hosted content widget.
 func (p *Popover) Content() core.Widget { return p.content }
 

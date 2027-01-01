@@ -758,6 +758,7 @@ func (d *Dispatcher) handleMouseUp(root core.Widget, btn core.MouseButton, curso
 }
 
 func (d *Dispatcher) handleMouseUpKind(root core.Widget, btn core.MouseButton, cursor render.ScreenPoint, mods core.Modifiers, when time.Time, pointer core.PointerKind) {
+	defer d.endPress()
 	downTarget := d.downTargets[btn]
 	downPos := d.downPos[btn]
 	pressPointer := d.downPointer[btn]
@@ -903,6 +904,14 @@ func (d *Dispatcher) handleMouseUpKind(root core.Widget, btn core.MouseButton, c
 		d.lastClicks[btn] = clickRecord{}
 	} else {
 		d.lastClicks[btn] = clickRecord{when: when, pos: cursor}
+	}
+}
+
+// endPress tells the popup layer, when it asks for that, that a press has been
+// handled to its end: with its click, or as one that was cancelled.
+func (d *Dispatcher) endPress() {
+	if l, ok := d.popupLayer.(interface{ PressEnded() }); ok {
+		l.PressEnded()
 	}
 }
 

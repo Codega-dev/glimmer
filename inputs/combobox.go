@@ -553,13 +553,12 @@ func NewComboBox(id string, options []string) *ComboBox {
 		}
 		// Click on the trigger toggles the popup. Clicks INSIDE an
 		// already-open popup are handled by the popup widget itself
-		// (registered on the dispatcher's popup layer) — by the time
-		// this handler runs the dispatcher has already dismissed it
-		// via the click-outside-dismiss path, so we just need to
-		// reopen on a fresh trigger click.
+		// (registered on the dispatcher's popup layer). A click on the
+		// trigger of an open one has closed it by the time this handler
+		// runs, via the click-outside-dismiss path: it stays closed.
 		if widget.Expanded() {
 			widget.collapse()
-		} else {
+		} else if !closedByPress(widget.popID(), widget) {
 			widget.open()
 		}
 	}
@@ -702,6 +701,9 @@ func (c *ComboBox) DrawOverlay(s canvas.Surface) {
 	}
 }
 
+// popID names the dropdown's popover.
+func (c *ComboBox) popID() string { return c.ID() + "_pop" }
+
 // open expands the dropdown by hosting a scrolling List (dropdownList) inside a
 // Popover anchored to the trigger and installing it on the dispatcher's
 // popup layer. The Popover owns the floating paper (anchor, flip, dismiss,
@@ -735,7 +737,7 @@ func (c *ComboBox) open() {
 		// multi adds values via OnNodeActivate instead (highlight ≠ selection).
 		c.content.list.SubscribeSelectionChanged(c.onMultiSelectionChanged)
 	}
-	pop := NewPopover(c.ID()+"_pop", c, c.content)
+	pop := NewPopover(c.popID(), c, c.content)
 	pop.MatchAnchorWidth = true
 	// The paper is the trigger's width, but never narrower than its options
 	// need (within Menu's floor and cap): a bare trigger in a chip sentence is
