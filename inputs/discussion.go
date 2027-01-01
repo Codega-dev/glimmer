@@ -486,7 +486,10 @@ func (d *Discussion) SetRecipientSuggestions(s []string) { d.suggestions = appen
 func (d *Discussion) RecipientSuggestions() []string { return append([]string(nil), d.suggestions...) }
 
 // SetMentionSupplier installs the "@" completion source: fn(query, deliver)
-// calls deliver on the UI goroutine with the candidates. nil disables it.
+// calls deliver on the UI goroutine with the candidates, at once or later; an
+// answer that comes when query is no longer what is typed after the "@" is
+// dropped. Until the answer comes the popup shows the rows of the one before.
+// nil disables it.
 // A pick inserts plain "@Name" in the composer and Submitted.Mentions
 // carries the resolved id.
 func (d *Discussion) SetMentionSupplier(fn func(query string, deliver func([]MentionCandidate))) {
@@ -757,6 +760,9 @@ func (d *Discussion) checkMention() {
 		return
 	}
 	d.supplier(query, func(c []MentionCandidate) {
+		if _, now, ok := mentionTrigger(d.text.Text()); !ok || now != query {
+			return // an answer to letters that are no longer the ones typed
+		}
 		d.candidates = c
 		d.showMentions(query)
 	})

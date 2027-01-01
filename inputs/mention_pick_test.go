@@ -243,3 +243,28 @@ func TestCompletionHighlightStaysOnScreen(t *testing.T) {
 	}
 	seen(0)
 }
+
+// An answer is shown only while the letters it answers are the ones typed.
+func TestDiscussionDropsLateMentions(t *testing.T) {
+	d, _ := newTestDiscussion(t)
+	answers := map[string]func([]MentionCandidate){}
+	d.SetMentionSupplier(func(q string, deliver func([]MentionCandidate)) { answers[q] = deliver })
+	r := newPickRig(t, d, 500, 600)
+	dispatch.SetFocus(d.text)
+	r.typeText("@em")
+	answers["em"]([]MentionCandidate{{ID: "1", Name: "Emma Stone"}})
+	answers[""]([]MentionCandidate{{ID: "2", Name: "Ada Bell"}})
+	answers["e"]([]MentionCandidate{{ID: "2", Name: "Ada Bell"}})
+	if got := r.shown(); got != "Emma Stone" {
+		t.Errorf("after the answers to earlier letters the popup shows %q", got)
+	}
+	r.typeText("m ")
+	answers["emm"]([]MentionCandidate{{ID: "1", Name: "Emma Stone"}})
+	if d.mentions.IsOpen() {
+		t.Error("an answer opened the popup after the name was left")
+	}
+	r.press(core.KeyEnter)
+	if d.text.Text() != "@emm \n" {
+		t.Errorf("text = %q, want Enter to break the line", d.text.Text())
+	}
+}
