@@ -197,3 +197,23 @@ func TestAPressOnARowOpensItsSubmenu(t *testing.T) {
 		})
 	}
 }
+
+// A key is not the press: Enter on the opener opens the menu while the button that
+// closed it is still down, or was let go where the program did not hear of it.
+func TestAKeyOpensWhatThePressClosed(t *testing.T) {
+	applyDefaultTheme(t)
+	box, b := NewContainer("box"), NewButton("b", "More")
+	b.Menu = twoItems()
+	box.AddChild(b)
+	r := newPickRig(t, box, 400, 400)
+	r.mouseAt(core.MouseButtonLeft, b.Bounds().X+12, b.Bounds().Y+12)
+	r.in.SetButton(core.MouseButtonLeft, true)
+	r.frame()
+	if openPopups() != 0 {
+		t.Fatal("the press left the menu open")
+	}
+	r.press(core.KeyEnter)
+	if openPopups() != 1 {
+		t.Fatal("Enter did not open the menu")
+	}
+}

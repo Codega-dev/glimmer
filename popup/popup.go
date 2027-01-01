@@ -1,6 +1,8 @@
 package popup
 
 import (
+	"slices"
+
 	"github.com/ricochet2200/glimmer/canvas"
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/dispatch"
@@ -166,7 +168,8 @@ func DismissPopup(p Popup) {
 
 // ClosedByPress returns the popups that the press of the mouse or a finger now
 // being handled has closed because it missed them, newest first. They count until
-// the release and its click have been delivered; outside a press there are none.
+// the release and its click have been delivered, or until a key is pressed: what a
+// key opens is meant to open. Outside a press there are none.
 //
 // A control that opens a popup asks it before it does: the press that closed the
 // popup may have been on that control, and then it was meant to close it. By the
@@ -174,7 +177,7 @@ func DismissPopup(p Popup) {
 // from a press that is to open it.
 func ClosedByPress() []Popup {
 	if l := active(); l != nil {
-		return l.pressClosed
+		return slices.Clone(l.pressClosed)
 	}
 	return nil
 }

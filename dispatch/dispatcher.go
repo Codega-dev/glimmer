@@ -923,8 +923,9 @@ func (d *Dispatcher) handleMouseUpKind(root core.Widget, btn core.MouseButton, c
 	}
 }
 
-// endPress tells the popup layer, when it asks for that, that a press has been
-// handled to its end: with its click, or as one that was cancelled.
+// endPress tells the popup layer, when it asks for that, that what it closed no
+// longer counts as closed by the press: the press has been handled to its end,
+// with its click or as one that was cancelled, or a key came in between.
 func (d *Dispatcher) endPress() {
 	if l, ok := d.popupLayer.(interface{ PressEnded() }); ok {
 		l.PressEnded()
@@ -1093,6 +1094,10 @@ func (d *Dispatcher) bubbleKey(start core.Widget, ev *core.KeyEvent, pick func(*
 func (d *Dispatcher) handleKeyDown(root core.Widget, ev *core.KeyEvent) {
 	if !isModifierKey(ev.Key) && ev.Modifiers&(core.ModCtrl|core.ModAlt|core.ModMeta) == 0 {
 		d.notePress(false)
+	}
+	if !isModifierKey(ev.Key) {
+		// Also where the release of the press never came.
+		d.endPress()
 	}
 	defer func(was bool) { d.inKeyDown = was }(d.inKeyDown)
 	d.inKeyDown = true

@@ -371,7 +371,8 @@ The package-level popup and overlay helpers find their layer through
 A press that misses a popup closes it and then goes on to what it hit, so a click
 beside a menu also does what was clicked. The one exception is the control that
 opened the popup, where the press means "close". `popup.ClosedByPress()` lists what
-the press being handled has closed, until its click has been delivered; a control
+the press being handled has closed, until its click has been delivered or a key is
+pressed, since what a key opens is meant to open; a control
 that opens a popup of its own asks it before it opens. `Menu`, `MenuBar` and a
 `ComboBox` that is not typed in do.
 
