@@ -228,7 +228,8 @@ func (b *ExpressionBar) applyFix(text string, problem predicate.ExprError) {
 	next := text[:problem.Start] + problem.Suggest + text[problem.End:]
 	b.suppressCompleteOnce = true
 	b.input.SetText(next)
-	b.input.SetCaretPosition(len([]rune(next)))
+	n := len([]rune(next))
+	b.input.SetSelection(n, n)
 }
 
 // refreshCompletion offers the schema's fields matching the token at the
@@ -275,7 +276,8 @@ func (b *ExpressionBar) acceptCompletion(text string, start, pos int, ref string
 	next := text[:start] + ref + text[pos:]
 	b.suppressCompleteOnce = true
 	b.input.SetText(next)
-	b.input.SetCaretPosition(len([]rune(text[:start] + ref)))
+	n := len([]rune(text[:start] + ref))
+	b.input.SetSelection(n, n)
 }
 
 // closeMenu dismisses the completion popup, if any.

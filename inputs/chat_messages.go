@@ -320,7 +320,8 @@ func (c *Chat) recallHistory(ev *core.KeyEvent) bool {
 	}
 	text := c.sent[c.sentIdx]
 	input.SetText(text)
-	input.SetCaretPosition(len([]rune(text)))
+	n := len([]rune(text))
+	input.SetSelection(n, n)
 	ev.Handled = true
 	return true
 }
