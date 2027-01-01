@@ -69,6 +69,7 @@ type pointerFrame struct {
 	mouseDownMask   core.MouseButtonMask
 	mouseUpMask     core.MouseButtonMask
 	droppedReleases core.MouseButtonMask
+	dragging        bool // before the moves of this frame
 
 	secondTouchDown bool
 	secondTouchID   int

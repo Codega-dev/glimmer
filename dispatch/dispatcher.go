@@ -306,6 +306,7 @@ func (d *Dispatcher) DispatchFrame(root core.Widget) {
 	mods := readModifiers()
 	touches := input.AppendTouches(nil)
 	pf := d.pointer.resolveFrame(rawMouse, touches)
+	pf.dragging = d.dragLayer != nil && d.dragLayer.Active()
 	cursor := pf.cursor
 
 	// Let go of focus, hover and capture held by widgets that left the tree
@@ -684,6 +685,11 @@ func (d *Dispatcher) dispatchMouseButtons(root core.Widget, pf pointerFrame, mod
 		again := down && up && rec.active && d.prevFrameAt.Sub(rec.when) < doubleClickWindow
 		if again {
 			core.MarkFrameDirty()
+			if btn == core.MouseButtonLeft && !pf.dragging && d.dragLayer != nil && d.dragLayer.Active() {
+				// The move of this frame began a drag, but it may have been the way
+				// from what was let go to what was pressed next: two clicks.
+				d.dragLayer.Cancel()
+			}
 			d.handleMouseUpKind(root, btn, pf.cursor, mods, when, core.PointerMouse)
 			up = false
 		}
