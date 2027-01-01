@@ -433,6 +433,42 @@ func TestDelete_ConfirmationListsExtrasAndCancel(t *testing.T) {
 	}
 }
 
+// The host words the delete question, since only it knows whether a delete can
+// be taken back; without an answer the explorer's own words stand.
+func TestDelete_HostWordsTheQuestion(t *testing.T) {
+	fe, _ := newExplorerOnTempTree(t)
+	fe.OnDelete = func([]FileEntry) error { return nil }
+	asked := func() string {
+		t.Helper()
+		fe.deleteSelection()
+		defer fe.cancelDelete()
+		head, _ := core.FindByID(fe.deleteDialog, fe.ID()+".deleteHead").(*inputs.Label)
+		if head == nil {
+			t.Fatal("the delete dialog asks nothing")
+		}
+		return head.Text
+	}
+	const own = "Delete 1 item? This cannot be undone."
+	selectByRow(fe, 2)
+	if got := asked(); got != own {
+		t.Errorf("without DeleteQuestion: %q, want %q", got, own)
+	}
+	answer := "Move to the trash?"
+	fe.DeleteQuestion = func(sel []FileEntry) string {
+		if len(sel) != 1 || sel[0].Path != fe.SelectedEntries()[0].Path {
+			t.Errorf("asked about %v", sel)
+		}
+		return answer
+	}
+	if got := asked(); got != answer {
+		t.Errorf("with DeleteQuestion: %q, want %q", got, answer)
+	}
+	answer = ""
+	if got := asked(); got != own {
+		t.Errorf("with an empty answer: %q, want %q", got, own)
+	}
+}
+
 // TestRenameDialog_StemPreselectedThenTypeReplaces walks the dialog flow
 // the way a user would: open the dialog on a file row, verify the stem
 // is selected, simulate typing a new stem, and confirm Enter commits the

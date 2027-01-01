@@ -315,6 +315,12 @@ type FileExplorer struct {
 	OnDelete    func(es []FileEntry) error
 	OnMove      func(srcs []FileEntry, destDir string) error
 
+	// DeleteQuestion, when set, returns the line the delete confirmation asks
+	// with, above the names of sel — e.g. for a store with a trash or a
+	// history, where a delete can be taken back. nil, or an empty answer, asks
+	// "Delete 2 items? This cannot be undone.", which is true of a disk.
+	DeleteQuestion func(sel []FileEntry) string
+
 	// DeleteExtras, when set, returns additional file paths that deleting sel
 	// will also remove beyond the selection itself (e.g. a generated companion
 	// sibling). They are listed in the delete-confirmation dialog so the user

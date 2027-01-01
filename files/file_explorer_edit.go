@@ -251,7 +251,8 @@ func (fe *FileExplorer) suggestNewName(parentDir, base string) string {
 
 // deleteSelection opens the modal delete-confirmation dialog; the actual
 // removal happens in commitDelete once the user confirms. Deleting files is
-// destructive and unrecoverable from the explorer, so it always confirms.
+// destructive and unrecoverable from the explorer, so it always confirms, with
+// the host's DeleteQuestion where that knows better.
 func (fe *FileExplorer) deleteSelection() {
 	sel := fe.SelectedEntries()
 	if len(sel) == 0 || fe.OnDelete == nil {
@@ -276,7 +277,14 @@ func (fe *FileExplorer) buildDeleteBody(sel []FileEntry) core.Widget {
 	add := func(suffix, text string) {
 		body.AddChild(inputs.NewLabel(fe.ID()+".delete"+suffix, text))
 	}
-	add("Head", fmt.Sprintf("Delete %d %s? This cannot be undone.", len(sel), noun))
+	question := ""
+	if fe.DeleteQuestion != nil {
+		question = fe.DeleteQuestion(sel)
+	}
+	if question == "" {
+		question = fmt.Sprintf("Delete %d %s? This cannot be undone.", len(sel), noun)
+	}
+	add("Head", question)
 	for i, e := range sel {
 		add(fmt.Sprintf("Sel%d", i), "• "+e.displayName())
 	}
