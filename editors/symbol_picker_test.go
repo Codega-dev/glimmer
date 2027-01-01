@@ -459,3 +459,15 @@ func TestSymbolPickerIsUnmountedOnClose(t *testing.T) {
 		t.Errorf("%d theme hooks left after closing the picker", got)
 	}
 }
+
+// A second click on the button closes the picker.
+func TestSymbolPickerButtonClosesIt(t *testing.T) {
+	d, root, tb, e := symbolEditor(t, "one", 1)
+	b := btnForLabel(tb, "Emoji and icons").Bounds()
+	for i, open := range []bool{true, false, true, false} {
+		d.SimulateClick(root, core.MouseButtonLeft, render.ScreenPoint{X: b.X + b.W/2, Y: b.Y + b.H/2}, 0, time.Now())
+		if (e.symbolPopover != nil) != open {
+			t.Fatalf("after click %d: open=%v, want %v", i+1, e.symbolPopover != nil, open)
+		}
+	}
+}

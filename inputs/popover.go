@@ -98,10 +98,16 @@ func NewPopover(id string, anchor, content core.Widget) *Popover {
 // ([core.FireUnmount]): it is in no tree, so nothing else does.
 func (p *Popover) SetOnDismiss(fn func()) { p.onDismiss = fn }
 
-// closedByPress reports whether the press being handled has closed the popover
-// called id of anchor. The press that closes a popover by missing it goes on to
-// what it hit, and a control that opened the popover would open it again.
-func closedByPress(id string, anchor core.Widget) bool {
+// PopoverClosedByPress reports whether the press being handled has closed the
+// popover called id of anchor. The press that closes a popover by missing it goes
+// on to what it hit, and a control that opened the popover would open it again: a
+// control that opens one from a click asks first, and leaves it closed on true.
+// [Menu] and [ComboBox] ask by themselves.
+//
+// The anchor is the control that was pressed. Where one widget, a list say, is
+// the anchor for many things to click, a click on the next of them is taken for a
+// second click on the first.
+func PopoverClosedByPress(id string, anchor core.Widget) bool {
 	for _, p := range popup.ClosedByPress() {
 		if p, ok := p.(*Popover); ok && p.anchor == anchor && p.ID() == id {
 			return true

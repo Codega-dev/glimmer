@@ -478,7 +478,8 @@ func (tt *Tree) kebabFor(node *TreeNode) core.Widget {
 // publishes the RowAction{Col} the unfolded button would have, through
 // FireRowAction, so every wire that listens to the button listens to the menu;
 // picking Delete does what the trash does. It reports whether a menu opened:
-// false for a row with nothing to offer. The row is recorded as the menu's row,
+// false for a row with nothing to offer, and for the click whose press on anchor
+// closed it. The row is recorded as the menu's row,
 // so under ActionsRevealOnHover it stays shown while the menu is open.
 func (tt *Tree) openActionsMenu(node *TreeNode, anchor core.Widget) bool {
 	actions := tt.rowActions(node)
@@ -505,7 +506,7 @@ func (tt *Tree) openActionsMenu(node *TreeNode, anchor core.Widget) bool {
 	tt.actionsFold.menuRow = node
 	tt.actionsFold.menu.ShowAnchored(anchor)
 	tt.RepaintSelf()
-	return true
+	return tt.actionsFold.menu.IsOpen()
 }
 
 // rowTrashable reports whether node offers the Deletable trash: a deletable

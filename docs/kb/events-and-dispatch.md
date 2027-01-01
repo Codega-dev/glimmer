@@ -373,8 +373,10 @@ beside a menu also does what was clicked. The one exception is the control that
 opened the popup, where the press means "close". `popup.ClosedByPress()` lists what
 the press being handled has closed, until its click has been delivered or a key is
 pressed, since what a key opens is meant to open; a control
-that opens a popup of its own asks it before it opens. `Menu`, `MenuBar` and a
-`ComboBox` that is not typed in do.
+that opens a popup of its own asks it before it opens. For a `Popover` the question
+is `inputs.PopoverClosedByPress(id, anchor)`. `Menu`, `MenuBar`, a `ComboBox` that
+is not typed in, and the filter, bulk edit, board settings, date range and symbol
+panels do. A date field is typed in, so a click on it leaves its calendar open.
 
 Resolution order when routing a click: the popup layer (newest popup first —
 popups paint above the main tree, so they hit-test above it), then the overlay

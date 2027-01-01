@@ -347,7 +347,8 @@ func (tt *Tree) OpenBulkEdit() { tt.openBulkEdit() }
 // openBulkEdit mounts the panel in a [Popover] on the popup layer, anchored
 // beneath the Edit action, the same way the column filter editor is hosted.
 func (tt *Tree) openBulkEdit() {
-	if tt.accessRead() {
+	id := tt.ID() + "-bulkeditpop"
+	if tt.accessRead() || PopoverClosedByPress(id, tt.trailingEditBtn) {
 		return
 	}
 	tt.closeBulkEdit()
@@ -358,7 +359,7 @@ func (tt *Tree) openBulkEdit() {
 	}
 	content := newTreeBulkEditPopup(tt.ID()+"-bulkedit", tt, rows, len(nodes), tt.closeBulkEdit)
 	tt.bulkEdit = content
-	pop := NewPopover(tt.ID()+"-bulkeditpop", tt.trailingEditBtn, content)
+	pop := NewPopover(id, tt.trailingEditBtn, content)
 	pop.Fixed = true // an editor panel must not crop to the room below
 	pop.MinWidth = theme.Active().Tokens.Space(bulkEditWidthMult)
 	pop.SetOnDismiss(func() {

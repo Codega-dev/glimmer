@@ -217,15 +217,17 @@ func (kb *Kanban) syncSettings() {
 
 // OpenSettings opens Board settings in a Popover anchored to the band's
 // gear, on the first available tab. No-op while nothing can be edited or
-// while it is open. Exported for tests and the widget-shots tooling; the
-// gear calls it. Opening edits nothing and saves nothing.
+// while it is open, and in the click whose press on the gear closed it.
+// Exported for tests and the widget-shots tooling; the gear calls it. Opening
+// edits nothing and saves nothing.
 func (kb *Kanban) OpenSettings() {
 	kb.drainLayout()
-	if !kb.SettingsAvailable() || kb.settingsPop != nil {
+	id := kb.ID() + ".settings.pop"
+	if !kb.SettingsAvailable() || kb.settingsPop != nil || PopoverClosedByPress(id, kb.settingsBtn) {
 		return
 	}
 	st := newKanbanSettings(kb.ID()+".settings", kb)
-	pop := NewPopover(kb.ID()+".settings.pop", kb.settingsBtn, st)
+	pop := NewPopover(id, kb.settingsBtn, st)
 	pop.Fixed = true
 	pop.SetOnDismiss(func() {
 		kb.settingsPop = nil

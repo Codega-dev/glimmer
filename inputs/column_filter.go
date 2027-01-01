@@ -806,15 +806,11 @@ func (tt *Tree) OpenFilterPopup(col int) { tt.openFilterPopup(col) }
 // layer, anchored beneath the column's funnel. Living on the popup layer (not
 // as a Tree child) lets it overflow the Tree's bounds — the editor never clips
 // against a short table — and routes clicks into its fields. Any popup already
-// open is closed first. Dismissal is the popup layer's job (click-outside);
-// re-clicking the funnel reopens a fresh editor.
+// open is closed first. Dismissal is the popup layer's job (click-outside); the
+// press on the funnel that did it does not open another.
 func (tt *Tree) openFilterPopup(col int) {
-	tt.closeFilterPopup()
-	content := newColumnFilterPopup(tt.ID()+"-filterpopup", tt, col, tt.closeFilterPopup)
-	tt.filterPopup = content
-
-	// Anchor a zero-size point at the funnel's column, just under the header, so
-	// the Popover opens beneath it (the Menu.Show point-anchor pattern). The
+	// A zero-size point at the funnel's column, just under the header, so the
+	// Popover opens beneath it (the Menu.Show point-anchor pattern). The
 	// funnel rect is empty until a filter is active (it's an active-filter
 	// badge), so a column reached before it has one — the FilterBar's picker, or
 	// a host calling OpenFilterPopup — falls back to the header-left edge.
@@ -822,10 +818,16 @@ func (tt *Tree) openFilterPopup(col int) {
 	if fr := tt.columnFilterRect(col); !fr.IsEmpty() {
 		x = fr.X
 	}
-	anchor := core.NewBaseWidget(tt.ID() + "-filteranchor")
-	anchor.SetBounds(render.Rect{X: x, Y: tt.headerTop() + tt.headerH(), W: 0, H: 0})
+	anchor := tt.filterAt.at(tt.ID()+"-filteranchor", col, render.Point{X: x, Y: tt.headerTop() + tt.headerH()})
+	id := tt.ID() + "-filterpop"
+	if PopoverClosedByPress(id, anchor) {
+		return
+	}
+	tt.closeFilterPopup()
+	content := newColumnFilterPopup(tt.ID()+"-filterpopup", tt, col, tt.closeFilterPopup)
+	tt.filterPopup = content
 
-	pop := NewPopover(tt.ID()+"-filterpop", anchor, content)
+	pop := NewPopover(id, anchor, content)
 	pop.Fixed = true // an editor panel must not crop to the room below
 	pop.MinWidth = filterPopupWidth()
 	pop.SetOnDismiss(func() {

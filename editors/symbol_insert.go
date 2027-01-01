@@ -112,10 +112,12 @@ func (f MarkdownFlavor) symbolSources() (func() []IconSet, func(string) image.Im
 // caret when anchor is nil, with the focus in its search field. A pick goes in
 // at the editor's selection (InsertSymbol); it, Escape and a click outside
 // close the picker and leave the focus in the editor. It returns false, and
-// shows nothing, where CanInsertSymbol does.
+// shows nothing, where CanInsertSymbol does, and in the click whose press on
+// anchor has just closed the picker.
 func (e *Editor) OpenSymbolPicker(anchor core.Widget) bool {
 	e.CloseSymbolPicker()
-	if !e.CanInsertSymbol() {
+	id := e.ID() + "-symbols-popover"
+	if !e.CanInsertSymbol() || anchor != nil && inputs.PopoverClosedByPress(id, anchor) {
 		return false
 	}
 	if anchor == nil {
@@ -135,7 +137,7 @@ func (e *Editor) OpenSymbolPicker(anchor core.Widget) bool {
 			p.SetIconSets(sets())
 		}
 	}
-	pop := inputs.NewPopover(e.ID()+"-symbols-popover", anchor, p)
+	pop := inputs.NewPopover(id, anchor, p)
 	p.SubscribePicked(func(s Symbol) {
 		e.CloseSymbolPicker()
 		e.InsertSymbol(s)

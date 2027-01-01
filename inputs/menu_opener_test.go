@@ -217,3 +217,77 @@ func TestAKeyOpensWhatThePressClosed(t *testing.T) {
 		t.Fatal("Enter did not open the menu")
 	}
 }
+
+// The same holds for what hangs from a control and is no Menu: a second press on
+// the control closes it.
+func TestAPressOnTheOpenerClosesItsPanel(t *testing.T) {
+	// Each returns the root and the middle of the control, which is where it is once
+	// the root was laid out.
+	openers := map[string]func(t *testing.T) (core.Widget, func() render.Rect){
+		"Add filter": func(t *testing.T) (core.Widget, func() render.Rect) {
+			tt, bar := barTree(t)
+			return tt, func() render.Rect { return bar.addBtn.Bounds() }
+		},
+		"a filter's chip": func(t *testing.T) (core.Widget, func() render.Rect) {
+			tt, bar := barTree(t)
+			tt.SetColumnFilter(1, ColumnFilter{Op: FilterContains, Value: "o"})
+			return tt, func() render.Rect {
+				b := bar.chips[1].Bounds()
+				b.W /= 2 // the far end deletes the filter
+				return b
+			}
+		},
+		"Edit of the selected rows": func(t *testing.T) (core.Widget, func() render.Rect) {
+			f := newBulkFixture(t, "a", "b")
+			f.moves["a"] = []ComboOption{{Value: "b", Label: "b"}}
+			f.selectAll()
+			return f.tt, func() render.Rect { return f.tt.trailingEditBtn.Bounds() }
+		},
+		"Board settings": func(t *testing.T) (core.Widget, func() render.Rect) {
+			kb := settingsBoard()
+			return kb, func() render.Rect { return kb.settingsBtn.Bounds() }
+		},
+		"a column's menu": func(t *testing.T) (core.Widget, func() render.Rect) {
+			tt, _ := barTree(t)
+			tt.ShowSort = true
+			return tt, func() render.Rect { return tt.columnMenuRect(1) }
+		},
+		"a column's funnel": func(t *testing.T) (core.Widget, func() render.Rect) {
+			tt, _ := barTree(t)
+			tt.SetColumnFilter(1, ColumnFilter{Op: FilterContains, Value: "o"})
+			return tt, func() render.Rect { return tt.columnFilterRect(1) }
+		},
+	}
+	for name, build := range openers {
+		t.Run(name, func(t *testing.T) {
+			applyDefaultTheme(t)
+			root, where := build(t)
+			r := newPickRig(t, root, 900, 600)
+			for i, want := range []int{1, 0, 1, 0} {
+				at := where()
+				if at.IsEmpty() {
+					t.Fatal("the control is not shown")
+				}
+				r.mouseAt(core.MouseButtonLeft, at.X+at.W/2, at.Y+at.H/2)
+				if got := openPopups(); got != want {
+					t.Fatalf("after press %d: %d open, want %d", i+1, got, want)
+				}
+			}
+		})
+	}
+}
+
+// The menu of one column does not stand in the way of the next one's.
+func TestAPressOnAnotherColumnOpensItsMenu(t *testing.T) {
+	applyDefaultTheme(t)
+	tt, _ := barTree(t)
+	tt.ShowSort = true
+	r := newPickRig(t, tt, 900, 600)
+	for _, col := range []int{1, 0, 1} {
+		at := tt.columnMenuRect(col)
+		r.mouseAt(core.MouseButtonLeft, at.X+at.W/2, at.Y+at.H/2)
+		if openPopups() != 1 || tt.colMenu.pop.anchor.Bounds().X != at.X {
+			t.Fatalf("no menu under column %d", col)
+		}
+	}
+}

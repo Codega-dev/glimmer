@@ -354,3 +354,18 @@ func TestOtherPickersMapToolbarToDesktop(t *testing.T) {
 		t.Errorf("DateTimePicker %v", m)
 	}
 }
+
+// A second click on the trigger closes the popover.
+func TestToolbarTriggerClosesItsPopover(t *testing.T) {
+	eachToolbarTheme(t, func(t *testing.T) {
+		p := newToolbarPicker(t)
+		d := dispatch.ActiveDispatcher()
+		b := p.tb.trigger.Bounds()
+		for i, open := range []bool{true, false, true, false} {
+			d.SimulateClick(p, core.MouseButtonLeft, render.ScreenPoint{X: b.X + b.W/2, Y: b.Y + b.H/2}, 0, time.Now())
+			if (p.pop != nil) != open {
+				t.Fatalf("after click %d: open=%v, want %v", i+1, p.pop != nil, open)
+			}
+		}
+	})
+}

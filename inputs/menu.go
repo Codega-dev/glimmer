@@ -514,7 +514,7 @@ func (m *Menu) openWith(anchor core.Widget, start core.Widget) {
 	}
 	// Not for a submenu: all rows of a menu share one anchor, and a click on a
 	// row opens its submenu whichever was open.
-	if !m.Complete && !m.isSub && closedByPress(m.popID(), anchor) {
+	if !m.Complete && !m.isSub && PopoverClosedByPress(m.popID(), anchor) {
 		return
 	}
 	if start == nil {

@@ -558,7 +558,7 @@ func NewComboBox(id string, options []string) *ComboBox {
 		// runs, via the click-outside-dismiss path: it stays closed.
 		if widget.Expanded() {
 			widget.collapse()
-		} else if !closedByPress(widget.popID(), widget) {
+		} else if !PopoverClosedByPress(widget.popID(), widget) {
 			widget.open()
 		}
 	}

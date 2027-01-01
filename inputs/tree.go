@@ -1526,6 +1526,8 @@ type Tree struct {
 	// filterPop the Popover hosting it on the popup layer — both nil when
 	// none is open.
 	colMenu     *Menu
+	colMenuAt   headerAnchor // under the column's "⋮"
+	filterAt    headerAnchor // under the column's funnel
 	typeMenu    *Menu
 	filterPopup *columnFilterPopup
 	filterPop   *Popover

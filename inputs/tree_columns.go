@@ -850,8 +850,8 @@ func (tt *Tree) handleHeaderPress(pos render.Point) bool {
 			tt.openFilterPopup(c)
 			return true
 		}
-		if mr := tt.columnMenuRect(c); mr.ContainsPoint(pos) {
-			tt.openColumnMenu(c, render.Point{X: mr.X, Y: tt.headerTop() + tt.headerH()})
+		if tt.columnMenuRect(c).ContainsPoint(pos) {
+			tt.openColumnMenuUnderButton(c)
 			return true
 		}
 		if tt.ReorderableColumns && len(tt.columns) > 1 {
