@@ -39,6 +39,8 @@ func (tt *Tree) Draw(s canvas.Surface) {
 	tt.drawHeaderStrip(ds)
 	rowsTarget, firstRow, lastRow, bodyTop := tt.bodyRowsTarget(ds)
 	tt.fillSourcePages(firstRow, lastRow)
+	// A source that answered at once has changed the rows.
+	firstRow, lastRow = tt.visibleRowRange(rowsTarget.Bounds(), bodyTop)
 	tt.drawRowRange(rowsTarget, ds, firstRow, lastRow, bodyTop)
 	// The composed validation message and its Error ring paint after the
 	// cells, on the body clip, so the box sits on top of the rows below.
