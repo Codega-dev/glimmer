@@ -22,6 +22,9 @@ type person struct {
 	in   *dispatch.ScriptInput
 	w, h int
 	img  image.Image
+	// surface is the frame's backing surface, reused across frames at the
+	// same size (cleared first) so repeated frames do not reallocate.
+	surface *canvas.CPUSurface
 }
 
 func newPerson(t *testing.T, e *Editor, w, h int) *person {
@@ -52,9 +55,13 @@ func (p *person) frame() {
 	p.in.NextFrame()
 	_ = p.e.Measure(render.Constraints{MaxW: p.w, MaxH: p.h})
 	p.e.Layout(render.Rect{W: p.w, H: p.h})
-	s := canvas.NewCPUSurface(p.w, p.h)
-	p.e.Draw(s)
-	p.img = s.Image()
+	if p.surface == nil || p.surface.Bounds().Dx() != p.w || p.surface.Bounds().Dy() != p.h {
+		p.surface = canvas.NewCPUSurface(p.w, p.h)
+	} else {
+		p.surface.Clear()
+	}
+	p.e.Draw(p.surface)
+	p.img = p.surface.Image()
 }
 
 // press presses keys together and lets them go, n times.

@@ -1045,6 +1045,47 @@ Other `testing.Short()` uses shrink sweep sizes rather than skipping: the
 `diagram/view` and `diagram/mermaid` sweeps, the merge3 fuzz sweeps, and the
 input layout sweeps still run under `-short` with fewer seeds or cases.
 
+The editors sweeps shrink the same way, through the `shortCount(full, short)`
+helper in `editors/short_sweeps_test.go` (the `coSeeds` exception keeps its own
+branch because it also reads `GLIMMER_COEDIT_SEEDS`). `TestApplyIncoming_TakesAnyChange`
+runs `incomingTakesAnyShort` (100) seeds instead of 3000, `TestSaveKeepsWhatTheReaderSees`
+runs 400 seeds instead of 3000, `TestApplyIncoming_PlainTextBlankLines` runs
+`incomingPlainTextShort` (60) cases instead of 1000, and `TestMergeReview_Laws` runs
+`mergeReviewLawsShort` (500) iterations instead of 20000 (the same `rand.NewSource(1)`
+stream, so the short run is the first 500 cases). `TestTableBreaksNoWord` uses widths
+`{1100, 320}` instead of `{1100, 700, 560, 420, 320}`, and `TestWidePictureFitsTheText`
+uses widths `{480, 360}` at both scales instead of `{480, 360, 480}`. The co-edit loops
+use named short sizes (`coEditActionsShort` 15, `coEditConvergeActionsShort` 15,
+`coEditConcurrentShort` 10, `coEditSavesLoseNothingShort` 8, `coEditAloneStepsShort`
+30, `coEditAlonePhaseShort` 10, `coEditAloneRedoShort` 20, `coEditKeepsOrderLongShort`
+6). `TestDiscussionCommentBodyNeverShorterThanItsText` steps the width by
+`DiscussionStepShort` (8) instead of 1, and the caret sweeps use
+`caretFullLineStepShort` (4) and `caretTabStepShort` (8); each stepped sweep still
+checks its upper endpoint (900, 239 and 259) under `-short`, and without `-short`
+the discussion sweep covers every width 320..900 and both caret sweeps every width
+in their full ranges. `coSeeds` plays seeds 0..3 plus the 9 found regression seeds
+under `-short` (0..149 plus the 9 found seeds in a full run) — the found seeds always
+run. The picture fixtures (`sharedTestPicture` through `picturePages` in
+`picture_fit_test.go`) and the parsed co-edit sources (`parsedSource` in
+`merge_coedit_test.go`, cloned per peer, never mutated) are built once per test binary
+and shared; editors, widgets, UI scale, the clock and dispatchers are still built
+fresh in each test. `TestEditorsShortSweepsRunASubset` pins every named short size at
+its literal reduced value and above zero (and every short width slice non-empty and
+positive). These editors tests stay serial because they set the UI scale, the clock
+and the dispatcher.
+
+The 1294.1 Step 11 cuts reduced the merge3 sweeps (`shortCount(4000, 400)`,
+`shortCount(1500, 400)`, `shortCount(600, 100)`), the review fuzz sweeps
+(`shortCount(2000, 200)`, `shortCount(1500, 150)`), the suggest_sync sweeps
+(`shortCount(600, 100)`, `shortCount(1500, 150)`), and the table_cell widths and
+steps (`TestTableCellPictureFits` `{900, 300}`, `TestBlankCellIsACell` `{500, 1}`,
+`TestCaretAtAFullLine` step 2, `TestCaretAfterATab` step 4). The 1294.2 reductions
+added here lower the named counts above, drop the middle table width
+(`TestTableBreaksNoWord` `{1100, 320}`) and the repeated scale-2 picture width
+(`TestWidePictureFitsTheText` `{480, 360}` at both scales), widen the discussion and
+caret steps while keeping both endpoints, share the test pictures and parsed co-edit
+sources once per test binary, and reuse each `person` frame surface at the same size.
+
 ### Continuous integration
 
 Rules: `ci-fetches-siblings-and-gates`.

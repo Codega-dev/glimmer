@@ -23,7 +23,7 @@ import (
 func TestSaveKeepsWhatTheReaderSees(t *testing.T) {
 	fl := MarkdownFlavor{}
 	failed := 0
-	for seed := range uint64(3000) {
+	for seed := range uint64(shortCount(3000, 400)) {
 		src := randomPage(rand.New(rand.NewPCG(seed, 1)))
 		saved := fl.Serialize(fl.Parse(src))
 		was, is := readPage(t, src), readPage(t, saved)

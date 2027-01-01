@@ -118,10 +118,7 @@ func joinLines(lines []string, r *rand.Rand) string {
 
 func TestMerge3_NoContentIsLostOverRandomEdits(t *testing.T) {
 	r := rand.New(rand.NewSource(7))
-	n := 4000
-	if testing.Short() {
-		n = 800
-	}
+	n := shortCount(4000, 400)
 	shared := []string{"shared a", "shared b", "same edit"}
 	for i := 0; i < n; i++ {
 		var base []string
@@ -163,7 +160,7 @@ func TestMerge3_NoContentIsLostWithFrontMatter(t *testing.T) {
 		}
 		return out
 	}
-	for i := 0; i < 1500; i++ {
+	for i := 0; i < shortCount(1500, 400); i++ {
 		base := map[string]string{}
 		for _, k := range keys {
 			if r.Intn(2) == 0 {
@@ -199,10 +196,7 @@ func FuzzMerge3(f *testing.F) {
 // gives mine back.
 func TestApplyIncoming_NoContentIsLostOverRandomEdits(t *testing.T) {
 	r := rand.New(rand.NewSource(5))
-	n := 600
-	if testing.Short() {
-		n = 150
-	}
+	n := shortCount(600, 100)
 	flavor := MarkdownFlavor{FrontMatter: true}
 	norm := func(s string) string { return flavor.Serialize(flavor.Parse(s)) }
 	shown := 0
