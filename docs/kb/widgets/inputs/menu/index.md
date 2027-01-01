@@ -22,7 +22,9 @@ Items without an icon line up with items that have one: when any item carries an
   `Space(7)` across). Empty means no avatar; `IconName` wins when both are set.
 
 Both paint in Standard and Complete mode alike, and the Menu grows those
-rows to fit; a one-line item is unchanged.
+rows to fit; a one-line item is unchanged. A one-line Initials row (no
+`Detail`) keeps the single-line row height and centres its label on the
+avatar.
 
 Shots (`cmd/widget-shots/menushots`), compared against the design's Completion
 board:
@@ -35,6 +37,7 @@ board:
 | ![Command rows](../../../../shots/menu-complete-command.png) | command rows, label plus usage, no avatar |
 | ![Command, highlighted row](../../../../shots/menu-complete-command-highlight.png) | the second command highlighted |
 | ![Standard, one line](../../../../shots/menu-standard-one-line.png) | a plain one-line Standard menu, unchanged |
+| ![Standard, Initials one line](../../../../shots/menu-standard-initials-one-line.png) | Initials with no Detail, label centred on the avatar, row the height of a plain row |
 
 The Menu has no "No one matches" state of its own (the Completer closes the
 popup when nothing matches), so the design's no-matches cell has no shot.
