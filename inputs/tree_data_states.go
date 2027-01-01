@@ -30,17 +30,54 @@ func (tt *Tree) waitingSkeletonRows() bool {
 }
 
 // skeletonBarColor is the tone and motion of the Skeleton widget applied
-// to one bar: the OnSurface base pulsing across the theme's Skeleton
-// opacity band (SkeletonOpacityMin..Max) with the Skeleton widget's
-// 60-tick pulse, Min + (Max-Min)*t.
+// to one bar: the OnSurface base pulsing with the Skeleton widget's
+// 60-tick pulse across the theme's Skeleton opacity band width
+// (SkeletonOpacityMin..Max). The band's floor is tuned for small
+// placeholders and sits below the 3:1 non-text contrast the data-state
+// rule requires of a waiting picture, so the pulse's floor is lifted to
+// the lowest opacity whose composite over the body Surface reaches that
+// floor; a theme whose band already clears it keeps its own floor.
 func skeletonBarColor(tok theme.Tokens, tick int) color.RGBA {
 	phase := float64(tick%60) / 60.0
 	t := phase * 2
 	if t > 1 {
 		t = 2 - t
 	}
-	op := tok.SkeletonOpacityMin + (tok.SkeletonOpacityMax-tok.SkeletonOpacityMin)*t
+	op := waitingBarOpacityFloor(tok) + (tok.SkeletonOpacityMax-tok.SkeletonOpacityMin)*t
 	return render.WithOpacity(skeletonBase(tok), op)
+}
+
+// waitingBarOpacityFloor returns the lowest opacity at which the Skeleton
+// tone composited over the body Surface holds the data-state contrast
+// floor (render.MarkContrastMin) with headroom for pixel rounding. It
+// returns SkeletonOpacityMin unchanged when the theme's own floor already
+// holds it.
+func waitingBarOpacityFloor(tok theme.Tokens) float64 {
+	lo, hi := tok.SkeletonOpacityMin, 1.0
+	if lo < 0 {
+		lo = 0
+	}
+	if lo > hi {
+		lo = hi
+	}
+	base := skeletonBase(tok)
+	target := render.MarkContrastMin + 0.05
+	meets := func(op float64) bool {
+		comp := render.MixRGB(tok.Surface, base, op)
+		return render.ContrastRatio(comp, tok.Surface) >= target
+	}
+	if meets(lo) {
+		return lo
+	}
+	for i := 0; i < 16; i++ {
+		mid := (lo + hi) / 2
+		if meets(mid) {
+			hi = mid
+		} else {
+			lo = mid
+		}
+	}
+	return hi
 }
 
 // skeletonBarHeight is the bar height inside one waiting row: the full
@@ -106,7 +143,7 @@ func (tt *Tree) drawDataSkeletonRows(rowsTarget canvas.Surface, ds treeDrawState
 		}
 		col := 0
 		for col < len(widths) {
-			x := ds.b.X + tt.columnLeftW(widths, col)
+			x := tt.columnLeftW(widths, col)
 			w := widths[col]
 			if col == 0 {
 				x += lead
