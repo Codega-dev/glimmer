@@ -3,6 +3,7 @@ package dispatch
 import (
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/render"
@@ -115,5 +116,48 @@ func TestAnUnreportedReleaseIsWhereThePressWas(t *testing.T) {
 	}
 	if d.mousePresses[core.MouseButtonLeft].active {
 		t.Error("the press is still outstanding")
+	}
+}
+
+// A button let go outside a browser's window is never reported up. The tap that
+// comes back, whose press and release share a frame, is one click: the press of
+// before is not the first half of a double click.
+func TestATapAfterALostReleaseIsOneClick(t *testing.T) {
+	root := core.NewBaseWidget("root")
+	root.SetBounds(render.Rect{W: 100, H: 100})
+	var got []string
+	note := func(s string) func(*core.MouseEvent) {
+		return func(*core.MouseEvent) { got = append(got, s) }
+	}
+	root.OnMouseDown, root.OnMouseUp = note("down"), note("up")
+	root.OnClick, root.OnDoubleClick = note("click"), note("double")
+	in := &slowFrames{at: render.ScreenPoint{X: 10, Y: 10}}
+	prev := SetInputSource(in)
+	t.Cleanup(func() { SetInputSource(prev) })
+	for name, frames := range map[string][]string{
+		"a press":                          {"", "d", ""},
+		"a press that came with a release": {"", "d", "ud", ""},
+	} {
+		got = nil
+		d := NewDispatcher()
+		for _, f := range frames {
+			in.since(f)
+			d.DispatchFrame(root)
+		}
+		if d.mousePresses[core.MouseButtonLeft].again {
+			t.Errorf("%s: held for a frame, and its release still counts as not reported", name)
+		}
+		// It was all a second ago.
+		d.mousePresses[core.MouseButtonLeft].when = time.Now().Add(-time.Second)
+		d.lastClicks[core.MouseButtonLeft].when = time.Time{}
+		got = nil
+		for _, f := range []string{"du", "", ""} {
+			in.since(f)
+			d.DispatchFrame(root)
+		}
+		if want := []string{"down", "up", "click"}; !slices.Equal(got, want) {
+			t.Errorf("%s: delivered %v, want %v", name, got, want)
+		}
+		in.down = false
 	}
 }

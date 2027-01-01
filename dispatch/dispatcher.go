@@ -82,14 +82,16 @@ type Dispatcher struct {
 	hoverTarget  core.Widget
 	lastCursor   render.ScreenPoint
 	cursorValid  bool
-	downTargets  [3]core.Widget
-	downPos      [3]render.ScreenPoint
-	downPointer  [3]core.PointerKind
-	mousePresses [3]mousePressRecord
-	lastClicks   [3]clickRecord
-	pointer      touchPointer
-	touchPan     touchPanState
-	longPress    longPressState
+	// frameAt is when this frame came, prevFrameAt when the one before did.
+	frameAt, prevFrameAt time.Time
+	downTargets          [3]core.Widget
+	downPos              [3]render.ScreenPoint
+	downPointer          [3]core.PointerKind
+	mousePresses         [3]mousePressRecord
+	lastClicks           [3]clickRecord
+	pointer              touchPointer
+	touchPan             touchPanState
+	longPress            longPressState
 	// longPressSuppressClick is set when a long-press fires and cleared by the
 	// next primary touchPress: the lift delivers OnMouseUp but no click or
 	// double-click and records no click for double-click pairing.
@@ -127,6 +129,7 @@ type clickRecord struct {
 // undo only what belongs to the mouse press.
 type mousePressRecord struct {
 	active  bool
+	when    time.Time
 	target  core.Widget
 	pos     render.ScreenPoint
 	capture core.Widget
@@ -134,7 +137,8 @@ type mousePressRecord struct {
 	drag    bool
 	// again is set when the press came in one frame with the release before it.
 	// Its own release may have come in that frame too, and is then not reported:
-	// the source tells of one release in a frame. See endUnreportedPresses.
+	// the source tells of one release in a frame. The next frame shows which it
+	// was. See endUnreportedPresses.
 	again bool
 }
 
@@ -296,6 +300,7 @@ func (d *Dispatcher) DispatchFrame(root core.Widget) {
 		return
 	}
 	when := time.Now()
+	d.prevFrameAt, d.frameAt = d.frameAt, when
 	mx, my := input.CursorPosition()
 	rawMouse := render.ScreenPoint{X: mx, Y: my}
 	mods := readModifiers()
@@ -669,10 +674,14 @@ func (d *Dispatcher) dispatchMouseButtons(root core.Widget, pf pointerFrame, mod
 	}
 	for _, btn := range []core.MouseButton{core.MouseButtonLeft, core.MouseButtonRight, core.MouseButtonMiddle} {
 		down, up := pf.mouseDownMask.IsPressed(btn), pf.mouseUpMask.IsPressed(btn)
-		// A frame that took long can hold both. With a press outstanding they are
-		// its end and the start of the next one, as in a double click; without,
-		// they are one short click.
-		again := down && up && d.mousePresses[btn].active
+		// A frame that took long can hold both. After a press of a moment ago they
+		// are its end and the start of the next one, as in a double click; else they
+		// are one short click. A press that had lasted long before this frame may
+		// have been let go where the program did not hear of it, as outside a
+		// browser's window: it ends without a release, as when the next press comes
+		// in a frame of its own.
+		rec := d.mousePresses[btn]
+		again := down && up && rec.active && d.prevFrameAt.Sub(rec.when) < doubleClickWindow
 		if again {
 			core.MarkFrameDirty()
 			d.handleMouseUpKind(root, btn, pf.cursor, mods, when, core.PointerMouse)
@@ -692,12 +701,17 @@ func (d *Dispatcher) dispatchMouseButtons(root core.Widget, pf pointerFrame, mod
 
 // endUnreportedPresses ends a press whose release came in the frame of the press and
 // was not reported (see mousePressRecord.again): the button is up now, or pressed
-// anew, with no release in this frame. It runs before the moves of this frame and
+// anew, with no release in this frame. A button that is still down was not let go,
+// and its release will be reported. It runs before the moves of this frame and
 // lets go where the press was, since that is where the mouse was in that frame.
 func (d *Dispatcher) endUnreportedPresses(root core.Widget, mods core.Modifiers, when time.Time) {
 	for _, btn := range []core.MouseButton{core.MouseButtonLeft, core.MouseButtonRight, core.MouseButtonMiddle} {
 		rec := d.mousePresses[btn]
-		if !rec.active || !rec.again || input.IsMouseButtonJustReleased(btn) ||
+		if !rec.active || !rec.again {
+			continue
+		}
+		d.mousePresses[btn].again = false
+		if input.IsMouseButtonJustReleased(btn) ||
 			input.IsMouseButtonPressed(btn) && !input.IsMouseButtonJustPressed(btn) {
 			continue
 		}
@@ -733,7 +747,7 @@ func (d *Dispatcher) handleMouseDownKind(root core.Widget, btn core.MouseButton,
 	d.downPointer[btn] = pointer
 	if pointer == core.PointerMouse {
 		captureBefore := d.Captured()
-		d.mousePresses[btn] = mousePressRecord{active: true, target: target, pos: cursor}
+		d.mousePresses[btn] = mousePressRecord{active: true, when: when, target: target, pos: cursor}
 		defer func() {
 			if d.mousePresses[btn].active {
 				if after := d.Captured(); after != captureBefore {
