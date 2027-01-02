@@ -244,7 +244,7 @@ func FileSlug(s string) string {
 }
 
 // Kebab converts a CamelCase name to its file form: "ToggleButtonGroup" →
-// "toggle-button-group", "FAB" → "fab". Mirrors mci-catalog's contextgen so
+// "toggle-button-group", "FAB" → "fab". Mirrors mci's grounding.Kebab so
 // widget folders and component paths agree.
 func Kebab(name string) string {
 	var b strings.Builder
