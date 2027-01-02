@@ -465,11 +465,16 @@ func sameWidget(a, b core.Widget) bool {
 }
 
 // popupIsRegistered reports whether w is a live popup on the attached popup
-// layer. PopupLayer exposes no registry query, so an optional IsRegistered
-// extension is asked first; otherwise the layer is hit-tested at the centre
-// of w's bounds and w is registered when that hit lies in w's subtree. A
-// dismissed popup is no longer on the layer and absorbs no hit, so its stale
-// subtree reports false.
+// layer. The attached layer answers by registration — an optional
+// IsRegistered extension, which the application's popup layer implements —
+// never by what a hit test at one point returns, so a second popup covering
+// w's centre does not read as w being closed. A dismissed popup is no longer
+// registered, so its stale subtree reports false.
+//
+// The centre-point hit test below is only a fallback for a layer that does
+// not answer IsRegistered, and it is wrong whenever another popup covers the
+// centre of w's bounds: the hit then belongs to the covering popup and w
+// reports closed while still open. Layers should implement IsRegistered.
 func (d *Dispatcher) popupIsRegistered(w core.Widget) bool {
 	if w == nil || d.popupLayer == nil {
 		return false

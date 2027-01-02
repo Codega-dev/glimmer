@@ -99,6 +99,19 @@ func (l *popupLayer) DismissMissed(cursor render.ScreenPoint) {
 // over: its release, and the click that came of it, have been delivered.
 func (l *popupLayer) PressEnded() { l.pressClosed = nil }
 
+// IsRegistered reports whether w is one of the popups currently registered on
+// the layer. The dispatcher asks this instead of hit-testing a popup's centre
+// to decide whether a focused widget inside a popup is still attached: a
+// second popup covering that point must not read as the first being closed.
+func (l *popupLayer) IsRegistered(w core.Widget) bool {
+	for _, p := range l.popups {
+		if core.Widget(p) == w {
+			return true
+		}
+	}
+	return false
+}
+
 func (l *popupLayer) Draw(s canvas.Surface) {
 	for _, p := range l.popups {
 		p.Draw(s)

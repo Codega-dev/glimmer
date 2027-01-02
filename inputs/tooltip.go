@@ -783,6 +783,7 @@ func newRichTooltipPopup(tt *ToolTip) *richTooltipPopup {
 	}
 	if len(tt.Actions) > 0 {
 		row := core.NewBaseWidget(p.ID() + "_actions")
+		row.SetSelf(p) // the actions' chain must end at the card, not the row
 		row.SetLayout(layout.NewHorizontalLayout(theme.Active().Tokens.Space(theme.GapUnitDefault)))
 		for _, a := range tt.Actions {
 			row.AddChild(a)
