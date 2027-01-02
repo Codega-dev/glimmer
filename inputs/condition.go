@@ -911,6 +911,7 @@ func markError(text *theme.ColorValue, rest theme.ColorValue, repaint func()) fu
 // a warning when the ref is unknown.
 func (c *Condition) glyph(name string, tone theme.ColorToken) *Label {
 	lbl := NewLabel(c.nextID("glyph"), "")
+	lbl.Inert = true // a press on the glyph is a press on the field
 	lbl.IconName = name
 	lbl.IconSize = theme.Active().Tokens.Space(c.GlyphMult)
 	lbl.TextColor = theme.TokenColor(tone)
@@ -984,10 +985,10 @@ func (c *Condition) fieldSegment(invalid bool) core.Widget {
 	cb.Clearable = c.node.Ref != ""
 	switch {
 	case invalid:
-		cb.Trigger().StartAdornment = c.glyph(theme.IconWarning, theme.ColorError)
+		cb.Trigger().SetStartAdornment(c.glyph(theme.IconWarning, theme.ColorError))
 		markError(&cb.Trigger().TextColor, theme.ColorValue{}, cb.Repaint)(true)
 	case c.node.Ref != "":
-		cb.Trigger().StartAdornment = c.glyph(predicate.KindIconName(c.kind()), theme.ColorOnSurfaceVariant)
+		cb.Trigger().SetStartAdornment(c.glyph(predicate.KindIconName(c.kind()), theme.ColorOnSurfaceVariant))
 	}
 	cb.SubscribeChanged(func(ev ComboChangeEvent) {
 		if ev.Value == c.node.Ref {

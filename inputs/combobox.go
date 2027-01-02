@@ -532,7 +532,7 @@ func NewComboBox(id string, options []string) *ComboBox {
 	// see syncAdornments.
 	widget.trailingAdorn = newComboTrailing(widget)
 	widget.trailingAdorn.SetParent(widget.input)
-	widget.input.EndAdornment = widget.trailingAdorn
+	widget.input.SetEndAdornment(widget.trailingAdorn)
 	widget.OnMouseDown = func(ev *core.MouseEvent) {
 		// A disabled or read-only combo never opens on a click anywhere on
 		// the trigger; a read-only trigger's own handler already placed the

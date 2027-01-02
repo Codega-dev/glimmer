@@ -151,6 +151,9 @@ func NewFilterBar(id string, target FilterTarget) *FilterBar {
 		target:     target,
 		chips:      map[int]*Chip{},
 	}
+	// Self before Build: the parts Build declares take the bar, not its embedded
+	// BaseWidget, as their parent, so their chains reach whatever hosts the bar.
+	b.SetSelf(b)
 	b.Build()
 	b.wire()
 
