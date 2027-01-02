@@ -107,6 +107,7 @@ Interactive form controls, data rows, and document/file surfaces.
 - [Checkbox](inputs/checkbox/index.md)
 - [Chip](inputs/chip/index.md)
 - [DrawOverlay](inputs/draw-overlay/index.md)
+- [FitWidth](inputs/fit-width/index.md)
 - [ColorField](inputs/color-field/index.md)
 - [ColorWheel](inputs/color-wheel/index.md)
 - [ColorWheelChooser](inputs/color-wheel-chooser/index.md)
