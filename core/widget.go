@@ -10,6 +10,7 @@ import (
 	"image/color"
 
 	"github.com/ricochet2200/glimmer/canvas"
+	"github.com/ricochet2200/glimmer/internal/measured"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
 	"github.com/ricochet2200/glimmer/undo"
@@ -96,6 +97,18 @@ type BaseWidget struct {
 	// theme — see paintStyle.
 	derivedStyle *render.Style
 	layout       Layout
+
+	// alignMemo remembers the alignment insets the last Measure found, so a
+	// parent row asking this widget for them at the width it was measured at
+	// does not measure the subtree again. lastAlign keeps the most recent
+	// measurement's answer for the same pass even when something deep called
+	// ForgetMeasures during it, so a remembered and a forgetful tree lay out
+	// alike. See AlignInsets.
+	alignMemo   measured.Memo[SizeHints]
+	lastAlignW  int
+	lastAlignT  int
+	lastAlignB  int
+	lastAlignOK bool
 
 	// colorBindCancels holds the cancel funcs for every live token→color
 	// binding this widget owns: the automatic Style binding (SetStyle) and any
@@ -713,6 +726,10 @@ func propagateHistory(parent *BaseWidget, child Widget) {
 // Hints + constraints consistently.
 func (b *BaseWidget) Measure(c render.Constraints) render.Size {
 	natural := render.Size{}
+	alignTop, alignBottom := 0, 0
+	askedW := c.MaxW
+	mark := measured.TakeMark()
+	stored := false
 	if b.layout != nil {
 		// Measure children within our OWN capped width, not the looser incoming
 		// constraint. A fixed/max-width container that will be laid out narrower
@@ -725,10 +742,60 @@ func (b *BaseWidget) Measure(c render.Constraints) render.Size {
 		}
 		st := render.StyleOrDefault(b.paintStyle())
 		inner := DeductPadding(c, st.Padding)
-		sz := b.layout.Measure(b.LayoutInputs(), inner)
-		natural = sz.Add(st.Padding)
+		kids := b.LayoutInputs()
+		if am, ok := b.layout.(AlignMeasurer); ok {
+			sz, top, bottom := am.MeasureAligned(kids, inner)
+			natural = sz.Add(st.Padding)
+			alignTop, alignBottom = top, bottom
+			stored = true
+		} else {
+			sz := b.layout.Measure(kids, inner)
+			natural = sz.Add(st.Padding)
+		}
 	}
-	return ClampSize(natural, b.Hints, c)
+	out := ClampSize(natural, b.Hints, c)
+	if stored {
+		b.lastAlignW, b.lastAlignT, b.lastAlignB, b.lastAlignOK = askedW, alignTop, alignBottom, true
+		if mark.Current() {
+			b.alignMemo.Remember(c, b.Hints, 0, measured.Answer{
+				Size:        out,
+				AlignTop:    alignTop,
+				AlignBottom: alignBottom,
+			})
+		}
+	}
+	return out
+}
+
+// AlignInsets reports this widget's alignment insets when it is an unpainted
+// wrapper around a HorizontalLayout: the row's insets plus this widget's
+// padding when the row keeps any. A widget that paints a background or border
+// is its own alignment box and reports 0, 0.
+func (b *BaseWidget) AlignInsets(width int) (top, bottom int) {
+	li, ok := b.layout.(AlignInsetter)
+	if !ok {
+		return 0, 0
+	}
+	if ps := b.paintStyle(); ps != nil && ps.PaintsBackgroundBorder() {
+		return 0, 0
+	}
+	if ans, ok := b.alignMemo.Remembered(width, b.Hints, 0); ok {
+		top, bottom = ans.AlignTop, ans.AlignBottom
+	} else if b.lastAlignOK && b.lastAlignW == width {
+		top, bottom = b.lastAlignT, b.lastAlignB
+	} else {
+		st := render.StyleOrDefault(b.paintStyle())
+		innerW := width
+		if width > 0 {
+			innerW = max(0, width-st.Padding.Left-st.Padding.Right)
+		}
+		top, bottom = li.AlignInsets(b.LayoutInputs(), innerW)
+	}
+	if top == 0 && bottom == 0 {
+		return 0, 0
+	}
+	st := render.StyleOrDefault(b.paintStyle())
+	return top + st.Padding.Top, bottom + st.Padding.Bottom
 }
 
 // ClampToHints applies the widget's Hints and the supplied Constraints to a

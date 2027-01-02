@@ -1079,8 +1079,10 @@ func (tt *Tree) drawRowReorderChrome(target canvas.Surface, firstRow, lastRow in
 					// Flush with the gutter's trailing edge: the gutter's slack
 					// is all leading margin, so the handle→content gap is exactly
 					// the cell inset — the one rule every column-0 leading
-					// element follows (see col0LeadOffset).
-					render.DrawIcon(target, img, rect.X+rect.W-size/2, rect.Y+rect.H/2, tok.OnSurfaceVariant)
+					// element follows (see col0LeadOffset). Vertically the glyph
+					// centres on the box the row's cell reports, not the whole
+					// row, so a labelled field's handle sits on its value box.
+					render.DrawIcon(target, img, rect.X+rect.W-size/2, tt.rowHandleGlyphCenterY(i), tok.OnSurfaceVariant)
 				}
 			}
 		}

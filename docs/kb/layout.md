@@ -151,6 +151,57 @@ ignored under `AlignStart`/`Center`/`End`. If you want a child to fill the cross
 axis, the cross alignment must be `AlignStretch`. (This caught the canvas root
 once; it's now a documented package invariant with a regression test.)
 
+### The alignment box
+
+A control can report the room it keeps **outside** its visible box — a floating
+label above a text field, a helper or error row below it. The widget implements
+`core.AlignBoxer`:
+
+```go
+type AlignBoxer interface {
+	AlignInsets(width int) (top, bottom int)
+}
+```
+
+`AlignInsets` is a pure function of the widget's content and the given width:
+it never reads the widget's current bounds. `HorizontalLayout` asks each child
+at the **width the row grants it** (the width the child will actually be laid
+out at, not its natural width), so a wrapping helper or error row is counted at
+the width it wraps to. `TextInput`, `ComboBox`, `NumberInput`, `ColorField`,
+`SpaceField`, `FontPicker`, `ChipInput` and the datetime fields built on
+`segmentedField` report their label and helper/error rows; composites forward
+their inner field's answer (`NumberInput`'s Spinner style uses the width left
+between its step buttons).
+
+`HorizontalLayout` combines the children's answers into one shared **band**:
+
+- `above` is the tallest child top inset, `below` the tallest child bottom
+  inset, and the band is as tall as the tallest child alignment box (its
+  measured height less its own insets).
+- The row's natural height is `above + band + below` — it can exceed the
+  tallest child. Measure and Arrange share this one calculation, so they always
+  agree, and `MinSize` reserves the same inset combination around the children's
+  minimum boxes.
+- Under `AlignCenter`, `AlignStart` and `AlignEnd` each child's box is placed in
+  the shared band; the child's insets hang above or below its box. Under
+  `AlignStretch`, controls without insets (Button, Avatar, Chip, Label,
+  Checkbox, and the fields themselves) fill the band, while containers and
+  separators keep filling the whole row as they did before — a panel or divider
+  stretched beside a labelled field starts at the row's top, not below the label.
+- A row where no child reports insets behaves exactly as before. A row given
+  less height than its children need falls back to the old cross-axis placement.
+
+A `BaseWidget` or `Container` that holds a `HorizontalLayout` and paints no
+background or border of its own passes the row's insets up, adding its own
+padding when the row keeps any; it is transparent to the row's alignment. One
+that paints a background or border is its own box and reports `0, 0`. The
+forwarded answer is remembered in `internal/measured` alongside the container's
+measurement, so nesting does not re-measure the subtree per level. The
+This forwarding is what lets a field inside an unpainted wrapper line up with a
+button in the outer row. The `HorizontalLayout` default, `TextInput`'s
+own `verticalOffset` and `NumberInput`'s adornment layout are unchanged: grids
+and direct hosts still use them.
+
 ## Stack layout
 
 `layout.NewStackLayout()` places every visible, non-nil child in the same inner

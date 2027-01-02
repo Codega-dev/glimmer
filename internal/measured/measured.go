@@ -60,11 +60,14 @@ func now() moment {
 	}
 }
 
-// Answer is what one Measure of a container gave: its size, and the Hints.Min it
-// published while finding it.
+// Answer is what one Measure of a container gave: its size, the Hints.Min it
+// published while finding it, and the room above and below its alignment box
+// when it forwards a row's insets.
 type Answer struct {
-	Size render.Size
-	Min  render.Size
+	Size        render.Size
+	Min         render.Size
+	AlignTop    int
+	AlignBottom int
 }
 
 type measuredAt struct {
@@ -123,6 +126,54 @@ func (m *Memo[H]) Measure(c render.Constraints, hints H, mode int, measure func(
 		m.next = (m.next + 1) % Held
 	}
 	return out
+}
+
+// Mark is a snapshot of everything outside the widget that a measurement
+// depends on. Two marks compare equal while nothing that may alter a size has
+// changed.
+type Mark struct{ m moment }
+
+// TakeMark returns the current Mark.
+func TakeMark() Mark { return Mark{m: now()} }
+
+// Current reports whether nothing that may alter a size has changed since the
+// mark was taken.
+func (k Mark) Current() bool { return k.m == now() }
+
+// Remember records out as the answer for c under the current moment, hints and
+// mode, discarding what was known for other ones. It is the write side of
+// Remembered, for a caller that measured without a Memo and only wants later
+// questions about the same measurement answered without measuring again.
+func (m *Memo[H]) Remember(c render.Constraints, hints H, mode int, out Answer) {
+	asked := now()
+	if m.at != asked || m.hints != hints || m.mode != mode {
+		m.at, m.hints, m.mode = asked, hints, mode
+		m.known, m.next = m.known[:0], 0
+	}
+	m.put(c, out)
+}
+
+// Remembered returns the answer remembered for a Measure whose MaxW limit was
+// width, when one is known for this moment, hints and mode. It never measures.
+func (m *Memo[H]) Remembered(width int, hints H, mode int) (Answer, bool) {
+	if m.at != now() || m.hints != hints || m.mode != mode {
+		return Answer{}, false
+	}
+	for i := len(m.known) - 1; i >= 0; i-- {
+		if m.known[i].c.MaxW == width {
+			return m.known[i].out, true
+		}
+	}
+	return Answer{}, false
+}
+
+func (m *Memo[H]) put(c render.Constraints, out Answer) {
+	if len(m.known) < Held {
+		m.known = append(m.known, measuredAt{c: c, out: out})
+	} else {
+		m.known[m.next] = measuredAt{c: c, out: out}
+		m.next = (m.next + 1) % Held
+	}
 }
 
 func (at *measuredAt) serves(c render.Constraints) bool {

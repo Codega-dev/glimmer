@@ -151,7 +151,7 @@ func (tt *Tree) rowDragGhost(set []*TreeNode) canvas.Surface {
 	if g := tt.rowHandleRect(row); g.W > 0 {
 		size := tok.Space(theme.IconUnitSm)
 		if img := theme.Active().ResolveIcon(theme.IconDragIndicator, size); img != nil {
-			render.DrawIcon(surf, img, g.X-rect.X+g.W/2, g.Y-rect.Y+g.H/2, tok.OnSurfaceVariant)
+			render.DrawIcon(surf, img, g.X-rect.X+g.W/2, tt.rowHandleGlyphCenterY(row)-rect.Y, tok.OnSurfaceVariant)
 		}
 	}
 	// Cell widgets are laid out in screen space, so each is shifted into the

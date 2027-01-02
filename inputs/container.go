@@ -131,6 +131,14 @@ type Container struct {
 
 	// measured answers a Measure this layout pass has already asked. See Measure.
 	measured measured.Memo[core.SizeHints]
+
+	// lastAlign is the most recent measurement's alignment insets at the width
+	// asked, kept for the same pass even when a descendant called
+	// ForgetMeasures during the measurement (so the Memo declined to store it).
+	lastAlignW  int
+	lastAlignT  int
+	lastAlignB  int
+	lastAlignOK bool
 }
 
 func NewContainer(id string) *Container {
@@ -633,7 +641,9 @@ func (c *Container) Measure(con render.Constraints) render.Size {
 	hints.Min = c.authoredMinNow()
 	mode := int(c.OverflowX)<<8 | int(c.OverflowY)
 	out := c.measured.Measure(con, hints, mode, func() measured.Answer {
-		return measured.Answer{Size: c.measure(con), Min: c.Hints.Min}
+		size, top, bottom := c.measure(con)
+		c.lastAlignW, c.lastAlignT, c.lastAlignB, c.lastAlignOK = con.MaxW, top, bottom, true
+		return measured.Answer{Size: size, Min: c.Hints.Min, AlignTop: top, AlignBottom: bottom}
 	})
 	if c.Hints.Min != out.Min {
 		// Remembered, so the last minimum published was for other constraints.
@@ -643,10 +653,12 @@ func (c *Container) Measure(con render.Constraints) render.Size {
 	return out.Size
 }
 
-// measure is Measure without the memory.
-func (c *Container) measure(con render.Constraints) render.Size {
+// measure is Measure without the memory. It also reports the row's alignment
+// insets when its layout measures them alongside the size.
+func (c *Container) measure(con render.Constraints) (render.Size, int, int) {
 	ex, ey := c.EffectiveOverflowX(), c.EffectiveOverflowY()
 	natural := render.Size{}
+	alignTop, alignBottom := 0, 0
 	if c.LayoutEngine() == nil {
 		// No layout engine: fall back to the stacked-top-left extent
 		// arrange lays children out with, plus padding, so a bare
@@ -695,7 +707,16 @@ func (c *Container) measure(con render.Constraints) render.Size {
 		// The limit stays for content that scrolls, too: a child that takes whatever
 		// height it is offered has the container ask for that height.
 		kids := c.LayoutInputs()
-		sz := c.LayoutEngine().Measure(kids, inner)
+		measureKids := func(cc render.Constraints) render.Size {
+			if am, ok := c.LayoutEngine().(core.AlignMeasurer); ok {
+				sz, top, bottom := am.MeasureAligned(kids, cc)
+				alignTop, alignBottom = top, bottom
+				return sz
+			}
+			alignTop, alignBottom = 0, 0
+			return c.LayoutEngine().Measure(kids, cc)
+		}
+		sz := measureKids(inner)
 		padW, padH := pad.Left+pad.Right, pad.Top+pad.Bottom
 		// Fit before scroll: the derived gutter appears only when the content is
 		// larger than the box, and the content is measured again inside it (Y
@@ -705,14 +726,14 @@ func (c *Container) measure(con render.Constraints) render.Size {
 				gutterY = true
 				if inner.MaxW > 0 {
 					inner.MaxW = max(0, inner.MaxW-gutter)
-					sz = c.LayoutEngine().Measure(kids, inner)
+					sz = measureKids(inner)
 				}
 			}
 			if dx && !gutterX && sz.W+padW > c.Hints.Max.W {
 				gutterX = true
 				if inner.MaxH > 0 {
 					inner.MaxH = max(0, inner.MaxH-gutter)
-					sz = c.LayoutEngine().Measure(kids, inner)
+					sz = measureKids(inner)
 				}
 			}
 		}
@@ -746,7 +767,63 @@ func (c *Container) measure(con render.Constraints) render.Size {
 	if mx := c.Hints.Max.H; mx > 0 && result.H > mx {
 		result.H = mx
 	}
-	return result
+	return result, alignTop, alignBottom
+}
+
+// paintsBackgroundOrBorder reports whether the container paints any
+// background or border of its own; a variant-derived Plain container paints
+// none, while Outlined and Filled (or any overriding style) do. It is the
+// container's own answer to "am I my own alignment box".
+func (c *Container) paintsBackgroundOrBorder() bool {
+	if c.Style() != nil || c.DerivedStyle() != nil {
+		return c.resolveStyle().PaintsBackgroundBorder()
+	}
+	if !c.FillGradient.IsZero() {
+		return true
+	}
+	_, borderW, _, _ := c.containerAppearance()
+	if !c.BorderWidth.IsZero() {
+		borderW = c.BorderWidth.Resolve(theme.Active().Tokens)
+	}
+	if borderW > 0 && c.BorderColor.Or(theme.Active().Tokens.Outline).A != 0 {
+		return true
+	}
+	return c.Fill.Or(c.variantFill(c.resolvedElevation())).A != 0
+}
+
+// AlignInsets forwards the row's alignment insets when this container is an
+// unpainted wrapper around a HorizontalLayout, adding its padding when the row
+// keeps any: the contained fields then line up with a sibling control as if
+// the container were not there. A container that paints a background or
+// border is its own alignment box and reports 0, 0.
+func (c *Container) AlignInsets(width int) (top, bottom int) {
+	li, ok := c.LayoutEngine().(core.AlignInsetter)
+	if !ok {
+		return 0, 0
+	}
+	if c.paintsBackgroundOrBorder() {
+		return 0, 0
+	}
+	hints := c.Hints
+	hints.Min = c.authoredMinNow()
+	mode := int(c.OverflowX)<<8 | int(c.OverflowY)
+	if ans, ok := c.measured.Remembered(width, hints, mode); ok {
+		top, bottom = ans.AlignTop, ans.AlignBottom
+	} else if c.lastAlignOK && c.lastAlignW == width {
+		top, bottom = c.lastAlignT, c.lastAlignB
+	} else {
+		pad := c.EffectivePadding()
+		innerW := max(0, width-pad.Left-pad.Right)
+		if width <= 0 {
+			innerW = 0
+		}
+		top, bottom = li.AlignInsets(c.LayoutInputs(), innerW)
+	}
+	if top == 0 && bottom == 0 {
+		return 0, 0
+	}
+	pad := c.EffectivePadding()
+	return top + pad.Top, bottom + pad.Bottom
 }
 
 // applyContentMin republishes Hints.Min as the larger of the caller's own

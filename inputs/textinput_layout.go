@@ -213,7 +213,10 @@ func (t *TextInput) supportingLines(text string, w int) []string {
 	offsets := func(s string) []int { return render.RichTextCaretOffsets(s, attr) }
 	avail := 0
 	if w > 0 {
-		st := t.themedStyle()
+		// Horizontal padding only: resolve the chrome directly so this stays
+		// a pure function of w (themedStyle's padding reads the current bounds
+		// for multiline fields).
+		st := t.ResolveStyle(t.chrome())
 		avail = w - st.Padding.Left - st.Padding.Right
 		if t.ShowCounter {
 			avail -= measure(t.counterText()) + st.Padding.Right

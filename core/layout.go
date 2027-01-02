@@ -97,6 +97,39 @@ func DeductPadding(c render.Constraints, p render.Box) render.Constraints {
 	return out
 }
 
+// AlignBoxer is implemented by a widget that reports the room above and below
+// its visible alignment box at the given width: a labelled field's label row
+// on top and its helper or error row underneath. The box itself is what
+// remains between the two insets.
+//
+// **invariant:** AlignInsets is a pure function of the widget's content and
+// the given width; it never depends on the widget's current bounds.
+type AlignBoxer interface {
+	AlignInsets(width int) (top, bottom int)
+}
+
+// AlignBandFiller is implemented by a leaf control that fills a row's shared
+// alignment band under AlignStretch rather than the whole row height — a
+// Button, Chip, Avatar, Label or Checkbox. A container or separator does not
+// implement it and keeps filling the whole row.
+type AlignBandFiller interface {
+	FillsAlignBand()
+}
+
+// AlignInsetter is implemented by a layout that can report the room its row
+// keeps above and below its shared band at the width the row is granted. The
+// width includes the layout's own Padding.
+type AlignInsetter interface {
+	AlignInsets(children []Widget, width int) (top, bottom int)
+}
+
+// AlignMeasurer is implemented by a layout that can report, in the same pass
+// as Measure, the room its row keeps above and below its shared band. The
+// reported insets include the layout's own Padding.
+type AlignMeasurer interface {
+	MeasureAligned(children []Widget, c render.Constraints) (size render.Size, top, bottom int)
+}
+
 // ApplyAlignCross returns the offset and span to use along a cross axis given
 // the child's natural cross size, the available cross space, the child's own
 // cross-axis maximum (maxCross; 0 == unbounded), and an alignment mode.

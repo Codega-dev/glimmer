@@ -307,6 +307,65 @@ func (tt *Tree) rowHandleRect(row int) render.Rect {
 	return render.Rect{X: tt.Bounds().X, Y: tt.bodyTop() + tt.rowYOf(row), W: g, H: tt.rowHOf(row)}
 }
 
+// rowAlignBox returns the alignment box a row's cell reports: the cell's
+// bounds less the room it keeps above and below its box. It reports false
+// when no cell in the row has insets, in which case the row's full height is
+// the box.
+func (tt *Tree) rowAlignBox(row int) (render.Rect, bool) {
+	if row < 0 || row >= len(tt.visible) {
+		return render.Rect{}, false
+	}
+	node := tt.visible[row]
+	if node == nil {
+		return render.Rect{}, false
+	}
+	for col := range tt.columns {
+		cell := tt.cellFor(node, col)
+		if cell == nil {
+			continue
+		}
+		b := cell.Bounds()
+		if b.W <= 0 || b.H <= 0 {
+			continue
+		}
+		ab, ok := cell.(core.AlignBoxer)
+		if !ok {
+			continue
+		}
+		top, bottom := ab.AlignInsets(b.W)
+		if top < 0 {
+			top = 0
+		}
+		if bottom < 0 {
+			bottom = 0
+		}
+		if top == 0 && bottom == 0 {
+			continue
+		}
+		h := b.H - top - bottom
+		if h <= 0 {
+			continue
+		}
+		return render.Rect{X: b.X, Y: b.Y + top, W: b.W, H: h}, true
+	}
+	return render.Rect{}, false
+}
+
+// rowHandleGlyphCenterY is the Y the drag-handle glyph centres on: the centre
+// of the alignment box its row's cell reports, or the middle of the full-row
+// handle rect when none reports insets. The handle's hit area stays the full
+// row (see rowHandleRect).
+func (tt *Tree) rowHandleGlyphCenterY(row int) int {
+	rect := tt.rowHandleRect(row)
+	if rect.H <= 0 {
+		return rect.Y
+	}
+	if box, ok := tt.rowAlignBox(row); ok {
+		return box.Y + box.H/2
+	}
+	return rect.Y + rect.H/2
+}
+
 // moveSelectedSibling moves the row at visible index idx one slot up
 // (dir < 0) or down (dir > 0) among its siblings — the keyboard equivalent
 // of a drag reorder. No-op at a sibling boundary; keeps the row selected.
