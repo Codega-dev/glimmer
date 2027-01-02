@@ -151,6 +151,46 @@ func TestWrapLayout_NoInsetsUnchanged(t *testing.T) {
 	}
 }
 
+// TestWrapLayout_NoInsetsIgnoresMaxH verifies a row with no insets lays out
+// exactly as before the alignment band: a band filler (a Button or Chip) whose
+// Hints.Max.H is below the row height still gets the full row height, with no
+// Max.H clamp, beside a taller plain child.
+func TestWrapLayout_NoInsetsIgnoresMaxH(t *testing.T) {
+	w := NewWrapLayout(8, 8)
+	filler := &bandFake{FakeLeaf: testutil.NewFakeLeaf("filler", 120, 24)}
+	filler.SetMaxSize(120, 24) // pins Max.H below the row height
+	tall := testutil.NewFakeLeaf("tall", 100, 50)
+	kids := []core.Widget{filler, tall}
+	w.Arrange(kids, render.Rect{X: 0, Y: 0, W: 500, H: 200})
+	for i, want := range []render.Rect{
+		{X: 0, Y: 0, W: 120, H: 50},
+		{X: 128, Y: 0, W: 100, H: 50},
+	} {
+		if got := kids[i].Bounds(); got != want {
+			t.Errorf("child %d: got %+v, want %+v", i, got, want)
+		}
+	}
+}
+
+// TestWrapLayout_ContainerFillsInsetRow verifies that in a row with insets, a
+// child with no insets that does not fill the band (a container or separator)
+// still gets the full row height at the row's Y, while an inset child keeps
+// its alignment-box placement.
+func TestWrapLayout_ContainerFillsInsetRow(t *testing.T) {
+	w := NewWrapLayout(8, 8)
+	labelled := &alignFake{FakeLeaf: testutil.NewFakeLeaf("labelled", 160, 60), top: 20, bottom: 10}
+	container := testutil.NewFakeLeaf("container", 100, 30)
+	container.SetMaxSize(100, 30) // Max.H below the row height must not clamp it
+	kids := []core.Widget{labelled, container}
+	w.Arrange(kids, render.Rect{X: 0, Y: 0, W: 500, H: 200})
+	if got := kids[0].Bounds(); got != (render.Rect{X: 0, Y: 0, W: 160, H: 60}) {
+		t.Errorf("labelled: got %+v, want {0 0 160 60}", got)
+	}
+	if got := kids[1].Bounds(); got != (render.Rect{X: 168, Y: 0, W: 100, H: 60}) {
+		t.Errorf("container: got %+v, want {168 0 100 60} (full row height at row Y)", got)
+	}
+}
+
 func TestWrapLayout_DoesNotStretchToFill(t *testing.T) {
 	w := NewWrapLayout(8, 8)
 	kids := []core.Widget{

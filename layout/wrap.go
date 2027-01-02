@@ -159,9 +159,18 @@ func (w *WrapLayout) Arrange(children []core.Widget, area render.Rect) {
 	for _, row := range rows {
 		x := area.X + pad.Left
 		bandAvail := row.band.band
+		// A row in which no child reports alignment insets lays out exactly
+		// as before the alignment band: every child fills the row height,
+		// with no Max.H clamp.
+		noInsets := row.band.above == 0 && row.band.below == 0
 		for j, idx := range row.indices {
 			ch := children[idx]
 			sz := row.sizes[j]
+			if noInsets {
+				ch.Layout(render.Rect{X: x, Y: y, W: sz.W, H: row.height})
+				x += sz.W + spacingX
+				continue
+			}
 			top, bottom := row.band.tops[j], row.band.bottoms[j]
 			boxNat := sz.H - top - bottom
 			if boxNat < 0 {
@@ -173,9 +182,9 @@ func (w *WrapLayout) Arrange(children []core.Widget, area render.Rect) {
 				_, boxSpan := core.ApplyAlignCross(boxNat, bandAvail, ch.Base().Hints.Max.H, core.AlignStretch)
 				ch.Layout(render.Rect{X: x, Y: y + row.band.above - top, W: sz.W, H: top + boxSpan + bottom})
 			} else {
-				// Containers and separators keep filling the whole row.
-				_, spanH := core.ApplyAlignCross(sz.H, row.height, ch.Base().Hints.Max.H, core.AlignStretch)
-				ch.Layout(render.Rect{X: x, Y: y, W: sz.W, H: spanH})
+				// Containers and separators keep filling the whole row,
+				// at the row's Y and with no Max.H clamp.
+				ch.Layout(render.Rect{X: x, Y: y, W: sz.W, H: row.height})
 			}
 			x += sz.W + spacingX
 		}
