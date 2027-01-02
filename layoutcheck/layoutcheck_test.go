@@ -26,14 +26,11 @@ func TestLabelOffIcon(t *testing.T) {
 	icon := inputs.NewLabel("icon", "")
 	icon.IconName = "home"
 	root := rowRoot("row", []core.Widget{l, icon}, render.Rect{W: 300, H: 40})
-	// Shift the label's painted line 4px below the icon's centre by
-	// giving the icon a taller box centred on the row.
-	icon.Layout(render.Rect{X: 0, Y: 0, W: 24, H: 24})
 	// The icon is a TextPainter with no text, so it is judged by its
-	// bounds (centre 12); the label's painted line is centred in its
-	// box at Y+ (24-16)/2 = 16, centre 24: 4px below the icon... place
-	// the label 4px lower than the aligned position (Y=4, centre 16
-	// vs icon centre 12).
+	// bounds (centre 12). The label's painted line is centred in its
+	// box at Y + (24-16)/2 = 16, so placing it at Y=4 puts its centre
+	// at 16: 4px below the icon's centre.
+	icon.Layout(render.Rect{X: 0, Y: 0, W: 24, H: 24})
 	l.Layout(render.Rect{X: 32, Y: 4, W: 80, H: 24})
 	_ = root
 	if got := MisalignedRows(root); len(got) != 1 {
@@ -67,10 +64,10 @@ func TestNameOffAvatar(t *testing.T) {
 	l := inputs.NewLabel("l", "Alice")
 	root := rowRoot("row", []core.Widget{a, l}, render.Rect{W: 300, H: 50})
 	a.Layout(render.Rect{X: 0, Y: 0, W: 40, H: 40})
-	// The avatar is judged by its frame (centre 20); the name's
-	// painted line is centred in its 24px box at Y 8..24, centre 16:
-	// 4px above... place it 6px above the frame centre: Y 0, line
-	// Y 4..20, centre 14.
+	// The avatar is judged by its frame (centre 20). The name's
+	// painted line is centred in its 24px box at Y + (24-16)/2 = 2,
+	// so placing it at Y=2 puts its centre at 6: 6px above the
+	// avatar's frame centre.
 	l.Layout(render.Rect{X: 48, Y: 2, W: 80, H: 24})
 	if got := MisalignedRows(root); len(got) != 1 {
 		t.Fatalf("MisalignedRows = %v, want one finding", got)

@@ -202,7 +202,7 @@ background or border of its own passes the row's insets up, adding its own
 padding when the row keeps any; it is transparent to the row's alignment. One
 that paints a background or border is its own box and reports `0, 0`. The
 forwarded answer is remembered in `internal/measured` alongside the container's
-measurement, so nesting does not re-measure the subtree per level. The
+measurement, so nesting does not re-measure the subtree per level.
 This forwarding is what lets a field inside an unpainted wrapper line up with a
 button in the outer row. The `HorizontalLayout` default, `TextInput`'s
 own `verticalOffset` and `NumberInput`'s adornment layout are unchanged: grids
