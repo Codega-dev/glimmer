@@ -145,3 +145,12 @@ Tone)`; `Tone` is read only then (the zero value is neutral).
 
 The Tree fills these fields from a column's `ValueIcons`; see
 [value icons](../tree/value-icons.md).
+
+## Data states
+
+While the first answer from a bound source is outstanding, the closed
+ComboBox shows an indeterminate progress ring and a skeleton bar in the
+trigger, and the open list shows a single "Loading" row. A failed fetch
+shows a compact error icon in the trigger — its hover text is the error
+— and clicking it asks the source again. A failure never shows the
+empty option list.

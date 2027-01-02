@@ -55,3 +55,10 @@ A page taller than the host scrolls when its root Container has `OverflowY` Auto
 ## Count badge
 
 `SetTabBadgeCount(idx, n)` shows a count badge on tab `idx` for `n > 0` (updating an existing count badge in place, replacing a non-count badge); `n <= 0` detaches it. Read it back with `TabBadgeCount(idx)`.
+
+## Data states
+
+While the first answer from a bound source is outstanding, the strip
+shows skeleton tab segments. A failed fetch shows a compact error
+icon in the strip — its hover text is the error — and clicking it asks
+the source again. A failure never shows an empty strip.

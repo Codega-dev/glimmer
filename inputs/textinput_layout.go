@@ -410,6 +410,7 @@ func (t *TextInput) Measure(c render.Constraints) render.Size {
 }
 func (t *TextInput) Layout(r render.Rect) {
 	t.SetBounds(r)
+	t.linkAdornments()
 	t.syncRevealToggle()
 	// Snap the notched-outline animation to its target on first layout
 	// so static renders (PNG shots, layout-then-paint without an Update

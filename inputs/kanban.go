@@ -239,6 +239,7 @@ type Kanban struct {
 	// assign directly.
 	source      KanbanSource
 	sourceUnsub func()
+	fetch       data.FetchState
 	// laneValuesSent is the collected value set (sorted) last handed to a
 	// KanbanValueScopedSource, so an unchanged set is not sent again.
 	laneValuesSent []data.Key
@@ -294,6 +295,7 @@ type Kanban struct {
 	// placeholders. While awaitingFirst, a lane holding no card is a
 	// loading lane (see kanbanLane).
 	awaitingFirst bool
+	dataErr       *DataError
 	inflight      map[data.Key]bool
 	// tileKeys and laneKeys index composed children back to the model, and
 	// tileByKey and laneByKey index the model to them. reconcile keeps all

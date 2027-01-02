@@ -57,3 +57,10 @@ any other.
 ## Where tall content scrolls
 
 A Card has no stretch weight, so a column keeps it at its natural height; the host column scrolls when the content outgrows it.
+
+## Data states
+
+A source-filled card shows skeleton row bars while the first page is
+outstanding, and the shared error line ("Could not load data.") with
+a "Try again" button when the first page fails. A reload keeps the
+held rows painted until the new first page arrives.

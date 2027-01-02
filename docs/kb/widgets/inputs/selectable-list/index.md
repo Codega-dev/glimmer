@@ -20,3 +20,11 @@ field under another name. `SetEnabled` writes the `Enabled` field, so
 - [Checklist](checklist.md) - checkbox rows.
 - [Radios](radios.md) - radio rows.
 - [Cards](cards.md) - outlined radio-card tiles.
+
+## Data states
+
+While the first answer from a bound source is outstanding, the list
+shows skeleton option rows. A failed fetch shows the shared error line
+("Could not load data.") with a "Try again" button; the button's hover
+text is the error, and clicking it asks the source again. A failure
+never shows an empty list.

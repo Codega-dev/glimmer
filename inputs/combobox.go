@@ -307,6 +307,10 @@ type ComboBox struct {
 	// SetSource (the ComboSelect provider). nil when statically configured.
 	source      data.PagedSource[string]
 	sourceUnsub func()
+	fetch       data.FetchState
+	dataTick    int
+	dataErr     *DataError
+	progress    *ProgressBar
 
 	// querySource holds the optional data.QuerySource[string] bound via
 	// SetQuerySource for the editable variants (type-to-query, folded from
@@ -532,7 +536,7 @@ func NewComboBox(id string, options []string) *ComboBox {
 	// see syncAdornments.
 	widget.trailingAdorn = newComboTrailing(widget)
 	widget.trailingAdorn.SetParent(widget.input)
-	widget.input.EndAdornment = widget.trailingAdorn
+	widget.input.setEndAdornment(widget.trailingAdorn)
 	widget.OnMouseDown = func(ev *core.MouseEvent) {
 		// A disabled or read-only combo never opens on a click anywhere on
 		// the trigger; a read-only trigger's own handler already placed the

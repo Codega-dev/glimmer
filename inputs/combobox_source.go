@@ -36,10 +36,13 @@ func (c *ComboBox) refetchFromSource() {
 		return
 	}
 	src := c.source
+	c.fetch.Begin()
 	data.FetchAll(src, "", func(items []string, err error) {
 		if err != nil {
+			c.fetch.Fail(err)
 			return
 		}
+		c.fetch.Succeed()
 		if src != c.source {
 			return // detached mid-flight; the newer binding owns the options
 		}
@@ -57,6 +60,12 @@ func (c *ComboBox) refetchFromSource() {
 func (c *ComboBox) Update() {
 	data.PollIfPoller(c.source)
 	data.PollIfPoller(c.querySource)
+	if c.waitingData() {
+		c.dataTick++
+		if c.progress != nil {
+			c.progress.Update()
+		}
+	}
 	c.BaseWidget.Update()
 }
 
@@ -123,3 +132,6 @@ func (c *ComboBox) queryFromSource(filter string) {
 
 // Source returns the bound paged option source, or nil when none is bound.
 func (c *ComboBox) Source() data.PagedSource[string] { return c.source }
+
+// DataState reports the bound source's load state.
+func (c *ComboBox) DataState() (data.State, error) { return c.fetch.Get() }

@@ -309,7 +309,7 @@ func (n *NumberInput) rebuildAffordances() {
 		n.downButton = nil
 	}
 	n.adornment = nil
-	n.input.EndAdornment = nil
+	n.input.setEndAdornment(nil)
 	n.input.EndAdornmentFlush = false
 	n.input.SquareCorners = false
 	n.steppersHidden = n.inert()
@@ -343,10 +343,10 @@ func (n *NumberInput) rebuildAffordances() {
 // syncStartAdornment rebuilds the leading adornment from the stored prefix.
 func (n *NumberInput) syncStartAdornment() {
 	if n.prefix == "" {
-		n.input.StartAdornment = nil
+		n.input.setStartAdornment(nil)
 		return
 	}
-	n.input.StartAdornment = newPrefixAdornment(n.ID()+"_prefix", n.prefix)
+	n.input.setStartAdornment(newPrefixAdornment(n.ID()+"_prefix", n.prefix))
 }
 
 // syncEndAdornment rebuilds the trailing adornment from the stored suffix
@@ -363,16 +363,16 @@ func (n *NumberInput) syncEndAdornment() {
 	hasSuffix := n.suffix != ""
 	switch {
 	case hasSpinner && hasSuffix:
-		n.input.EndAdornment = newNumberEndGroup(n.ID()+"_end", n.suffix, n.adornment)
+		n.input.setEndAdornment(newNumberEndGroup(n.ID()+"_end", n.suffix, n.adornment))
 		n.input.EndAdornmentFlush = true
 	case hasSpinner:
-		n.input.EndAdornment = n.adornment
+		n.input.setEndAdornment(n.adornment)
 		n.input.EndAdornmentFlush = true
 	case hasSuffix:
-		n.input.EndAdornment = newPrefixAdornment(n.ID()+"_suffix", n.suffix)
+		n.input.setEndAdornment(newPrefixAdornment(n.ID()+"_suffix", n.suffix))
 		n.input.EndAdornmentFlush = false
 	default:
-		n.input.EndAdornment = nil
+		n.input.setEndAdornment(nil)
 		n.input.EndAdornmentFlush = false
 	}
 }
@@ -1370,10 +1370,14 @@ type prefixAdornment struct {
 }
 
 func newPrefixAdornment(id, text string) *prefixAdornment {
-	return &prefixAdornment{
+	p := &prefixAdornment{
 		BaseWidget: core.NewBaseWidget(id),
 		text:       text,
 	}
+	// A press on the label is a press on the field: it is hit-transparent, so
+	// the frame takes it and puts the caret in the text.
+	p.Inert = true
+	return p
 }
 
 func (p *prefixAdornment) Measure(c render.Constraints) render.Size {
@@ -1423,8 +1427,11 @@ func newNumberEndGroup(id, suffix string, spinner *spinnerAdornment) *numberEndG
 	g.AddChild(g.suffix)
 	// The spinner is owned by the NumberInput (refreshButtonState reaches it
 	// via n.adornment), so the group must NOT adopt it as a BaseWidget child
-	// — adopting would reparent it away from correct event routing. Draw and
-	// layout reach it directly; Children exposes it for hit-testing.
+	// (AddChild). Draw and layout reach it directly; Children exposes it for
+	// hit-testing, and the group is its parent while it lives in the group, so
+	// a press on + or - has a chain to the field (focus, access, repaint).
+	// When the spinner leaves the group the frame links it again.
+	spinner.SetParent(g)
 	return g
 }
 

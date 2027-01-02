@@ -69,3 +69,11 @@ no inertia: the view stops where the drag does.
 The points go to the GPU as one batch (`canvas.DrawDots`, see [Rendering](../../../rendering.md)),
 sorted far to near by one counting pass, and are kept as a picture: hovering, the read-out and
 the selection box paint over it, and nothing is drawn while nothing moves.
+
+## Data states
+
+While the first query from a bound source is outstanding, the plot frame
+shows skeleton bars in the `Skeleton` tone and motion. A failed query
+shows the error line ("Could not load data.") in the plot frame instead
+of an empty scatter. A reload keeps the held points painted until the
+new answer arrives.

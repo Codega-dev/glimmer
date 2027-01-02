@@ -293,6 +293,9 @@ type ButtonGroup struct {
 	// sourceUnsub drops the Changes subscription on detach or rebind, so a
 	// stale source can never rewrite a group that moved on.
 	sourceUnsub func()
+	fetch       data.FetchState
+	dataTick    int
+	dataErr     *DataError
 }
 
 // entryKind is the per-slot classification carried in ButtonGroup.entryKind.

@@ -38,6 +38,14 @@ func isCreateKey(key RowKey) bool { return key == createRowKey }
 // GroupBy (inserting a non-interactive subheader before each new group).
 // Mirrors the old eachVisualRow grouping.
 func (c *ComboBox) buildListNodes() {
+	if c.waitingData() {
+		c.content.list.SetSource(&SliceSource[Row]{
+			Items: []Row{{Key: RowKey("loading"), Label: DataLoadingText}},
+			Key:   func(r Row) RowKey { return r.Key },
+			Row:   func(r Row) Row { return r },
+		})
+		return
+	}
 	var rows []Row
 	prevGroup := ""
 	groupNo := 0

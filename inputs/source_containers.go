@@ -1,8 +1,11 @@
 package inputs
 
 import (
+	"github.com/ricochet2200/glimmer/canvas"
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/data"
+	"github.com/ricochet2200/glimmer/render"
+	"github.com/ricochet2200/glimmer/theme"
 )
 
 // ItemTemplate builds one child widget for a row of a bound Container.
@@ -48,7 +51,9 @@ type rowBinding struct {
 	loading   bool
 	exhausted bool
 	failed    bool
+	fetch     data.FetchState
 	unplaced  bool // the rows changed since the container was last laid out
+	rebinding bool // a ChangeReload refetch is in flight; reconcile on its first answer
 }
 
 // changed notes that the rows need placing and marks the frame.
@@ -152,9 +157,74 @@ func (c *Container) reattachTrailing() {
 func (c *Container) Update() {
 	if c.rows != nil {
 		data.PollIfPoller(c.rows.src)
+		if c.waitingData() {
+			c.dataTick++
+		}
 	}
 	c.placeRows()
 	c.BaseWidget.Update()
+}
+
+// waitingData reports whether the bound source has not answered yet.
+func (c *Container) waitingData() bool {
+	return c.rows != nil && len(c.rows.order) == 0 && fetchWaiting(&c.rows.fetch)
+}
+
+// failedData reports whether the bound source's first page failed.
+func (c *Container) failedData() bool {
+	return c.rows != nil && len(c.rows.order) == 0 && fetchFailed(&c.rows.fetch)
+}
+
+// dataErrorFor builds or refreshes the owned failed-fetch widget.
+func (c *Container) dataErrorFor() *DataError {
+	if c.dataErr == nil {
+		c.dataErr = bindDataError(c, c.ID()+"-data-error", func() {
+			if c.rows != nil {
+				c.rows.failed = false
+				c.rows.requestPage(0)
+			}
+		})
+	}
+	_, err := c.rows.fetch.Get()
+	c.dataErr.SetError(err)
+	return c.dataErr
+}
+
+// layoutDataError lays the failed-fetch widget out in the body.
+func (c *Container) layoutDataError() {
+	if !c.failedData() {
+		return
+	}
+	d := c.dataErrorFor()
+	b := c.Bounds()
+	h := d.Measure(render.Constraints{MaxW: b.W}).H
+	if h < 1 {
+		h = 1
+	}
+	d.Layout(render.Rect{X: b.X, Y: b.Y + max(0, (b.H-h)/2), W: b.W, H: h})
+}
+
+// drawDataWaiting paints skeleton row bars while the first page is
+// outstanding.
+func (c *Container) drawDataWaiting(s canvas.Surface) {
+	b := c.Bounds()
+	if b.W <= 0 || b.H <= 0 {
+		return
+	}
+	rowH := theme.Active().Tokens.Space(8)
+	if rowH < 1 {
+		rowH = 1
+	}
+	count := max(1, min(8, b.H/rowH))
+	DrawDataSkeletonRows(s, render.Rect{X: b.X, Y: b.Y, W: b.W, H: b.H}, rowH, min(280, max(1, b.W-8)), count, c.dataTick)
+}
+
+// drawDataError paints the failed-fetch line and retry button.
+func (c *Container) drawDataError(s canvas.Surface) {
+	c.layoutDataError()
+	if c.dataErr != nil {
+		c.dataErr.Draw(s)
+	}
 }
 
 // removeAllChildren removes every directly-owned child with unmount
@@ -182,8 +252,9 @@ func (rb *rowBinding) teardown() {
 	rb.items = map[data.Key]*boundRow{}
 }
 
-// resetChildren wipes the stamped rows and restores the trailing slot — the
-// ChangeReload path, where the child list rebuilds from scratch.
+// resetChildren wipes the stamped rows and restores the trailing slot —
+// the ChangeReload path, applied when the refetch's first page answers,
+// so the child list rebuilds from scratch against the new answer.
 func (rb *rowBinding) resetChildren() {
 	rb.c.removeAllChildren()
 	rb.c.reattachTrailing()
@@ -202,22 +273,43 @@ func (rb *rowBinding) requestPage(offset int) {
 		limit = maxSourceRows - offset
 	}
 	rb.loading = true
+	if offset == 0 {
+		rb.fetch.Begin()
+	}
 	rb.src.Page("", offset, limit, func(p data.Page[data.Row], err error) {
-		rb.handlePage(p, err)
+		rb.handlePage(p, err, offset)
 	})
 }
 
 // handlePage is requestPage's done callback. Runs on the UI goroutine
 // (sources with background fetches marshal via Poll).
-func (rb *rowBinding) handlePage(p data.Page[data.Row], err error) {
+func (rb *rowBinding) handlePage(p data.Page[data.Row], err error, offset int) {
 	rb.loading = false
 	if rb.c.rows != rb {
 		return // binding was replaced while the fetch was in flight
 	}
 	if err != nil {
 		rb.failed = true
+		rb.rebinding = false
+		if offset == 0 {
+			rb.fetch.Fail(err)
+		}
 		rb.c.Repaint()
 		return
+	}
+	if offset == 0 {
+		rb.fetch.Succeed()
+		if rb.rebinding {
+			// The refetch answered: reconcile the held rows against the
+			// new answer, dropping rows the source no longer serves and
+			// honouring its new order. Until this point the previous
+			// fetch's rows stayed painted.
+			rb.rebinding = false
+			rb.resetChildren()
+			rb.order = nil
+			rb.items = map[data.Key]*boundRow{}
+			rb.total = -1
+		}
 	}
 	if p.Total >= 0 {
 		rb.total = p.Total
@@ -330,10 +422,12 @@ func (rb *rowBinding) onChange(ch data.Change[data.Row]) {
 		if ch.Parent != "" {
 			return
 		}
-		rb.resetChildren()
-		rb.order = nil
-		rb.items = map[data.Key]*boundRow{}
-		rb.total = -1
+		// Keep the held rows painted until the refetch answers: the
+		// StateReporter invariant requires rows from a previous fetch
+		// to stay while a later fetch is in flight. A fetch that
+		// never answers leaves the rows as they were, not blank. The
+		// first answer reconciles them (handlePage, offset 0).
+		rb.rebinding = true
 		rb.loading = false
 		rb.exhausted = false
 		rb.failed = false
@@ -364,4 +458,12 @@ func (c *Container) Source() data.PagedSource[data.Row] {
 		return nil
 	}
 	return c.rows.src
+}
+
+// DataState reports the bound source's load state.
+func (c *Container) DataState() (data.State, error) {
+	if c.rows == nil {
+		return data.StateWaiting, nil
+	}
+	return c.rows.fetch.Get()
 }

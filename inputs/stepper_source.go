@@ -60,10 +60,16 @@ func (s *Stepper) SetSource(src StepSource) {
 // every source — a server source substitutes its own page size — so the
 // rail always walks to exhaustion.
 func (s *Stepper) fetchSteps(src StepSource) {
+	s.fetch.Begin()
 	data.FetchAll[data.Row](src, "", func(items []data.Row, err error) {
-		if err != nil || s.stepSource != src {
+		if err != nil {
+			s.fetch.Fail(err)
 			return
 		}
+		if s.stepSource != src {
+			return
+		}
+		s.fetch.Succeed()
 		s.stepRows = append([]data.Row(nil), items...)
 		s.syncSteps(s.stepRows)
 	})
@@ -72,12 +78,18 @@ func (s *Stepper) fetchSteps(src StepSource) {
 // Source returns the bound StepSource, or nil when unbound.
 func (s *Stepper) Source() StepSource { return s.stepSource }
 
+// DataState reports the bound source's load state.
+func (s *Stepper) DataState() (data.State, error) { return s.fetch.Get() }
+
 // Update pumps a bound source's Poller so async fetches and queued change
 // broadcasts drain on the UI goroutine, then runs the base update. A
 // server-backed rail needs this: without a per-frame pump the SetSource
 // callbacks never land and the rail stays empty. Mirrors Chat.Update.
 func (s *Stepper) Update() {
 	data.PollIfPoller(s.stepSource)
+	if s.waitingData() {
+		s.dataTick++
+	}
 	s.BaseWidget.Update()
 }
 

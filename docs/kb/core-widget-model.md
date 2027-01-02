@@ -121,6 +121,26 @@ directly; `Children()` includes them. Route every child method or none (see
 above). The back-pointer a layout receives from `SetLayout` is internal to
 layout attachment and not part of the protocol.
 
+## A part returned from `Children()` has its parent set
+
+A widget that returns a part from `Children()` (or `AllChildren()`, or through a
+layout's `LayoutChildren()`) sets that part's parent itself, and cuts the link
+when the part is replaced or removed. `AddChild` does it for the child set a
+`BaseWidget` owns; a part kept in a field of your own (an adornment slot, a
+composer's content, a filter bar, a helper's child list) needs an explicit
+`part.Base().SetParent(owner)` where it is installed, as `TextInput.SetContent`
+does. Call `SetSelf` first, so the parent is the outer type and not the embedded
+`BaseWidget`.
+
+Everything that walks up from a widget depends on it: the dispatcher's stale-focus
+sweep drops focus, one frame after it gains it, from a focused widget whose
+parent chain does not reach the frame's root, a registered overlay or a
+registered popup; a press bubbles up the chain to the field that owns the part;
+`core.EffectiveAccess` reads access from the chain; and `Repaint` bubbles along
+it. A part without the link loses focus, ignores the host's access and cannot
+repaint its owner. `tests/parent_chain_sweep_test.go` holds every catalog widget
+and every scene to the rule (see [Testing & conformance](testing-and-conformance.md)).
+
 ## Removing, clearing, and moving children
 
 Removal is terminal. `RemoveChild(w)` and `ClearChildren()` fire `FireUnmount`
@@ -377,6 +397,23 @@ the paint. An embedder inherits the report (Chip and RecordButton through
 Button, Link through Label) unless it paints its text itself, as FAB does. The
 gate is described in
 [testing-and-conformance.md](testing-and-conformance.md#painted-text-gate).
+
+## Source-bound widgets report their data state
+
+A widget that loads through `data.FetchAll` (ComboBox, SelectableList,
+ButtonGroup, Kanban, Chat, Timeline, Stepper, TabView) keeps one
+`data.FetchState` instead of its own waiting / failed flags: `Begin` on a
+fetch, `Succeed` on an answer (empty counts), `Fail` on an error. Any
+widget that accepts a data source — including one that inherits
+`SetSource` from an embedded widget such as Card through Container or
+Checkbox through SelectableList — implements the optional
+`data.StateReporter` (`DataState() (data.State, error)`) interface, so a
+host can tell waiting, ready and failed apart. Its invariant is that
+`Begin` leaves an already-populated widget on the state of the data it
+holds, `Fail` reports failed with the error, `Succeed` reports ready, and
+a widget that already holds rows keeps painting them during a later fetch
+or reload. The waiting, empty and failed pictures must differ — see
+[Testing and conformance](testing-and-conformance.md#data-state-gate).
 
 ## See also
 

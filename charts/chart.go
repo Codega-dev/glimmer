@@ -184,13 +184,16 @@ type Chart struct {
 
 	source   data.FrameSource
 	unsub    func()
+	fetch    data.FetchState
+	dataTick int
 	frames   []data.Frame
 	resolved []series
 
 	// empty is the owned empty-state widget, built on first use
 	// (emptyStateFor) and parented to the chart; emptyAction re-publishes
 	// its button's click.
-	empty *inputs.EmptyState
+	empty   *inputs.EmptyState
+	dataErr *inputs.DataError
 	// loading is true while a bound source's query is in flight; the empty
 	// state stays hidden until it lands.
 	loading bool
@@ -386,6 +389,9 @@ func (c *Chart) SetFrames(frames ...data.Frame) {
 // Source returns the bound source, or nil.
 func (c *Chart) Source() data.FrameSource { return c.source }
 
+// DataState reports the bound source's load state.
+func (c *Chart) DataState() (data.State, error) { return c.fetch.Get() }
+
 // Frames returns the frames behind the current render, for a consumer that
 // wants to show the data as a table - the "what is actually being plotted"
 // escape hatch that makes a transform chain trustworthy.
@@ -414,12 +420,15 @@ func (c *Chart) Refresh() {
 		}
 	}
 	c.loading = true
+	c.fetch.Begin()
 	c.source.QueryFrames(q, func(frames []data.Frame, err error) {
 		c.loading = false
 		if err != nil {
+			c.fetch.Fail(err)
 			c.Repaint()
 			return
 		}
+		c.fetch.Succeed()
 		c.frames = frames
 		c.rebuild()
 		c.Repaint()
@@ -465,6 +474,9 @@ func (c *Chart) AddLayer(l Layer) {
 func (c *Chart) Update() {
 	if p, ok := c.source.(data.Poller); ok {
 		p.Poll()
+	}
+	if c.waitingData() {
+		c.dataTick++
 	}
 	if c.OnUpdate != nil {
 		c.OnUpdate()
@@ -606,6 +618,7 @@ func (c *Chart) Layout(r render.Rect) {
 	}
 	c.SetBounds(r)
 	c.layoutEmptyState()
+	c.layoutDataError()
 }
 
 // Measure reports the chart's natural size.
@@ -680,6 +693,7 @@ func (c *Chart) Draw(s canvas.Surface) {
 	ov := painter{s: s, dx: float64(b.X), dy: float64(b.Y)}
 	c.paintOverlay(ov, g, tok, st)
 	c.drawEmptyState(s)
+	c.drawDataError(s)
 }
 
 // paintStatic paints everything that survives a mouse move.
@@ -701,6 +715,16 @@ func (c *Chart) paintStatic(p painter, g geom, tok theme.Tokens, st chartPalette
 		return
 	}
 
+	if c.waitingData() {
+		c.paintDataWaiting(p, g, tok)
+		return
+	}
+	if c.failedData() {
+		c.paintDataError(p, g, tok)
+		// The retry button is a live child painted after the cached layer,
+		// not part of the static paint: Draw paints it via drawDataError.
+		return
+	}
 	if !c.plotHasContent() {
 		if msg := c.emptyMessage(); msg != "" {
 			c.paintEmpty(p, g, tok)

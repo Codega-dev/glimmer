@@ -273,8 +273,11 @@ dispatcher checks the focused widget, the hovered widget and the mouse-capture
 stack against one definition of *attached*: walking `Parent()` from the widget
 must reach the page root given to `DispatchFrame`, or reach a widget registered
 as an open overlay or popup (a shown modal dialog detaches from the page and
-lives on the overlay layer; a popup lives on the popup layer). The walk is only
-the widget's parent chain, never the tree. A widget that fails it:
+lives on the overlay layer; a popup lives on the popup layer). Registration is
+asked of the layer itself (`IsRegistered`), never inferred from a hit test at a
+point: a second popup covering the first popup's centre does not make the
+first closed, and its subtree keeps focus. The walk is only the widget's
+parent chain, never the tree. A widget that fails it:
 
 - **focused** — focus is cleared with `SetFocus(nil)`, so the removed widget
   still receives `OnFocus` with `Gained: false`, and later key events bubble

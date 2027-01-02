@@ -38,6 +38,9 @@ func (bg *ButtonGroup) SetSource(src data.PagedSource[string]) {
 // groups makes both observe the same list.
 func (bg *ButtonGroup) Source() data.PagedSource[string] { return bg.source }
 
+// DataState reports the bound source's load state.
+func (bg *ButtonGroup) DataState() (data.State, error) { return bg.fetch.Get() }
+
 // Update pumps a bound source's Poller so async fetches drain on the UI
 // goroutine, then runs the base update. A server-backed string source (a
 // GraphQL query projected to labels) delivers Page results only from Poll —
@@ -45,6 +48,9 @@ func (bg *ButtonGroup) Source() data.PagedSource[string] { return bg.source }
 // Mirrors ComboBox.Update / SelectableList.Update.
 func (bg *ButtonGroup) Update() {
 	data.PollIfPoller(bg.source)
+	if bg.waitingData() {
+		bg.dataTick++
+	}
 	bg.BaseWidget.Update()
 }
 
@@ -57,10 +63,13 @@ func (bg *ButtonGroup) refetchFromSource() {
 		return
 	}
 	src := bg.source
+	bg.fetch.Begin()
 	data.FetchAll(src, "", func(items []string, err error) {
 		if err != nil {
+			bg.fetch.Fail(err)
 			return
 		}
+		bg.fetch.Succeed()
 		// Guard against a stale callback landing after a detach or rebind:
 		// only the currently bound source may rewrite the rail.
 		if bg.source != src {

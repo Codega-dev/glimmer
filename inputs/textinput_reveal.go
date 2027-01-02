@@ -40,7 +40,7 @@ func (t *TextInput) syncRevealToggle() {
 	if !want {
 		t.revealed = false
 		if t.revealBtn != nil && t.EndAdornment == core.Widget(t.revealBtn) {
-			t.EndAdornment = nil
+			t.setEndAdornment(nil)
 		}
 		t.revealBtn = nil
 		return
@@ -61,7 +61,7 @@ func (t *TextInput) syncRevealToggle() {
 	b.SetStartIcon(theme.IconVisibility)
 	b.SubscribeClicked(func() { t.toggleReveal() })
 	t.revealBtn = b
-	t.EndAdornment = b
+	t.setEndAdornment(b)
 }
 
 // revealButtonSize is the eye button's density: a Small Icon Button (16px

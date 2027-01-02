@@ -201,6 +201,24 @@ type NotificationList struct {
 
 	toasts toastState
 
+	// stackDataErr holds the Stack layout's failed-first-answer Notice
+	// (with its "Try again" action), built on first use. stackDataSk holds
+	// the one Skeleton card shown while the first answer is outstanding.
+	// toastsDataErr holds the Toasts layout's persistent error toast.
+	stackDataErr  *Notice
+	stackDataSk   *Skeleton
+	toastsDataErr *Notice
+	// dataStateDismissed records that the user closed the Stack or
+	// Toasts error notice; the sync functions then leave it unmounted
+	// until the next SetSource (which clears it).
+	dataStateDismissed bool
+	// dataStatePending marks the Stack/Toasts first concat fetch as
+	// outstanding: set on SetSource, cleared by the first answer (rows or
+	// error) from FetchAll. dataStateFailedErr holds the first answer's
+	// error text when it failed.
+	dataStatePending   bool
+	dataStateFailedErr string
+
 	// loaded turns true once the first page (or the first change broadcast)
 	// has landed, so the empty state reads "no rows" rather than "not yet".
 	loaded      bool
@@ -378,12 +396,23 @@ func (n *NotificationList) SetSource(s DataSource) {
 	})
 	n.pendingLoad = true
 	n.loaded = false
+	n.dataStatePending = true
+	n.dataStateDismissed = false
+	n.dataStateFailedErr = ""
 	n.rebuildConcat()
 	n.syncEmpty()
 }
 
 // Source returns the consumer's source (not the hiding wrapper).
 func (n *NotificationList) Source() DataSource { return n.src }
+
+// DataState reports the bound source's load state via the inner Tree.
+func (n *NotificationList) DataState() (data.State, error) {
+	if n.tree == nil {
+		return data.StateWaiting, nil
+	}
+	return n.tree.DataState()
+}
 
 // Reload re-fetches the feed from the top. A reload is the source of truth
 // again: locally-dismissed rows that the source still serves reappear unless
@@ -1159,7 +1188,11 @@ func (n *NotificationList) Update() {
 		n.pendingLoad = false
 	}
 	n.syncEmpty()
-	if n.ListLayout == NotificationListLayoutToasts {
+	switch n.ListLayout {
+	case NotificationListLayoutStack:
+		n.syncStackDataState()
+	case NotificationListLayoutToasts:
+		n.syncToastsDataState()
 		n.updateToasts()
 	}
 }

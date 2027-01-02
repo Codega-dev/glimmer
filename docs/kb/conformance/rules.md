@@ -23,6 +23,7 @@ The columns are: Scope is the Go package pattern from the workspace root; Check 
 | `value-input-output` | Blocking | `glimmer/...` | `.:TestValueInputsDeclareOutputs` | listed | [testing-and-conformance.md](../testing-and-conformance.md#catalog-signal-gate) |
 | `catalog-save-access` | Blocking | `glimmer/...` | `.:TestCatalogSaveAccess` | listed | [testing-and-conformance.md](../testing-and-conformance.md#catalog-save-access-gate) |
 | `access-honoured` | Blocking | `glimmer/...` | `.:TestAccessConformance` | empty | [testing-and-conformance.md](../testing-and-conformance.md#access-gate) |
+| `data-state-distinguishable` | Blocking | `glimmer/...` | `.:TestDataStateConformance` | empty | [testing-and-conformance.md](../testing-and-conformance.md#data-state-gate) |
 | `drawable-glyph` | Blocking | `glimmer/...` | `.:TestGlyphConformance` | listed | [testing-and-conformance.md](../testing-and-conformance.md#glyph-gate) |
 | `icon-name-resolves` | Blocking | `glimmer/...` | `.:TestIconNameConformance` | empty | [testing-and-conformance.md](../testing-and-conformance.md#icon-gates) |
 | `catalog-icon-resolves` | Blocking | `glimmer/...` | `.:TestCatalogIconValuesResolve` | empty | [testing-and-conformance.md](../testing-and-conformance.md#icon-gates) |

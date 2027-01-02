@@ -140,13 +140,13 @@ func (c *ComboBox) syncAdornments() (changed bool) {
 			c.chipAdorn = newComboChipAdornment(c)
 		}
 		if c.input.StartAdornment != core.Widget(c.chipAdorn) {
-			c.input.StartAdornment = c.chipAdorn
+			c.input.setStartAdornment(c.chipAdorn)
 			changed = true
 		}
 	} else if c.chipAdorn != nil && c.input.StartAdornment == core.Widget(c.chipAdorn) {
 		// Drop only the chip strip this method installed: a leading
 		// adornment the caller set on Trigger() is theirs to keep.
-		c.input.StartAdornment = nil
+		c.input.setStartAdornment(nil)
 		changed = true
 	}
 	if want := c.ChipDisplay && c.Multiple && len(c.Selection()) > 0; c.input.FloatLabel != want {

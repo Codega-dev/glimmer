@@ -48,6 +48,9 @@ func (s *SelectableList) SetSource(src data.PagedSource[string]) {
 // empty. Mirrors ComboBox.Update / Tree.Update.
 func (s *SelectableList) Update() {
 	data.PollIfPoller(s.source)
+	if s.waitingData() {
+		s.dataTick++
+	}
 	s.BaseWidget.Update()
 }
 
@@ -57,6 +60,9 @@ func (s *SelectableList) Update() {
 // sharing path; the host shares by promoting to a named dataset instead).
 func (s *SelectableList) Source() data.PagedSource[string] { return s.source }
 
+// DataState reports the bound source's load state.
+func (s *SelectableList) DataState() (data.State, error) { return s.fetch.Get() }
+
 // refetchFromSource reads the source's complete option set (data.FetchAll)
 // and rebuilds the option list from it, preserving selection by label. Never
 // a first page: options past it would be unselectable.
@@ -65,10 +71,13 @@ func (s *SelectableList) refetchFromSource() {
 		return
 	}
 	src := s.source
+	s.fetch.Begin()
 	data.FetchAll(src, "", func(items []string, err error) {
 		if err != nil {
+			s.fetch.Fail(err)
 			return
 		}
+		s.fetch.Succeed()
 		if src != s.source {
 			return // detached mid-flight; the newer binding owns the options
 		}

@@ -67,12 +67,16 @@ func (c *ComboBox) Measure(cs render.Constraints) render.Size {
 	if base := c.Base(); base.Hints.Max.H == 0 && natural.H > base.Hints.Min.H {
 		base.Hints.Min.H = natural.H
 	}
+	if c.waitingData() && cs.MaxH > natural.H {
+		natural.H = min(80, cs.MaxH)
+	}
 	return c.ClampToHints(natural, cs)
 }
 func (c *ComboBox) Layout(r render.Rect) {
 	if c.inert() && c.Expanded() {
 		c.collapse()
 	}
+	c.layoutDataState()
 	// Repaint only when the chrome actually moved: an unconditional
 	// Repaint here re-rasterises the whole tree at the frame rate, since
 	// parents re-run child Layout on every pass.
@@ -98,9 +102,14 @@ func (c *ComboBox) Layout(r render.Rect) {
 // hover / focus events through it (state-layer hover, focus ring).
 // Mouse clicks land on the input first but ReadOnly suppresses its
 // caret + selection behaviour; the click bubbles up to ComboBox where
-// handleClick opens the dropdown.
+// handleClick opens the dropdown. The failed icon is listed only while
+// it shows, so its retry click routes then.
 func (c *ComboBox) Children() []core.Widget {
-	return []core.Widget{c.input}
+	out := []core.Widget{c.input}
+	if c.failedData() {
+		out = append(out, c.dataErrorFor().IconWidget())
+	}
+	return out
 }
 
 // triggerLabel returns the text painted in the trigger field for the
@@ -146,6 +155,7 @@ func (c *ComboBox) Draw(s canvas.Surface) {
 	if c.inert() && c.Expanded() {
 		c.collapse()
 	}
+	c.drawDataState(s)
 	// Trigger chrome (background, border, focus ring, hover state-layer)
 	// is painted by the embedded TextInput; we just sync its visible
 	// text + adornment wiring, then let it draw. The chevron paints

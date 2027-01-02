@@ -121,6 +121,17 @@ of frames that invalidates nothing. A failure names the widgets that kept
 marking and the calls that marked them. A widget that animates while shown goes
 in `animatesByDesign` with its reason; one that stops animating fails there.
 
+`tests/parent_chain_sweep_test.go` holds every catalog widget and every scene to
+the [parent-link rule](core-widget-model.md#a-part-returned-from-children-has-its-parent-set):
+hosted and laid out at write and at read access, everything reachable through
+`Children()` (and `core.AllChildrenOwner` / `core.LayoutChildrenOwner`) must have
+a `Parent()` chain that arrives at the root it was reached from; an open popup or
+overlay on its layer counts as its own root. A failure names the entry or scene,
+the widget's id and Go type, and the widget where the chain ends. A name in
+`parentChainExceptions` (empty) that passes fails; `TestParentChainSweep_Bites`
+shows the checking function reports an unparented child. The real-input side is
+`testutil/gesture_parent_links_test.go`.
+
 ### Screenshot gate
 
 Every PNG committed under `docs/shots` must have a scene that draws it,
@@ -512,6 +523,29 @@ hit at its would-be centre and no tab stop through the dispatcher. There is
 no backlog and no exemption by name. The rule itself and the list of widgets
 covered by their own tests are in
 [rules.md](conformance/rules.md#access-honoured).
+
+### Data-state gate
+
+Rules: `data-state-distinguishable`.
+
+**TestDataStateConformance** (`data_state_conformance_test.go`, at the
+repository root) covers every `catalog.All()` widget that accepts a data
+source — detected by a non-string `SetSource` method on the built instance,
+whether declared directly or promoted from an embedded widget (Card through
+Container, Checkbox through SelectableList, and the other promoted-source
+widgets included). Each is built four times at the same size, theme and
+fixed clock: a source that never answers, one that answers with no rows, one
+that answers with an error, and one that answers with rows. Waiting, empty
+and failed must paint three different pictures, and the waiting picture must
+be substantial and high-contrast against empty on the area that actually
+differs from the empty picture: at least 20,000 differing pixels and a 3:1
+WCAG contrast ratio on that differing area (today's single Tree skeleton bar
+fails both). A reload with a source that does not answer yet must keep the
+rows painted — at least 90% of the rows picture's inked pixels must survive.
+A source-accepting widget with no feeder in the check is a failure, not a
+skip. Every covered widget passes: there is no baseline. Every source-bound widget reports its state through
+`data.StateReporter` / `data.FetchState` (see
+[Core widget model](core-widget-model.md#source-bound-widgets-report-their-data-state)).
 
 ### Glyph gate
 

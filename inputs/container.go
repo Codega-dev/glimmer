@@ -109,6 +109,8 @@ type Container struct {
 	scroll      ScrollState
 	lastContent render.Size // natural content size from the last scrolled Layout
 	rows        *rowBinding // non-nil = source mode; see source.go
+	dataTick    int
+	dataErr     *DataError
 	trailing    core.Widget // pinned last child in source mode; see SetTrailing
 	// clipToBounds, set by a subclass whose content bleeds past the viewport
 	// (Card's media band), keeps Draw's child clip at the widget bounds instead
@@ -637,6 +639,13 @@ func (c *Container) effElevation() theme.DimValue {
 // **invariant:** a fixed axis with Overflow Default clips and scrolls when its
 // content is larger, and reserves no gutter while the content fits.
 func (c *Container) Measure(con render.Constraints) render.Size {
+	if c.waitingData() || c.failedData() {
+		h := 8 * theme.Active().Tokens.Space(8)
+		if con.MaxH > 0 && h > con.MaxH {
+			h = con.MaxH
+		}
+		return c.ClampToHints(render.Size{W: con.MaxW, H: h}, con)
+	}
 	hints := c.Hints
 	hints.Min = c.authoredMinNow()
 	mode := int(c.OverflowX)<<8 | int(c.OverflowY)
@@ -884,6 +893,7 @@ func (c *Container) Layout(r render.Rect) {
 	// re-rasterised every container on every layout pass — once per frame under a
 	// host like ebiten, whose Game.Layout runs per tick.
 	c.SetBounds(r)
+	c.layoutDataError()
 	if c.rows != nil {
 		c.rows.unplaced = false
 	}
@@ -1044,6 +1054,14 @@ func (c *Container) layoutScrolled(inner render.Rect) {
 // (the Variant-derived appearance overlaid by the style fields and any
 // per-instance style); a style which paints nothing costs no layer.
 func (c *Container) Draw(s canvas.Surface) {
+	if c.rows != nil && c.waitingData() {
+		c.drawDataWaiting(s)
+		return
+	}
+	if c.rows != nil && c.failedData() {
+		c.drawDataError(s)
+		return
+	}
 	c.placeRows()
 	st := c.resolveStyle()
 	w, h := c.Bounds().W, c.Bounds().H

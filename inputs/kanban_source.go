@@ -137,6 +137,9 @@ func (kb *Kanban) SetSource(src KanbanSource) {
 // Source returns the bound KanbanSource, or nil when unbound.
 func (kb *Kanban) Source() KanbanSource { return kb.source }
 
+// DataState reports the bound source's load state.
+func (kb *Kanban) DataState() (data.State, error) { return kb.fetch.Get() }
+
 // Update pumps a bound source's Poller so async fetches and queued change
 // broadcasts drain on the UI goroutine, applies queued layout-store answers,
 // syncs the drop target rows with the live drag, then runs the base update. A
@@ -161,12 +164,14 @@ func (kb *Kanban) refetchFromSource() {
 	}
 	src := kb.source
 	kb.fetchDone = false
+	kb.fetch.Begin()
 	data.FetchAll(src, "", func(items []KanbanCard, err error) {
 		kb.fetchDone = true
 		if src == kb.source {
 			kb.awaitingFirst = false
 		}
 		if err != nil {
+			kb.fetch.Fail(err)
 			// An error answer still ends the wait for the first answer:
 			// reconcile so loading placeholders leave and lanes follow
 			// their usual empty rules.
@@ -178,6 +183,7 @@ func (kb *Kanban) refetchFromSource() {
 		if src != kb.source {
 			return // detached mid-flight; the newer binding owns the board
 		}
+		kb.fetch.Succeed()
 		kb.cards = append([]KanbanCard(nil), items...)
 		clear(kb.expanded)
 		kb.reconcile()

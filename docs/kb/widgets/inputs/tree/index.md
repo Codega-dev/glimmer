@@ -39,6 +39,25 @@ preserved by stable row keys across reloads. Three kinds exist:
 Prefer a source over hand-built nodes for anything that reloads, pages, or
 shares row identity across frames; keep the static graph for fixed chrome.
 
+## Data states
+
+While the first page of a bound source is still outstanding, the Tree
+fills its visible rows with skeleton rows — at most five, one bar per
+visible column, in the tone and motion of the `Skeleton` widget — and
+only those bars are replaced when the rows arrive. A failed first page
+shows one line saying the rows could not load, with the error's text on
+hover and a "Try again" button that asks for the failed page again
+(`RetryFailedPages`); when only a later page fails, the loaded rows
+stay and the line stands after them. A reload keeps the rows painted
+until the new first page arrives, then changes at once, preserving
+selection, scroll position and expanded rows as far as the new rows
+hold them. A Tree with no source, and one whose first answer is empty,
+paint as before.
+
+![Tree waiting for its first page](tree-waiting.png)
+
+![Tree with a failed first page](tree-failed.png)
+
 ## Scrolling
 
 Both axes default to `OverflowDefault`. A Tree with a bounded height (a

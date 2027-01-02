@@ -5,6 +5,7 @@ import (
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/icons/material"
 	"github.com/ricochet2200/glimmer/render"
+	"github.com/ricochet2200/glimmer/theme"
 )
 
 // timelineEmptyIconDefault is the EmptyIcon NewTimeline sets: the same inbox
@@ -76,6 +77,9 @@ func (t *Timeline) drawEmptyState(s canvas.Surface) {
 // focusable then and unreachable otherwise.
 func (t *Timeline) Children() []core.Widget {
 	base := t.BaseWidget.Children()
+	if t.failedData() {
+		return []core.Widget{t.dataErrorFor()}
+	}
 	if !t.emptyStateShown() {
 		return base
 	}
@@ -95,6 +99,17 @@ func (t *Timeline) Children() []core.Widget {
 // in a field is returned here. A new one that is left out is never unmounted.
 func (t *Timeline) AllChildren() []core.Widget {
 	children := t.Children()
+	if t.dataErr != nil {
+		found := false
+		for _, w := range children {
+			if w == core.Widget(t.dataErr) {
+				found = true
+			}
+		}
+		if !found {
+			children = append(append([]core.Widget(nil), children...), core.Widget(t.dataErr))
+		}
+	}
 	if t.empty.state == nil {
 		return children
 	}
@@ -109,6 +124,9 @@ func (t *Timeline) AllChildren() []core.Widget {
 // Measure returns the rows' natural size, or the shown empty state's size
 // while it fills the body (emptyStateShown).
 func (t *Timeline) Measure(c render.Constraints) render.Size {
+	if t.waitingData() || t.failedData() {
+		return t.BaseWidget.ClampToHints(render.Size{W: c.MaxW, H: 5 * theme.Active().Tokens.Space(8)}, c)
+	}
 	if !t.emptyStateShown() {
 		return t.BaseWidget.Measure(c)
 	}
@@ -128,5 +146,6 @@ func (t *Timeline) Measure(c render.Constraints) render.Size {
 // centres the shown empty state in them.
 func (t *Timeline) Layout(r render.Rect) {
 	t.BaseWidget.Layout(r)
+	t.layoutDataError()
 	t.layoutEmptyState()
 }

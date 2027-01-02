@@ -35,7 +35,7 @@ func (tv *TabView) Children() []core.Widget {
 	if tv.showStripMenu() && tv.menuButton != nil {
 		children = append(children, tv.menuButton)
 	}
-	return children
+	return tv.dataErrorChildren(children)
 }
 
 // AllChildren returns every child the TabView owns, both rails included,
@@ -58,6 +58,9 @@ func (tv *TabView) AllChildren() []core.Widget {
 	}
 	if tv.menuButton != nil {
 		children = append(children, tv.menuButton)
+	}
+	if tv.dataErr != nil {
+		children = append(children, core.Widget(tv.dataErr))
 	}
 	return children
 }
@@ -218,6 +221,7 @@ func (tv *TabView) layoutStripEndButton(btn *Button, rect render.Rect) {
 
 func (tv *TabView) Layout(r render.Rect) {
 	tv.SetBounds(r)
+	tv.layoutDataError()
 	// Propagate host-mode chrome flags to the internal ButtonGroup
 	// before it lays out: without this, rail spacers don't paint their
 	// arrow placeholders in the host (the canvas sets InDesigner on

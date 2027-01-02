@@ -60,6 +60,11 @@ func (tt *Tree) Children() []core.Widget {
 	if tt.emptyStateShown() {
 		out = append(out, tt.emptyStateFor())
 	}
+	if tt.dataErrorShown() {
+		if label, btn := tt.dataErrorFor(); label != nil && btn != nil {
+			out = append(out, label, btn)
+		}
+	}
 	if tt.addColBtn != nil && !tt.addColumnRect().IsEmpty() {
 		out = append(out, tt.addColBtn)
 	}
@@ -208,6 +213,12 @@ func (tt *Tree) AllChildren() []core.Widget {
 	if tt.empty.state != nil {
 		add(tt.empty.state)
 	}
+	if tt.dataErrLabel != nil {
+		add(tt.dataErrLabel)
+	}
+	if tt.dataErrBtn != nil {
+		add(tt.dataErrBtn)
+	}
 	return out
 }
 
@@ -329,6 +340,12 @@ func (tt *Tree) measure(c render.Constraints) render.Size {
 	h := tt.headerH()
 	for i := 0; i < rows; i++ {
 		h += tt.rowHOf(i)
+	}
+	// A waiting first answer paints up to maxDataSkeletonRows placeholder
+	// rows, so the body reserves room for them instead of measuring as
+	// the single sentinel the flatten emits.
+	if tt.waitingSkeletonRows() {
+		h += (maxDataSkeletonRows - 1) * tt.rowH()
 	}
 	// An open inline drop gap is real geometry: the parted rows need an
 	// extra row of height, and the relayout setDropGap requests grants it.
@@ -689,6 +706,7 @@ func (tt *Tree) Layout(r render.Rect) {
 		}
 	}
 	tt.layoutEmptyState()
+	tt.layoutDataError()
 	tt.layoutDraftFooter()
 	tt.layoutTotals()
 	// The trash in its reserved slot (ActionsRevealAlways), or every shown

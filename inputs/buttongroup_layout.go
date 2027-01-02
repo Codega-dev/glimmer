@@ -110,6 +110,13 @@ func (bg *ButtonGroup) addExtent() int {
 func (bg *ButtonGroup) Measure(c render.Constraints) render.Size {
 	bg.flushStyles()
 	bg.applyVerticalAlign()
+	if bg.waitingData() || bg.failedData() {
+		h := 80
+		if c.MaxH > 0 && h > c.MaxH {
+			h = c.MaxH
+		}
+		return bg.ClampToHints(render.Size{W: c.MaxW, H: h}, c)
+	}
 	shown := bg.userShown()
 	if len(shown) == 0 {
 		// Even an empty group reserves room for the "+" so the host can
@@ -187,7 +194,10 @@ func (bg *ButtonGroup) Measure(c render.Constraints) render.Size {
 	totalW += bg.Gap * max(0, nSlots-1)
 	return bg.ClampToHints(render.Size{W: totalW, H: maxH}, c)
 }
-func (bg *ButtonGroup) Layout(r render.Rect) { bg.layoutWithin(r, r) }
+func (bg *ButtonGroup) Layout(r render.Rect) {
+	bg.layoutWithin(r, r)
+	bg.layoutDataError()
+}
 
 // layoutWithin takes bounds as the group's own rect and lays the buttons out
 // within r. A scrolling host (an overflowing vertical TabView rail) lays the

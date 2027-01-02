@@ -46,9 +46,12 @@ func (n *NotificationList) rebuildStackChildren() {
 func (n *NotificationList) rebuildStack() {
 	n.clearStackHost(n.isAuthoredNotice)
 	data.FetchAll[Row](n.concat, "", func(rows []Row, err error) {
+		n.noteDataStateAnswer(err)
 		if err != nil {
+			n.syncStackDataState()
 			return
 		}
+		n.syncStackDataState()
 		visible := rows
 		showOverflow := !n.Expanded && n.MaxVisible > 0 && len(rows) > n.MaxVisible
 		if showOverflow {

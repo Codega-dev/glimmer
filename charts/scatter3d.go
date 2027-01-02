@@ -7,6 +7,7 @@ import (
 
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/data"
+	"github.com/ricochet2200/glimmer/inputs"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
 )
@@ -99,11 +100,14 @@ type Scatter3D struct {
 	// charts, as on Chart. Set in code: it relates widgets to one another.
 	Colors *ColorScale
 
-	source  data.FrameSource
-	unsub   func()
-	loading bool
-	frames  []data.Frame
-	own     *ColorScale
+	source   data.FrameSource
+	unsub    func()
+	fetch    data.FetchState
+	dataTick int
+	loading  bool
+	dataErr  *inputs.DataError
+	frames   []data.Frame
+	own      *ColorScale
 
 	// pts is the resolved data; bound is the channel set it was resolved for.
 	pts    points3
@@ -221,18 +225,24 @@ func (s *Scatter3D) SetFrames(frames ...data.Frame) {
 // Source returns the bound source, or nil.
 func (s *Scatter3D) Source() data.FrameSource { return s.source }
 
+// DataState reports the bound source's load state.
+func (s *Scatter3D) DataState() (data.State, error) { return s.fetch.Get() }
+
 // Refresh reads the source again. A failed read keeps the points shown.
 func (s *Scatter3D) Refresh() {
 	if s.source == nil {
 		return
 	}
 	s.loading = true
+	s.fetch.Begin()
 	s.source.QueryFrames(data.SeriesQuery{}, func(frames []data.Frame, err error) {
 		s.loading = false
 		if err != nil {
+			s.fetch.Fail(err)
 			s.Repaint()
 			return
 		}
+		s.fetch.Succeed()
 		s.setFrames(frames)
 	})
 }
@@ -287,6 +297,9 @@ func (s *Scatter3D) ensure() {
 func (s *Scatter3D) Update() {
 	if p, ok := s.source.(data.Poller); ok {
 		p.Poll()
+	}
+	if s.waitingData() {
+		s.dataTick++
 	}
 	if s.flight.left > 0 {
 		s.cam = s.flight.step()
@@ -469,7 +482,10 @@ func (s *Scatter3D) repaintOver() { s.BaseWidget.RepaintSelf() }
 // ── Layout ──────────────────────────────────────────────────────────────────
 
 // Layout records the chart's rect.
-func (s *Scatter3D) Layout(r render.Rect) { s.SetBounds(r) }
+func (s *Scatter3D) Layout(r render.Rect) {
+	s.SetBounds(r)
+	s.layoutDataError()
+}
 
 // Measure reports the chart's natural size: the width offered and a height of
 // its own, which only a stretch weight grows, as on Chart.

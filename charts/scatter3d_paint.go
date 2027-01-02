@@ -214,6 +214,7 @@ func (s *Scatter3D) Draw(dst canvas.Surface) {
 		s.paintStatic(painter{s: clip, dx: float64(r.X), dy: float64(r.Y)}, g, th.Tokens)
 	})
 	s.paintOver(painter{s: dst.SubSurface(image.Rect(b.X, b.Y, b.X+b.W, b.Y+b.H)), dx: float64(b.X), dy: float64(b.Y)}, g, th.Tokens)
+	s.drawDataError(dst)
 }
 
 func (s *Scatter3D) ground(tok theme.Tokens) color.RGBA {
@@ -225,6 +226,14 @@ func (s *Scatter3D) paintStatic(p painter, g geom3, tok theme.Tokens) {
 	b := s.Bounds()
 	local := render.Rect{W: b.W, H: b.H}
 	p.roundedRect(local, theme.ShapeRadius(s.Shape(), local.W, local.H), s.ground(tok))
+	if s.waitingData() {
+		s.paintDataWaiting(p, g, tok)
+		return
+	}
+	if s.failedData() {
+		s.paintDataError(p, g, tok)
+		return
+	}
 	if rectValid(g.plot) && s.pts.drawn > 0 {
 		clip := p.clip(g.plot)
 		if s.ShowAxes {

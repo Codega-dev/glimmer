@@ -190,6 +190,16 @@ shipped in-memory log (synchronous Page; `Append` / `Insert` / `SetText` /
 track IDs, not indices. `ChangeRemove` is ignored by design; removal goes
 through `ChangeReload`. Pass nil to detach (transcript keeps its contents).
 
+## Data states
+
+While the first answer from a bound source is outstanding, the transcript
+shows skeleton message rows in the `Skeleton` tone and motion. A failed
+fetch shows the shared error line ("Could not load data.") with a
+"Try again" button in the transcript slot; the button's hover text is the
+error, and clicking it asks the source again. A failure never shows the
+empty transcript. A reload keeps the held messages painted until the new
+answer arrives.
+
 ## Service mode
 
 A submission takes exactly one backend path: explicit `SetService`
