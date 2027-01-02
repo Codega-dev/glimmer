@@ -250,31 +250,23 @@ rather than trusting a prose page that nothing checks.
 
 ## The tooling
 
-The context system is maintained by tools, not by hand-editing the server. Each
-owns one job:
+The pages are files in the repository: they are edited and committed with the
+code, and there is no second copy on a server. The
+[documentation page gate](testing-and-conformance.md#documentation-page-gate)
+holds that every catalog widget has one. mci's `context_get` serves a page from
+the checkout, with its requirements table filled in, as
+`<repo>/<path under docs/kb>`.
 
-- **`contextgen`** — generates and updates per-widget context pages on the
-  wiki server, appending the requirements table. Its `-check` mode reports a
-  catalog widget with no context page; nothing runs it automatically, and the
-  gate that holds this for the pages in this repository is the
-  [documentation page gate](testing-and-conformance.md#documentation-page-gate).
-  Default mode writes only missing pages, so human edits survive; it does not
-  rewrite hand-edited pages unless forced.
-- **`scaffold`** — writes the equivalent page skeletons for host pages and
-  plugins.
+Each tool owns one job:
+
 - **`draft`** — seeds a component's requirements (and their validating-test
-  links) into the ticket store. Its `-check` mode reports a component with no
-  drafted requirements; nothing runs it automatically, so a widget can merge
-  without them.
+  links) into the ticket store. It is a subcommand of mci's `mci-catalog`
+  command. Its `-check` mode reports a component with no drafted requirements;
+  nothing runs it automatically, so a widget can merge without them.
 - **`variant-shots`** — renders each widget's variant pages: the golden images,
-  one shot per visual permutation, regenerated rather than hand-edited.
-- **`kbupload`** — pushes the local `docs/kb` tree (pages and image assets) to
-  the wiki server: glimmer's knowledge base goes to the `/glimmer` folder in
-  the wiki, which the tool works out from the module path in `go.mod`.
-
-`contextgen`, `scaffold` and `draft` are subcommands of mci's `mci-catalog`
-command. The rendering tools run headless on a pure-Go CPU surface, so the
-pictures regenerate without a display or a GPU.
+  one shot per visual permutation, regenerated rather than hand-edited. It
+  runs headless on a pure-Go CPU surface, so the pictures regenerate without a
+  display or a GPU.
 
 ## See also
 
