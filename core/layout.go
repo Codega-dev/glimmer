@@ -112,6 +112,9 @@ type AlignBoxer interface {
 // alignment band under AlignStretch rather than the whole row height — a
 // Button, Chip, Avatar, Label or Checkbox. A container or separator does not
 // implement it and keeps filling the whole row.
+//
+// **invariant:** a widget either implements it or not for its whole lifetime;
+// the answer does not depend on state or bounds.
 type AlignBandFiller interface {
 	FillsAlignBand()
 }
@@ -119,6 +122,9 @@ type AlignBandFiller interface {
 // AlignInsetter is implemented by a layout that can report the room its row
 // keeps above and below its shared band at the width the row is granted. The
 // width includes the layout's own Padding.
+//
+// **invariant:** AlignInsets is a pure function of the children's content and
+// the given width; it never depends on the layout's current bounds.
 type AlignInsetter interface {
 	AlignInsets(children []Widget, width int) (top, bottom int)
 }
@@ -126,6 +132,9 @@ type AlignInsetter interface {
 // AlignMeasurer is implemented by a layout that can report, in the same pass
 // as Measure, the room its row keeps above and below its shared band. The
 // reported insets include the layout's own Padding.
+//
+// **invariant:** MeasureAligned reports the same size Measure would for the
+// same children and constraints, and the same insets AlignInsets would.
 type AlignMeasurer interface {
 	MeasureAligned(children []Widget, c render.Constraints) (size render.Size, top, bottom int)
 }

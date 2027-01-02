@@ -131,6 +131,9 @@ func (m *Memo[H]) Measure(c render.Constraints, hints H, mode int, measure func(
 // Mark is a snapshot of everything outside the widget that a measurement
 // depends on. Two marks compare equal while nothing that may alter a size has
 // changed.
+//
+// **invariant:** a Mark equals only marks taken at the same moment; Current
+// reports whether now() is still that moment.
 type Mark struct{ m moment }
 
 // TakeMark returns the current Mark.
