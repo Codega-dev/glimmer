@@ -119,7 +119,7 @@ type TextInput struct {
 	//
 	// **invariant:** an adornment's parent is this frame for as long as it is
 	// installed. The fields stay exported and assignable; code in this
-	// package assigns through SetStartAdornment / SetEndAdornment (linked at
+	// package assigns through setStartAdornment / setEndAdornment (linked at
 	// once), and the frame links whatever else was assigned directly no later
 	// than its next Layout (linkAdornments), and cuts the link of one that was
 	// replaced or removed.
@@ -381,17 +381,17 @@ func (t *TextInput) SetPlaceholder(s string) {
 	t.Repaint()
 }
 
-// SetStartAdornment installs w in the start slot (nil clears it) and links it
+// setStartAdornment installs w in the start slot (nil clears it) and links it
 // to this frame at once. Assigning the StartAdornment field directly still
 // works; the frame then links it at its next Layout.
-func (t *TextInput) SetStartAdornment(w core.Widget) {
+func (t *TextInput) setStartAdornment(w core.Widget) {
 	t.StartAdornment = w
 	t.linkAdornments()
 	t.Repaint()
 }
 
-// SetEndAdornment is the end-slot counterpart of SetStartAdornment.
-func (t *TextInput) SetEndAdornment(w core.Widget) {
+// setEndAdornment is the end-slot counterpart of setStartAdornment.
+func (t *TextInput) setEndAdornment(w core.Widget) {
 	t.EndAdornment = w
 	t.linkAdornments()
 	t.Repaint()
@@ -430,7 +430,7 @@ func (t *TextInput) linkSlot(prev, cur, other core.Widget) core.Widget {
 // clear. For a non-icon adornment, set StartAdornment directly.
 func (t *TextInput) SetLeadingIcon(name string) {
 	t.leadingIconName = name
-	t.SetStartAdornment(t.iconAdornment(name))
+	t.setStartAdornment(t.iconAdornment(name))
 	t.Repaint()
 }
 
@@ -442,7 +442,7 @@ func (t *TextInput) LeadingIcon() string { return t.leadingIconName }
 // InputAdornment position="end").
 func (t *TextInput) SetTrailingIcon(name string) {
 	t.trailingIconName = name
-	t.SetEndAdornment(t.iconAdornment(name))
+	t.setEndAdornment(t.iconAdornment(name))
 	t.Repaint()
 }
 
@@ -607,10 +607,10 @@ func (t *TextInput) SetSize(s theme.TextInputSize) {
 	}
 	t.size = s
 	if t.leadingIconName != "" {
-		t.SetStartAdornment(t.iconAdornment(t.leadingIconName))
+		t.setStartAdornment(t.iconAdornment(t.leadingIconName))
 	}
 	if t.trailingIconName != "" {
-		t.SetEndAdornment(t.iconAdornment(t.trailingIconName))
+		t.setEndAdornment(t.iconAdornment(t.trailingIconName))
 	}
 	t.syncRevealToggle()
 	t.Repaint()

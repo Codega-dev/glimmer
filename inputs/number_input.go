@@ -309,7 +309,7 @@ func (n *NumberInput) rebuildAffordances() {
 		n.downButton = nil
 	}
 	n.adornment = nil
-	n.input.SetEndAdornment(nil)
+	n.input.setEndAdornment(nil)
 	n.input.EndAdornmentFlush = false
 	n.input.SquareCorners = false
 	n.steppersHidden = n.inert()
@@ -343,10 +343,10 @@ func (n *NumberInput) rebuildAffordances() {
 // syncStartAdornment rebuilds the leading adornment from the stored prefix.
 func (n *NumberInput) syncStartAdornment() {
 	if n.prefix == "" {
-		n.input.SetStartAdornment(nil)
+		n.input.setStartAdornment(nil)
 		return
 	}
-	n.input.SetStartAdornment(newPrefixAdornment(n.ID()+"_prefix", n.prefix))
+	n.input.setStartAdornment(newPrefixAdornment(n.ID()+"_prefix", n.prefix))
 }
 
 // syncEndAdornment rebuilds the trailing adornment from the stored suffix
@@ -363,16 +363,16 @@ func (n *NumberInput) syncEndAdornment() {
 	hasSuffix := n.suffix != ""
 	switch {
 	case hasSpinner && hasSuffix:
-		n.input.SetEndAdornment(newNumberEndGroup(n.ID()+"_end", n.suffix, n.adornment))
+		n.input.setEndAdornment(newNumberEndGroup(n.ID()+"_end", n.suffix, n.adornment))
 		n.input.EndAdornmentFlush = true
 	case hasSpinner:
-		n.input.SetEndAdornment(n.adornment)
+		n.input.setEndAdornment(n.adornment)
 		n.input.EndAdornmentFlush = true
 	case hasSuffix:
-		n.input.SetEndAdornment(newPrefixAdornment(n.ID()+"_suffix", n.suffix))
+		n.input.setEndAdornment(newPrefixAdornment(n.ID()+"_suffix", n.suffix))
 		n.input.EndAdornmentFlush = false
 	default:
-		n.input.SetEndAdornment(nil)
+		n.input.setEndAdornment(nil)
 		n.input.EndAdornmentFlush = false
 	}
 }

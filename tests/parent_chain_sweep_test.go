@@ -67,6 +67,27 @@ func parentChainProblems(root core.Widget, extraRoots []core.Widget) []string {
 					w.ID(), w, from.ID(), from, end.ID(), end))
 			}
 		}
+		// Widgets only AllChildren hands out (a closed dialog, an unopened
+		// popup, a body kept for the popup) are detached roots of their own:
+		// their subtree must chain to them, not to the widget that keeps
+		// them. Accept them as roots before walking any child.
+		if o, ok := w.(core.AllChildrenOwner); ok {
+			for _, c := range o.AllChildren() {
+				if c == nil {
+					continue
+				}
+				inChildren := false
+				for _, ch := range w.Children() {
+					if ch == c {
+						inChildren = true
+						break
+					}
+				}
+				if !inChildren {
+					roots[c] = true
+				}
+			}
+		}
 		for _, c := range reachableChildren(w) {
 			walk(c, w)
 		}

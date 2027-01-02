@@ -132,7 +132,7 @@ func (f *ColorField) wire() {
 	adorn.AddChild(f.hash)
 	adorn.AddChild(f.hashSpacer)
 	f.hashSpacer.SetVisible(false)
-	f.input.SetStartAdornment(adorn)
+	f.input.setStartAdornment(adorn)
 	// The adornment ends in the "#" prefix, which should butt against the hex
 	// digits ("#000000ff") rather than sit an icon-gap away from them. The
 	// swatch-to-value distance is carried by the adornment's own spacing:

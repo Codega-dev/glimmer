@@ -334,7 +334,7 @@ func shotStartAdornment() Shot {
 		Make: func() *inputs.TextInput {
 			t := inputs.NewTextInput("start-adornment")
 			t.SetText("cats")
-			t.SetStartAdornment(newIconAdornment(t.ID()+"_icon", theme.IconSearch))
+			t.StartAdornment = newIconAdornment(t.ID()+"_icon", theme.IconSearch)
 			return t
 		},
 	}
@@ -348,7 +348,7 @@ func shotEndAdornment() Shot {
 		Make: func() *inputs.TextInput {
 			t := inputs.NewTextInput("end-adornment")
 			t.SetText("hunter2")
-			t.SetEndAdornment(newIconAdornment(t.ID()+"_eye", theme.IconVisibility))
+			t.EndAdornment = newIconAdornment(t.ID()+"_eye", theme.IconVisibility)
 			return t
 		},
 	}
@@ -362,8 +362,8 @@ func shotBothAdornments() Shot {
 		Make: func() *inputs.TextInput {
 			t := inputs.NewTextInput("both-adornments")
 			t.SetText("hunter2")
-			t.SetStartAdornment(newIconAdornment(t.ID()+"_lock", theme.IconLock))
-			t.SetEndAdornment(newIconAdornment(t.ID()+"_eye", theme.IconVisibility))
+			t.StartAdornment = newIconAdornment(t.ID()+"_lock", theme.IconLock)
+			t.EndAdornment = newIconAdornment(t.ID()+"_eye", theme.IconVisibility)
 			return t
 		},
 	}

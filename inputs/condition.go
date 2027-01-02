@@ -985,10 +985,10 @@ func (c *Condition) fieldSegment(invalid bool) core.Widget {
 	cb.Clearable = c.node.Ref != ""
 	switch {
 	case invalid:
-		cb.Trigger().SetStartAdornment(c.glyph(theme.IconWarning, theme.ColorError))
+		cb.Trigger().setStartAdornment(c.glyph(theme.IconWarning, theme.ColorError))
 		markError(&cb.Trigger().TextColor, theme.ColorValue{}, cb.Repaint)(true)
 	case c.node.Ref != "":
-		cb.Trigger().SetStartAdornment(c.glyph(predicate.KindIconName(c.kind()), theme.ColorOnSurfaceVariant))
+		cb.Trigger().setStartAdornment(c.glyph(predicate.KindIconName(c.kind()), theme.ColorOnSurfaceVariant))
 	}
 	cb.SubscribeChanged(func(ev ComboChangeEvent) {
 		if ev.Value == c.node.Ref {
