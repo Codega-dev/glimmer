@@ -191,10 +191,15 @@ func measureItem(w core.Widget) *measured {
 		}
 		return &measured{box: b}
 	}
-	// A container with a vertical layout stacks its children: it is
-	// not a single item. (A horizontal-layout container is a row
-	// itself and is judged by its bounds, handled below.)
+	// A container with a vertical layout stacks its children: with two
+	// or more visible children it is stacked text, not a single item. A
+	// column holding exactly one visible child is a transparent wrapper
+	// and is judged by that child's own line. (A horizontal-layout
+	// container is a row itself and is judged by its bounds, below.)
 	if _, ok := w.Base().LayoutEngine().(*layout.VerticalLayout); ok {
+		if kids := visibleChildren(w); len(kids) == 1 {
+			return measureItem(kids[0])
+		}
 		return nil
 	}
 	// Text is judged by its own painted line.

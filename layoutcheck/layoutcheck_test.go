@@ -48,13 +48,13 @@ func TestButtonOffFieldBox(t *testing.T) {
 	f.SetLabel("Email")
 	b := inputs.NewButton("b", "Save")
 	root := rowRoot("row", []core.Widget{f, b}, render.Rect{W: 400, H: 80})
-	// The field's alignment box is its bounds less label/helper insets;
-	// place the button 4px below that box's centre.
-	_ = root
 	f.Layout(render.Rect{X: 0, Y: 0, W: 200, H: 60})
-	// Field box: Y 8..60 (insets 8, 0), centre 34. Button frame
-	// Y 12..48, centre 30: 4px above the field box.
-	b.Layout(render.Rect{X: 208, Y: 12, W: 80, H: 36})
+	// The field's alignment box is its bounds less the AlignBoxer
+	// insets; derive its centre from them so the test holds under any
+	// theme, then place the 36px button 4px above that centre.
+	top, bottom := f.AlignInsets(200)
+	boxCentre := top + (60-top-bottom)/2
+	b.Layout(render.Rect{X: 208, Y: boxCentre - 4 - 18, W: 80, H: 36})
 	if got := MisalignedRows(root); len(got) != 1 {
 		t.Fatalf("MisalignedRows = %v, want one finding", got)
 	} else if got[0].Distance != 4 {

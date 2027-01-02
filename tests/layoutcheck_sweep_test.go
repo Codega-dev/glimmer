@@ -12,7 +12,13 @@ import (
 // bug id that tracks it. The list is checked in BOTH directions: a scene
 // listed here that no longer fails fails the test, as the other backlogs
 // in this repository do.
-var knownMisaligned = map[string]string{}
+var knownMisaligned = map[string]string{
+	// Timeline rows are cross-aligned to the start: the 24px marker sits
+	// beside the 16px first line of the body column, 4px off its centre.
+	"timeline-compact":      "70a892fa-5486-40f6-bfd4-b303b4aad35e",
+	"timeline-feed":         "70a892fa-5486-40f6-bfd4-b303b4aad35e",
+	"timeline-icon-markers": "70a892fa-5486-40f6-bfd4-b303b4aad35e",
+}
 
 // TestLayoutcheck_AllScenes runs layoutcheck.MisalignedRows over every
 // registered scene, laid out at its own size, and requires no finding
