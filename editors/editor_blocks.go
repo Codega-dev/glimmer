@@ -10,6 +10,7 @@ import (
 	"unicode"
 
 	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/dialogs"
 	"github.com/ricochet2200/glimmer/files"
 )
 
@@ -86,17 +87,6 @@ func (e *Editor) InsertTableBlock() {
 	// Hand keyboard control to the new table so the user can type into it
 	// immediately, entering at the top-left cell.
 	e.focusEmbed(embed.NodeID(), EmbedEdgeTop)
-}
-
-// rootSize walks parents to the top of the tree and returns its bounds,
-// used to size/center screen-level overlays like the file picker. Falls
-// back to the editor's own bounds if the root hasn't been laid out.
-func (e *Editor) rootSize() (int, int) {
-	b := core.RootOf(e).Bounds()
-	if b.W == 0 || b.H == 0 {
-		b = e.Bounds()
-	}
-	return b.W, b.H
 }
 
 // imageEmbedFlavor is implemented by flavors that can build an image
@@ -527,6 +517,5 @@ func (e *Editor) openInsertImageDialog() {
 		e.insertPickedImage(entries[0])
 	}
 	dlg.OnCancel = func() { dlg.Dispose() }
-	w, h := e.rootSize()
-	dlg.Show(w, h)
+	dlg.Show(dialogs.ScreenOf(e))
 }

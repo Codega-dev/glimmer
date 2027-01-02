@@ -375,17 +375,22 @@ func (b *FilterBar) valueLabel(col int, value string) string {
 }
 
 // openPanel opens the add/edit popover anchored to anchor. col < 0 is add mode
-// (a column picker appears); col >= 0 edits that column's filter directly.
+// (a column picker appears); col >= 0 edits that column's filter directly. The
+// press on anchor that closed the popover does not open it again.
 func (b *FilterBar) openPanel(col int, anchor core.Widget) {
-	if b.target == nil || anchor == nil {
+	id := b.ID() + "-pop"
+	if b.target == nil || anchor == nil || PopoverClosedByPress(id, anchor) {
 		return
 	}
 	b.closePanel()
 	panel := newFilterPanel(b.ID()+"-panel", b.target, col, func() { b.closePanel() })
-	pop := NewPopover(b.ID()+"-pop", anchor, panel)
+	pop := NewPopover(id, anchor, panel)
 	pop.Fixed = true
 	pop.MinWidth = filterPanelMinWidth()
-	pop.SetOnDismiss(func() { b.pop = nil })
+	pop.SetOnDismiss(func() {
+		b.pop = nil
+		core.FireUnmount(pop)
+	})
 	b.pop = pop
 	pop.Show()
 }

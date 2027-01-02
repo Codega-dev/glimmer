@@ -822,8 +822,27 @@ func (d *Dialog) Open() {
 	if anchor == nil {
 		anchor = d
 	}
-	b := core.RootOf(anchor).Bounds()
-	d.Show(b.W, b.H)
+	d.Show(ScreenOf(anchor))
+}
+
+// ScreenOf returns the size of the screen w lives on, for a caller of Show or
+// one that fits itself to the screen; a plain dialog has OpenIn. The top of a
+// tree is laid out at the screen's size, except a surface that floats: Show
+// detaches a dialog, so it is the top of its own tree, with the bounds of its
+// card, or none once closed. A top with a ScreenSize method answers with the
+// screen it was last shown on. Where the top has no size yet, w's own stands in.
+func ScreenOf(w core.Widget) (screenW, screenH int) {
+	root := core.RootOf(w)
+	if d, ok := root.(interface{ ScreenSize() (w, h int) }); ok {
+		if screenW, screenH = d.ScreenSize(); screenW > 0 && screenH > 0 {
+			return screenW, screenH
+		}
+	}
+	b := root.Bounds()
+	if b.W == 0 || b.H == 0 {
+		b = w.Bounds()
+	}
+	return b.W, b.H
 }
 
 // OpenIn shows the dialog sized to the screen that host lives on. Use it when
@@ -837,8 +856,7 @@ func (d *Dialog) OpenIn(host core.Widget) {
 		d.Open()
 		return
 	}
-	b := core.RootOf(host).Bounds()
-	d.Show(b.W, b.H)
+	d.Show(ScreenOf(host))
 }
 
 // Close is the wireable dismiss, the pair of Open: it dismisses the dialog and
@@ -857,6 +875,11 @@ func (d *Dialog) Close() {
 	d.dismissed.Publish(struct{}{})
 	d.restoreFocus()
 	d.Repaint()
+	// Without a place it takes no clicks from the page that has it as a child. Show gives
+	// it one, which a listener of the dismissal may have done already.
+	if !d.open {
+		d.SetBounds(render.Rect{})
+	}
 }
 
 // restoreFocus gives keyboard focus back to the widget that held it before
@@ -1107,6 +1130,10 @@ func (d *Dialog) Update() {
 	}
 	gen := core.FrameGeneration()
 	b := d.Bounds()
+	if d.Scrollable {
+		// Content may grow without a word, so what its containers remember does not do.
+		core.ForgetMeasures()
+	}
 	if retitled := d.titleBandH(b.W) != d.laidTitleH; retitled ||
 		d.Scrollable && body.Measure(render.Constraints{MaxW: d.bodyRect.W, MaxH: 0}).H != d.contentH {
 		// Re-size the frame, not just the body: content that grew but still fits

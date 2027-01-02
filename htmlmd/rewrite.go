@@ -2,6 +2,8 @@ package htmlmd
 
 import (
 	"bytes"
+	"math"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -31,7 +33,7 @@ type Element struct {
 	Attrs map[string]string // names in lower case, values as a browser reads them
 	Text  string            // what is inside, without tags
 	// Before is the markdown right before it: for an inline element that of its own
-	// paragraph up to it, for a block the block before.
+	// paragraph up to it, or the last 4096 bytes of that, for a block the block before.
 	Before string
 	Cell   bool // it stands in a table cell
 }
@@ -93,12 +95,31 @@ func Rewrite(document string, o Options) Result {
 // later line: <!-- a --> <!-- b. Markdown ends its block of HTML with that line, and would
 // show the rest of the comment, which a browser hides up to the end of the comment. at holds
 // the lines of the result that a break was put in, from 0.
+//
+// A break changes how all that follows it is read. So the text is read in stretches, each
+// long enough to tell its blocks, and only the stretch after a break is read again.
 func partComments(body string) (parted string, at []int) {
+	last := strings.LastIndex(body, "-->")
+	if last < 0 || !commentBehindRe.MatchString(body) {
+		return body, nil
+	}
+	var b strings.Builder
+	line := 0 // of the result that body[from:] begins on
+	size := commentStretch
 	for from := 0; ; {
-		rest := body[from:]
-		doc := parser.Parse(text.NewReader([]byte(rest)))
-		cut := -1
+		to := len(body)
+		if from+size < to {
+			if end := strings.IndexByte(body[from+size:], '\n'); end >= 0 {
+				to = from + size + end + 1
+			}
+		}
+		stretch := body[from:to]
+		cut, settled := -1, 0
+		doc := parser.Parse(text.NewReader([]byte(stretch)))
 		for n := doc.FirstChild(); n != nil && cut < 0; n = n.NextSibling() {
+			if n.Type() == ast.TypeBlock && (n.Kind() == ast.KindHTMLBlock || n.Kind() == ast.KindParagraph) && n.Lines().Len() > 0 {
+				settled = strings.LastIndexByte(stretch[:n.Lines().At(0).Start], '\n') + 1
+			}
 			h, ok := n.(*ast.HTMLBlock)
 			if !ok || h.HTMLBlockType != ast.HTMLBlockType2 || h.Lines().Len() == 0 {
 				continue
@@ -107,21 +128,43 @@ func partComments(body string) (parted string, at []int) {
 			if h.HasClosure() {
 				line = h.ClosureLine
 			}
-			last := rest[line.Start:line.Stop]
-			open := strings.LastIndex(last, "<!--")
-			if open > 0 && !strings.Contains(last[open:], "-->") && strings.Contains(last[:open], "-->") && strings.Contains(rest[line.Stop:], "-->") {
+			text := stretch[line.Start:line.Stop]
+			open := strings.LastIndex(text, "<!--")
+			if open > 0 && !strings.Contains(text[open:], "-->") && strings.Contains(text[:open], "-->") && from+line.Stop <= last {
 				cut = line.Start + open
 			}
 		}
-		if cut < 0 {
-			return body, at
+		done := ""
+		switch {
+		case cut >= 0:
+			done = stretch[:cut]
+			size = commentStretch
+		case to == len(body):
+			b.WriteString(stretch)
+			return b.String(), at
+		case settled > 0: // what stands before the last block no longer changes
+			done = stretch[:settled]
+			size = commentStretch
+		default:
+			size *= 2
+			continue
 		}
-		from += cut
-		at = append(at, strings.Count(body[:from], "\n"))
-		body = body[:from] + "\n" + body[from:]
-		from++
+		b.WriteString(done)
+		from += len(done)
+		line += strings.Count(done, "\n")
+		if cut >= 0 {
+			b.WriteByte('\n')
+			at = append(at, line)
+			line++
+		}
 	}
 }
+
+// commentStretch is how much of a document partComments reads at first, in bytes.
+const commentStretch = 512
+
+// commentBehindRe finds a line on which a comment ends and another begins.
+var commentBehindRe = regexp.MustCompile(`-->[^\n]*<!--`)
 
 // frontMatter is the block of metadata that document opens with, its lines included.
 func frontMatter(document string) string {
@@ -155,7 +198,17 @@ func frontMatter(document string) string {
 type rewriter struct {
 	opts    Options
 	changes []Change
+	// astray counts the elements that nothing closed; see region.
+	astray int
 }
+
+// Markup that is never closed must not cost a look at the whole document each time. After
+// astrayFull such elements, an element that holds blocks looks no further than astrayAhead
+// blocks for its end.
+const (
+	astrayFull  = 16
+	astrayAhead = 200
+)
 
 type edit struct {
 	from, to int
@@ -170,7 +223,12 @@ func (r *rewriter) body(source string, line, level int) string {
 		return source
 	}
 	src := []byte(source)
-	p := &pass{rewriter: r, src: src, line: line}
+	p := &pass{rewriter: r, src: src, line: line, read: map[ast.Node]block{}}
+	for i, c := range src {
+		if c == '\n' {
+			p.breaks = append(p.breaks, i)
+		}
+	}
 	p.container(parser.Parse(text.NewReader(src)), "", level, false)
 	sort.SliceStable(p.edits, func(i, j int) bool { return p.edits[i].from < p.edits[j].from })
 	var b strings.Builder
@@ -204,9 +262,37 @@ type pass struct {
 	src   []byte
 	line  int
 	edits []edit
+	// breaks are the places of the line breaks in src.
+	breaks []int
+	// read are the blocks that a region has looked at.
+	read map[ast.Node]block
 }
 
-func (p *pass) lineAt(at int) int { return p.line + bytes.Count(p.src[:at], []byte("\n")) }
+// block is a block that may belong to a region.
+type block struct {
+	clean  clean
+	pieces []piece
+	html   bool // it is one of HTML, or a paragraph with an element that has to leave it
+}
+
+func (p *pass) lineAt(at int) int {
+	n, _ := slices.BinarySearch(p.breaks, at)
+	return p.line + n
+}
+
+// blockAt reads n, once.
+func (p *pass) blockAt(n ast.Node) block {
+	b, ok := p.read[n]
+	if !ok {
+		b.html = n.Kind() == ast.KindHTMLBlock || (n.Kind() == ast.KindParagraph || n.Kind() == ast.KindTextBlock) && p.holdsBlock(n)
+		if b.html {
+			b.clean = p.clean(n)
+			b.pieces = p.pieces(n, b.clean)
+		}
+		p.read[n] = b
+	}
+	return b
+}
 
 // container goes through the blocks in n, whose lines begin with prefix.
 func (p *pass) container(n ast.Node, prefix string, level int, item bool) {
@@ -246,13 +332,16 @@ func (p *pass) container(n ast.Node, prefix string, level int, item bool) {
 type clean struct {
 	text  string
 	lines []text.Segment
-	ends  int // in the source
+	// starts is where each of lines begins in text.
+	starts []int
+	ends   int // in the source
 }
 
 func (p *pass) clean(n ast.Node) clean {
 	var c clean
 	var b strings.Builder
 	add := func(s text.Segment) {
+		c.starts = append(c.starts, b.Len())
 		b.Write(s.Value(p.src))
 		c.lines = append(c.lines, s)
 		c.ends = s.Stop
@@ -272,21 +361,23 @@ func (p *pass) clean(n ast.Node) clean {
 
 // at is the place in c.text of a place in the source.
 func (c clean) at(source int) int {
-	sum := 0
-	for _, s := range c.lines {
-		if source <= s.Stop && source >= s.Start {
-			return sum + s.Padding + source - s.Start
-		}
-		sum += s.Padding + s.Stop - s.Start
+	i, _ := slices.BinarySearchFunc(c.lines, source, func(s text.Segment, at int) int { return s.Stop - at })
+	if i == len(c.lines) {
+		return len(c.text)
 	}
-	return sum
+	return c.starts[i] + c.lines[i].Padding + max(0, source-c.lines[i].Start)
 }
 
 // pieces are the parts of a block's text.
 func (p *pass) pieces(n ast.Node, c clean) []piece {
 	var out []piece
 	at := 0
-	line := func(offset int) int { return p.lineAt(c.lines[0].Start) + strings.Count(c.text[:offset], "\n") }
+	counted, number := 0, 0
+	line := func(offset int) int { // asked in the order of the text
+		number += strings.Count(c.text[counted:offset], "\n")
+		counted = offset
+		return number
+	}
 	kind := markPiece
 	put := func(from, to int) {
 		if to > from {
@@ -296,6 +387,7 @@ func (p *pass) pieces(n ast.Node, c clean) []piece {
 	if len(c.lines) == 0 {
 		return nil
 	}
+	number = p.lineAt(c.lines[0].Start)
 	if n.Kind() == ast.KindHTMLBlock {
 		kind = textPiece
 		for _, m := range looseTagRe.FindAllStringIndex(c.text, -1) {
@@ -346,11 +438,11 @@ func (p *pass) holdsBlock(n ast.Node) bool {
 
 // writer is one for this text, with the markdown that stands before the place at.
 func (p *pass) writer(at int) *writer {
-	before := strings.TrimSpace(string(p.src[:at]))
-	if i := strings.LastIndex(before, "\n\n"); i >= 0 {
+	before := bytes.TrimSpace(p.src[:at])
+	if i := bytes.LastIndex(before, []byte("\n\n")); i >= 0 {
 		before = before[i+2:]
 	}
-	w := &writer{opts: p.opts, before: before}
+	w := &writer{opts: p.opts, before: string(before)}
 	return w
 }
 
@@ -390,32 +482,39 @@ func (p *pass) paragraph(n ast.Node, prefix string, item bool) {
 // region rewrites the block at n with the blocks after it that its elements hold, and
 // answers the block that follows.
 func (p *pass) region(n ast.Node, prefix string, level int, item bool) ast.Node {
-	first := p.clean(n)
-	if len(first.lines) == 0 {
+	first := p.blockAt(n)
+	if len(first.clean.lines) == 0 {
 		return n.NextSibling()
 	}
-	pieces := p.pieces(n, first)
-	from, to, last := first.lines[0].Start, first.ends, n
-	open := openHolders(pieces)
+	pieces := first.pieces
+	from, to, last := first.clean.lines[0].Start, first.clean.ends, n
+	open := holding{}
+	open.add(pieces)
 	more, end := slices.Clone(pieces), to
-	for k := n.NextSibling(); open > 0 && k != nil; k = k.NextSibling() {
-		html := k.Kind() == ast.KindHTMLBlock
-		if !html && !((k.Kind() == ast.KindParagraph || k.Kind() == ast.KindTextBlock) && p.holdsBlock(k)) {
-			continue
-		}
-		c := p.clean(k)
-		if len(c.lines) == 0 {
+	ahead := math.MaxInt
+	if p.astray >= astrayFull {
+		ahead = astrayAhead
+	}
+	k := n.NextSibling()
+	for ; open.any() && k != nil && ahead > 0; k = k.NextSibling() {
+		ahead--
+		b := p.blockAt(k)
+		c := b.clean
+		if !b.html || len(c.lines) == 0 {
 			continue
 		}
 		if rest := unprefixed(string(p.src[end:c.lines[0].Start]), prefix); strings.TrimSpace(rest) != "" {
 			lead := len(rest) - len(strings.TrimLeft(rest, "\n"))
 			more = append(more, piece{kind: restPiece, text: strings.Trim(rest, "\n"), line: p.lineAt(end) + lead})
 		}
-		more = append(more, p.pieces(k, c)...)
+		more = append(more, b.pieces...)
 		end = c.ends
-		if open = openHolders(more); open <= 0 {
+		if open.add(b.pieces); !open.any() {
 			pieces, to, last = more, end, k
 		}
+	}
+	if open.any() {
+		p.astray++
 	}
 	w := p.writer(from)
 	w.rest = func(text string, line int) string { return p.rewriter.body(text, line, level) }
@@ -431,7 +530,8 @@ func (p *pass) region(n ast.Node, prefix string, level int, item bool) ast.Node 
 
 // endsSection reports whether nothing at n would come to stand under a heading before it.
 func endsSection(n ast.Node, src []byte) bool {
-	for ; n != nil; n = n.NextSibling() {
+	for ahead := astrayAhead; n != nil && ahead > 0; n = n.NextSibling() {
+		ahead--
 		if n.Kind() == ast.KindHeading {
 			return true
 		}
@@ -449,24 +549,30 @@ func endsSection(n ast.Node, src []byte) bool {
 	return true
 }
 
-// openHolders counts the elements in pieces that hold the blocks after them.
-func openHolders(pieces []piece) int {
-	open := map[string]int{}
+// holding counts, by name, the open elements that hold the blocks after them.
+type holding map[string]int
+
+// add counts the tags in pieces, in their order.
+func (h holding) add(pieces []piece) {
 	for _, q := range pieces {
 		if q.kind != tagPiece || !holders[q.tag.name] || q.tag.isText() {
 			continue
 		}
 		if q.tag.closing {
-			open[q.tag.name] = max(0, open[q.tag.name]-1)
+			h[q.tag.name] = max(0, h[q.tag.name]-1)
 		} else {
-			open[q.tag.name]++
+			h[q.tag.name]++
 		}
 	}
-	sum := 0
-	for _, n := range open {
-		sum += n
+}
+
+func (h holding) any() bool {
+	for _, n := range h {
+		if n > 0 {
+			return true
+		}
 	}
-	return sum
+	return false
 }
 
 // unprefixed takes prefix from the start of every line, or as much of it as is there.
@@ -519,8 +625,8 @@ func (p *pass) replace(from, to int, out, prefix string, n ast.Node) {
 func blank(line string) bool { return strings.Trim(line, " \t>") == "" }
 
 func lineAt(src []byte, at int) string {
-	line, _, _ := strings.Cut(string(src[at:]), "\n")
-	return line
+	line, _, _ := bytes.Cut(src[at:], []byte("\n"))
+	return string(line)
 }
 
 func lineBefore(src []byte, at int) string {

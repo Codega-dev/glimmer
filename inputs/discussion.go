@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/data"
@@ -231,6 +232,9 @@ type Discussion struct {
 	submit    *Button
 	modeGroup *ButtonGroup
 	mentions  *Menu
+	// mentionRound tells the answers still wanted from those asked for before
+	// the popup was dropped (see dropMentions).
+	mentionRound int
 
 	submitted         core.Publisher[DiscussionSubmission]
 	replyRequested    core.Publisher[string]
@@ -315,6 +319,13 @@ func (d *Discussion) wire() {
 		d.refreshSubmit()
 		d.checkMention()
 	})
+	d.text.SubscribeBlurred(func() {
+		// A press on a row of the popup takes the focus too, and keeps it open.
+		if d.mentions == nil || !d.mentions.IsOpen() {
+			d.dropMentions()
+		}
+	})
+	d.AddUnmountCancel(d.dropMentions)
 	d.to.SubscribeChanged(func([]string) { d.refreshSubmit() })
 	d.attach.SubscribeClicked(func() { d.attachRequested.Publish(struct{}{}) })
 	d.submit.SubscribeClicked(func() { d.submitComposer() })
@@ -486,12 +497,17 @@ func (d *Discussion) SetRecipientSuggestions(s []string) { d.suggestions = appen
 func (d *Discussion) RecipientSuggestions() []string { return append([]string(nil), d.suggestions...) }
 
 // SetMentionSupplier installs the "@" completion source: fn(query, deliver)
-// calls deliver on the UI goroutine with the candidates. nil disables it.
+// calls deliver on the UI goroutine with the candidates, at once or later; an
+// answer that comes when query is no longer what is typed after the "@" is
+// dropped. Until the answer comes the popup shows the rows of the one before.
+// An answer also opens nothing once the popup was closed with Escape, the
+// writer left the composer, or another supplier took over.
+// nil disables it.
 // A pick inserts plain "@Name" in the composer and Submitted.Mentions
 // carries the resolved id.
 func (d *Discussion) SetMentionSupplier(fn func(query string, deliver func([]MentionCandidate))) {
 	d.supplier = fn
-	d.hideMentions()
+	d.dropMentions()
 }
 
 // SetTarget highlights a comment and scrolls it into view on the next
@@ -735,8 +751,10 @@ func mentionTrigger(text string) (prefix, query string, ok bool) {
 	if i < 0 {
 		return "", "", false
 	}
-	if i > 0 && !unicode.IsSpace(rune(text[i-1])) {
-		return "", "", false
+	if i > 0 {
+		if r, _ := utf8.DecodeLastRuneInString(text[:i]); !unicode.IsSpace(r) {
+			return "", "", false
+		}
 	}
 	word := text[i+1:]
 	for _, r := range word {
@@ -756,7 +774,11 @@ func (d *Discussion) checkMention() {
 		d.hideMentions()
 		return
 	}
+	round := d.mentionRound
 	d.supplier(query, func(c []MentionCandidate) {
+		if _, now, ok := mentionTrigger(d.text.Text()); !ok || now != query || round != d.mentionRound {
+			return // an answer to letters that are no longer the ones typed, or not wanted any more
+		}
 		d.candidates = c
 		d.showMentions(query)
 	})
@@ -795,7 +817,14 @@ func (d *Discussion) pickMention(c MentionCandidate) {
 		return
 	}
 	d.picked = append(d.picked, Mention{ID: c.ID, Name: c.Name})
-	d.text.SetText(prefix + "@" + c.Name + " ")
+	replaceTriggerWord(d.text, d.mentions, prefix, "@"+c.Name+" ")
+}
+
+// dropMentions closes the popup and drops the answers still to come; the next
+// letter asks again.
+func (d *Discussion) dropMentions() {
+	d.mentionRound++
+	d.hideMentions()
 }
 
 func (d *Discussion) hideMentions() {
@@ -816,7 +845,7 @@ func (d *Discussion) handleMentionKey(ev *core.KeyEvent) bool {
 	case core.KeyEnter, core.KeyTab:
 		d.mentions.PickHighlighted()
 	case core.KeyEscape:
-		d.hideMentions()
+		d.dropMentions()
 	default:
 		return false
 	}

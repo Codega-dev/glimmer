@@ -52,6 +52,10 @@ fall back to an `os.ReadDir`-backed local path. Key surface:
   per-entry icons.
 - `SubscribeOpenFile(func(FileEntry))` — fires when a file row is activated.
 - `SubscribeError(func(error))` — surfaces async FS operation failures.
+- `DeleteQuestion func(sel []FileEntry) string` — the line the delete confirmation
+  asks with. Unset, or for an empty answer, it says that a delete cannot be undone;
+  a host whose store can take one back says so here. `DeleteExtras` and
+  `DeleteWarnings` add lines beneath the names.
 - `SelectedEntries()` — current selection.
 - `Close()` — releases the watcher; call when removing the explorer.
 

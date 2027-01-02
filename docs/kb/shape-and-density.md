@@ -84,6 +84,9 @@ The canonical implementation is `Button.drawFocusRing`
 - Radius resolved from the *ring's* bounds with the widget's shape role
   (`theme.ShapeRadius(b.Shape(), ring.W, ring.H)`), so the ring echoes the
   corners it surrounds.
+- Drawn only when the focus is to be shown (`dispatch.FocusVisible()`, false
+  after a mouse or finger press; see
+  [Focus and tab order](events-and-dispatch.md#focus-and-tab-order)).
 - Drawn only when focused **and** enabled — a disabled control never shows
   focus, and it never answers hover or pressed either.
 - Painted outside the fill on top of the chrome, so layout and clipping

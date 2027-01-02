@@ -218,16 +218,21 @@ func (p *DateRangePicker) Open() {
 }
 
 // openToolbar opens the popover on the committed value. A disabled or
-// read-only picker does not open.
+// read-only picker does not open, nor does one that this press on the trigger
+// has just closed.
 func (p *DateRangePicker) openToolbar() {
 	if p.pop != nil || !p.Enabled() || p.ReadOnly() || core.EffectiveAccess(p) == core.AccessRead {
 		return
 	}
 	t := p.tb
+	id := p.ID()
+	tk := theme.Active().Tokens
+	anchor := toolbarAnchor{t.trigger, tk.Space(1)}
+	if inputs.PopoverClosedByPress(id+"-popup", anchor) {
+		return
+	}
 	p.draft = p.value
 	t.shortcuts = p.toolbarShortcuts()
-	tk := theme.Active().Tokens
-	id := p.ID()
 
 	t.static = newDateRangePicker(id+"-static", Static, 2)
 	if t.cons != nil {
@@ -300,9 +305,12 @@ func (p *DateRangePicker) openToolbar() {
 
 	p.syncDraft(true)
 
-	pop := inputs.NewPopover(id+"-popup", toolbarAnchor{t.trigger, tk.Space(1)}, body)
+	pop := inputs.NewPopover(id+"-popup", anchor, body)
 	pop.Fixed = true
-	pop.SetOnDismiss(func() { p.pop = nil })
+	pop.SetOnDismiss(func() {
+		p.pop = nil
+		core.FireUnmount(body) // the next open builds another
+	})
 	p.pop = pop
 	pop.Show()
 	pop.Layout(render.Rect{})

@@ -59,6 +59,46 @@ func TestMenu_InitialsDetailRowIsTwoLineWithAvatar(t *testing.T) {
 	}
 }
 
+// A one-line Initials row keeps the single-line row height and centres its
+// label on the Avatar.
+func TestMenu_InitialsNoDetailRowCentredAndFloored(t *testing.T) {
+	m := openTwoLineMenu(t, []menus.MenuItem{
+		{Label: "Rick Smith", Initials: "RS", OnClick: func() {}},
+		{Label: "Settings", OnClick: func() {}},
+		{Label: "Sign out", OnClick: func() {}},
+	})
+	l := m.content.list
+	if len(l.VisibleNodes()) != 3 {
+		t.Fatalf("rows = %d, want 3", len(l.VisibleNodes()))
+	}
+	h0, h1, h2 := l.rowHOf(0), l.rowHOf(1), l.rowHOf(2)
+	if h0 != h1 || h1 != h2 {
+		t.Fatalf("row heights = %d, %d, %d, want all equal", h0, h1, h2)
+	}
+	if h0 < l.RowHeightPx() {
+		t.Fatalf("row height %d below single-line row height %d", h0, l.RowHeightPx())
+	}
+	// Lay out the list so the row-0 cell's subtree gets bounds.
+	l.Layout(render.Rect{X: 0, Y: 0, W: 300, H: h0 * 3})
+	cell := l.cellFor(l.VisibleNodes()[0], 0)
+	lbl := findLabelText(cell, "Rick Smith")
+	if lbl == nil {
+		t.Fatal("row-0 cell has no \"Rick Smith\" label")
+	}
+	av := findAvatar(cell)
+	if av == nil {
+		t.Fatal("row-0 cell has no Avatar")
+	}
+	lc, ac := lbl.Bounds(), av.Bounds()
+	diff := (lc.Y + lc.H/2) - (ac.Y + ac.H/2)
+	if diff < 0 {
+		diff = -diff
+	}
+	if diff > 1 {
+		t.Fatalf("label centre %d vs avatar centre %d: off by %dpx, want within 1px", lc.Y+lc.H/2, ac.Y+ac.H/2, diff)
+	}
+}
+
 // IconName keeps precedence over Initials.
 func TestMenu_IconBeatsInitials(t *testing.T) {
 	m := openTwoLineMenu(t, []menus.MenuItem{{Label: "X", IconName: "settings", Initials: "XY", OnClick: func() {}}})

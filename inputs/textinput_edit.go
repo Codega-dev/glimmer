@@ -507,13 +507,19 @@ func (t *TextInput) moveCaretAbs(to int, extend bool) {
 // fresh entry on caret jumps, focus changes, paste, cut, and selection
 // changes.
 func (t *TextInput) replaceSelection(s string) {
+	a, b := t.SelectionRange()
+	t.replaceRange(a, b, s)
+}
+
+// replaceRange is replaceSelection for the runes [a, b) in place of the
+// selection. Undo restores the caret and the selection there were.
+func (t *TextInput) replaceRange(a, b int, s string) {
 	prevText := t.text
 	prevCaret := t.caretPos
 	prevAnchor := t.selAnchor
 	prevScroll := t.scrollLine
 
 	runes := []rune(prevText)
-	a, b := t.SelectionRange()
 	if a < 0 {
 		a = 0
 	}

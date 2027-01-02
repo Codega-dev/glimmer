@@ -17,6 +17,21 @@ and a click outside close it and insert nothing.
 
 The button is disabled in a code block and in a read-only editor.
 
+## Without the button
+
+A toolbar shows what its editor's flavor answers in `Commands()`. A host with its own
+idea of the buttons embeds the flavor and answers others, for this button as for any:
+
+```go
+type noteFlavor struct{ editors.MarkdownFlavor }
+
+func (f noteFlavor) Commands() []editors.Command {
+	return slices.DeleteFunc(f.MarkdownFlavor.Commands(), func(c editors.Command) bool {
+		return c.Label == "Emoji and icons"
+	})
+}
+```
+
 ## In code
 
 `OpenSymbolPicker(anchor)` opens the picker under a widget, or beneath the caret

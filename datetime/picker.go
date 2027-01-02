@@ -1,6 +1,8 @@
 package datetime
 
 import (
+	"slices"
+
 	"github.com/ricochet2200/glimmer/canvas"
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/dialogs"
@@ -30,7 +32,7 @@ const (
 // family fills the ones it needs; nil hooks are skipped.
 type pickerHooks[V any] struct {
 	norm      func(V) V         // storage form of a written value (DateOnly, TimeOnly…); nil = as-is
-	isZero    func(V) bool      // an unset value is not pushed into the body when a dialog opens
+	isZero    func(V) bool      // an unset value; a cleared input field does not change the picker
 	toBody    func(V)           // push the value into the calendar / clock / body
 	toFace    func(V)           // push the value into the input field(s)
 	setTitle  func(V)           // Static toolbar heading for the value
@@ -98,7 +100,7 @@ func (s *pickerShell[V]) configure(mode Mode, body, face core.Widget, h pickerHo
 		s.changed.Publish(s.value)
 		s.dlg.Close()
 	}
-	s.dlg.AddChild(s.shell)
+	s.dlg.SetContent(s.shell)
 }
 
 // configureAuto makes the shell a Mobile / Desktop pair that mk builds, picked
@@ -118,6 +120,22 @@ func (s *pickerShell[V]) configureAuto(mk func(id string, mode Mode) pickerPart[
 			s.changed.Publish(v)
 		})
 	}
+}
+
+// AllChildren is Children plus the body a Desktop or Mobile picker shows only
+// in its popup or dialog, so that unmount and [core.FindByID] reach it while it
+// is closed.
+func (s *pickerShell[V]) AllChildren() []core.Widget {
+	all := slices.Clone(s.Children())
+	switch {
+	case s.pop != nil:
+		all = append(all, s.pop)
+	case s.dlg != nil:
+		all = append(all, s.dlg)
+	case s.face != nil && s.body != nil:
+		all = append(all, s.body)
+	}
+	return all
 }
 
 func (s *pickerShell[V]) normalize(v V) V {
@@ -215,11 +233,9 @@ func (s *pickerShell[V]) onFace(v V) {
 // openOnClick is the face's mouse-down handler.
 func (s *pickerShell[V]) openOnClick(ev *core.MouseEvent) {
 	if s.Mode == Mobile {
-		if s.hooks.isZero == nil || !s.hooks.isZero(s.value) {
-			s.toBody(s.value)
-		}
-		// 0/0 lets Dialog defer screen-size capture to the first Draw frame.
-		s.dlg.Show(0, 0)
+		s.draft = s.value // OK without a pick keeps the value; a cancelled pick is gone
+		s.toBody(s.value)
+		s.dlg.OpenIn(s)
 	} else {
 		s.openPopup()
 	}

@@ -398,3 +398,8 @@ func (c *MultiSectionDigitalClock) Children() []core.Widget {
 	}
 	return out
 }
+
+// AllChildren is every column, the hidden ones too, so that unmount reaches them.
+func (c *MultiSectionDigitalClock) AllChildren() []core.Widget {
+	return []core.Widget{c.hScroller, c.mScroller, c.sScroller, c.meridian}
+}

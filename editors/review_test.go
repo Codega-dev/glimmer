@@ -710,7 +710,7 @@ func randomReview(r *rand.Rand) Review {
 
 func TestMergeReview_Laws(t *testing.T) {
 	r := rand.New(rand.NewSource(1))
-	for i := 0; i < 20000; i++ {
+	for i := 0; i < shortCount(20000, mergeReviewLawsShort); i++ {
 		a, b, c := randomReview(r), randomReview(r), randomReview(r)
 		was := reviewJSON(a) + reviewJSON(b)
 		ab := MergeReview(a, b)

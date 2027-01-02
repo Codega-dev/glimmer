@@ -42,7 +42,8 @@ import (
 // by the Chat inside it.
 // **invariant:** a tab in the background carries a dot while its session
 // answers, and one in the attention colour from the end of the answer until
-// the tab is in front; the tab in front never does.
+// the tab is in front; the tab in front never does. There is no switch for it: the
+// answer of a chat that is not in front is said nowhere else.
 // **invariant:** keys are unique among open tabs because OpenSession reuses a
 // tab whose key matches instead of opening a second one.
 type ChatTabs struct {
@@ -50,7 +51,7 @@ type ChatTabs struct {
 
 	// TitleLimit is the most characters of a title that its tab shows, the last of them
 	// "…" when there are more: titles are often whole questions, and a strip beside a page
-	// is narrow. Zero shows titles whole. It holds for titles set after it.
+	// is narrow. Zero, the default, cuts no title. It holds for titles set after it.
 	TitleLimit int
 
 	tabs     *TabView

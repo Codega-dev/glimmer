@@ -445,3 +445,29 @@ func TestSymbolPickerHostPicture(t *testing.T) {
 		t.Errorf("the host was asked %v, want once for the logo", asked)
 	}
 }
+
+// Each open builds a picker: the one that closed keeps nothing of the editor.
+func TestSymbolPickerIsUnmountedOnClose(t *testing.T) {
+	d, root, tb, e := symbolEditor(t, "one", 1)
+	before := theme.LiveThemeChangeHooks()
+	openSymbols(t, d, root, tb, 1200, 800)
+	if theme.LiveThemeChangeHooks() == before {
+		t.Fatal("the picker holds no theme hook: the test proves nothing")
+	}
+	e.CloseSymbolPicker()
+	if got := theme.LiveThemeChangeHooks() - before; got != 0 {
+		t.Errorf("%d theme hooks left after closing the picker", got)
+	}
+}
+
+// A second click on the button closes the picker.
+func TestSymbolPickerButtonClosesIt(t *testing.T) {
+	d, root, tb, e := symbolEditor(t, "one", 1)
+	b := btnForLabel(tb, "Emoji and icons").Bounds()
+	for i, open := range []bool{true, false, true, false} {
+		d.SimulateClick(root, core.MouseButtonLeft, render.ScreenPoint{X: b.X + b.W/2, Y: b.Y + b.H/2}, 0, time.Now())
+		if (e.symbolPopover != nil) != open {
+			t.Fatalf("after click %d: open=%v, want %v", i+1, e.symbolPopover != nil, open)
+		}
+	}
+}

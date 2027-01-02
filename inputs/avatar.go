@@ -379,7 +379,7 @@ func (a *Avatar) Draw(s canvas.Surface) {
 				iy := oy + (sz-img.Bounds().Dy())/2
 				layer.DrawImageRectTinted(img,
 					image.Rect(ix, iy, ix+img.Bounds().Dx(), iy+img.Bounds().Dy()),
-					color.RGBA{fg.R, fg.G, fg.B, 255})
+					fg)
 			}
 		} else if a.Label != "" {
 			// Centre the label horizontally; offset vertically by baseline.
@@ -409,7 +409,7 @@ func (a *Avatar) Draw(s canvas.Surface) {
 				iy := oy + (sz-img.Bounds().Dy())/2
 				layer.DrawImageRectTinted(img,
 					image.Rect(ix, iy, ix+img.Bounds().Dx(), iy+img.Bounds().Dy()),
-					color.RGBA{fg.R, fg.G, fg.B, 255})
+					fg)
 			}
 		}
 	})

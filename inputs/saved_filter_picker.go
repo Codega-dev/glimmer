@@ -460,6 +460,7 @@ func (p *savedFilterPicker) openSave(mode saveMode, f SavedFilter) {
 	pop.SetOnDismiss(func() {
 		p.savePop = nil
 		p.savePanel = nil
+		core.FireUnmount(pop)
 	})
 	p.savePop = pop
 	panel.onCancel = func() { p.closeSave() }
@@ -558,7 +559,10 @@ func (p *savedFilterPicker) openDelete(id, name string) {
 	pop := NewPopover(p.ID()+"-deletepop", p.btn, body)
 	pop.Fixed = true
 	pop.MinWidth = savedFilterPanelMinWidth()
-	pop.SetOnDismiss(p.forgetDelete)
+	pop.SetOnDismiss(func() {
+		p.forgetDelete()
+		core.FireUnmount(pop)
+	})
 	p.deletePop = pop
 	p.deleteBtns = grp
 	p.deleteBusy = busy

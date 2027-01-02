@@ -244,7 +244,7 @@ func (e *Editor) OpenImageDialog(nodeID string) bool {
 	if !ok || eb.Kind() != "image" {
 		return false
 	}
-	w, h := e.rootSize()
+	w, h := dialogs.ScreenOf(e)
 	if w == 0 || h == 0 {
 		return false
 	}
@@ -631,8 +631,7 @@ func (d *ImageDialog) openReplacePicker(missingURL string) {
 		}
 	}
 	dlg.OnCancel = func() { dlg.Dispose() }
-	w, h := e.rootSize()
-	dlg.Show(w, h)
+	dlg.Show(dialogs.ScreenOf(e))
 	// The picker lives past this call: publish it so whoever drives the
 	// repair (a host, a test) can reach the picker the notice opened.
 	replaceImagePicker.Publish(dlg)

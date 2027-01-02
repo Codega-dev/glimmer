@@ -114,6 +114,9 @@ type Editor struct {
 	// — only the outermost endUndoGroup commits.
 	undoGroupDepth   int
 	pendingUndoGroup []Op
+	// changedInGroup is set by a change inside the transaction, which shows and
+	// is published when endUndoGroup ends it.
+	changedInGroup bool
 
 	// mdShortcutArm is set by a markdown Space shortcut that just converted
 	// the caret's block (heading, list item, quote, task item). While it

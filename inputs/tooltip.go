@@ -85,7 +85,8 @@ type ToolTip struct {
 	// to mouse onto.
 	LeaveDelay int
 	// DisableFocusListener mirrors MUI's prop of the same name. When true,
-	// keyboard focus on the anchor does NOT show the tooltip. Defaults
+	// keyboard focus on the anchor does NOT show the tooltip. A focus that
+	// came of a pointer press never does (see dispatch.FocusVisible). Defaults
 	// false so accessibility comes for free.
 	DisableFocusListener bool
 	Placement            Placement
@@ -179,7 +180,7 @@ func (t *ToolTip) AttachTo(anchor core.Widget) {
 			return
 		}
 		if ev.Gained {
-			if core.HoverAvailable() {
+			if core.HoverAvailable() && dispatch.FocusVisible() {
 				t.setVisible(true)
 				t.leaveFrame = 0
 			}
@@ -299,7 +300,7 @@ func (t *ToolTip) updateRich() {
 }
 
 // cursorOverRich reports whether the cursor is over the rich card or its
-// anchor (or the anchor holds focus) — the conditions that keep the card open.
+// anchor (or the anchor holds a focus that is shown) — the conditions that keep the card open.
 func (t *ToolTip) cursorOverRich() bool {
 	cx, cy := core.CursorPosition()
 	pt := render.Point{X: cx, Y: cy}
@@ -310,7 +311,7 @@ func (t *ToolTip) cursorOverRich() bool {
 		if dispatch.WidgetToScreenRect(t.parent, t.parent.Bounds()).Rect().ContainsPoint(pt) {
 			return true
 		}
-		if dispatch.Focused() == t.parent {
+		if dispatch.FocusVisible() && dispatch.Focused() == t.parent {
 			return true
 		}
 	}

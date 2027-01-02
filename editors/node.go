@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"image/color"
+	"strings"
 	"sync/atomic"
 
 	"github.com/ricochet2200/glimmer/canvas"
@@ -428,13 +429,13 @@ func (n *ParagraphNode) Type() string { return "paragraph" }
 // one OBJECT REPLACEMENT CHARACTER each (so they occupy one rune slot in
 // the stream — see EmbedNode.Text).
 func (n *ParagraphNode) paragraphText() string {
-	out := ""
+	var out strings.Builder
 	for _, ch := range n.kids {
 		if ch.IsLeaf() {
-			out += ch.Text()
+			out.WriteString(ch.Text())
 		}
 	}
-	return out
+	return out.String()
 }
 
 // isCodeRun reports whether leaf carries the inline-code mark. Code runs

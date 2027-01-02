@@ -81,10 +81,10 @@ func (b *dateTimeBody) timeParts() (int, int, int) {
 
 func (b *dateTimeBody) SetValue(t time.Time) {
 	b.value = t
+	b.cal.SetSelected(t)
+	b.clock.SetValue(t)
 	if !t.IsZero() {
-		b.cal.SetSelected(DateOnly(t))
 		b.cal.SetDisplay(t)
-		b.clock.SetValue(TimeOnly(t))
 	}
 }
 func (b *dateTimeBody) Value() time.Time { return b.value }
@@ -146,6 +146,7 @@ func NewDateTimePickerMobileKind(id string, kind ClockKind) *DateTimePicker {
 // returns it. Call it straight after construction; the rebuild discards any
 // wiring done in the previous mode.
 func (p *DateTimePicker) WithMode(mode Mode) *DateTimePicker {
+	core.FireUnmount(p) // the parts of the mode it leaves
 	p.init(p.ID(), mode, defaultClockKind(mode))
 	return p
 }

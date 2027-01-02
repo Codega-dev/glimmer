@@ -65,10 +65,10 @@ func TestDrawingSizesPicturesByTheirFile(t *testing.T) {
 	size := func(src string, o DrawingOptions) image.Point {
 		return inked(drawingOf(src, 900, o), 900).Size()
 	}
-	if got := size("![b](b.png)", DrawingOptions{FilePx: 2}); got != image.Pt(400, 200) {
-		t.Errorf("two pixels for one of the file: %v", got)
+	if got := size("![b](b.png)", DrawingOptions{PictureScale: 2}); got != image.Pt(400, 200) {
+		t.Errorf("twice the size of the file: %v", got)
 	}
-	if got := size("![b](b.png)", DrawingOptions{FilePx: 2, MaxPictureH: 100}); got != image.Pt(200, 100) {
+	if got := size("![b](b.png)", DrawingOptions{PictureScale: 2, MaxPictureHeight: 100}); got != image.Pt(200, 100) {
 		t.Errorf("no taller than 100: %v", got)
 	}
 }
@@ -105,7 +105,7 @@ func TestDrawingLeavesTheDocument(t *testing.T) {
 	fl := MarkdownFlavor{}
 	doc := fl.Parse(src)
 	before := fl.Serialize(doc)
-	d := NewDrawing(doc, fl, 500, DrawingOptions{Captions: true, FullWidth: true, Quote: &QuoteLook{Chrome: NewBlockquoteNode().Chrome, Italic: true}})
+	d := NewDrawing(doc, fl, 500, DrawingOptions{Captions: true, FullWidth: true, Quote: &QuoteStyle{Chrome: NewBlockquoteNode().Chrome, Italic: true}})
 	if got := fl.Serialize(doc); got != before {
 		t.Errorf("the document became %q", got)
 	}
@@ -115,4 +115,57 @@ func TestDrawingLeavesTheDocument(t *testing.T) {
 	if empty := drawingOf(strings.Repeat("\n", 3), 500, DrawingOptions{}); empty.Size().H > drawingOf("x", 500, DrawingOptions{}).Size().H {
 		t.Errorf("nothing takes %v", empty.Size())
 	}
+}
+
+// At a UI scale a picture grows with the text beside it.
+func TestDrawingPicturesFollowTheUIScale(t *testing.T) {
+	theme.With(themes.Light(), 2, func() {
+		if got := inked(drawingOf("![b](b.png)", 900, DrawingOptions{}), 900).Size(); got != image.Pt(400, 200) {
+			t.Errorf("at scale 2 a picture of 200 × 100 is %v", got)
+		}
+		if got := inked(drawingOf("![b](b.png)", 900, DrawingOptions{PictureScale: 0.5}), 900).Size(); got != image.Pt(200, 100) {
+			t.Errorf("at scale 2 half of it is %v", got)
+		}
+	})
+}
+
+// A quote's style may say one thing and leave the rest.
+func TestDrawingQuoteStyleKeepsTheFrame(t *testing.T) {
+	was := theme.Active()
+	defer theme.SetTheme(was)
+	theme.SetTheme(themes.Light())
+	const width = 400
+	pixels := func(q *QuoteStyle) string {
+		s := canvas.NewCPUSurface(width, 100)
+		drawingOf("> the old pier", width, DrawingOptions{Quote: q}).Paint(s, render.Point{})
+		return string(s.Image().Pix)
+	}
+	plain := pixels(nil)
+	if pixels(&QuoteStyle{}) != plain {
+		t.Error("a style that says nothing changes the quote")
+	}
+	if pixels(&QuoteStyle{Italic: true}) == plain {
+		t.Error("the quote is not italic")
+	}
+}
+
+// A drawing is painted in the theme it was laid out in: the window's may be another.
+func TestDrawingKeepsItsTheme(t *testing.T) {
+	const width = 400
+	pixels := func(d *Drawing) string {
+		s := canvas.NewCPUSurface(width, 200)
+		d.Paint(s, render.Point{})
+		return string(s.Image().Pix)
+	}
+	var d *Drawing
+	var want string
+	theme.With(themes.Light(), 2, func() {
+		d = drawingOf("# The pier\n\nBoats at `noon`", width, DrawingOptions{})
+		want = pixels(d)
+	})
+	theme.With(themes.Dark(), 1, func() {
+		if pixels(d) != want {
+			t.Error("the window's theme changed the drawing")
+		}
+	})
 }

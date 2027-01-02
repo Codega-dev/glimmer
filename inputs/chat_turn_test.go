@@ -99,7 +99,7 @@ func TestChat_RetryLastBusyIsNoop(t *testing.T) {
 
 	// After the turn ends the same submission replays as a new turn.
 	c.RetryLast()
-	pumpUntil(t, c, func() bool { return svc.calls.Load() == 2 })
+	pumpUntil(t, c, func() bool { return svc.calls.Load() == 2 && !c.Busy() })
 	if len(svc.reqs) != 2 || svc.reqs[1].Text != "first" {
 		t.Errorf("retry reqs = %+v, want two %q turns", svc.reqs, "first")
 	}

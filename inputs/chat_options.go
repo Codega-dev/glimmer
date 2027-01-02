@@ -178,7 +178,8 @@ func (c *Chat) SetPlusMenu(items []menus.MenuItem) {
 // "Commands…" staging "/"); it never submits.
 func (c *Chat) SetComposerText(s string) {
 	c.input.SetText(s)
-	c.input.SetCaretPosition(len([]rune(s)))
+	n := len([]rune(s))
+	c.input.SetSelection(n, n)
 	c.syncComposerHeight()
 	c.Repaint()
 }

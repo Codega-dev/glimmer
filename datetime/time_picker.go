@@ -92,6 +92,7 @@ func NewTimePickerMobileKind(id string, kind ClockKind) *TimePicker {
 // returns it. Call it straight after construction; the rebuild discards any
 // wiring done in the previous mode.
 func (p *TimePicker) WithMode(mode Mode) *TimePicker {
+	core.FireUnmount(p) // the parts of the mode it leaves
 	p.init(p.ID(), mode, defaultClockKind(mode))
 	return p
 }

@@ -87,6 +87,22 @@ func (r *Responsive) Children() []core.Widget {
 	return []core.Widget{r.active}
 }
 
+// AllChildren returns every registered subtree, so that [core.FindByID] and
+// unmount reach the inactive ones. The active one comes first: when two
+// subtrees use the same id, a lookup finds the one that shows.
+func (r *Responsive) AllChildren() []core.Widget {
+	all := r.Children()
+	for _, c := range r.cases {
+		if c.child != r.active {
+			all = append(all, c.child)
+		}
+	}
+	if r.fallback != nil && r.fallback != r.active {
+		all = append(all, r.fallback)
+	}
+	return all
+}
+
 // Active returns the currently selected child. May be nil before the first
 // Measure pass.
 func (r *Responsive) Active() core.Widget { return r.active }

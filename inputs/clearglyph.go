@@ -3,7 +3,6 @@ package inputs
 import (
 	"image"
 	"image/color"
-	"math"
 
 	"github.com/ricochet2200/glimmer/canvas"
 	"github.com/ricochet2200/glimmer/icons/material"
@@ -12,7 +11,8 @@ import (
 )
 
 // drawClearGlyph paints the Material "close" glyph centred in rect, tinted with
-// fg, plus a circular state-layer halo when hovered (and dimmed when disabled).
+// fg (a disabled host's own faded text colour), plus a circular state-layer halo
+// when hovered and not disabled.
 //
 // This is the one inline "✕" affordance shared by Chip's trailing delete and
 // ComboBox's clear button, so the glyph + hover halo read identically wherever
@@ -32,9 +32,5 @@ func drawClearGlyph(s canvas.Surface, rect render.Rect, fg color.RGBA, hovered, 
 	}
 	gx := rect.X + (rect.W-glyph.Bounds().Dx())/2
 	gy := rect.Y + (rect.H-glyph.Bounds().Dy())/2
-	tint := render.Opaque(fg)
-	if disabled {
-		tint.A = uint8(math.Round(255 * render.DisabledContentOpacity))
-	}
-	s.DrawImageRectTinted(glyph, image.Rect(gx, gy, gx+glyph.Bounds().Dx(), gy+glyph.Bounds().Dy()), tint)
+	s.DrawImageRectTinted(glyph, image.Rect(gx, gy, gx+glyph.Bounds().Dx(), gy+glyph.Bounds().Dy()), fg)
 }

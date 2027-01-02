@@ -2,7 +2,6 @@ package inputs
 
 import (
 	"image"
-	"image/color"
 	"strconv"
 
 	"github.com/ricochet2200/glimmer/canvas"
@@ -128,7 +127,7 @@ func (a *comboTrailing) Draw(s canvas.Surface) {
 	}
 	s.DrawImageRectTinted(img,
 		image.Rect(r.X, r.Y, r.X+img.Bounds().Dx(), r.Y+img.Bounds().Dy()),
-		color.RGBA{tok.OnSurface.R, tok.OnSurface.G, tok.OnSurface.B, 255})
+		tok.OnSurface)
 }
 
 // comboChipAdornment hosts the leading chips strip as real Chip widgets —

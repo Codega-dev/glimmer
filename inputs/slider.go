@@ -533,13 +533,14 @@ func (s *Slider) formatValue(v float64) string {
 }
 
 // shouldShowValueLabel decides whether the value-label bubble should render
-// for the current state. Auto shows on hover/focus/drag; On always shows.
+// for the current state. Auto shows on hover/drag and on a focus
+// that is to be shown; On always shows.
 func (s *Slider) shouldShowValueLabel() bool {
 	switch s.ValueLabelDisplay {
 	case SliderValueLabelOn:
 		return true
 	case SliderValueLabelAuto:
-		return s.hovered || s.focused || s.dragging
+		return s.hovered || s.dragging || s.focused && dispatch.FocusVisible()
 	}
 	return false
 }

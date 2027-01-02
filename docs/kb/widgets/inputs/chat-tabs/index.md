@@ -55,8 +55,8 @@ closing. `ChatTabs` shows no dialog of its own.
 
 ## Signals
 
-`TitleLimit` is the most characters of a title that a tab shows, "…" included; zero shows
-titles whole. `SessionTitle` always gives the whole title.
+`TitleLimit` is the most characters of a title that a tab shows, "…" included; zero, the default,
+cuts none. `SessionTitle` always gives the whole title.
 
 `SubscribeSessionClosed` publishes one `ChatTabsClosed` (chat, key, body) per
 closed tab, after the tab is removed. `SubscribeActiveChanged` publishes the
@@ -75,7 +75,8 @@ hides it. `HistoryMenu()` returns its current items.
 
 A tab that is not in front carries a dot on its corner: a quiet one while its
 session answers (`Chat.Busy`), and one in the attention colour from the end of
-the answer until the tab is in front. The host does nothing for it.
+the answer until the tab is in front. The host does nothing for it, and there is no
+switch: nothing else says that a chat out of sight has answered.
 
 ## Errors
 

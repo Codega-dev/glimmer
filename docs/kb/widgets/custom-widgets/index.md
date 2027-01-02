@@ -46,6 +46,9 @@ widget's behavior differs:
 - **`Measure(c render.Constraints) render.Size`** — return your natural content
   size, then pass it through `b.ClampToHints(natural, c)` so the widget's
   `Hints` and the incoming constraints are applied consistently.
+  The container above remembers the answer until something marks, so a setter that
+  changes your size calls `Repaint` (see
+  [Remembered measurements](../../core-widget-model.md#remembered-measurements)).
 - **`Layout(r render.Rect)`** — call `SetBounds(r)`, then position your children.
 - **`Draw(screen *ebiten.Image)`** — paint your chrome and draw your children.
 - **`Update()`** — runs once per frame; use it for animation ticks or to drain a

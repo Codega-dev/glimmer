@@ -1,9 +1,12 @@
 # Testing and conformance
 
-glimmer's correctness story is layered. Ordinary unit tests cover individual
-functions; **invariant tests** check the properties a package promises hold for
-every instance; and a single **conformance gate** enforces, mechanically, that
-those promises are actually written down. If you are *using* glimmer, this page
+glimmer's correctness story is layered. Test cases check chosen examples of
+what a function or a component does. An **invariant** states what is true of
+every instance in a scope, and its proof is a conformance check that covers the
+whole scope (the terms are defined in
+[Context files and requirements](context-files.md#user-stories-requirements-and-invariants)).
+A single **conformance gate** also enforces, mechanically, that invariants are
+actually written down. If you are *using* glimmer, this page
 explains the guarantees you're relying on. If you are *contributing*, the gate
 is the bar your change has to clear — see [Contributing](contributing.md) for
 the rules behind it.
@@ -19,9 +22,12 @@ type in `foo.go` directly. Nothing special — direct, per-function coverage.
 
 A glimmer type's doc comment states its **invariants**: properties that are
 true for every instance (for example, "after `Layout(r)` returns, every child's
-bounds are contained within `r`"). Where a package has such an invariant,
-it gets an *invariant test* that asserts the property on representative trees —
-not just one input, but the shape the invariant claims to cover.
+bounds are contained within `r`"). An invariant is proved by a check that
+covers its whole scope: the sweeps below run over every catalog widget and
+every scene, and the source gates read every file. An *invariant test* asserts
+the property on representative trees somebody chose. It shows the invariant
+held for those trees; it is a test case and not yet the proof. The gate does
+not check that each `**invariant:**` line has a whole-scope check.
 
 Cross-cutting invariants — ones that any implementation of a behavior must
 satisfy — live in `testutil` and are called from individual package
@@ -1024,6 +1030,47 @@ does not:
 Other `testing.Short()` uses shrink sweep sizes rather than skipping: the
 `diagram/view` and `diagram/mermaid` sweeps, the merge3 fuzz sweeps, and the
 input layout sweeps still run under `-short` with fewer seeds or cases.
+
+The editors sweeps shrink the same way, through the `shortCount(full, short)`
+helper in `editors/short_sweeps_test.go` (the `coSeeds` exception keeps its own
+branch because it also reads `GLIMMER_COEDIT_SEEDS`). `TestApplyIncoming_TakesAnyChange`
+runs `incomingTakesAnyShort` (100) seeds instead of 3000, `TestSaveKeepsWhatTheReaderSees`
+runs 400 seeds instead of 3000, `TestApplyIncoming_PlainTextBlankLines` runs
+`incomingPlainTextShort` (60) cases instead of 1000, and `TestMergeReview_Laws` runs
+`mergeReviewLawsShort` (500) iterations instead of 20000 (the same `rand.NewSource(1)`
+stream, so the short run is the first 500 cases). `TestTableBreaksNoWord` uses widths
+`{1100, 320}` instead of `{1100, 700, 560, 420, 320}`, and `TestWidePictureFitsTheText`
+uses widths `{480, 360}` at both scales instead of `{480, 360, 480}`. The co-edit loops
+use named short sizes (`coEditActionsShort` 15, `coEditConvergeActionsShort` 15,
+`coEditConcurrentShort` 10, `coEditSavesLoseNothingShort` 8, `coEditAloneStepsShort`
+30, `coEditAlonePhaseShort` 10, `coEditAloneRedoShort` 20, `coEditKeepsOrderLongShort`
+6). `TestDiscussionCommentBodyNeverShorterThanItsText` steps the width by
+`DiscussionStepShort` (8) instead of 1, and the caret sweeps use
+`caretFullLineStepShort` (4) and `caretTabStepShort` (8); each stepped sweep still
+checks its upper endpoint (900, 239 and 259) under `-short`, and without `-short`
+the discussion sweep covers every width 320..900 and both caret sweeps every width
+in their full ranges. `coSeeds` plays seeds 0..3 plus the 9 found regression seeds
+under `-short` (0..149 plus the 9 found seeds in a full run) — the found seeds always
+run. The picture fixtures (`sharedTestPicture` through `picturePages` in
+`picture_fit_test.go`) and the parsed co-edit sources (`parsedSource` in
+`merge_coedit_test.go`, cloned per peer, never mutated) are built once per test binary
+and shared; editors, widgets, UI scale, the clock and dispatchers are still built
+fresh in each test. `TestEditorsShortSweepsRunASubset` pins every named short size at
+its literal reduced value and above zero (and every short width slice non-empty and
+positive). These editors tests stay serial because they set the UI scale, the clock
+and the dispatcher.
+
+The 1294.1 Step 11 cuts reduced the merge3 sweeps (`shortCount(4000, 400)`,
+`shortCount(1500, 400)`, `shortCount(600, 100)`), the review fuzz sweeps
+(`shortCount(2000, 200)`, `shortCount(1500, 150)`), the suggest_sync sweeps
+(`shortCount(600, 100)`, `shortCount(1500, 150)`), and the table_cell widths and
+steps (`TestTableCellPictureFits` `{900, 300}`, `TestBlankCellIsACell` `{500, 1}`,
+`TestCaretAtAFullLine` step 2, `TestCaretAfterATab` step 4). The 1294.2 reductions
+added here lower the named counts above, drop the middle table width
+(`TestTableBreaksNoWord` `{1100, 320}`) and the repeated scale-2 picture width
+(`TestWidePictureFitsTheText` `{480, 360}` at both scales), widen the discussion and
+caret steps while keeping both endpoints, share the test pictures and parsed co-edit
+sources once per test binary, and reuse each `person` frame surface at the same size.
 
 ### Continuous integration
 

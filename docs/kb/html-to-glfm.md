@@ -30,7 +30,9 @@ author meant it to be.
 
 `Change.Lost` names what GLFM has no way to say: `folding`, `underline`, `colour or size`,
 `layout`, `joined cells`. Code, front matter and lines without a tag stay byte for byte, and
-a second run changes nothing (the package's comment has the one exception).
+a second run is safe: it changes nothing where the HTML was well formed, and may find something
+more in broken markup (the package's comment says when). The time a document takes grows with
+its length, whatever is in it.
 
 An application with elements of its own reads them in `Options.Element`, which is asked
 before the table above:

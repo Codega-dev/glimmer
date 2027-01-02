@@ -23,6 +23,8 @@ var textPainterPackages = []string{
 	"graphs",
 	"inputs",
 	"menus",
+	"slides",
+	"slides/slideedit",
 	"uml",
 }
 

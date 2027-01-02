@@ -35,6 +35,8 @@ type boundRow struct {
 //
 // **invariant:** order, items, and the container's child list agree —
 // child i is items[order[i]].w for every loaded row i.
+// **invariant:** a page or a change only sets unplaced and never lays anything out,
+// so however many changes come together, the rows are placed once (see placeRows).
 type rowBinding struct {
 	c         *Container
 	src       data.PagedSource[data.Row]
@@ -46,6 +48,24 @@ type rowBinding struct {
 	loading   bool
 	exhausted bool
 	failed    bool
+	unplaced  bool // the rows changed since the container was last laid out
+}
+
+// changed notes that the rows need placing and marks the frame.
+func (rb *rowBinding) changed() {
+	rb.unplaced = true
+	rb.c.Repaint()
+}
+
+// placeRows lays the container out within its bounds when its rows changed since it
+// was last laid out. A host lays out before Update and draws after it, so rows that
+// changed in between would be drawn without a place, or in their old one, if they
+// waited for the window's next layout pass. Update places what changed until then,
+// Draw what changed after it, and a scroll clamps to the content as it is now.
+func (c *Container) placeRows() {
+	if c.rows != nil && c.rows.unplaced {
+		c.relayoutScrolled()
+	}
 }
 
 // SetSource binds the container's children to a paged data source: one
@@ -60,6 +80,13 @@ type rowBinding struct {
 // the binding and return the container to manually-managed children.
 // Calling SetSource twice is safe; the previous subscription and its
 // stamped children are torn down first.
+//
+// Rows get their places once for all the changes of a frame, before it is drawn, so a
+// source may publish one change for each of its rows. Until then a new row has empty
+// Bounds, the others have their old ones, and a widget in a new row that builds its
+// parts when it is laid out (a Tree its cells) has none. Code that needs any of these
+// right after a change calls c.Layout(c.Bounds()) first. ScrollTo and ScrollBy already
+// count the new rows.
 //
 // Sources that deliver Page results from background goroutines must
 // implement data.Poller; the container pumps Poll each frame from Update.
@@ -120,12 +147,13 @@ func (c *Container) reattachTrailing() {
 }
 
 // Update pumps a Poller source each frame so background-goroutine Page /
-// Changes results are marshalled onto the UI goroutine, then runs the
-// BaseWidget per-frame hook (OnUpdate).
+// Changes results are marshalled onto the UI goroutine, places the rows that
+// changed, then runs the BaseWidget per-frame hook (OnUpdate).
 func (c *Container) Update() {
 	if c.rows != nil {
 		data.PollIfPoller(c.rows.src)
 	}
+	c.placeRows()
 	c.BaseWidget.Update()
 }
 
@@ -205,7 +233,7 @@ func (rb *rowBinding) handlePage(p data.Page[data.Row], err error) {
 	} else {
 		rb.requestPage(len(rb.order))
 	}
-	rb.c.relayoutScrolled()
+	rb.changed()
 }
 
 // applyAccess sets the stamped instance's root access from the row's
@@ -270,7 +298,7 @@ func (rb *rowBinding) onChange(ch data.Change[data.Row]) {
 			return
 		}
 		rb.place(ch.Index, *ch.Item)
-		rb.c.relayoutScrolled()
+		rb.changed()
 	case data.ChangeUpdate:
 		item, ok := rb.items[ch.Key]
 		if !ok || ch.Item == nil {
@@ -280,7 +308,7 @@ func (rb *rowBinding) onChange(ch data.Change[data.Row]) {
 		if item.update != nil {
 			item.update(*ch.Item)
 		}
-		rb.c.relayoutScrolled()
+		rb.changed()
 	case data.ChangeRemove:
 		item, ok := rb.items[ch.Key]
 		if !ok {
@@ -297,7 +325,7 @@ func (rb *rowBinding) onChange(ch data.Change[data.Row]) {
 			rb.total--
 		}
 		rb.c.RemoveChild(item.w)
-		rb.c.relayoutScrolled()
+		rb.changed()
 	case data.ChangeReload:
 		if ch.Parent != "" {
 			return

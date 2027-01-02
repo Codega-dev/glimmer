@@ -118,6 +118,8 @@ The keyboard cursor is distinct from the selection. It draws as the focus
 ring — the Primary 2dp rounded outline at the shape radius, composed through
 `render.DrawRoundedOutline` — and shows only when the Tree has keyboard focus
 and the cursor moved by keyboard (focus-visible), so mouse use shows no ring.
-A click puts the cursor on the clicked row. `hot` stays hover-only.
+A click puts the cursor on the clicked row. A Tree that gets the focus back after a
+press of the pointer, as from a context menu, shows no ring until the cursor moves by
+keyboard. `hot` stays hover-only.
 
 A disabled row is dimmed to the disabled content emphasis rather than washed.

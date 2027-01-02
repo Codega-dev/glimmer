@@ -91,7 +91,7 @@ receiving every mouse event.
 
 ## Double-click and click identity
 
-A double-click is identified by position, time and button, within a 5px radius, never by widget identity, because rows are rebuilt between the two clicks. A click pairs press and release by cursor position, so a relayout between the press and the release does not drop `OnClick`.
+A double-click is identified by position, time and button, within a 5px radius, never by widget identity, because rows are rebuilt between the two clicks. A click pairs press and release by cursor position, so a relayout between the press and the release does not drop `OnClick`. When a frame takes so long that a release and the next press fall into it together, they are delivered in the order they happened, so a double click on a busy page is still one.
 
 ## Touch
 
@@ -251,6 +251,15 @@ container does not by itself remove its enabled children (disabled is not
 inherited). `SkipTabStop` widgets are skipped as before. If the scope has no
 focusable widget, Tab does nothing and focus stays where it is.
 
+**Whether the focus is shown:** `dispatch.FocusVisible()` is the web's
+`:focus-visible`. It is false from a press of the mouse or a finger until the next
+key, and true otherwise, also before the first press. A widget that marks its
+focus with a ring, a tooltip or the like asks it when it draws, so a button that a
+click focused, or that a menu or a dialog gave the focus back to after one, has
+the focus and looks at rest. The next key shows it: the dispatcher repaints the
+focused widget then. A key pressed with Ctrl, Alt or Meta is a shortcut and does
+not count, unless it moves the focus: then the new place is shown. Text fields show their focus either way, for it is where typing goes.
+
 **Focus restore:** `Dialog.Show` remembers the widget that had focus before it
 took focus; `Dialog.Close` gives focus back to it when it is still attached to a
 live tree (its parent chain reaches the page root or an open overlay) and visible,
@@ -358,6 +367,16 @@ hooks: the dispatcher's single key-down path (shared by real input and
 `SimulateKeyDown`) calls `Cancel` on an unhandled Escape while a drag is active.
 The package-level popup and overlay helpers find their layer through
 `dispatch.ActiveDispatcher()`, so a dispatcher is the one place a live layer lives.
+
+A press that misses a popup closes it and then goes on to what it hit, so a click
+beside a menu also does what was clicked. The one exception is the control that
+opened the popup, where the press means "close". `popup.ClosedByPress()` lists what
+the press being handled has closed, until its click has been delivered or a key is
+pressed, since what a key opens is meant to open; a control
+that opens a popup of its own asks it before it opens. For a `Popover` the question
+is `inputs.PopoverClosedByPress(id, anchor)`. `Menu`, `MenuBar`, a `ComboBox` that
+is not typed in, and the filter, bulk edit, board settings, date range and symbol
+panels do. A date field is typed in, so a click on it leaves its calendar open.
 
 Resolution order when routing a click: the popup layer (newest popup first —
 popups paint above the main tree, so they hit-test above it), then the overlay

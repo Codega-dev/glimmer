@@ -162,10 +162,7 @@ func TestSyncReview_UndoAnOwnSuggestionAfter(t *testing.T) {
 func TestSyncReview_UndoMarksAfter(t *testing.T) {
 	const src = "one two three four five six\n\nseven eight nine"
 	words := strings.Fields(src)
-	n := 600
-	if testing.Short() {
-		n = 150
-	}
+	n := shortCount(600, 100)
 	for seed := range n {
 		r := rand.New(rand.NewSource(int64(seed)))
 		theirs := suggestedBy(t, src, "ben", func(e *Editor, at func(string, int) Position) {
@@ -274,10 +271,7 @@ func TestSyncReview_PeersStayAlike(t *testing.T) {
 // Over random documents: syncing from one review to another gives what loading
 // the other gives, and never touches the text, typed text included.
 func TestSyncReview_IsLoadingOnALiveDocument(t *testing.T) {
-	n := 1500
-	if testing.Short() {
-		n = 300
-	}
+	n := shortCount(1500, 150)
 	some := func(r *rand.Rand, all Review) Review {
 		out := Review{Removed: map[string]int64{}}
 		for _, th := range all.Comments {

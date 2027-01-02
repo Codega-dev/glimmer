@@ -111,7 +111,7 @@ func (l *Label) Draw(s canvas.Surface) {
 			iy := st.Padding.Top + iconYOffset
 			dst := image.Rect(ix, iy, ix+resolvedIcon.Bounds().Dx(), iy+resolvedIcon.Bounds().Dy())
 			if rc, ok := col.(color.RGBA); (l.IconTint || l.leadingIconIsMask()) && ok {
-				layer.DrawImageRectTinted(resolvedIcon, dst, render.Opaque(rc))
+				layer.DrawImageRectTinted(resolvedIcon, dst, rc)
 			} else {
 				layer.DrawImageRect(resolvedIcon, dst)
 			}
@@ -161,7 +161,7 @@ func (l *Label) Draw(s canvas.Surface) {
 			}
 			dst := image.Rect(endX, endY, endX+endIcon.Bounds().Dx(), endY+endH)
 			if rc, ok := col.(color.RGBA); (l.IconTint || l.endIconIsMask()) && ok {
-				layer.DrawImageRectTinted(endIcon, dst, render.Opaque(rc))
+				layer.DrawImageRectTinted(endIcon, dst, rc)
 			} else {
 				layer.DrawImageRect(endIcon, dst)
 			}
@@ -201,7 +201,7 @@ func (l *Label) drawStackedIconLabel(layer canvas.Surface, st *render.Style, ico
 	col := l.resolvedTextColor(st)
 	idst := image.Rect(iconX, iconY, iconX+iconW, iconY+iconH)
 	if rc, ok := col.(color.RGBA); (l.IconTint || l.leadingIconIsMask()) && ok {
-		layer.DrawImageRectTinted(icon, idst, render.Opaque(rc))
+		layer.DrawImageRectTinted(icon, idst, rc)
 	} else {
 		layer.DrawImageRect(icon, idst)
 	}
@@ -235,7 +235,7 @@ func (l *Label) drawStackedIconLabel(layer canvas.Surface, st *render.Style, ico
 		}
 		edst := image.Rect(endX, endY, endX+endIcon.Bounds().Dx(), endY+endH)
 		if rc, ok := col.(color.RGBA); (l.IconTint || l.endIconIsMask()) && ok {
-			layer.DrawImageRectTinted(endIcon, edst, render.Opaque(rc))
+			layer.DrawImageRectTinted(endIcon, edst, rc)
 		} else {
 			layer.DrawImageRect(endIcon, edst)
 		}

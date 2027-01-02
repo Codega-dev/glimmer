@@ -2,9 +2,11 @@ package editors
 
 import (
 	"testing"
+	"time"
 
 	"github.com/ricochet2200/glimmer/canvas"
 	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/dispatch"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
 )
@@ -48,6 +50,29 @@ func TestCardShapeOverrideMatchesRing(t *testing.T) {
 		if img.RGBAAt(1, 0) != shapeBackdrop || img.RGBAAt(0, 1) != shapeBackdrop {
 			t.Errorf("%s is not rounded for a Pill card", what)
 		}
+	}
+}
+
+// A card marks its focus after a key and not after a press of the pointer.
+func TestCardRingOnlyAfterAKey(t *testing.T) {
+	shapeTheme(t, render.Sharp)
+	d := dispatch.NewDispatcher()
+	prev := dispatch.SetActiveDispatcher(d)
+	t.Cleanup(func() { dispatch.SetActiveDispatcher(prev) })
+	w := &cardWidget{BaseWidget: core.NewBaseWidget("card"), focused: true}
+	w.SetBounds(render.Rect{W: 200, H: 40})
+	ringed := func() bool {
+		s := newShapeSurface()
+		w.Draw(s)
+		return s.Image().RGBAAt(100, 0) != shapeBackdrop
+	}
+	d.SimulateClick(w, core.MouseButtonLeft, render.ScreenPoint{X: 10, Y: 10}, 0, time.Now())
+	if ringed() {
+		t.Error("a click left a ring")
+	}
+	d.SimulateKeyDown(w, core.KeyArrowDown, 0)
+	if !ringed() {
+		t.Error("no ring after a key")
 	}
 }
 

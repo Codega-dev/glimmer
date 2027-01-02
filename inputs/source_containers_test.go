@@ -6,6 +6,9 @@ import (
 
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/data"
+	"github.com/ricochet2200/glimmer/layout"
+	"github.com/ricochet2200/glimmer/render"
+	"github.com/ricochet2200/glimmer/theme"
 )
 
 // fakeRowSource is a synchronous in-memory PagedSource[data.Row] for
@@ -287,5 +290,73 @@ func TestContainerTrailingSurvivesReloadAndStaysLast(t *testing.T) {
 	kids := c.Children()
 	if kids[len(kids)-1] != composer {
 		t.Errorf("after an insert the last child is %s, want the composer", kids[len(kids)-1].ID())
+	}
+}
+
+// laidRow counts how often it is laid out.
+type laidRow struct {
+	*core.BaseWidget
+	times *int
+}
+
+func (r *laidRow) Measure(render.Constraints) render.Size { return render.Size{W: 10, H: 10} }
+
+func (r *laidRow) Layout(b render.Rect) {
+	*r.times++
+	r.BaseWidget.Layout(b)
+}
+
+// Changes that come together cost one layout, in the pass that follows them, and
+// that pass leaves every row in its place and the scroll offset within the content.
+func TestContainerSourceChangesShareOneLayout(t *testing.T) {
+	const n = 40
+	times := 0
+	src := &fakeRowSource{rows: makeRows(n)}
+	c := NewContainer("feed")
+	c.SetVariant(theme.ContainerPlain)
+	c.SetLayout(layout.NewVerticalLayout(0))
+	c.OverflowY = OverflowAuto
+	c.SetSource(src, func() (core.Widget, func(data.Row)) {
+		return &laidRow{core.NewBaseWidget("row"), &times}, nil
+	})
+	if times != 0 {
+		t.Errorf("binding laid rows out %d times, want 0 before the pass", times)
+	}
+	pass := func() {
+		c.Measure(render.Constraints{MaxW: 100, MaxH: 100})
+		c.Layout(render.Rect{W: 100, H: 100})
+	}
+	pass()
+	c.ScrollTo(0, n*10)
+
+	times = 0
+	for i := range src.rows {
+		src.changes.Publish(data.Change[data.Row]{Kind: data.ChangeUpdate, Key: src.rows[i].Key, Item: &src.rows[i]})
+	}
+	if times != 0 {
+		t.Errorf("%d updates laid rows out %d times, want 0 before the pass", n, times)
+	}
+	pass()
+	if times != n {
+		t.Errorf("the pass laid rows out %d times, want each of %d once", times, n)
+	}
+
+	for _, r := range src.rows[5:] {
+		src.changes.Publish(data.Change[data.Row]{Kind: data.ChangeRemove, Key: r.Key})
+	}
+	added := data.Row{Key: "new"}
+	src.changes.Publish(data.Change[data.Row]{Kind: data.ChangeInsert, Index: 2, Key: added.Key, Item: &added})
+	pass()
+	kids := c.Children()
+	if len(kids) != 6 {
+		t.Fatalf("children = %d, want 6", len(kids))
+	}
+	for i, k := range kids {
+		if got := k.Base().Bounds(); got.Y != i*10 || got.H != 10 {
+			t.Errorf("row %d is at %+v, want Y %d H 10", i, got, i*10)
+		}
+	}
+	if _, y := c.ScrollOffset(); y != 0 {
+		t.Errorf("scroll offset = %d with content that fits, want 0", y)
 	}
 }

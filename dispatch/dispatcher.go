@@ -64,6 +64,11 @@ func isModifierKey(k core.Key) bool {
 // second OnKeyUp until the source reports it pressed again.
 type Dispatcher struct {
 	focused core.Widget
+	// pointerLast is set while the last thing pressed was the pointer rather than
+	// a key; see FocusVisible.
+	pointerLast bool
+	// inKeyDown is set while a key press is handled; see SetFocus.
+	inKeyDown bool
 	// captureStack is the LIFO stack of widgets that have requested mouse
 	// capture. Captured() returns the top (most-recently captured) entry.
 	// A stack rather than a single slot so that nested captures restore
@@ -77,14 +82,16 @@ type Dispatcher struct {
 	hoverTarget  core.Widget
 	lastCursor   render.ScreenPoint
 	cursorValid  bool
-	downTargets  [3]core.Widget
-	downPos      [3]render.ScreenPoint
-	downPointer  [3]core.PointerKind
-	mousePresses [3]mousePressRecord
-	lastClicks   [3]clickRecord
-	pointer      touchPointer
-	touchPan     touchPanState
-	longPress    longPressState
+	// frameAt is when this frame came, prevFrameAt when the one before did.
+	frameAt, prevFrameAt time.Time
+	downTargets          [3]core.Widget
+	downPos              [3]render.ScreenPoint
+	downPointer          [3]core.PointerKind
+	mousePresses         [3]mousePressRecord
+	lastClicks           [3]clickRecord
+	pointer              touchPointer
+	touchPan             touchPanState
+	longPress            longPressState
 	// longPressSuppressClick is set when a long-press fires and cleared by the
 	// next primary touchPress: the lift delivers OnMouseUp but no click or
 	// double-click and records no click for double-click pairing.
@@ -122,11 +129,17 @@ type clickRecord struct {
 // undo only what belongs to the mouse press.
 type mousePressRecord struct {
 	active  bool
+	when    time.Time
 	target  core.Widget
 	pos     render.ScreenPoint
 	capture core.Widget
 	resize  bool
 	drag    bool
+	// again is set when the press came in one frame with the release before it.
+	// Its own release may have come in that frame too, and is then not reported:
+	// the source tells of one release in a frame. The next frame shows which it
+	// was. See endUnreportedPresses.
+	again bool
 }
 
 func NewDispatcher() *Dispatcher { return &Dispatcher{} }
@@ -141,6 +154,10 @@ func (d *Dispatcher) SetFocus(w core.Widget) {
 	}
 	prev := d.focused
 	d.focused = w
+	if d.inKeyDown && w != nil {
+		// Before OnFocus, which a ToolTip answers by showing or not.
+		d.pointerLast = false
+	}
 	// Focus rings and carets follow the focused widget; see core.MarkFrameDirty.
 	core.MarkFrameDirty()
 	when := time.Now()
@@ -153,6 +170,30 @@ func (d *Dispatcher) SetFocus(w core.Widget) {
 		if cb := w.Base().OnFocus; cb != nil {
 			cb(&core.FocusEvent{ID: core.NextEventID(), Gained: true, When: when})
 		}
+	}
+}
+
+// FocusVisible reports whether the focus is to be shown: a ring, a tooltip, or
+// whatever else tells a person at the keyboard where they are. It is false from
+// a press of the mouse or a finger until the next key, so a focus that a click
+// moved, or that a menu or a dialog gave back after one, is there but not
+// marked. It is true before the first press. A key pressed with Ctrl, Alt or
+// Meta is a shortcut, which people at the mouse use too, and changes nothing
+// unless it moves the focus.
+// This is the web's :focus-visible. A text field shows its focus either way: that
+// is where typing goes.
+func (d *Dispatcher) FocusVisible() bool { return !d.pointerLast }
+
+// notePress records whether the pointer or a key was pressed last, and repaints
+// the focused widget when that changes how it looks.
+func (d *Dispatcher) notePress(pointer bool) {
+	if d.pointerLast == pointer {
+		return
+	}
+	d.pointerLast = pointer
+	core.MarkFrameDirty()
+	if d.focused != nil {
+		d.focused.Base().Repaint()
 	}
 }
 
@@ -259,16 +300,19 @@ func (d *Dispatcher) DispatchFrame(root core.Widget) {
 		return
 	}
 	when := time.Now()
+	d.prevFrameAt, d.frameAt = d.frameAt, when
 	mx, my := input.CursorPosition()
 	rawMouse := render.ScreenPoint{X: mx, Y: my}
 	mods := readModifiers()
 	touches := input.AppendTouches(nil)
 	pf := d.pointer.resolveFrame(rawMouse, touches)
+	pf.dragging = d.dragLayer != nil && d.dragLayer.Active()
 	cursor := pf.cursor
 
 	// Let go of focus, hover and capture held by widgets that left the tree
 	// since the last frame, before this frame's events are routed.
 	d.dropStaleTargets(root, cursor, when, pf.kind)
+	d.endUnreportedPresses(root, mods, when)
 
 	// Input is a frame change in itself: hover highlights, drag ghosts and
 	// pointer-tracking widgets paint from it, so a frame with input is never
@@ -630,14 +674,55 @@ func (d *Dispatcher) dispatchMouseButtons(root core.Widget, pf pointerFrame, mod
 		return
 	}
 	for _, btn := range []core.MouseButton{core.MouseButtonLeft, core.MouseButtonRight, core.MouseButtonMiddle} {
-		if pf.mouseDownMask.IsPressed(btn) {
+		down, up := pf.mouseDownMask.IsPressed(btn), pf.mouseUpMask.IsPressed(btn)
+		// A frame that took long can hold both. After a press of a moment ago they
+		// are its end and the start of the next one, as in a double click; else they
+		// are one short click. A press that had lasted long before this frame may
+		// have been let go where the program did not hear of it, as outside a
+		// browser's window: it ends without a release, as when the next press comes
+		// in a frame of its own.
+		rec := d.mousePresses[btn]
+		again := down && up && rec.active && d.prevFrameAt.Sub(rec.when) < doubleClickWindow
+		if again {
+			core.MarkFrameDirty()
+			if btn == core.MouseButtonLeft && !pf.dragging && d.dragLayer != nil && d.dragLayer.Active() {
+				// The move of this frame began a drag, but it may have been the way
+				// from what was let go to what was pressed next: two clicks.
+				d.dragLayer.Cancel()
+			}
+			d.handleMouseUpKind(root, btn, pf.cursor, mods, when, core.PointerMouse)
+			up = false
+		}
+		if down {
 			core.MarkFrameDirty()
 			d.handleMouseDownKind(root, btn, pf.cursor, mods, when, core.PointerMouse)
+			d.mousePresses[btn].again = again
 		}
-		if pf.mouseUpMask.IsPressed(btn) {
+		if up {
 			core.MarkFrameDirty()
 			d.handleMouseUpKind(root, btn, pf.cursor, mods, when, core.PointerMouse)
 		}
+	}
+}
+
+// endUnreportedPresses ends a press whose release came in the frame of the press and
+// was not reported (see mousePressRecord.again): the button is up now, or pressed
+// anew, with no release in this frame. A button that is still down was not let go,
+// and its release will be reported. It runs before the moves of this frame and
+// lets go where the press was, since that is where the mouse was in that frame.
+func (d *Dispatcher) endUnreportedPresses(root core.Widget, mods core.Modifiers, when time.Time) {
+	for _, btn := range []core.MouseButton{core.MouseButtonLeft, core.MouseButtonRight, core.MouseButtonMiddle} {
+		rec := d.mousePresses[btn]
+		if !rec.active || !rec.again {
+			continue
+		}
+		d.mousePresses[btn].again = false
+		if input.IsMouseButtonJustReleased(btn) ||
+			input.IsMouseButtonPressed(btn) && !input.IsMouseButtonJustPressed(btn) {
+			continue
+		}
+		core.MarkFrameDirty()
+		d.handleMouseUpKind(root, btn, rec.pos, mods, when, core.PointerMouse)
 	}
 }
 
@@ -646,6 +731,8 @@ func (d *Dispatcher) handleMouseDown(root core.Widget, btn core.MouseButton, cur
 }
 
 func (d *Dispatcher) handleMouseDownKind(root core.Widget, btn core.MouseButton, cursor render.ScreenPoint, mods core.Modifiers, when time.Time, pointer core.PointerKind) {
+	// Before anything else: a popup this press closes may give the focus back.
+	d.notePress(true)
 	if pointer == core.PointerTouch && btn == core.MouseButtonLeft {
 		d.longPress.pressDelivered = true
 	}
@@ -666,7 +753,7 @@ func (d *Dispatcher) handleMouseDownKind(root core.Widget, btn core.MouseButton,
 	d.downPointer[btn] = pointer
 	if pointer == core.PointerMouse {
 		captureBefore := d.Captured()
-		d.mousePresses[btn] = mousePressRecord{active: true, target: target, pos: cursor}
+		d.mousePresses[btn] = mousePressRecord{active: true, when: when, target: target, pos: cursor}
 		defer func() {
 			if d.mousePresses[btn].active {
 				if after := d.Captured(); after != captureBefore {
@@ -723,6 +810,7 @@ func (d *Dispatcher) handleMouseUp(root core.Widget, btn core.MouseButton, curso
 }
 
 func (d *Dispatcher) handleMouseUpKind(root core.Widget, btn core.MouseButton, cursor render.ScreenPoint, mods core.Modifiers, when time.Time, pointer core.PointerKind) {
+	defer d.endPress()
 	downTarget := d.downTargets[btn]
 	downPos := d.downPos[btn]
 	pressPointer := d.downPointer[btn]
@@ -868,6 +956,15 @@ func (d *Dispatcher) handleMouseUpKind(root core.Widget, btn core.MouseButton, c
 		d.lastClicks[btn] = clickRecord{}
 	} else {
 		d.lastClicks[btn] = clickRecord{when: when, pos: cursor}
+	}
+}
+
+// endPress tells the popup layer, when it asks for that, that what it closed no
+// longer counts as closed by the press: the press has been handled to its end,
+// with its click or as one that was cancelled, or a key came in between.
+func (d *Dispatcher) endPress() {
+	if l, ok := d.popupLayer.(interface{ PressEnded() }); ok {
+		l.PressEnded()
 	}
 }
 
@@ -1031,6 +1128,15 @@ func (d *Dispatcher) bubbleKey(start core.Widget, ev *core.KeyEvent, pick func(*
 // focus to the next (Shift+Tab: previous) focusable widget and Escape
 // cancels an active drag.
 func (d *Dispatcher) handleKeyDown(root core.Widget, ev *core.KeyEvent) {
+	if !isModifierKey(ev.Key) && ev.Modifiers&(core.ModCtrl|core.ModAlt|core.ModMeta) == 0 {
+		d.notePress(false)
+	}
+	if !isModifierKey(ev.Key) {
+		// Also where the release of the press never came.
+		d.endPress()
+	}
+	defer func(was bool) { d.inKeyDown = was }(d.inKeyDown)
+	d.inKeyDown = true
 	d.bubbleKey(d.keyStart(root), ev, keyDownOf)
 	if ev.Handled {
 		return
@@ -1483,6 +1589,12 @@ func Focused() core.Widget {
 		return nil
 	}
 	return globalDispatcher.Focused()
+}
+
+// FocusVisible reports whether the focus is to be shown on the active
+// dispatcher (see Dispatcher.FocusVisible), and true when there is none.
+func FocusVisible() bool {
+	return globalDispatcher == nil || globalDispatcher.FocusVisible()
 }
 
 // CaptureMouse routes mouse events to w on the active dispatcher.

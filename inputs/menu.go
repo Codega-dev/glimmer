@@ -317,19 +317,10 @@ func (m *Menu) visibleIndexes() []int {
 	return out
 }
 
-// buildContent rebuilds the dropdown List from the current Items: a blank-label
-// item becomes a non-interactive separator row; every other item becomes a row
-// carrying its label, leading icon, and Disabled state, with OnNodeActivate
-// wired to run the item's OnClick. Rows are keyed by item index ("item#i");
-// separators take keys too so order is stable — activate resolves the live
-// node back to its index through the key.
+// buildContent builds the dropdown List the popup shows and fills it with the
+// current rows, with OnNodeActivate wired to run a picked item's OnClick.
 func (m *Menu) buildContent() {
-	// Refresh the effective rows from the live Items every time the popup
-	// (re)builds: SetItems replaces Items while open, and resolution must
-	// follow. The start widget stays the open-time anchor.
-	m.openRows = m.resolveRows(m.openStart)
 	m.content = newDropdownList(m.ID() + "_content")
-	m.content.SetRowHeight(m.rowHeight())
 	l := m.content.list
 	// A label wider than the capped paper (popupMenuMaxWidth()) reads as
 	// "Configure lo…" rather than a hard cut; a hover tooltip carries the full
@@ -352,6 +343,25 @@ func (m *Menu) buildContent() {
 			prevKey(ev)
 		}
 	}
+	m.fillContent()
+}
+
+// fillContent gives the dropdown List the rows of the current Items: a
+// blank-label item becomes a non-interactive separator row; every other item
+// becomes a row carrying its label, leading icon, and Disabled state. Rows are
+// keyed by item index ("item#i"); separators take keys too so order is stable —
+// activate resolves the live node back to its index through the key.
+//
+// **invariant:** an open popup is refilled in place, never given another List:
+// the List it was opened with is the one on screen, under the pointer and, in a
+// plain menu, in focus.
+func (m *Menu) fillContent() {
+	// Refresh the effective rows from the live Items every time the popup
+	// is (re)filled: SetItems replaces Items while open, and resolution must
+	// follow. The start widget stays the open-time anchor.
+	m.openRows = m.resolveRows(m.openStart)
+	m.content.SetRowHeight(m.rowHeight())
+	l := m.content.list
 	idx := m.visibleIndexes()
 	// When any visible non-separator item carries an icon, rows without one
 	// reserve an empty slot of the same width so every label shares one left
@@ -385,7 +395,14 @@ func (m *Menu) buildContent() {
 			row.Cells = []core.Widget{subCell}
 			row.Detail = "" // the chevron cell paints its own lines
 		} else if it.Initials != "" && it.IconName == "" {
-			row.Cells = []core.Widget{newMenuAvatarCell(m.ID()+"_av"+strconv.Itoa(i), it)}
+			// A control cell sizes its row from the cell alone, so floor
+			// it at the single-line row height (as the submenu branch
+			// does): a one-line Initials row then matches plain rows
+			// exactly, while a two-line (Detail) avatar row still grows
+			// past it.
+			avCell := newMenuAvatarCell(m.ID()+"_av"+strconv.Itoa(i), it)
+			avCell.Base().Hints.Min.H = l.RowHeightPx()
+			row.Cells = []core.Widget{avCell}
 			row.Detail = "" // the avatar cell paints its own second line
 		}
 		items = append(items, row)
@@ -474,7 +491,9 @@ func (m *Menu) indexOfKey(key RowKey) (int, bool) {
 
 // ShowAnchored opens the menu beneath anchor on the popup layer (the button /
 // kebab that triggered it). Action items resolve from anchor. No-op when
-// anchor is nil.
+// anchor is nil, and when the press being handled has just closed this menu
+// under the same anchor: a second press on the control that opened a menu closes
+// it. Completion popups (Complete) are not opened by a press and do open again.
 func (m *Menu) ShowAnchored(anchor core.Widget) {
 	if anchor == nil {
 		return
@@ -492,8 +511,17 @@ func (m *Menu) Show(p render.Point) {
 	m.openWith(a, nil)
 }
 
+// popID names the menu's popover. Some hosts build a menu anew for each opening;
+// its name is what stays.
+func (m *Menu) popID() string { return m.ID() + "_pop" }
+
 func (m *Menu) openWith(anchor core.Widget, start core.Widget) {
 	if m.pop != nil {
+		return
+	}
+	// Not for a submenu: all rows of a menu share one anchor, and a click on a
+	// row opens its submenu whichever was open.
+	if !m.Complete && !m.isSub && PopoverClosedByPress(m.popID(), anchor) {
 		return
 	}
 	if start == nil {
@@ -509,7 +537,7 @@ func (m *Menu) openWith(anchor core.Widget, start core.Widget) {
 	if m.errorText != "" {
 		body = newMenuBody(m.ID()+"_body", m.content, newMenuErrorLine(m.ID()+"_error", m.errorText, m.content.list.cellPad()), m.measuredWidth())
 	}
-	pop := NewPopover(m.ID()+"_pop", anchor, body)
+	pop := NewPopover(m.popID(), anchor, body)
 	if m.isSub {
 		pop.Placement = PopoverEnd
 	}
@@ -594,13 +622,19 @@ func (m *Menu) handleDismiss() {
 	m.prevFocus = nil
 }
 
-// ownsFocus reports whether f is one of the menu chain's content lists —
-// the root's and any open submenu's — so a dismiss only steals focus back
-// when it never left the menu.
+// ownsFocus reports whether f is in one of the menu chain's content lists —
+// the root's and any open submenu's: the list itself, or the label of a row, which
+// a press focuses. So a dismiss only steals focus back when it never left the
+// menu.
 func (m *Menu) ownsFocus(f core.Widget) bool {
 	for mm := m; mm != nil; mm = mm.sub {
-		if mm.content != nil && f == core.Widget(mm.content.list) {
-			return true
+		if mm.content == nil {
+			continue
+		}
+		for w := f; w != nil; w = w.Parent() {
+			if w == core.Widget(mm.content.list) {
+				return true
+			}
 		}
 	}
 	return false

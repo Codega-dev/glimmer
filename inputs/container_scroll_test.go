@@ -1,10 +1,12 @@
 package inputs
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/dispatch"
+	"github.com/ricochet2200/glimmer/layout"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
 )
@@ -182,5 +184,41 @@ func TestContainerScroll_VisibleByDefault(t *testing.T) {
 	c.Layout(render.Rect{X: 0, Y: 0, W: 100, H: 50})
 	if c.scroll.showX || c.scroll.showY {
 		t.Fatalf("OverflowVisible container must not show scrollbars")
+	}
+}
+
+// fillLeaf is as tall as it may be, and nothing when it is offered no height.
+type fillLeaf struct{ *core.BaseWidget }
+
+func newFillLeaf(id string) *fillLeaf {
+	f := &fillLeaf{BaseWidget: core.NewBaseWidget(id)}
+	f.SetSelf(f)
+	return f
+}
+
+func (f *fillLeaf) Measure(c render.Constraints) render.Size {
+	return f.ClampToHints(render.Size{W: 50, H: c.MaxH}, c)
+}
+
+// A child that takes whatever height it is offered fills the viewport of a scrolled
+// container, whether or not that container stretches and however many containers are
+// between the two.
+func TestContainer_ScrolledContentThatFillsShows(t *testing.T) {
+	for stretch, want := range []int{300, 280} {
+		for depth := range 3 {
+			fill := newFillLeaf("fill")
+			var content core.Widget = fill
+			for i := range depth {
+				content = plainStack(fmt.Sprintf("level%d", i), layout.NewVerticalLayout(0), content)
+			}
+			scroll := plainStack("scroll", layout.NewVerticalLayout(0), content)
+			scroll.OverflowY = OverflowAuto
+			scroll.SetStretch(1, stretch)
+			root := plainStack("root", layout.NewVerticalLayout(0), scroll, newCountedLeaf("foot", 10, 20))
+			layoutRoot(root, 200, 300)
+			if got := fill.Bounds().H; got != want {
+				t.Errorf("stretch %d, %d containers between: the filling child is %d tall, want %d", stretch, depth, got, want)
+			}
+		}
 	}
 }

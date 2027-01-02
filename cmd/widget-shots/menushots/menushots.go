@@ -56,6 +56,14 @@ func standardItems() []menus.MenuItem {
 	}
 }
 
+func initialsOneLineItems() []menus.MenuItem {
+	return []menus.MenuItem{
+		{Label: "Rick Smith", Initials: "RS", OnClick: noop},
+		{Label: "Settings", OnClick: noop},
+		{Label: "Sign out", OnClick: noop},
+	}
+}
+
 // submenuItems is the nesting board's five rows: the middle row carries the
 // two-project submenu. Rename's leading icon shows the chevron alignment
 // against the reserved icon slot.
@@ -208,6 +216,14 @@ func All() []Shot {
 			Expect: "A popup below the field with three single-line rows (Cut, Copy, Paste) at the regular row height, no avatar and no second line.",
 			Make: func() core.Widget {
 				return stage("menu_standard", standardItems(), false, "", "", 0, 300, 200)
+			},
+		},
+		{
+			Name: "menu-standard-initials-one-line", W: 300, H: 200,
+			Desc:   "Standard (non-Complete) Menu with a one-line Initials row (\"Rick Smith\" / RS) above plain one-line rows, opened beneath a field.",
+			Expect: "A popup below the field with three rows at the same height: the first row's RS Avatar beside \"Rick Smith\", the label vertically centred on the avatar; the Settings and Sign out rows are plain one-line rows at the same height.",
+			Make: func() core.Widget {
+				return stage("menu_standard_initials", initialsOneLineItems(), false, "", "", 0, 300, 200)
 			},
 		},
 		{

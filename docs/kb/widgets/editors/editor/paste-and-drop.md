@@ -2,7 +2,11 @@
 
 ## Formatted text
 
-A clipboard adapter that implements `clipboard.HTMLReader` gives an editor the HTML form of what another program copied. The markdown flavors paste its headings, lists, quotes, tables, links and emphasis as their own blocks, as one step to undo. Styles, sizes and scripts are left out. With `clipboard.HTMLWriter`, a copy of several blocks puts HTML beside the text, so that other programs paste it formatted. An adapter with neither, and every other flavor, pastes plain text.
+A clipboard adapter that implements `clipboard.HTMLReader` gives an editor the HTML form of what another program copied. The markdown flavors paste its headings, lists, quotes, tables, links and emphasis as their own blocks, as one step to undo. The host is told of the change once, when all of it is in. Styles, sizes and scripts are left out. With `clipboard.HTMLWriter`, a copy of several blocks puts HTML beside the text, so that other programs paste it formatted. An adapter with neither, and every other flavor, pastes plain text.
+
+HTML can ask for far more than its length: a few characters make a hundred table cells. What would come out larger than an editor can hold (tens of thousands of cells or runs of text) is pasted as plain text, so that a paste is never lost and never stops the window.
+
+**Ctrl+Shift+V** pastes the clipboard's text alone, without formatting, pictures or markup of any kind. On a Mac it is Cmd+Shift+V, as in browsers, or Cmd+Option+Shift+V, as in the system's own programs.
 
 Pictures inside pasted HTML go to the host as any pasted image does: one that holds its data to `OnInsertImage`, one at another site to `ImageImporter`. See [images.md](images.md).
 

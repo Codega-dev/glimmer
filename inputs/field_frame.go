@@ -40,9 +40,8 @@ type fieldGeom struct {
 //   - Bare keeps its cell geometry (no floor): it is the table-cell face,
 //     not a form field.
 func fieldBoxGeom(size theme.TextInputSize, variant theme.TextInputVariant, labelled bool, rows int) fieldGeom {
-	tok := theme.Active().Tokens
+	tok := &theme.Active().Tokens
 	body := render.UITextHeight
-	cap := fieldCaptionLineHeight()
 	if rows < 1 {
 		rows = 1
 	}
@@ -52,6 +51,7 @@ func fieldBoxGeom(size theme.TextInputSize, variant theme.TextInputVariant, labe
 	}
 	floor := fieldBoxFloor(size)
 	if variant == theme.TextInputFilled && labelled && size != theme.TextInputSizeSmall {
+		cap := fieldCaptionLineHeight()
 		want := cap + rows*body + tok.Space(2.5)
 		if floor > want {
 			want = floor
@@ -76,7 +76,7 @@ func fieldBoxGeom(size theme.TextInputSize, variant theme.TextInputVariant, labe
 	}
 	g := fieldGeom{padTop: padTop, padBot: padBot, boxH: rows*body + padTop + padBot}
 	if variant == theme.TextInputFilled && labelled && size == theme.TextInputSizeSmall {
-		g.labelAbove = cap + tok.Space(0.5)
+		g.labelAbove = fieldCaptionLineHeight() + tok.Space(0.5)
 	}
 	return g
 }
@@ -164,7 +164,7 @@ func (t *TextInput) labelOnlyForGeom() bool {
 // by construction (read from the button's unit constants, never copied), and
 // Small is the field's own unit, not buttonSmallHeightUnits.
 func fieldBoxFloor(size theme.TextInputSize) int {
-	tok := theme.Active().Tokens
+	tok := &theme.Active().Tokens
 	switch size {
 	case theme.TextInputSizeSmall:
 		return tok.Space(fieldSmallHeightUnits)

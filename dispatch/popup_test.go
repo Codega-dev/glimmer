@@ -1,6 +1,7 @@
 package dispatch_test
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -160,5 +161,81 @@ func TestPopup_DismissPopupIsIdempotent(t *testing.T) {
 
 	if p.dismissCalls != 1 {
 		t.Errorf("dismiss should fire exactly once across two calls: dismissCalls=%d", p.dismissCalls)
+	}
+}
+
+// TestClosedByPress pins how long a press answers for the popups it closed: from
+// the handlers of the press to those of its click, and no longer. A press that
+// was cancelled ends too, and one that closed nothing answers for nothing.
+func TestClosedByPress(t *testing.T) {
+	d := newDispatcherWithPopup(t)
+	root := core.NewBaseWidget("root")
+	root.SetBounds(render.Rect{W: 200, H: 200})
+	var seen []int
+	note := func(*core.MouseEvent) { seen = append(seen, len(popup.ClosedByPress())) }
+	root.OnMouseDown, root.OnMouseUp, root.OnClick = note, note, note
+	at := render.ScreenPoint{X: 10, Y: 10}
+	check := func(when string, want ...int) {
+		t.Helper()
+		if !slices.Equal(seen, want) {
+			t.Errorf("%s: the handlers saw %v closed, want %v", when, seen, want)
+		}
+		if n := len(popup.ClosedByPress()); n != 0 {
+			t.Errorf("%s: %d still count as closed by the press", when, n)
+		}
+		seen = nil
+	}
+
+	p := newFakePopup("p", render.Rect{X: 100, Y: 100, W: 50, H: 50})
+	popup.ShowPopup(p)
+	d.SimulateClick(root, core.MouseButtonLeft, at, 0, time.Now())
+	check("a click beside the popup", 1, 1, 1)
+	d.SimulateClick(root, core.MouseButtonLeft, at, 0, time.Now())
+	check("the next click", 0, 0, 0)
+
+	in := dispatch.NewScriptInput()
+	prev := dispatch.SetInputSource(in)
+	t.Cleanup(func() { dispatch.SetInputSource(prev) })
+	popup.ShowPopup(p)
+	in.Touch(1, at.X, at.Y)
+	d.DispatchFrame(root)
+	in.NextFrame()
+	in.CancelTouch(1)
+	d.DispatchFrame(root)
+	check("a finger that was cancelled", 1, 1)
+
+	popup.ShowPopup(p)
+	d.SimulateMouseDown(root, core.MouseButtonLeft, at, 0, time.Now())
+	popup.ClosedByPress()[0] = nil
+	if got := popup.ClosedByPress(); len(got) != 1 || got[0] != popup.Popup(p) {
+		t.Errorf("a caller changed the list: %v", got)
+	}
+	d.SimulateMouseUp(root, core.MouseButtonLeft, at, 0, time.Now())
+	check("a press and its release", 1, 1, 1)
+}
+
+// A key ends what the press before it answers for, so that the key can open what
+// the press closed, also when the release of the press never came. A modifier is
+// part of the click it is held for.
+func TestAKeyEndsClosedByPress(t *testing.T) {
+	d := newDispatcherWithPopup(t)
+	in := dispatch.NewScriptInput()
+	prev := dispatch.SetInputSource(in)
+	t.Cleanup(func() { dispatch.SetInputSource(prev) })
+	root := core.NewBaseWidget("root")
+	root.SetBounds(render.Rect{W: 200, H: 200})
+	p := newFakePopup("p", render.Rect{X: 100, Y: 100, W: 50, H: 50})
+	popup.ShowPopup(p)
+	d.SimulateMouseDown(root, core.MouseButtonLeft, render.ScreenPoint{X: 10, Y: 10}, 0, time.Now())
+	for _, c := range []struct {
+		key  core.Key
+		want int
+	}{{core.KeyShift, 1}, {core.KeyEnter, 0}} {
+		in.SetKey(c.key, true)
+		d.DispatchFrame(root)
+		in.NextFrame()
+		if got := len(popup.ClosedByPress()); got != c.want {
+			t.Errorf("after key %v: %d count as closed by the press, want %d", c.key, got, c.want)
+		}
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -18,6 +19,7 @@ type fakeService struct {
 	release chan struct{}
 	started chan struct{}
 
+	mu    sync.Mutex // a stopped turn and the one after it may both be in Respond
 	reqs  []ChatRequest
 	calls atomic.Int32
 }
@@ -34,7 +36,9 @@ func (f *fakeService) Respond(_ context.Context, req ChatRequest, sink func(Chat
 	}
 	// The request slice is only read after the turn completes, which the
 	// Update-drained finish closure orders after these writes.
+	f.mu.Lock()
 	f.reqs = append(f.reqs, req)
+	f.mu.Unlock()
 	for _, ch := range f.chunks {
 		sink(ch)
 	}

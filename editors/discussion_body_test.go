@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/ricochet2200/glimmer/core"
-	_ "github.com/ricochet2200/glimmer/editors"
+	"github.com/ricochet2200/glimmer/editors"
 	"github.com/ricochet2200/glimmer/inputs"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
@@ -37,8 +37,12 @@ func TestDiscussionCommentBodyNeverShorterThanItsText(t *testing.T) {
 		d := inputs.NewDiscussion("disc")
 		d.SetSource(&inputs.CommentSliceSource{Items: []inputs.Comment{c}})
 
+		step := 1
+		if testing.Short() {
+			step = editors.DiscussionStepShort
+		}
 		short := 0
-		for w := 320; w <= 900; w++ {
+		check := func(w int) {
 			d.Layout(render.Rect{W: w, H: 4000})
 			for _, part := range []string{"row-body", "row-header"} {
 				id := "disc." + c.ID + "." + part
@@ -54,6 +58,10 @@ func TestDiscussionCommentBodyNeverShorterThanItsText(t *testing.T) {
 				}
 			}
 		}
+		for w := 320; w < 900; w += step {
+			check(w)
+		}
+		check(900)
 		if short > 0 {
 			t.Errorf("tinted=%v: %d short parts across widths 320..900", tinted, short)
 		}

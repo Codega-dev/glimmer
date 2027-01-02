@@ -240,8 +240,7 @@ func (f *FAB) Draw(s canvas.Surface) {
 		if icon == nil {
 			return
 		}
-		tint := color.RGBA{iconCol.R, iconCol.G, iconCol.B, 255}
-		s.DrawImageRectTinted(icon, image.Rect(x, y, x+icon.Bounds().Dx(), y+icon.Bounds().Dy()), tint)
+		s.DrawImageRectTinted(icon, image.Rect(x, y, x+icon.Bounds().Dx(), y+icon.Bounds().Dy()), iconCol)
 	}
 
 	if f.extended != "" {

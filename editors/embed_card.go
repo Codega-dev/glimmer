@@ -12,6 +12,7 @@ import (
 
 	"github.com/ricochet2200/glimmer/canvas"
 	"github.com/ricochet2200/glimmer/core"
+	"github.com/ricochet2200/glimmer/dispatch"
 	"github.com/ricochet2200/glimmer/inputs"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
@@ -353,7 +354,7 @@ func newCardWidget(parent *cardStackWidget) *cardWidget {
 }
 
 func (w *cardWidget) Draw(s canvas.Surface) {
-	if !w.focused {
+	if !w.focused || !dispatch.FocusVisible() {
 		return
 	}
 	b := w.Bounds()

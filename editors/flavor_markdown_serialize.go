@@ -749,8 +749,16 @@ func crossRunBracketRisk(runs []emphRun) bool {
 		}
 	}
 	rs := []rune(b.String())
+	unclosed := 0
 	for i := range rs {
-		if rs[i] == '[' && !isEscapedPunctAt(rs, i) && bracketStartsLink(rs, i) {
+		if rs[i] != '[' || isEscapedPunctAt(rs, i) {
+			continue
+		}
+		starts, closed := bracketStartsLink(rs, i)
+		if !closed {
+			unclosed++
+		}
+		if starts || unclosed > unclosedMost {
 			return true
 		}
 	}
@@ -1610,6 +1618,11 @@ func linkSpanSideMatches(children []Node, start, step, lo int, url, title string
 	return false
 }
 
+// unclosedMost is how many brackets of one run may be looked through to its end for
+// nothing before escapeInlineTextOnce escapes the rest unseen: each costs the length
+// of the run.
+const unclosedMost = 200
+
 // escapeInlineText backslash-escapes literal punctuation in a text run at
 // the positions where leaving it bare would change how the line parses.
 // text is source text already (see sourceLeaves): the escapes in it are passed
@@ -1671,6 +1684,7 @@ func escapeInlineTextOnce(text string, marks inlineMarks, inLink bool, tickCount
 	}
 	var b strings.Builder
 	b.Grow(len(text) + 8)
+	unclosed := 0 // brackets looked through to the end of the text for nothing
 	for i := 0; i < len(rs); {
 		r := rs[i]
 		if r == '\\' {
@@ -1730,7 +1744,15 @@ func escapeInlineTextOnce(text string, marks inlineMarks, inLink bool, tickCount
 			}
 			i = j
 		case '[':
-			if inLink || brackets || bracketStartsLink(rs, i) {
+			// Escaping is always right; past unclosedMost it saves the look.
+			starts, closed := true, true
+			if !inLink && !brackets && unclosed < unclosedMost {
+				starts, closed = bracketStartsLink(rs, i)
+			}
+			if !closed {
+				unclosed++
+			}
+			if starts {
 				b.WriteString(`\[`)
 			} else {
 				b.WriteRune(r)
@@ -1801,8 +1823,9 @@ func delimiterRunRisk(r, prev, next rune) bool {
 // bracketStartsLink reports whether rs[i] opens a complete inline link or
 // image label, a reference link label, a link reference definition, or an
 // image marker that can be read as markup on re-parse. An unmatched or
-// incomplete bracket (e.g. "[Setup](") is literal text.
-func bracketStartsLink(rs []rune, i int) bool {
+// incomplete bracket (e.g. "[Setup](") is literal text. closed is false when the
+// text ended before that was known.
+func bracketStartsLink(rs []rune, i int) (starts, closed bool) {
 	depth := 1
 	j := i + 1
 	for j < len(rs) {
@@ -1821,11 +1844,11 @@ func bracketStartsLink(rs []rune, i int) bool {
 		}
 		j++
 	}
-	return false
+	return false, false
 closed:
 	k := j + 1
 	if k >= len(rs) {
-		return false
+		return false, true
 	}
 	switch rs[k] {
 	case '(':
@@ -1833,13 +1856,13 @@ closed:
 			// An empty label followed by "(" is always a link start;
 			// escape it even when the destination is incomplete, because
 			// a following inline leaf can complete it.
-			return true
+			return true, true
 		}
 		depth = 1
 		sawClose := false
 		for k++; k < len(rs); k++ {
 			if rs[k] == '\n' {
-				return false
+				return false, true
 			}
 			if rs[k] == '\\' && k+1 < len(rs) && isASCIIPunct(rs[k+1]) {
 				k++
@@ -1852,14 +1875,14 @@ closed:
 				depth--
 				sawClose = true
 				if depth == 0 {
-					return true
+					return true, true
 				}
 			}
 		}
 		// Goldmark can still end the destination at a close parenthesis
 		// even when unbalanced; escape rather than let a literal bracket
 		// become a link on the next read.
-		return sawClose
+		return sawClose, sawClose
 	case '[':
 		k++
 		for ; k < len(rs); k++ {
@@ -1868,17 +1891,17 @@ closed:
 				continue
 			}
 			if rs[k] == ']' {
-				return true
+				return true, true
 			}
 			if rs[k] == '[' || rs[k] == '\n' {
-				return false
+				return false, true
 			}
 		}
-		return false
+		return false, false
 	case ':':
-		return true
+		return true, true
 	}
-	return false
+	return false, true
 }
 
 // countBacktickRuns tallies the backtick delimiter runs that a block's children

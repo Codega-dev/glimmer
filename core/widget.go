@@ -306,7 +306,11 @@ func (b *BaseWidget) Bounds() render.Rect { return b.bounds }
 // itself through Repaint/RepaintSelf; geometry is what this reports on.
 func (b *BaseWidget) SetBounds(r render.Rect) {
 	if b.bounds != r {
-		invalidate(b.id, "bounds")
+		if b.bounds.W == r.W && b.bounds.H == r.H {
+			invalidatePlace(b.id, "bounds")
+		} else {
+			invalidate(b.id, "bounds")
+		}
 		b.needsRepaint = true
 	}
 	b.bounds = r
@@ -328,11 +332,17 @@ func (b *BaseWidget) SetVisible(v bool) {
 // ProbeVisible sets the visibility flag without marking the widget, for a container
 // that tries arrangements of its children while it measures them. Such a container
 // runs every frame, and marking a child it hides and shows again would keep the
-// window from ever going idle.
+// window from ever going idle. It does drop what containers remember of their
+// measurements, since a hidden child takes no room.
 //
 // **invariant:** the caller leaves the flag as it found it, or makes the change
 // known with SetVisible.
-func (b *BaseWidget) ProbeVisible(v bool) { b.visible = v }
+func (b *BaseWidget) ProbeVisible(v bool) {
+	if b.visible != v {
+		ForgetMeasures()
+	}
+	b.visible = v
+}
 
 // SetEnabled toggles the widget's enabled flag. Read with IsEnabled.
 func (b *BaseWidget) SetEnabled(e bool) {
@@ -730,12 +740,22 @@ func (b *BaseWidget) ClampToHints(natural render.Size, c render.Constraints) ren
 
 // SetMinSize / SetMaxSize / SetPreferredSize / SetStretch are convenience
 // setters for the Hints field.
-func (b *BaseWidget) SetMinSize(w, h int)       { b.Hints.Min = render.Size{W: w, H: h} }
-func (b *BaseWidget) SetMaxSize(w, h int)       { b.Hints.Max = render.Size{W: w, H: h} }
-func (b *BaseWidget) SetPreferredSize(w, h int) { b.Hints.Preferred = render.Size{W: w, H: h} }
+func (b *BaseWidget) SetMinSize(w, h int)       { setHint(&b.Hints.Min, render.Size{W: w, H: h}) }
+func (b *BaseWidget) SetMaxSize(w, h int)       { setHint(&b.Hints.Max, render.Size{W: w, H: h}) }
+func (b *BaseWidget) SetPreferredSize(w, h int) { setHint(&b.Hints.Preferred, render.Size{W: w, H: h}) }
 func (b *BaseWidget) SetStretch(h, v int) {
-	b.Hints.StretchH = h
-	b.Hints.StretchV = v
+	setHint(&b.Hints.StretchH, h)
+	setHint(&b.Hints.StretchV, v)
+}
+
+// setHint writes one size hint and, when it changed, drops what containers remember
+// of their measurements. It does not mark the frame: the setters never have, so a
+// caller that wants the change on screen repaints.
+func setHint[T comparable](field *T, v T) {
+	if *field != v {
+		*field = v
+		ForgetMeasures()
+	}
 }
 
 // SetGridSpan sets how many columns the widget spans in an auto-fit grid
@@ -743,7 +763,7 @@ func (b *BaseWidget) SetStretch(h, v int) {
 // and a larger count than the grid has columns clamps to the row. The author of
 // the parent's file sets it on the child, like SetStretch. Only the auto-fit
 // grid reads it.
-func (b *BaseWidget) SetGridSpan(n int) { b.Hints.Span = n }
+func (b *BaseWidget) SetGridSpan(n int) { setHint(&b.Hints.Span, n) }
 
 // GridSpan reports the span set with SetGridSpan (0 when unset).
 func (b *BaseWidget) GridSpan() int { return b.Hints.Span }
@@ -752,7 +772,7 @@ func (b *BaseWidget) GridSpan() int { return b.Hints.Span }
 // value is StackAlignStretch, which gives the child the inner area's extent
 // on the horizontal axis, capped at Hints.Max when it is above zero, placed
 // at the start. Callers should trigger a relayout after calling this.
-func (b *BaseWidget) SetStackAlignH(a StackAlign) { b.Hints.StackAlignH = a }
+func (b *BaseWidget) SetStackAlignH(a StackAlign) { setHint(&b.Hints.StackAlignH, a) }
 
 // StackAlignH reports the horizontal alignment set with SetStackAlignH.
 func (b *BaseWidget) StackAlignH() StackAlign { return b.Hints.StackAlignH }
@@ -761,7 +781,7 @@ func (b *BaseWidget) StackAlignH() StackAlign { return b.Hints.StackAlignH }
 // value is StackAlignStretch, which gives the child the inner area's extent
 // on the vertical axis, capped at Hints.Max when it is above zero, placed
 // at the start. Callers should trigger a relayout after calling this.
-func (b *BaseWidget) SetStackAlignV(a StackAlign) { b.Hints.StackAlignV = a }
+func (b *BaseWidget) SetStackAlignV(a StackAlign) { setHint(&b.Hints.StackAlignV, a) }
 
 // StackAlignV reports the vertical alignment set with SetStackAlignV.
 func (b *BaseWidget) StackAlignV() StackAlign { return b.Hints.StackAlignV }
@@ -778,12 +798,12 @@ func (b *BaseWidget) StackAlignV() StackAlign { return b.Hints.StackAlignV }
 // Hidden, Auto, Scroll) wins.
 func (b *BaseWidget) SetFixedSize(w, h int) {
 	if w > 0 {
-		b.Hints.Min.W = w
-		b.Hints.Max.W = w
+		setHint(&b.Hints.Min.W, w)
+		setHint(&b.Hints.Max.W, w)
 	}
 	if h > 0 {
-		b.Hints.Min.H = h
-		b.Hints.Max.H = h
+		setHint(&b.Hints.Min.H, h)
+		setHint(&b.Hints.Max.H, h)
 	}
 }
 
@@ -1160,7 +1180,7 @@ func (b *BaseWidget) DrawCachedSelf(s canvas.Surface, painter func(layer canvas.
 		b.cacheSurface = s.NewLayer(cw, ch)
 		b.cacheBorrowed = false
 		b.needsRepaint = true
-		MarkFrameDirty()
+		frameGen.Add(1) // a picture, not a size: measurements hold
 	}
 	if b.needsRepaint {
 		noteRaster(b.id)

@@ -17,7 +17,7 @@ import (
 var confirmSeq atomic.Uint64
 
 // Confirm shows a modal dialog titled message with Cancel / confirmLabel
-// actions, sized to the running app via anchor's root bounds, and calls
+// actions, sized to the screen that anchor lives on, and calls
 // onConfirm when the user accepts. The dialog dismisses on either choice. The
 // host's auto-plumbed row-delete composes this rather than hand-rolling a
 // dialog per page.
@@ -33,8 +33,7 @@ var confirmSeq atomic.Uint64
 // don't need it ignore the return.
 func Confirm(anchor core.Widget, message, confirmLabel string, onConfirm func()) *dialogs.Dialog {
 	d := newConfirmDialog(message, confirmLabel, onConfirm)
-	w, h := rootBounds(anchor)
-	d.Show(w, h)
+	d.OpenIn(anchor)
 	return d
 }
 
@@ -63,14 +62,4 @@ func newConfirmDialog(message, confirmLabel string, onConfirm func()) *dialogs.D
 	actions.RemoveButton(1)
 	d.AddAction(actions)
 	return d
-}
-
-// rootBounds returns the viewport size by walking to the top of anchor's parent
-// chain — the same way a page sizes a modal to the screen.
-func rootBounds(anchor core.Widget) (int, int) {
-	if anchor == nil {
-		return 0, 0
-	}
-	b := core.RootOf(anchor).Bounds()
-	return b.W, b.H
 }

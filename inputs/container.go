@@ -7,6 +7,7 @@ import (
 	"github.com/ricochet2200/glimmer/canvas"
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/dispatch"
+	"github.com/ricochet2200/glimmer/internal/measured"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
 )
@@ -127,6 +128,9 @@ type Container struct {
 	// See applyContentMin.
 	authoredMin  render.Size
 	publishedMin render.Size
+
+	// measured answers a Measure this layout pass has already asked. See Measure.
+	measured measured.Memo[core.SizeHints]
 }
 
 func NewContainer(id string) *Container {
@@ -290,10 +294,13 @@ func (c *Container) installScrollHandlers() {
 	}
 }
 
-// relayoutScrolled re-arranges children at the current scroll offset and repaints.
+// relayoutScrolled repaints and re-arranges children at the current scroll offset.
+// The repaint comes first: it makes containers forget their measurements, so after
+// the layout it would throw away the ones the frame's own layout pass can use.
 func (c *Container) relayoutScrolled() {
-	c.Layout(c.Bounds())
 	c.Repaint()
+	c.Layout(c.Bounds())
+	measured.Scrolled()
 }
 
 // ScrollOffset returns the current scroll offset in pixels (x, y).
@@ -302,6 +309,7 @@ func (c *Container) ScrollOffset() (x, y int) { return c.scroll.OffsetX, c.scrol
 // ScrollTo sets the scroll offset in pixels, clamps it to the scrollable range,
 // and re-arranges. Components for an OverflowVisible axis have no effect.
 func (c *Container) ScrollTo(x, y int) {
+	c.placeRows()
 	c.scroll.OffsetX, c.scroll.OffsetY = x, y
 	c.scroll.Clamp()
 	c.scroll.noteScrolled()
@@ -318,6 +326,7 @@ func (c *Container) ScrollBy(dx, dy int) (restX, restY int) {
 	if !c.scrollsAny() {
 		return dx, dy
 	}
+	c.placeRows()
 	beforeX, beforeY := c.scroll.OffsetX, c.scroll.OffsetY
 	restX, restY = c.scroll.ScrollBy(dx, dy)
 	if c.scroll.OffsetX != beforeX || c.scroll.OffsetY != beforeY {
@@ -368,7 +377,7 @@ func (c *Container) FollowEnd() bool { return c.scroll.FollowEnd() }
 // paints only when the width is > 0). Colours read live tokens so a theme edit
 // cascades — this replaced the theme.ContainerStyles table.
 func (c *Container) containerAppearance() (text color.RGBA, borderW, elevation, pad int) {
-	tok := theme.Active().Tokens
+	tok := &theme.Active().Tokens
 	p := tok.Space(theme.InsetUnitLg)
 	switch c.variant {
 	case theme.ContainerOutlined:
@@ -388,7 +397,7 @@ func (c *Container) containerAppearance() (text color.RGBA, borderW, elevation, 
 // is transparent (chrome-free layout host). A Filled container at elevation 0
 // with restFill set (a Filled Card) paints restFill instead.
 func (c *Container) variantFill(elevation int) color.RGBA {
-	tok := theme.Active().Tokens
+	tok := &theme.Active().Tokens
 	switch c.variant {
 	case theme.ContainerPlain:
 		return color.RGBA{}
@@ -474,12 +483,12 @@ func (c *Container) resolvedElevation() int {
 // when set, then merged under any per-instance render.Style (SetStyle still wins,
 // for the legacy node.Props["style"] path during the transition).
 func (c *Container) resolveStyle() *render.Style {
-	tok := theme.Active().Tokens
+	tok := &theme.Active().Tokens
 	text, borderW, _, pad := c.containerAppearance()
 
 	width := borderW
 	if !c.BorderWidth.IsZero() {
-		width = c.BorderWidth.Resolve(tok)
+		width = c.BorderWidth.Resolve(*tok)
 	}
 	elev := c.resolvedElevation()
 	fillC := c.Fill.Or(c.variantFill(elev))
@@ -496,7 +505,7 @@ func (c *Container) resolveStyle() *render.Style {
 		st.BorderColor = &bc
 	}
 	if !c.FillGradient.IsZero() {
-		g := c.FillGradient.Resolve(tok)
+		g := c.FillGradient.Resolve(*tok)
 		st.BackgroundGradient = &g
 	}
 	return c.ResolveStyle(st)
@@ -508,6 +517,12 @@ func (c *Container) resolveStyle() *render.Style {
 // consumer that needs it — the host canvas computing drop zones — reads it
 // here rather than guessing from theme.Container.Default.
 func (c *Container) EffectivePadding() render.Box {
+	if c.Style() == nil && c.DerivedStyle() == nil {
+		// Measure asks this of every container in the tree, so the common case
+		// builds no style to read one field of it.
+		_, _, _, pad := c.containerAppearance()
+		return render.Box{Left: pad, Top: pad, Right: pad, Bottom: pad}
+	}
 	return c.resolveStyle().Padding
 }
 
@@ -605,11 +620,31 @@ func (c *Container) effElevation() theme.DimValue {
 // its size hints like any other widget (CLAUDE.md), and what it needs is what
 // its content needs.
 //
+// The answer is remembered until something changes (measured.Memo), because one
+// layout pass asks a nested container the same question once for every level above
+// it. The minimum it published then is published again with it.
+//
 // **invariant:** Measure never reports more than a positive Hints.Max on
 // either axis.
 // **invariant:** a fixed axis with Overflow Default clips and scrolls when its
 // content is larger, and reserves no gutter while the content fits.
 func (c *Container) Measure(con render.Constraints) render.Size {
+	hints := c.Hints
+	hints.Min = c.authoredMinNow()
+	mode := int(c.OverflowX)<<8 | int(c.OverflowY)
+	out := c.measured.Measure(con, hints, mode, func() measured.Answer {
+		return measured.Answer{Size: c.measure(con), Min: c.Hints.Min}
+	})
+	if c.Hints.Min != out.Min {
+		// Remembered, so the last minimum published was for other constraints.
+		c.authoredMin = hints.Min
+		c.Hints.Min, c.publishedMin = out.Min, out.Min
+	}
+	return out.Size
+}
+
+// measure is Measure without the memory.
+func (c *Container) measure(con render.Constraints) render.Size {
 	ex, ey := c.EffectiveOverflowX(), c.EffectiveOverflowY()
 	natural := render.Size{}
 	if c.LayoutEngine() == nil {
@@ -619,12 +654,12 @@ func (c *Container) Measure(con render.Constraints) render.Size {
 		// An empty container keeps zero natural size so its hints alone
 		// decide (an accent bar's MinSize, not padding).
 		if len(core.VisibleChildren(c.Children())) > 0 {
-			st := c.resolveStyle()
-			inner := core.DeductPadding(con, st.Padding)
-			natural = c.measureContent(render.Rect{W: inner.MaxW, H: inner.MaxH}).Add(st.Padding)
+			pad := c.EffectivePadding()
+			inner := core.DeductPadding(con, pad)
+			natural = c.measureContent(render.Rect{W: inner.MaxW, H: inner.MaxH}).Add(pad)
 		}
 	} else if true {
-		st := c.resolveStyle()
+		pad := c.EffectivePadding()
 		// Measure children within our own capped width (see BaseWidget.Measure):
 		// a fixed/max-width container laid out narrower than the incoming
 		// constraint must compute a wrapping child's height at the width it
@@ -632,12 +667,12 @@ func (c *Container) Measure(con render.Constraints) render.Size {
 		if mx := c.Hints.Max.W; mx > 0 && (con.MaxW <= 0 || mx < con.MaxW) {
 			con.MaxW = mx
 		}
-		inner := core.DeductPadding(con, st.Padding)
+		inner := core.DeductPadding(con, pad)
 		dx, dy := c.derivedX(), c.derivedY()
 		// A derived Auto measures its content bounded at the box on that axis,
 		// the viewport layoutScrolled will give it.
 		if dy {
-			mh := core.DeductPadding(render.Constraints{MaxH: c.Hints.Max.H}, st.Padding).MaxH
+			mh := core.DeductPadding(render.Constraints{MaxH: c.Hints.Max.H}, pad).MaxH
 			if inner.MaxH <= 0 || mh < inner.MaxH {
 				inner.MaxH = mh
 			}
@@ -646,7 +681,7 @@ func (c *Container) Measure(con render.Constraints) render.Size {
 		// scrollable axes narrow (layoutScrolled), so measure at that width. An
 		// explicit Auto / Scroll reserves its gutter up front; a derived Auto
 		// only once its content overflows (below).
-		tok := theme.Active().Tokens
+		tok := &theme.Active().Tokens
 		barW := tok.Space(theme.ScrollbarUnits)
 		gutter := tok.ScrollbarGutter(barW)
 		gutterY := ey.scrolls() && !dy
@@ -657,9 +692,11 @@ func (c *Container) Measure(con render.Constraints) render.Size {
 		if gutterX && inner.MaxH > 0 {
 			inner.MaxH = max(0, inner.MaxH-gutter)
 		}
+		// The limit stays for content that scrolls, too: a child that takes whatever
+		// height it is offered has the container ask for that height.
 		kids := c.LayoutInputs()
 		sz := c.LayoutEngine().Measure(kids, inner)
-		padW, padH := st.Padding.Left+st.Padding.Right, st.Padding.Top+st.Padding.Bottom
+		padW, padH := pad.Left+pad.Right, pad.Top+pad.Bottom
 		// Fit before scroll: the derived gutter appears only when the content is
 		// larger than the box, and the content is measured again inside it (Y
 		// first, then X, as layoutScrolled does).
@@ -679,7 +716,7 @@ func (c *Container) Measure(con render.Constraints) render.Size {
 				}
 			}
 		}
-		natural = sz.Add(st.Padding)
+		natural = sz.Add(pad)
 		if gutterY {
 			natural.W += gutter
 		}
@@ -689,7 +726,7 @@ func (c *Container) Measure(con render.Constraints) render.Size {
 		// After Measure, not before: children that derive their own min during
 		// Measure (ComboBox, TextInput, nested Containers) have only just
 		// published it.
-		c.applyContentMin(c.LayoutEngine().MinSize(kids).Add(st.Padding))
+		c.applyContentMin(c.LayoutEngine().MinSize(kids).Add(pad))
 	}
 	result := c.ClampToHints(natural, con)
 	// A scrollable / clipping axis ABSORBS its overflow — report the viewport
@@ -770,6 +807,9 @@ func (c *Container) Layout(r render.Rect) {
 	// re-rasterised every container on every layout pass — once per frame under a
 	// host like ebiten, whose Game.Layout runs per tick.
 	c.SetBounds(r)
+	if c.rows != nil {
+		c.rows.unplaced = false
+	}
 	st := c.resolveStyle()
 	inner := render.Rect{
 		X: r.X + st.Padding.Left,
@@ -927,6 +967,7 @@ func (c *Container) layoutScrolled(inner render.Rect) {
 // (the Variant-derived appearance overlaid by the style fields and any
 // per-instance style); a style which paints nothing costs no layer.
 func (c *Container) Draw(s canvas.Surface) {
+	c.placeRows()
 	st := c.resolveStyle()
 	w, h := c.Bounds().W, c.Bounds().H
 	// Soft role: the corner radius is derived from the container's size rather

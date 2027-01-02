@@ -56,8 +56,8 @@ func (m *Menu) MatchCount() int {
 	return len(m.visibleIndexes())
 }
 
-// MoveHighlight steps the highlight, clamped to the matches. No-op with no
-// matches.
+// MoveHighlight steps the highlight, clamped to the matches, and scrolls an
+// open popup so that the highlighted row is in view. No-op with no matches.
 func (m *Menu) MoveHighlight(delta int) {
 	n := len(m.visibleIndexes())
 	if n == 0 {
@@ -72,6 +72,9 @@ func (m *Menu) MoveHighlight(delta int) {
 		m.highlight = n - 1
 	}
 	m.syncHighlight()
+	if m.pop != nil {
+		m.content.scrollToRow(m.highlight)
+	}
 }
 
 // PickHighlighted runs the highlighted row's OnClick (which closes the
@@ -96,9 +99,13 @@ func (m *Menu) resetHighlight() {
 	m.highlight = 0
 }
 
-// rebuildOpen rebuilds an open popup's rows after a filter or item change
-// and reflows the paper around the new content height.
+// rebuildOpen gives an open popup its rows anew after a filter or item change
+// and reflows the paper around them. The rows start at the top, and a submenu,
+// which belongs to a row that may be gone, closes.
 func (m *Menu) rebuildOpen() {
-	m.buildContent()
+	m.closeSubmenu()
+	m.fillContent()
+	m.content.scrollY = 0
+	m.pop.MinWidth = m.measuredWidth()
 	m.pop.Layout(render.Rect{})
 }

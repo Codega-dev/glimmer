@@ -22,7 +22,9 @@ Items without an icon line up with items that have one: when any item carries an
   `Space(7)` across). Empty means no avatar; `IconName` wins when both are set.
 
 Both paint in Standard and Complete mode alike, and the Menu grows those
-rows to fit; a one-line item is unchanged.
+rows to fit; a one-line item is unchanged. A one-line Initials row (no
+`Detail`) keeps the single-line row height and centres its label on the
+avatar.
 
 Shots (`cmd/widget-shots/menushots`), compared against the design's Completion
 board:
@@ -35,6 +37,7 @@ board:
 | ![Command rows](../../../../shots/menu-complete-command.png) | command rows, label plus usage, no avatar |
 | ![Command, highlighted row](../../../../shots/menu-complete-command-highlight.png) | the second command highlighted |
 | ![Standard, one line](../../../../shots/menu-standard-one-line.png) | a plain one-line Standard menu, unchanged |
+| ![Standard, Initials one line](../../../../shots/menu-standard-initials-one-line.png) | Initials with no Detail, label centred on the avatar, row the height of a plain row |
 
 The Menu has no "No one matches" state of its own (the Completer closes the
 popup when nothing matches), so the design's no-matches cell has no shot.
@@ -62,6 +65,11 @@ one-shot loader, `SetCommit` returns the text that replaces the trigger word
 key handling (Up/Down step, Enter/Tab commit, Esc closes). Chat's `/` slash
 popup and an `@` mention popup are the same completer with different rows.
 
+A pick is an edit like typing, whether it came from a key, a click or a touch: the
+caret stands after the inserted text, the input has the keyboard focus, and one undo
+brings back the word that was typed. The word is the last one of the text; a trigger
+typed in the middle of it offers nothing.
+
 In query mode (`SetQuery`), the host supplies rows live as the trigger word
 changes: `check` calls the query function with the current query whenever it
 changes, the host delivers matches through `SetItems`, and those rows are
@@ -69,6 +77,13 @@ shown unfiltered (the menu filter is set to `""`), with the popup closing when
 none are delivered; `SetSupplier` is ignored while a query function is set.
 `SetWordFunc` overrides the set of runes that may follow the trigger in the
 word (nil keeps letters, digits, `-` and `_`; whitespace never belongs).
+
+## Changing an open menu
+
+`SetItems`, and `SetFilter` in Complete mode, refill an open menu in place: the paper
+takes the size of the new rows, the list starts at the top and a submenu closes. What is
+on screen is what a click or `PickHighlighted` picks, and `MoveHighlight` scrolls
+the highlighted row into view.
 
 ## Error line
 

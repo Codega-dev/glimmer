@@ -51,7 +51,8 @@ skipped frame keeps the previous image and an idle window does almost no work.
 A host that needs raw frames every tick (a custom loop, a headless harness)
 calls the methods directly instead of embedding `Game`:
 
-- `mw.MeasureAndLayout(width, height)` — the unconditional layout pass.
+- `mw.MeasureAndLayout(width, height)` — the unconditional layout pass. It measures
+  everything afresh, so a change nothing marked shows.
 - `mw.LayoutIfChanged(width, height)` — the same, skipped when nothing changed.
 - `mw.DrawRoot(screen)` / `mw.DrawRootIfChanged(screen)` — paint now, or paint
   only when something changed.

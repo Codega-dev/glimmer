@@ -213,8 +213,7 @@ func (fe *FileExplorer) promptNew(parentDir string, isDir bool) {
 	}
 	fe.renameInput.SetSelection(0, end)
 
-	rootW, rootH := fe.rootSize()
-	fe.renameDialog.Show(rootW, rootH)
+	fe.renameDialog.OpenIn(fe)
 	dispatch.SetFocus(fe.renameInput)
 }
 
@@ -252,7 +251,8 @@ func (fe *FileExplorer) suggestNewName(parentDir, base string) string {
 
 // deleteSelection opens the modal delete-confirmation dialog; the actual
 // removal happens in commitDelete once the user confirms. Deleting files is
-// destructive and unrecoverable from the explorer, so it always confirms.
+// destructive and unrecoverable from the explorer, so it always confirms, with
+// the host's DeleteQuestion where that knows better.
 func (fe *FileExplorer) deleteSelection() {
 	sel := fe.SelectedEntries()
 	if len(sel) == 0 || fe.OnDelete == nil {
@@ -260,8 +260,7 @@ func (fe *FileExplorer) deleteSelection() {
 	}
 	fe.pendingDelete = sel
 	fe.deleteDialog.SetContent(fe.buildDeleteBody(sel))
-	rootW, rootH := fe.rootSize()
-	fe.deleteDialog.Show(rootW, rootH)
+	fe.deleteDialog.OpenIn(fe)
 }
 
 // buildDeleteBody renders the confirmation summary: a headline, the names
@@ -278,7 +277,14 @@ func (fe *FileExplorer) buildDeleteBody(sel []FileEntry) core.Widget {
 	add := func(suffix, text string) {
 		body.AddChild(inputs.NewLabel(fe.ID()+".delete"+suffix, text))
 	}
-	add("Head", fmt.Sprintf("Delete %d %s? This cannot be undone.", len(sel), noun))
+	question := ""
+	if fe.DeleteQuestion != nil {
+		question = fe.DeleteQuestion(sel)
+	}
+	if question == "" {
+		question = fmt.Sprintf("Delete %d %s? This cannot be undone.", len(sel), noun)
+	}
+	add("Head", question)
 	for i, e := range sel {
 		add(fmt.Sprintf("Sel%d", i), "• "+e.displayName())
 	}
@@ -377,8 +383,7 @@ func (fe *FileExplorer) beginRename() {
 	}
 	fe.renameInput.SetSelection(0, end)
 
-	rootW, rootH := fe.rootSize()
-	fe.renameDialog.Show(rootW, rootH)
+	fe.renameDialog.OpenIn(fe)
 	dispatch.SetFocus(fe.renameInput)
 }
 
@@ -467,12 +472,4 @@ func (fe *FileExplorer) cancelRename() {
 	if fe.renameDialog != nil && fe.renameDialog.IsOpen() {
 		fe.renameDialog.Close()
 	}
-}
-
-func (fe *FileExplorer) rootSize() (int, int) {
-	b := core.RootOf(fe).Bounds()
-	if b.W == 0 || b.H == 0 {
-		b = fe.Bounds()
-	}
-	return b.W, b.H
 }

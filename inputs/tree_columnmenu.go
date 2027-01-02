@@ -5,6 +5,7 @@ import (
 	"image/color"
 
 	"github.com/ricochet2200/glimmer/canvas"
+	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/menus"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
@@ -220,19 +221,53 @@ func (tt *Tree) DrawOverlay(screen canvas.Surface) {
 // tooling / widget-shots that need to drive the open menu's items.
 func (tt *Tree) ColumnMenu() *Menu { return tt.colMenu }
 
+// headerAnchor is the point under a column's header that a popover of that column
+// hangs from. It is the same widget for the same column, so that a second press on
+// what opened the popover is known as one; see [PopoverClosedByPress].
+type headerAnchor struct {
+	col int
+	w   *core.BaseWidget
+}
+
+// at puts the anchor for col at p.
+func (a *headerAnchor) at(id string, col int, p render.Point) core.Widget {
+	if a.w == nil || a.col != col {
+		a.col, a.w = col, core.NewBaseWidget(id)
+	}
+	a.w.SetBounds(render.Rect{X: p.X, Y: p.Y})
+	return a.w
+}
+
 // openColumnMenu builds and shows the built-in column menu for col at
-// screen point at. No-op when the menu would be empty.
+// screen point at, which is where the header was clicked. No-op when the menu
+// would be empty.
 func (tt *Tree) openColumnMenu(col int, at render.Point) {
+	if tt.fillColumnMenu(col) {
+		tt.colMenu.Show(at)
+	}
+}
+
+// openColumnMenuUnderButton is openColumnMenu for a press on the column's "⋮".
+func (tt *Tree) openColumnMenuUnderButton(col int) {
+	if tt.fillColumnMenu(col) {
+		at := render.Point{X: tt.columnMenuRect(col).X, Y: tt.headerTop() + tt.headerH()}
+		tt.colMenu.openWith(tt.colMenuAt.at(tt.ID()+"-colmenu_anchor", col, at), nil)
+	}
+}
+
+// fillColumnMenu gives the column menu the items for col and reports whether there
+// are any.
+func (tt *Tree) fillColumnMenu(col int) bool {
 	items := tt.buildColumnMenuItems(col)
 	if len(items) == 0 {
-		return
+		return false
 	}
 	if tt.colMenu == nil {
 		tt.colMenu = NewMenu(tt.ID()+"-colmenu", items)
 	} else {
 		tt.colMenu.Items = items
 	}
-	tt.colMenu.Show(at)
+	return true
 }
 
 // buildColumnMenuItems assembles the column menu for col from the

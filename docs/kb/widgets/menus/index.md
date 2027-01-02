@@ -55,7 +55,12 @@ before showing.
   dropdown / menu-button pattern). `Button.Menu` does this for you.
 - `Show(point)` — opens at a screen point (the right-click context-menu pattern).
 
-`Hide` closes it; click-outside dismisses automatically. There is no separate
+`Hide` closes it; click-outside dismisses automatically. A press on the button
+that opened it with `ShowAnchored` closes it too, and the click of that press does
+not open it again: the host calls `ShowAnchored` on every click and need not ask
+whether the menu is open. A row with a submenu is no such button: a click on it
+leaves its submenu open, whichever was open before. That holds while the click is being handled; a host that
+opens its menu later, after an answer from elsewhere, has to decide by itself. There is no separate
 "context menu" type — a context menu is just a `Menu` opened at the cursor with
 `Show`.
 

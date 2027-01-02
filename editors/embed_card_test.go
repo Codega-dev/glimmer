@@ -133,7 +133,7 @@ func TestCardOpensItsLink(t *testing.T) {
 		}
 
 		p, opened = cardReader(t, src, 500, core.AccessRead)
-		before := p.img
+		before := cloneImage(t, p.img)
 		p.press(1, core.KeyTab)
 		if at := cardMiddle(t, p); samePixels(before, p.img, at.Y-40, at.Y+40) {
 			t.Error("nothing shows that the keyboard is on the card")
@@ -156,6 +156,17 @@ func TestCardOpensItsLink(t *testing.T) {
 			t.Errorf("a writer's Primary+click opened %q, want %q", *opened, page)
 		}
 	}
+}
+
+func cloneImage(t *testing.T, src image.Image) image.Image {
+	t.Helper()
+	dst := image.NewRGBA(src.Bounds())
+	for y := src.Bounds().Min.Y; y < src.Bounds().Max.Y; y++ {
+		for x := src.Bounds().Min.X; x < src.Bounds().Max.X; x++ {
+			dst.Set(x, y, src.At(x, y))
+		}
+	}
+	return dst
 }
 
 func samePixels(a, b image.Image, y0, y1 int) bool {

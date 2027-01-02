@@ -361,7 +361,9 @@ Each axis has an Overflow field, and `NewContainer` starts both at
   bounds, with no scrollbar. `OverflowHidden` clips through the scrolled path
   with no bar and no wheel scrolling. `OverflowAuto` and `OverflowScroll`
   behave as they always have: the gutter is reserved whether or not the bar
-  shows, and the content is measured unbounded on the axis.
+  shows, and the content is laid out unbounded on the axis. `Measure` offers the
+  content the container's own limit, so a child that takes whatever height it is
+  offered fills the viewport instead of vanishing.
 
 The row case is why the clamp matters. A fixed 240 x 140 box holding content
 taller than 140 used to measure its content's height. In a row,
