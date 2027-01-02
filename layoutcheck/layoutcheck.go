@@ -235,7 +235,10 @@ func textBox(tp core.TextPainter) (box render.Rect, multi bool, ok bool) {
 	if r.NaturalH <= 0 || r.Box.W <= 0 || r.Box.H <= 0 {
 		return render.Rect{}, false, false
 	}
-	if r.Box.H >= 2*r.NaturalH {
+	// More than one line: the text holds a line break, or it is wider than
+	// its box and the box is tall enough to wrap it. A single line in a
+	// tall box is still one line, judged by its own painted line.
+	if strings.Contains(r.Text, "\n") || (r.NaturalW > r.Box.W && r.Box.H >= 2*r.NaturalH) {
 		return render.Rect{}, true, false
 	}
 	y := r.Box.Y + (r.Box.H-r.NaturalH)/2

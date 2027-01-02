@@ -129,7 +129,10 @@ func TestChip_ContentCentredWhenWider(t *testing.T) {
 	}
 }
 
-func TestChip_PinsItsHeightInStretchLayout(t *testing.T) {
+// TestChip_KeepsOwnHeightInTallRow asserts a chip keeps its own height when
+// its row is taller (it is laid out at its natural height and centred, see
+// TestChip_CentresInTallerGrantedRect), and that an explicit SetMaxSize wins.
+func TestChip_KeepsOwnHeightInTallRow(t *testing.T) {
 	chipAlignTheme(t)
 	for _, size := range []ChipSize{ChipSizeMedium, ChipSizeSmall} {
 		c := NewChip("c", "Hello")
