@@ -196,7 +196,9 @@ func (t *TextInput) caretFromXY(absX, absY int) int {
 
 	// Multiline: pick the painted row from Y (offset by the scroll window —
 	// rows above scrollLine paint off the top), then the column within it.
-	bodyTop := t.Bounds().Y + t.labelRow() + t.valuePadTop(st)
+	// The row origin is shared with drawBody through valueBox: its Y already
+	// includes the label row, verticalOffset and the Bare centring term.
+	bodyTop := t.Bounds().Y + t.valueBox(st).Y + t.valuePadTop(st)
 	relY := absY - bodyTop
 	lineH := render.UITextHeight
 	if lineH <= 0 {
