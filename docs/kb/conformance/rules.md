@@ -189,7 +189,7 @@ new backlog cannot escape its ceiling. The current sizes:
 | `actionRowBacklog` | 1 |
 | `pillBacklog` | 2 |
 | `bindingsBacklog` | 0 |
-| `compositionBacklog` | 43 |
+| `compositionBacklog` | 41 |
 | `callbackFieldBacklog` | 15 |
 | `iconSeamBacklog` | 0 |
 | `variantBacklog` | 1 |

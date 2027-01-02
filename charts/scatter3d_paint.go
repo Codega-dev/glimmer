@@ -214,6 +214,7 @@ func (s *Scatter3D) Draw(dst canvas.Surface) {
 		s.paintStatic(painter{s: clip, dx: float64(r.X), dy: float64(r.Y)}, g, th.Tokens)
 	})
 	s.paintOver(painter{s: dst.SubSurface(image.Rect(b.X, b.Y, b.X+b.W, b.Y+b.H)), dx: float64(b.X), dy: float64(b.Y)}, g, th.Tokens)
+	s.drawDataError(dst)
 }
 
 func (s *Scatter3D) ground(tok theme.Tokens) color.RGBA {

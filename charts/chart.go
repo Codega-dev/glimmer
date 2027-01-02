@@ -192,7 +192,8 @@ type Chart struct {
 	// empty is the owned empty-state widget, built on first use
 	// (emptyStateFor) and parented to the chart; emptyAction re-publishes
 	// its button's click.
-	empty *inputs.EmptyState
+	empty   *inputs.EmptyState
+	dataErr *inputs.DataError
 	// loading is true while a bound source's query is in flight; the empty
 	// state stays hidden until it lands.
 	loading bool
@@ -617,6 +618,7 @@ func (c *Chart) Layout(r render.Rect) {
 	}
 	c.SetBounds(r)
 	c.layoutEmptyState()
+	c.layoutDataError()
 }
 
 // Measure reports the chart's natural size.
@@ -691,6 +693,7 @@ func (c *Chart) Draw(s canvas.Surface) {
 	ov := painter{s: s, dx: float64(b.X), dy: float64(b.Y)}
 	c.paintOverlay(ov, g, tok, st)
 	c.drawEmptyState(s)
+	c.drawDataError(s)
 }
 
 // paintStatic paints everything that survives a mouse move.
@@ -718,6 +721,8 @@ func (c *Chart) paintStatic(p painter, g geom, tok theme.Tokens, st chartPalette
 	}
 	if c.failedData() {
 		c.paintDataError(p, g, tok)
+		// The retry button is a live child painted after the cached layer,
+		// not part of the static paint: Draw paints it via drawDataError.
 		return
 	}
 	if !c.plotHasContent() {

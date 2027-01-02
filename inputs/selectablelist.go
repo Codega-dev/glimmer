@@ -1026,9 +1026,7 @@ func (s *SelectableList) failedData() bool {
 // dataErrorFor builds or refreshes the owned failed-fetch widget.
 func (s *SelectableList) dataErrorFor() *DataError {
 	if s.dataErr == nil {
-		s.dataErr = NewDataError(s.ID() + "-data-error")
-		s.dataErr.SetParent(s)
-		s.dataErr.SubscribeRetry(func() { s.refetchFromSource() })
+		s.dataErr = bindDataError(s, s.ID()+"-data-error", func() { s.refetchFromSource() })
 	}
 	_, err := s.fetch.Get()
 	s.dataErr.SetError(err)

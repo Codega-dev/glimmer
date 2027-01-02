@@ -7,6 +7,7 @@ import (
 
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/data"
+	"github.com/ricochet2200/glimmer/inputs"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
 )
@@ -104,6 +105,7 @@ type Scatter3D struct {
 	fetch    data.FetchState
 	dataTick int
 	loading  bool
+	dataErr  *inputs.DataError
 	frames   []data.Frame
 	own      *ColorScale
 
@@ -480,7 +482,10 @@ func (s *Scatter3D) repaintOver() { s.BaseWidget.RepaintSelf() }
 // ── Layout ──────────────────────────────────────────────────────────────────
 
 // Layout records the chart's rect.
-func (s *Scatter3D) Layout(r render.Rect) { s.SetBounds(r) }
+func (s *Scatter3D) Layout(r render.Rect) {
+	s.SetBounds(r)
+	s.layoutDataError()
+}
 
 // Measure reports the chart's natural size: the width offered and a height of
 // its own, which only a stretch weight grows, as on Chart.

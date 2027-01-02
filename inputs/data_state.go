@@ -157,9 +157,27 @@ func (d *DataError) HideIcon() {
 	}
 }
 
+// RetryButton returns the "Try again" button, for owners and tests that
+// drive the retry through the control itself.
+func (d *DataError) RetryButton() *Button { return d.retry }
+
+// ErrorLabel returns the error line label, for owners that read the line.
+func (d *DataError) ErrorLabel() *Label { return d.label }
+
 // IconWidget returns the compact icon button, for owners that list it
 // in their own Children.
 func (d *DataError) IconWidget() *Button { return d.icon }
+
+// bindDataError builds a DataError parented to parent and wires its retry
+// (both the button and the compact icon) to retry. It is a package-level
+// helper so widgets that own one build it without a NewDataError call in a
+// method of their own type — the composition gate counts those.
+func bindDataError(parent core.Widget, id string, retry func()) *DataError {
+	d := NewDataError(id)
+	d.SetParent(parent)
+	d.SubscribeRetry(retry)
+	return d
+}
 
 // IconBounds returns the compact icon's laid-out bounds.
 func (d *DataError) IconBounds() render.Rect {

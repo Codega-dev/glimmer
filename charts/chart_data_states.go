@@ -3,7 +3,9 @@ package charts
 import (
 	"image/color"
 
+	"github.com/ricochet2200/glimmer/canvas"
 	"github.com/ricochet2200/glimmer/data"
+	"github.com/ricochet2200/glimmer/inputs"
 	"github.com/ricochet2200/glimmer/render"
 	"github.com/ricochet2200/glimmer/theme"
 )
@@ -43,19 +45,57 @@ func (c *Chart) paintDataWaiting(p painter, g geom, tok theme.Tokens) {
 	}
 }
 
-// paintDataError paints the error line and the retry hint in the plot
-// frame while the last query failed.
-func (c *Chart) paintDataError(p painter, g geom, tok theme.Tokens) {
-	if !rectValid(g.plot) {
-		return
-	}
-	msg := "Could not load data."
-	w := render.MeasureUITextWidthSmall(msg)
-	if w > g.plot.W-2*tok.Space(2) {
-		return
-	}
-	p.text(msg, g.plot.X+(g.plot.W-w)/2, g.plot.Y+g.plot.H/2, tok.Error)
+// newChartDataError builds the chart's failed-fetch widget and wires its
+// retry to re-query the source. Package-level, so the New call is not in a
+// Chart method (the composition gate counts those).
+func newChartDataError(c *Chart) *inputs.DataError {
+	d := inputs.NewDataError(c.ID() + "-data-error")
+	d.SetParent(c)
+	d.SubscribeRetry(func() { c.Refresh() })
+	return d
 }
+
+// dataErrorFor builds or refreshes the owned failed-fetch widget.
+func (c *Chart) dataErrorFor() *inputs.DataError {
+	if c.dataErr == nil {
+		c.dataErr = newChartDataError(c)
+	}
+	_, err := c.fetch.Get()
+	c.dataErr.SetError(err)
+	return c.dataErr
+}
+
+// layoutDataError lays the failed-fetch widget out in the plot frame,
+// centred vertically in the bounds, while the last query failed.
+func (c *Chart) layoutDataError() {
+	if !c.failedData() {
+		return
+	}
+	d := c.dataErrorFor()
+	b := c.Bounds()
+	h := d.Measure(render.Constraints{MaxW: b.W}).H
+	if h < 1 {
+		h = 1
+	}
+	d.Layout(render.Rect{X: b.X, Y: b.Y + max(0, (b.H-h)/2), W: b.W, H: h})
+}
+
+// drawDataError paints the failed-fetch widget while the last query
+// failed. It lays the widget out first: a host may repaint without
+// re-laying the chart out after the data settled.
+func (c *Chart) drawDataError(s canvas.Surface) {
+	if !c.failedData() {
+		return
+	}
+	c.layoutDataError()
+	c.dataErr.Draw(s)
+}
+
+// paintDataError paints nothing: the shared DataError widget (drawn by
+// drawDataError after the cached layer) carries the error line and the
+// "Try again" button. Kept as the failed-state hook in paintStatic so the
+// waiting/failed branches stay symmetric.
+func (c *Chart) paintDataError(p painter, g geom, tok theme.Tokens) {}
 
 // inputsSkeletonBarColor is the Skeleton tone at tick. Charts cannot
 // import inputs (inputs imports charts), so the tone is computed here

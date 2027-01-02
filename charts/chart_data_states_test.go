@@ -37,7 +37,11 @@ func TestChartRetryAsksSourceAgain(t *testing.T) {
 	if len(c.Frames()) != 0 {
 		t.Fatalf("frames while failed = %d, want 0", len(c.Frames()))
 	}
-	c.Refresh()
+	de := c.dataErrorFor()
+	if de.RetryButton() == nil {
+		t.Fatal("no retry button on failed chart")
+	}
+	de.RetryButton().TriggerClick()
 	if st, _ := c.DataState(); st != data.StateReady {
 		t.Fatalf("state after retry = %v, want ready", st)
 	}
@@ -56,7 +60,11 @@ func TestScatter3DRetryAsksSourceAgain(t *testing.T) {
 	if st, _ := s.DataState(); st != data.StateFailed {
 		t.Fatalf("state = %v, want failed", st)
 	}
-	s.Refresh()
+	de := s.dataErrorFor()
+	if de.RetryButton() == nil {
+		t.Fatal("no retry button on failed scatter")
+	}
+	de.RetryButton().TriggerClick()
 	if st, _ := s.DataState(); st != data.StateReady {
 		t.Fatalf("state after retry = %v, want ready", st)
 	}

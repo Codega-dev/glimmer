@@ -170,15 +170,23 @@ func (c *Chart) drawEmptyState(s canvas.Surface) {
 
 // Children reports the owned EmptyState, but only while it fills the chart
 // (emptyStateShown, the predicate Layout and Draw read) — so its action
-// button is clickable and focusable then and unreachable otherwise.
+// button is clickable and focusable then and unreachable otherwise. The
+// owned DataError is likewise listed only while it fills the chart
+// (failedData), so its retry button is clickable then and unreachable
+// otherwise.
 func (c *Chart) Children() []core.Widget {
 	base := c.BaseWidget.Children()
-	if !c.emptyStateShown() {
+	if !c.emptyStateShown() && !c.failedData() {
 		return base
 	}
-	out := make([]core.Widget, 0, len(base)+1)
+	out := make([]core.Widget, 0, len(base)+2)
 	out = append(out, base...)
-	out = append(out, c.emptyStateFor())
+	if c.emptyStateShown() {
+		out = append(out, c.emptyStateFor())
+	}
+	if c.failedData() {
+		out = append(out, c.dataErrorFor())
+	}
 	return out
 }
 
@@ -193,13 +201,20 @@ func (c *Chart) Children() []core.Widget {
 // unmounted.
 func (c *Chart) AllChildren() []core.Widget {
 	children := c.Children()
-	if c.empty == nil {
-		return children
-	}
-	for _, w := range children {
-		if w == core.Widget(c.empty) {
-			return children
+	out := children
+	seen := func(w core.Widget) bool {
+		for _, ch := range out {
+			if ch == w {
+				return true
+			}
 		}
+		return false
 	}
-	return append(append([]core.Widget(nil), children...), core.Widget(c.empty))
+	if c.empty != nil && !seen(c.empty) {
+		out = append(append([]core.Widget(nil), out...), core.Widget(c.empty))
+	}
+	if c.dataErr != nil && !seen(c.dataErr) {
+		out = append(append([]core.Widget(nil), out...), core.Widget(c.dataErr))
+	}
+	return out
 }

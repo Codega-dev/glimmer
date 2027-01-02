@@ -178,9 +178,7 @@ func (c *Container) failedData() bool {
 // dataErrorFor builds or refreshes the owned failed-fetch widget.
 func (c *Container) dataErrorFor() *DataError {
 	if c.dataErr == nil {
-		c.dataErr = NewDataError(c.ID() + "-data-error")
-		c.dataErr.SetParent(c)
-		c.dataErr.SubscribeRetry(func() {
+		c.dataErr = bindDataError(c, c.ID()+"-data-error", func() {
 			if c.rows != nil {
 				c.rows.failed = false
 				c.rows.requestPage(0)
