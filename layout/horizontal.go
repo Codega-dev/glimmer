@@ -74,7 +74,7 @@ func (hl *HorizontalLayout) MeasureAligned(children []core.Widget, c render.Cons
 				w += hl.Spacing
 			}
 		}
-		info := hl.measureAlignBand(children, widths, sizes)
+		info := measureAlignBand(children, widths, sizes)
 		top, bottom = layoutInsets(info.above, info.below, pad)
 		return render.Size{W: w + pad.Left + pad.Right, H: info.above + info.band + info.below + pad.Top + pad.Bottom}, top, bottom
 	}
@@ -92,7 +92,7 @@ func (hl *HorizontalLayout) MeasureAligned(children []core.Widget, c render.Cons
 			w += hl.Spacing
 		}
 	}
-	info := hl.measureAlignBand(children, widths, sizes)
+	info := measureAlignBand(children, widths, sizes)
 	top, bottom = layoutInsets(info.above, info.below, pad)
 	return render.Size{W: w + pad.Left + pad.Right, H: info.above + info.band + info.below + pad.Top + pad.Bottom}, top, bottom
 }
@@ -119,7 +119,7 @@ func (hl *HorizontalLayout) AlignInsets(children []core.Widget, width int) (top,
 			widths[i] = ch.Measure(render.Constraints{}).W
 		}
 	}
-	info := hl.measureAlignBand(children, widths, sizes)
+	info := measureAlignBand(children, widths, sizes)
 	if info.above == 0 && info.below == 0 {
 		return 0, 0
 	}
@@ -136,7 +136,7 @@ type alignBand struct {
 // measureAlignBand reads every child's alignment box at the width it is
 // granted and combines them into one shared band. A child with no insets is
 // measured by its full height.
-func (hl *HorizontalLayout) measureAlignBand(children []core.Widget, widths []int, sizes []render.Size) alignBand {
+func measureAlignBand(children []core.Widget, widths []int, sizes []render.Size) alignBand {
 	b := alignBand{tops: make([]int, len(children)), bottoms: make([]int, len(children))}
 	for i, ch := range children {
 		top, bottom := alignInsetsOf(ch, widths[i])
@@ -228,7 +228,7 @@ func (hl *HorizontalLayout) Arrange(children []core.Widget, area render.Rect) {
 	innerH := max(0, area.H-pad.Top-pad.Bottom)
 
 	_, widths, sizes := hl.resolveWidths(children, render.Constraints{MaxW: innerW, MaxH: innerH}, innerW, innerH)
-	band := hl.measureAlignBand(children, widths, sizes)
+	band := measureAlignBand(children, widths, sizes)
 	needed := band.above + band.band + band.below
 	bandAvail := innerH - band.above - band.below
 
