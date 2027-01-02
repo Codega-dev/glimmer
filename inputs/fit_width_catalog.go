@@ -8,13 +8,12 @@ import (
 
 func init() {
 	catalog.Register(catalog.Widget{
-		Name:            "FitWidth",
-		Summary:         "Content made for a wider place, laid out at its own width and shown smaller.",
-		Category:        "inputs",
-		Constructor:     "NewFitWidth",
-		Qualifier:       "inputs",
-		AcceptsChildren: true,
-		New:             func(id string) core.Widget { return NewFitWidth(id) },
+		Name:        "FitWidth",
+		Summary:     "Content made for a wider place, laid out at its own width and shown smaller.",
+		Category:    "inputs",
+		Constructor: "NewFitWidth",
+		Qualifier:   "inputs",
+		New:         func(id string) core.Widget { return NewFitWidth(id) },
 		Example: func(w core.Widget) {
 			f := w.(*FitWidth)
 			if f.Content() != nil {
