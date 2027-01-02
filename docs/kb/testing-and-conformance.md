@@ -827,6 +827,30 @@ goes down). `TestTextPainterRuleFixtures` unit-tests the scan
 painters, and unflagged reporters, embedders of a reporter, and non-widget
 structs.
 
+### Row-alignment check
+
+`layoutcheck.MisalignedRows(root core.Widget) []Finding` finds a row whose
+items do not line up. In a horizontal row, a single line of text, an icon or
+a button beside another single item must have its vertical centre within 2px
+of that item's. Each item is measured by its alignment box:
+
+- text by its own painted line (`core.TextPainter.PaintedText`, `NaturalH`),
+  not by its widget's bounds;
+- a field by its bounds less its `core.AlignBoxer` insets — measuring a
+  ComboBox by its chevron, or a field by its full height, gives false alarms;
+- a button by its frame;
+- an avatar by its frame;
+- anything else by its bounds.
+
+Skipped: text of more than one line, stacked text, items taller than 64px,
+invisible widgets, and widgets on a diagram or graph canvas.
+
+`TestLayoutcheck_AllScenes` in `tests/` runs it over every registered scene,
+laid out at its own size. Exceptions are listed in `knownMisaligned` with a
+bug id as the reason; a listed scene that no longer fails fails the test, as
+the other backlogs in this repository do. A true finding is fixed in the
+widget; the tolerance is not widened.
+
 ### CLAUDE.md gate
 
 Rules: `claude-md-pointer`.
