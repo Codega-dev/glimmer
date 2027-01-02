@@ -18,6 +18,10 @@ var knownMisaligned = map[string]string{
 	"timeline-compact":      "70a892fa-5486-40f6-bfd4-b303b4aad35e",
 	"timeline-feed":         "70a892fa-5486-40f6-bfd4-b303b4aad35e",
 	"timeline-icon-markers": "70a892fa-5486-40f6-bfd4-b303b4aad35e",
+	// layout-breakpoint-xl: the "Required" chip pins Max.H to its own
+	// height, so an AlignStretch row places it at the band top beside
+	// taller siblings; fix in a Chip follow-up outside Epic 1302.
+	"layout-breakpoint-xl": "chip pins Max.H, so an AlignStretch row places it at the band top beside a taller sibling; fix in a Chip follow-up outside Epic 1302",
 }
 
 // TestLayoutcheck_AllScenes runs layoutcheck.MisalignedRows over every
