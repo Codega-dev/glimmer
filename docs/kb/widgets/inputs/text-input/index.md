@@ -61,6 +61,8 @@ characters), `SubmitOnEnter` (multiline Enter submits, Shift+Enter breaks), and
 the Style flags composers set: `ContentInsetX`, `FloatLabel`, `SquareCorners`,
 `StartAdornmentFlush`, `EndAdornmentFlush`.
 
+**Adornment slots:** `StartAdornment` and `EndAdornment` are exported and stay assignable. The frame owns their parent link: `SetStartAdornment` / `SetEndAdornment` (and `SetLeadingIcon` / `SetTrailingIcon`) link the widget at once, and a widget assigned straight to the field is linked at the frame's next Layout; a widget that leaves a slot is unlinked. The link is what keeps focus on the field after a click: a press on an adornment bubbles to the frame, and a focused part inside an adornment survives the dispatcher's stale-focus sweep. Icon and unit labels are hit-transparent (`Inert`), so a click on one puts the caret in the text.
+
 **Password:** the built-in `Password` variant ([password.md](password.md)) pins `Type=Password` + `RevealToggle` for a masked field with an eye toggle; masked text cannot be copied or cut. The eye is a Small Icon Button in a Small field (16 square) and the Medium one otherwise, so a Small password field with its eye showing stays 24.
 
 **One frame for every field:** `SetContent(w)` / `Content()` hosts a composer's
