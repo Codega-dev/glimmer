@@ -107,7 +107,13 @@ glimmer's `layout` package ships these:
   cells directly (so it can leave gaps via `AddAt`) and exposes them back to the
   container.
 - **`WrapLayout`** — arranges children left-to-right and wraps to the next row when
-  one would exceed the available width. This is glimmer's flex-wrap analog.
+  one would exceed the available width. This is glimmer's flex-wrap analog. Each
+  wrapped row uses the same shared alignment band as `HorizontalLayout` (see
+  [The alignment box](#the-alignment-box)): a row's height is the tallest
+  child's box plus the tallest top and bottom insets, controls fill the band
+  and containers and separators fill the whole row. Measure and Arrange share
+  the band calculation, so they agree; a row with no child reporting insets
+  lays out exactly as it did before, and the wrap points do not change.
 - **`Responsive`** — picks one child subtree based on the constraint width. You
   register `Below(maxWidth, child)` cases and a default; at measure time the
   narrowest matching case wins, and only the active child appears in `Children()`,
@@ -173,7 +179,7 @@ the width it wraps to. `TextInput`, `ComboBox`, `NumberInput`, `ColorField`,
 their inner field's answer (`NumberInput`'s Spinner style uses the width left
 between its step buttons).
 
-`HorizontalLayout` combines the children's answers into one shared **band**:
+`HorizontalLayout` combines the children's answers into one shared **band**; each wrapped row of `WrapLayout` does the same for its own children:
 
 - `above` is the tallest child top inset, `below` the tallest child bottom
   inset, and the band is as tall as the tallest child alignment box (its
