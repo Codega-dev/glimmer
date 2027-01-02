@@ -11,6 +11,14 @@ import (
 )
 
 func (tv *TabView) Draw(s canvas.Surface) {
+	if tv.waitingData() {
+		tv.drawDataWaiting(s)
+		return
+	}
+	if tv.failedData() {
+		tv.drawDataError(s)
+		return
+	}
 	if tv.Vertical {
 		tv.drawVertical(s)
 		return

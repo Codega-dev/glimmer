@@ -133,6 +133,9 @@ func (tv *TabView) DataState() (data.State, error) { return tv.fetch.Get() }
 // callbacks never land and the strip stays empty.
 func (tv *TabView) Update() {
 	data.PollIfPoller(tv.tabSource)
+	if tv.waitingData() {
+		tv.dataTick++
+	}
 	tv.BaseWidget.Update()
 }
 

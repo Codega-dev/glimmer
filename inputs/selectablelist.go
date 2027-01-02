@@ -165,6 +165,8 @@ type SelectableList struct {
 	source      data.PagedSource[string]
 	sourceUnsub func()
 	fetch       data.FetchState
+	dataTick    int
+	dataErr     *DataError
 
 	// readGated, when true (Checkbox / RadioButton facades), makes the
 	// read state ignore clicks and hover. A bare SelectableList is not
@@ -559,6 +561,13 @@ func maxOptionLabelWidth(options []string) int {
 }
 
 func (s *SelectableList) Measure(cs render.Constraints) render.Size {
+	if s.waitingData() || s.failedData() {
+		rowH := s.effectiveRowHeight()
+		if rowH < 1 {
+			rowH = 1
+		}
+		return s.ClampToHints(render.Size{W: cs.MaxW, H: 5 * rowH}, cs)
+	}
 	if s.Indicator == SelectableIndicatorCard {
 		return s.measureCard(cs)
 	}
@@ -842,6 +851,7 @@ func (s *SelectableList) drawCardTiles(surf canvas.Surface) {
 
 func (s *SelectableList) Layout(r render.Rect) {
 	s.SetBounds(r)
+	s.layoutDataError()
 	if s.Indicator == SelectableIndicatorCard {
 		s.layoutOptionWidgets()
 	}
@@ -870,8 +880,13 @@ func (s *SelectableList) layoutOptionWidgets() {
 }
 
 // Children exposes Card-mode embedded widgets so the dispatcher routes their
-// hover / mouse / update traffic. Non-Card indicators host no children.
+// hover / mouse / update traffic. Non-Card indicators host no children. The
+// failed-fetch widget is listed only while it shows, so its retry button
+// is clickable then and unreachable otherwise.
 func (s *SelectableList) Children() []core.Widget {
+	if s.failedData() {
+		return []core.Widget{s.dataErrorFor()}
+	}
 	if s.Indicator != SelectableIndicatorCard {
 		return nil
 	}
@@ -882,6 +897,21 @@ func (s *SelectableList) Children() []core.Widget {
 		}
 	}
 	return out
+}
+
+// AllChildren returns the failed-fetch widget once built, whether or not
+// it shows now, so unmount tears it down.
+func (s *SelectableList) AllChildren() []core.Widget {
+	out := s.Children()
+	if s.dataErr == nil {
+		return out
+	}
+	for _, w := range out {
+		if w == core.Widget(s.dataErr) {
+			return out
+		}
+	}
+	return append(append([]core.Widget(nil), out...), core.Widget(s.dataErr))
 }
 
 // optionAt returns the option index under (x, y) in screen coordinates,
@@ -963,6 +993,14 @@ func (s *SelectableList) OptionRect(idx int) (render.Rect, bool) {
 }
 
 func (s *SelectableList) Draw(surf canvas.Surface) {
+	if s.waitingData() {
+		s.drawDataWaiting(surf)
+		return
+	}
+	if s.failedData() {
+		s.drawDataError(surf)
+		return
+	}
 	if s.Indicator == SelectableIndicatorCard {
 		s.drawCardTiles(surf)
 		for i := range s.Options {
@@ -973,6 +1011,66 @@ func (s *SelectableList) Draw(surf canvas.Surface) {
 		return
 	}
 	s.drawIndicatorRows(surf)
+}
+
+// waitingData reports whether the bound source has not answered yet.
+func (s *SelectableList) waitingData() bool {
+	return s.source != nil && len(s.Options) == 0 && fetchWaiting(&s.fetch)
+}
+
+// failedData reports whether the bound source's last fetch failed.
+func (s *SelectableList) failedData() bool {
+	return s.source != nil && len(s.Options) == 0 && fetchFailed(&s.fetch)
+}
+
+// dataErrorFor builds or refreshes the owned failed-fetch widget.
+func (s *SelectableList) dataErrorFor() *DataError {
+	if s.dataErr == nil {
+		s.dataErr = NewDataError(s.ID() + "-data-error")
+		s.dataErr.SetParent(s)
+		s.dataErr.SubscribeRetry(func() { s.refetchFromSource() })
+	}
+	_, err := s.fetch.Get()
+	s.dataErr.SetError(err)
+	return s.dataErr
+}
+
+// layoutDataError lays the failed-fetch widget out in the body.
+func (s *SelectableList) layoutDataError() {
+	if !s.failedData() {
+		return
+	}
+	d := s.dataErrorFor()
+	b := s.Bounds()
+	h := d.Measure(render.Constraints{MaxW: b.W}).H
+	if h < 1 {
+		h = 1
+	}
+	d.Layout(render.Rect{X: b.X, Y: b.Y + max(0, (b.H-h)/2), W: b.W, H: h})
+}
+
+// drawDataWaiting paints skeleton option rows while the first answer is
+// outstanding.
+func (s *SelectableList) drawDataWaiting(surf canvas.Surface) {
+	b := s.Bounds()
+	if b.W <= 0 || b.H <= 0 {
+		return
+	}
+	rowH := s.effectiveRowHeight()
+	if rowH < 1 {
+		rowH = 1
+	}
+	pad := s.indicatorWidth() + 8
+	count := max(1, min(5, b.H/rowH))
+	DrawDataSkeletonRows(surf, render.Rect{X: b.X + pad, Y: b.Y, W: b.W - pad - 8, H: b.H}, rowH, min(280, max(1, b.W-pad-8)), count, s.dataTick)
+}
+
+// drawDataError paints the failed-fetch line and retry button.
+func (s *SelectableList) drawDataError(surf canvas.Surface) {
+	s.layoutDataError()
+	if s.dataErr != nil {
+		s.dataErr.Draw(surf)
+	}
 }
 
 // drawIndicatorRows paints the Box / Ring indicator variants — a column

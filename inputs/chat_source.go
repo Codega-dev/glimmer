@@ -72,6 +72,9 @@ func (c *Chat) SetSource(src ChatSource) {
 // Tree.Update.
 func (c *Chat) Update() {
 	data.PollIfPoller(c.source)
+	if c.waitingData() {
+		c.dataTick++
+	}
 	c.drainService()
 	c.BaseWidget.Update()
 }

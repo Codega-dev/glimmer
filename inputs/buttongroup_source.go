@@ -48,6 +48,9 @@ func (bg *ButtonGroup) DataState() (data.State, error) { return bg.fetch.Get() }
 // Mirrors ComboBox.Update / SelectableList.Update.
 func (bg *ButtonGroup) Update() {
 	data.PollIfPoller(bg.source)
+	if bg.waitingData() {
+		bg.dataTick++
+	}
 	bg.BaseWidget.Update()
 }
 

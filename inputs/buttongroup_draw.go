@@ -11,6 +11,14 @@ import (
 )
 
 func (bg *ButtonGroup) Draw(s canvas.Surface) {
+	if bg.waitingData() {
+		bg.drawDataWaiting(s)
+		return
+	}
+	if bg.failedData() {
+		bg.drawDataError(s)
+		return
+	}
 	bg.flushStyles()
 	// The bar frame comes first when opted in (Fill or Elevation set): a
 	// Soft-rounded tonal fill plus a discrete shadow at Elevation > 0 —

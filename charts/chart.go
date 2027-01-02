@@ -185,6 +185,7 @@ type Chart struct {
 	source   data.FrameSource
 	unsub    func()
 	fetch    data.FetchState
+	dataTick int
 	frames   []data.Frame
 	resolved []series
 
@@ -473,6 +474,9 @@ func (c *Chart) Update() {
 	if p, ok := c.source.(data.Poller); ok {
 		p.Poll()
 	}
+	if c.waitingData() {
+		c.dataTick++
+	}
 	if c.OnUpdate != nil {
 		c.OnUpdate()
 	}
@@ -708,6 +712,14 @@ func (c *Chart) paintStatic(p painter, g geom, tok theme.Tokens, st chartPalette
 		return
 	}
 
+	if c.waitingData() {
+		c.paintDataWaiting(p, g, tok)
+		return
+	}
+	if c.failedData() {
+		c.paintDataError(p, g, tok)
+		return
+	}
 	if !c.plotHasContent() {
 		if msg := c.emptyMessage(); msg != "" {
 			c.paintEmpty(p, g, tok)

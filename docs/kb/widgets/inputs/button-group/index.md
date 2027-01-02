@@ -187,3 +187,10 @@ buttons (combos, number inputs, nested groups) belongs in an
 `inputs.Toolbar`, with each ButtonGroup riding as one section. The
 code-built icon rail constructor (`NewToolbarGroup`) is unchanged; the
 `ToolbarFloating` variant stays for the raised single-model rail.
+
+## Data states
+
+While the first answer from a bound source is outstanding, the rail
+shows skeleton destination segments. A failed fetch shows a compact
+error icon in the rail — its hover text is the error — and clicking it
+asks the source again. A failure never shows an empty rail.

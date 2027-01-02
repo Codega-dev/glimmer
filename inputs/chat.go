@@ -297,6 +297,8 @@ type Chat struct {
 	source      ChatSource
 	sourceUnsub func()
 	fetch       data.FetchState
+	dataTick    int
+	dataErr     *DataError
 
 	// pending holds attachments staged on the composer but not yet sent;
 	// attachSeq names them and keeps climbing so two pastes in one session

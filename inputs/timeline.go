@@ -220,6 +220,8 @@ type Timeline struct {
 	source      TimelineSource
 	sourceUnsub func()
 	fetch       data.FetchState
+	dataTick    int
+	dataErr     *DataError
 }
 
 // NewTimeline builds an empty feed from Build() (the timeline.glimmer.go
@@ -550,6 +552,14 @@ func (t *Timeline) buildFeedBody(col *Container, ev TimelineEvent, sfx string, n
 // the next, none across a day header — then the children and, while it is
 // shown, the empty state.
 func (t *Timeline) Draw(s canvas.Surface) {
+	if t.waitingData() {
+		t.drawDataWaiting(s)
+		return
+	}
+	if t.failedData() {
+		t.drawDataError(s)
+		return
+	}
 	if t.variant == TimelineFeed {
 		tok := theme.Active().Tokens
 		w := max(1, tok.Space(timelineRailMult))
@@ -580,6 +590,66 @@ func (t *Timeline) Draw(s canvas.Surface) {
 	}
 	t.BaseWidget.Draw(s)
 	t.drawEmptyState(s)
+}
+
+// waitingData reports whether the bound source has not answered yet.
+func (t *Timeline) waitingData() bool {
+	return t.source != nil && len(t.events) == 0 && fetchWaiting(&t.fetch)
+}
+
+// failedData reports whether the bound source's last fetch failed.
+func (t *Timeline) failedData() bool {
+	return t.source != nil && len(t.events) == 0 && fetchFailed(&t.fetch)
+}
+
+// dataErrorFor builds or refreshes the owned failed-fetch widget.
+func (t *Timeline) dataErrorFor() *DataError {
+	if t.dataErr == nil {
+		t.dataErr = NewDataError(t.ID() + "-data-error")
+		t.dataErr.SetParent(t)
+		t.dataErr.SubscribeRetry(func() { t.refetchFromSource() })
+	}
+	_, err := t.fetch.Get()
+	t.dataErr.SetError(err)
+	return t.dataErr
+}
+
+// layoutDataError lays the failed-fetch widget out in the body.
+func (t *Timeline) layoutDataError() {
+	if !t.failedData() {
+		return
+	}
+	d := t.dataErrorFor()
+	b := t.Bounds()
+	h := d.Measure(render.Constraints{MaxW: b.W}).H
+	if h < 1 {
+		h = 1
+	}
+	d.Layout(render.Rect{X: b.X, Y: b.Y + max(0, (b.H-h)/2), W: b.W, H: h})
+}
+
+// drawDataWaiting paints skeleton event rows while the first answer is
+// outstanding.
+func (t *Timeline) drawDataWaiting(s canvas.Surface) {
+	b := t.Bounds()
+	if b.W <= 0 || b.H <= 0 {
+		return
+	}
+	rowH := theme.Active().Tokens.Space(8)
+	if rowH < 1 {
+		rowH = 1
+	}
+	indent := theme.Active().Tokens.Space(4)
+	count := max(1, min(8, b.H/rowH))
+	DrawDataSkeletonRows(s, render.Rect{X: b.X + indent, Y: b.Y, W: b.W - indent - 8, H: b.H}, rowH, min(280, max(1, b.W-indent-8)), count, t.dataTick)
+}
+
+// drawDataError paints the failed-fetch line and retry button.
+func (t *Timeline) drawDataError(s canvas.Surface) {
+	t.layoutDataError()
+	if t.dataErr != nil {
+		t.dataErr.Draw(s)
+	}
 }
 
 // timelineInitials shortens "Ada Lovelace" to "AL" for the dot.

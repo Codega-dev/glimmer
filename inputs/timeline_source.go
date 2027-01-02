@@ -79,6 +79,9 @@ func (t *Timeline) DataState() (data.State, error) { return t.fetch.Get() }
 // callbacks never land and the feed stays empty. Mirrors Chat.Update.
 func (t *Timeline) Update() {
 	data.PollIfPoller(t.source)
+	if t.waitingData() {
+		t.dataTick++
+	}
 	t.BaseWidget.Update()
 }
 

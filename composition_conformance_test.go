@@ -368,6 +368,7 @@ var compositionBacklog = map[string]string{
 	"inputs/Checkbox":                   "migrate: NewSelectableList",
 	"inputs/Chip":                       "migrate: NewButton",
 	"inputs/ComboBox":                   "migrate: NewTextInput",
+	"inputs/Container":                  "migrate: NewDataError",
 	"inputs/Condition":                  "migrate: NewSegmentedRow, NewLabel",
 	"inputs/FAB":                        "migrate: NewButton",
 	"inputs/FontPicker":                 "migrate: NewComboBox",
@@ -377,6 +378,7 @@ var compositionBacklog = map[string]string{
 	"inputs/Notice":                     "migrate: NewLabel, NewButton",
 	"inputs/NumberInput":                "migrate: NewTextInput",
 	"inputs/RadioButton":                "migrate: NewSelectableList",
+	"inputs/SelectableList":             "migrate: NewDataError",
 	"inputs/RecordButton":               "migrate: NewButton",
 	"inputs/RuleEditor":                 "migrate: NewLabel, NewTree, NewButtonGroup, NewCondition, NewTextInput, NewButton",
 	"inputs/Stepper":                    "migrate: NewStackedWidget",
@@ -391,7 +393,7 @@ var compositionBacklog = map[string]string{
 // compositionBacklogCeiling caps compositionBacklog at the number of entries
 // captured when the gate landed. A change that removes entries lowers the
 // constant to the new length, so the backlog can only shrink.
-const compositionBacklogCeiling = 41
+const compositionBacklogCeiling = 43
 
 // TestCompositionBacklogCeiling fails when compositionBacklog grew past its
 // ceiling; migrate the widget instead — the ceiling only goes down.

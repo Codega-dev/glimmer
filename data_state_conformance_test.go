@@ -154,6 +154,9 @@ func dsFeeder(name string, k dsKind) (core.Widget, bool) {
 		src := dsStringSource(k)
 		dsLastSource = src
 		f.SetSource(src)
+		if k == dsRows && len(f.Options()) > 0 {
+			f.SetValue(f.Options()[0])
+		}
 		return f, true
 	case "FileExplorer":
 		f := files.NewFileExplorer("ds-fileexplorer")
@@ -163,6 +166,9 @@ func dsFeeder(name string, k dsKind) (core.Widget, bool) {
 		return f, true
 	case "DiagnosticsPill":
 		p := editors.NewDiagnosticsPill("ds-diagnostics")
+		ed := editors.NewEditor("ds-diagnostics-editor", nil)
+		p.Bind(ed)
+		p.SetDiagnostics([]editors.Diagnostic{{Severity: editors.SeverityError, Message: "ds"}})
 		src := dsRowSource(k)
 		dsLastSource = src
 		p.SetSource(src, func() (core.Widget, func(data.Row)) {
@@ -627,52 +633,6 @@ func (s *dsFrame) QueryFrames(_ data.SeriesQuery, done func([]data.Frame, error)
 	}
 }
 
-// dsBaseline records widgets that fail today, one reason each, keyed
-// "<widget>:<state>" with state waiting / empty / failed / rows. Entries
-// are shrink-only: the test fails when an entry is stale.
-// Registered as dsBaselineBacklog in backlog_conformance_test.go so its
-// ceiling is enforced there.
-var dsBaselineBacklog = map[string]string{
-	"Chart:failed":            "a failed query paints like an empty chart",
-	"ButtonGroup:waiting":     "no waiting picture: the rail paints blank until the first answer",
-	"ButtonGroup:failed":      "a failed fetch paints like an empty rail",
-	"Chat:waiting":            "no waiting picture: the transcript paints blank until the first answer",
-	"Chat:failed":             "a failed fetch paints like an empty transcript",
-	"ComboBox:waiting":        "no waiting picture: the trigger paints blank until the first answer",
-	"ComboBox:failed":         "a failed fetch paints like an empty option list",
-	"Container:waiting":       "no waiting picture: the container paints blank until the first page",
-	"Container:failed":        "a failed first page paints like an empty container",
-	"Kanban:failed":           "a failed fetch paints like an empty board",
-	"Scatter3D:failed":        "a failed query paints like an empty scatter",
-	"SelectableList:waiting":  "no waiting picture: the list paints blank until the first answer",
-	"SelectableList:failed":   "a failed fetch paints like an empty list",
-	"Stepper:waiting":         "no waiting picture: the rail paints blank until the first answer",
-	"Stepper:failed":          "a failed fetch paints like an empty rail",
-	"TabView:waiting":         "no waiting picture: the strip paints blank until the first answer",
-	"TabView:failed":          "a failed fetch paints like an empty strip",
-	"Timeline:waiting":        "no waiting picture: the feed paints blank until the first answer",
-	"Timeline:failed":         "a failed fetch paints like an empty feed",
-	"Chart:waiting":           "no waiting picture: the plot paints blank until the first query",
-	"Scatter3D:waiting":       "no waiting picture: the scatter paints blank until the first query",
-	"Card:waiting":            "no waiting picture: the card paints blank until the first page",
-	"Card:failed":             "a failed first page paints like an empty card",
-	"Checkbox:waiting":        "no waiting picture: the checkbox list paints blank until the first answer",
-	"Checkbox:failed":         "a failed fetch paints like an empty checkbox list",
-	"DiagnosticsPill:waiting": "hidden while unbound: no waiting picture",
-	"DiagnosticsPill:empty":   "hidden while unbound: rows paint like an empty pill",
-	"DiagnosticsPill:failed":  "hidden while unbound: a failed fetch paints like an empty pill",
-	"DiagnosticsPill:rows":    "hidden while unbound: paints no rows picture to keep on reload",
-	"FontPicker:waiting":      "no waiting picture: the picker paints blank until the first answer",
-	"FontPicker:empty":        "rows answer paints like an empty picker",
-	"FontPicker:failed":       "a failed fetch paints like an empty picker",
-	"MetaPanel:waiting":       "no waiting picture: the panel paints blank until the first page",
-	"MetaPanel:failed":        "a failed first page paints like an empty panel",
-	"RadioButton:waiting":     "no waiting picture: the radio list paints blank until the first answer",
-	"RadioButton:failed":      "a failed fetch paints like an empty radio list",
-	"SymbolPicker:waiting":    "no waiting picture: the picker paints blank until the first page",
-	"SymbolPicker:failed":     "a failed first page paints like an empty picker",
-}
-
 // dsPaint builds w at a fixed size, theme and clock and paints it headless.
 func dsPaint(t *testing.T, w core.Widget) *image.RGBA {
 	t.Helper()
@@ -808,9 +768,8 @@ func dsInked(p, bg color.RGBA) bool {
 }
 
 // dsPermanentExceptions names data-state checks that are permanently
-// exempt from the rule that waiting and empty look different, separate
-// from the shrink-only dsBaselineBacklog. Each entry carries the reason
-// the layout cannot show a waiting picture.
+// exempt from the rule that waiting and empty look different. Each
+// entry carries the reason the layout cannot show a waiting picture.
 var dsPermanentExceptions = map[string]string{
 	"NotificationList:waiting:toasts": "toasts float over a page somebody is using and no person waits for them",
 }
@@ -884,12 +843,6 @@ func TestDataStateConformance(t *testing.T) {
 			// layout, which is checked normally; the Toasts waiting
 			// exemption is painted and asserted by
 			// checkToastsWaitingException below.
-			if _, inBase := dsBaselineBacklog[key]; inBase {
-				if !fails {
-					problems = append(problems, key+": baseline entry is stale (widget now passes)")
-				}
-				return
-			}
 			if fails {
 				problems = append(problems, key+": "+reason)
 			}
@@ -945,14 +898,6 @@ func TestDataStateConformance(t *testing.T) {
 		after := dsPaint(t, inst)
 		check("rows", !dsRowsStillPainted(rowsPic, after, bg),
 			"rows disappeared on a pending reload")
-	}
-	for k := range dsBaselineBacklog {
-		// staleness is checked per widget above; names unknown to the
-		// catalog are stale by definition.
-		name := k[:len(k)-len(k[stringsLastColon(k):])]
-		if !seen[name] {
-			problems = append(problems, k+": baseline entry names an uncovered widget")
-		}
 	}
 	t.Logf("data-state conformance covered %d widgets", covered)
 	if len(problems) > 0 {

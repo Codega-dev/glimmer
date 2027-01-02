@@ -118,3 +118,11 @@ wraps to the box width, and the gutter is reserved only once the content is
 larger than the box. Whatever the mode, `Measure` never reports more than a
 positive `Hints.Max`. See [Fixed size and
 overflow](../../../layout.md#fixed-size-and-overflow).
+
+## Data states
+
+A source-filled container shows skeleton row bars while the first page
+is outstanding, and the shared error line ("Could not load data.")
+with a "Try again" button when the first page fails. A reload keeps
+the held rows painted until the new first page arrives. A failure
+never shows an empty container.

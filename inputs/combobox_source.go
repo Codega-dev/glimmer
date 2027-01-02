@@ -60,6 +60,12 @@ func (c *ComboBox) refetchFromSource() {
 func (c *ComboBox) Update() {
 	data.PollIfPoller(c.source)
 	data.PollIfPoller(c.querySource)
+	if c.waitingData() {
+		c.dataTick++
+		if c.progress != nil {
+			c.progress.Update()
+		}
+	}
 	c.BaseWidget.Update()
 }
 

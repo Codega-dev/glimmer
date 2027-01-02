@@ -171,6 +171,9 @@ func (bg *ButtonGroup) Children() []core.Widget {
 	if bg.overflowActive && bg.overflowBtn != nil {
 		out = append(out, bg.overflowBtn)
 	}
+	if bg.failedData() {
+		out = append(out, bg.dataErrorFor().IconWidget())
+	}
 	return out
 }
 func (bg *ButtonGroup) selectButton(idx int) {

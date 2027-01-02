@@ -277,3 +277,11 @@ formatted, while its bin labels are. A goal line (`MarkRule`) keeps plain
 formatting in its tag and legend entry (`ruleLabel`, unchanged), so set the
 rule's `Label` to show a formatted figure. See
 [Number format](../../../number-format.md).
+
+## Data states
+
+While the first query from a bound source is outstanding, the plot frame
+shows skeleton bars in the `Skeleton` tone and motion. A failed query
+shows the error line ("Could not load data.") in the plot frame instead
+of an empty plot. A reload keeps the held series painted until the new
+answer arrives.

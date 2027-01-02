@@ -69,6 +69,7 @@ func (c *Chat) Layout(r render.Rect) {
 	for _, p := range pins {
 		p.release()
 	}
+	c.layoutDataError()
 }
 
 // stackGap is the declared gap of the Chat's stack.

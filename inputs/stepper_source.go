@@ -87,6 +87,9 @@ func (s *Stepper) DataState() (data.State, error) { return s.fetch.Get() }
 // callbacks never land and the rail stays empty. Mirrors Chat.Update.
 func (s *Stepper) Update() {
 	data.PollIfPoller(s.stepSource)
+	if s.waitingData() {
+		s.dataTick++
+	}
 	s.BaseWidget.Update()
 }
 

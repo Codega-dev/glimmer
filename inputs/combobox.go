@@ -308,6 +308,9 @@ type ComboBox struct {
 	source      data.PagedSource[string]
 	sourceUnsub func()
 	fetch       data.FetchState
+	dataTick    int
+	dataErr     *DataError
+	progress    *ProgressBar
 
 	// querySource holds the optional data.QuerySource[string] bound via
 	// SetQuerySource for the editable variants (type-to-query, folded from

@@ -48,6 +48,9 @@ func (s *SelectableList) SetSource(src data.PagedSource[string]) {
 // empty. Mirrors ComboBox.Update / Tree.Update.
 func (s *SelectableList) Update() {
 	data.PollIfPoller(s.source)
+	if s.waitingData() {
+		s.dataTick++
+	}
 	s.BaseWidget.Update()
 }
 

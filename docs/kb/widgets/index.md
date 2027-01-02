@@ -93,7 +93,7 @@ Non-interactive presentation. All live in `inputs` except where noted.
 - [Skeleton](display/skeleton/index.md)
 - Snackbar — now a Toasts [NotificationList](display/notification-list/index.md).
 - [Spacer](display/spacer/index.md)
-- Timeline (no dedicated page yet; see the catalog summary)
+- [Timeline](inputs/timeline/index.md)
 - [ToolTip](display/tool-tip/index.md)
 
 ## `inputs` (35)

@@ -99,12 +99,13 @@ type Scatter3D struct {
 	// charts, as on Chart. Set in code: it relates widgets to one another.
 	Colors *ColorScale
 
-	source  data.FrameSource
-	unsub   func()
-	fetch   data.FetchState
-	loading bool
-	frames  []data.Frame
-	own     *ColorScale
+	source   data.FrameSource
+	unsub    func()
+	fetch    data.FetchState
+	dataTick int
+	loading  bool
+	frames   []data.Frame
+	own      *ColorScale
 
 	// pts is the resolved data; bound is the channel set it was resolved for.
 	pts    points3
@@ -294,6 +295,9 @@ func (s *Scatter3D) ensure() {
 func (s *Scatter3D) Update() {
 	if p, ok := s.source.(data.Poller); ok {
 		p.Poll()
+	}
+	if s.waitingData() {
+		s.dataTick++
 	}
 	if s.flight.left > 0 {
 		s.cam = s.flight.step()

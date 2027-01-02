@@ -547,6 +547,13 @@ follow their usual rules.
 
 ![A board whose source has not answered](../../../../shots/kanban-loading.png)
 
+## Failed fetch
+
+When the first fetch from a bound source fails, the board shows the
+shared error line ("Could not load data.") with a "Try again" button in
+the body, instead of empty lanes. Clicking the button asks the source
+again. A failure never shows the empty state.
+
 ## Empty state
 
 An empty board can fill its body with an

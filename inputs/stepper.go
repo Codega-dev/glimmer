@@ -101,6 +101,8 @@ type Stepper struct {
 	stepUnsub  func()
 	stepRows   []data.Row
 	fetch      data.FetchState
+	dataTick   int
+	dataErr    *DataError
 
 	// Orientation lays the steps horizontally (default) or vertically.
 	Orientation StepperOrientation
@@ -743,13 +745,38 @@ func (s *Stepper) Children() []core.Widget {
 		out = append(out, n)
 	}
 	out = append(out, s.stack)
+	if s.failedData() {
+		out = append(out, s.dataErrorFor().IconWidget())
+	}
 	return out
+}
+
+// AllChildren returns the nodes and the stack plus the failed widget
+// once built, whether or not it shows now.
+func (s *Stepper) AllChildren() []core.Widget {
+	out := s.Children()
+	if s.dataErr == nil {
+		return out
+	}
+	for _, w := range out {
+		if w == core.Widget(s.dataErr) {
+			return out
+		}
+	}
+	return append(append([]core.Widget(nil), out...), core.Widget(s.dataErr))
 }
 
 func (s *Stepper) Measure(c render.Constraints) render.Size {
 	s.flushStates()
 	tok := theme.Active().Tokens
 	if len(s.nodes) == 0 {
+		if s.waitingData() || s.failedData() {
+			h := 80
+			if c.MaxH > 0 && h > c.MaxH {
+				h = c.MaxH
+			}
+			return s.ClampToHints(render.Size{W: c.MaxW, H: h}, c)
+		}
 		s.syncMin(render.Size{})
 		return s.ClampToHints(render.Size{}, c)
 	}
@@ -858,6 +885,7 @@ func (s *Stepper) measureVertical(c render.Constraints, tok theme.Tokens, nodeC 
 func (s *Stepper) Layout(r render.Rect) {
 	s.flushStates()
 	s.SetBounds(r)
+	s.layoutDataError()
 	tok := theme.Active().Tokens
 	if len(s.nodes) == 0 {
 		s.stack.Layout(render.Rect{X: r.X, Y: r.Y, W: 0, H: 0})
@@ -950,6 +978,14 @@ func (s *Stepper) layoutVertical(r render.Rect, tok theme.Tokens) {
 }
 
 func (s *Stepper) Draw(surf canvas.Surface) {
+	if s.waitingData() {
+		s.drawDataWaiting(surf)
+		return
+	}
+	if s.failedData() {
+		s.drawDataError(surf)
+		return
+	}
 	s.flushStates()
 	s.drawConnectors(surf)
 	core.DrawChildrenClipped(surf, s.Bounds(), s.Children())

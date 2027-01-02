@@ -104,6 +104,9 @@ func (kb *Kanban) drawEmptyState(s canvas.Surface) {
 // unreachable otherwise.
 func (kb *Kanban) Children() []core.Widget {
 	base := kb.BaseWidget.Children()
+	if kb.failedData() {
+		return []core.Widget{kb.dataErrorFor()}
+	}
 	if !kb.emptyStateShown() {
 		return base
 	}
@@ -120,6 +123,9 @@ func (kb *Kanban) Children() []core.Widget {
 // Satisfies [core.AllChildrenOwner].
 func (kb *Kanban) AllChildren() []core.Widget {
 	out := kb.Children()
+	if kb.dataErr != nil && !kb.failedData() {
+		out = append(out, core.Widget(kb.dataErr))
+	}
 	if kb.empty.state != nil && !kb.emptyStateShown() {
 		out = append(out, kb.empty.state)
 	}
@@ -135,14 +141,53 @@ func (kb *Kanban) Layout(r render.Rect) {
 	// rewrites the exported Movable field.
 	kb.syncBoardEmptyLanes()
 	kb.BaseWidget.Layout(r)
+	kb.layoutDataError()
 	kb.layoutEmptyState()
 }
 
 // Draw paints the band and the lanes, then the EmptyState over them while
 // it is shown.
 func (kb *Kanban) Draw(s canvas.Surface) {
+	if kb.failedData() {
+		kb.layoutDataError()
+		if kb.dataErr != nil {
+			kb.dataErr.Draw(s)
+		}
+		return
+	}
 	kb.BaseWidget.Draw(s)
 	kb.drawEmptyState(s)
+}
+
+// failedData reports whether the bound source's last fetch failed.
+func (kb *Kanban) failedData() bool {
+	return kb.source != nil && len(kb.cards) == 0 && fetchFailed(&kb.fetch)
+}
+
+// dataErrorFor builds or refreshes the owned failed-fetch widget.
+func (kb *Kanban) dataErrorFor() *DataError {
+	if kb.dataErr == nil {
+		kb.dataErr = NewDataError(kb.ID() + "-data-error")
+		kb.dataErr.SetParent(kb)
+		kb.dataErr.SubscribeRetry(func() { kb.refetchFromSource() })
+	}
+	_, err := kb.fetch.Get()
+	kb.dataErr.SetError(err)
+	return kb.dataErr
+}
+
+// layoutDataError lays the failed-fetch widget out in the body.
+func (kb *Kanban) layoutDataError() {
+	if !kb.failedData() {
+		return
+	}
+	d := kb.dataErrorFor()
+	b := kb.emptyBodyRect()
+	h := d.Measure(render.Constraints{MaxW: b.W}).H
+	if h < 1 {
+		h = 1
+	}
+	d.Layout(render.Rect{X: b.X, Y: b.Y + max(0, (b.H-h)/2), W: b.W, H: h})
 }
 
 // laneLoading reports whether a lane holding n cards is a loading lane:

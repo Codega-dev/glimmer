@@ -225,6 +225,14 @@ func (s *Scatter3D) paintStatic(p painter, g geom3, tok theme.Tokens) {
 	b := s.Bounds()
 	local := render.Rect{W: b.W, H: b.H}
 	p.roundedRect(local, theme.ShapeRadius(s.Shape(), local.W, local.H), s.ground(tok))
+	if s.waitingData() {
+		s.paintDataWaiting(p, g, tok)
+		return
+	}
+	if s.failedData() {
+		s.paintDataError(p, g, tok)
+		return
+	}
 	if rectValid(g.plot) && s.pts.drawn > 0 {
 		clip := p.clip(g.plot)
 		if s.ShowAxes {

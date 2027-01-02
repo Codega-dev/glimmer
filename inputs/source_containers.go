@@ -1,8 +1,11 @@
 package inputs
 
 import (
+	"github.com/ricochet2200/glimmer/canvas"
 	"github.com/ricochet2200/glimmer/core"
 	"github.com/ricochet2200/glimmer/data"
+	"github.com/ricochet2200/glimmer/render"
+	"github.com/ricochet2200/glimmer/theme"
 )
 
 // ItemTemplate builds one child widget for a row of a bound Container.
@@ -154,9 +157,76 @@ func (c *Container) reattachTrailing() {
 func (c *Container) Update() {
 	if c.rows != nil {
 		data.PollIfPoller(c.rows.src)
+		if c.waitingData() {
+			c.dataTick++
+		}
 	}
 	c.placeRows()
 	c.BaseWidget.Update()
+}
+
+// waitingData reports whether the bound source has not answered yet.
+func (c *Container) waitingData() bool {
+	return c.rows != nil && len(c.rows.order) == 0 && fetchWaiting(&c.rows.fetch)
+}
+
+// failedData reports whether the bound source's first page failed.
+func (c *Container) failedData() bool {
+	return c.rows != nil && len(c.rows.order) == 0 && fetchFailed(&c.rows.fetch)
+}
+
+// dataErrorFor builds or refreshes the owned failed-fetch widget.
+func (c *Container) dataErrorFor() *DataError {
+	if c.dataErr == nil {
+		c.dataErr = NewDataError(c.ID() + "-data-error")
+		c.dataErr.SetParent(c)
+		c.dataErr.SubscribeRetry(func() {
+			if c.rows != nil {
+				c.rows.failed = false
+				c.rows.requestPage(0)
+			}
+		})
+	}
+	_, err := c.rows.fetch.Get()
+	c.dataErr.SetError(err)
+	return c.dataErr
+}
+
+// layoutDataError lays the failed-fetch widget out in the body.
+func (c *Container) layoutDataError() {
+	if !c.failedData() {
+		return
+	}
+	d := c.dataErrorFor()
+	b := c.Bounds()
+	h := d.Measure(render.Constraints{MaxW: b.W}).H
+	if h < 1 {
+		h = 1
+	}
+	d.Layout(render.Rect{X: b.X, Y: b.Y + max(0, (b.H-h)/2), W: b.W, H: h})
+}
+
+// drawDataWaiting paints skeleton row bars while the first page is
+// outstanding.
+func (c *Container) drawDataWaiting(s canvas.Surface) {
+	b := c.Bounds()
+	if b.W <= 0 || b.H <= 0 {
+		return
+	}
+	rowH := theme.Active().Tokens.Space(8)
+	if rowH < 1 {
+		rowH = 1
+	}
+	count := max(1, min(8, b.H/rowH))
+	DrawDataSkeletonRows(s, render.Rect{X: b.X, Y: b.Y, W: b.W, H: b.H}, rowH, min(280, max(1, b.W-8)), count, c.dataTick)
+}
+
+// drawDataError paints the failed-fetch line and retry button.
+func (c *Container) drawDataError(s canvas.Surface) {
+	c.layoutDataError()
+	if c.dataErr != nil {
+		c.dataErr.Draw(s)
+	}
 }
 
 // removeAllChildren removes every directly-owned child with unmount

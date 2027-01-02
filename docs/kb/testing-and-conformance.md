@@ -532,9 +532,7 @@ WCAG contrast ratio on that differing area (today's single Tree skeleton bar
 fails both). A reload with a source that does not answer yet must keep the
 rows painted — at least 90% of the rows picture's inked pixels must survive.
 A source-accepting widget with no feeder in the check is a failure, not a
-skip. Failures today sit in the shrink-only `dsBaselineBacklog` (one reason
-each, keyed `Widget:waiting|empty|failed|rows`); a stale entry fails, so the
-list only burns down. Every source-bound widget reports its state through
+skip. Every covered widget passes: there is no baseline. Every source-bound widget reports its state through
 `data.StateReporter` / `data.FetchState` (see
 [Core widget model](core-widget-model.md#source-bound-widgets-report-their-data-state)).
 
