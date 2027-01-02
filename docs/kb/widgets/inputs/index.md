@@ -71,6 +71,7 @@ not a `SelectableList`.
 - **[Chip](chip/index.md)** — Compact pill label with optional icon and delete affordance. MUI Chip.
 - **[Slider](slider/index.md)** — Single or range value slider.
 - **[DrawOverlay](draw-overlay/index.md)** — Freehand strokes and numbered marks over any content child; Overlay and ReadOnly variants.
+- **[FitWidth](fit-width/index.md)** — Content made for a wider place, laid out at its own width and shown smaller.
 
 ## Text & numbers
 

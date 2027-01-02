@@ -161,7 +161,7 @@ func TestTextInput_WrapClickMapsToPaintedRow(t *testing.T) {
 		t.Fatalf("test line wraps to %d rows, need at least 2", n)
 	}
 	left, _ := ti.textContentBounds(st)
-	bodyTop := ti.Bounds().Y + ti.labelRow() + st.Padding.Top
+	bodyTop := ti.Bounds().Y + ti.valueBox(st).Y + ti.valuePadTop(st)
 	x := ti.Bounds().X + left + 2
 	y := bodyTop + render.UITextHeight + 2 // second painted row
 	got := ti.caretFromXY(x, y)
@@ -198,7 +198,7 @@ func TestTextInput_WrapScrollKeepsCaretVisible(t *testing.T) {
 	// The click map accounts for the scrolled window: the top painted row
 	// is a late row, not row zero.
 	left, _ := ti.textContentBounds(st)
-	bodyTop := ti.Bounds().Y + ti.labelRow() + st.Padding.Top
+	bodyTop := ti.Bounds().Y + ti.valueBox(st).Y + ti.valuePadTop(st)
 	got := ti.caretFromXY(ti.Bounds().X+left+2, bodyTop+2)
 	if row := wrapLineOf(ti.wrapLinesNow(st), len(runes), got); row != ti.scrollLine {
 		t.Errorf("click on top visible row gave row %d, want scrolled row %d", row, ti.scrollLine)
