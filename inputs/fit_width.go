@@ -24,15 +24,15 @@ const fitWidthMinMult = 4
 // LocalToScreen and Draw convert.
 // **invariant:** with room for the content, or no content width, the content has the
 // widget's own bounds and draws straight to the screen. It is never shown larger.
+// **invariant:** the content is the first child; it holds no other reference to it.
 type FitWidth struct {
 	*core.BaseWidget
-	content  core.Widget
 	contentW int
 	scale    float64 // of a content pixel on the screen; 1 when the content fits
 	layer    canvas.Surface
 }
 
-// NewFitWidth is an empty one. Give it content and the width that is made for.
+// NewFitWidth is an empty one. Give it a child and the width that is made for.
 func NewFitWidth(id string) *FitWidth {
 	f := &FitWidth{BaseWidget: core.NewBaseWidget(id), scale: 1}
 	f.SetSelf(f)
@@ -41,23 +41,13 @@ func NewFitWidth(id string) *FitWidth {
 	return f
 }
 
-// SetContent shows w in place of the content before it, which is discarded.
-func (f *FitWidth) SetContent(w core.Widget) {
-	if f.content == w {
-		return
+// Content is the widget that is shown, the first child, or nil.
+func (f *FitWidth) Content() core.Widget {
+	if ch := f.Children(); len(ch) > 0 {
+		return ch[0]
 	}
-	if f.content != nil {
-		f.RemoveChild(f.content)
-	}
-	f.content = w
-	if w != nil {
-		f.AddChild(w)
-	}
-	f.relayout()
+	return nil
 }
-
-// Content is the widget that is shown.
-func (f *FitWidth) Content() core.Widget { return f.content }
 
 // ContentWidth is the width that the content is made for, 0 for any.
 func (f *FitWidth) ContentWidth() int { return f.contentW }
@@ -68,10 +58,6 @@ func (f *FitWidth) SetContentWidth(w int) {
 		return
 	}
 	f.contentW = w
-	f.relayout()
-}
-
-func (f *FitWidth) relayout() {
 	if !f.Bounds().IsEmpty() {
 		f.Layout(f.Bounds())
 	}
@@ -82,25 +68,27 @@ func (f *FitWidth) relayout() {
 func (f *FitWidth) Scale() float64 { return f.scale }
 
 func (f *FitWidth) Measure(c render.Constraints) render.Size {
-	if f.content == nil {
+	content := f.Content()
+	if content == nil {
 		return f.ClampToHints(render.Size{}, c)
 	}
-	return f.ClampToHints(f.content.Measure(c), c)
+	return f.ClampToHints(content.Measure(c), c)
 }
 
 func (f *FitWidth) Layout(r render.Rect) {
 	f.SetBounds(r)
-	if f.content == nil {
+	content := f.Content()
+	if content == nil {
 		return
 	}
 	if r.W <= 0 || r.H <= 0 || r.W >= f.contentW {
 		f.scale = 1
 		f.dropLayer()
-		f.content.Layout(r)
+		content.Layout(r)
 		return
 	}
 	f.scale = float64(r.W) / float64(f.contentW)
-	f.content.Layout(render.Rect{W: f.contentW, H: int(math.Ceil(float64(r.H) / f.scale))})
+	content.Layout(render.Rect{W: f.contentW, H: int(math.Ceil(float64(r.H) / f.scale))})
 }
 
 // dropLayer gives the picture back: on the GPU it is a texture that nothing else frees soon.
@@ -112,11 +100,12 @@ func (f *FitWidth) dropLayer() {
 }
 
 func (f *FitWidth) Draw(s canvas.Surface) {
-	if f.content == nil || f.scale == 1 {
+	content := f.Content()
+	if content == nil || f.scale == 1 {
 		f.BaseWidget.Draw(s)
 		return
 	}
-	b, full := f.Bounds(), f.content.Bounds()
+	b, full := f.Bounds(), content.Bounds()
 	if b.IsEmpty() || full.IsEmpty() {
 		return
 	}
@@ -126,7 +115,7 @@ func (f *FitWidth) Draw(s canvas.Surface) {
 	} else {
 		f.layer.Clear()
 	}
-	f.content.Draw(f.layer)
+	content.Draw(f.layer)
 	s.SubSurface(image.Rect(b.X, b.Y, b.X+b.W, b.Y+b.H)).DrawSurfaceScaled(f.layer,
 		image.Rect(b.X, b.Y, b.X+b.W, b.Y+int(math.Round(float64(full.H)*f.scale))))
 }

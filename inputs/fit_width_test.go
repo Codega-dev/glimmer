@@ -15,7 +15,9 @@ import (
 
 func fitWidth(content core.Widget) *inputs.FitWidth {
 	f := inputs.NewFitWidth("fit")
-	f.SetContent(content)
+	if content != nil {
+		f.AddChild(content)
+	}
 	f.SetContentWidth(1200)
 	return f
 }
@@ -84,8 +86,10 @@ func TestFitWidth_Content(t *testing.T) {
 		t.Errorf("empty it measures %v", n)
 	}
 	one, two := inputs.NewButton("one", "1"), inputs.NewButton("two", "2")
-	f.SetContent(one)
-	f.SetContent(two)
+	f.AddChild(one)
+	f.RemoveChild(one)
+	f.AddChild(two)
+	f.Layout(r)
 	if f.Content() != core.Widget(two) || len(f.Children()) != 1 || two.Bounds().W != 1200 || one.Parent() != nil {
 		t.Errorf("it holds %v, %d children, at %v", f.Content(), len(f.Children()), two.Bounds())
 	}
