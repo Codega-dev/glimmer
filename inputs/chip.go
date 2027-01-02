@@ -134,9 +134,9 @@ type Chip struct {
 
 	hotDelete bool
 
-	// autoMaxH is the Max.H height this chip last pinned itself to. A caller's
-	// own SetMaxSize wins: Measure only rewrites Max.H when it is 0 or still
-	// equals this value, so a ChipSize/HeightUnits change re-pins.
+	// autoMaxH is a vestige of the height pin Measure used to write: it
+	// keeps a caller's own SetMaxSize from being mistaken for a pin
+	// Layout should ignore. Measure now clears it.
 	autoMaxH int
 
 	// autoMinW is the Min.W this chip last floored itself to (its natural
@@ -462,17 +462,16 @@ func (c *Chip) pointInDelete(x, y int) bool {
 
 func (c *Chip) Measure(cs render.Constraints) render.Size {
 	c.applyChipStyles()
-	// Pin the chip's own height so a stretch layout (AlignStretch fills the
-	// cross span up to Hints.Max) does not inflate it: Max.H tracks
-	// dims().height unless the caller pinned their own max. Min.H is kept at
-	// or below it so the hints stay consistent.
-	wantH := c.dims().height
+	// The chip's height is dims().height, but Max.H is left unpinned: a
+	// stretch row caps a child at Max.H and places it at the band's top
+	// edge, so pinning it here would leave the chip 4px above the row's
+	// centre beside a taller sibling. Leaving Max.H free lets the row
+	// grant the full band, and Layout centres the chip in any taller
+	// rect it is granted. A caller's own Max.H still wins — it caps
+	// Layout's target height there.
 	if bw := c.Base(); bw.Hints.Max.H == 0 || bw.Hints.Max.H == c.autoMaxH {
-		bw.Hints.Max.H = wantH
-		c.autoMaxH = wantH
-	}
-	if bw := c.Base(); c.autoMaxH > 0 && bw.Hints.Min.H > bw.Hints.Max.H {
-		bw.Hints.Min.H = bw.Hints.Max.H
+		bw.Hints.Max.H = 0
+		c.autoMaxH = 0
 	}
 	// Width comes from the underlying Button/Label, which already accounts
 	// for the leading icon, label text, and per-side padding — applyChipStyles
@@ -537,6 +536,18 @@ func (c *Chip) Measure(cs render.Constraints) render.Size {
 
 func (c *Chip) Layout(r render.Rect) {
 	c.applyChipStyles()
+	// A stretch row grants the chip the full band, taller than its own
+	// height; centre the chip in any taller rect it is granted instead
+	// of hugging the top, so its frame lines up with the row's other
+	// items. A caller's own Max.H caps the target height.
+	wantH := c.dims().height
+	if maxH := c.Base().Hints.Max.H; maxH > 0 && maxH < wantH && maxH != c.autoMaxH {
+		wantH = maxH
+	}
+	if r.H > wantH {
+		r.Y += (r.H - wantH) / 2
+		r.H = wantH
+	}
 	c.Button.Layout(r)
 }
 

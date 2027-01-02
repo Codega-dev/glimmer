@@ -158,16 +158,36 @@ func TestChip_PinsItsHeightInStretchLayout(t *testing.T) {
 	if got := c.Base().Hints.Max.H; got != 20 {
 		t.Errorf("explicit SetMaxSize height not respected: got %d, want 20 (was %d)", got, pinned)
 	}
-	// A ChipSize change re-pins when the caller did not override.
-	c2 := NewChip("c2", "Hello")
-	c2.Measure(render.Constraints{})
-	medH := c2.Base().Hints.Max.H
-	c2.SetChipSize(ChipSizeSmall)
-	c2.Measure(render.Constraints{})
-	if got := c2.Base().Hints.Max.H; got == medH {
-		t.Errorf("ChipSize change did not re-pin Max.H (still %d)", got)
+}
+
+// TestChip_CentresInTallerGrantedRect asserts a chip laid out in a row
+// taller than its own height sits centred vertically, so its frame
+// centre lines up with taller siblings instead of hugging the top.
+func TestChip_CentresInTallerGrantedRect(t *testing.T) {
+	chipAlignTheme(t)
+	c := NewChip("c", "Required")
+	root := NewContainer("root")
+	root.SetLayout(layout.NewHorizontalLayout(0))
+	root.AddChild(c)
+	root.AddChild(testutil.NewFakeLeaf("tall", 40, 60))
+	root.Measure(render.Constraints{MaxW: 400, MaxH: 200})
+	root.Layout(render.Rect{X: 0, Y: 0, W: 400, H: 120})
+	wantH := c.dims().height
+	if got := c.Bounds().H; got != wantH {
+		t.Fatalf("chip H = %d, want its own %d", got, wantH)
 	}
-	if got, want := c2.Base().Hints.Max.H, c2.dims().height; got != want {
-		t.Errorf("after ChipSize change Max.H = %d, want dims height %d", got, want)
+	tall := root.Children()[1]
+	chipCentre, tallCentre := c.Bounds().Y+c.Bounds().H/2, tall.Bounds().Y+tall.Bounds().H/2
+	d := chipCentre - tallCentre
+	if d < 0 {
+		d = -d
+	}
+	if d > 1 {
+		t.Errorf("chip centre %d, tall sibling centre %d: off by %dpx", chipCentre, tallCentre, d)
+	}
+	// A direct Layout into a taller rect centres too.
+	c.Layout(render.Rect{X: 0, Y: 0, W: 100, H: 60})
+	if got, want := c.Bounds().Y, (60-wantH)/2; got != want {
+		t.Errorf("direct layout: chip Y = %d, want centred %d", got, want)
 	}
 }

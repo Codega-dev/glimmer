@@ -1,7 +1,6 @@
 package tests
 
 import (
-	"fmt"
 	"testing"
 
 	"github.com/ricochet2200/glimmer/layoutcheck"
@@ -13,11 +12,7 @@ import (
 // bug id that tracks it. The list is checked in BOTH directions: a scene
 // listed here that no longer fails fails the test, as the other backlogs
 // in this repository do.
-var knownMisaligned = map[string]string{
-	// layout-breakpoint-xl: the "Required" chip's frame centre sits 4px
-	// above the avatar, field box and button it shares a row with.
-	"layout-breakpoint-xl": "70a892fa-5486-40f6-bfd4-b303b4aad35e",
-}
+var knownMisaligned = map[string]string{}
 
 // TestLayoutcheck_AllScenes runs layoutcheck.MisalignedRows over every
 // registered scene, laid out at its own size, and requires no finding
@@ -50,5 +45,4 @@ func TestLayoutcheck_AllScenes(t *testing.T) {
 			t.Errorf("knownMisaligned[%q] (%s) is not a registered scene", name, id)
 		}
 	}
-	var _ = fmt.Sprintf
 }
