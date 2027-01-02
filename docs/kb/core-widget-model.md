@@ -121,6 +121,26 @@ directly; `Children()` includes them. Route every child method or none (see
 above). The back-pointer a layout receives from `SetLayout` is internal to
 layout attachment and not part of the protocol.
 
+## A part returned from `Children()` has its parent set
+
+A widget that returns a part from `Children()` (or `AllChildren()`, or through a
+layout's `LayoutChildren()`) sets that part's parent itself, and cuts the link
+when the part is replaced or removed. `AddChild` does it for the child set a
+`BaseWidget` owns; a part kept in a field of your own (an adornment slot, a
+composer's content, a filter bar, a helper's child list) needs an explicit
+`part.Base().SetParent(owner)` where it is installed, as `TextInput.SetContent`
+does. Call `SetSelf` first, so the parent is the outer type and not the embedded
+`BaseWidget`.
+
+Everything that walks up from a widget depends on it: the dispatcher's stale-focus
+sweep drops focus, one frame after it gains it, from a focused widget whose
+parent chain does not reach the frame's root, a registered overlay or a
+registered popup; a press bubbles up the chain to the field that owns the part;
+`core.EffectiveAccess` reads access from the chain; and `Repaint` bubbles along
+it. A part without the link loses focus, ignores the host's access and cannot
+repaint its owner. `tests/parent_chain_sweep_test.go` holds every catalog widget
+and every scene to the rule (see [Testing & conformance](testing-and-conformance.md)).
+
 ## Removing, clearing, and moving children
 
 Removal is terminal. `RemoveChild(w)` and `ClearChildren()` fire `FireUnmount`

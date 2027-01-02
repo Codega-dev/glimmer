@@ -104,6 +104,7 @@ func newSavedFilterPicker(id string, host savedFilterHost) *savedFilterPicker {
 		BaseWidget: core.NewBaseWidget(id),
 		host:       host,
 	}
+	p.SetSelf(p) // before Build: the parts' parent is the picker, not its BaseWidget
 	p.Build()
 	p.wire()
 	p.sync()

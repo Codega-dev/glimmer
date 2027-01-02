@@ -56,6 +56,7 @@ var Entries = []Entry{
 	{Name: "FAB", Category: "inputs", Summary: "Floating action button — circular or Extended (pill) primary-action affordance.", SourceFile: "inputs/fab.go"},
 	{Name: "FileExplorer", Category: "inputs", Summary: "Tree-based file system browser.", SourceFile: "files/file_explorer.go"},
 	{Name: "FilterEditor", Category: "inputs", Summary: "Operator + value editor for one column filter: an operator picker beside (Inline) or above (Stacked) a value field. Hosts set the column's operators and values with SetOperands.", SourceFile: "inputs/filter_editor.go"},
+	{Name: "FitWidth", Category: "inputs", Summary: "Content made for a wider place, laid out at its own width and shown smaller.", SourceFile: "inputs/fit_width.go"},
 	{Name: "FontPicker", Category: "inputs", Summary: "Font-family selector with live typeface previews. Self-contained over the three bundled families; SetQuerySource swaps in a catalog-backed QuerySource for full Google-Fonts search.", SourceFile: "inputs/fontpicker.go"},
 	{Name: "GanttBar", Category: "display", Summary: "Timeline cell: a dated bar, milestone diamond, or summary bracket positioned against a shared timescale.", SourceFile: "inputs/gantt_bar.go"},
 	{Name: "GoEditor", Category: "inputs", Summary: "Editor preconfigured with the Go flavor — analyzers, indent, and formatting.", SourceFile: ""},

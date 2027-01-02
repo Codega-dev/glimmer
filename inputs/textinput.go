@@ -116,8 +116,19 @@ type TextInput struct {
 
 	// Adornments — optional widgets painted inside the field's left/right
 	// edges (icons, password visibility toggle). nil means no slot.
+	//
+	// **invariant:** an adornment's parent is this frame for as long as it is
+	// installed. The fields stay exported and assignable; code in this
+	// package assigns through setStartAdornment / setEndAdornment (linked at
+	// once), and the frame links whatever else was assigned directly no later
+	// than its next Layout (linkAdornments), and cuts the link of one that was
+	// replaced or removed.
 	StartAdornment core.Widget
 	EndAdornment   core.Widget
+
+	// linkedStart / linkedEnd are the adornments linkAdornments last gave this
+	// frame as their parent, so it can cut the link when one is replaced.
+	linkedStart, linkedEnd core.Widget
 
 	// leadingIconName / trailingIconName remember the icon-set name last
 	// passed to SetLeadingIcon / SetTrailingIcon so it round-trips (the
@@ -370,6 +381,48 @@ func (t *TextInput) SetPlaceholder(s string) {
 	t.Repaint()
 }
 
+// setStartAdornment installs w in the start slot (nil clears it) and links it
+// to this frame at once. Assigning the StartAdornment field directly still
+// works; the frame then links it at its next Layout.
+func (t *TextInput) setStartAdornment(w core.Widget) {
+	t.StartAdornment = w
+	t.linkAdornments()
+	t.Repaint()
+}
+
+// setEndAdornment is the end-slot counterpart of setStartAdornment.
+func (t *TextInput) setEndAdornment(w core.Widget) {
+	t.EndAdornment = w
+	t.linkAdornments()
+	t.Repaint()
+}
+
+// linkAdornments makes this frame the parent of the widgets in the adornment
+// slots and cuts the link of a widget that left a slot. The dispatcher's
+// stale-focus sweep, core.EffectiveAccess and Repaint all walk the parent
+// chain, so a slot widget without the link loses focus one frame after it
+// gains it. It is cheap and idempotent: Layout calls it every pass.
+func (t *TextInput) linkAdornments() {
+	t.linkedStart = t.linkSlot(t.linkedStart, t.StartAdornment, t.EndAdornment)
+	t.linkedEnd = t.linkSlot(t.linkedEnd, t.EndAdornment, t.StartAdornment)
+}
+
+// linkSlot links cur, the widget now in a slot, and cuts the link of prev, the
+// widget this frame linked there before, when it is no longer installed in
+// either slot.
+func (t *TextInput) linkSlot(prev, cur, other core.Widget) core.Widget {
+	if prev != nil && prev != cur && prev != other && prev.Base().Parent() == core.Widget(t) {
+		prev.Base().SetParent(nil)
+	}
+	if cur != nil {
+		if cur.Base().Parent() != core.Widget(t) {
+			cur.Base().SetParent(t)
+		}
+		return cur
+	}
+	return nil
+}
+
 // SetLeadingIcon places a tinted icon (resolved from the active theme's icon
 // set, at IconUnitMd) as the field's start adornment — the search-magnifier /
 // mail-icon pattern (MUI InputAdornment position="start"). The text insets
@@ -377,7 +430,7 @@ func (t *TextInput) SetPlaceholder(s string) {
 // clear. For a non-icon adornment, set StartAdornment directly.
 func (t *TextInput) SetLeadingIcon(name string) {
 	t.leadingIconName = name
-	t.StartAdornment = t.iconAdornment(name)
+	t.setStartAdornment(t.iconAdornment(name))
 	t.Repaint()
 }
 
@@ -389,7 +442,7 @@ func (t *TextInput) LeadingIcon() string { return t.leadingIconName }
 // InputAdornment position="end").
 func (t *TextInput) SetTrailingIcon(name string) {
 	t.trailingIconName = name
-	t.EndAdornment = t.iconAdornment(name)
+	t.setEndAdornment(t.iconAdornment(name))
 	t.Repaint()
 }
 
@@ -411,6 +464,7 @@ func (t *TextInput) iconAdornment(name string) core.Widget {
 		sz = tok.Space(theme.IconUnitSm)
 	}
 	lbl := NewLabel(t.ID()+"_adorn", "")
+	lbl.Inert = true // a press on the icon is a press on the field: the caret goes in the text
 	lbl.IconName = name
 	lbl.IconTint = true
 	if img := theme.Active().ResolveIcon(name, sz); img != nil {
@@ -553,10 +607,10 @@ func (t *TextInput) SetSize(s theme.TextInputSize) {
 	}
 	t.size = s
 	if t.leadingIconName != "" {
-		t.StartAdornment = t.iconAdornment(t.leadingIconName)
+		t.setStartAdornment(t.iconAdornment(t.leadingIconName))
 	}
 	if t.trailingIconName != "" {
-		t.EndAdornment = t.iconAdornment(t.trailingIconName)
+		t.setEndAdornment(t.iconAdornment(t.trailingIconName))
 	}
 	t.syncRevealToggle()
 	t.Repaint()

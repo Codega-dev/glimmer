@@ -16,7 +16,11 @@ func (c *ComboBox) Measure(cs render.Constraints) render.Size {
 	// option string (longest option, in MaxOptionWidth terms). Editable
 	// variants leave the input's live text (the filter) alone.
 	if !c.filtering {
-		c.input.text = c.triggerLabel()
+		// Layout and Draw then find nothing changed, so the repaint is asked for here.
+		if label := c.triggerLabel(); c.input.text != label {
+			c.input.text = label
+			c.input.RepaintSelf()
+		}
 	}
 	natural := c.input.Measure(cs)
 	// Both branches size as text + the trigger's chromeWidth: the very box

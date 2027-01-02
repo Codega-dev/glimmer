@@ -121,6 +121,17 @@ of frames that invalidates nothing. A failure names the widgets that kept
 marking and the calls that marked them. A widget that animates while shown goes
 in `animatesByDesign` with its reason; one that stops animating fails there.
 
+`tests/parent_chain_sweep_test.go` holds every catalog widget and every scene to
+the [parent-link rule](core-widget-model.md#a-part-returned-from-children-has-its-parent-set):
+hosted and laid out at write and at read access, everything reachable through
+`Children()` (and `core.AllChildrenOwner` / `core.LayoutChildrenOwner`) must have
+a `Parent()` chain that arrives at the root it was reached from; an open popup or
+overlay on its layer counts as its own root. A failure names the entry or scene,
+the widget's id and Go type, and the widget where the chain ends. A name in
+`parentChainExceptions` (empty) that passes fails; `TestParentChainSweep_Bites`
+shows the checking function reports an unparented child. The real-input side is
+`testutil/gesture_parent_links_test.go`.
+
 ### Screenshot gate
 
 Every PNG committed under `docs/shots` must have a scene that draws it,

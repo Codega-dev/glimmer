@@ -168,7 +168,7 @@ type bannerRow struct {
 }
 
 func newBannerRow(id, header, body string, buttons ...*inputs.Button) *bannerRow {
-	return &bannerRow{
+	b := &bannerRow{
 		BaseWidget: core.NewBaseWidget(id),
 		header:     header,
 		body:       body,
@@ -176,6 +176,11 @@ func newBannerRow(id, header, body string, buttons ...*inputs.Button) *bannerRow
 		padBot:     16,
 		btnGap:     8,
 	}
+	b.SetSelf(b)
+	for _, btn := range buttons {
+		btn.SetParent(b) // Children returns them: their chains must reach the row
+	}
+	return b
 }
 
 const bannerLineGap = 4
@@ -283,11 +288,16 @@ type vstack struct {
 }
 
 func newVstack(id string, gap int, children ...core.Widget) *vstack {
-	return &vstack{
+	v := &vstack{
 		BaseWidget: core.NewBaseWidget(id),
 		children:   children,
 		gap:        gap,
 	}
+	v.SetSelf(v)
+	for _, c := range children {
+		c.Base().SetParent(v) // Children returns them: their chains must reach the stack
+	}
+	return v
 }
 
 func (v *vstack) Measure(con render.Constraints) render.Size {

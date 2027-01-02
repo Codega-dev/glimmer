@@ -799,6 +799,7 @@ func (tt *Tree) headerH() int {
 func (tt *Tree) ensureFilterBar() *FilterBar {
 	if tt.filterBar == nil {
 		tt.filterBar = NewFilterBar(tt.ID()+"-filterbar", tt)
+		tt.filterBar.SetParent(tt) // Children returns it: its chain must reach the Tree
 	}
 	return tt.filterBar
 }
